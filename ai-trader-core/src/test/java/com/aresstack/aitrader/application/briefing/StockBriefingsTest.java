@@ -175,6 +175,36 @@ class StockBriefingsTest {
         assertEquals(NEW, last().value(BriefingFacts.PRICES).orElseThrow());
     }
 
+    /** Common and preferred shares have the same name; the user says once which one the product refers to. */
+    @Test void theUserNamesAnotherUnderlying() {
+        Instrument first = Market.share(Market.CHIP, "Demo Chip Corp"), second = Market.share(Market.BANK, "First Demo Bank");
+        Instrument call = new Instrument("P1", "Demo Call", "", "EUR", "DE000DEMO123", "DEMO12", BigDecimal.ONE, List.of(), "", "Optionsschein", "");
+        List<Instrument> askedFor = new ArrayList<>();
+        source(BriefingFacts.PRICES, subject -> null, answer -> answer.found(NEW));
+        briefings.source(BriefingFacts.COMPANY, StockBriefings.FIRST, Duration.ofMinutes(5), EnumSet.of(SecurityForm.DERIVATIVE), new StockBriefings.Source<>() {
+            @Override public List<com.aresstack.aitrader.domain.SecurityFundamentals> stored(Subject subject) { return null; }
+            @Override public void read(Subject subject, StockBriefings.Answer<List<com.aresstack.aitrader.domain.SecurityFundamentals>> answer) {
+                askedFor.add(subject.company());
+            }
+        });
+        Subject open = Subject.of(call, null, Market.MAP);
+        var unknown = briefings.watch(open, (subject, facts) -> seen.add(facts));
+        runAll();
+        assertEquals(List.of(), askedFor, "solange niemand den Basiswert kennt");
+        unknown.close();
+        var common = briefings.watch(open.withCompany(first, Market.MAP), (subject, facts) -> seen.add(facts));
+        runAll();
+        assertEquals(List.of(first), askedFor);
+        assertEquals(NEW, last().value(BriefingFacts.PRICES).orElseThrow());
+        common.close();
+        List<Subject> subjects = new ArrayList<>();
+        briefings.watch(open.withCompany(second, Market.MAP), (subject, facts) -> { subjects.add(subject); seen.add(facts); });
+        assertTrue(last().value(BriefingFacts.PRICES).isEmpty(), "die Kurse gehörten zum falschen Basiswert");
+        runAll();
+        assertEquals(List.of(first, second), askedFor);
+        assertEquals(second, subjects.getLast().company());
+    }
+
     @Test void aCallerWithoutAWindowWaitsForEverythingAtOnce() {
         try (StockBriefings real = new StockBriefings(clock, () -> Market.MAP)) {
             real.source(BriefingFacts.PRICES, StockBriefings.FIRST, Duration.ofMinutes(5), EnumSet.allOf(SecurityForm.class), new StockBriefings.Source<>() {

@@ -47,14 +47,14 @@ class ChartDrawingPersistenceTest {
     @Test void restoresDrawingsOnReopenAndAfterRestart(@TempDir Path directory) throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
         Path file = directory.resolve("drawings.json");
-        Map<String, Consumer<HistoricalDataSnapshot>> callbacks = new ConcurrentHashMap<>();
+        Map<String, List<Consumer<HistoricalDataSnapshot>>> callbacks = new ConcurrentHashMap<>();
         HistoricalDataPort history = new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
                 throw new UnsupportedOperationException();
             }
             @Override public Subscription subscribe(Listing listing, HistoryRequest request,
                     Consumer<HistoricalDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
-                callbacks.put(listing.instrumentId(), onSnapshot);
+                callbacks.computeIfAbsent(listing.instrumentId(), id -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(onSnapshot);
                 return () -> { };
             }
         };
@@ -83,7 +83,8 @@ class ChartDrawingPersistenceTest {
                 view[0].openEntry(new WatchlistEntry("A", first));
                 return null;
             });
-            deliver(callbacks, first);
+            // Both charts show it, and which of them asks first is up to their threads.
+            deliver(callbacks, first, 2);
             double price = onFx(() -> {
                 CandleChart chart = (CandleChart) view[0].getCenter();
                 chart.layout();
@@ -119,9 +120,9 @@ class ChartDrawingPersistenceTest {
         }
     }
 
-    private static void deliver(Map<String, Consumer<HistoricalDataSnapshot>> callbacks, Listing listing) throws Exception {
+    private static void deliver(Map<String, List<Consumer<HistoricalDataSnapshot>>> callbacks, Listing listing, int charts) throws Exception {
         long deadline = System.currentTimeMillis() + 5000;
-        while (!callbacks.containsKey(listing.instrumentId()) && System.currentTimeMillis() < deadline) Thread.sleep(20);
+        while (callbacks.getOrDefault(listing.instrumentId(), List.of()).size() < charts && System.currentTimeMillis() < deadline) Thread.sleep(20);
         List<Candle> candles = new ArrayList<>();
         Instant start = Instant.parse("2026-12-14T08:00:00Z");
         for (int i = 0; i < 60; i++) {
@@ -129,8 +130,8 @@ class ChartDrawingPersistenceTest {
             candles.add(new Candle(start.plusSeconds(300L * i), close, close.add(BigDecimal.ONE),
                     close.subtract(BigDecimal.ONE), close, BigDecimal.TEN));
         }
-        callbacks.get(listing.instrumentId()).accept(new HistoricalDataSnapshot(listing, AggregationPeriod.FIVE_MINUTES,
-                candles, null, null));
+        callbacks.get(listing.instrumentId()).forEach(chart -> chart.accept(new HistoricalDataSnapshot(listing, AggregationPeriod.FIVE_MINUTES,
+                candles, null, null)));
         onFx(() -> null);
     }
 

@@ -4,7 +4,7 @@ Stand: 29.12.2026
 
 Ein Abo ist ein Dauerauftrag für Nachrichten: ein RSS- oder Atom-Feed eines Verlags oder einer Behörde, oder
 eine Suche, die ein Suchdienst als Feed beantwortet. Abos legt der Nutzer an oder ein Berater für ihn. Alle
-stehen in einer Liste, im Fenster „Nachrichten-Abos“ (☰ → Panel öffnen → Analyse und Nachrichten), mit Namen,
+stehen in einer Liste, im Fenster „Nachrichten-Abos“ (☰ → Fenster öffnen → Analyse und Nachrichten), mit Namen,
 Art, wer es bestellt hat, seit wann, wann zuletzt gelesen wurde, wie viele Meldungen gesammelt sind und wofür
 es gut ist. Dort wird jedes Abo auch wieder abbestellt.
 

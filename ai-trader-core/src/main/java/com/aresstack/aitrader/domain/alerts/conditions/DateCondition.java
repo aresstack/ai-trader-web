@@ -156,7 +156,7 @@ public record DateCondition(String what, int days, Dates dates) implements Alert
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return instrument.isIndex() ? Optional.of("Ein Index hat keine eigenen Termine.") : Optional.empty();
+            return instrument.isIndex() ? Optional.of("ein Index hat keine Termine") : Optional.empty();
         }
 
         @Override public boolean repeats() {

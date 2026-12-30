@@ -77,12 +77,13 @@ public final class BriefingText {
         return (number(shown, decimals) + unit + " " + sign(currency)).strip();
     }
 
-    /** "$" and "€" are read faster than their codes; every other currency keeps its code. */
+    /** "$" and "€" are read faster than their codes, an index counts points; every other currency keeps its code. */
     public static String sign(String currency) {
         if (currency == null) return "";
         return switch (currency.strip().toUpperCase(Locale.ROOT)) {
             case "USD" -> "$";
             case "EUR" -> "€";
+            case "PKT", "PKT.", "PTS", "XXP" -> "Punkte";
             default -> currency.strip();
         };
     }

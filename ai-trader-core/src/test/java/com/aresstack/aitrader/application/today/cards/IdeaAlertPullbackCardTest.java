@@ -39,6 +39,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -147,6 +148,7 @@ class IdeaAlertPullbackCardTest {
             @Override public PullbackList await(PullbackUniverse universe, PullbackSpan span, int limit, Duration patience) { return list(universe, span, limit); }
             @Override public Subscription follow(PullbackUniverse universe, PullbackSpan span, int limit, Consumer<PullbackList> onList) { throw new UnsupportedOperationException(); }
             @Override public Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span) { return Optional.empty(); }
+            @Override public Map<PullbackSpan, Double> changes(Instrument instrument) { return Map.of(); }
             @Override public Subscription examine(Instrument instrument, PullbackSpan span, Consumer<PullbackCase> onCase, Consumer<String> onProblem) { throw new UnsupportedOperationException(); }
             @Override public void mark(Pullback pullback, PullbackMark.Kind kind) { }
             @Override public List<PullbackReview> reviews() { return List.of(); }

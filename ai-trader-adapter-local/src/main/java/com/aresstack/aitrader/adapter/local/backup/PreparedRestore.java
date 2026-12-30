@@ -101,7 +101,7 @@ final class PreparedRestore {
             made = StateFile.read(state).created();
             if (runs(wanted, patience)) {
                 return Optional.of(new RestoreResult(made, parts, Optional.empty(), "Das Programm war beim Start noch einmal geöffnet. "
-                        + "Der Stand wird zurückgeholt, sobald Sie es ganz beendet haben und neu starten."));
+                        + "Der Stand wird zurückgeholt, sobald du es ganz beendet hast und neu startest."));
             }
             StateFile.check(state);
             if (wanted.hasNonNull("before")) {
@@ -122,7 +122,7 @@ final class PreparedRestore {
             String reason = failure instanceof BackupException known ? known.getMessage()
                     : failure instanceof IOException io ? StateFile.reason(io) : "";
             return Optional.of(new RestoreResult(made, parts, Optional.ofNullable(kept),
-                    ("Der Stand ließ sich nicht zurückholen, Ihre Daten sind unverändert. " + reason).strip()));
+                    ("Der Stand ließ sich nicht zurückholen, deine Daten sind unverändert. " + reason).strip()));
         }
     }
 

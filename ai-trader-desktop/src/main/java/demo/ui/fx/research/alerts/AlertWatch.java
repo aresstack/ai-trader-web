@@ -15,6 +15,7 @@ final class AlertWatch implements AutoCloseable {
 
     private final AlertDesk desk;
     private final AlertNotices notices;
+    private final Runnable afterwards;
     private final ConnectionController connection;
     private final ChangeListener<ConnectionController.State> follow;
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(task -> {
@@ -23,10 +24,14 @@ final class AlertWatch implements AutoCloseable {
         return thread;
     });
 
-    /** @param connection the connection to the broker, or null when there is none to follow */
-    AlertWatch(AlertDesk desk, AlertNotices notices, ConnectionController connection) {
+    /**
+     * @param afterwards done after every look: what follows prices without being told
+     * @param connection the connection to the broker, or null when there is none to follow
+     */
+    AlertWatch(AlertDesk desk, AlertNotices notices, Runnable afterwards, ConnectionController connection) {
         this.desk = desk;
         this.notices = notices;
+        this.afterwards = afterwards;
         this.connection = connection;
         follow = (observable, before, state) -> desk.connected(state == ConnectionController.State.CONNECTED);
         if (connection != null) {
@@ -43,6 +48,7 @@ final class AlertWatch implements AutoCloseable {
     private void look() {
         try {
             desk.tick();
+            afterwards.run();
         } catch (RuntimeException failure) {
             // The next look may go well; a timer that throws would never look again.
             LOG.log(System.Logger.Level.WARNING, "Alarme nicht geprüft", failure);

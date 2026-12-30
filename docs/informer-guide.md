@@ -8,11 +8,11 @@ gegen comdirect sind in `docs/analysis/2026-12-17-implementation-status.md` doku
 
 | Funktion | Öffnen | Platz | Folgt der Auswahl |
 |---|---|---|---|
-| Indizes (Katalog, Mitglieder, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Panel öffnen → Indizes | Slot links unten | nein |
-| Unternehmen (Profil, Bilanz, Dividende, Prognose) | Symbol in der rechten Leiste unten oder ☰ → Panel öffnen → Unternehmen | Slot rechts unten | ja, Gruppe A |
-| Analysten | Symbol in der rechten Leiste unten oder ☰ → Panel öffnen → Analysten | Slot rechts unten | ja, Gruppe A |
-| Optionsscheine (Finder) | Vorlage „Derivate“ oder ☰ → Panel öffnen → Optionsscheine | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
-| Zertifikate (Finder) | Vorlage „Derivate“ oder ☰ → Panel öffnen → Zertifikate | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
+| Indizes (Katalog, Mitglieder, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Fenster öffnen → Indizes | Slot links unten | nein |
+| Unternehmen (Profil, Bilanz, Dividende, Prognose) | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Unternehmen | Slot rechts unten | ja, Gruppe A |
+| Analysten | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Analysten | Slot rechts unten | ja, Gruppe A |
+| Optionsscheine (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Optionsscheine | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
+| Zertifikate (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Zertifikate | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
 
 Jedes Panel kann wie alle anderen angeheftet, in die Mitte gelöst oder in einen anderen
 Slot gezogen werden. Die neue Vorlage „Derivate“ enthält Chart, beide Finder und das
@@ -98,7 +98,7 @@ sehen, ob die Seite so aussieht wie angenommen.
 Arbeitsablauf:
 
 1. Eine Aktie im Index-Browser, in der Watchlist, im Chart oder über die Suche auswählen.
-2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Panel öffnen). Solange das Verknüpfungssymbol
+2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Fenster öffnen). Solange das Verknüpfungssymbol
    neben dem Basiswertfeld aktiv ist, wird die Auswahl beim Anbieter als Basiswert aufgelöst
    und eingetragen; gesucht wird noch nicht.
 3. Kriterien ergänzen. Die Filter sind die des Anbieters: Vorauswahl (Call/Put bzw.

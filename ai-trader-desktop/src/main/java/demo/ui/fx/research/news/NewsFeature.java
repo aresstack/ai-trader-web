@@ -42,7 +42,7 @@ public final class NewsFeature {
         if (demo.ui.fx.DemoMode.active()) {
             // The demo asks no outside source: invented insider reports and invented international headlines.
             intel.install(new com.aresstack.aitrader.adapter.demo.app.DemoWorldNews(setup.environment().clock()), new com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades(setup.environment().clock()),
-                    com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades.symbols());
+                    com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades.symbols(), setup.environment().clock());
         } else {
             intel.install(setup.folder("news"));
         }

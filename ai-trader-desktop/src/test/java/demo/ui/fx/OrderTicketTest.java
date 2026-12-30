@@ -1,6 +1,10 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -23,8 +27,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -42,6 +49,11 @@ class OrderTicketTest {
         MarketDataSnapshot snapshot = new MarketDataSnapshot(listing, "realtime", quote("10.1"), quote("10"),
                 quote("10.2"), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Instant.EPOCH);
+        Listing abroad = new Listing(new ListingId("SYN.NYS"), "SYN", "NYS", "New York", "USD", BigDecimal.ONE);
+        LocalDate day = LocalDate.now();
+        // One euro is 1.25 dollars.
+        CurrencyRates rates = new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB", List.of(day),
+                Map.of("USD", new double[]{1.25}))), Clock.systemUTC(), Runnable::run);
         CountDownLatch subscribed = new CountDownLatch(1);
         MarketDataPort marketData = new MarketDataPort() {
             @Override public MarketDataSnapshot load(Listing value) { return snapshot; }
@@ -107,6 +119,25 @@ class OrderTicketTest {
             awaitTrue(() -> ((Label) view[0].lookup("#order-costs")).getText().contains("verworfen"));
             onFx(() -> {
                 UiPreview.write(view[0], "order.png");
+                view[0].attachRates(rates);
+                view[0].openEntry(new WatchlistEntry("Synthetic AG", abroad));
+                return null;
+            });
+            awaitTrue(() -> !((Button) view[0].lookup("#order-ask")).isDisable());
+            onFx(() -> {
+                ((ToggleButton) view[0].lookup("#order-buy")).fire();
+                ((Button) view[0].lookup("#order-ask")).fire();
+                ((TextField) view[0].lookup("#order-quantity")).setText("10");
+                assertEquals("Kurswert ca. 102,00 USD, rund 81,60 EUR (ohne Kosten und Steuern)", ((Label) view[0].lookup("#order-estimate")).getText());
+                ((Button) view[0].lookup("#order-preview")).fire();
+                String review = ((Label) view[0].lookup("#order-review")).getText();
+                assertTrue(review.contains("Kurswert ca.: 102,00 USD, rund 81,60 EUR"), review);
+                assertFalse(review.contains("Guthaben"), "a hundred euros are enough: " + review);
+                ((TextField) view[0].lookup("#order-quantity")).setText("20");
+                ((Button) view[0].lookup("#order-preview")).fire();
+                review = ((Label) view[0].lookup("#order-review")).getText();
+                assertTrue(review.contains("übersteigt das verfügbare Guthaben"), review);
+                UiPreview.write(view[0], "order-dollars.png");
                 return null;
             });
         } finally {
