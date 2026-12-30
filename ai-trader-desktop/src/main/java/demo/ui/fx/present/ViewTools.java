@@ -135,7 +135,7 @@ public final class ViewTools {
             }
             text.append("Zu öffnen mit view_open (kind · Name):\n");
             for (PanelKind kind : PanelKind.values()) {
-                if (!kind.inMenu()) continue;
+                if (!kind.inMenu() || !host.offers(kind)) continue;
                 text.append("  ").append(kind.id()).append(" · ").append(kind.label());
                 if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
                 text.append('\n');
@@ -145,7 +145,7 @@ public final class ViewTools {
     }
 
     private String open(String kindText, String instrumentText) throws Exception {
-        PanelKind kind = kind(kindText).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kindText
+        PanelKind kind = kind(kindText).filter(host::offers).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kindText
                 + "“. view_list nennt die Arten."));
         Instrument instrument = null;
         if (!instrumentText.isBlank() && kind.instrumentBound()) {
