@@ -210,7 +210,7 @@ final class AlertsPanel implements WorkspacePanel {
         table.setPlaceholder(nothing);
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         TableColumn<Row, AlertView> state = column("", "state", Comparator.comparing(AlertView::state), StateCell::new);
-        TableColumn<Row, AlertView> name = column("Wert", "name", Comparator.comparing(AlertsPanel::name, NAMES), NameCell::new);
+        TableColumn<Row, AlertView> name = column("Name", "name", Comparator.comparing(AlertsPanel::name, NAMES), NameCell::new);
         TableColumn<Row, AlertView> price = column("Kurs", "price", Comparator.comparing((AlertView view) -> view.spot() == null ? null : view.spot().price(),
                 Comparator.nullsLast(Comparator.naturalOrder())), () -> text((cell, view) -> {
                     cell.setText(view.spot() == null ? "" : AlertText.price(view.spot().price(), AlertWords.followed(view)));

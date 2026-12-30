@@ -188,7 +188,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         realReport.setWrapText(true);
 
         groups.setId("history-groups");
-        TradingUi.column(groups, "Wertpapier", 200, row -> row.instrument().label());
+        TradingUi.column(groups, "Name", 200, row -> row.instrument().label());
         TradingUi.column(groups, "WKN", 80, row -> row.instrument().wkn());
         TradingUi.column(groups, "Konto", 110, PositionGroup::account);
         TradingUi.column(groups, "Von", 90, row -> firstDate(row).map(TradingText::date).orElse(TradingText.MISSING));
@@ -307,7 +307,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         TradingUi.number(rows, "Zeile", 50, row -> String.valueOf(row.sourceLine()));
         TradingUi.column(rows, "Art", 70, row -> row.side() == OrderDraft.Side.BUY ? "Kauf" : "Verkauf");
         TradingUi.column(rows, "Geschäftstag", 90, row -> TradingText.date(row.tradeDate()));
-        TradingUi.column(rows, "Wertpapier", 220, row -> row.instrument().label());
+        TradingUi.column(rows, "Name", 220, row -> row.instrument().label());
         TradingUi.column(rows, "WKN", 80, row -> row.instrument().wkn());
         TradingUi.number(rows, "Stück", 70, row -> TradingText.quantity(row.quantity()));
         TradingUi.number(rows, "Kurs", 80, row -> TradingText.price(row.price()));

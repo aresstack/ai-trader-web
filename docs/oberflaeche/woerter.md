@@ -10,6 +10,7 @@ auftaucht. Kommentare, Namen im Code und englische Texte für Entwickler und Mod
 | So heißt es | So nicht | Wo es trotzdem steht |
 |---|---|---|
 | **Wertpapier** | Instrument | Suchwörter; die Instrumente der Börsenmusik |
+| **Name** (die Spalte, die sagt, um welches Papier es geht, neben WKN und ISIN) | Instrument, Wert | „Aktie“, „Produkt“ und „Unternehmen“, wo eine Liste nichts anderes enthält; „Wert“ als Spalte ist immer Geld |
 | **Spanne** (Abstand zwischen Geld und Brief) | Spread | Suchwörter, im Lexikon unter „auch“ |
 | **Gewinnschwelle**, **Rest-Gewinnschwelle** | Break-even | Suchwörter, im Lexikon unter „auch“ |
 | **Stopp**, **Stopps** (der Kurs, bei dem du aussteigst, und sein Feld) | Stop | Name der Orderart, siehe unten |
