@@ -120,7 +120,8 @@ final class LessonStage {
         if (!separate) return;
         if (orders) goals.depot().ifPresent(depot -> depot.take(store));
         home = Fx.call(perspectives::activeId);
-        CommandResult created = execute(new WorkspaceCommand.CreatePerspective(NAME, null));
+        // Apart from the user's own: what a lesson shows does not come along into them.
+        CommandResult created = execute(new WorkspaceCommand.CreatePerspective(NAME, null, true));
         if (!created.ok()) throw new IllegalStateException(created.message());
         own = created.reference();
         // Known to the next start of the program, should this one end in the middle of the lesson.

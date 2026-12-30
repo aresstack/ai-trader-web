@@ -19,14 +19,15 @@ import java.util.function.UnaryOperator;
  */
 public final class QuoteChoices {
     /**
-     * @param side        whether the venues are compared for a purchase or for a sale
+     * @param side        whether the order in question is a purchase or a sale
      * @param amount      what the order is about; empty until the user names an amount, then the usual stake applies
      * @param currentOnly only venues with a current price are listed
-     * @param depthTimes  the order book also shows when each price was made
+     * @param depthSums   the order book also shows how many pieces there are from the best price up to each one
      * @param depthOrders the order book also shows how many orders stand behind each price
+     * @param depthTimes  the order book also shows when each price was made
      */
-    public record Values(Side side, Optional<OrderAmount> amount, boolean currentOnly, boolean depthTimes, boolean depthOrders) {
-        public static final Values FIRST = new Values(Side.BUY, Optional.empty(), false, false, false);
+    public record Values(Side side, Optional<OrderAmount> amount, boolean currentOnly, boolean depthSums, boolean depthOrders, boolean depthTimes) {
+        public static final Values FIRST = new Values(Side.BUY, Optional.empty(), false, false, false, false);
 
         public Values {
             side = side == null ? Side.BUY : side;
@@ -34,23 +35,27 @@ public final class QuoteChoices {
         }
 
         public Values withSide(Side changed) {
-            return new Values(changed, amount, currentOnly, depthTimes, depthOrders);
+            return new Values(changed, amount, currentOnly, depthSums, depthOrders, depthTimes);
         }
 
         public Values withAmount(OrderAmount changed) {
-            return new Values(side, Optional.ofNullable(changed), currentOnly, depthTimes, depthOrders);
+            return new Values(side, Optional.ofNullable(changed), currentOnly, depthSums, depthOrders, depthTimes);
         }
 
         public Values withCurrentOnly(boolean changed) {
-            return new Values(side, amount, changed, depthTimes, depthOrders);
+            return new Values(side, amount, changed, depthSums, depthOrders, depthTimes);
         }
 
-        public Values withDepthTimes(boolean changed) {
-            return new Values(side, amount, currentOnly, changed, depthOrders);
+        public Values withDepthSums(boolean changed) {
+            return new Values(side, amount, currentOnly, changed, depthOrders, depthTimes);
         }
 
         public Values withDepthOrders(boolean changed) {
-            return new Values(side, amount, currentOnly, depthTimes, changed);
+            return new Values(side, amount, currentOnly, depthSums, changed, depthTimes);
+        }
+
+        public Values withDepthTimes(boolean changed) {
+            return new Values(side, amount, currentOnly, depthSums, depthOrders, changed);
         }
     }
 

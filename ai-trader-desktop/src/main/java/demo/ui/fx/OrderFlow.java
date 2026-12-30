@@ -61,7 +61,7 @@ public final class OrderFlow {
     private final Executor worker;
     private final Executor window;
     private final Consumer<String> report;
-    private Runnable accepted = () -> { };
+    private Consumer<OrderSubmission> accepted = result -> { };
     private Consumer<String> refused = reason -> { };
 
     public OrderFlow(OrderDesk desk, Asker asker, Executor worker, Executor window, Consumer<String> report) {
@@ -73,7 +73,7 @@ public final class OrderFlow {
     }
 
     /** Called on the window's thread after an order, a change or a cancellation was accepted. */
-    public OrderFlow onAccepted(Runnable handler) {
+    public OrderFlow onAccepted(Consumer<OrderSubmission> handler) {
         accepted = handler;
         return this;
     }
@@ -213,7 +213,7 @@ public final class OrderFlow {
                 ? desk.practiceBroker().map(broker -> PracticeWords.outcome(result, broker)).orElseGet(result::message) : describe(result);
         window.execute(() -> {
             report.accept(text);
-            if (result.outcome() == OrderSubmission.Outcome.ACCEPTED) accepted.run();
+            if (result.outcome() == OrderSubmission.Outcome.ACCEPTED) accepted.accept(result);
             else refused.accept(text);
         });
     }

@@ -7,8 +7,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Persists collected index data: the latest catalog and, per index, every composition snapshot
- * ever collected. Snapshots are appended, never overwritten, so changes stay traceable.
+ * Persists collected index data: the latest catalog and, per index, the composition snapshots.
+ * Snapshots are appended, never overwritten, so changes stay traceable; of equal ones in a row a
+ * store may keep only the first and the last.
  */
 public interface IndexDataStore {
     Optional<IndexCatalog> loadCatalog();
