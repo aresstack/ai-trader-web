@@ -10,11 +10,13 @@ import com.aresstack.aitrader.application.impact.Industries;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.PublicNews;
+import com.aresstack.aitrader.application.news.reaction.NewsReactions;
 import com.aresstack.aitrader.application.news.story.HeadlineReader;
 import com.aresstack.aitrader.application.news.story.NewsArchive;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsLook;
 import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.application.sources.Watched;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
@@ -65,8 +67,23 @@ final class NewsDeskSetup {
         }
         // A key or a feed the user sets up elsewhere brings its headlines without a click here.
         MarketIntel.get().onSourcesChanged(desk::read);
+        measure(setup, desk, companies, clock, zone);
         if (setup.context().watchlists() != null) setup.context().watchlists().observe(lists -> desk.arrangeSoon());
         return desk.start();
+    }
+
+    /** What the prices made of the news, for whoever shows them, and for how much a story matters. */
+    private static void measure(ResearchSetup setup, NewsDesk desk, Companies companies, Clock clock, ZoneId zone) {
+        if (setup.context().overview() == null) return;
+        NewsReactions reactions = new NewsReactions(new ReactionPrices(setup.context().overview(), setup.context().listingPreference(), companies,
+                () -> setup.services().find(DailyHistory.class).orElse(null)), clock, zone);
+        ConnectionController connection = setup.context().connection();
+        if (connection != null) {
+            reactions.online(connection.state() == ConnectionController.State.CONNECTED);
+            connection.stateProperty().addListener((observable, before, now) -> reactions.online(now == ConnectionController.State.CONNECTED));
+        }
+        reactions.follow(desk);
+        setup.services().provide(NewsReactions.class, reactions);
     }
 
     /** The broker's public news pages; the demo invents them, and a program without a broker asks nothing outside. */

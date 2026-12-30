@@ -105,6 +105,7 @@ class NewsReactionsTest {
         assertEquals(List.of("DEMO", "Xetra 5m"), read());
         assertEquals(-5, reactions.answer(late).orElseThrow().hour(), 0.001);
         assertEquals(0, reactions.answer(early).orElseThrow().day(), 0.001);
+        assertEquals(-5, reactions.answer(late).orElseThrow().first(), 0.001);
         assertEquals(-5, reactions.answer(early).orElseThrow().since(), 0.001);
         // Only the candles are read again, and only once they are old.
         assertEquals(List.of(), read());

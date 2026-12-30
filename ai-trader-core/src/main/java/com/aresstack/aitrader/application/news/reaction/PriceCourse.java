@@ -131,8 +131,9 @@ final class PriceCourse {
             return Optional.of(new PriceReaction(listing, prices[before], prices[before], Instant.ofEpochMilli(ends[before]), null, null, null,
                     hours.nextOpening(readAt).orElse(null), line(before)));
         }
+        int day = lastOfFirstDay(known, first);
         return Optional.of(new PriceReaction(listing, prices[before], prices[last], Instant.ofEpochMilli(ends[last]),
-                exact && !daily() ? hour(known, before, first) : null, percent(before, lastOfFirstDay(known, first)), percent(before, last), null, line(before)));
+                exact && !daily() ? hour(known, before, first) : null, over(day) ? percent(before, day) : null, percent(before, last), null, line(before)));
     }
 
     /** What nobody could trade on that day belongs to the next one; prices after the close count as its beginning. */

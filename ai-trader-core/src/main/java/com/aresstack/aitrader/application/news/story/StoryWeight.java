@@ -46,6 +46,11 @@ public final class StoryWeight {
     private StoryWeight() {
     }
 
+    /** Whether a story with this label is about something that moves whole markets, e.g. "Zinsen", and not about a company. */
+    public static boolean world(String label) {
+        return THEMES.containsKey(label);
+    }
+
     /** The weight of a theme of the world situation. */
     static int of(String theme) {
         return THEMES.getOrDefault(theme, 2);

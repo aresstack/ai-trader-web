@@ -656,6 +656,8 @@
 .sparkline .area { -fx-stroke: null; -fx-fill: transparent; }
 .sparkline .reference { -fx-stroke: -at-text-faint; -fx-stroke-width: 1; -fx-stroke-dash-array: 2 3; -fx-stroke-line-cap: butt; -fx-opacity: 0.7; }
 .sparkline .end { -fx-fill: -at-text-muted; -fx-stroke: null; }
+.sparkline .before { -fx-stroke: -at-text-faint; -fx-stroke-width: 1.2; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; -fx-fill: null; }
+.sparkline .moment { -fx-stroke: -at-text-muted; -fx-stroke-width: 1; -fx-stroke-line-cap: butt; }
 .sparkline.up .line { -fx-stroke: -at-up; }
 .sparkline.up .area { -fx-fill: -at-tick-up; }
 .sparkline.up .end { -fx-fill: -at-up; }

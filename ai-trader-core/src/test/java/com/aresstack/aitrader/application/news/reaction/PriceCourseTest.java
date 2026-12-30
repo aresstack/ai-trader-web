@@ -73,14 +73,18 @@ class PriceCourseTest {
         assertEquals(-3, reaction.since(), 0.001);
         assertEquals(at("16 12:00"), reaction.at());
         assertTrue(reaction.traded());
+        assertEquals(List.of("1. Stunde: −4 %", "1. Tag: −5 %", "Seitdem: −3 %"), ReactionText.moves(reaction, at("16 12:03"), BERLIN));
+        assertEquals("Xetra, 12:00", ReactionText.place(reaction, at("16 12:03"), BERLIN));
     }
 
     @Test void aReportOverNightMeetsTheOpening() {
-        PriceReaction reaction = course(XETRA, AggregationPeriod.FIVE_MINUTES, at("15 14:00"), steps("15 09:00", 104, "15 09:50", 106, "15 10:10", 103), WEEK)
-                .after(at("15 07:12"), true).orElseThrow();
+        Function<Instant, Double> price = steps("15 09:00", 104, "15 09:50", 106, "15 10:10", 103.5);
+        PriceReaction reaction = course(XETRA, AggregationPeriod.FIVE_MINUTES, at("15 14:00"), price, WEEK).after(at("15 07:12"), true).orElseThrow();
         assertEquals(6, reaction.hour(), 0.001);
-        assertEquals(3, reaction.day(), 0.001);
-        assertEquals(3, reaction.since(), 0.001);
+        assertNull(reaction.day(), "the day still runs");
+        assertEquals(3.5, reaction.first(), 0.001);
+        assertEquals(List.of("1. Stunde: +6 %", "Seitdem: +3,5 %"), ReactionText.moves(reaction, at("15 14:00"), BERLIN));
+        assertEquals(3.5, course(XETRA, AggregationPeriod.FIVE_MINUTES, at("15 18:00"), price, WEEK).after(at("15 07:12"), true).orElseThrow().day(), 0.001);
     }
 
     @Test void theFirstHourIsToldWhenItIsOver() {
@@ -96,6 +100,10 @@ class PriceCourseTest {
         assertNull(reaction.day());
         assertEquals(at("16 09:00"), reaction.opens());
         assertEquals(reaction.line().prices().size() - 1, reaction.line().known());
+        assertEquals(List.of("Handel ab morgen, 09:00"), ReactionText.moves(reaction, at("15 21:00"), BERLIN));
+        assertEquals("Handel ab 09:00", ReactionText.opens(reaction, at("16 07:00"), BERLIN));
+        assertEquals("Handel ab Mittwoch, 09:00", ReactionText.opens(reaction, at("13 12:00"), BERLIN));
+        assertEquals("Noch kein Handel", ReactionText.opens(reaction, at("16 09:10"), BERLIN));
     }
 
     @Test void aReportShortlyBeforeTheCloseIsAnsweredTheNextMorning() {
@@ -109,8 +117,8 @@ class PriceCourseTest {
         String[] hours = {"14 15:30-22:00", "15 15:30-23:59", "16 15:30-22:00"};
         // Traded after the close as well: this counts at once, and with the next day goes on until its end.
         PriceCourse evening = course(NEW_YORK, AggregationPeriod.FIVE_MINUTES, at("15 23:30"), steps("15 22:05", 92), hours);
-        assertEquals(-8, evening.after(at("15 22:05"), true).orElseThrow().day(), 0.001);
-        PriceCourse nextDay = course(NEW_YORK, AggregationPeriod.FIVE_MINUTES, at("16 23:30"), steps("15 22:05", 92, "16 15:30", 90), hours);
+        assertEquals(-8, evening.after(at("15 22:05"), true).orElseThrow().first(), 0.001);
+        PriceCourse nextDay = course(NEW_YORK, AggregationPeriod.FIVE_MINUTES, at("17 08:00"), steps("15 22:05", 92, "16 15:30", 90), hours);
         PriceReaction reaction = nextDay.after(at("15 22:05"), true).orElseThrow();
         assertEquals(-8, reaction.hour(), 0.001);
         assertEquals(-10, reaction.day(), 0.001);
@@ -136,7 +144,7 @@ class PriceCourseTest {
     @Test void onlyTheDayIsKnown() {
         PriceReaction reaction = course(XETRA, AggregationPeriod.FIVE_MINUTES, at("15 14:00"), steps("15 11:00", 97), WEEK).after(at("15 00:00"), false).orElseThrow();
         assertNull(reaction.hour());
-        assertEquals(-3, reaction.day(), 0.001);
+        assertEquals(-3, reaction.first(), 0.001);
     }
 
     @Test void withoutAPriceBeforeTheReportThereIsNoAnswer() {

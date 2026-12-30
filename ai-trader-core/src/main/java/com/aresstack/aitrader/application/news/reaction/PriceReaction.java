@@ -17,7 +17,7 @@ import java.util.Objects;
  * @param at      when the newest price was made
  * @param hour    the move in the first hour of trading after the report; null while that hour runs, and where nobody can
  *                tell because only the day of the report is known or only daily prices are left
- * @param day     the move until the end of the first trading day after the report, or until now while it runs
+ * @param day     the move until the end of the first trading day after the report; null while that day runs
  * @param since   the move until the newest price; null as long as nobody has traded since the report
  * @param opens   when trading goes on, as long as nobody has traded since; null otherwise or where it is not known
  * @param line    the prices around the report
@@ -41,5 +41,10 @@ public record PriceReaction(Listing listing, double before, double price, Instan
     /** Whether anybody has traded since the report. */
     public boolean traded() {
         return since != null;
+    }
+
+    /** The move on the first trading day after the report, as far as it has gone; null as long as nobody has traded since. */
+    public Double first() {
+        return day != null ? day : since;
     }
 }

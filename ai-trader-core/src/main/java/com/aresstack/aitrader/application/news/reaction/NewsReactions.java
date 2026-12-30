@@ -51,7 +51,12 @@ import java.util.stream.Stream;
 public final class NewsReactions implements AutoCloseable {
     /** Where the prices come from. Every call may wait for the broker; only the thread of this service calls. */
     public interface Prices {
-        /** Where a security trades, with the security itself where its trading hours depend on it, e.g. of an index. */
+        /**
+         * Where a security trades.
+         *
+         * @param instrument the security itself, on which its trading hours may depend, e.g. those of an index; null when the venue
+         *                   alone decides them
+         */
         record Place(Instrument instrument, Listing listing) {
         }
 
@@ -248,9 +253,9 @@ public final class NewsReactions implements AutoCloseable {
         return about.size() > SUBJECTS ? Stream.empty() : about.stream();
     }
 
-    /** How far the share a report is about went by the end of its first trading day, in percent; of two shares the one that went further. */
+    /** How far the share a report is about went on its first trading day, in percent; of two shares the one that went further. */
     public Optional<Double> move(NewsStory story) {
-        return subjects(story).map(isin -> answer(Question.of(story, isin))).flatMap(Optional::stream).map(PriceReaction::day).filter(Objects::nonNull)
+        return subjects(story).map(isin -> answer(Question.of(story, isin))).flatMap(Optional::stream).map(PriceReaction::first).filter(Objects::nonNull)
                 .max(Comparator.comparingDouble(Math::abs));
     }
 
