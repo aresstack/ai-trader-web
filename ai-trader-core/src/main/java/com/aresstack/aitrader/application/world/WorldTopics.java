@@ -111,11 +111,19 @@ public final class WorldTopics {
             topics.put(entry.name, new WorldTopic(entry.name, entry.one("thema"), entry.one("titel"), entry.one("hin"), entry.one("her"),
                     entry.one("regeln"), List.copyOf(entry.codes("land")), "land".equals(entry.one("je")), entry.codes("ohne"),
                     entry.codes("nur"), !entry.one("zusammen").isEmpty(),
-                    "ja".equals(entry.one("euroraum")), "ja".equals(entry.one("allein"))));
+                    "ja".equals(entry.one("euroraum")), "ja".equals(entry.one("allein")), figures(entry.one("termine"))));
             conditions.put(entry.name, alternatives);
             exclusions.put(entry.name, group(String.join("|", entry.all("nicht"))));
             directionOf.put(entry.name, entry.one("richtung"));
         }
+    }
+
+    /** "zinsentscheid US | inflation" */
+    private static List<WorldTopic.Figures> figures(String line) {
+        return Arrays.stream(line.split("\\|")).map(String::strip).filter(text -> !text.isEmpty()).map(text -> {
+            String[] words = text.split("\\s+");
+            return new WorldTopic.Figures(words[0], words.length == 1 ? "" : words[1]);
+        }).toList();
     }
 
     private static List<Entry> blocks(List<String> lines) {
