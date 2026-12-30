@@ -109,13 +109,19 @@ public final class PatternQuality {
         return closeness(value < from ? from - value : value - to, fade);
     }
 
-    /** The two highs and the two lows of a formation between two borders, as {highs, lows}; null when the points do not fit. */
+    /**
+     * The outer two highs and the outer two lows of a formation between two borders, as {highs, lows}; null
+     * when the points do not fit.
+     */
     private static double[][] borders(PatternMatch match) {
         List<PatternMatch.Point> p = match.points();
-        if (p.size() != 4 || match.lines().size() < 2) return null;
+        int last = p.size() - 1;
+        if (p.size() < 4 || match.lines().size() < 2) return null;
         boolean highFirst = p.get(0).price() > p.get(1).price();
-        PatternMatch.Point h0 = p.get(highFirst ? 0 : 1), h1 = p.get(highFirst ? 2 : 3);
-        PatternMatch.Point l0 = p.get(highFirst ? 1 : 0), l1 = p.get(highFirst ? 3 : 2);
+        // Highs and lows take turns, so every second point from either end is of the same kind.
+        boolean highLast = highFirst == (last % 2 == 0);
+        PatternMatch.Point h0 = p.get(highFirst ? 0 : 1), h1 = p.get(highLast ? last : last - 1);
+        PatternMatch.Point l0 = p.get(highFirst ? 1 : 0), l1 = p.get(highLast ? last - 1 : last);
         return new double[][] {{h0.index(), h0.price(), h1.index(), h1.price()}, {l0.index(), l0.price(), l1.index(), l1.price()}};
     }
 
