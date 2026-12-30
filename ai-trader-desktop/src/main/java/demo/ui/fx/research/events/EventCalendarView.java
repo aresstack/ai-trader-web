@@ -508,7 +508,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         marked = "";
         if (followed == null) return;
         Set<String> keys = desk.links().of(followed).keys();
-        page.chosen().stream().filter(item -> item.group().company() && !item.day().isBefore(today))
+        page.chosen().stream().filter(item -> item.group().security() && !item.day().isBefore(today))
                 .filter(item -> item.entries().stream().anyMatch(entry -> keys.contains(entry.subject().isin()) || keys.contains(entry.subject().symbol())))
                 .findFirst().ifPresent(item -> marked = item.id());
     }
@@ -608,6 +608,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
 
     @Override public void close() {
         closed = true;
+        detail.close();
         for (PauseTransition wait : List.of(soon, briefs, clock, noteEnds)) wait.stop();
         for (AutoCloseable subscription : subscriptions) {
             try {

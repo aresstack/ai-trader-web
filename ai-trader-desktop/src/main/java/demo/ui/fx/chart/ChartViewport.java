@@ -52,6 +52,23 @@ final class ChartViewport {
         start = inView(start);
     }
 
+    /**
+     * The series begins later than before, or earlier for a negative count, while the rest of it is the same: the window
+     * keeps the candles it shows. Call it before {@link #resize}.
+     */
+    void shift(int dropped) {
+        if (dropped == 0 || size == 0) return;
+        if (start <= 0 && start + slots >= size) {
+            // Everything is on screen and stays so; a series that has become longer is fitted by resize.
+            if (dropped < 0) return;
+            slots = Math.max(1, slots - dropped);
+            size = Math.max(0, size - dropped);
+            return;
+        }
+        size = Math.max(0, size - dropped);
+        start -= dropped;
+    }
+
     /** Take over another viewport's window and price range, e.g. for a print copy. */
     void copyFrom(ChartViewport other) {
         size = other.size;

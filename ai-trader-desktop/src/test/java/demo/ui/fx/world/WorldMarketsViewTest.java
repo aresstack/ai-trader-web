@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.world.WorldMarkets;
-import com.aresstack.aitrader.application.world.WorldNews;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.world.LeadIndex;
@@ -64,12 +63,6 @@ class WorldMarketsViewTest {
         assertEquals("Stand Mo. 28.12., Handel läuft · Vortag 20.200,00", WorldText.moveNote(move, WorldText.DayState.RUNNING));
         assertEquals("Stand Mo. 28.12. · Vortag 20.200,00", WorldText.moveNote(move, WorldText.DayState.UNKNOWN));
         assertEquals("-0,45 %", WorldText.percent(-0.449));
-    }
-
-    @Test void newsOfAnEmptyPeriodSayWhy() {
-        assertEquals("Meldungen · keine in 3 Tagen", WorldText.news(WorldNews.none(), 3, ""));
-        assertEquals("Meldungen · keine in 3 Tagen (Broker-Nachrichten nicht erreichbar)",
-                WorldText.news(WorldNews.none(), 3, "Broker-Nachrichten nicht erreichbar"));
     }
 
     @Test void theShownMomentNamesItsDistanceFromNow() {

@@ -56,6 +56,7 @@ class IdeasInProgramTest {
     private static final AccountId BANK = new AccountId("DEMO-DEPOT-1");
     @TempDir Path home;
     private DemoDesk program;
+    private long calmSince;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
@@ -95,10 +96,13 @@ class IdeasInProgramTest {
         Thread.sleep(500);
     }
 
-    /** All prices are there and measured, and the ideas know it. */
+    /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
     private boolean settled() {
         EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        return measured.state() == EvidenceStatus.State.READY && measured.securities() > 60 && !desk().stale() && !desk().ideas().progress().running();
+        boolean calm = measured.state() == EvidenceStatus.State.READY && measured.securities() > 60 && !desk().stale() && !desk().ideas().progress().running();
+        if (!calm) calmSince = 0;
+        else if (calmSince == 0) calmSince = System.nanoTime();
+        return calm && System.nanoTime() - calmSince > 1_200_000_000L;
     }
 
     private ProductTable.Way way(TraderProfile.Product kind) throws Exception {

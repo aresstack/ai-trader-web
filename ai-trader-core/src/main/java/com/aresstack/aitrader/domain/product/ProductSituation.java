@@ -231,7 +231,8 @@ public final class ProductSituation {
         if (curve == null) return List.of();
         List<Outlook> rows = new ArrayList<>();
         for (int percent : MOVES) {
-            BigDecimal moved = rounded(curve.start() * (1 + percent / 100.0));
+            // Without a move it is worth what it is worth, to the last digit.
+            BigDecimal moved = percent == 0 ? BigDecimal.valueOf(curve.start()) : rounded(curve.start() * (1 + percent / 100.0));
             rows.add(new Outlook(percent, moved, outlookDays().stream().map(day -> valueAt(moved, day).orElseThrow()).toList()));
         }
         return List.copyOf(rows);

@@ -419,8 +419,10 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 
 - Titelleiste (`TitleBar`): links Menü und Perspektiven-Tabs mit „+“, rechts globale Suche, Zinsen
   und Dollarkurs, Uhr, Fensterknöpfe; der Name steht nur bei genug Platz in der Mitte. Keine
-  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand; in schmalen
-  Fenstern geben zuerst die freie Mitte, die Tabs, die Suche und die Kennzahlen Platz ab.
+  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand. Die Namen der
+  Perspektiven bleiben ganz lesbar: Ihr Schließkreuz zeigt nur der aktive Reiter und der unter der Maus,
+  und in schmalen Fenstern geben zuerst die freie Mitte, die Kennzahlen neben der Uhr und das Suchfeld
+  Platz ab. Erst danach werden die längsten Namen gekürzt (`PerspectiveTabs.widths`).
 - Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Panel
   offen; Icons per Drag-and-drop zwischen allen vier Bereichen und auf die Mitte verschiebbar
   (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
@@ -544,8 +546,8 @@ Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikato
 6M, 3M, 6W, 3W, 1½W, 1T; Reihenfolge längster zuerst = Legendenreihenfolge) mit festen
 Spektralfarben (warm = kurz: 1T rot, 1½W orange, 3W gelb, 6W gelbgrün, 3M grün, 6M cyan, 1J
 blau, 2J indigo, 4J blauviolett, 8J violett), die unabhängig von Thema und Auswahl gleich
-bleiben. „1T“ ist der letzte Handelstag: angefragt werden einige Tage, behalten wird nur die
-jüngste Sitzung in den Daten, damit am Wochenende der Freitag erscheint statt nichts.
+bleiben. „1T“ ist der letzte Handelstag nach derselben Regel wie im Chart
+([Zeiträume nach Börsentagen](../domain/boersentage.md)); die längeren Zeiträume zählen vom letzten Handelstag zurück.
 `MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: der **angeforderte**
 Zeitraum (`Timeframe.span`) wird auf die volle Breite abgebildet (x = 0 nomineller Beginn,
 x = 1 letzte Kerze), die Kursachse bleibt gemeinsam. Liefert der Anbieter weniger Historie

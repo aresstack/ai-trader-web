@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.product.Holding;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSituation.Level;
+import com.aresstack.aitrader.domain.product.ProductSwitch;
 import com.aresstack.aitrader.domain.product.ProductText;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -44,8 +45,12 @@ record ProductPicture(ProductSituation situation, String title, String descripti
         }
     }
 
-    /** What becomes of the product when the underlying moves. */
-    record Row(String move, String underlying, List<Figure> values) {
+    /**
+     * What becomes of the product when the underlying moves.
+     *
+     * @param best the column that brings more, of the last day and the change; -1 when nothing is compared
+     */
+    record Row(String move, String underlying, List<Figure> values, int best) {
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
@@ -55,9 +60,13 @@ record ProductPicture(ProductSituation situation, String title, String descripti
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     private static final DecimalFormatSymbols GERMAN = DecimalFormatSymbols.getInstance(Locale.GERMANY);
 
-    static ProductPicture of(ProductSituation situation) {
+    /** @param change the change to compare with keeping the product; null for none */
+    static ProductPicture of(ProductSituation situation, ProductSwitch change) {
+        ProductSwitch compared = change != null && change.comparable() && !situation.outlook().isEmpty() ? change : null;
+        List<String> days = new ArrayList<>(situation.outlookDays().stream().map(day -> day(day, situation.today())).toList());
+        if (compared != null) days.add("mit Wechsel");
         return new ProductPicture(situation, ProductText.title(situation.link()), ProductText.describe(situation.link()), Ui.unitsKept(ProductText.sentence(situation)),
-                figures(situation), situation.outlookDays().stream().map(day -> day(day, situation.today())).toList(), rows(situation));
+                figures(situation), List.copyOf(days), rows(situation, compared));
     }
 
     // ── Figures ─────────────────────────────────────────────────
@@ -103,7 +112,7 @@ record ProductPicture(ProductSituation situation, String title, String descripti
                 + piece(situation.price().orElseThrow(), situation) + ".")).orElseGet(() -> missing("Wert", situation)));
         Optional<Figure> profit = situation.profit().map(gain -> new Figure(gain.signum() < 0 ? "Verlust" : "Gewinn",
                 signed(gain) + situation.profitShare().map(share -> " (" + AlertText.signedPercent(share.doubleValue() * 100) + ")").orElse(""),
-                "Gegenüber deinem Kaufkurs von " + piece(holding.cost().orElseThrow(), situation) + ", ohne Gebühren.", gain.signum(), false));
+                "Gegenüber deinem Einstand von " + piece(holding.cost().orElseThrow(), situation) + " je Stück, vor der Gebühr für den Verkauf.", gain.signum(), false));
         figures.add(profit.orElseGet(() -> missing("Gewinn", situation, "Dein Kaufkurs ist nicht bekannt.")));
     }
 
@@ -116,7 +125,8 @@ record ProductPicture(ProductSituation situation, String title, String descripti
         boolean gains = change.signum() > 0;
         String text = situation.holding().isPresent() ? signed(change)
                 : situation.lossPerDayShare().map(loss -> AlertText.signedPercent(-loss.doubleValue() * 100)).orElse("–");
-        return Optional.of(Figure.of(name, text, "So viel " + (gains ? "gewinnt " : "verliert ") + product + " an jedem Tag, an dem sich " + share + " nicht bewegt."));
+        String part = situation.holding().isEmpty() ? "" : situation.lossPerDayShare().map(loss -> " Das sind " + ProductText.percent(loss.doubleValue()) + " vom Wert.").orElse("");
+        return Optional.of(Figure.of(name, text, "So viel " + (gains ? "gewinnt " : "verliert ") + product + " an jedem Tag, an dem sich " + share + " nicht bewegt." + part));
     }
 
     private static Figure level(String name, Level level, ProductSituation situation, String explanation) {
@@ -154,9 +164,26 @@ record ProductPicture(ProductSituation situation, String title, String descripti
 
     // ── What if ─────────────────────────────────────────────────
 
-    private static List<Row> rows(ProductSituation situation) {
-        return situation.outlook().stream().map(row -> new Row(row.percent() == 0 ? "wie jetzt" : AlertText.signedPercent(row.percent()).replace(",0", ""),
-                AlertText.price(cents(row.underlying()), situation.underlyingCurrency()), row.values().stream().map(value -> outcome(value, situation)).toList())).toList();
+    private static List<Row> rows(ProductSituation situation, ProductSwitch change) {
+        List<Row> rows = new ArrayList<>();
+        for (ProductSituation.Outlook row : situation.outlook()) {
+            List<Figure> values = new ArrayList<>(row.values().stream().map(value -> outcome(value, situation)).toList());
+            Optional<Money> changed = change == null ? Optional.empty() : change.changed(row.underlying());
+            int best = changed.map(value -> values.size() - (row.values().getLast().compareTo(value) >= 0 ? 1 : 0)).orElse(-1);
+            if (change != null) values.add(changed.map(value -> changed(value, change, situation)).orElseGet(() -> Figure.of("", "–", "")));
+            rows.add(new Row(row.percent() == 0 ? "wie jetzt" : AlertText.signedPercent(row.percent()).replace(",0", ""),
+                    AlertText.price(cents(row.underlying()), situation.underlyingCurrency()), List.copyOf(values), best));
+        }
+        return List.copyOf(rows);
+    }
+
+    /** What there is on the last day of the old product after a change, against what was once paid for the old one. */
+    private static Figure changed(Money value, ProductSwitch change, ProductSituation situation) {
+        Figure outcome = outcome(value, situation);
+        String day = day(change.day(), situation.today());
+        return new Figure("", outcome.text(), "So viel hast du am " + day + ", wenn du jetzt wechselst: " + AlertText.number(change.next().holding().orElseThrow().quantity())
+                + " Stück " + ProductText.kind(change.next().link()) + (change.rest().signum() > 0 ? " und " + money(change.rest()) + " übrig" : "") + ". "
+                + outcome.explanation(), outcome.tone(), false);
     }
 
     /** What a sale brings, green above the money put in and red below it. */
@@ -181,6 +208,11 @@ record ProductPicture(ProductSituation situation, String title, String descripti
     /** "heute", "16. März", and with the year when it is another one. */
     static String day(LocalDate day, LocalDate today) {
         return day.equals(today) ? "heute" : (day.getYear() == today.getYear() ? SHORT_DAY : SHORT_DAY_AND_YEAR).format(day);
+    }
+
+    /** "19.06.2026". */
+    static String date(LocalDate day) {
+        return DAY.format(day);
     }
 
     /** The price of one piece, with as many digits as the product is quoted with now, so that columns line up. */

@@ -144,7 +144,7 @@ class WorldToolsTest {
         assertFalse(us.contains("Einzelhandel"), us);
         String topic = call(toolbox, "world_events", Map.of("topic", "einzelhandel"));
         assertTrue(topic.contains("Do. 31.12.2026 ohne Uhrzeit | Deutschland | Einzelhandelsumsatz"), topic);
-        assertTrue(call(toolbox, "world_events", Map.of("place", "Japan")).contains("weltweit 2 Wirtschaftstermine"));
+        assertTrue(call(toolbox, "world_events", Map.of("place", "Japan")).contains("weltweit 2 Termine"));
     }
 
     @Test void aFigureOfTheCalendarIsCalledByItsGermanNameAndPeriod() throws Exception {
@@ -168,7 +168,7 @@ class WorldToolsTest {
         assertTrue(text.contains("Leitindizes · 2 von 4 mit Kurs"), text);
         assertTrue(text.contains("stärkste: Japan Nikkei 225 +1,00 %"), text);
         assertTrue(text.contains("Meldungen der letzten 3 Tage · 4, am meisten über Vereinigte Staaten 2"), text);
-        assertTrue(text.contains("Wirtschaftstermine der nächsten 7 Tage · 0"), text);
+        assertTrue(text.contains("Termine der nächsten 7 Tage · 0"), text);
     }
 
     @Test void placesAreUnderstoodByNameCodeAndRegion() {
