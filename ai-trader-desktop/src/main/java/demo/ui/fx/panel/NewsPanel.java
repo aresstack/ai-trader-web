@@ -33,6 +33,7 @@ final class NewsPanel implements WorkspacePanel {
         this.context = context;
         this.tradingWorkspace = workspace;
         view = new LiveNewsView(context.news(), context.articles(), context.connection());
+        context.research().find(com.aresstack.aitrader.application.news.NewsInGerman.class).ifPresent(view::setGerman);
         onlySelected.setOnAction(event -> workspace.execute(
                 new WorkspaceCommand.ConfigureNews(this.state.panelId(), onlySelected.isSelected())));
         view.showFilterToggle(true);
@@ -86,6 +87,7 @@ final class NewsPanel implements WorkspacePanel {
                 focus.listing(), chosen.headline(), chosen.source(), chosen.time()));
         items.add(thesis);
         items.add(new SeparatorMenuItem());
+        items.addAll(view.languageOptions());
         items.addAll(view.layoutOptions());
         items.add(new SeparatorMenuItem());
         items.addAll(view.exportOptions());
