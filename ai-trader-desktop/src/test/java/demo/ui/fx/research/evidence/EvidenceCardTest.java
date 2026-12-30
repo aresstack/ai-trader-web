@@ -17,13 +17,16 @@ import com.aresstack.aitrader.domain.evidence.Verdict;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
@@ -170,6 +173,61 @@ class EvidenceCardTest {
         });
     }
 
+    @Test void theMeasurementStopsAndGoesOnFromTheCard() throws Exception {
+        services.provide(Evidence.class, book);
+        book.write(HAMMER, Situation.ANY, 300);
+        onFx(() -> {
+            StackPane owner = new StackPane(new Label("Chart"));
+            Stage stage = stage(owner);
+            Popup popup = EvidenceCard.open(services, owner, HAMMER, null).orElseThrow();
+            EvidenceCard card = (EvidenceCard) popup.getContent().get(0);
+            // Without a window manager the focus wanders about.
+            popup.setAutoHide(false);
+            assertFalse(card.lookup("#evidence-hold").isVisible(), "nothing to stop while it rests");
+            book.measuring(812, 2014, true);
+            return new Object[]{stage, popup, card};
+        }, parts -> {
+            EvidenceCard card = (EvidenceCard) parts[2];
+            IconButton hold = (IconButton) card.lookup("#evidence-hold");
+            assertEquals("812 von 2.014 durchsucht", text(card, "#evidence-progress"));
+            assertTrue(hold.isVisible());
+            assertTrue(((Label) card.lookup("#evidence-basis")).getWidth() + ((Label) card.lookup("#evidence-progress")).getWidth() + hold.getWidth() < card.getWidth());
+            UiPreview.write(card, "trefferquote-wird-gemessen.png");
+            hold.fire();
+            assertEquals(EvidenceStatus.State.PAUSED, book.status.state());
+        });
+        onFx(() -> new Object[]{shownCard()}, parts -> {
+            EvidenceCard card = (EvidenceCard) parts[0];
+            IconButton hold = (IconButton) card.lookup("#evidence-hold");
+            assertEquals("angehalten", text(card, "#evidence-progress"));
+            assertEquals(Icons.PLAY, hold.icon());
+            UiPreview.write(card, "trefferquote-angehalten.png");
+            hold.fire();
+            assertEquals(EvidenceStatus.State.MEASURING, book.status.state());
+            // Without any figures yet the empty card offers the same.
+            book.reports.clear();
+            book.measuring(12, 72, false);
+        });
+        onFx(() -> new Object[]{shownCard()}, parts -> {
+            press((EmptyState) ((EvidenceCard) parts[0]).lookup("#evidence-nothing"), "Anhalten");
+            assertEquals(EvidenceStatus.State.PAUSED, book.status.state());
+        });
+        onFx(() -> new Object[]{shownCard()}, parts -> {
+            EmptyState nothing = (EmptyState) ((EvidenceCard) parts[0]).lookup("#evidence-nothing");
+            assertEquals("Die Messung ist angehalten.", nothing.text());
+            press(nothing, "Fortsetzen");
+            assertEquals(EvidenceStatus.State.MEASURING, book.status.state());
+            List.copyOf(javafx.stage.Window.getWindows()).forEach(javafx.stage.Window::hide);
+        });
+    }
+
+    private static void press(EmptyState empty, String action) {
+        Button button = (Button) empty.lookup(".empty-action");
+        assertTrue(button.isVisible());
+        assertEquals(action, button.getText());
+        button.fire();
+    }
+
     // ---- the invented record ----
 
     private static final class Book implements Evidence {
@@ -195,6 +253,24 @@ class EvidenceCardTest {
 
         void tell() {
             listeners.forEach(Runnable::run);
+        }
+
+        void measuring(int done, int total, boolean results) {
+            state(EvidenceStatus.State.MEASURING, done, total, results, "");
+        }
+
+        private void state(EvidenceStatus.State state, int done, int total, boolean results, String message) {
+            status = new EvidenceStatus(state, done, total, results ? 512 : 0, results ? LocalDate.of(2026, 12, 29) : null,
+                    results ? Instant.parse("2026-12-30T05:00:00Z") : null, message);
+            tell();
+        }
+
+        @Override public void pause() {
+            state(EvidenceStatus.State.PAUSED, status.done(), status.total(), status.hasResults(), "Die Messung ist angehalten.");
+        }
+
+        @Override public void resume() {
+            state(EvidenceStatus.State.MEASURING, status.done(), status.total(), status.hasResults(), "");
         }
 
         @Override public List<EvidenceSubject> subjects() {

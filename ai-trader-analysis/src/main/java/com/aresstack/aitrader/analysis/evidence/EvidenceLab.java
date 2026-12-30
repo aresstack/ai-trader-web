@@ -166,6 +166,8 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     private long lastChange = System.nanoTime();
     private long restUntil = System.nanoTime();
     private boolean paused;
+    /** The outcomes are to be put together once more, after that failed. */
+    private boolean again;
     private boolean closed;
     private boolean idle;
 
@@ -246,8 +248,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         tell();
     }
 
-    /** Stops the computation where it is; what is measured can still be read. */
-    public void pause() {
+    @Override public void pause() {
         synchronized (desk) {
             if (paused) return;
             paused = true;
@@ -256,20 +257,19 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         tell();
     }
 
-    public void resume() {
+    @Override public void resume() {
         synchronized (desk) {
-            if (!paused) return;
+            if (!paused && trouble.isEmpty()) return;
             paused = false;
+            if (!trouble.isEmpty()) {
+                trouble = "";
+                again = true;
+                idle = false;
+            }
             desk.notifyAll();
         }
         report(status.done(), status.total());
         tell();
-    }
-
-    public boolean paused() {
-        synchronized (desk) {
-            return paused;
-        }
     }
 
     // ── The work ────────────────────────────────────────────────
@@ -337,6 +337,10 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
                 if (closed) throw new CancellationException();
                 long now = System.nanoTime();
                 if (!paused) {
+                    if (again) {
+                        again = false;
+                        outdated();
+                    }
                     if (everything) {
                         if (restUntil - now > 0) {
                             desk.wait((restUntil - now) / 1_000_000 + 1);
@@ -392,10 +396,8 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         });
         // The answers may also be older than the shares: when the rules were changed there and back in a hurry.
         if (found.get() > 0 || !answers.rules().equals(current.rules())) outdated();
-        else if (!outdated) {
-            superseded = catalog != wanted;
-            report(0, 0);
-        }
+        else if (!outdated) superseded = catalog != wanted;
+        report(0, 0);
         tell();
     }
 

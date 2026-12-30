@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.chart.PriceLines.Kind;
 import com.aresstack.aitrader.application.chart.PriceLines.Line;
 import com.aresstack.aitrader.application.chart.TradeLayers;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
 import com.aresstack.aitrader.application.practice.PracticePosition;
@@ -20,9 +21,11 @@ import demo.ui.fx.account.OrderText;
 import javafx.beans.value.ChangeListener;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -40,6 +43,7 @@ final class PracticeLines implements PriceLines.Source, AutoCloseable {
     private final AccountOverviewController accounts;
     private final Supplier<TradeLayers> layers;
     private final PriceLines lines;
+    private final CurrencyRates rates;
     private final Supplier<OrderFlow> flows;
     private final Consumer<String> problem;
     /** Where a line was dragged to, by its id, until the change is confirmed or given up. */
@@ -49,15 +53,17 @@ final class PracticeLines implements PriceLines.Source, AutoCloseable {
 
     /**
      * @param layers  which of orders and entry prices the charts show
+     * @param rates   for a chart in another currency than the one that was paid in
      * @param flows   a new order operation with the usual questions
      * @param problem told in German why an order could not be changed
      */
     PracticeLines(PracticeDesk desk, AccountOverviewController accounts, Supplier<TradeLayers> layers, PriceLines lines,
-                  Supplier<OrderFlow> flows, Consumer<String> problem) {
+                  CurrencyRates rates, Supplier<OrderFlow> flows, Consumer<String> problem) {
         this.desk = desk;
         this.accounts = accounts;
         this.layers = layers;
         this.lines = lines;
+        this.rates = rates;
         this.flows = flows;
         this.problem = problem;
         subscriptions.add(lines.register(this));
@@ -77,9 +83,7 @@ final class PracticeLines implements PriceLines.Source, AutoCloseable {
         List<Line> found = new ArrayList<>();
         if (shown.positions()) {
             for (PracticePosition position : broker.positions(account)) {
-                if (!position.instrument().id().equals(instrument.id()) || position.entry() == null
-                        || !position.listing().currency().equals(listing.currency())) continue;
-                found.add(new Line("position", Kind.ENTRY, position.entry(), "Übung: " + OrderText.quantity(position.quantity()) + " Stück", false));
+                if (position.instrument().id().equals(instrument.id())) bought(position, listing, rates).ifPresent(found::add);
             }
         }
         if (shown.orders()) {
@@ -92,6 +96,16 @@ final class PracticeLines implements PriceLines.Source, AutoCloseable {
             }
         }
         return found;
+    }
+
+    /** What was paid; on a chart in another currency at today's exchange rate, with the real price beside it. */
+    static Optional<Line> bought(PracticePosition position, Listing chart, CurrencyRates rates) {
+        if (position.entry() == null) return Optional.empty();
+        String pieces = "Übung: " + OrderText.quantity(position.quantity()) + " Stück", currency = position.listing().currency();
+        if (currency.equals(chart.currency())) return Optional.of(new Line("position", Kind.ENTRY, position.entry(), pieces, false));
+        return rates.rate(currency, chart.currency()).map(rate -> rate.convert(position.entry()))
+                .map(price -> new Line("position", Kind.ENTRY, price.setScale(price.compareTo(BigDecimal.ONE) < 0 ? 4 : 2, RoundingMode.HALF_UP),
+                        pieces + " zu " + OrderText.price(position.entry()) + " " + currency, false));
     }
 
     private void add(List<Line> found, PracticeOrder order, Listing chart, boolean own) {

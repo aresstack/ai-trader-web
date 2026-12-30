@@ -1,5 +1,7 @@
 package demo.ui.fx.shell;
 
+import com.aresstack.aitrader.application.search.ProgramEntry;
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -44,14 +46,16 @@ import java.util.List;
  *
  * <p>Result first: Enter opens the chart of the selected hit, which is the best one at first; Shift+Enter prepares an
  * order; Alt+Enter adds to the watchlist; Escape collapses. No modal dialogs. How hits are found and listed is the
- * same as in the windows, see {@link InstrumentFinder}.
+ * same as in the windows, see {@link InstrumentFinder}. Only here it also finds what the program itself has to offer:
+ * windows, commands, settings and whatever features make known to {@link ProgramSearch}.
  */
 public final class GlobalSearch extends Region {
     private static final PseudoClass FOCUSED = PseudoClass.getPseudoClass("contains-focus");
     private static final Duration GROWING = Duration.millis(140);
     /** The strip over the left edge that takes the drag. */
     private static final double GRIP = 8;
-    private static final double HITS_WIDTH = 420;
+    /** All tabs above the hits side by side. */
+    private static final double HITS_WIDTH = 480;
 
     private final DesktopContext context;
     private final FxPerspectives perspectives;
@@ -82,7 +86,9 @@ public final class GlobalSearch extends Region {
         box.setAlignment(Pos.CENTER_LEFT);
         field.setId("global-search");
         field.setPromptText("Suchen  Strg+K");
-        field.setTooltip(new Tooltip("Name, Symbol, ISIN oder WKN · Enter: Chart · Umschalt+Enter: Order · Alt+Enter: Watchlist"));
+        // The lessons point at the field by the first words of this.
+        field.setTooltip(new Tooltip("Name, Symbol, ISIN oder WKN · Enter: Chart · Umschalt+Enter: Order · Alt+Enter: Watchlist\n"
+                + "Findet auch Fenster, Befehle, Einstellungen, Anleitungen und Fachbegriffe."));
         // JavaFX hands the focus on by itself: when the program starts, when the focused window closes, when the
         // perspective changes. The search takes it only from a press on it or from its shortcut.
         field.setFocusTraversable(false);
@@ -92,6 +98,7 @@ public final class GlobalSearch extends Region {
         configureGrip();
         finder = new InstrumentFinder(field, context.overview(), context.worker(), this::place, this::open);
         finder.setOnCancelled(this::leave);
+        context.research().find(ProgramSearch.class).ifPresent(program -> finder.alsoFind(program, this::open));
         growth.addListener(observable -> requestLayout());
         // The search lives as long as the title bar; the subscription may stay for the session.
         widths.onChange(() -> {
@@ -248,6 +255,11 @@ public final class GlobalSearch extends Region {
         hits.setPrefWidth(Math.max(HITS_WIDTH, shownWidth()));
         popup.setAnchorLocation(PopupWindow.AnchorLocation.CONTENT_TOP_RIGHT);
         popup.show(this, bounds.getMaxX(), bounds.getMaxY() + 4);
+    }
+
+    private void open(ProgramEntry entry) {
+        leave();
+        entry.open();
     }
 
     private void open(Instrument instrument, boolean shift, boolean alt) {

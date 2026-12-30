@@ -55,7 +55,8 @@ import java.util.stream.Collectors;
  * <p>Provides {@link EventCalendar} (every feature records its dated events there and reads report
  * dates from it), {@link CalendarReader} (the same as a person reads it, own securities marked), {@link EventWatch}
  * (holding periods checked against the calendar), {@link UpcomingEvents} (what happens to a security before a given
- * day) and {@link EarningsHistory} (what former reports did to its price).
+ * day), {@link EarningsHistory} (what former reports did to its price) and {@link EventViews} (the warning before a
+ * purchase, and the calendar opened at one date).
  */
 public final class EventsFeature {
     /** Name of the group of everything in the depot, for readers that filter the calendar by it. */
@@ -91,6 +92,7 @@ public final class EventsFeature {
         setup.services().provide(CalendarReader.class, desk);
         setup.services().provide(UpcomingEvents.class, desk.upcoming());
         setup.services().provide(EarningsHistory.class, desk.history());
+        setup.services().provide(EventViews.class, new EventViews(desk));
         // Sources such as Finviz name US tickers only, readers ask by ISIN: what the desk knows bridges the two.
         calendar.setTickerOfIsin(isin -> desk.links().of(new Instrument(isin, "", "", "", isin, "", null, List.of())).keys().stream()
                 .filter(key -> !key.equalsIgnoreCase(isin)).findFirst());
