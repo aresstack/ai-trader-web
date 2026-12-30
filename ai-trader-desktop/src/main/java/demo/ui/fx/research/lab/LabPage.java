@@ -173,6 +173,7 @@ final class LabPage extends ScrollPane implements Presentable {
 
     /** As high as its text, and the bar at the bottom where the width asks for one. */
     private static final class Sideways extends ScrollPane {
+        /** As {@code aitrader.css} has it. */
         private static final double BAR = 9;
         private final Label text;
 
