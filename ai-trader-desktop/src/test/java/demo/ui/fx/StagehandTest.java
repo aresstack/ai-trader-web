@@ -44,11 +44,10 @@ class StagehandTest {
         assertEquals(Optional.of(second), hands.window("chart"), "of several charts the one in front");
         assertEquals(chart, hands.open("chart", "Demo Bank AG"), "the same chart is not opened twice");
         assertEquals(Optional.of(chart), hands.window("chart"));
-        IllegalArgumentException which = assertThrows(IllegalArgumentException.class, () -> hands.set("chart", "Zeitraum", "1 Jahr"));
-        assertTrue(which.getMessage().contains("mehrere"), which.getMessage());
-        String before = hands.value(chart, "Zeitraum").orElseThrow();
-        hands.set(chart, "Zeitraum", "6 Monate");
-        await("the chart shows six months", () -> hands.value(chart, "Zeitraum").equals(Optional.of("6 Monate")));
+        String before = hands.value(chart, "Zeitraum").orElseThrow(), beside = hands.value(second, "Zeitraum").orElseThrow();
+        hands.set("chart", "Zeitraum", "6 Monate");
+        await("the chart in front shows six months", () -> hands.value(chart, "Zeitraum").equals(Optional.of("6 Monate")));
+        assertEquals(Optional.of(beside), hands.value(second, "Zeitraum"), "the other chart stays as it is");
         hands.set(chart, "Zeitraum", before);
 
         hands.open("world", "");
