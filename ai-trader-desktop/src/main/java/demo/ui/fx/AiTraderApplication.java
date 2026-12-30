@@ -43,6 +43,7 @@ public final class AiTraderApplication extends Application {
     private AutoCloseable indexWatchlists;
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
+    private com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker;
     private AutoCloseable toolServer;
     private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
 
@@ -53,6 +54,9 @@ public final class AiTraderApplication extends Application {
 
     /** The services of the running application, for tests that drive the assembled program. */
     DesktopContext context() { return context; }
+
+    /** The invented broker of the demo mode, for tests that move its prices; null in a normal start. */
+    com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker() { return demoBroker; }
 
     /** The perspectives of the running application, for tests that drive the assembled program. */
     FxPerspectives workspaces() { return fxPerspectives; }
@@ -121,6 +125,7 @@ public final class AiTraderApplication extends Application {
                                 com.aresstack.aitrader.domain.trading.TradingMode.DEMO, DemoMode.clock(), worker)))
                 : AppSources.live(new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless,
                         () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null), home.resolve("informer"));
+        demoBroker = sources.demo();
         sourceResources = sources.resources();
         connection = new ConnectionController(sources.session());
         accountOverview = new AccountOverviewController(sources.accounts(), connection);
@@ -225,6 +230,10 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null));
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
+        research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
+            settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());
+            notices.settings(() -> settingsWindow.show(stage, "notices"));
+        });
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);
