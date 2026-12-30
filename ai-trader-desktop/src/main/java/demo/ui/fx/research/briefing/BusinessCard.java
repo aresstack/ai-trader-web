@@ -15,6 +15,7 @@ import javafx.scene.layout.VBox;
 /** Whether the business does well: revenue, profit, margin and debt of the last years as small columns. */
 final class BusinessCard extends Card {
     private final GridPane grid = new GridPane();
+    private final Label lately = Bits.wrapped("", "small");
     private BusinessTrend shown;
 
     BusinessCard(PageActions page) {
@@ -26,7 +27,7 @@ final class BusinessCard extends Card {
         bars.setMinWidth(50);
         value.setHgrow(Priority.SOMETIMES);
         grid.getColumnConstraints().setAll(name, bars, value);
-        content(grid);
+        content(grid, lately);
         details(PanelKind.COMPANY, "Unternehmen mit allen Zahlen");
     }
 
@@ -35,7 +36,7 @@ final class BusinessCard extends Card {
     }
 
     @Override double usualHeight() {
-        return 225;
+        return 245;
     }
 
     @Override Answer fill(StockBriefing briefing) {
@@ -46,6 +47,9 @@ final class BusinessCard extends Card {
             grid.getChildren().clear();
             int line = 0;
             for (BusinessTrend.Row row : trend.rows()) add(row, line++);
+            lately.setText(trend.lately().text());
+            lately.setTooltip(trend.lately().isEmpty() ? null : Bits.tooltip(trend.lately().numbers()));
+            Bits.show(lately, !trend.lately().isEmpty());
         }
         BusinessTrend.Row first = trend.rows().getFirst();
         String from = first.bars().getFirst().time(), to = first.last().time();

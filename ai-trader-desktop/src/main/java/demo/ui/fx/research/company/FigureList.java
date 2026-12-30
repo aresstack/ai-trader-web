@@ -20,8 +20,9 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
- * Yearly figures of a company as rows. A click on a row says what the figure means and shows it over all years,
- * reported and expected ones. In a narrow window the years furthest from today leave first.
+ * Figures of a company as rows, by years or by quarters. A click on a row says what the figure means, how it has changed
+ * within a year, and shows it over all years, reported and expected ones. In a narrow window the years furthest from today
+ * leave first.
  */
 final class FigureList {
     private static final double ROW = 27, HEAD = 26;
@@ -35,10 +36,11 @@ final class FigureList {
 
     /**
      * @param cells   in the order of the columns
+     * @param change  how it has changed within a year, e.g. "2025 gegenüber 2024: +5 %"; empty when that cannot be said
      * @param history every known year, the oldest first
      */
     private record Figure(CompanyFigure figure, String label, String explanation, List<FigureTable.Cell> cells, List<Boolean> strong,
-                          List<YearColumns.Value> history) implements Item {
+                          String change, List<YearColumns.Value> history) implements Item {
     }
 
     private final class Look implements FoldList.Look<Item> {
@@ -87,17 +89,19 @@ final class FigureList {
 
     /** What stands below an open row. */
     private static final class Details extends VBox {
-        private final Label explanation = Bits.wrapped("", "second");
+        private final Label explanation = Bits.wrapped("", "second"), change = Bits.wrapped("");
         private final YearColumns columns = new YearColumns();
 
         Details() {
             super(10);
-            getChildren().addAll(explanation, columns);
+            getChildren().addAll(explanation, change, columns);
         }
 
         void show(Figure row) {
             explanation.setText(row.explanation());
             Bits.show(explanation, !row.explanation().isEmpty());
+            change.setText(row.change());
+            Bits.show(change, !row.change().isEmpty());
             columns.show(row.history());
             Bits.show(columns, row.history().size() > 1);
         }
@@ -136,7 +140,7 @@ final class FigureList {
         for (FigureTable.Block block : table.blocks()) {
             if (table.blocks().size() > 1) items.add(new Part(block.statement().label()));
             for (FigureTable.Row row : block.rows()) {
-                items.add(new Figure(row.figure(), row.label(), row.explanation(), order.stream().map(row.cells()::get).toList(), strong, history(row, table, reported, expected)));
+                items.add(new Figure(row.figure(), row.label(), row.explanation(), order.stream().map(row.cells()::get).toList(), strong, table.change(row), history(row, table, reported, expected)));
             }
         }
         list.show(items);
@@ -152,7 +156,7 @@ final class FigureList {
         for (FigureTable.Block block : table.blocks()) {
             for (FigureTable.Row row : block.rows()) {
                 String values = IntStream.range(0, table.years().size()).filter(i -> row.cells().get(i).known())
-                        .mapToObj(i -> table.years().get(i).label() + (table.years().get(i).expected() ? " erwartet " : " ") + row.cells().get(i).text()).collect(Collectors.joining(", "));
+                        .mapToObj(i -> table.years().get(i).name() + (table.years().get(i).expected() ? " erwartet " : " ") + row.cells().get(i).text()).collect(Collectors.joining(", "));
                 boolean money = row.figure() != null && (row.figure().form() == CompanyFigure.Form.MONEY || row.figure().form() == CompanyFigure.Form.PER_SHARE);
                 marks.add(TabContent.Mark.row(prefix + row.label(), row.label() + (money && !table.currency().isEmpty() ? " in " + BriefingText.sign(table.currency()) : "") + ": " + values,
                         list, row.figure() == null ? row.label() : row.figure()));
@@ -176,7 +180,7 @@ final class FigureList {
             // Seen from the last report, the years further away leave first, and the last report before the next year.
             int away = both ? (year.expected() ? nearest - 1 - i : nearest + i) : i;
             columns.add(ColumnPlan.Column.numbers(away, 48, 118));
-            Label name = Bits.whole(year.label(), "column-name", "year");
+            Label name = Bits.tip(Bits.whole(year.label(), "column-name", "year"), year.explanation());
             if (!both) {
                 names.add(name);
                 continue;
@@ -215,8 +219,8 @@ final class FigureList {
         YearBars bars = new YearBars();
         List<YearColumns.Value> past = row.history().stream().filter(value -> !value.expected()).toList();
         List<YearColumns.Value> drawn = past.size() > 1 ? past : row.history();
-        bars.show(drawn.stream().map(YearColumns.Value::value).toList(), drawn.stream().map(value -> value.year() + ": " + value.text()).toList());
-        bars.setVisible(drawn.size() > 1);
+        // One value alone is no course of time.
+        if (drawn.size() > 1) bars.show(drawn.stream().map(YearColumns.Value::value).toList(), drawn.stream().map(value -> value.year() + ": " + value.text()).toList());
         cells.add(bars);
         for (int i = 0; i < row.cells().size(); i++) {
             FigureTable.Cell cell = row.cells().get(i);

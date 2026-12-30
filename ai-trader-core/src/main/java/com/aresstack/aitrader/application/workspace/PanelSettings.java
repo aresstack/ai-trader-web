@@ -533,10 +533,27 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
-    /** The tab a window "Unternehmen" stands on; every such window keeps its own. */
-    record CompanySettings(CompanyTab tab) implements PanelSettings {
+    /**
+     * How a window "Unternehmen" stands; every such window keeps its own.
+     *
+     * @param tab      the tab in front
+     * @param quarters whether the balance sheet shows the last quarters instead of whole years, where a company reports them
+     */
+    record CompanySettings(CompanyTab tab, boolean quarters) implements PanelSettings {
         public CompanySettings {
             tab = tab == null ? CompanyTab.PROFILE : tab;
+        }
+
+        public CompanySettings(CompanyTab tab) {
+            this(tab, false);
+        }
+
+        public CompanySettings withTab(CompanyTab value) {
+            return new CompanySettings(value, quarters);
+        }
+
+        public CompanySettings withQuarters(boolean value) {
+            return new CompanySettings(tab, value);
         }
     }
 

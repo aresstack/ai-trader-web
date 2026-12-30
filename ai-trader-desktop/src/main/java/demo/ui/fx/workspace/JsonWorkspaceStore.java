@@ -228,7 +228,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             case WATCHLIST -> readWatchlistSettings(node);
             // A window from before the tabs stands on the one its kind leads to.
             case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> node.has("tab")
-                    ? new PanelSettings.CompanySettings(enumValue(CompanyTab.class, node.path("tab").asText(""))) : PanelSettings.defaultsFor(kind);
+                    ? new PanelSettings.CompanySettings(enumValue(CompanyTab.class, node.path("tab").asText("")), node.path("quarters").asBoolean(false)) : PanelSettings.defaultsFor(kind);
             default -> PanelSettings.NoSettings.INSTANCE;
         };
     }
@@ -382,7 +382,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 }
                 node.put("view", watchlist.view().id()).put("line", watchlist.line().id());
             }
-            case PanelSettings.CompanySettings company -> node.put("tab", company.tab().name());
+            case PanelSettings.CompanySettings company -> node.put("tab", company.tab().name()).put("quarters", company.quarters());
             case PanelSettings.NoSettings ignored -> { }
         }
     }

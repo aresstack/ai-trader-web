@@ -217,6 +217,8 @@ public final class WorkspaceCommandBus implements CommandBus {
                     panel -> panel.kind() == PanelKind.WATCHLIST ? panel.withSettings(configure.settings()) : panel,
                     (version, panel) -> new PanelConfigured(version, panel));
             case ConfigureCompany configure -> turnTo(workspace(), configure.panelId(), new PanelSettings.CompanySettings(configure.tab()));
+            case ShowQuarters show -> updatePanel(workspace(), show.panelId(), panel -> panel.settings() instanceof PanelSettings.CompanySettings company
+                    ? panel.withSettings(company.withQuarters(show.quarters())) : panel, (version, panel) -> new PanelConfigured(version, panel));
             case ShowTool show -> showTool(workspace(), show);
             case MoveTool move -> moveTool(workspace(), move);
             case ArrangeTools arrange -> tools(workspace(), tools -> arrange.tools());
@@ -949,8 +951,8 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /** An entry such as "Analysten" leads to its tab, also in a window that is open already; other settings are not touched. */
     private CommandResult turnTo(Workspace workspace, String panelId, PanelSettings wanted) {
-        return updatePanel(workspace, panelId, panel -> panel.kind() == PanelKind.COMPANY && wanted instanceof PanelSettings.CompanySettings
-                ? panel.withSettings(wanted) : panel, (version, panel) -> new PanelConfigured(version, panel));
+        return updatePanel(workspace, panelId, panel -> panel.settings() instanceof PanelSettings.CompanySettings company && wanted instanceof PanelSettings.CompanySettings entry
+                ? panel.withSettings(company.withTab(entry.tab())) : panel, (version, panel) -> new PanelConfigured(version, panel));
     }
 
     /** Explicit settings win; a failing profile store never blocks opening a chart. */
