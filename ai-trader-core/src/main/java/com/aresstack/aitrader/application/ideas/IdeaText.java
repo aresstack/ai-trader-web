@@ -9,7 +9,6 @@ import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -157,28 +156,9 @@ public final class IdeaText {
         return outcome.state().label() + " am " + day(outcome.day(), today) + ", " + percent(outcome.afterCosts()) + " nach Kosten";
     }
 
-    /** The latest day the idea ends by itself, counted in trading days without holidays. */
+    /** The latest day the idea ends by itself, counted in the trading days of its market. */
     public static LocalDate ends(TradeIdea idea) {
-        return plusSessions(idea.session(), idea.horizon().sessions());
-    }
-
-    /** That many weekdays later. */
-    public static LocalDate plusSessions(LocalDate day, int sessions) {
-        LocalDate end = day;
-        for (int left = sessions; left > 0; ) {
-            end = end.plusDays(1);
-            if (end.getDayOfWeek() != DayOfWeek.SATURDAY && end.getDayOfWeek() != DayOfWeek.SUNDAY) left--;
-        }
-        return end;
-    }
-
-    /** Weekdays from one day to another; zero when the second is not later. */
-    public static int sessionsBetween(LocalDate from, LocalDate to) {
-        int count = 0;
-        for (LocalDate day = from.plusDays(1); !day.isAfter(to); day = day.plusDays(1)) {
-            if (day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY) count++;
-        }
-        return count;
+        return MarketDays.plus(idea.security().market(), idea.session(), idea.horizon().sessions());
     }
 
     /** Whether a currency code is one; for figures typed by a model. */

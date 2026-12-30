@@ -8,7 +8,6 @@ import com.aresstack.aitrader.domain.ideas.TradeIdea;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -67,10 +66,9 @@ public final class IdeaFollower {
      */
     public static IdeaOutcome follow(TradeIdea idea, IdeaStock stock, List<DailyBar> index, double costs) {
         List<DailyBar> bars = stock.bars();
-        MarketHours hours = MarketHours.of(idea.security().market());
         PriceLevels levels = adjusted(idea, bars);
         int first = 0;
-        while (first < bars.size() && !hours.ahead(bars.get(first).session(), idea.createdAt())) first++;
+        while (first < bars.size() && !MarketDays.ahead(idea.security().market(), bars.get(first).session(), idea.createdAt())) first++;
         boolean rising = levels.direction() == IdeaDirection.RISING;
         Step step = walk(levels.stop().doubleValue(), levels.target().doubleValue(), rising, bars, first, idea.horizon().sessions());
         if (step.state() == IdeaOutcome.State.OPEN) {
@@ -123,11 +121,5 @@ public final class IdeaFollower {
     static boolean followable(TradeIdea idea, IdeaOutcome outcome, double ratio) {
         if (outcome.closed() || outcome.sessions() > idea.horizon().freshSessions()) return false;
         return idea.levels().from(outcome.price()).filter(levels -> levels.ratio() >= ratio).isPresent();
-    }
-
-    /** The moment an idea was written down, as the day of its market. */
-    static LocalDate dayOf(TradeIdea idea) {
-        Instant at = idea.createdAt();
-        return at.atZone(MarketHours.of(idea.security().market()).zone()).toLocalDate();
     }
 }

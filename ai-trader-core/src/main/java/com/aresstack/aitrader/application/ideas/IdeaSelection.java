@@ -76,7 +76,7 @@ public final class IdeaSelection {
                           Function<String, SourceWeight> weights, Collection<IdeaEntry> aside, Set<String> held,
                           Function<TradeIdea.Key, String> newId) {
         LocalDate today(IdeaSecurity security) {
-            return now.atZone(MarketHours.of(security.market()).zone()).toLocalDate();
+            return MarketDays.today(security.market(), now);
         }
     }
 
@@ -179,9 +179,9 @@ public final class IdeaSelection {
         }
 
         LocalDate today = context.today(security);
-        IdeaFacts.Dates dates = context.facts().dates(security, today, IdeaText.plusSessions(today, carrier.horizon().sessions()));
+        IdeaFacts.Dates dates = context.facts().dates(security, today, MarketDays.plus(security.market(), today, carrier.horizon().sessions()));
         if (dates.nextReport() != null && !dates.nextReport().isBefore(today)
-                && IdeaText.sessionsBetween(today, dates.nextReport()) <= REPORT_SESSIONS) {
+                && MarketDays.between(security.market(), today, dates.nextReport()) <= REPORT_SESSIONS) {
             return refuse(security, "Zahlen stehen bevor", "Quartalszahlen " + IdeaText.ahead(dates.nextReport(), today)
                     + ", der Kurs kann über Stopp und Ziel springen", sources);
         }

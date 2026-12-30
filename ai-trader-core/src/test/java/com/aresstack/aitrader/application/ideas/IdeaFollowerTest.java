@@ -39,7 +39,7 @@ class IdeaFollowerTest {
     }
 
     private static LocalDate day(int n) {
-        return IdeaText.plusSessions(TODAY, n);
+        return MarketDays.plus("de", TODAY, n);
     }
 
     @Test void reachesTheTarget() {

@@ -40,10 +40,10 @@ public final class IdeaStock {
      * @param now        decides which days are finished; later days are ignored
      */
     public static IdeaStock of(IdeaSecurity security, List<DailyBar> all, boolean homeVolume, Instant now) {
-        MarketHours hours = MarketHours.of(security.market());
+        String market = security.market();
         int finished = all.size();
-        while (finished > 0 && !hours.finished(all.get(finished - 1).session(), now)) finished--;
-        DailyBar running = finished < all.size() && !hours.ahead(all.get(finished).session(), now) ? all.get(finished) : null;
+        while (finished > 0 && !MarketDays.finished(market, all.get(finished - 1).session(), now)) finished--;
+        DailyBar running = finished < all.size() && !MarketDays.ahead(market, all.get(finished).session(), now) ? all.get(finished) : null;
         return new IdeaStock(security, List.copyOf(all.subList(0, finished)), running, homeVolume);
     }
 

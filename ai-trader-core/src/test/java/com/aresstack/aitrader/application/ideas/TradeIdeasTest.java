@@ -90,9 +90,9 @@ class TradeIdeasTest {
     @Test void anIdeaIsFollowedToItsEndAndCounted() {
         ideas(at(EVENING), store, markets, IdeaFacts.none(), sources()).refresh();
         List<DailyBar> later = new ArrayList<>(flat(TODAY, 80, 100));
-        later.add(bar(IdeaText.plusSessions(TODAY, 1), 101, 113, 100, 111));
+        later.add(bar(MarketDays.plus("de", TODAY, 1), 101, 113, 100, 111));
         markets.with(A, later);
-        markets.index = flat(IdeaText.plusSessions(TODAY, 1), 60, 1000);
+        markets.index = flat(MarketDays.plus("de", TODAY, 1), 60, 1000);
 
         TradeIdeas ideas = ideas(at(EVENING.plus(Duration.ofDays(1))), store, markets, IdeaFacts.none(), List.of());
         IdeaBoard board = ideas.refresh();

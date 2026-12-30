@@ -392,7 +392,7 @@ public final class TradeIdeas {
         List<PositionAdvice> advice = new ArrayList<>();
         for (HeldPosition position : held) {
             Optional<IdeaStock> stock = load(position.security()).filter(known -> known.size() > 0);
-            LocalDate today = parts.clock().instant().atZone(MarketHours.of(position.security().market()).zone()).toLocalDate();
+            LocalDate today = MarketDays.today(position.security().market(), parts.clock().instant());
             List<IdeaDate> dates = parts.facts().dates(position.security(), today, today.plusDays(30)).dates();
             advice.add(parts.advisor().advise(position, stock, dates));
         }
