@@ -9,6 +9,8 @@ import com.aresstack.aitrader.application.replay.RoundMaker;
 import com.aresstack.aitrader.domain.replay.ReplayCosts;
 import com.aresstack.aitrader.domain.replay.ReplayCourse;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
+import com.aresstack.aitrader.domain.replay.ReplayRecord;
+import com.aresstack.aitrader.domain.replay.ReplayResult;
 import com.aresstack.aitrader.domain.replay.ReplayReveal;
 import com.aresstack.aitrader.domain.replay.ReplaySnapshot;
 import demo.ui.fx.Theme;
@@ -23,6 +25,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -37,6 +40,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -345,6 +350,50 @@ class ReplayViewTest {
         press(KeyCode.ENTER);
         awaitCase();
         assertEquals(2, onFx(() -> desk.table().round()));
+    }
+
+    /** Nine cases of the falling knife, most of them sold too early. */
+    private static List<ReplayRecord> soldTooEarly() {
+        List<ReplayRecord> records = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            double after = i < 7 ? 9 : -3;
+            records.add(new ReplayRecord(ReplayExercise.FALLING_KNIFE, 1, Instant.parse("2026-03-02T19:30:00Z").plusSeconds(60 * i), "DEMO-ALT-" + i, "Erfundene Werke " + i,
+                    LocalDate.of(2019, 5, 6).plusDays(i), new ReplayResult(ReplayResult.Ending.SOLD, 6, 1, 0, 100, 3, 106.3, 11, 2, true, 0.5, 7, after, 2, false)));
+        }
+        return records;
+    }
+
+    @Test void aWeaknessLeadsToTheExerciseThatHelps() throws Exception {
+        new ReplayFiles(folder).save(soldTooEarly());
+        start(1080, 700, Theme.DARK);
+        open(null, 0);
+        assertTrue(says("Du verkaufst oft zu früh: Nach 7 von 9 Verkäufen stieg der Kurs weiter"));
+        assertFalse(says("Lektion"), "there is no school here that could give one");
+        shot("replay-weakness-start");
+        link("Üben");
+        awaitCase();
+        assertEquals(ReplayExercise.SELLING, seen().exercise());
+
+        // The page after ten cases leads there as well, and leaves out what "Weiter" does anyway.
+        open(ReplayExercise.FALLING_KNIFE.id(), 0);
+        assertTrue(says("Fall 10 von 10"));
+        type("ü");
+        awaitEnd();
+        press(KeyCode.ENTER);
+        assertTrue(says("von 10 richtig") && says("Du verkaufst oft zu früh"));
+        shot("replay-weakness-round");
+        link("Üben");
+        awaitCase();
+        assertEquals(ReplayExercise.SELLING, seen().exercise());
+    }
+
+    /** Presses a link on the page. */
+    private void link(String text) throws Exception {
+        onFx(() -> {
+            view.node().lookupAll(".replay-links .hyperlink").stream().map(Hyperlink.class::cast).filter(link -> link.getText().equals(text)).findFirst()
+                    .orElseThrow(() -> new AssertionError("no link " + text)).fire();
+            return null;
+        });
     }
 
     @Test void aLessonPlaysItsCasesAndGoesOn() throws Exception {

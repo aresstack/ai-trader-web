@@ -2,24 +2,30 @@ package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.application.workspace.SnapLayout;
 import demo.ui.fx.Theme;
+import demo.ui.fx.theme.ProgramSize;
+import demo.ui.fx.theme.RowHeight;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.window.SnapSettings;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.Spinner;
 
-/** "Darstellung": the theme and the grid windows snap into. */
+/** "Darstellung": the theme, how large everything is drawn, and the grid windows snap into. */
 final class AppearancePage extends SettingsPage {
     /** A screen on its stand. */
     private static final String SCREEN = "M3.5 5 H20.5 V16 H3.5 Z M8.5 20 H15.5 M12 16 V20";
 
     private final SnapSettings snap;
+    private final ProgramSizeBox size = new ProgramSizeBox();
     private final ComboBox<SnapLayout> layout = new ComboBox<>();
     private final Spinner<Integer> rows;
     private final Spinner<Integer> columns;
     private final Spinner<Integer> gap;
 
-    AppearancePage(SnapSettings snap) {
+    /** @param restart starts the program again, for what it takes over only then */
+    AppearancePage(SnapSettings snap, Runnable restart) {
         super("appearance", "Darstellung", SCREEN);
         this.snap = snap;
         // Switches every open window at once and is remembered.
@@ -30,6 +36,29 @@ final class AppearancePage extends SettingsPage {
         theme.setValue(ThemeManager.get().theme());
         theme.valueProperty().addListener((observable, before, chosen) -> ThemeManager.get().select(chosen));
         section("Farben").row("Thema", theme);
+
+        // The present run cannot change its size any more; the way to the next one stands beside the choice.
+        Label later = new Label("Gilt ab dem nächsten Start.");
+        Hyperlink again = new Hyperlink("Neu starten");
+        again.setId("size-restart");
+        again.getStyleClass().add("settings-link");
+        again.setOnAction(event -> leaveFor(restart));
+        for (Labeled word : new Labeled[]{later, again}) {
+            word.visibleProperty().bind(size.valueProperty().isNotEqualTo(ProgramSize.running()));
+            word.managedProperty().bind(word.visibleProperty());
+        }
+        // Rows change at once and are remembered, like the theme.
+        ComboBox<RowHeight> rowHeight = new ComboBox<>();
+        rowHeight.setId("row-height");
+        rowHeight.getItems().setAll(RowHeight.values());
+        Controls.named(rowHeight, RowHeight::label);
+        rowHeight.setValue(ThemeManager.get().rows());
+        rowHeight.valueProperty().addListener((observable, before, chosen) -> ThemeManager.get().selectRows(chosen));
+        section("Größe")
+                .row("Schriftgröße", ProgramSize.possible()
+                        ? "Vergrößert das ganze Programm mit Symbolen und Diagrammen, zusätzlich zur Vergrößerung in Windows. Gilt auf allen Bildschirmen."
+                        : "Auf diesem Betriebssystem gibt es dafür nur die Einstellung des Systems.", size, later, again)
+                .row("Zeilenabstand", "In Tabellen und Listen.", rowHeight);
 
         rows = Controls.number(1, 6, snap.customRows(), 1);
         rows.setId("snap-rows");
@@ -64,7 +93,12 @@ final class AppearancePage extends SettingsPage {
         return true;
     }
 
+    @Override protected void shown() {
+        size.measure();
+    }
+
     @Override protected void save() {
+        size.save();
         snap.setDefault(layout.getValue() == null ? null : layout.getValue().id(),
                 Controls.commit(rows), Controls.commit(columns), Controls.commit(gap));
     }

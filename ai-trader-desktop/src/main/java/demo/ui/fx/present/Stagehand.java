@@ -16,6 +16,7 @@ import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.application.Platform;
@@ -304,12 +305,15 @@ public final class Stagehand {
     }
 
     /**
-     * The security a window shows; empty for one that only stands in a group of linked windows and shows none, e.g. the map
-     * of the world. On the JavaFX thread.
+     * The security a window is about, with the share it shows where that one is a warrant; empty for one that only stands
+     * in a group of linked windows and shows none, e.g. the map of the world. On the JavaFX thread.
      */
     Optional<String> security(WorkspaceState state, PanelState panel) {
+        var window = host.active().registry().existing(panel.panelId());
         return state.selectionOf(panel.panelId()).map(selection -> selection.instrument().name()).filter(name -> panel.kind().instrumentBound()
-                || host.active().registry().existing(panel.panelId()).map(shown -> shown.title().getValue()).filter(title -> title.contains(name)).isPresent());
+                || window.map(shown -> shown.title().getValue()).filter(title -> title.contains(name)).isPresent())
+                .map(name -> name + window.map(WorkspacePanel::titleLead).filter(WindowTitle.Lead.class::isInstance).map(WindowTitle.Lead.class::cast)
+                        .map(lead -> lead.subject().getValue()).filter(behind -> !behind.isEmpty()).map(behind -> " (zeigt " + behind + ")").orElse(""));
     }
 
     /** What a setting stands on; empty when the window is not open or has no such setting. */

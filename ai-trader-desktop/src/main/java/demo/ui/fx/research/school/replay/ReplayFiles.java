@@ -94,6 +94,7 @@ final class ReplayFiles implements ReplayLog {
         figure(node, "stopRange", result.stopRange());
         node.put("stopLowered", result.stopLowered());
         if (result.broken() != null) node.put("broken", result.broken().name());
+        if (record.answer() != null) node.put("given", record.answer().given()).put("answer", record.answer().right()).put("answerLabel", record.answer().label());
         return node;
     }
 
@@ -103,7 +104,9 @@ final class ReplayFiles implements ReplayLog {
                 figure(node, "chance"), node.path("right").asBoolean(), figure(node, "chanceRight"), figure(node, "best"), figure(node, "afterwards"),
                 figure(node, "stopRange"), node.path("stopLowered").asBoolean(), node.has("broken") ? Rule.valueOf(node.path("broken").asText()) : null);
         return new ReplayRecord(exercise, node.path("round").asInt(1), Instant.parse(node.path("playedAt").asText()), node.path("course").asText(),
-                node.path("name").asText(), LocalDate.parse(node.path("day").asText()), result);
+                node.path("name").asText(), LocalDate.parse(node.path("day").asText()), result,
+                // Which answer was given is kept since 2026-12-30.
+                node.has("given") ? new ReplayRecord.Answer(node.path("given").asText(), node.path("answer").asText(), node.path("answerLabel").asText()) : null);
     }
 
     /** A figure that does not exist, e.g. the entry of a case without a purchase, is left out of the file. */

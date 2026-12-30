@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.today.cards;
 
 import com.aresstack.aitrader.application.OrderFilter;
 import com.aresstack.aitrader.application.ValueAccountPositions;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.today.DayPhase;
 import com.aresstack.aitrader.application.today.TodayCard;
 import com.aresstack.aitrader.application.today.TodayContent;
@@ -19,11 +20,13 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.PortfolioSummary;
 import com.aresstack.aitrader.domain.PositionValuation;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.practice.PracticeDay;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.stream.Collectors;
 
 /**
  * A depot at a glance: its value, what today and all in all brought, the strongest and the weakest holding, what is
@@ -58,21 +62,23 @@ public final class DepotCard implements TodayCard {
     private final TodayQuotes quotes;
     private final DayCourses courses;
     private final Underlyings underlyings;
-    private final ValueAccountPositions valuation = new ValueAccountPositions();
+    private final CurrencyRates rates;
+    private final ValueAccountPositions valuation;
 
     /** The user's own depot at the broker. */
-    public DepotCard(DepotSource source, TodayInstruments instruments, TodayQuotes quotes, DayCourses courses, Underlyings underlyings) {
-        this(KEY, "Mein Depot", "Dein echtes Depot beim Broker: Wert der Wertpapiere ohne das Guthaben auf dem Konto.", 0, source, instruments, quotes, courses, underlyings);
+    public DepotCard(DepotSource source, TodayInstruments instruments, TodayQuotes quotes, DayCourses courses, Underlyings underlyings, CurrencyRates rates) {
+        this(KEY, "Mein Depot", "Dein echtes Depot beim Broker: Wert der Wertpapiere ohne das Guthaben auf dem Konto.", 0, source, instruments, quotes, courses, underlyings, rates);
     }
 
     /** The practice account, behind what the real money needs. */
-    public static DepotCard practice(DepotSource source, TodayInstruments instruments, TodayQuotes quotes, DayCourses courses, Underlyings underlyings) {
+    public static DepotCard practice(DepotSource source, TodayInstruments instruments, TodayQuotes quotes, DayCourses courses, Underlyings underlyings,
+                                     CurrencyRates rates) {
         return new DepotCard(PRACTICE, "Übungskonto", "Handeln mit Spielgeld: Guthaben und Werte des Übungskontos zusammen. Nichts davon ist echtes Geld.", 22,
-                source, instruments, quotes, courses, underlyings);
+                source, instruments, quotes, courses, underlyings, rates);
     }
 
     private DepotCard(String key, String title, String meaning, int behind, DepotSource source, TodayInstruments instruments, TodayQuotes quotes,
-                      DayCourses courses, Underlyings underlyings) {
+                      DayCourses courses, Underlyings underlyings, CurrencyRates rates) {
         this.key = key;
         this.title = title;
         this.meaning = meaning;
@@ -82,6 +88,8 @@ public final class DepotCard implements TodayCard {
         this.quotes = Objects.requireNonNull(quotes, "quotes");
         this.courses = Objects.requireNonNull(courses, "courses");
         this.underlyings = Objects.requireNonNull(underlyings, "underlyings");
+        this.rates = Objects.requireNonNull(rates, "rates");
+        this.valuation = new ValueAccountPositions(rates);
     }
 
     @Override public String key() { return key; }
@@ -116,6 +124,11 @@ public final class DepotCard implements TodayCard {
             return TodayText.name(value.displayName());
         }
 
+        /** The same on the newest day in the depot: without a price of that day a paper has not moved on it, however far it went the day before. */
+        Holding on(LocalDate newest) {
+            return day == null || newest == null || !day.isBefore(newest) ? this : new Holding(value, null, 0.0, day, behind);
+        }
+
         /** The name of the share behind a warrant; empty for a share. */
         String follows() {
             return behind == null || behind.instrument() == null ? "" : TodayText.name(behind.instrument().name());
@@ -141,11 +154,14 @@ public final class DepotCard implements TodayCard {
         Map<ListingId, MarketDataSnapshot> prices = courses.settled(papers, quotes.want(key, listings));
         pending |= quotes.pending(listings) || courses.settling(papers);
 
-        List<Holding> holdings = new ArrayList<>();
+        List<Holding> known = new ArrayList<>();
         for (AccountPosition position : held) {
             TodayInstruments.Found found = find(depot, position.instrumentId()).orElse(null);
-            holdings.add(holding(position, depot.currency(), found, found == null ? null : prices.get(found.listing().id()), moment.now()));
+            known.add(holding(position, depot.currency(), found, found == null ? null : prices.get(found.listing().id()), moment));
         }
+        // In the morning the exchanges begin one after the other, and what one brought yesterday is no gain of today.
+        LocalDate newest = known.stream().map(Holding::day).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+        List<Holding> holdings = known.stream().map(holding -> holding.on(newest)).toList();
         List<TodayLine> lines = new ArrayList<>();
         extremes(holdings, prices, lines);
         near(depot, holdings, prices).ifPresent(lines::add);
@@ -162,18 +178,32 @@ public final class DepotCard implements TodayCard {
         return known.isPresent() ? known : instruments.byIds(List.of(instrumentId)).get();
     }
 
-    private Holding holding(AccountPosition position, String currency, TodayInstruments.Found found, MarketDataSnapshot quote, Instant now) {
-        PositionValuation value = valuation.value(position, currency, found == null ? null : found.instrument(), found == null ? null : found.listing(), quote, now);
+    private Holding holding(AccountPosition position, String currency, TodayInstruments.Found found, MarketDataSnapshot quote, TodayMoment moment) {
+        PositionValuation value = valuation.value(position, currency, found == null ? null : found.instrument(), found == null ? null : found.listing(), quote,
+                moment.now());
         OptionalDouble change = TodayQuotes.change(quote);
         Double gained = null;
         BigDecimal price = TodayQuotes.price(quote).orElse(null);
         BigDecimal factor = found == null ? null : found.listing().priceFactor() == null ? found.instrument().priceFactor() : found.listing().priceFactor();
-        // Money of another currency is not converted here; the head says how many holdings are left out.
-        if (change.isPresent() && price != null && factor != null && currency.equalsIgnoreCase(found.listing().currency())) {
-            gained = price.subtract(quote.previousClose().orElseThrow()).multiply(position.quantity()).multiply(factor).doubleValue();
+        LocalDate day = found == null ? null : DayCourses.day(found, quote).orElse(null);
+        if (change.isPresent() && price != null && factor != null) {
+            gained = gained(price, quote.previousClose().orElseThrow(), found.listing().currency(), currency, day == null ? moment.today() : day)
+                    .map(each -> each.multiply(position.quantity()).multiply(factor).doubleValue()).orElse(null);
         }
-        return new Holding(value, change.isPresent() ? change.getAsDouble() : null, gained, found == null ? null : DayCourses.day(found, quote).orElse(null),
+        return new Holding(value, change.isPresent() ? change.getAsDouble() : null, gained, day,
                 found == null ? null : underlyings.of(found.instrument()).orElse(null));
+    }
+
+    /**
+     * What a piece has gained on its trading day in the money of the depot. The close before counts at the exchange rate of
+     * its own day: with a share in dollars the day also brings what the dollar did. Empty without a rate; the head then says
+     * how many holdings are left out.
+     */
+    private Optional<BigDecimal> gained(BigDecimal price, BigDecimal close, String from, String to, LocalDate day) {
+        return rates.rateOn(from, to, day).map(now -> {
+            ExchangeRate before = rates.rateOn(from, to, TodayMoment.previousTradingDay(day)).orElse(now);
+            return now.convert(price).subtract(before.convert(close));
+        });
     }
 
     private TodayLine head(DepotSource.Depot depot, List<Holding> holdings, TodayMoment moment) {
@@ -191,6 +221,9 @@ public final class DepotCard implements TodayCard {
             double before = value == null ? 0 : value - gained;
             String percent = before > 0 ? " (" + TodayText.percent(gained / before * 100) + ")" : "";
             head = head.change(TodayText.gain(gained, depot.currency()) + percent, Trend.of(before > 0 ? gained / before * 100 : gained)).lead(day);
+            String foreign = moved.stream().map(holding -> holding.value().listing().currency()).filter(unit -> !CurrencyUnit.same(unit, depot.currency()))
+                    .map(CurrencyNotes::name).distinct().collect(Collectors.joining(", "));
+            if (!foreign.isEmpty()) detail.add("Kurse in " + foreign + " sind umgerechnet, auch die Bewegung der Währung zählt mit.");
             if (moved.size() < holdings.size()) {
                 int without = holdings.size() - moved.size();
                 detail.add(TodayText.capital(day) + ": ohne " + (without == 1 ? "einen Wert, für den" : without + " Werte, für die") + " kein Kurs in " + depot.currency() + " vorliegt.");

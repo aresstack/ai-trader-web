@@ -86,7 +86,8 @@ public final class DayCourses {
     }
 
     /**
-     * The course of the last trading day; empty without candles.
+     * The course of the day the latest price belongs to; empty without candles of it. In the first moments of a new day
+     * that is so for a short time: the line of the day before would tell of another day than the change beside it.
      *
      * @param quote the latest price, with the close before its own day ({@link #settled})
      */
@@ -180,14 +181,20 @@ public final class DayCourses {
     private record Point(Instant at, double price) {
     }
 
+    /**
+     * The course of the day the live price belongs to, so that the line and the change beside it tell of the same day; null
+     * while there is no candle of it. Without the time of the price it is the day of the newest candle.
+     */
     static Course day(List<Candle> candles, Duration step, VenueHours hours, BigDecimal live, Instant liveAt, BigDecimal previousClose, Instant now) {
         List<Candle> known = valid(candles).stream().filter(candle -> !candle.time().isAfter(now)).toList();
         if (known.isEmpty()) return null;
-        LocalDate day = hours.dateOf(known.get(known.size() - 1).time());
+        Instant at = liveAt == null || liveAt.isAfter(now) ? now : liveAt;
+        LocalDate day = hours.dateOf(liveAt == null ? known.get(known.size() - 1).time() : at);
         List<Point> points = new ArrayList<>();
         Double before = null;
         for (Candle candle : known) {
             LocalDate date = hours.dateOf(candle.time());
+            if (date.isAfter(day)) break;
             if (date.isBefore(day)) {
                 // The close is that of the main session, not of the trading after it.
                 if (before == null || !hours.known() || candle.time().isBefore(hours.endOf(date))) before = candle.close().doubleValue();
@@ -198,10 +205,8 @@ public final class DayCourses {
             // The close belongs to the end of its interval; the interval still running ends now.
             points.add(new Point(end.isAfter(now) ? now : end, candle.close().doubleValue()));
         }
-        // The price of a newer day does not go on with this one; its line begins with the first candle.
-        Instant at = liveAt == null || liveAt.isAfter(now) ? now : liveAt;
-        boolean same = liveAt == null || hours.dateOf(at).equals(day);
-        if (same && live != null && live.signum() > 0) {
+        if (points.isEmpty()) return null;
+        if (live != null && live.signum() > 0) {
             Point last = points.get(points.size() - 1);
             if (liveAt != null && at.isAfter(last.at())) points.add(new Point(at, live.doubleValue()));
             else points.set(points.size() - 1, new Point(last.at(), live.doubleValue()));
@@ -213,7 +218,7 @@ public final class DayCourses {
         if (hours.known() && hours.endOf(day).isAfter(to)) to = hours.endOf(day);
         double span = Math.max(1, Duration.between(from, to).toMillis());
         List<Double> places = points.stream().map(point -> Duration.between(from, point.at()).toMillis() / span).toList();
-        boolean stated = same && previousClose != null && previousClose.signum() > 0;
+        boolean stated = previousClose != null && previousClose.signum() > 0;
         return new Course(places, points.stream().map(Point::price).toList(), stated ? Double.valueOf(previousClose.doubleValue()) : before);
     }
 

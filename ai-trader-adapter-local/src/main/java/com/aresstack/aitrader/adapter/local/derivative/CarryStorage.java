@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.local.derivative;
 
+import com.aresstack.aitrader.application.sources.RequestReport;
 import com.aresstack.aitrader.application.trading.derivative.InterestRateSource;
 import com.aresstack.aitrader.application.trading.derivative.RateTable;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
@@ -20,10 +21,13 @@ public final class CarryStorage {
     /**
      * Reference rates for EUR and USD. In demo mode a fixed synthetic curve without network access;
      * otherwise the public publications, cached in {@code reference-rates.json} of the directory.
+     *
+     * @param euro   told how the requests to the European Central Bank went
+     * @param dollar told how the requests to the U.S. Treasury went
      */
-    public static InterestRateSource rates(Path directory, TradingEnvironment environment) {
+    public static InterestRateSource rates(Path directory, TradingEnvironment environment, RequestReport euro, RequestReport dollar) {
         if (environment.mode() == TradingMode.DEMO) return demo();
-        return new ReferenceRates(directory, environment.clock(), environment.worker());
+        return new ReferenceRates(directory, environment.clock(), environment.worker(), euro, dollar);
     }
 
     /** A flat synthetic curve: 2 % for EUR, 4 % for USD, valid from 2000 on. */
