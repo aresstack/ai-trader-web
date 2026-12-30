@@ -33,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -303,6 +304,62 @@ class LinkedWindowsTest {
         assertEquals(before, shown(of(PanelKind.CHART)));
     }
 
+    /** The news are a list and a window about one security at once: what the user chose last is what they show. */
+    @Test void theNewsGoByThePlaceOrTheSecurityChosenLast() throws Exception {
+        start();
+        String news = open(PanelKind.NEWS), overview = open(PanelKind.INDICES), chart = of(PanelKind.CHART);
+        pick(INDUSTRY);
+        await("the news of the share", () -> "Dieser Wert".equals(text("#news-scope")) && heading().startsWith("Direkt zu Demo Industrie"));
+
+        onFx(() -> desk.workspace().in(overview).showPlace(MarketScope.Place.country("US", "USA")));
+        await("the news from there", () -> "Wichtiges".equals(text("#news-scope")) && visible("#scope-place-" + news));
+        assertEquals("USA", text("#scope-place-" + news));
+        assertEquals(INDUSTRY, shown(chart));
+
+        // The same share once more is a choice as well, and its news do not name a place.
+        pickIn(of(PanelKind.WATCHLIST), INDUSTRY);
+        await("the news of the share again", () -> heading().startsWith("Direkt zu Demo Industrie") && !visible("#scope-place-" + news));
+        assertTrue(visible("#scope-place-" + overview), "the other window stays with the place");
+
+        // Chosen in the news, a region holds for the other windows; a company clicked there reaches the chart, and the list stays.
+        Stagehand.get().set(news, "Themen, Regionen und Zeitraum", "an");
+        Stagehand.get().set(news, "Nur bestimmte Regionen", "Deutschland");
+        await("Germany everywhere", () -> "Deutschland".equals(text("#scope-place-" + overview)) && "Deutschland".equals(text("#scope-place-" + news)));
+        await("its news", () -> onFx(() -> company(INDUSTRY)) != null);
+        Labeled company = onFx(() -> company(INDUSTRY));
+        String name = onFx(company::getText);
+        click(company);
+        await("the chart shows " + name, () -> shown(chart).startsWith(name));
+        Thread.sleep(700);
+        assertEquals("Wichtiges", text("#news-scope"));
+        assertTrue(visible("#scope-place-" + news));
+
+        pick(BANK);
+        await("the next share", () -> heading().startsWith("Direkt zu Demo Bank"));
+        onFx(() -> desk.workspace().in(overview).showPlace(MarketScope.Place.country("JP", "Japan")));
+        await("Japan", () -> visible("#scope-place-" + news) && "Japan".equals(text("#news-regions")));
+        click("#scope-place-" + news);
+        await("one click on the place brings the share back", () -> heading().startsWith("Direkt zu Demo Bank") && !visible("#scope-place-" + overview));
+    }
+
+    /** What the news list says above its first story. */
+    private String heading() throws Exception {
+        return onFx(() -> node("#news-list").lookupAll(".story-caption").stream().filter(caption -> caption.isVisible() && caption instanceof Labeled)
+                .min(Comparator.comparingDouble(caption -> caption.localToScene(0, 0).getY())).map(caption -> ((Labeled) caption).getText()).orElse(""));
+    }
+
+    /** A company named in the news list, but not this one. */
+    private Labeled company(String except) {
+        return node("#news-list").lookupAll(".story-value").stream().filter(Labeled.class::isInstance).map(Labeled.class::cast)
+                .filter(tag -> tag.isVisible() && !tag.getText().isEmpty() && !except.startsWith(tag.getText())
+                        && node("#news-list").localToScene(node("#news-list").getBoundsInLocal()).contains(tag.localToScene(tag.getBoundsInLocal())))
+                .findFirst().orElse(null);
+    }
+
+    private String text(String selector) throws Exception {
+        return onFx(() -> node(selector) instanceof Labeled labeled && labeled.isVisible() ? labeled.getText() : "");
+    }
+
     // ── The desk ───────────────────────────────────────────────
 
     private void start() throws Exception {
@@ -323,6 +380,12 @@ class LinkedWindowsTest {
         // It is done before the next step of the test, or on a busy computer that one comes first.
         onFx(() -> desk.application().workspaces().active().execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument)))
                 .get(60, TimeUnit.SECONDS);
+    }
+
+    /** As a double click on a line of this list. */
+    private void pickIn(String panelId, String name) throws Exception {
+        Instrument instrument = desk.context().overview().findInstruments(name).instruments().getFirst();
+        onFx(() -> desk.workspace().in(panelId).pick(instrument, null)).get(20, TimeUnit.SECONDS);
     }
 
     private String open(PanelKind kind) {
