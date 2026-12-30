@@ -2,6 +2,8 @@ package com.aresstack.aitrader.analysis.evidence;
 
 import com.aresstack.aitrader.analysis.indicator.IndicatorEngine;
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
@@ -13,9 +15,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.TreeMap;
 
@@ -26,6 +30,7 @@ import java.util.TreeMap;
 public final class SignalCatalog {
     private final List<SignalSource> sources;
     private final List<EvidenceSubject> subjects;
+    private final Map<String, EvidenceSubject> byId = new HashMap<>();
     private String rules;
 
     SignalCatalog(List<SignalSource> sources) {
@@ -34,17 +39,27 @@ public final class SignalCatalog {
         for (SignalSource source : sources) all.addAll(source.subjects());
         all.sort(java.util.Comparator.comparing(EvidenceSubject::family));
         this.subjects = Collections.unmodifiableList(all);
+        for (EvidenceSubject subject : all) byId.put(subject.id(), subject);
+    }
+
+    /** The whole catalogue with the tolerances the application recognises patterns with at the moment. */
+    public static SignalCatalog standard() {
+        return standard(PatternRules.inForce());
     }
 
     /** Pullbacks, chart formations, candlestick patterns, indicator signals and strategies. */
-    public static SignalCatalog standard() {
+    public static SignalCatalog standard(PatternSettings patterns) {
         IndicatorEngine engine = new MeasuringIndicators(new Ta4jIndicatorEngine());
-        return new SignalCatalog(List.of(new PriceSubjects(engine), new PatternSubjects(), new IndicatorSubjects(engine),
+        return new SignalCatalog(List.of(new PriceSubjects(engine), new PatternSubjects(patterns), new IndicatorSubjects(engine),
                 new StrategySubjects(engine)));
     }
 
     public List<EvidenceSubject> subjects() {
         return subjects;
+    }
+
+    public Optional<EvidenceSubject> subject(String id) {
+        return Optional.ofNullable(byId.get(id));
     }
 
     /** Works through one history: the days of every signal, the trend of each day and the prices an outcome needs. */
@@ -87,12 +102,13 @@ public final class SignalCatalog {
      * Fingerprint of the rules: the signals they find in a fixed invented history. When a pattern, an
      * indicator or a strategy is changed anywhere in the application, the finds change with it, and
      * whatever was measured by the old rules is recognised as outdated without anyone having to
-     * remember it.
+     * remember it. What the user has chosen counts by itself, as not every choice shows in that history.
      */
     public synchronized String rules() {
         if (rules == null) {
             long hash = 17;
             for (EvidenceSubject subject : subjects) hash = 31 * hash + subject.id().hashCode();
+            for (SignalSource source : sources) hash = 31 * hash + source.choices().hashCode();
             for (Map.Entry<String, int[]> entry : find(probe()).entrySet()) {
                 hash = 31 * hash + entry.getKey().hashCode();
                 hash = 31 * hash + Arrays.hashCode(entry.getValue());

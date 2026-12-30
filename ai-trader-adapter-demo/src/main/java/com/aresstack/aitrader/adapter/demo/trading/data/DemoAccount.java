@@ -15,12 +15,14 @@ import com.aresstack.aitrader.domain.OrderExecution;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -32,7 +34,9 @@ import java.util.function.Function;
  * twice, an outage and the return of the connection. Nothing here reaches a broker; the
  * "orders" are rows of a simulation.
  *
- * <p>The first account starts with the shared reference position, the second one empty.
+ * <p>The first account starts with the shared reference position, the second one empty. A position is
+ * worth what its pieces would bring now ({@link #valuedBy}), and purchases, sales and fees move the cash,
+ * so the depot wins and loses like a real one.
  */
 public final class DemoAccount implements AccountDataPort {
     private record PortfolioReader(AccountId account, Consumer<AccountPortfolio> onValue, Consumer<Throwable> onError) {
@@ -41,6 +45,11 @@ public final class DemoAccount implements AccountDataPort {
     private record OrderReader(AccountId account, Consumer<List<BrokerOrder>> onValue, Consumer<Throwable> onError) {
     }
 
+    private record CashReader(AccountId account, Consumer<List<AccountCash>> onValue, Consumer<Throwable> onError) {
+    }
+
+    private static final BigDecimal START = new BigDecimal("10000.00");
+
     private final Clock clock;
     private final Map<AccountId, Map<String, AccountPosition>> positions = new LinkedHashMap<>();
     private final Map<AccountId, Map<String, BrokerOrder>> orders = new LinkedHashMap<>();
@@ -48,8 +57,11 @@ public final class DemoAccount implements AccountDataPort {
     private final Map<String, Boolean> reportsCumulative = new LinkedHashMap<>();
     private final List<PortfolioReader> portfolioReaders = new CopyOnWriteArrayList<>();
     private final List<OrderReader> orderReaders = new CopyOnWriteArrayList<>();
-    /** Prices by the id of a security; null while positions stand at cost. */
-    private Function<String, BigDecimal> prices;
+    private final List<CashReader> cashReaders = new CopyOnWriteArrayList<>();
+    private final Map<AccountId, BigDecimal> cash = new LinkedHashMap<>();
+    /** The value the readers of a depot were told last. */
+    private final Map<AccountId, BigDecimal> told = new LinkedHashMap<>();
+    private volatile Function<String, BigDecimal> bid = instrument -> null;
     private boolean down;
     private int portfolioReads;
 
@@ -70,15 +82,26 @@ public final class DemoAccount implements AccountDataPort {
         return List.copyOf(positions.keySet());
     }
 
-    @Override public synchronized AccountPortfolio portfolio(AccountId account) {
-        check();
-        portfolioReads++;
-        return portfolioOf(account);
+    @Override public AccountPortfolio portfolio(AccountId account) {
+        List<AccountPosition> held;
+        synchronized (this) {
+            check();
+            portfolioReads++;
+            held = heldIn(account);
+        }
+        return valued(held);
     }
 
     @Override public synchronized List<AccountCash> cash(AccountId account) {
         check();
-        return List.of(new AccountCash("EUR", new BigDecimal("10000.00")));
+        return cashOf(account);
+    }
+
+    @Override public synchronized Subscription subscribeCash(AccountId account, Consumer<List<AccountCash>> onValue, Consumer<Throwable> onError) {
+        check();
+        CashReader reader = new CashReader(account, onValue, onError);
+        cashReaders.add(reader);
+        return () -> cashReaders.remove(reader);
     }
 
     @Override public synchronized Subscription subscribePortfolio(AccountId account, Consumer<AccountPortfolio> onValue,
@@ -100,6 +123,37 @@ public final class DemoAccount implements AccountDataPort {
         OrderReader reader = new OrderReader(account, onValue, onError);
         orderReaders.add(reader);
         return () -> orderReaders.remove(reader);
+    }
+
+    // ── Money and value ─────────────────────────────────────────
+
+    /** Where the present value comes from: the bid of an instrument in euros, null while there is none. */
+    public void valuedBy(Function<String, BigDecimal> bidInEuros) {
+        bid = Objects.requireNonNull(bidInEuros, "bidInEuros");
+    }
+
+    /** The prices have moved: tell the readers what their depot is worth now. */
+    public void revalue() {
+        for (AccountId account : List.copyOf(positions.keySet())) publishPortfolio(account, true);
+    }
+
+    /** Free cash of a depot in euros. */
+    public synchronized BigDecimal balance(AccountId account) {
+        return cash.getOrDefault(account, START);
+    }
+
+    /** Move cash, e.g. minus an order's fee. */
+    public void pay(AccountId account, BigDecimal amount) {
+        synchronized (this) {
+            cash.put(account, balance(account).add(amount).setScale(2, RoundingMode.HALF_UP));
+        }
+        publishCash(account);
+    }
+
+    /** Pieces of an instrument in a depot. */
+    public synchronized BigDecimal held(AccountId account, String instrumentId) {
+        AccountPosition position = positions.getOrDefault(account, Map.of()).get(instrumentId);
+        return position == null ? BigDecimal.ZERO : position.quantity();
     }
 
     // ── Script ──────────────────────────────────────────────────
@@ -135,20 +189,30 @@ public final class DemoAccount implements AccountDataPort {
         publishOrders(account);
     }
 
-    /** Execute part of an order: the execution is reported and the position follows. */
+    /** Execute part of an order: the execution is reported, position and cash follow. */
     public void fill(AccountId account, String orderId, String quantity, String price) {
+        fill(account, orderId, new BigDecimal(quantity), new BigDecimal(price), BigDecimal.ONE);
+    }
+
+    /** @param perEuro units of the price's currency per euro */
+    public void fill(AccountId account, String orderId, BigDecimal pieces, BigDecimal price, BigDecimal perEuro) {
+        BigDecimal euros = price.divide(perEuro, MathContext.DECIMAL64);
         synchronized (this) {
             BrokerOrder order = order(account, orderId);
-            BigDecimal pieces = new BigDecimal(quantity);
             List<OrderExecution> executions = new ArrayList<>(order.executions());
-            executions.add(new OrderExecution(pieces, new BigDecimal(price), clock.instant(), ExecutionBookingStatus.BOOKED));
+            executions.add(new OrderExecution(pieces, price, clock.instant(), ExecutionBookingStatus.BOOKED));
             BigDecimal executed = executions.stream().map(OrderExecution::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
             OrderLifecycleStatus status = executed.compareTo(order.quantity()) >= 0 ? OrderLifecycleStatus.FILLED : order.status();
             put(account, order, status, order.actionState(), executed, executions);
             AccountPosition held = positions.get(account).get(order.instrumentId());
             BigDecimal before = held == null ? BigDecimal.ZERO : held.quantity();
             BigDecimal after = order.side() == OrderDraft.Side.SELL ? before.subtract(pieces) : before.add(pieces);
-            BigDecimal cost = held == null ? new BigDecimal(price) : held.averageCost();
+            BigDecimal cost = held == null ? euros : held.averageCost();
+            if (held != null && order.side() == OrderDraft.Side.BUY) {
+                cost = held.averageCost().multiply(before).add(euros.multiply(pieces)).divide(after, 4, RoundingMode.HALF_UP).stripTrailingZeros();
+            }
+            BigDecimal moved = euros.multiply(pieces).setScale(2, RoundingMode.HALF_UP);
+            cash.put(account, balance(account).add(order.side() == OrderDraft.Side.SELL ? moved : moved.negate()));
             if (after.signum() <= 0) {
                 positions.get(account).remove(order.instrumentId());
             } else {
@@ -157,6 +221,7 @@ public final class DemoAccount implements AccountDataPort {
         }
         publishOrders(account);
         publishPortfolio(account);
+        publishCash(account);
     }
 
     /** Deliver the newest execution of an order a second time, as a replay after a reconnect would. */
@@ -210,15 +275,19 @@ public final class DemoAccount implements AccountDataPort {
     public void outage() {
         List<PortfolioReader> portfolios;
         List<OrderReader> orderStreams;
+        List<CashReader> balances;
         synchronized (this) {
             down = true;
             portfolios = List.copyOf(portfolioReaders);
             orderStreams = List.copyOf(orderReaders);
+            balances = List.copyOf(cashReaders);
             portfolioReaders.clear();
             orderReaders.clear();
+            cashReaders.clear();
         }
         IllegalStateException failure = new IllegalStateException("Demo-Verbindung getrennt.");
         portfolios.forEach(reader -> reader.onError().accept(failure));
+        balances.forEach(reader -> reader.onError().accept(failure));
         orderStreams.forEach(reader -> reader.onError().accept(failure));
     }
 
@@ -232,7 +301,7 @@ public final class DemoAccount implements AccountDataPort {
     }
 
     public int openStreams() {
-        return portfolioReaders.size() + orderReaders.size();
+        return portfolioReaders.size() + orderReaders.size() + cashReaders.size();
     }
 
     // ── Internals ───────────────────────────────────────────────
@@ -251,46 +320,53 @@ public final class DemoAccount implements AccountDataPort {
                 cumulative ? executed : null, executions, order.created(), clock.instant()));
     }
 
-    /**
-     * Positions are worth what these prices say from now on, as a real broker values them; until then, and for a
-     * security without a price, a position is worth what it cost.
-     *
-     * @param prices the price of a security by its id; may give null
-     */
-    public void valuedAt(Function<String, BigDecimal> prices) {
-        synchronized (this) {
-            this.prices = prices;
-        }
-        revalue();
+    private synchronized List<AccountPosition> heldIn(AccountId account) {
+        return List.copyOf(positions.getOrDefault(account, Map.of()).values());
     }
 
-    /** Tells every reader what the depot is worth now, unless it stands at cost. */
-    public void revalue() {
-        List<AccountId> accounts;
-        synchronized (this) {
-            if (prices == null) return;
-            accounts = List.copyOf(positions.keySet());
-        }
-        accounts.forEach(this::publishPortfolio);
+    /** Priced outside the lock, because the prices come from other parts of the demo. */
+    private AccountPortfolio valued(List<AccountPosition> held) {
+        List<AccountPosition> now = held.stream().map(this::valued).toList();
+        return new AccountPortfolio(now.stream().map(AccountPosition::netValue).reduce(BigDecimal.ZERO, BigDecimal::add), "EUR", now);
     }
 
+    /** The position at its present bid; at its cost while there is no price. */
     private AccountPosition valued(AccountPosition position) {
-        BigDecimal price = prices == null ? null : prices.apply(position.instrumentId());
+        BigDecimal price;
+        try {
+            price = bid.apply(position.instrumentId());
+        } catch (RuntimeException unknown) {
+            price = null;
+        }
         return price == null ? position : new AccountPosition(position.instrumentId(), position.quantity(), position.averageCost(),
-                position.quantity().multiply(price).setScale(2, RoundingMode.HALF_EVEN));
+                position.quantity().multiply(price).setScale(2, RoundingMode.HALF_UP));
     }
 
-    private AccountPortfolio portfolioOf(AccountId account) {
-        List<AccountPosition> held = positions.getOrDefault(account, Map.of()).values().stream().map(this::valued).toList();
-        BigDecimal value = held.stream().map(AccountPosition::netValue).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new AccountPortfolio(value, "EUR", held);
+    private List<AccountCash> cashOf(AccountId account) {
+        return List.of(new AccountCash("EUR", balance(account)));
+    }
+
+    private void publishCash(AccountId account) {
+        List<AccountCash> value;
+        synchronized (this) {
+            if (down) return;
+            value = cashOf(account);
+        }
+        for (CashReader reader : cashReaders) {
+            if (reader.account().equals(account)) reader.onValue().accept(value);
+        }
     }
 
     private void publishPortfolio(AccountId account) {
-        AccountPortfolio portfolio;
+        publishPortfolio(account, false);
+    }
+
+    private void publishPortfolio(AccountId account, boolean onlyIfWorthSomethingElse) {
+        AccountPortfolio portfolio = valued(heldIn(account));
         synchronized (this) {
             if (down) return;
-            portfolio = portfolioOf(account);
+            BigDecimal before = told.put(account, portfolio.netValue());
+            if (onlyIfWorthSomethingElse && before != null && before.compareTo(portfolio.netValue()) == 0) return;
         }
         for (PortfolioReader reader : portfolioReaders) {
             if (reader.account().equals(account)) reader.onValue().accept(portfolio);

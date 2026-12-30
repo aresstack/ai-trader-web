@@ -10,14 +10,10 @@ import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
-import com.aresstack.aitrader.domain.AccountId;
-import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketIndex;
-import com.aresstack.aitrader.domain.OrderActionState;
 import com.aresstack.aitrader.domain.OrderDraft;
-import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.workspace.FxPerspectives;
@@ -94,6 +90,17 @@ public final class DemoMode {
         return System.getProperty(TIME_PROPERTY, "").isBlank();
     }
 
+    /** The demo's prices move day and night, so its practice orders are executed day and night. */
+    static com.aresstack.aitrader.domain.trading.data.TradingCalendar tradingHours() {
+        return new com.aresstack.aitrader.domain.trading.data.TradingCalendar() {
+            @Override public ZoneId zone() { return ZoneId.of("Europe/Berlin"); }
+            @Override public boolean tradingDay(java.time.LocalDate day) { return true; }
+            @Override public java.time.LocalTime sessionOpen(java.time.LocalDate day) { return java.time.LocalTime.MIN; }
+            @Override public java.time.LocalTime sessionClose(java.time.LocalDate day) { return java.time.LocalTime.MAX; }
+            @Override public boolean holidaysKnown() { return true; }
+        };
+    }
+
     /**
      * The weights of the demo indexes: exact, because their level is defined as the sum of the members'
      * prices times their index factors. The demo therefore shows the contribution view with point
@@ -161,41 +168,35 @@ public final class DemoMode {
     }
 
     /**
-     * A depot as a private investor might have it, beside the position every demo starts with: a share, a call on an
-     * American share and a knock-out, bought a little below or above today's price, a stop close to the price and an
-     * order that waits for a lower one.
+     * What belongs to a private investor's depot beside the products and shares the demo broker holds from the start: a call on
+     * an American share, a stop close to the price and an order that waits for a lower one.
      */
     static void fillDepot(DemoBroker broker) {
-        AccountId depot = TradingFixtures.ACCOUNT;
-        // The invented market answers only while it is connected.
+        // Prices and the order desk answer only while the demo is connected.
         broker.connect();
         try {
-            Instrument share = DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument();
-            hold(broker, depot, share, 40, 0.94);
-            hold(broker, depot, DemoMarket.TURBO, 500, 0.91);
-            broker.derivatives().example("DEMO-LMOD", ProductType.CLASSIC_CALL).ifPresent(call -> hold(broker, depot, call, 600, 1.08));
-            order(broker, depot, "DEMO-O1", share, OrderDraft.Side.SELL, 40, null, price(broker, share) * 0.97);
-            Instrument wanted = DemoCompanies.byInstrumentId("DEMO-B").orElseThrow().instrument();
-            order(broker, depot, "DEMO-O2", wanted, OrderDraft.Side.BUY, 25, price(broker, wanted) * 0.95, null);
-            broker.valueDepotAtMarket();
+            broker.derivatives().example("DEMO-LMOD", ProductType.CLASSIC_CALL).ifPresent(call -> broker.supply().account()
+                    .position(TradingFixtures.ACCOUNT, call.id(), "600", DemoMarket.onGrid(price(broker, listing(call)) * 1.08).toPlainString()));
+            Listing held = listing(DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument());
+            wait(broker, "stopp", OrderDraft.builder(held, OrderDraft.Side.SELL, OrderDraft.Type.STOP, BigDecimal.valueOf(25))
+                    .stop(DemoMarket.onGrid(price(broker, held) * 0.97)));
+            Listing wanted = listing(DemoCompanies.byInstrumentId("DEMO-B").orElseThrow().instrument());
+            wait(broker, "kauf", OrderDraft.builder(wanted, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, BigDecimal.valueOf(25))
+                    .limit(DemoMarket.onGrid(price(broker, wanted) * 0.95)));
         } finally {
             broker.close();
         }
     }
 
-    private static double price(DemoBroker broker, Instrument instrument) {
-        return broker.marketDataPort().load(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst())).last().orElseThrow().price().doubleValue();
+    private static Listing listing(Instrument instrument) {
+        return DemoMarket.listing(instrument, instrument.exchangeIds().getFirst());
     }
 
-    /** @param paid a part of today's price */
-    private static void hold(DemoBroker broker, AccountId depot, Instrument instrument, int pieces, double paid) {
-        broker.supply().account().position(depot, instrument.id(), Integer.toString(pieces), DemoMarket.onGrid(price(broker, instrument) * paid).toPlainString());
+    private static double price(DemoBroker broker, Listing listing) {
+        return broker.marketDataPort().load(listing).last().orElseThrow().price().doubleValue();
     }
 
-    private static void order(DemoBroker broker, AccountId depot, String id, Instrument instrument, OrderDraft.Side side, int pieces, Double limit, Double stop) {
-        Instant now = broker.environment().clock().instant();
-        broker.supply().account().store(depot, new BrokerOrder(id, instrument.id(), instrument.exchangeIds().getFirst(), side, stop == null ? "Limit" : "Stop Market",
-                BigDecimal.valueOf(pieces), limit == null ? null : DemoMarket.onGrid(limit), stop == null ? null : DemoMarket.onGrid(stop), "bis auf Widerruf",
-                OrderLifecycleStatus.ACTIVE, OrderActionState.NONE, BigDecimal.ZERO, List.of(), now, now));
+    private static void wait(DemoBroker broker, String request, OrderDraft.Builder order) {
+        broker.orderTradingPort().place(TradingFixtures.ACCOUNT, "demo-" + request, order.validity(OrderDraft.Validity.GOOD_TILL_CANCELLED).build());
     }
 }
