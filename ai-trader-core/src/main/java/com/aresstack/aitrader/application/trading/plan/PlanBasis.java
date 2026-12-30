@@ -16,6 +16,7 @@ import java.math.MathContext;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -57,12 +58,34 @@ public record PlanBasis(Instrument share, Listing listing, List<Candle> days, Li
      * @throws IllegalStateException when no venue is known for the security
      */
     public static PlanBasis read(TradingDesk desk, Instrument share, Listing venue, DailyHistory kept) {
-        PastOfSecurity past = PastOfSecurity.read(desk, share, venue, YEARS, TraderProfile.standard().stakePerTrade(), kept);
+        return of(desk, past(desk, share, venue, kept));
+    }
+
+    /** The past a plan looks at, for whoever wants to check strategies on it as well. Blocking. */
+    public static PastOfSecurity past(TradingDesk desk, Instrument share, Listing venue, DailyHistory kept) {
+        return PastOfSecurity.read(desk, share, venue, YEARS, TraderProfile.standard().stakePerTrade(), kept);
+    }
+
+    /** Blocking: asks for the present price. */
+    public static PlanBasis of(TradingDesk desk, PastOfSecurity past) {
         List<Candle> candles = past.daily().candles();
         BigDecimal price = price(desk, past.listing()).orElse(candles.isEmpty() ? null : candles.get(candles.size() - 1).close());
         ZoneId zone = past.calendar() == null ? past.daily().zone() : past.calendar().zone();
-        return new PlanBasis(share, past.listing(), past.daily().closedCandles(), candles, zone, past.today(), past.calendar(), price,
-                share.isIndex() ? null : euros(desk, past.listing().currency()).orElse(null));
+        return new PlanBasis(past.instrument(), past.listing(), past.daily().closedCandles(), candles, zone, past.today(), past.calendar(), price,
+                past.instrument().isIndex() ? null : euros(desk, past.listing().currency()).orElse(null));
+    }
+
+    /** The same with the price of this moment; the very same object when it has not moved. Blocking. */
+    public PlanBasis now(TradingDesk desk) {
+        BigDecimal latest = price(desk, listing).orElse(price);
+        if (latest == null || price != null && latest.compareTo(price) == 0) return this;
+        List<Candle> all = new ArrayList<>(candles);
+        if (all.size() > days.size()) {
+            // The running day goes along with the price.
+            Candle day = all.remove(all.size() - 1);
+            all.add(new Candle(day.time(), day.open(), day.high().max(latest), day.low().min(latest), latest, day.volume()));
+        }
+        return new PlanBasis(share, listing, days, all, zone, today, calendar, latest, share.isIndex() ? null : euros(desk, listing.currency()).orElse(euros));
     }
 
     private static Optional<BigDecimal> price(TradingDesk desk, Listing listing) {

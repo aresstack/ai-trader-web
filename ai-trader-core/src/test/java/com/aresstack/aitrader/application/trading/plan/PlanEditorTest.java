@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
@@ -245,6 +246,67 @@ class PlanEditorTest {
         editor.idea("Doch anders gemeint");
         assertTrue(editor.changed());
         assertEquals("Doch anders gemeint", editor.save(TradePlan.OpenedFrom.CHART).current().thesis().event());
+    }
+
+    @Test void whatWasEnteredIsThereAgain() {
+        editor.begin(basis("100"), USER);
+        editor.offer(offer());
+        assertTrue(editor.entries().isEmpty(), "nobody has decided anything");
+        editor.idea("Halb fertig");
+        editor.stop(of("95"));
+        editor.holdingDays(5);
+        editor.kind(TraderProfile.Product.KNOCK_OUT);
+        InstrumentRef name = new InstrumentRef("T1", "", "", "Turbo 1");
+        editor.choose(turbo(PlanProduct.Source.FOUND, name));
+        PlanEditor.Entries entries = editor.entries().orElseThrow();
+        PlanEditor other = new PlanEditor(plans, Clock.fixed(TradingFixtures.NOW, TradingFixtures.ZONE));
+        other.begin(basis("101"), USER);
+        other.enter(entries);
+        assertEquals("Halb fertig", other.idea());
+        assertEquals(of("95"), other.stop());
+        assertEquals(of("101"), other.entry(), "what was only proposed follows the price");
+        assertEquals(5, other.holdingDays());
+        assertEquals(TraderProfile.Product.KNOCK_OUT, other.kind());
+        assertEquals(name, other.wish().orElseThrow().kept());
+        assertTrue(other.product().isEmpty());
+        other.offer(offer(turbo(PlanProduct.Source.FOUND, new InstrumentRef("T2", "", "", "Turbo 2")), turbo(PlanProduct.Source.KNOWN, name)));
+        assertEquals(name, other.product().orElseThrow().product());
+        TradePlan plan = other.save(TradePlan.OpenedFrom.CHART);
+        assertTrue(other.entries().isEmpty());
+        other.enter(entries);
+        assertFalse(other.changed(), "entries for a new plan say nothing about a kept one");
+        assertEquals(name, plan.current().product().orElseThrow());
+    }
+
+    @Test void whatSpeaksAgainstAPlanIsSaid() {
+        editor.begin(basis("100"), USER);
+        editor.offer(offer());
+        assertEquals(List.of(), hints());
+        editor.entry(of("10"));
+        assertEquals("Der Einstieg liegt weit weg vom Kurs. Stimmt das Komma?", hints().get(0));
+        editor.entry(null);
+        editor.stop(of("99"));
+        editor.target(of("101"));
+        assertEquals(List.of("Je Euro Risiko winken nur 1,00 €.", "Der Stopp liegt sehr nah am Einstieg."), hints());
+        editor.stop(null);
+        editor.target(null);
+        editor.risk(Money.eur("5"));
+        assertEquals(List.of("Schon ein Stück verliert bis zum Stopp mehr als 5 €."), hints());
+        editor.risk(null);
+        editor.kind(TraderProfile.Product.KNOCK_OUT);
+        editor.stop(of("89"));
+        editor.offer(offer(turbo(PlanProduct.Source.FOUND, new InstrumentRef("T1", "", "", "Turbo 1"))));
+        assertTrue(hints().get(0).contains("fast nichts mehr wert"), hints().toString());
+        editor.begin(basis("100"), USER);
+        editor.offer(offer());
+        UpcomingEvent report = new UpcomingEvent(UpcomingEvent.Type.REPORT, LocalDate.of(2026, 3, 12), null, false, "Quartalszahlen", "", null, null);
+        assertEquals("Am 12. März kommen Quartalszahlen.", PlanHints.of(editor, List.of(report)).get(0).text());
+        editor.holdingDays(1);
+        assertEquals(List.of(), PlanHints.of(editor, List.of(report)).stream().filter(hint -> hint.text().contains("Quartal")).toList(), "it is sold by then");
+    }
+
+    private List<String> hints() {
+        return PlanHints.of(editor, List.of()).stream().map(PlanHints.Hint::text).toList();
     }
 
     @Test void withoutAPriceTheUserSaysWhereItStands() {

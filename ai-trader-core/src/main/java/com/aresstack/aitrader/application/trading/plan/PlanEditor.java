@@ -55,6 +55,9 @@ public final class PlanEditor {
     private TraderProfile.Product kind;
     private PlanProduct product;
     private boolean ownProduct;
+    /** The product the user has decided on, also while its quote is still being looked up. */
+    private InstrumentRef named;
+    private DerivativeTerms namedTerms;
     private StrategySpec entryRule;
     private List<StrategySpec> exitRules = List.of();
     private PlanDraft.Reasoning reasoning = PlanDraft.Reasoning.NONE;
@@ -103,8 +106,15 @@ public final class PlanEditor {
             BigDecimal wanted = shown.thesis().targetPrice();
             if (entry() != null && wanted.compareTo(entry()) > 0) target = wanted;
         }
-        ownProduct = draft.product() != null;
-        if (ownProduct) kind = draft.product().sameInstrument(shareRef()) ? TraderProfile.Product.SHARE : draft.terms() == null ? null : PlanProducts.kind(draft.terms().type());
+        if (draft.product() != null) name(draft.product(), draft.terms());
+    }
+
+    private void name(InstrumentRef wanted, DerivativeTerms terms) {
+        ownProduct = true;
+        named = wanted;
+        namedTerms = terms;
+        if (wanted.sameInstrument(shareRef())) kind = TraderProfile.Product.SHARE;
+        else if (terms != null) kind = PlanProducts.kind(terms.type());
     }
 
     private void clear(PlanBasis share, TraderProfile user) {
@@ -121,12 +131,18 @@ public final class PlanEditor {
         risk = null;
         pieces = keptPieces = null;
         kind = null;
-        product = null;
-        ownProduct = false;
+        forgetProduct();
         entryRule = null;
         exitRules = List.of();
         reasoning = PlanDraft.Reasoning.NONE;
         marks = null;
+    }
+
+    private void forgetProduct() {
+        product = null;
+        ownProduct = false;
+        named = null;
+        namedTerms = null;
     }
 
     /** Newer prices or another profile; what the user has decided stays. */
@@ -356,18 +372,13 @@ public final class PlanEditor {
     public void kind(TraderProfile.Product wanted) {
         if (wanted == kind()) return;
         kind = wanted;
-        product = null;
-        ownProduct = false;
+        forgetProduct();
         changedSize();
     }
 
     /** What to search for now; empty while there are no prices. */
     public Optional<PlanProducts.Wish> wish() {
-        return prices().map(levels -> {
-            InstrumentRef named = ownProduct && product != null ? product.product() : ownProduct && version != null ? version.product().orElse(null) : null;
-            DerivativeTerms terms = ownProduct && product != null ? product.terms() : ownProduct && version != null ? version.productTerms().orElse(null) : null;
-            return new PlanProducts.Wish(basis, kind(), levels, holdingDays(), limits(), named, terms);
-        });
+        return prices().map(levels -> new PlanProducts.Wish(basis, kind(), levels, holdingDays(), limits(), named, namedTerms));
     }
 
     /** What the search came up with: the first of it is taken as long as the user has not chosen. */
@@ -378,17 +389,16 @@ public final class PlanEditor {
             if (next != null && (next.real() || product == null || !offer.searching())) product = next;
             return;
         }
-        InstrumentRef wanted = product != null ? product.product() : version == null ? null : version.product().orElse(null);
-        if (wanted == null) return;
-        if (offer.share() != null && offer.share().product().sameInstrument(wanted)) product = offer.share();
-        offer.products().stream().filter(found -> found.product() != null && found.product().sameInstrument(wanted)).findFirst().ifPresent(found -> product = found);
+        if (offer.share() != null && offer.share().product().sameInstrument(named)) product = offer.share();
+        offer.products().stream().filter(found -> found.product() != null && found.product().sameInstrument(named)).findFirst().ifPresent(found -> product = found);
     }
 
     public void choose(PlanProduct chosen) {
         if (chosen.same(product) && ownProduct) return;
         boolean other = !chosen.same(product);
+        if (chosen.real()) name(chosen.product(), chosen.terms());
+        else forgetProduct();
         product = chosen;
-        ownProduct = chosen.real();
         if (other) changedSize();
         else touched = true;
     }
@@ -414,6 +424,54 @@ public final class PlanEditor {
         touched = true;
     }
 
+    // ---- going on another time ----
+
+    /**
+     * What the user has decided and not kept yet; {@code null} where the proposal counts.
+     *
+     * @param version the kept version it started from, 0 for a new plan
+     */
+    public record Entries(int version, String idea, String source, Instant publishedAt, Integer holdingDays, BigDecimal entry, BigDecimal stop, BigDecimal target,
+                          Money risk, BigDecimal pieces, TraderProfile.Product kind, InstrumentRef product, DerivativeTerms terms, StrategySpec entryRule,
+                          List<StrategySpec> exitRules, PlanDraft.Reasoning reasoning) {
+        public Entries {
+            idea = idea == null ? "" : idea;
+            source = source == null ? "" : source;
+            exitRules = exitRules == null ? List.of() : List.copyOf(exitRules);
+            reasoning = reasoning == null ? PlanDraft.Reasoning.NONE : reasoning;
+        }
+    }
+
+    /** Empty when nothing would be lost. */
+    public Optional<Entries> entries() {
+        if (!touched || !changed()) return Optional.empty();
+        return Optional.of(new Entries(version == null ? 0 : version.number(), idea, source, publishedAt, holdingDays, entry, stop, target, risk, pieces, kind,
+                named, namedTerms, entryRule, exitRules, reasoning));
+    }
+
+    /** Go on where the user stopped; ignored when the plan was changed elsewhere since. */
+    public void enter(Entries kept) {
+        if (readOnly() || kept.version() != (version == null ? 0 : version.number())) return;
+        idea = kept.idea();
+        source = kept.source();
+        publishedAt = kept.publishedAt();
+        holdingDays = kept.holdingDays();
+        marks = null;
+        entry = kept.entry();
+        stop = kept.stop() != null && entry() != null && kept.stop().compareTo(entry()) < 0 ? kept.stop() : null;
+        target = kept.target() != null && entry() != null && kept.target().compareTo(entry()) > 0 ? kept.target() : null;
+        risk = kept.risk();
+        pieces = kept.pieces();
+        keptPieces = null;
+        kind = kept.kind();
+        forgetProduct();
+        if (kept.product() != null) name(kept.product(), kept.terms());
+        entryRule = kept.entryRule();
+        exitRules = kept.exitRules();
+        reasoning = kept.reasoning();
+        touched = true;
+    }
+
     // ---- what comes of it ----
 
     /** Risk, chance and number of pieces; empty while prices or product are unknown. */
@@ -434,8 +492,10 @@ public final class PlanEditor {
         PlanLevels levels = prices().map(found -> new PlanLevels(found.entry(), found.stop(), found.target(), found.currency(), found.listingId(),
                 pieces != null ? null : risk(), quantity)).orElse(null);
         boolean real = product != null && product.real();
-        return new PlanDraft(idea, source, publishedAt, holdingDays(), levels, real ? product.product() : version == null ? null : version.product().orElse(null),
-                real ? product.terms() : version == null ? null : version.productTerms().orElse(null), entryRule, exitRules, reasoning);
+        InstrumentRef bought = ownProduct ? named : real ? product.product() : version == null ? null : version.product().orElse(null);
+        DerivativeTerms terms = real && product.product().sameInstrument(bought) ? product.terms() : ownProduct ? namedTerms
+                : version == null ? null : version.productTerms().orElse(null);
+        return new PlanDraft(idea, source, publishedAt, holdingDays(), levels, bought, terms, entryRule, exitRules, reasoning);
     }
 
     /** What still has to be said before it can be kept; empty when nothing is missing. */
