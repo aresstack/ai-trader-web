@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.ProductPrice;
 import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.ScoreLine;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
@@ -96,7 +97,8 @@ final class IdeaReport {
         List<String> lines = new ArrayList<>();
         lines.add(title(idea.security()) + (idea.byAdvisor() ? ", vorgeschlagen vom Berater " + ideas.authorName(idea.author()) : "") + ": " + sentence(idea.summary()));
         lines.add(plan(idea) + (entry.outcome().sessions() > 0 ? " Seit dem Vorschlag " + IdeaText.percent(entry.outcome().percent()) + "." : ""));
-        preferred(idea).ifPresent(product -> lines.add("Als " + kind(product.kind()) + ": " + named(product) + ", " + IdeaText.odds(product) + "."));
+        preferred(idea).ifPresent(product -> lines.add("Als " + kind(product.kind()) + ": " + named(product) + ", " + IdeaText.odds(product) + "."
+                + ideas.price(idea, product).filter(ProductPrice::fades).map(price -> " " + dear(price)).orElse("")));
         if (!idea.objections().isEmpty()) lines.add("Dagegen: " + sentence(idea.objections().get(0).text()));
         idea.measured().ifPresent(record -> lines.add("An alten Kursen gemessen: " + IdeaText.brief(record) + "."));
         return String.join("\n   ", lines);
@@ -144,7 +146,8 @@ final class IdeaReport {
         entry.disliked().ifPresent(reason -> lines.add("Der Nutzer hat sie ausgeblendet: " + reason.label() + "."));
         reasons("Dafür", idea.reasons(), links, lines);
         reasons("Dagegen", idea.objections(), links, lines);
-        lines.add("Gemessen: " + IdeaText.sentence(idea.record()));
+        String warrant = IdeaText.warrant(idea.record());
+        lines.add("Gemessen: " + IdeaText.sentence(idea.record()) + (warrant.isEmpty() ? "" : " " + warrant));
         dates(idea.dates(), lines);
         if (!idea.lapses().isEmpty()) lines.add("Hinfällig: " + sentence(idea.lapses()));
         products(idea, lines);
@@ -229,8 +232,15 @@ final class IdeaReport {
             lines.add("- " + kind(product.kind()) + (product.kind() == usual ? ", das handelt der Nutzer meist" : "") + ": " + IdeaText.product(product)
                     + (paper.isEmpty() ? ", nur gerechnet, genau diesen gibt niemand aus" : ", " + paper) + ". Ein Stück " + IdeaText.price(product.price(), currency)
                     + ", am Ziel etwa " + roughly(product.atTarget(), currency) + " (" + IdeaText.whole(product.chancePercent()) + "), am Stopp etwa "
-                    + roughly(product.atStop(), currency) + " (" + IdeaText.whole(-product.riskPercent()) + ").");
+                    + roughly(product.atStop(), currency) + " (" + IdeaText.whole(-product.riskPercent()) + ")."
+                    + ideas.price(idea, product).map(price -> " " + dear(price) + " " + IdeaText.basis(price)).orElse(""));
         });
+    }
+
+    /** "Teuer bewertet: Wird die Aktie ruhiger, sind es am Ziel statt +29 % nur noch +12 %." */
+    private static String dear(ProductPrice price) {
+        String calm = IdeaText.calm(price), level = IdeaText.level(price);
+        return Character.toUpperCase(level.charAt(0)) + level.substring(1) + (calm.isEmpty() ? "." : ": " + calm);
     }
 
     /** A price that is worked out and not quoted needs no third decimal, unless there is little else. */

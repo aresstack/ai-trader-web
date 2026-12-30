@@ -187,7 +187,7 @@ final class ChartPanel implements WorkspacePanel {
         });
         items.add(new javafx.scene.control.SeparatorMenuItem());
         items.add(thesis);
-        MenuItem legend = new MenuItem(view.signalMarks().isEmpty() ? "Keine Signale des Handelsplans für dieses Instrument"
+        MenuItem legend = new MenuItem(view.signalMarks().isEmpty() ? "Keine Signale des Handelsplans für dieses Wertpapier"
                 : view.signalMarks().size() + " Signale des Handelsplans: Raute = bestätigt, Punkt = ausgeführt");
         legend.setDisable(true);
         items.add(legend);

@@ -1,16 +1,19 @@
 package demo.ui.fx.settings;
 
+import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.application.sources.SourceNeed;
 import com.aresstack.aitrader.application.sources.Watched;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.sources.ProviderKeys;
 import demo.ui.fx.research.sources.SourceCatalog;
 import demo.ui.fx.setup.access.Access;
 import demo.ui.fx.setup.access.Access.Entry;
 import demo.ui.fx.setup.access.AccessState;
 import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.BrokerAccess;
 import demo.ui.fx.setup.access.FakeAccess;
 import demo.ui.fx.setup.access.KeePassAccess;
 import demo.ui.fx.setup.access.SourceAccess;
@@ -45,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
@@ -186,6 +190,48 @@ class AccessPageTest {
             return null;
         });
         assertFalse(dialog.isShowing());
+    }
+
+    /** Whoever logs in for the first time learns here what to do meanwhile and why it did not work. */
+    @Test void aLoginSaysWhatToDoAndWhyItFailed() throws Exception {
+        CountDownLatch refused = new CountDownLatch(1);
+        ConnectionController broker = onFx(() -> new ConnectionController(new BrokerSessionPort() {
+            @Override public boolean isConnected() {
+                return false;
+            }
+
+            @Override public void connect() {
+                try {
+                    refused.await();
+                } catch (InterruptedException ended) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new IllegalStateException("comdirect ist nicht erreichbar.");
+            }
+
+            @Override public void close() {
+            }
+        }));
+        try {
+            Access login = onFx(() -> new BrokerAccess(broker, sources));
+            accesses = new Accesses(accesses.keePass(), List.of(new Accesses.Group(Accesses.LOGIN, "Anmeldung", List.of(login))), worker);
+            open();
+            assertEquals("nicht angemeldet", state(BrokerAccess.ID));
+            assertFalse(onFx(() -> find("access-comdirect-problem").isVisible()), "nobody has tried yet");
+            press("access-comdirect-act");
+            await("what the user has to do", () -> text("access-comdirect-problem").contains("photoTAN"));
+            assertEquals("Anmelden", text("access-comdirect-act"));
+            assertTrue(onFx(() -> find("access-comdirect-act").isDisabled()), "it is on its way");
+            refused.countDown();
+            await("the reason", () -> text("access-comdirect-problem").equals("comdirect ist nicht erreichbar."));
+            assertEquals("nicht angemeldet", state(BrokerAccess.ID));
+            assertFalse(onFx(() -> find("access-comdirect-act").isDisabled()), "it can be tried again");
+        } finally {
+            onFx(() -> {
+                broker.close();
+                return null;
+            });
+        }
     }
 
     @Test void aProviderIsSwitchedOffAndOn() throws Exception {

@@ -5,11 +5,11 @@ import java.util.Optional;
 
 /** The stages of the report system: subject reports of the three pillars and the synthesis above them. */
 public enum ReportKind {
-    GEOPOLITICAL("Geopolitik"),
-    FUNDAMENTAL("Fundamental"),
-    TECHNICAL("Technik"),
+    GEOPOLITICAL("Nachrichtenlage"),
+    FUNDAMENTAL("Kennzahlen"),
+    TECHNICAL("Kursbild"),
     /** The hypothesis weighed against its partial reports. */
-    SYNTHESIS("Synthese"),
+    SYNTHESIS("Zusammenfassung"),
     /** What the named securities did since the hypothesis was worded, against what it expected. */
     REVIEW("Rückblick"),
     /** Written by an assistant outside the fixed methods, e.g. over MCP. */

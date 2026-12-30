@@ -217,7 +217,7 @@ public final class DemoOrderBroker implements OrderTradingPort.PlayMoney {
         try {
             return builder.build();
         } catch (IllegalArgumentException contradiction) {
-            throw new OrderRejectedException("Limit und Stop passen so nicht zusammen.");
+            throw new OrderRejectedException("Limit und Stopp passen so nicht zusammen.");
         }
     }
 

@@ -624,7 +624,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
     /** The price an order will probably be executed at, and what it is called; {@code null} when none is known. */
     private static Expected expected(QuoteSnapshot quote, OrderDraft.Side side, OrderDraft.Type type, BigDecimal limit, BigDecimal stop) {
         if (type.requiresLimit() && limit != null) return new Expected(limit, "Limit");
-        if (type.requiresStop() && stop != null) return new Expected(stop, "Stop");
+        if (type.requiresStop() && stop != null) return new Expected(stop, "Stopp");
         boolean buy = side == OrderDraft.Side.BUY;
         return (buy ? quote.ask() : quote.bid()).known().filter(value -> value.signum() > 0)
                 .map(value -> new Expected(value, buy ? "Briefkurs" : "Geldkurs"))

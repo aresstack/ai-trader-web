@@ -50,7 +50,7 @@ final class LoginPage extends SettingsPage {
         sheet("Anmeldung");
         login.addTo(section("Automatische Anmeldung"));
         section("Browser")
-                .row("Browser", "Er öffnet die Anmeldung und die Seiten des Informers, und unsichtbar rechnet in ihm der Python-Code "
+                .row("Browser", "Er öffnet die Anmeldung und die Firmendaten von comdirect, und unsichtbar rechnet in ihm der Python-Code "
                         + "des Forschungsberaters. Was nicht installiert ist, ist grau. Eine laufende Sitzung behält ihren Browser.", browser)
                 .check(headless, "Der Browser der Anmeldung bleibt unsichtbar. Möglich ist das nur zusammen mit der "
                         + "automatischen Anmeldung.");

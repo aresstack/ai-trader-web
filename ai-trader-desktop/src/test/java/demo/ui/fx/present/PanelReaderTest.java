@@ -23,6 +23,8 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -39,6 +41,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -444,6 +447,67 @@ class PanelReaderTest {
                 return null;
             });
             assertFalse(onFx(() -> Window.getWindows().stream().anyMatch(ContextMenu.class::isInstance)), "and closes with the frame");
+        }
+    }
+
+    @Test void anEntryOfAMenuIsFoundByItsNameAlone() throws Exception {
+        String inWindow = onFx(() -> look(true).point("Drucken", ""));
+        assertTrue(inWindow.startsWith("Geöffnet: das Menü „Mehr“, hervorgehoben darin: Drucken …"), inWindow);
+        onFx(() -> more.getItems().setAll(new MenuItem("Drucken …"), new Menu("Fenster anordnen", null, new MenuItem("Nebeneinander"), new MenuItem("Raster"))));
+        String deeper = onFx(() -> look(true).point("Nebeneinander", ""));
+        assertTrue(deeper.startsWith("Geöffnet: das Menü „Mehr“, hervorgehoben darin: Fenster anordnen › Nebeneinander"), deeper);
+        onFx(() -> {
+            Spotlight.get().clear();
+            return null;
+        });
+        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Untereinander", "")));
+        assertTrue(unknown.getMessage().startsWith("„Untereinander“ finde ich in diesem Fenster nicht."), unknown.getMessage());
+    }
+
+    @Test void aRowOutOfSightShowsOneOfTheTwoFormsOfItsHeadline() throws Exception {
+        ListView<String[]> stories = onFx(() -> {
+            ListView<String[]> list = new ListView<>();
+            list.setCellFactory(unused -> new ListCell<>() {
+                @Override protected void updateItem(String[] item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+                    setGraphic(empty || item == null ? null : new TwoForms(item[0]));
+                }
+            });
+            for (int i = 1; i <= 80; i++) list.getItems().add(new String[] {"TEST Meldung " + i});
+            stage.getScene().setRoot(new StackPane(list));
+            return list;
+        });
+        onFx(() -> {
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            return null;
+        });
+        List<String> rows = onFx(() -> {
+            Grid grid = new PanelReader(List.of(stories)).grids().getFirst();
+            return List.of(grid.row(0).getFirst(), grid.row(70).getFirst());
+        });
+        assertEquals(List.of("TEST Meldung 1", "TEST Meldung 71"), rows);
+    }
+
+    /** A headline over several lines where the row is narrow, in one line where it is wide. */
+    private static final class TwoForms extends Region {
+        private final Label high = new Label(), flat = new Label();
+
+        TwoForms(String text) {
+            high.setText(text);
+            flat.setText(text);
+            getChildren().addAll(high, flat);
+        }
+
+        @Override protected void layoutChildren() {
+            high.setVisible(getWidth() < 300);
+            flat.setVisible(getWidth() >= 300);
+            for (Label label : List.of(high, flat)) label.resizeRelocate(0, 0, getWidth(), 20);
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            return 20;
         }
     }
 

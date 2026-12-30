@@ -95,7 +95,7 @@ public final class InsiderView extends BorderPane implements AutoCloseable {
         period.valueProperty().addListener((o, old, next) -> render());
         symbolButton.setId("insider-symbol");
         symbolButton.setFocusTraversable(false);
-        symbolButton.setTooltip(new Tooltip("US-Tickersymbol des Instruments zuordnen oder ändern"));
+        symbolButton.setTooltip(new Tooltip("US-Kürzel des Wertpapiers zuordnen oder ändern"));
         symbolButton.setOnAction(event -> assignSymbol());
         IconButton refresh = new IconButton(Icons.REFRESH, "Meldungen neu laden");
         AdvisorMay.press(refresh).setOnAction(event -> refresh());
@@ -188,7 +188,7 @@ public final class InsiderView extends BorderPane implements AutoCloseable {
             return;
         }
         if (instrument == null) {
-            placeholder("Kein Instrument ausgewählt");
+            placeholder("Kein Wertpapier ausgewählt");
             status.setText("");
             return;
         }
@@ -331,7 +331,7 @@ public final class InsiderView extends BorderPane implements AutoCloseable {
     /** As {@link #paste()} with the given clipboard content. */
     public void paste(String html, String text) {
         if (trades == null || result == null || !result.symbol().known()) {
-            status.setText("Zum Einfügen muss dem Instrument ein US-Symbol zugeordnet sein.");
+            status.setText("Zum Einfügen fehlt noch das US-Kürzel dieses Wertpapiers.");
             return;
         }
         try {

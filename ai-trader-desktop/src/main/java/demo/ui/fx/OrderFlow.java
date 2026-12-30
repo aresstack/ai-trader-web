@@ -143,7 +143,7 @@ public final class OrderFlow {
             List<String> lines = new ArrayList<>(List.of(title(order) + " ändern"));
             if (values.quantity() != null) lines.add("Menge: " + OrderText.quantity(order.quantity()) + " → " + OrderText.quantity(values.quantity()));
             if (values.limit() != null) lines.add("Limit: " + OrderText.price(order.limit()) + " → " + OrderText.price(values.limit()));
-            if (values.stop() != null) lines.add("Stop: " + OrderText.price(order.stop()) + " → " + OrderText.price(values.stop()));
+            if (values.stop() != null) lines.add("Stopp: " + OrderText.price(order.stop()) + " → " + OrderText.price(values.stop()));
             if (values.validUntil() != null) lines.add("Gültig bis: " + values.validUntil());
             notices(preview, lines);
             return new Prepared(preview, String.join("\n", lines));

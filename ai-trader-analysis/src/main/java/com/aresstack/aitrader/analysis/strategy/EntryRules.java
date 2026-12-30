@@ -312,7 +312,7 @@ final class EntryRules {
                 watch = run.watch(i).level("resistance", resistance).level("atr", range).level("breakoutClose", run.close[i])
                         .say("Widerstand " + Run.text(resistance) + " aus bestätigten Hochpunkten fixiert.")
                         .say("Schluss " + Run.text(run.close[i]) + " über Widerstand plus " + Run.text(margin) + " ATR ("
-                                + Run.text(threshold) + "); Rücktest wird " + window + " Kerzen lang beobachtet.");
+                                + Run.text(threshold) + "); ein Rücklauf wird " + window + " Kerzen lang beobachtet.");
                 watch.endsAt = i + window < run.n ? run.closedAt[i + window] : null;
             } else {
                 if (run.endOnThesis(watch, run.closedAt[i])) {
@@ -328,7 +328,7 @@ final class EntryRules {
                     if (run.planId != null) return;
                     watch = null;
                 } else if (i - watch.startIndex >= window) {
-                    watch.end(Observation.State.EXPIRED, "Kein Rücktest innerhalb von " + window + " Kerzen; ohne Rücktest kein Signal.");
+                    watch.end(Observation.State.EXPIRED, "Kein Rücklauf innerhalb von " + window + " Kerzen; ohne Rücklauf kein Signal.");
                     watch = null;
                 }
             }

@@ -96,16 +96,16 @@ public final class PracticeWords {
         return OrderText.price(value) + (value == null || currency == null || currency.isBlank() ? "" : " " + (currency.equalsIgnoreCase("EUR") ? "€" : currency));
     }
 
-    /** The price conditions of an order, e.g. "Limit 120,00 €" or "Stop 110,00 €, dann Limit 109,50 €". */
+    /** The price conditions of an order, e.g. "Limit 120,00 €" or "Stopp 110,00 €, dann Limit 109,50 €". */
     static String conditions(OrderDraft.Type type, BigDecimal limit, BigDecimal stop, TrailingOffset trailing, String currency) {
         return switch (type) {
             case MARKET -> "zum nächsten Kurs";
             case LIMIT -> "Limit " + price(limit, currency);
-            case STOP -> "Stop " + price(stop, currency);
-            case STOP_LIMIT -> "Stop " + price(stop, currency) + ", dann Limit " + price(limit, currency);
+            case STOP -> "Stopp " + price(stop, currency);
+            case STOP_LIMIT -> "Stopp " + price(stop, currency) + ", dann Limit " + price(limit, currency);
             case TRAILING_STOP -> "Trailing-Stop mit " + (trailing == null ? "–" : trailing.unit() == TrailingOffset.Unit.PERCENT
                     ? OrderText.quantity(trailing.amount()) + " %" : price(trailing.amount(), currency)) + " Abstand";
-            case OCO -> "Limit " + price(limit, currency) + " oder Stop " + price(stop, currency);
+            case OCO -> "Limit " + price(limit, currency) + " oder Stopp " + price(stop, currency);
         };
     }
 

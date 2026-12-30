@@ -26,7 +26,7 @@ final class ChartPage extends SettingsPage {
 
         timeframes = new TimeframeChoice(settings.preferences());
         SettingsSection ladder = section("Zeiträume und Farben").help("Welche Zeiträume die Multi-Timeframe-Ansicht lädt und in "
-                + "welchen Farben; gilt nach dem Speichern sofort für alle offenen Panels. Abgeschaltete Zeiträume werden nicht "
+                + "welchen Farben; gilt nach dem Speichern sofort für alle offenen Fenster. Abgeschaltete Zeiträume werden nicht "
                 + "geladen und erscheinen weder im Chart noch in der Legende. Standard ist die eingebaute Leiter 8J bis 1T.");
         for (Timeframe timeframe : Timeframe.longestFirst()) {
             timeframes.enabled(timeframe).setText(timeframe.abbreviation() + " · " + timeframe.label());
