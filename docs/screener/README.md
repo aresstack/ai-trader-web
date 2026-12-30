@@ -99,8 +99,8 @@ erreichbar; der erste Lauf in deiner angemeldeten Sitzung zeigt es):
 
 Das Bild stammt aus dem Oberflächentest mit erfundenen Symbolen und Zahlen.
 
-**Öffnen:** Marktübersicht (linke Werkzeugleiste oder ☰ → Panel öffnen → Marktübersicht), dort der
-Reiter **Screener** neben „Indizes“. Als eigenes Fenster: ☰ → Panel öffnen → Screener.
+**Öffnen:** Marktübersicht (linke Werkzeugleiste oder ☰ → Fenster öffnen → Marktübersicht), dort der
+Reiter **Screener** neben „Indizes“. Als eigenes Fenster: ☰ → Fenster öffnen → Screener.
 
 **Nach Börsenschluss aktualisieren**
 

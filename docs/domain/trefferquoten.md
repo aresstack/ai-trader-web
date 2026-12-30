@@ -95,6 +95,9 @@ List<SignalDay> found = evidence.signals(Situation.Market.US, 3);
 menu.getItems().add(EvidenceCard.menuItem(context.research(), owner, subjectId, isin));
 EvidenceCard.open(context.research(), button, subjectId, isin);
 
+// Dasselbe für die Muster eines Charts, samt Zeile am Symbol und Grund, wo es nichts zu sagen gibt
+view.setPatternRecords(new PatternRecords(context.research(), view, () -> instrument));
+
 // Eine beliebige Aktie lesen, auch eine, die nicht gemessen wird; nicht im UI-Thread
 context.research().find(ShareReading.Reader.class).orElseThrow().read("SAP", 20);
 ```

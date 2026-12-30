@@ -25,15 +25,21 @@ import java.util.logging.Logger;
  * What can be done with a security, wherever the program shows one: the common entries of its right-click menu.
  *
  * <p>A feature registers its entries once (set an alarm, buy in the practice account, ask an advisor). Every
- * window that lists or paints securities appends them to its own menu with {@link #attach}. So a new action
+ * window that lists or paints securities puts them into its own menu with {@link #attach}. So a new action
  * is there everywhere at once, and no window has to know any feature.
  *
- * <p>The entries are asked for each time a menu opens, so they always fit the security under the pointer.
+ * <p>The entries are asked for each time a menu opens, so they always fit the security under the pointer. The menu
+ * reads the same everywhere: what the window is for, then trading, looking and asking, each behind a divider, and
+ * at the end what only concerns the window's list ({@link #place}).
  */
 public final class InstrumentActions {
     private static final Logger LOG = Logger.getLogger(InstrumentActions.class.getName());
     /** Marks the entries this class has put into a menu, so the next opening replaces them. */
     private static final String CONTRIBUTED = InstrumentActions.class.getName();
+    /** Marks the divider in front of which a window wants the common entries. */
+    private static final String PLACE = CONTRIBUTED + ".place";
+    /** The orders at which a new block begins: trading, looking, asking. Below the first a product leads to its share. */
+    private static final int[] BLOCKS = {100, 300, 500};
 
     /**
      * What was clicked.
@@ -64,44 +70,70 @@ public final class InstrumentActions {
     /**
      * @param id    names the feature; registering the same id again replaces its entries
      * @param order position in the menu, lower comes first (a product's share 50, practice account 100, alarm 200,
-     *              windows 300, watchlist 400, notes 500, advisor 600)
+     *              windows 300, watchlist 400, notes 500, advisor 600); a divider stands before 100, 300 and 500
      */
     public void register(String id, int order, Contributor contributor) {
         entries.removeIf(entry -> entry.id().equals(id));
         entries.add(new Entry(id, order, Objects.requireNonNull(contributor, "contributor")));
     }
 
-    /** Everything the features offer for this target, in order; a feature that fails is left out. */
+    /** Everything the features offer for this target, in order and in blocks; a feature that fails is left out. */
     public List<MenuItem> items(Target target) {
         List<Entry> sorted = new ArrayList<>(entries);
         sorted.sort(Comparator.comparingInt(Entry::order).thenComparing(Entry::id));
         List<MenuItem> items = new ArrayList<>();
+        int block = 0;
         for (Entry entry : sorted) {
+            List<MenuItem> offered;
             try {
-                items.addAll(entry.contributor().items(target));
+                offered = entry.contributor().items(target);
             } catch (RuntimeException failure) {
                 LOG.log(Level.WARNING, "Menüeinträge „" + entry.id() + "“ fehlen.", failure);
+                continue;
             }
+            if (offered.isEmpty()) continue;
+            int own = block(entry.order());
+            if (!items.isEmpty() && own != block) items.add(new SeparatorMenuItem());
+            block = own;
+            items.addAll(offered);
         }
         return items;
     }
 
+    private static int block(int order) {
+        int block = 0;
+        while (block < BLOCKS.length && order >= BLOCKS[block]) block++;
+        return block;
+    }
+
     /**
-     * Appends the common entries to a window's own menu every time it opens.
+     * Where a window's own menu wants the common entries: a divider below what the window is for and above what
+     * only concerns its list, such as moving, removing or printing. Without it they stand at the end.
+     */
+    public static MenuItem place() {
+        MenuItem divider = new SeparatorMenuItem();
+        divider.getProperties().put(PLACE, true);
+        return divider;
+    }
+
+    /**
+     * Puts the common entries into a window's own menu every time it opens.
      *
      * @param target what the menu is for right now; empty when it is for no single security
      */
     public static void attach(ResearchServices services, ContextMenu menu, Supplier<Optional<Target>> target) {
         menu.addEventHandler(WindowEvent.WINDOW_SHOWING, event -> {
-            menu.getItems().removeIf(item -> item.getProperties().containsKey(CONTRIBUTED));
-            List<MenuItem> items = target.get().map(clicked -> of(services).map(actions -> actions.items(clicked))
-                    .orElse(List.of())).orElse(List.of());
-            if (items.isEmpty()) return;
-            List<MenuItem> added = new ArrayList<>(items);
-            boolean divided = menu.getItems().isEmpty() || menu.getItems().getLast() instanceof SeparatorMenuItem;
-            if (!divided) added.addFirst(new SeparatorMenuItem());
+            List<MenuItem> there = new ArrayList<>(menu.getItems());
+            there.removeIf(item -> item.getProperties().containsKey(CONTRIBUTED));
+            List<MenuItem> added = new ArrayList<>(target.get().map(clicked -> of(services).map(actions -> actions.items(clicked))
+                    .orElse(List.of())).orElse(List.of()));
+            int at = 0;
+            while (at < there.size() && !there.get(at).getProperties().containsKey(PLACE)) at++;
+            if (at < there.size()) there.get(at).setVisible(at > 0 || !added.isEmpty());
+            if (!added.isEmpty() && at > 0 && !(there.get(at - 1) instanceof SeparatorMenuItem)) added.addFirst(new SeparatorMenuItem());
             added.forEach(item -> item.getProperties().put(CONTRIBUTED, true));
-            menu.getItems().addAll(added);
+            there.addAll(at, added);
+            menu.getItems().setAll(there);
         });
     }
 

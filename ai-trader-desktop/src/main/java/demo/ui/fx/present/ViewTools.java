@@ -37,7 +37,7 @@ public final class ViewTools {
         Stagehand hands = Stagehand.install(toolbox, perspectives, host, overview);
         ViewTools tools = new ViewTools(perspectives, host, hands);
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the window as view_list and view_open give it, "
-                + "e.g. chart-3; the kind (e.g. news) is enough while only one window of that kind is open.",
+                + "e.g. chart-3, or its kind, e.g. news; of several of that kind the one in front is meant.",
                 DeskTool.Kind.TEXT, true);
         toolbox.register(DeskTool.of("view_list",
                         "The windows of the active perspective (id, kind, title, instrument, whether on screen), the "

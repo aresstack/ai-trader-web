@@ -503,7 +503,7 @@ public final class WatchlistExplorer implements ExplorerView {
         up.setDisable(!single || sorted);
         down.setDisable(!single || sorted);
         MenuItem remove = item(single ? "Entfernen" : selected.size() + " Einträge entfernen", this::removeSelected);
-        ContextMenu menu = new ContextMenu(chart, order, new SeparatorMenuItem(), groupAssignment(selected),
+        ContextMenu menu = new ContextMenu(chart, order, demo.ui.fx.panel.InstrumentActions.place(), groupAssignment(selected),
                 up, down, new SeparatorMenuItem(), remove, new SeparatorMenuItem());
         menu.getItems().addAll(exportOptions());
         demo.ui.fx.panel.InstrumentActions.attach(context.research(), menu, () -> singleSelected().map(row -> {
