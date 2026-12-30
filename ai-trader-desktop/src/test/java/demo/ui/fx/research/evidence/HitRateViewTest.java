@@ -222,7 +222,7 @@ class HitRateViewTest {
             assertEquals(members.get(0).name(), cells(shares(view), 0).getFirst());
             assertEquals("Di 29.12.", cells(shares(view), 0).get(1));
             assertEquals("–", cells(shares(view), 0).getLast(), "nothing has come after the newest day");
-            assertTrue(cells(shares(view), 1).getLast().matches("[+-]\\d+,\\d %|0,0 %"), cells(shares(view), 1).toString());
+            assertTrue(cells(shares(view), 1).getLast().matches("[+−]\\d+,\\d %|0,0 %"), cells(shares(view), 1).toString());
             return null;
         });
         pictures("breit");

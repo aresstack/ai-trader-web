@@ -34,7 +34,7 @@ class HitRateLineTest {
         assertEquals("+2,3 %", line.mean().above());
         assertEquals("sonst +0,6 %", line.mean().below());
         assertEquals("+9 %", line.warrant().above());
-        assertEquals("sonst -2 %", line.warrant().below());
+        assertEquals("sonst −2 %", line.warrant().below());
         assertEquals("4.812", line.cases().above());
         assertEquals("3", line.shares().above());
         assertTrue(line.verdict().tip().startsWith("In der Vergangenheit ja. Nach zehn Handelstagen waren es im Mittel +2,3 %, nach Kosten +1,6 %."), line.verdict().tip());
