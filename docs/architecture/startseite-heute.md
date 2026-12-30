@@ -54,6 +54,9 @@ Die Seite erscheint mit dem zuletzt gespeicherten Stand, die Karten füllen sich
 Stand stehen, mit seiner Uhrzeit und „Anmelden“. Gespeichert wird 30 Sekunden nach dem ersten Inhalt, dann bei
 Änderungen und beim Beenden.
 
+Beim allerersten Start hat der Ereigniskalender viele Wochen zu lesen. Die Tage, die auf der Seite stehen, liest er
+zuerst (`CalendarReader.readFirst`); sie sind nach wenigen Sekunden da.
+
 | Datei unter `<home>/research/today/` | Inhalt | in der Tagessicherung |
 |---|---|---|
 | `page.json` | ausgeblendete Karten, eigene Reihenfolge, gewählte Märkte, ob die Einladungen schon da waren | ja |

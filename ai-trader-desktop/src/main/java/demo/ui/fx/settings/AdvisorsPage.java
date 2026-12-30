@@ -223,6 +223,10 @@ final class AdvisorsPage extends SettingsPage {
         if (generators != null) generators.watch();
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         if (background != null) background.limit(new BackgroundModel.Limits(byItself.isSelected(), most.getValue()));
         if (advisors == null) return;

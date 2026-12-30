@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.evidence;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.TypicalWarrant;
 import com.aresstack.aitrader.domain.evidence.Verdict;
 
 import java.text.DecimalFormat;
@@ -19,6 +20,13 @@ public final class EvidenceText {
     /** What the figures cannot say; belongs under every longer answer. */
     public static final String LIMITS = "Grenzen: Gemessen wird an Aktien, die heute in den großen Indizes stehen; wer abgestürzt und "
             + "ausgeschieden ist, fehlt, deshalb sehen Käufe nach großen Verlusten eher zu gut aus. Kurse ohne Dividenden, vergangene Kurse, keine Zusage.";
+
+    /** Which warrant is meant and how it is reckoned; belongs near every figure about one. */
+    public static final String WARRANT = "Gerechnet mit einem Call, Basispreis in Höhe des Kurses, der beim Verkauf noch mindestens "
+            + TypicalWarrant.LEFT / 30 + " Monate läuft. Alte Kurse von Scheinen gibt es nicht, der Preis kommt aus einem Modell: Es verlangt "
+            + share((TypicalWarrant.SURCHARGE - 1) * 100) + " mehr Schwankung, als nach den Kursen bis dahin zu erwarten war; nach einem Kurssturz ist "
+            + "das viel, und wenn sich die Aktie beruhigt, verliert der Schein dadurch an Wert. Die Spanne von "
+            + percent(TypicalWarrant.SPREAD * 100).substring(1) + " ist abgezogen, Gebühren und Wechselkurs sind es nicht.";
 
     private EvidenceText() {
     }
@@ -94,6 +102,20 @@ public final class EvidenceText {
                 + share(outcome.usualHits(expectation)) + ").";
     }
 
+    /**
+     * What a warrant instead of the share had made of it: "Mit einem Optionsschein im Mittel +3 % (sonst +1 %), in 44 % mit
+     * Gewinn (sonst 41 %)." Empty where nothing can be said.
+     */
+    public static String warrant(EvidenceReport report, Outcome outcome) {
+        return outcome.warrantIfEnough().map(warrant -> "Mit einem " + warrantOn(report) + " im Mittel " + whole(warrant.mean()) + " (sonst "
+                + whole(warrant.usualMean()) + "), in " + share(warrant.gains()) + " mit Gewinn (sonst " + share(warrant.usualGains()) + ").").orElse("");
+    }
+
+    /** After a signal for falling prices one might think of the other kind, so there it says which way the warrant goes. */
+    private static String warrantOn(EvidenceReport report) {
+        return report.subject().expectation() == Expectation.LOWER ? "Optionsschein auf steigende Kurse" : "Optionsschein";
+    }
+
     /** How sure the difference is: "Der Unterschied liegt mit 95 % Sicherheit zwischen -0,1 und +1,1 Punkten." */
     public static String certainty(Outcome outcome) {
         return "Der Unterschied liegt mit 95 % Sicherheit zwischen " + points(outcome.low()) + " und " + points(outcome.high()) + " Punkten.";
@@ -114,7 +136,8 @@ public final class EvidenceText {
         if (!outcome.enough()) return text + " | zu wenige Fälle für eine Aussage";
         return text + ", mit 95 % Sicherheit zwischen " + points(outcome.low()) + " und " + points(outcome.high()) + " | Prüfzeitraum "
                 + points(outcome.checkAdvantage()) + " Punkte in " + cases(outcome.checkCases()).replace("Fälle", "Fällen") + " | "
-                + outcome.verdict().label();
+                + outcome.verdict().label() + outcome.warrantIfEnough().map(warrant -> " | mit Optionsschein im Mittel " + whole(warrant.mean()) + ", sonst "
+                + whole(warrant.usualMean()) + ", Gewinn in " + share(warrant.gains()) + ", sonst " + share(warrant.usualGains())).orElse("");
     }
 
     private static String points(double value) {
@@ -138,18 +161,23 @@ public final class EvidenceText {
     }
 
     /**
-     * The answer to "Lohnt sich ein Kauf nach diesem Signal?": about the usual ten days, and about the other
-     * numbers of days where only they showed a difference.
+     * The answer to "Lohnt sich ein Kauf nach diesem Signal?": about the usual ten days, about the other
+     * numbers of days where only they showed a difference, and about a warrant instead of the share.
      */
     public static String buyAnswer(EvidenceReport report) {
         Outcome headline = report.headline();
         StringBuilder text = new StringBuilder(buyAnswer(report, headline));
-        if (headline.verdict() != Verdict.NO_DIFFERENCE) return text.toString();
-        for (Outcome other : report.outcomes()) {
-            if (other.verdict() != Verdict.BETTER && other.verdict() != Verdict.WORSE) continue;
-            text.append(" Nach ").append(tradingDays(other.days())).append(" war der Unterschied messbar: ").append(percent(other.mean()))
-                    .append(" statt ").append(percent(other.usualMean())).append('.');
+        if (headline.verdict() == Verdict.NO_DIFFERENCE) {
+            for (Outcome other : report.outcomes()) {
+                if (other.verdict() != Verdict.BETTER && other.verdict() != Verdict.WORSE) continue;
+                text.append(" Nach ").append(tradingDays(other.days())).append(" war der Unterschied messbar: ").append(percent(other.mean()))
+                        .append(" statt ").append(percent(other.usualMean())).append('.');
+            }
         }
+        headline.warrantIfEnough().ifPresent(warrant -> text.append(headline.verdict() == Verdict.BETTER && warrant.mean() <= 0
+                ? " Für einen Optionsschein reichte das nicht: im Mittel " : " Mit einem " + warrantOn(report) + " waren es nach " + tradingDays(headline.days()) + " im Mittel ")
+                .append(whole(warrant.mean())).append(", ").append(share(warrant.gains())).append(" der Käufe endeten mit Gewinn, sonst ")
+                .append(share(warrant.usualGains())).append('.'));
         return text.toString();
     }
 
@@ -190,6 +218,11 @@ public final class EvidenceText {
         double rounded = Math.round(value * 10) / 10.0;
         if (rounded == 0) return "0,0 %";
         return new DecimalFormat("+#,##0.0;-#,##0.0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(rounded) + " %";
+    }
+
+    /** With sign and without decimals, for what is only reckoned; a figure that rounds to nothing carries no sign. */
+    public static String whole(double value) {
+        return new DecimalFormat("+#,##0;-#,##0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(Math.round(value)).replaceFirst("^[+-]0$", "0") + " %";
     }
 
     /** A share of the cases, without decimals. */
