@@ -117,6 +117,8 @@ tasks.register('designPreview', JavaExec) {
 tasks.withType(Test).configureEach {
     // Same flags as the launcher sets, so the native window integration is exercised on Windows.
     jvmArgs previewFlags
+    // The whole program runs in some tests, and while it does it measures hit rates in the background.
+    maxHeapSize = '1g'
     // No test speaks through the loudspeakers, opens the microphone or fetches a voice.
     systemProperty 'aitrader.speech', 'off'
     // A machine without Edge and Chrome can name another Chromium for the tests that calculate in Python.
