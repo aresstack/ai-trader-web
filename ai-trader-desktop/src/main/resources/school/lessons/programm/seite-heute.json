@@ -13,7 +13,7 @@
     {"ask": "Morgen veröffentlicht deine Aktie ihre Zahlen. Was ist heute dein bester Schritt?", "choices": ["Entscheiden, ob die Position dafür zu groß ist", "Nichts, das gehört dazu", "Schnell noch mehr kaufen"], "right": 0, "because": ["Richtig. Danach kannst du nur noch zusehen.", "Es gehört dazu, aber bitte mit einer Größe, mit der du ruhig schläfst.", "Das ist Wetten auf eine Zahl, die niemand kennt."]},
     {"say": "Die Zeile mit den Ideen ist ein Vorschlag, keine Aufforderung. Auch ein leeres Feld ist ein ehrliches Ergebnis."},
     {"say": "Und wenn alles ruhig ist, machst du das Fenster wieder zu. Nichts zu tun ist an der Börse eine richtige Tätigkeit."},
-    {"task": "Jetzt du: Öffne die Seite Heute und such einen Termin, der deine Werte betrifft.", "until": {"opened": {"window": "today"}}, "hint": "Heute steht im Menü unter Panel öffnen in der Gruppe Markt."}
+    {"task": "Jetzt du: Öffne die Seite Heute und such einen Termin, der deine Werte betrifft.", "until": {"opened": {"window": "today"}}, "hint": "Heute steht im Menü unter Fenster öffnen in der Gruppe Markt."}
   ],
   "remember": "Erst der Markt, dann deine Werte, dann die Termine. Wenn nichts drängt, ist nichts tun die richtige Entscheidung.",
   "next": ["programm/mein-alltag", "usa/quartalszahlen"],

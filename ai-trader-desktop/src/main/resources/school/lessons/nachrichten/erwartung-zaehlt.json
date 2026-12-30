@@ -13,7 +13,7 @@
     {"say": "Hier siehst du die Meldungen zur Aktie mit Uhrzeit. Vergleich die Uhrzeit mit der Bewegung im Chart, meistens passen sie zusammen.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]},
     {"ask": "Eine Aktie steigt in drei Wochen um fünfundzwanzig Prozent. Dann kommt die gute Nachricht, und sie fällt, was ist passiert?", "choices": ["Alle, die früh dabei waren, verkaufen jetzt", "Die Nachricht war falsch", "Der Markt hat sie übersehen"], "right": 0, "because": ["Richtig. Die Nachricht war der Anlass zum Verkaufen und nicht zum Kaufen.", "Das kommt vor, ist aber selten der Grund.", "Meistens hat er sie schon vor drei Wochen vorweggenommen."]},
     {"say": "Umgekehrt funktioniert es auch. Kommt eine schlechte Nachricht und der Kurs fällt kaum noch, war sie schon drin, und das ist für dich der interessantere Fall."},
-    {"task": "Jetzt du: Such eine Nachricht der letzten Woche und schau, wie der Kurs in den drei Wochen davor gelaufen ist.", "until": {"opened": {"window": "news"}}, "hint": "Das Nachrichtenfenster steht im Menü unter Panel öffnen in der Gruppe Analyse und Nachrichten."}
+    {"task": "Jetzt du: Such eine Nachricht der letzten Woche und schau, wie der Kurs in den drei Wochen davor gelaufen ist.", "until": {"opened": {"window": "news"}}, "hint": "Das Nachrichtenfenster steht im Menü unter Fenster öffnen in der Gruppe Analyse und Nachrichten."}
   ],
   "remember": "Es zählt nicht, wie gut die Nachricht ist, sondern wie überraschend. Und der Chart vor der Nachricht verrät dir, wie überrascht noch jemand sein kann.",
   "next": ["usa/quartalszahlen", "nachrichten/geruecht-oder-meldung"],
