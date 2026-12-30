@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,6 +44,7 @@ class ProductLookupTest {
     private final List<String> read = new ArrayList<>();
     /** What else the program knows of a security. */
     private UnaryOperator<Instrument> master = UnaryOperator.identity();
+    private Set<String> companies = Set.of();
 
     private final InstrumentSearchPort search = new InstrumentSearchPort() {
         @Override public List<Instrument> search(String query) {
@@ -94,7 +96,7 @@ class ProductLookupTest {
     }
 
     private ProductLink look(ProductLink link) {
-        return new ProductLookup(data(), analysis(), ListingPreference.first(), master).look(link);
+        return new ProductLookup(data(), analysis(), ListingPreference.first(), master, companies::contains).look(link);
     }
 
     private ProductLink look(String id) {
@@ -186,6 +188,14 @@ class ProductLookupTest {
         pages.put(WARRANT, Map.of("Typ", "Call"));
         assertEquals(State.UNKNOWN, look(WARRANT).state());
         assertTrue(look(WARRANT).product(), "its page calls it a call");
+    }
+
+    @Test void aCompanyOfAKnownMarketIsNoProductEvenIfTheBrokerDoesNotHaveIt() {
+        companies = Set.of(US_SHARE);
+        assertEquals(State.ITSELF, look(US_SHARE).state());
+        assertEquals(List.of(), read);
+        assertEquals(State.UNKNOWN, look(SHARE).state());
+        assertEquals(List.of(SHARE), read, "anything else may be a product the broker does not have");
     }
 
     @Test void aKnownUnderlyingStaysWhenThePageCannotBeRead() {
