@@ -637,29 +637,15 @@ class PerspectiveShellTest {
             awaitTrue(() -> fx[0].active().state().selectionOf(companyPanel.panelId())
                     .map(selection -> usListing.equals(selection.listing())).orElse(false));
             assertTrue(onFx(() -> chainOf(stage[0], companyPanel)).startsWith("Verknüpft mit dem aktiven Fenster"), "its chain says so");
-            awaitTrue(() -> stage[0].getScene().lookup("#company-balance") != null);
-            onFx(() -> {
-                ((javafx.scene.control.ToggleButton) stage[0].getScene().lookup("#company-balance")).setSelected(true);
-                return null;
-            });
-            awaitTrue(() -> stage[0].getScene().lookup("#company-balance-table") != null);
-            Thread.sleep(300);
-            onFx(() -> {
-                Theme.METAL.apply(stage[0].getScene());
-                stage[0].getScene().getRoot().applyCss();
-                stage[0].getScene().getRoot().layout();
-                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-company.png");
-                return null;
-            });
+            // The analysts are a tab of it; whoever wants to see both side by side opens the window once more.
             fx[0].execute(new WorkspaceCommand.ShowTool("analysts", true)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> stage[0].getScene().lookup("#analyst-ratings") != null);
-            Thread.sleep(300);
-            onFx(() -> {
-                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts.png");
-                return null;
-            });
+            awaitTrue(() -> fx[0].active().state().panelOfKind(PanelKind.ANALYSTS).map(PanelState::panelId).filter(companyPanel.panelId()::equals).isPresent());
+            String fresh = fx[0].execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.ANALYSTS)).get(5, TimeUnit.SECONDS).reference();
+            awaitTrue(() -> fx[0].active().state().panel(fresh).isPresent());
+            PanelState analystsPanel = fx[0].active().state().panel(fresh).orElseThrow();
+            assertNotEquals(companyPanel.panelId(), fresh);
+            awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Verknüpft"));
             // Naming an instrument in a side window unlinks it, and as the one worked in it leads the others.
-            PanelState analystsPanel = fx[0].active().state().panelOfKind(PanelKind.ANALYSTS).orElseThrow();
             assertTrue(fx[0].execute(new WorkspaceCommand.AssignInstrument(analystsPanel.panelId(), index, listing, null))
                     .get(5, TimeUnit.SECONDS).ok());
             awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Unverknüpft"));

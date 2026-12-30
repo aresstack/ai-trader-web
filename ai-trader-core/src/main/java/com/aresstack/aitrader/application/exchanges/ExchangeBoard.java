@@ -30,6 +30,17 @@ public record ExchangeBoard(Instrument instrument, List<VenueQuote> rows, Instan
         return rows.stream().filter(row -> row.listing().id().equals(id)).findFirst();
     }
 
+    /** After asking again: a venue that has not answered yet keeps what it said before, as outdated. */
+    public ExchangeBoard over(ExchangeBoard before) {
+        return new ExchangeBoard(instrument, rows.stream().map(row -> row.freshness() != Freshness.WAITING ? row : before.row(row.listing().id())
+                .filter(old -> old.snapshot().isPresent()).map(old -> new VenueQuote(old.listing(), old.snapshot(), Freshness.STALE, Optional.empty())).orElse(row)).toList(), asOf);
+    }
+
+    /** Whether every venue has answered, be it with an error. */
+    public boolean complete() {
+        return rows.stream().noneMatch(row -> row.freshness() == Freshness.WAITING);
+    }
+
     /** Currencies of all listings, alphabetically; more than one means prices are not directly comparable. */
     public Set<String> currencies() {
         Set<String> result = new TreeSet<>();

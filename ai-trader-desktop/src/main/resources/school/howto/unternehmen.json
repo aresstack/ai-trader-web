@@ -119,7 +119,7 @@
     "window": "company",
     "answer": "Öffne „Unternehmen“ und dort „Bilanz“. Umsatz und Jahresüberschuss stehen nach Jahren nebeneinander.\nTeil den Gewinn durch den Umsatz, dann hast du die Marge.",
     "steps": [
-      {"say": "In der Bilanz stehen Umsatz und Gewinn.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+      {"say": "In der Bilanz stehen Umsatz und Gewinn.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}]}
     ],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -128,10 +128,10 @@
     "question": "Wo finde ich das KGV?",
     "also": ["ist die Aktie teuer", "Bewertung der Aktie", "Kurs-Gewinn-Verhältnis", "günstig oder teuer"],
     "window": "company",
-    "answer": "Im „Aktienüberblick“ sagt dir die Karte „Teuer oder günstig?“, ob die Aktie mehr kostet als früher und mehr als ähnliche Firmen. Die Zahl selbst steht im Tooltip und im Fenster „Unternehmen“.\nWie sich das KGV über die Jahre verändert hat, zeigt der Kennzahlen-Chart.",
+    "answer": "Im „Aktienüberblick“ sagt dir die Karte „Teuer oder günstig?“, ob die Aktie mehr kostet als früher und mehr als ähnliche Firmen. Die Zahl selbst steht im Tooltip und im Fenster „Unternehmen“ unter „Bilanz“.\nEin Klick auf die Zeile KGV zeigt dort, wie es sich über die Jahre verändert hat.",
     "steps": [
       {"say": "Diese Karte vergleicht die Aktie mit ihrer eigenen Vergangenheit und mit ähnlichen Firmen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Teuer oder günstig?"}}]},
-      {"say": "Im Kennzahlen-Chart siehst du die Entwicklung über die Jahre.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+      {"say": "Und hier siehst du, wie sich die Zahl über die Jahre verändert hat.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "KGV"}}]}
     ],
     "lesson": "unternehmen/kgv"
   },
@@ -142,7 +142,7 @@
     "window": "company",
     "answer": "Klick im Fenster „Unternehmen“ auf „Dividende“. Dort stehen Betrag und Rendite für jedes Jahr.\nEine auffällig hohe Rendite kommt oft nur vom gefallenen Kurs.",
     "steps": [
-      {"say": "Unter Dividende stehen die Beträge der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Dividende", "value": "an"}}]}
+      {"say": "Unter Dividende stehen die Beträge der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Dividende"}}]}
     ],
     "lesson": "unternehmen/wachstum-oder-dividende"
   },
@@ -151,7 +151,7 @@
     "question": "Was sagen die Analysten?",
     "also": ["Kursziel", "kaufen oder verkaufen", "Analystenmeinung", "Empfehlung", "Konsens"],
     "window": "analysts",
-    "answer": "Das Fenster „Analysten“ listet Empfehlungen und Kursziele mit Datum auf, dazu den Durchschnitt.\nWichtiger als der Durchschnitt ist, ob in letzter Zeit viele ihr Ziel gesenkt oder angehoben haben.",
+    "answer": "Im Fenster „Unternehmen“ steht unter „Analysten“, wer zum Kaufen, Halten oder Verkaufen rät und bis zu welchem Kurs. Ein Klick auf eine Zeile zeigt die Begründung.\nWichtiger als eine einzelne Meinung ist, ob zuletzt viele ihr Ziel gesenkt oder angehoben haben. Das zeigt der kleine Pfeil neben dem Kursziel.",
     "steps": [
       {"say": "Schau zuerst auf das Datum. Eine Meinung von vor einem halben Jahr zählt nicht mehr viel.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Datum"}}]}
     ],
@@ -173,9 +173,31 @@
     "question": "Wie erkenne ich, dass Analysten ihre Meinung ändern?",
     "also": ["Hochstufung", "Abstufung", "Upgrade", "Kursziel gesenkt"],
     "window": "analysts",
-    "answer": "In der Spalte „Vorher“ steht, was dasselbe Haus zuletzt gesagt hat. Steht dort etwas anderes als unter „Bewertung“, hat es seine Meinung geändert.\nMehrere Änderungen in dieselbe Richtung innerhalb weniger Tage sind mehr wert als jede einzelne Empfehlung.",
+    "answer": "Neben dem Kursziel steht ein kleiner Pfeil: nach oben, wenn das Haus sein Ziel angehoben hat, nach unten, wenn es gesenkt wurde. Klick auf die Zeile, dann liest du auch, wozu es vorher geraten hat.\nMehrere Änderungen in dieselbe Richtung innerhalb weniger Tage sind mehr wert als jede einzelne Empfehlung.",
     "steps": [
-      {"say": "Vergleich diese Spalte mit der Bewertung daneben.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Vorher"}}]}
+      {"say": "Achte auf den kleinen Pfeil neben dem Kursziel. Er zeigt, ob das Haus sein Ziel angehoben oder gesenkt hat.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Kursziel"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "analysten-trefferquote",
+    "question": "Welcher Analyst liegt am häufigsten richtig?",
+    "also": ["Trefferquote", "Analysten sortieren", "bester Analyst", "wie gut sind Analysten", "Analystentabelle sortieren"],
+    "window": "analysts",
+    "answer": "In der Spalte „Trefferquote“ steht, wie viele Prognosen eines Hauses eingetroffen sind, daneben klein, wie viele gezählt wurden. Ein Klick auf den Namen der Spalte sortiert danach.\nIst das Fenster schmal, wählst du die Reihenfolge im Menü über der Liste.",
+    "steps": [
+      {"say": "Klick auf diesen Spaltennamen, dann steht das Haus mit der besten Quote oben.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Trefferquote"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "blasse-bewertungen",
+    "question": "Warum sind manche Bewertungen blasser?",
+    "also": ["graue Zeilen bei Analysten", "ausgegraute Bewertung", "alte Bewertung", "Grenze für alte Bewertungen einstellen"],
+    "window": "analysts",
+    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Firmendaten und Derivate“ ein. Beides lässt sich auch ausschalten.",
+    "steps": [
+      {"say": "Hinter den drei Punkten führt „Blasse Zeilen einstellen“ direkt zu den Einstellungen.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Optionen > Blasse Zeilen einstellen …"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -184,9 +206,9 @@
     "question": "Wie sehe ich, ob eine Firma wächst?",
     "also": ["Umsatz über die Jahre", "wächst der Gewinn", "Firma im Zeitverlauf", "Wachstum"],
     "window": "fundamental_chart",
-    "answer": "Öffne den Kennzahlen-Chart und wähl unter „Kennzahlen“ Umsatz und Ergebnis je Aktie.\nBalken mit Schätzungen sind gekennzeichnet. Verlass dich auf die gemessenen Jahre.",
+    "answer": "Öffne „Unternehmen“ und dort „Kennzahlen“. Unter den Kursen zeichnet ein Chart Umsatz und Gewinn Jahr für Jahr, über „Zahlen wählen“ suchst du dir andere aus.\nGestrichelte Balken sind Schätzungen. Verlass dich auf die gemeldeten Jahre.",
     "steps": [
-      {"say": "Such dir hier aus, welche Zahlen du über die Jahre sehen willst.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+      {"say": "Such dir hier aus, welche Zahlen du über die Jahre sehen willst.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Zahlen wählen"}}]}
     ],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -195,9 +217,9 @@
     "question": "Wie vergleiche ich den Kurs mit dem Gewinn?",
     "also": ["Kurs und Gewinn zusammen", "läuft der Kurs voraus", "KGV über die Jahre"],
     "window": "fundamental_chart",
-    "answer": "Wähl im Kennzahlen-Chart das KGV. Steigt die Linie, ist der Kurs schneller gewachsen als der Gewinn.\nDas kann gut gehen, solange der Gewinn nachkommt.",
+    "answer": "Öffne „Unternehmen“, dort „Kennzahlen“, und hol dir über „Zahlen wählen“ das KGV in den Chart. Werden die Balken höher, ist der Kurs schneller gewachsen als der Gewinn.\nDas kann gut gehen, solange der Gewinn nachkommt.",
     "steps": [
-      {"say": "Das KGV steht im Menü unter Bewertung.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+      {"say": "Das KGV steht in diesem Menü. Der Kurs wird darüber gezeichnet.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Zahlen wählen"}}]}
     ],
     "lesson": "unternehmen/kgv"
   },
@@ -205,10 +227,10 @@
     "id": "kennzahlen-neu-laden",
     "question": "Warum fehlen Kennzahlen oder sind sie alt?",
     "also": ["Kennzahlen aktualisieren", "keine Daten", "alte Zahlen", "neu lesen"],
-    "window": "fundamental_chart",
-    "answer": "Klick auf „Bei comdirect neu laden“. Manche Zahlen gibt es nur mit Anmeldung, und bei Fonds oder Optionsscheinen gibt es keine.\nIn der Fußzeile steht, von wann die Angaben sind.",
+    "window": "company",
+    "answer": "Klick oben am Fenster auf den runden Pfeil. In einem schmalen Fenster steht er im Menü mit den drei Punkten.\nManche Zahlen gibt es nur mit Anmeldung, und ein Index oder ein Fonds hat keine Bilanz. Ganz unten im Fenster steht, von wann die Angaben sind.",
     "steps": [
-      {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Bei comdirect neu laden"}}]}
+      {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "company"}}, {"point": {"window": "company", "target": "Aktualisieren"}}]}
     ],
     "lesson": "unternehmen/quartalsbericht"
   },
@@ -267,7 +289,7 @@
     "answer": "Drei Warnzeichen: Der Umsatz schrumpft seit Jahren, die Schulden wachsen, und die Dividende ist höher als der Gewinn.\nTreffen zwei davon zu, lass die Finger davon, egal wie günstig das KGV aussieht.",
     "steps": [
       {"say": "Fang hier an: Was tut die Firma, und was ist zuletzt passiert?", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}]},
-      {"say": "Danach die Bilanz: Umsatz, Schulden und Dividende über mehrere Jahre.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+      {"say": "Danach die Bilanz: Umsatz, Schulden und Dividende über mehrere Jahre.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}]}
     ],
     "lesson": "unternehmen/falle-erkennen"
   },
@@ -276,7 +298,7 @@
     "question": "Wie vergleiche ich zwei Firmen?",
     "also": ["Konkurrenten vergleichen", "welche Aktie ist besser", "zwei Aktien nebeneinander"],
     "window": "company",
-    "answer": "Vergleich nur Firmen, die dasselbe tun. Nimm vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.\nZwei Fenster „Unternehmen“ nebeneinander gehen auch: Klick im zweiten auf das Kürzel oben links und gib die andere Firma ein.",
+    "answer": "Vergleich nur Firmen, die dasselbe tun. Nimm vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.\nZwei Fenster „Unternehmen“ nebeneinander gehen auch: Klick beim zweiten links im Titel auf das Kürzel und tipp die andere Firma ein.",
     "steps": [
       {"say": "Such dir vier Zahlen aus und schreib sie für beide Firmen nebeneinander.", "do": [{"open": {"window": "company", "instrument": "aktie"}}]}
     ],

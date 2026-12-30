@@ -66,6 +66,15 @@ class OrderFlowTest {
                 .limit(new BigDecimal("9.50")).validity(OrderDraft.Validity.GOOD_FOR_DAY).build();
     }
 
+    @Test void severalOrdersAtOnceAreNeverCancelledInADepotOfTheBank() {
+        flow(open()).place(limitBuy(), null, List.of(), "Unverbindlicher Entwurf\nSYN");
+        reports.clear();
+        answers.asked.clear();
+        flow(open()).cancelAll(account.orders(DEPOT));
+        assertEquals(List.of("Mehrere Orders auf einmal streichen geht nur im Übungskonto."), reports);
+        assertTrue(answers.asked.isEmpty());
+    }
+
     @Test void placedOrderAppearsInTheOrderBookAndCanBeChangedAndCancelled() {
         OrderFlow flow = flow(open());
         flow.place(limitBuy(), null, List.of(), "Unverbindlicher Entwurf\nSYN");

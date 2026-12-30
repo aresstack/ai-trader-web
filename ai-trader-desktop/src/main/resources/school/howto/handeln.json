@@ -59,9 +59,9 @@
     "question": "Ist mein Depot zu einseitig?",
     "also": ["Klumpenrisiko", "alles in Technologie", "Streuung", "Diversifikation", "wie viele Aktien"],
     "window": "portfolio",
-    "answer": "Frag dich bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
+    "answer": "Das Depot sagt dir unter den Beträgen selbst, wenn zu viel an einer Sache hängt. Der Knopf „Aufteilung“ zeigt es genauer, nach Basiswert, Art, Branche und Währung.\nFrag dich trotzdem bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
     "steps": [
-      {"say": "Das ist dein ganzes Geld in Positionen. Wie viel davon steckt in der größten?", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+      {"say": "In der Spalte „Anteil“ siehst du, wie viel deines Geldes in jeder Position steckt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Anteil"}}]}
     ],
     "lesson": "risiko/klumpen-erkennen"
   },
@@ -138,7 +138,7 @@
     "window": "order",
     "answer": "Die Ordermaske zeigt Kurswert, Gebühr und Summe, bevor du etwas abschickst. Dazu kommt die Spanne zwischen Geld und Brief.\nBeides zahlst du zweimal, beim Kauf und beim Verkauf.",
     "steps": [
-      {"say": "Dieser Knopf fragt die Kosten vorher ab.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Kosten"}}]}
+      {"say": "Sobald hier eine Menge steht, siehst du unter der Order Kurswert, Gebühr und Summe.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Menge"}}]}
     ],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -360,6 +360,17 @@
     "answer": "Jede Idee wird bis zum Ende verfolgt, auch die schlechten. Im Fenster „Handelsideen“ siehst du, wie sie ausgegangen sind.\nTrau dieser Bilanz mehr als dem schönsten Satz in einer neuen Idee.",
     "steps": [
       {"say": "Hier findest du auch, was aus den früheren geworden ist.", "do": [{"open": {"window": "ideas"}}]}
+    ],
+    "lesson": "pruefen/handelsideen"
+  },
+  {
+    "id": "beraterdepots",
+    "question": "Welchem Berater kann ich trauen?",
+    "also": ["Beraterdepot", "Übungsdepot der Berater", "Musterdepot der Berater", "wer führt", "wer hat recht"],
+    "window": "ideas",
+    "answer": "Jeder der drei führt ein Depot mit 10.000 € Spielgeld und kauft nur aus den Handelsideen. Wähl im Fenster „Handelsideen“ links oben „Beraterdepots“, dann siehst du, wer vorn liegt und warum er was gekauft hat.\nSchau auch auf die Zahl der Verkäufe. Nach fünf Geschäften ist der Erste oft nur der Glücklichste.",
+    "steps": [
+      {"say": "Links oben in diesem Fenster wählst du „Beraterdepots“.", "do": [{"open": {"window": "ideas"}}]}
     ],
     "lesson": "pruefen/handelsideen"
   },

@@ -57,7 +57,11 @@ class DemoVenuesTest {
         MarketDataSnapshot home = quote(MORNING, DemoMarket.UNDERLYING, "XETRA");
         for (Listing listing : venues) {
             MarketDataSnapshot quote = quote(MORNING, DemoMarket.UNDERLYING, listing.exchangeId());
-            assertEquals(middle(home), middle(quote), middle(home) * 0.002, listing.venue());
+            // A venue that tells of its prices later tells what was true then.
+            Instant then = MORNING.minus(DemoMarket.late(listing));
+            assertEquals(then, quote.last().orElseThrow().time(), listing.venue());
+            double same = middle(quote(then, DemoMarket.UNDERLYING, "XETRA"));
+            assertEquals(same, middle(quote), same * 0.002, listing.venue());
             assertTrue(spread(quote) >= spread(home), listing.venue());
             assertEquals("EUR", listing.currency());
         }

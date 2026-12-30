@@ -214,7 +214,9 @@ Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fen
 [Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
 
 Drag & Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`, Instrument bleibt im Prozess, nicht
-aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
+aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Zeilen einer Watchlist lassen sich zu mehreren ziehen und wandern dabei:
+`InstrumentLoad` sagt, von welcher Liste sie kommen. Ein Fenster, das einen Wert zeigt, nimmt nur einen einzelnen an, siehe
+[Mit der Maus ordnen](../oberflaeche/watchlist.md#mit-der-maus-ordnen). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
 
 ## 5. Commands
 
@@ -871,11 +873,11 @@ Kriterienzeile; Basiswerte kommen aus dem Autocomplete-Snippet (`Name|ID_NOTATIO
 ISIN). Speicherung: `JsonSecurityInfoStore` unter `informer/fundamentals/<ISIN>/` und
 `informer/analysts/<ISIN>/`, je Erhebung eine Datei, nie überschrieben.
 
-**Desktop.** `PanelKind.COMPANY` („Unternehmen“: Pillen Profil · Bilanz · Dividende ·
-Prognose, Quelle/Stand/Sitzung in der Fußzeile, Aktualisieren-Symbol, Link zur Quelle),
-`PanelKind.ANALYSTS` („Analysten“: Konsens laut comdirect und von AiTrader berechnet, Tabelle
-der Einzelbewertungen, ohne Sitzung Hinweis mit Verbinden-Knopf), beide in Slot rechts unten
-jeder Vorlage und folgen dem Fenster mit dem Fokus; `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
+**Desktop.** `PanelKind.COMPANY` („Unternehmen“ mit den Reitern Profil · Bilanz · Prognose ·
+Dividende · Analysten · Kennzahlen, siehe [Unternehmen](../oberflaeche/unternehmen.md)) in Slot
+rechts unten jeder Vorlage, folgt dem Fenster mit dem Fokus. `PanelKind.ANALYSTS` und
+`PanelKind.FUNDAMENTAL_CHART` sind nur noch Einträge im Menü, die dieses Fenster im passenden
+Reiter öffnen (`PanelKind.window()`); `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
 mehrfach): Toolbar mit Zertifikatetyp-Chip, Basiswertfeld mit Auflösung (ein Treffer wird
 übernommen, mehrere als Menü), Verknüpfungs-Toggle (Auswahl der Gruppe wird als Basiswert
 übernommen, keine automatische Suche), Filterzeile aus dem Anbieterformular, „Mehr Kriterien“
@@ -898,7 +900,8 @@ und entfernt sie. Vorlage „Derivate“ (Chart, beide Finder, Unternehmen offen
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,
 `DerivativeFinderTest`, `JsonSecurityInfoStoreTest`, `InformerPanelsRenderTest`
 (`build/ui-preview/company-*.png`, `analysts-*.png`, `finder-*.png`), `PerspectiveShellTest`
-(Unternehmen und Analysten im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche).
+(Unternehmen im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche),
+`demo.ui.fx.research.company.CompanyWindowTest` (alle Reiter in der Demo bedient).
 Live (`AITRADER_LIVE_INFORMER=1`): `InformerSecurityInfoLiveTest` (SAP: Portrait, 23 Kennzahlen
 über fünf Jahre, 22 Dividendenjahre, Prognose LOGIN_REQUIRED, 3,8 s) und
 `InformerDerivativeFinderLiveTest` (Optionsscheinformular 26 Felder, DAX-Calls 607 Treffer

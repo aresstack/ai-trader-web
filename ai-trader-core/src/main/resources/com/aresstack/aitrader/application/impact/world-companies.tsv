@@ -1,0 +1,1554 @@
+# The large companies of every country, largest first: what the globe colours by industry and the country card lists.
+# country (ISO code) <tab> ISIN, "-" where nobody looked it up <tab> name shown <tab> size 0 (one of the most valuable of the
+#      world), 1 (known worldwide), 2 (large), 3 (smaller) <tab> industry, only where the company directory has none for the ISIN
+# The order and the sizes are rough classes set by hand (December 2026), no market values. Countries with an index in the
+# application's index list hold its members, the others a list of their own; company-lists.tsv says which. For the USA and
+# Germany only the largest stand here, the others come from companies.tsv.
+US	US67066G1040	NVIDIA	0
+US	US0378331005	Apple	0
+US	US02079K3059	Alphabet	0
+US	US5949181045	Microsoft	0
+US	US0231351067	Amazon	0
+US	US11135F1012	Broadcom	0
+US	US30303M1027	Meta	0
+US	US88160R1014	Tesla	0
+US	US0846707026	Berkshire Hathaway	0
+US	US5324571083	Eli Lilly	0
+US	US46625H1005	JPMorgan	0
+US	US9311421039	Walmart	0
+US	US92826C8394	Visa	0
+US	US68389X1054	Oracle	0
+US	US30233Q1085	ExxonMobil	0
+US	US4781601046	Johnson & Johnson	0
+US	US57636Q1040	Mastercard	0
+US	US69608A1088	Palantir	0
+US	US64110L1061	Netflix	0
+US	US0079031078	AMD	0
+US	US5951121038	Micron	0
+US	US22160K1051	Costco	0
+US	US00287Y1091	AbbVie	0
+US	US0605051046	Bank of America	0
+US	US4370761029	Home Depot	0
+US	US3696043013	GE Aerospace	0
+US	US7427181091	Procter & Gamble	0
+US	US1667641005	Chevron	0
+US	US1491231015	Caterpillar	0
+US	US17275R1023	Cisco	0
+US	US1912161007	Coca-Cola	0
+US	US91324P1021	UnitedHealth	0
+US	US4592001014	IBM	0
+US	US38141G1040	Goldman Sachs	0
+US	US0970231058	Boeing	1
+US	US2546871060	Disney	1
+US	US5801351017	McDonald's	1
+DE	DE0007164600	SAP	0
+DE	DE0007236101	Siemens	0
+DE	DE0008404005	Allianz	0
+DE	DE0005557508	Deutsche Telekom	1
+DE	DE000ENER6Y0	Siemens Energy	1
+DE	DE0007030009	Rheinmetall	1
+DE	DE0008430026	Münchener Rück	1
+DE	DE0007100000	Mercedes-Benz	1
+DE	DE0005190003	BMW	1
+DE	DE0007664039	Volkswagen	1
+DE	DE0005140008	Deutsche Bank	1
+DE	DE0006231004	Infineon	1
+DE	DE0006599905	Merck	1
+DE	DE000ENAG999	E.ON	1
+DE	DE000SHL1006	Siemens Healthineers	1
+DE	DE0005552004	DHL	1
+DE	DE000BASF111	BASF	1
+DE	DE000BAY0017	Bayer	1
+DE	DE0005810055	Deutsche Börse	1
+DE	DE0007037129	RWE	1
+DE	DE000CBK1001	Commerzbank	1
+DE	DE0006047004	Heidelberg Materials	1
+DE	DE000DTR0CK8	Daimler Truck	1
+DE	DE0008402215	Hannover Rück	1
+DE	DE000A1EWWW0	adidas	1
+DE	DE000A0D9PT0	MTU	1
+DE	DE0006048432	Henkel	1
+DE	DE0005200000	Beiersdorf	1
+DE	DE000FRE5EN2	Fresenius	1
+DE	DE000A1ML7J1	Vonovia	1
+DE	DE0005439004	Continental	1
+JP	JP3633400001	Toyota	0
+JP	JP3902900004	Mitsubishi UFJ	0
+JP	JP3788600009	Hitachi	0
+JP	JP3435000009	Sony	0
+JP	JP3436100006	SoftBank Group	0
+JP	JP3756600007	Nintendo	1
+JP	JP3890350006	Sumitomo Mitsui	1
+JP	JP3802300008	Fast Retailing (Uniqlo)	1
+JP	JP3900000005	Mitsubishi Heavy	1
+JP	JP3236200006	Keyence	1
+JP	JP3571400005	Tokyo Electron	1
+JP	JP3122400009	Advantest	1
+JP	JP3898400001	Mitsubishi Corp.	1
+JP	JP3735400008	NTT	1
+JP	JP3885780001	Mizuho	2
+JP	JP3143600009	Itochu	2
+JP	JP3463000004	Takeda	1
+JP	JP3854600008	Honda	1
+JP	JP3893600001	Mitsui & Co.	2
+JP	JP3970300004	Recruit	2
+JP	JP3910660004	Tokio Marine	2
+JP	JP3371200001	Shin-Etsu Chemical	2
+JP	JP3519400000	Chugai	2
+JP	JP3496400007	KDDI	2
+JP	JP3732000009	SoftBank Corp.	2
+JP	JP3475350009	Daiichi Sankyo	2
+JP	JP3726800000	Japan Tobacco	2
+JP	JP3902400005	Mitsubishi Electric	2
+JP	JP3837800006	Hoya	2
+JP	JP3811000003	Fujikura	2
+JP	JP3242800005	Canon	1
+JP	JP3551500006	Denso	2
+JP	JP3304200003	Komatsu	2
+JP	JP3914400001	Murata	2
+JP	JP3818000006	Fujitsu	2
+JP	JP3481800005	Daikin	2
+JP	JP3877600001	Marubeni	2
+JP	JP3404600003	Sumitomo Corp.	2
+JP	JP3236330001	Kioxia	2
+JP	JP3198900007	Oriental Land	2
+JP	JP3733000008	NEC	2
+JP	JP3548600000	Disco	2
+JP	JP3546800008	Terumo	2
+JP	JP3802400006	Fanuc	2
+JP	JP3830800003	Bridgestone	1
+JP	JP3422950000	Seven & i	2
+JP	JP3752900005	Japan Post	2
+JP	JP3890310000	MS&AD	2
+JP	JP3165000005	Sompo	2
+JP	JP3476480003	Dai-ichi Life	2
+JP	JP3200450009	ORIX	2
+JP	JP3866800000	Panasonic	1
+JP	JP3381000003	Nippon Steel	2
+JP	JP3397200001	Suzuki	2
+JP	JP3672400003	Nissan	1
+JP	JP3814800003	Subaru	2
+JP	JP3893200000	Mitsui Fudosan	2
+JP	JP3899600005	Mitsubishi Estate	2
+JP	JP3783600004	East Japan Railway	2
+JP	JP3566800003	Central Japan Railway	2
+JP	JP3188220002	Otsuka	2
+JP	JP3942400007	Astellas	2
+JP	JP3119600009	Ajinomoto	2
+JP	JP3762600009	Nomura	2
+JP	JP3116000005	Asahi	2
+JP	JP3224200000	Kawasaki Heavy	2
+JP	JP3134800006	IHI	2
+JP	JP3294460005	Inpex	2
+JP	JP3386450005	Eneos	2
+JP	JP3228600007	Kansai Electric	2
+JP	JP3164720009	Renesas	2
+JP	JP3979200007	Lasertec	2
+JP	JP3249600002	Kyocera	2
+JP	JP3538800008	TDK	2
+JP	JP3201200007	Olympus	2
+JP	JP3351600006	Shiseido	2
+JP	JP3205800000	Kao	2
+JP	JP3388200002	Aeon	2
+JP	JP3300200007	Konami	2
+JP	JP3778630008	Bandai Namco	2
+JP	JP3868400007	Mazda	2
+JP	JP3753000003	Nippon Yusen	2
+JP	JP3362700001	Mitsui O.S.K. Lines	2
+JP	JP3266400005	Kubota	2
+JP	JP3162600005	SMC	2
+JP	JP3814000000	Fujifilm	2
+JP	JP3657400002	Nikon	3
+JP	JP3942800008	Yamaha Motor	3
+JP	JP3967200001	Rakuten	3
+JP	JP3585800000	Tepco	3
+JP	JP3218900003	Capcom	3
+JP	JP3758190007	Nexon	3
+JP	JP3637300009	Trend Micro	3
+JP	JP3137200006	Isuzu	3
+JP	JP3899800001	Mitsubishi Motors	3
+JP	JP3835250006	Baycurrent	3
+JP	JP3548610009	DeNA	3
+JP	JP3240400006	Kikkoman	3
+JP	JP3258000003	Kirin	3
+JP	JP3359600008	Sharp	3
+JP	JP3921290007	Mercari	3
+JP	JP3414750004	Seiko Epson	3
+JP	JP3973400009	Ricoh	3
+JP	JP3305990008	Concordia Financial	3
+JP	JP3223800008	Kawasaki Kisen (K Line)	3
+JP	JP3278600006	Keisei Railway	3
+JP	JP3897700005	Mitsubishi Chemical	3
+JP	JP3976300008	Muji (Ryohin Keikaku)	3
+JP	JP3429800000	ANA	3
+JP	JP3705200008	Japan Airlines	3
+JP	JP3756100008	Nitori	3
+JP	JP3399310006	Zozo	3
+JP	JP3174410005	Oji	3
+JP	JP3940000007	Yamato	3
+JP	JP3355400007	Shift	3
+JP	JP3433500000	Socionext	3
+JP	JP3695200000	NGK	3
+JP	JP3894900004	Isetan Mitsukoshi	3
+JP	JP3676800000	Nisshin Seifun	3
+JP	JP3639650005	Pan Pacific (Don Quijote)	3
+JP	JP3495000006	Sumitomo Pharma	3
+JP	JP3544000007	Teijin	3
+JP	JP3629000005	Toppan	3
+JP	JP3596200000	Toto	3
+JP	JP3449020001	Taiheiyo Cement	3
+JP	JP3293330001	Kokusai Electric	3
+JP	JP3435750009	M3	3
+JP	JP3379550001	JX Advanced Metals	3
+JP	JP3292200007	JTEKT	3
+JP	JP3165600002	NTN	3
+JP	JP3597800006	Tobu Railway	3
+JP	JP3659000008	West Japan Railway	3
+JP	JP3665200006	Nichirei	3
+JP	JP3787000003	Hitachi Construction Machinery	3
+JP	JP3721400004	Japan Steel Works	3
+JP	JP3711200000	Aozora Bank	3
+JP	JP3502200003	Daiwa Securities	3
+JP	JP3539220008	T&D	3
+JP	JP3386380004	J. Front Retailing	3
+JP	JP3456000003	Takashimaya	3
+JP	JP3598600009	Toho	3
+JP	JP3933800009	LY Corp. (Yahoo Japan)	3
+JP	JP3670800006	Nissan Chemical	3
+JP	JP3112000009	AGC	3
+JP	JP3906000009	Minebea Mitsumi	3
+JP	JP3320800000	Sapporo	3
+JP	JP3595200001	Tosoh	3
+JP	JP3621000003	Toray	3
+JP	JP3126400005	Alps Alpine	3
+JP	JP3122800000	Amada	3
+JP	JP3111200006	Asahi Kasei	3
+JP	JP3511800009	Chiba Bank	3
+JP	JP3526600006	Chubu Electric Power	3
+JP	JP3305530002	Comsys	3
+JP	JP3271400008	Credit Saison	3
+JP	JP3311400000	CyberAgent	3
+JP	JP3493800001	Dai Nippon Printing	3
+JP	JP3505000004	Daiwa House	3
+JP	JP3549600009	Denka	3
+JP	JP3551520004	Dentsu	3
+JP	JP3638600001	Dowa	3
+JP	JP3166000004	Ebara	3
+JP	JP3160400002	Eisai	3
+JP	JP3820000002	Fuji Electric	3
+JP	JP3805010000	Fukuoka	3
+JP	JP3827200001	Furukawa Electric	3
+JP	JP3768600003	Haseko	3
+JP	JP3148800000	Ibiden	3
+JP	JP3142500002	Idemitsu Kosan	3
+JP	JP3183200009	Japan Exchange	3
+JP	JP3386030005	JFE	3
+JP	JP3667600005	JGC	3
+JP	JP3210200006	Kajima	3
+JP	JP3277800003	Keio	3
+JP	JP3289800009	Kobe Steel	3
+JP	JP3269600007	Kuraray	3
+JP	JP3256000005	Kyowa Kirin	3
+JP	JP3870400003	Marui	3
+JP	JP3918000005	Meiji	3
+JP	JP3903000002	Mitsubishi Materials	3
+JP	JP3888300005	Mitsui Chemicals	3
+JP	JP3888400003	Mitsui Kinzoku	3
+JP	JP3743000006	NH Foods	3
+JP	JP3733400000	Nippon Electric Glass	3
+JP	JP3688370000	Nippon Express	3
+JP	JP3718800000	Nissui	3
+JP	JP3684000007	Nitto Denko	3
+JP	JP3762800005	Nomura Research	3
+JP	JP3720800006	NSK	3
+JP	JP3190000004	Obayashi	3
+JP	JP3196000008	Odakyu Railway	3
+JP	JP3172100004	Okuma	3
+JP	JP3197800000	Omron	3
+JP	JP3180400008	Osaka Gas	3
+JP	JP3500610005	Resona	3
+JP	JP3368000000	Resonac	3
+JP	JP3982800009	Rohm	3
+JP	JP3494600004	Screen	3
+JP	JP3421800008	Secom	3
+JP	JP3420600003	Sekisui House	3
+JP	JP3358800005	Shimizu	3
+JP	JP3347200002	Shionogi	3
+JP	JP3351500008	Shizuoka	3
+JP	JP3663900003	Sojitz	3
+JP	JP3322930003	Sumco	3
+JP	JP3401400001	Sumitomo Chemical	3
+JP	JP3407400005	Sumitomo Electric	3
+JP	JP3405400007	Sumitomo Heavy Industries	3
+JP	JP3402600005	Sumitomo Metal Mining	3
+JP	JP3892100003	Sumitomo Mitsui Trust	3
+JP	JP3409000001	Sumitomo Realty	3
+JP	JP3443600006	Taisei	3
+JP	JP3452000007	Taiyo Yuden	3
+JP	JP3560800009	Tokai Carbon	3
+JP	JP3625000009	Tokuyama	3
+JP	JP3573000001	Tokyo Gas	3
+JP	JP3582600007	Tokyo Tatemono	3
+JP	JP3574200006	Tokyu	3
+JP	JP3569200003	Tokyu Fudosan	3
+JP	JP3635000007	Toyota Tsusho	3
+JP	JP3158800007	Ube Industries	3
+JP	JP3942600002	Yamaha	3
+JP	JP3932000007	Yaskawa Electric	3
+JP	JP3955000009	Yokogawa Electric	3
+JP	JP3955800002	Yokohama Rubber	3
+GB	GB0005405286	HSBC	0
+GB	GB0009895292	AstraZeneca	0
+GB	GB00BP6MXD84	Shell	0
+GB	GB00B63H8491	Rolls-Royce	1
+GB	GB00BVZK7T90	Unilever	1
+GB	GB0007188757	Rio Tinto	1
+GB	GB0002875804	British American Tobacco	1
+GB	GB00BN7SWP63	GSK	1
+GB	GB0007980591	BP	1
+GB	GB0031348658	Barclays	1
+GB	GB0008706128	Lloyds	1
+GB	GB0002634946	BAE Systems	1
+GB	GB00BDR05C01	National Grid	2
+GB	GB00B0SWJX34	London Stock Exchange	2
+GB	GB00B2B0DG97	RELX	2
+GB	GB00BM8PJY71	NatWest	2
+GB	GB0002374006	Diageo	1
+GB	GB0004082847	Standard Chartered	2
+GB	GB00BSZBP530	Reckitt	2
+GB	GB00BMX86B70	Haleon	2
+GB	GB00BTK05J60	Anglo American	2
+GB	GB0007099541	Prudential	2
+GB	GB0004544929	Imperial Brands	2
+GB	GB00B19NLV48	Experian	2
+GB	GB00BLGZ9862	Tesco	1
+GB	GB00BH4HKS39	Vodafone	1
+GB	GB0030913577	BT	2
+GB	GB0007908733	SSE	2
+GB	GB00BPQY8M80	Aviva	2
+GB	GB0005603997	Legal & General	2
+GB	ES0177542018	IAG (British Airways, Iberia)	1
+GB	GB0032089863	Next	2
+GB	GB00B033F229	Centrica	2
+GB	GB0006731235	Associated British Foods	2
+GB	GB0031274896	Marks & Spencer	2
+GB	GB00B019KW72	Sainsbury's	2
+GB	GB0009697037	Babcock	2
+GB	GB00BNGDN821	Melrose	2
+GB	GB0009223206	Smith & Nephew	2
+GB	GB00BMJ6DW54	Informa	2
+GB	GB00BL6K5J42	Endeavour Mining	3
+GB	GB0031743007	Burberry	3
+GB	GB00B7KR2P84	EasyJet	3
+GB	GB00BVYVFW23	Auto Trader	3
+GB	GB0000961622	Balfour Beatty	3
+GB	GB0001367019	British Land	3
+GB	GB00B0744B38	Bunzl	3
+GB	GB0033195214	Kingfisher	3
+GB	GB0006776081	Pearson	3
+GB	GB00BGLP8L22	IMI	3
+GB	GB00BKFB1C65	M&G	3
+GB	GB00B1FW5029	Hochschild Mining	3
+GB	GB00B39J2M42	United Utilities	3
+GB	GB00BVGBY890	Zegona	3
+GB	GB00BF8Q6K64	Aberdeen	3
+GB	GB00BP0RGD03	Berkeley	3
+GB	GB00BYW0PQ60	Land Securities	3
+GB	GB00B8C3BL03	Sage	3
+GB	GB00BM8Q5M07	JD Sports	3
+GB	GB00B02J6398	Admiral	3
+GB	GB0000811801	Barratt Redrow	3
+GB	GB00BV9FP302	Computacenter	3
+GB	GB00BD3VFW73	ConvaTec	3
+GB	GB00BJFFLV09	Croda International	3
+GB	IE0002424939	DCC	3
+GB	GB0001826634	Diploma	3
+GB	IM00B5VQMV65	Entain	3
+GB	GB0003718474	Games Workshop	3
+GB	GB0004052071	Halma	3
+GB	GB00BMBVGQ36	Harbour Energy	3
+GB	BMG4593F1389	Hiscox	3
+GB	GB0005576813	Howden Joinery	3
+GB	GB00BYT1DJ19	ICG	3
+GB	JE00C08DXT95	IG Group	3
+GB	GB0031638363	Intertek	3
+GB	GB00B17BBQ50	Investec	3
+GB	GB00B4WFW713	LondonMetric	3
+GB	GB00BMWC6P49	Mondi	3
+GB	GB0006825383	Persimmon	3
+GB	GB0007323586	Renishaw	3
+GB	GB00B082RF11	Rentokil Initial	3
+GB	GB00BGDT3G23	Rightmove	3
+GB	GB00B5ZN1N88	Segro	3
+GB	GB00B1FH8J72	Severn Trent	3
+GB	GB00B1WY2338	Smiths	3
+GB	GB00BYZDVK82	Softcat	3
+GB	GB00BWFGQN14	Spirax	3
+GB	GB0007669376	St. James's Place	3
+GB	GB00BGXQNP29	Standard Life	3
+GB	GB00BG49KP99	Tritax Big Box	3
+GB	GB0009465807	Weir	3
+GB	GB00B1KJJ408	Whitbread	3
+FR	FR0000121014	LVMH	0
+FR	FR0000120321	L'Oréal	0
+FR	FR0000052292	Hermès	0
+FR	FR0000121972	Schneider Electric	1
+FR	FR0000120271	TotalEnergies	1
+FR	NL0000235190	Airbus	1
+FR	FR0000073272	Safran	1
+FR	FR0000120578	Sanofi	1
+FR	FR0000121667	EssilorLuxottica	1
+FR	FR0000131104	BNP Paribas	1
+FR	FR0000120073	Air Liquide	1
+FR	FR0000120628	AXA	1
+FR	FR0000125486	Vinci	1
+FR	FR0000120644	Danone	1
+FR	FR0000125007	Saint-Gobain	1
+FR	FR0010208488	Engie	1
+FR	FR0000121329	Thales	1
+FR	FR0000045072	Crédit Agricole	2
+FR	FR0000130809	Société Générale	2
+FR	FR0000133308	Orange	2
+FR	NL00150001Q9	Stellantis (Peugeot, Fiat, Opel)	1
+FR	FR0014003TT8	Dassault Systèmes	2	Software
+FR	FR0014004L86	Dassault Aviation	2
+FR	FR001400AJ45	Michelin	1	Autozulieferer
+FR	NL0000226223	STMicroelectronics	1
+FR	FR0010307819	Legrand	2
+FR	FR0000121485	Kering	1
+FR	FR0000120693	Pernod Ricard	2
+FR	FR0000125338	Capgemini	2
+FR	FR0000130577	Publicis	2
+FR	FR0000124141	Veolia	2
+FR	FR0000131906	Renault	1
+FR	FR0000120172	Carrefour	1
+FR	FR0000120503	Bouygues	2
+FR	FR0013326246	Unibail-Rodamco-Westfield	2
+FR	NL0006294274	Euronext	2
+FR	FR0010220475	Alstom	2
+FR	FR0000120404	Accor	2
+FR	FR0000130452	Eiffage	2
+FR	FR0006174348	Bureau Veritas	2
+FR	FR0000121220	Sodexo	2
+FR	FR0010313833	Arkema	3
+FR	FR0000051807	Teleperformance	3
+FR	NL0014559478	Technip Energies	3
+FR	FR0011726835	GTT	3
+FR	FR0010411983	SCOR	3
+FR	FR0013227113	Soitec	3
+FR	FR0012757854	Spie	3
+FR	FR0010533075	Getlink (Eurotunnel)	3
+FR	FR0000121964	Klépierre	3
+FR	FR0013280286	bioMérieux	3
+FR	FR0012333284	Abivax	3
+FR	FR0004125920	Amundi	3
+FR	FR0010908533	Edenred	3
+FR	FR0014000MR3	Eurofins	3
+FR	FR0010259150	Ipsen	3
+FR	FR0000044448	Nexans	3
+FR	FR0010451203	Rexel	3
+FR	FR0013154002	Sartorius Stedim Biotech	3
+CH	CH0012032113	Roche	0
+CH	CH0038863350	Nestlé	0
+CH	CH0012005267	Novartis	0
+CH	CH0244767585	UBS	1
+CH	CH0012221716	ABB	1
+CH	CH0210483332	Richemont (Cartier)	1
+CH	CH0011075394	Zurich	1
+CH	JE00B4T3BW64	Glencore	1
+CH	CH0012214059	Holcim	1
+CH	CH0126881561	Swiss Re	1
+CH	CH0013841017	Lonza	2
+CH	CH0010645932	Givaudan	2
+CH	CH0418792922	Sika	2
+CH	CH0432492467	Alcon	2
+CH	CH0014852781	Swiss Life	2
+CH	CH0008742519	Swisscom	2
+CH	CH0024608827	Partners Group	2
+CH	CH0030170408	Geberit	2
+CH	CH1243598427	Sandoz	2
+CH	CH1335392721	Galderma	2
+CH	CH0024638196	Schindler	2
+CH	CH0025238863	Kühne + Nagel	2
+CH	CH0010570767	Lindt & Sprüngli	2
+CH	CH0012549785	Sonova	2
+CH	CH1175448666	Straumann	2
+CH	CH1256740924	SGS	2
+CH	CH0025751329	Logitech	1
+CH	CH0102484968	Julius Bär	2
+CH	CH0466642201	Helvetia Baloise	2
+CH	CH0311864901	VAT	2
+CH	CH0012255151	Swatch	1
+CH	CH0009002962	Barry Callebaut	2
+CH	CH0016440353	EMS-Chemie	3
+CH	CH1101098163	Belimo	3
+CH	CH0002178181	Stadler Rail	3
+CH	CH0012138605	Adecco	3
+CH	CH0012142631	Clariant	3
+CH	CH0319416936	Flughafen Zürich	3
+CH	CH0018294154	PSP Swiss Property	3
+CH	CH0008038389	Swiss Prime Site	3
+CH	CH0012453913	Temenos	3
+CH	CH0012100191	Tecan	3
+CH	CH0130293662	BKW	3
+CH	CH1169151003	Georg Fischer	3
+CH	CH0038388911	Sulzer	3
+CH	CH0023405456	Avolta (Duty Free)	3
+CH	CH0360674466	Galenica	3
+CH	CH0012829898	Emmi	3
+CH	CH1486524122	dormakaba	3
+CH	CH0435377954	SIG	3
+CH	CH1176493729	Bachem	3
+CH	CH1429326825	Siegfried	3
+CH	CH0019396990	Ypsomed	3
+CH	CH1169360919	Accelleron	3
+CH	CH0371153492	Landis+Gyr	3
+CH	CH1548235246	Swissquote	3
+CH	CH0012335540	Vontobel	3
+CH	CH1431598916	Inficon	3
+CH	CH0360826991	Comet	3
+CH	CH0002432174	Bucher	3
+CH	CH0000816824	Oerlikon	3
+CH	CH0239229302	SFS	3
+CH	CH0531751755	Banque Cantonale Vaudoise	3
+CH	CH1386220409	Sunrise	3
+CH	CH0126673539	DKSH	3
+NL	NL0010273215	ASML	0
+NL	NL0011821202	ING	1
+NL	NL0013654783	Prosus	1
+NL	NL0012969182	Adyen	1
+NL	NL0000009165	Heineken	1
+NL	NL0011794037	Ahold Delhaize	1
+NL	NL0000009538	Philips	1
+NL	NL0009538784	NXP	1
+NL	NL0000334118	ASM International	2
+NL	NL0000395903	Wolters Kluwer	2
+NL	NL0015000IY2	Universal Music	2
+NL	NL0010773842	NN Group	2
+NL	NL0011540547	ABN Amro	2
+NL	CH1216478797	DSM-Firmenich	2
+NL	NL0000009082	KPN	2
+NL	NL0013267909	Akzo Nobel	2
+NL	NL0012866412	BE Semiconductor	2
+NL	BMG0112X1056	Aegon	2
+NL	NL0015002MS2	Magnum Ice Cream	2
+NL	NL0011872643	ASR	2
+NL	JE00BRX98089	CVC Capital Partners	2
+NL	NL0012059018	Exor	2
+NL	NL0000852564	Aalberts	3
+NL	NL0010801007	IMCD	3
+NL	NL0000360618	SBM Offshore	3
+IT	IT0005239360	UniCredit	1
+IT	IT0000072618	Intesa Sanpaolo	1
+IT	IT0003128367	Enel	1
+IT	NL0011585146	Ferrari	1
+IT	IT0003132476	Eni	1
+IT	IT0000062072	Generali	1
+IT	IT0003856405	Leonardo	1
+IT	IT0004176001	Prysmian	2
+IT	IT0003796171	Poste Italiane	2
+IT	IT0003242622	Terna	2
+IT	IT0004965148	Moncler	2
+IT	IT0003153415	Snam	2
+IT	IT0005508921	Banca Monte dei Paschi	2
+IT	IT0005218380	Banco BPM	2
+IT	IT0000066123	BPER	2
+IT	IT0005712671	Telecom Italia	1
+IT	IT0004810054	Unipol	2
+IT	IT0005278236	Pirelli	2
+IT	IT0000072170	FinecoBank	2
+IT	NL0015435975	Campari	2
+IT	IT0005366767	Nexi	3
+IT	IT0001233417	A2A	3
+IT	IT0001250932	Hera	3
+IT	IT0005211237	Italgas	3
+IT	IT0003261697	Azimut	3
+IT	IT0001031084	Banca Generali	3
+IT	IT0004764699	Brunello Cucinelli	3
+IT	IT0001347308	Buzzi	3
+IT	IT0001078911	Interpump	3
+IT	IT0005090300	Inwit	3
+IT	IT0005541336	Lottomatica	3
+IT	IT0004776628	Banca Mediolanum	3
+IT	IT0003115950	De'Longhi	3
+IT	IT0005495657	Saipem	3
+IT	IT0001206769	SOL	3
+IT	IT0005482333	Technoprobe	3
+ES	ES0148396007	Inditex (Zara)	0
+ES	ES0113900J37	Santander	0
+ES	ES0144580Y14	Iberdrola	1
+ES	ES0113211835	BBVA	1
+ES	ES0140609019	CaixaBank	1
+ES	ES0178430E18	Telefónica	1
+ES	ES0173516115	Repsol	1
+ES	NL0015001FS8	Ferrovial	2
+ES	ES0109067019	Amadeus	2
+ES	ES0105046017	Aena	2
+ES	ES0130670112	Endesa	2
+ES	ES0167050915	ACS	2
+ES	ES0105066007	Cellnex	2
+ES	ES0116870314	Naturgy	2
+ES	ES0113860A34	Sabadell	2
+ES	ES0124244E34	Mapfre	2
+ES	ES0171996087	Grifols	2
+ES	ES0113679I37	Bankinter	2
+ES	ES0173093024	Redeia	2
+ES	ES0125220311	Acciona	3
+ES	ES0105563003	Acciona Energía	3
+ES	ES0139140174	Colonial	3
+ES	ES0105025003	Merlin Properties	3
+ES	ES0105777017	Puig	3
+ES	ES0157261019	Rovi	3
+ES	ES0165386014	Solaria	3
+ES	ES0180907000	Unicaja	3
+ES	ES0130960018	Enagás	3
+ES	ES0118594417	Indra	3
+ES	ES0105027009	Logista	3
+ES	ES0132105018	Acerinox	3
+ES	ES0137650018	Fluidra	3
+ES	ES0182870214	Sacyr	3
+SE	-	Investor	1	Vermögensverwalter und Börsen
+SE	-	Atlas Copco	1	Maschinenbau
+SE	-	Volvo	1	Autohersteller
+SE	SE0000108656	Ericsson	1
+SE	SE0007100581	Assa Abloy	2
+SE	SE0000148884	SEB	2
+SE	-	Sandvik	2	Maschinenbau
+SE	-	Spotify	1	Medien und Unterhaltung
+SE	SE0000242455	Swedbank	2
+SE	-	Handelsbanken	2	Banken
+SE	SE0015961909	Hexagon	2
+SE	-	H&M	1	Mode und Luxus
+SE	-	EQT	2	Vermögensverwalter und Börsen
+SE	-	Saab	2	Luftfahrt und Rüstung
+SE	-	Epiroc	2	Maschinenbau
+SE	-	Essity	2	Haushalt und Körperpflege
+SE	-	Telia	2	Telekommunikation
+SE	-	Alfa Laval	2	Maschinenbau
+SE	-	Boliden	2	Metalle und Bergbau
+SE	-	Evolution	2	Reisen und Freizeit
+SE	SE0000113250	Skanska	2
+SE	-	SKF	2	Maschinenbau
+SE	-	Trelleborg	3	Maschinenbau
+SE	-	SCA	3	Verpackung und Papier
+SE	-	Nibe	3	Bau und Baustoffe
+SE	-	Volvo Cars	3	Autohersteller
+SE	-	Electrolux	3	Möbel und Hausgeräte
+SE	SE0000202624	Getinge	3	Medizintechnik
+SE	-	Securitas	3	Dienstleister für Firmen
+SE	SE0000872095	Swedish Orphan Biovitrum	3	Pharma
+SE	-	SSAB	3	Metalle und Bergbau
+SE	-	Tele2	3	Telekommunikation
+SE	-	Lifco	3	Mischkonzerne
+SE	-	Indutrade	3	Mischkonzerne
+SE	-	Castellum	3	Immobilien
+SE	-	Sagax	3	Immobilien
+DK	DK0062498333	Novo Nordisk	0
+DK	-	DSV	2	Transport und Logistik
+DK	-	Maersk	1	Transport und Logistik
+DK	DK0010274414	Danske Bank	2	Banken
+DK	-	Ørsted	2	Erneuerbare Energien
+DK	-	Vestas	1	Erneuerbare Energien
+DK	DK0060336014	Novonesis	2	Chemie
+DK	DK0060448595	Coloplast	2	Medizintechnik
+DK	DK0010272202	Genmab	2	Biotechnologie
+DK	-	Carlsberg	1	Getränke
+DK	-	Pandora	2	Mode und Luxus
+DK	-	Tryg	2	Versicherungen
+DK	DK0060738599	Demant	3	Medizintechnik
+DK	-	Rockwool	3	Bau und Baustoffe
+DK	-	Lundbeck	3	Pharma
+DK	DK0010272632	GN Store Nord	3	Medizintechnik
+DK	DK0010307958	Jyske Bank	3	Banken
+DK	DK0010311471	Sydbank	3	Banken
+DK	-	Zealand Pharma	3	Biotechnologie
+DK	DK0015998017	Bavarian Nordic	3	Biotechnologie
+DK	-	ISS	3	Dienstleister für Firmen
+DK	DK0010234467	FLSmidth	3	Maschinenbau
+DK	-	Royal Unibrew	3	Getränke
+DK	-	NKT	3	Elektrotechnik
+NO	NO0010096985	Equinor	1
+NO	NO0010161896	DNB	2
+NO	NO0013536151	Kongsberg	2
+NO	NO0010063308	Telenor	2
+NO	NO0010345853	Aker BP	2
+NO	NO0005052605	Norsk Hydro	2
+NO	NO0003054108	Mowi	2
+NO	NO0010208051	Yara	2
+NO	NO0003733800	Orkla	2
+NO	NO0010582521	Gjensidige	3
+NO	NO0013697029	Kongsberg Maritime	3	Maschinenbau
+NO	NO0003053605	Storebrand	3
+NO	NO0010310956	SalMar	3
+NO	NO0011202772	Vår Energi	3
+NO	NO0011082075	Höegh Autoliners	3
+NO	NO0010196140	Norwegian	3
+NO	NO0003078800	TGS	3
+NO	NO0012470089	Tomra	3
+NO	NO0010736879	Vend	3
+NO	NO0010234552	Aker	3
+NO	NO0010379266	BlueNord	3
+NO	SGXZ69436764	BW LPG	3
+NO	CY0200352116	Frontline	3
+NO	NO0003055501	Nordic Semiconductor	3
+NO	LU0075646355	Subsea 7	3
+FI	FI4000297767	Nordea	1
+FI	FI0009000681	Nokia	1
+FI	FI0009013403	Kone	2
+FI	FI4000552500	Sampo	2
+FI	FI0009003727	Wärtsilä	2
+FI	FI0009013296	Neste	2
+FI	FI4000603337	UPM-Kymmene	2
+FI	FI0009007132	Fortum	2
+FI	-	Metso	2	Maschinenbau
+FI	FI0009005961	Stora Enso	2
+FI	FI0009007884	Elisa	3
+FI	FI0009000202	Kesko	3
+FI	FI0009014377	Orion	3
+FI	-	Valmet	3	Maschinenbau
+FI	-	Konecranes	3	Maschinenbau
+FI	FI0009000459	Huhtamäki	3
+FI	-	Metsä Board	3	Verpackung und Papier
+FI	FI0009002422	Outokumpu	3
+FI	FI0009005318	Nokian Tyres	3
+FI	FI0009000277	Tieto	3
+FI	-	Mandatum	3	Versicherungen
+FI	-	Kojamo	3	Immobilien
+BE	BE0974293251	AB InBev (Beck's, Budweiser)	1
+BE	BE0003565737	KBC	2
+BE	BE0003739530	UCB	1
+BE	NL0010832176	argenx	1
+BE	BE0974264930	Ageas	2
+BE	BE0003797140	GBL	2
+BE	BE0003470755	Solvay	2
+BE	BE0974320526	Umicore	2
+BE	BE0974464977	Syensqo	2
+BE	BE0003822393	Elia	2
+BE	BE0974259880	D'Ieteren	3
+BE	BE0974400328	Azelis	3
+BE	BE0974349814	WDP	3
+BE	LU0569974404	Aperam	3
+BE	BE0003764785	Ackermans & van Haaren	3
+BE	BE0003851681	Aedifica	3
+BE	BE0003604155	Lotus Bakeries	3
+BE	BE0165385973	Melexis	3
+BE	BE0003853703	Montea	3
+BE	BE0003717312	Sofina	3
+AT	AT0000652011	Erste Group	1
+AT	AT0000743059	OMV	1
+AT	AT0000746409	Verbund	2
+AT	AT0000937503	voestalpine	2
+AT	AT0000606306	Raiffeisen Bank	2
+AT	AT0000730007	Andritz	2
+AT	AT0000908504	Vienna Insurance	2
+AT	AT0000BAWAG2	BAWAG	2
+AT	AT000000STR1	Strabag	2
+AT	AT0000821103	Uniqa	3
+AT	AT0000831706	Wienerberger	3
+AT	AT0000741053	EVN	3
+AT	AT0000APOST4	Österreichische Post	3
+AT	AT0000969985	AT&S	3
+AT	AT0000641352	CA Immo	3
+AT	AT0000644505	Lenzing	3
+AT	AT0000938204	Mayr-Melnhof	3
+AT	AT0000758305	Palfinger	3
+AT	AT0000609607	Porr	3
+AT	AT0000818802	DO & CO	3
+IE	IE00BYTBXV33	Ryanair	1
+IE	IE00BF0L3536	AIB	2	Banken
+IE	IE00BD1RP616	Bank of Ireland	2
+IE	IE0004906560	Kerry Group	2
+IE	IE0004927939	Kingspan	2
+IE	-	Flutter	2	Reisen und Freizeit
+IE	IE0005711209	ICON	3	Labore und Auftragsforschung
+IE	IE0000669501	Glanbia	3
+IE	-	Cairn Homes	3	Wohnungsbau
+PT	PTEDP0AM0009	EDP	1
+PT	PTGAL0AM0009	Galp	2
+PT	PTJMT0AE0001	Jerónimo Martins	2
+PT	PTBCP0AM0015	Millennium BCP	2	Banken
+PT	ES0127797019	EDP Renováveis	2	Erneuerbare Energien
+PT	PTZON0AM0006	NOS	3	Telekommunikation
+PT	PTPTI0AM0006	Navigator	3	Verpackung und Papier
+PT	PTALT0AE0002	Altri	3	Verpackung und Papier
+PT	PTCOR0AE0006	Corticeira Amorim	3	Verpackung und Papier
+PT	PTCTT0AM0001	CTT	3	Transport und Logistik
+PT	PTREL0AM0008	REN	3	Versorger
+PT	PTSON0AM0001	Sonae	3	Supermärkte
+PT	PTMEN0AE0005	Mota-Engil	3	Bau und Baustoffe
+PT	PTSEM0AM0004	Semapa	3	Bau und Baustoffe
+PT	PTTD10AM0000	Teixeira Duarte	3	Bau und Baustoffe
+PT	PTIBS0AM0008	Ibersol	3	Restaurants
+GR	GRS003003035	National Bank of Greece	2	Banken
+GR	GRS829003003	Eurobank	2	Banken
+GR	CH0198251305	Coca-Cola HBC	2
+GR	GRS831003009	Piraeus Bank	2	Banken
+GR	GRS830003000	Alpha Bank	2	Banken
+GR	GRS260333000	OTE	2	Telekommunikation
+GR	GRS434003000	Public Power	2	Versorger
+GR	GRS419003009	Allwyn (OPAP)	2	Reisen und Freizeit
+GR	-	Metlen	2	Metalle und Bergbau
+GR	GRS282183003	Jumbo	3	Einzelhandel
+GR	-	Motor Oil	3	Öl und Gas
+GR	GRS298343005	Helleniq Energy	3	Öl und Gas
+GR	GRS145003000	GEK Terna	3	Bau und Baustoffe
+GR	BE0974338700	Titan Cement	3	Bau und Baustoffe
+GR	GRS495003006	Aegean Airlines	3	Fluggesellschaften
+GR	GRS536003007	Athens Airport	3	Transport und Logistik
+GR	BE0974271034	Viohalco	3	Metalle und Bergbau
+GR	-	Lamda Development	3	Immobilien
+PL	PLPKO0000016	PKO	2	Banken
+PL	PLPKN0000018	Orlen	2	Öl und Gas
+PL	PLPZU0000011	PZU	2	Versicherungen
+PL	PLPEKAO00016	Pekao	2	Banken
+PL	-	KGHM	2	Metalle und Bergbau
+PL	PLBZ00000044	Erste Bank Polska	2	Banken
+PL	-	Dino	2	Supermärkte
+PL	PLLPP0000011	LPP	2	Mode und Luxus
+PL	LU2237380790	Allegro	2	Online-Handel
+PL	PLOPTTC00011	CD Projekt	2	Videospiele
+PL	LU2910446546	Żabka	3	Supermärkte
+PL	-	mBank	3	Banken
+PL	-	ING Bank Śląski	3	Banken
+PL	-	PGE	3	Versorger
+PL	-	Tauron	3	Versorger
+PL	-	Budimex	3	Bau und Baustoffe
+PL	-	CCC	3	Mode und Luxus
+PL	-	Asseco Poland	3	IT-Dienstleister
+CZ	CZ0005112300	ČEZ	2	Versorger
+CZ	NL0015073TS8	CSG (Rüstung)	2	Luftfahrt und Rüstung
+CZ	CZ0008019106	Komerční banka	2	Banken
+CZ	-	Moneta	3	Banken
+CZ	-	Colt CZ	3	Luftfahrt und Rüstung
+CZ	CZ1008000310	Doosan Škoda Power	3	Elektrotechnik
+CZ	-	Kofola	3	Getränke
+CZ	CS0008418869	Philip Morris ČR	3	Tabak
+HU	HU0000061726	OTP Bank	2	Banken
+HU	HU0000153937	MOL	2	Öl und Gas
+HU	-	Richter Gedeon	2	Pharma
+HU	HU0000073507	Magyar Telekom	3	Telekommunikation
+HU	-	4iG	3	IT-Dienstleister
+HU	HU0000110226	Opus Global	3	Mischkonzerne
+RO	-	OMV Petrom	2	Öl und Gas
+RO	-	Hidroelectrica	2	Versorger
+RO	ROTLVAACNOR1	Banca Transilvania	2	Banken
+RO	-	Romgaz	2	Öl und Gas
+RO	ROBRDBACNOR2	BRD	3	Banken
+RO	-	Nuclearelectrica	3	Versorger
+RO	NL0012294474	Digi	3	Telekommunikation
+RO	-	Transgaz	3	Öl und Gas
+RO	ROELECACNOR5	Electrica	3	Versorger
+RO	ROTSELACNOR9	Transelectrica	3	Versorger
+RO	-	Med Life	3	Gesundheitsdienste
+TR	-	Aselsan	2	Luftfahrt und Rüstung
+TR	-	Koç Holding	2	Mischkonzerne
+TR	-	Garanti BBVA	2	Banken
+TR	-	Türk Hava Yolları (Turkish Airlines)	2	Fluggesellschaften
+TR	-	Türkiye İş Bankası	2	Banken
+TR	-	Akbank	2	Banken
+TR	-	Tüpraş	2	Öl und Gas
+TR	-	BİM	2	Supermärkte
+TR	-	Ford Otosan	2	Autohersteller
+TR	-	Turkcell	2	Telekommunikation
+TR	-	Yapı Kredi	3	Banken
+TR	-	Türk Telekom	3	Telekommunikation
+TR	-	Enka	3	Bau und Baustoffe
+TR	-	Ereğli Demir Çelik	3	Metalle und Bergbau
+TR	-	Sabancı Holding	3	Mischkonzerne
+TR	-	Pegasus	3	Fluggesellschaften
+TR	-	Tofaş	3	Autohersteller
+TR	-	Arçelik (Beko)	3	Möbel und Hausgeräte
+TR	-	Şişecam	3	Bau und Baustoffe
+TR	-	Coca-Cola İçecek	3	Getränke
+IS	IS0000028157	Arion Bank	3	Banken
+IS	IS0000028538	Íslandsbanki	3	Banken
+IS	-	Kvika	3	Banken
+IS	LU2458332611	Alvotech	3	Pharma
+IS	IS0000000297	Brim	3	Lebensmittel
+IS	IS0000000479	Síldarvinnslan	3	Lebensmittel
+IS	IS0000013464	Icelandair	3	Fluggesellschaften
+IS	-	Eimskip	3	Transport und Logistik
+IS	IS0000020121	Hagar	3	Supermärkte
+IS	IS0000020352	Reitir	3	Immobilien
+IS	IS0000020584	Festi	3	Supermärkte
+IS	-	Amaroq Minerals	3	Gold und Silber
+CA	CA7800871021	Royal Bank of Canada	0	Banken
+CA	CA82509L1076	Shopify	1
+CA	-	TD Bank	1	Banken
+CA	CA29250N1050	Enbridge	1	Öl und Gas
+CA	CA11271J1075	Brookfield	1	Vermögensverwalter und Börsen
+CA	CA0636711016	Bank of Montreal	2	Banken
+CA	-	Scotiabank	2	Banken
+CA	-	CIBC	2	Banken
+CA	CA1363851017	Canadian Natural Resources	2	Öl und Gas
+CA	CA13646K1084	Canadian Pacific Kansas City	2	Eisenbahn
+CA	CA1363751027	Canadian National Railway	2	Eisenbahn
+CA	-	Agnico Eagle	2	Gold und Silber
+CA	-	Barrick	2	Gold und Silber
+CA	-	Suncor	2	Öl und Gas
+CA	CA87807B1076	TC Energy	2	Öl und Gas
+CA	CA56501R1064	Manulife	2	Versicherungen
+CA	CA8849038812	Thomson Reuters	2
+CA	CA6330671034	National Bank of Canada	2	Banken
+CA	CA21037X1006	Constellation Software	2	Software
+CA	CA4530384086	Imperial Oil	2	Öl und Gas
+CA	CA9628791027	Wheaton Precious Metals	2	Gold und Silber
+CA	CA3518581051	Franco-Nevada	2	Gold und Silber
+CA	CA8667961053	Sun Life	2	Versicherungen
+CA	CA13321L1085	Cameco	2	Metalle und Bergbau
+CA	CA01626P1484	Alimentation Couche-Tard	2	Supermärkte
+CA	CA94106B1013	Waste Connections	2	Entsorgung
+CA	CA67077M1086	Nutrien	2	Chemie
+CA	CA45823T1066	Intact Financial	2	Versicherungen
+CA	-	Kinross	2	Gold und Silber
+CA	-	Cenovus	2	Öl und Gas
+CA	-	Loblaw	2	Supermärkte
+CA	CA3039011026	Fairfax Financial	2	Versicherungen
+CA	CA25675T1075	Dollarama	2	Einzelhandel
+CA	CA15101Q2071	Celestica	2	Elektronikbauteile
+CA	CA8787422044	Teck Resources	2	Metalle und Bergbau
+CA	CA3495531079	Fortis	2	Versorger
+CA	CA76131D1033	Restaurant Brands	2	Restaurants
+CA	CA4488112083	Hydro One	2	Versorger
+CA	CA05534B7604	BCE	2	Telekommunikation
+CA	CA87971M1032	Telus	2	Telekommunikation
+CA	-	Rogers	2	Telekommunikation
+CA	CA92938W2022	WSP Global	2	Bau und Baustoffe
+CA	-	Magna	2	Autozulieferer
+CA	-	Pembina	2	Öl und Gas
+CA	-	Power Corporation	2	Versicherungen
+CA	-	George Weston	3	Supermärkte
+CA	CA0977518616	Bombardier	3	Luftfahrt und Rüstung
+CA	CA12532H1047	CGI	3	IT-Dienstleister
+CA	CA1247651088	CAE	3	Luftfahrt und Rüstung
+CA	CA0089118776	Air Canada	3	Fluggesellschaften
+CA	-	First Quantum	3	Metalle und Bergbau
+CA	CA5503721063	Lundin Mining	3	Metalle und Bergbau
+CA	CA46579R1047	Ivanhoe Mines	3	Metalle und Bergbau
+CA	CA6979001089	Pan American Silver	3	Gold und Silber
+CA	CA0115321089	Alamos Gold	3	Gold und Silber
+CA	CA89156V1067	Tourmaline Oil	3	Öl und Gas
+CA	CA2908761018	Emera	3	Versorger
+CA	CA87241L1094	TFI International	3	Transport und Logistik
+CA	CA6837151068	Open Text	3	Software
+CA	-	Gildan	3	Mode und Luxus
+CA	CA85472N1096	Stantec	3	Bau und Baustoffe
+CA	CA8029121057	Saputo	3	Lebensmittel
+CA	CA59162N1096	Metro	3	Supermärkte
+MX	-	América Móvil	1	Telekommunikation
+MX	-	Grupo México	2	Metalle und Bergbau
+MX	-	Walmart de México	2	Supermärkte
+MX	-	FEMSA	2	Getränke
+MX	GB00B2QPKJ12	Fresnillo	2
+MX	-	Banorte	2	Banken
+MX	-	Cemex	2	Bau und Baustoffe
+MX	-	Industrias Peñoles	2	Gold und Silber
+MX	-	Arca Continental	2	Getränke
+MX	-	Grupo Bimbo	2	Lebensmittel
+MX	-	Grupo Carso	2	Mischkonzerne
+MX	-	Inbursa	3	Banken
+MX	-	Aeroportuario del Pacífico	3	Transport und Logistik
+MX	-	Aeroportuario del Sureste	3	Transport und Logistik
+MX	-	Coca-Cola FEMSA	3	Getränke
+MX	-	Gruma	3	Lebensmittel
+MX	-	Kimberly-Clark de México	3	Haushalt und Körperpflege
+MX	-	Becle (José Cuervo)	3	Getränke
+MX	-	Televisa	3	Medien und Unterhaltung
+MX	-	Fibra Uno	3	Immobilien
+BR	BRPETRACNPR6	Petrobras	1	Öl und Gas
+BR	-	Itaú Unibanco	1	Banken
+BR	-	Nubank	1	Banken
+BR	BRVALEACNOR0	Vale	1	Metalle und Bergbau
+BR	-	Ambev	2	Getränke
+BR	-	BTG Pactual	2	Vermögensverwalter und Börsen
+BR	-	WEG	2	Elektrotechnik
+BR	-	Bradesco	2	Banken
+BR	-	Banco do Brasil	2	Banken
+BR	BRAXIAACNOR0	Axia Energia (Eletrobras)	2	Versorger
+BR	-	JBS	1	Lebensmittel
+BR	-	Santander Brasil	2	Banken
+BR	-	Embraer	1	Luftfahrt und Rüstung
+BR	-	Sabesp	2	Versorger
+BR	-	B3 (Börse)	2	Vermögensverwalter und Börsen
+BR	-	Rede D'Or	2	Gesundheitsdienste
+BR	-	Vivo (Telefônica Brasil)	2	Telekommunikation
+BR	-	Suzano	2	Verpackung und Papier
+BR	BRGGBRACNPR8	Gerdau	2	Metalle und Bergbau
+BR	-	Itaúsa	2	Vermögensverwalter und Börsen
+BR	-	BB Seguridade	2	Versicherungen
+BR	-	TIM Brasil	3	Telekommunikation
+BR	-	Equatorial	3	Versorger
+BR	-	Localiza	3	Vermietung und Leasing
+BR	-	Klabin	3	Verpackung und Papier
+BR	BRCMIGACNPR3	Cemig	3	Versorger
+BR	-	CPFL Energia	3	Versorger
+BR	BRRAILACNOR9	Rumo	3	Eisenbahn
+BR	-	RD Saúde (Apotheken)	3	Einzelhandel
+BR	-	PRIO	3	Öl und Gas
+BR	-	MBRF (Fleisch)	3	Lebensmittel
+BR	BRUSIMACNPA6	Usiminas	3	Metalle und Bergbau
+BR	-	CSN	3	Metalle und Bergbau
+BR	-	Vibra (Tankstellen)	3	Öl und Gas
+BR	-	Natura	3	Haushalt und Körperpflege
+BR	-	Lojas Renner	3	Mode und Luxus
+BR	-	Magazine Luiza	3	Einzelhandel
+BR	-	Totvs	3	Software
+AR	US58733R1023	MercadoLibre	1
+AR	-	YPF	2	Öl und Gas
+AR	LU2598331598	Tenaris	2
+AR	-	Grupo Galicia	2	Banken
+AR	-	Vista Energy	2	Öl und Gas
+AR	-	Ternium	2	Metalle und Bergbau
+AR	-	Banco Macro	3	Banken
+AR	-	Pampa Energía	3	Versorger
+AR	-	Transportadora de Gas del Sur	3	Öl und Gas
+AR	-	Central Puerto	3	Versorger
+AR	-	BBVA Argentina	3	Banken
+AR	-	Telecom Argentina	3	Telekommunikation
+AR	-	Globant	3	IT-Dienstleister
+AR	-	Cresud (Landwirtschaft)	3	Lebensmittel
+AR	-	Loma Negra	3	Bau und Baustoffe
+CL	GB0000456144	Antofagasta	2
+CL	-	SQM (Lithium)	2	Chemie
+CL	-	Banco de Chile	2	Banken
+CL	-	Falabella	2	Einzelhandel
+CL	-	LATAM Airlines	2	Fluggesellschaften
+CL	-	Santander Chile	2	Banken
+CL	-	Cencosud	2	Supermärkte
+CL	-	Empresas Copec	2	Öl und Gas
+CL	-	Enel Américas	3	Versorger
+CL	-	BCI	3	Banken
+CL	-	CMPC	3	Verpackung und Papier
+CL	-	Enel Chile	3	Versorger
+CL	-	Colbún	3	Versorger
+CL	-	CCU	3	Getränke
+CL	-	Concha y Toro (Wein)	3	Getränke
+CL	-	Aguas Andinas	3	Versorger
+CL	-	CAP (Eisenerz)	3	Metalle und Bergbau
+CO	-	Ecopetrol	2	Öl und Gas
+CO	-	Bancolombia	2	Banken
+CO	-	Interconexión Eléctrica (ISA)	3	Versorger
+CO	-	Grupo Sura	3	Vermögensverwalter und Börsen
+CO	-	Grupo Energía Bogotá	3	Versorger
+CO	-	Grupo Argos	3	Bau und Baustoffe
+CO	-	Davivienda	3	Banken
+CO	-	Nutresa	3	Lebensmittel
+PE	-	Southern Copper	1	Metalle und Bergbau
+PE	-	Credicorp	2	Banken
+PE	-	Buenaventura	3	Gold und Silber
+PE	-	BBVA Perú	3	Banken
+PE	-	InRetail	3	Einzelhandel
+PE	-	Alicorp	3	Lebensmittel
+PE	-	Unión Andina de Cementos	3	Bau und Baustoffe
+PE	-	Volcan (Zink)	3	Metalle und Bergbau
+CN	KYG875721634	Tencent	0	Internet
+CN	-	Alibaba	0	Online-Handel
+CN	-	ICBC	0	Banken
+CN	CNE1000002H1	China Construction Bank	0	Banken
+CN	CNE100000Q43	Agricultural Bank of China	0	Banken
+CN	CNE1000001Z5	Bank of China	0	Banken
+CN	CNE1000003W8	PetroChina	0	Öl und Gas
+CN	-	Kweichow Moutai	0	Getränke
+CN	-	CATL	0	Elektronikbauteile
+CN	HK0941009539	China Mobile	0	Telekommunikation
+CN	-	Xiaomi	1	Computer und Geräte
+CN	CNE100000296	BYD	1	Autohersteller
+CN	-	Ping An	1	Versicherungen
+CN	US7223041028	PDD (Temu)	1
+CN	KYG596691041	Meituan	1	Online-Handel
+CN	-	China Life	2	Versicherungen
+CN	CNE1000002M1	China Merchants Bank	2	Banken
+CN	HK0883013259	CNOOC	2	Öl und Gas
+CN	-	Sinopec	1	Öl und Gas
+CN	-	SMIC	1	Halbleiter
+CN	CNE1000002R0	China Shenhua Energy	2	Metalle und Bergbau
+CN	CNE100000502	Zijin Mining	2	Metalle und Bergbau
+CN	KYG6427A1022	NetEase	2	Videospiele
+CN	KYG8208B1014	JD.com	1	Online-Handel
+CN	-	China Yangtze Power	2	Versorger
+CN	CNE1000002V2	China Telecom	2	Telekommunikation
+CN	-	Foxconn Industrial Internet	2	Computer und Geräte
+CN	CNE100006M58	Midea	2	Möbel und Hausgeräte
+CN	KYG070341048	Baidu	1	Internet
+CN	KYG9066F1019	Trip.com	2	Reisen und Freizeit
+CN	-	Hengrui Pharma	2	Pharma
+CN	-	Cambricon	2	Halbleiter
+CN	HK0992009065	Lenovo	1	Computer und Geräte
+CN	-	Geely	2	Autohersteller
+CN	-	Luxshare	2	Elektronikbauteile
+CN	-	CRRC	2	Maschinenbau
+CN	-	Haier	1	Möbel und Hausgeräte
+CN	KYG5479M1050	Li Auto	2	Autohersteller
+CN	-	NIO	2	Autohersteller
+CN	KYG982AW1003	XPeng	2	Autohersteller
+CN	CNE100004272	Nongfu Spring	2	Getränke
+CN	CNE100003F19	WuXi AppTec	2	Labore und Auftragsforschung
+CN	-	Wuliangye	2	Getränke
+CN	-	COSCO Shipping	2	Transport und Logistik
+CN	-	Anta Sports	2	Mode und Luxus
+CN	-	Hikvision	2	Elektronikbauteile
+CN	-	Sany Heavy Industry	2	Maschinenbau
+CN	-	Pop Mart	2	Einzelhandel
+CN	-	Kuaishou	2	Internet
+CN	KYG4818G1010	Innovent Biologics	2	Biotechnologie
+CN	-	Sungrow	2	Erneuerbare Energien
+CN	-	CITIC Securities	2	Vermögensverwalter und Börsen
+CN	HK0000049939	China Unicom	3	Telekommunikation
+CN	CNE1000001T8	Aluminum Corp. of China (Chalco)	3	Metalle und Bergbau
+CN	KYG211501005	China Hongqiao	3	Metalle und Bergbau
+CN	KYG970081173	WuXi Biologics	3	Labore und Auftragsforschung
+CN	CNE1000004L9	Weichai Power	3	Maschinenbau
+CN	-	Great Wall Motor	3	Autohersteller
+CN	-	LONGi	3	Erneuerbare Energien
+CN	-	BOE Technology	3	Elektronikbauteile
+CN	-	China Vanke	3	Immobilien
+CN	KYG2108Y1052	China Resources Land	3	Immobilien
+CN	KYG5635P1090	Longfor	3	Immobilien
+CN	-	Mengniu Dairy	3	Lebensmittel
+CN	-	Yili	3	Lebensmittel
+CN	-	Gree Electric	3	Möbel und Hausgeräte
+CN	KYG5496K1242	Li Ning	3	Mode und Luxus
+CN	-	Tsingtao Brewery	3	Getränke
+CN	-	Haidilao	3	Restaurants
+CN	-	Conch Cement	3	Bau und Baustoffe
+CN	KYG4602S1057	Horizon Robotics	3	Halbleiter
+HK	HK0000069689	AIA	1	Versicherungen
+HK	-	Hong Kong Exchanges	2	Vermögensverwalter und Börsen
+HK	HK0016000132	Sun Hung Kai Properties	2	Immobilien
+HK	KYG217651051	CK Hutchison	2	Mischkonzerne
+HK	HK2388011192	BOC Hong Kong	2	Banken
+HK	-	Techtronic	2	Maschinenbau
+HK	-	MTR	2	Eisenbahn
+HK	HK0002007356	CLP	2	Versorger
+HK	KYG2177B1014	CK Asset	2	Immobilien
+HK	HK0027032686	Galaxy Entertainment	2	Reisen und Freizeit
+HK	HK0823032773	Link REIT	2	Immobilien
+HK	HK0006000050	Power Assets	2	Versorger
+HK	HK0003000038	Hong Kong & China Gas	2	Versorger
+HK	HK0012000102	Henderson Land	3	Immobilien
+HK	BMG2178K1009	CK Infrastructure	3	Versorger
+HK	-	Swire Pacific	3	Mischkonzerne
+HK	-	Cathay Pacific	3	Fluggesellschaften
+HK	KYG1674K1013	Budweiser APAC	3	Getränke
+HK	KYG960071028	WH Group	3	Lebensmittel
+HK	KYG7800X1079	Sands China	3	Reisen und Freizeit
+HK	-	New World Development	3	Immobilien
+HK	-	Chow Tai Fook	3	Mode und Luxus
+HK	BMG677491539	Orient Overseas (OOCL)	3	Transport und Logistik
+TW	TW0002330008	TSMC	0	Halbleiter
+TW	-	MediaTek	1	Halbleiter
+TW	-	Hon Hai (Foxconn)	1	Computer und Geräte
+TW	-	Delta Electronics	1	Elektronikbauteile
+TW	-	ASE Technology	2	Halbleiter
+TW	-	Quanta Computer	2	Computer und Geräte
+TW	-	Fubon Financial	2	Versicherungen
+TW	-	CTBC Financial	2	Banken
+TW	-	Cathay Financial	2	Versicherungen
+TW	-	Chunghwa Telecom	2	Telekommunikation
+TW	-	UMC	2	Halbleiter
+TW	-	Mega Financial	2	Banken
+TW	-	E.Sun Financial	2	Banken
+TW	-	Wistron	2	Computer und Geräte
+TW	-	Wiwynn	2	Computer und Geräte
+TW	-	Accton	2	Netzwerk- und Funktechnik
+TW	-	Asustek	1	Computer und Geräte
+TW	-	Uni-President	2	Lebensmittel
+TW	-	Nan Ya Plastics	2	Chemie
+TW	-	Formosa Plastics	2	Chemie
+TW	-	China Steel	2	Metalle und Bergbau
+TW	-	Evergreen Marine	2	Transport und Logistik
+TW	-	Novatek	2	Halbleiter
+TW	-	Realtek	2	Halbleiter
+TW	-	Largan Precision	3	Elektronikbauteile
+TW	-	Yageo	3	Elektronikbauteile
+TW	-	Nanya Technology	3	Halbleiter
+TW	-	GlobalWafers	3	Halbleiter
+TW	-	Acer	1	Computer und Geräte
+TW	-	Lite-On	3	Elektronikbauteile
+TW	-	Giant (Fahrräder)	3	Reisen und Freizeit
+TW	-	Eva Airways	3	Fluggesellschaften
+KR	-	Samsung Electronics	0	Halbleiter
+KR	-	SK Hynix	0	Halbleiter
+KR	KR7005380001	Hyundai Motor	1	Autohersteller
+KR	-	LG Energy Solution	1	Elektronikbauteile
+KR	-	Samsung Biologics	2	Labore und Auftragsforschung
+KR	-	Hanwha Aerospace	2	Luftfahrt und Rüstung
+KR	-	Kia	1	Autohersteller
+KR	-	HD Hyundai Heavy Industries	2	Maschinenbau
+KR	-	KB Financial	2	Banken
+KR	-	Doosan Enerbility	2	Elektrotechnik
+KR	-	Celltrion	2	Biotechnologie
+KR	-	Naver	2	Internet
+KR	-	Shinhan Financial	2	Banken
+KR	-	Hanwha Ocean	2	Maschinenbau
+KR	-	Samsung C&T	2	Mischkonzerne
+KR	-	Hyundai Mobis	2	Autozulieferer
+KR	-	POSCO	1	Metalle und Bergbau
+KR	-	Kakao	2	Internet
+KR	-	Hana Financial	2	Banken
+KR	-	Samsung Life	2	Versicherungen
+KR	-	Samsung SDI	2	Elektronikbauteile
+KR	-	LG Chem	2	Chemie
+KR	-	LG Electronics	1	Möbel und Hausgeräte
+KR	-	SK Square	2	Vermögensverwalter und Börsen
+KR	-	Korea Electric Power	2	Versorger
+KR	-	Samsung Heavy Industries	2	Maschinenbau
+KR	-	Samsung Electro-Mechanics	2	Elektronikbauteile
+KR	-	SK Telecom	2	Telekommunikation
+KR	-	KT	2	Telekommunikation
+KR	-	Hyundai Rotem	2	Luftfahrt und Rüstung
+KR	-	HMM	2	Transport und Logistik
+KR	-	Krafton	3	Videospiele
+KR	-	Hybe	3	Medien und Unterhaltung
+KR	-	Amorepacific	3	Haushalt und Körperpflege
+KR	-	Korean Air	3	Fluggesellschaften
+KR	-	Coway	3	Möbel und Hausgeräte
+KR	-	LG Display	3	Elektronikbauteile
+KR	-	SK Innovation	3	Öl und Gas
+KR	-	Lotte Chemical	3	Chemie
+KR	-	Alteogen	3	Biotechnologie
+KR	-	Samyang Foods	3	Lebensmittel
+IN	-	Reliance Industries	0	Mischkonzerne
+IN	-	HDFC Bank	0	Banken
+IN	-	Bharti Airtel	1	Telekommunikation
+IN	-	Tata Consultancy Services	1	IT-Dienstleister
+IN	-	ICICI Bank	1	Banken
+IN	-	State Bank of India	1	Banken
+IN	-	Infosys	1	IT-Dienstleister
+IN	-	Bajaj Finance	2	Kreditgeber
+IN	-	LIC	2	Versicherungen
+IN	-	Larsen & Toubro	2	Bau und Baustoffe
+IN	-	Hindustan Unilever	2	Haushalt und Körperpflege
+IN	-	ITC	2	Tabak
+IN	-	Maruti Suzuki	2	Autohersteller
+IN	-	Mahindra & Mahindra	2	Autohersteller
+IN	-	Kotak Mahindra Bank	2	Banken
+IN	-	HCL Technologies	2	IT-Dienstleister
+IN	-	Sun Pharma	2	Pharma
+IN	-	Axis Bank	2	Banken
+IN	-	Titan	2	Mode und Luxus
+IN	-	UltraTech Cement	2	Bau und Baustoffe
+IN	-	NTPC	2	Versorger
+IN	-	Hindustan Aeronautics	2	Luftfahrt und Rüstung
+IN	-	Bharat Electronics	2	Luftfahrt und Rüstung
+IN	-	Adani Ports	2	Transport und Logistik
+IN	-	Oil and Natural Gas (ONGC)	2	Öl und Gas
+IN	-	Adani Enterprises	2	Mischkonzerne
+IN	-	JSW Steel	2	Metalle und Bergbau
+IN	-	Power Grid	2	Versorger
+IN	-	Tata Motors	1	Autohersteller
+IN	-	Tata Steel	2	Metalle und Bergbau
+IN	-	Bajaj Auto	2	Autohersteller
+IN	-	Coal India	2	Metalle und Bergbau
+IN	-	Wipro	2	IT-Dienstleister
+IN	-	Asian Paints	2	Chemie
+IN	-	Eternal (Zomato)	2	Online-Handel
+IN	-	InterGlobe (IndiGo)	2	Fluggesellschaften
+IN	-	Nestlé India	2	Lebensmittel
+IN	-	Hindalco	2	Metalle und Bergbau
+IN	-	Eicher Motors (Royal Enfield)	2	Autohersteller
+IN	-	Tech Mahindra	2	IT-Dienstleister
+IN	-	Adani Green Energy	2	Erneuerbare Energien
+IN	-	Vedanta	2	Metalle und Bergbau
+IN	-	Dr. Reddy's	2	Pharma
+IN	-	Cipla	2	Pharma
+IN	-	Divi's Laboratories	2	Pharma
+IN	-	Lupin	3	Pharma
+IN	-	Persistent Systems	3	IT-Dienstleister
+IN	-	Indian Oil	3	Öl und Gas
+SG	SG1L01001701	DBS	1	Banken
+SG	-	OCBC	2	Banken
+SG	SG1M31001969	UOB	2	Banken
+SG	-	Singtel	2	Telekommunikation
+SG	-	Sea (Shopee)	1	Online-Handel
+SG	KYG4124C1096	Grab	2	Internet
+SG	-	ST Engineering	2	Luftfahrt und Rüstung
+SG	-	Singapore Airlines	1	Fluggesellschaften
+SG	-	Keppel	2	Vermögensverwalter und Börsen
+SG	-	Jardine Matheson	2	Mischkonzerne
+SG	-	Wilmar	2	Lebensmittel
+SG	-	Singapore Exchange	2	Vermögensverwalter und Börsen
+SG	-	CapitaLand Investment	2	Immobilien
+SG	-	CapitaLand Integrated Commercial Trust	2	Immobilien
+SG	-	CapitaLand Ascendas REIT	3	Immobilien
+SG	-	Yangzijiang Shipbuilding	3	Maschinenbau
+SG	-	Sembcorp	3	Versorger
+SG	-	Genting Singapore	3	Reisen und Freizeit
+SG	-	Hafnia (Tanker)	3	Transport und Logistik
+SG	-	Thai Beverage	3	Getränke
+MY	-	Maybank	2	Banken
+MY	-	Public Bank	2	Banken
+MY	-	CIMB	2	Banken
+MY	-	Tenaga Nasional	2	Versorger
+MY	-	IHH Healthcare	3	Gesundheitsdienste
+MY	-	Press Metal	3	Metalle und Bergbau
+MY	-	Hong Leong Bank	3	Banken
+MY	-	Petronas Gas	3	Öl und Gas
+MY	-	Petronas Chemicals	3	Chemie
+MY	-	SD Guthrie (Palmöl)	3	Lebensmittel
+MY	-	IOI (Palmöl)	3	Lebensmittel
+MY	-	CelcomDigi	3	Telekommunikation
+MY	-	Nestlé Malaysia	3	Lebensmittel
+MY	-	Gamuda	3	Bau und Baustoffe
+MY	-	Top Glove	3	Medizintechnik
+TH	-	Delta Electronics Thailand	2	Elektronikbauteile
+TH	-	PTT	2	Öl und Gas
+TH	-	Advanced Info Service	2	Telekommunikation
+TH	-	Gulf Development	2	Versorger
+TH	-	Airports of Thailand	2	Transport und Logistik
+TH	-	CP All (7-Eleven)	2	Supermärkte
+TH	-	PTT Exploration	2	Öl und Gas
+TH	-	Siam Commercial Bank	2	Banken
+TH	-	Kasikornbank	2	Banken
+TH	-	Bangkok Bank	3	Banken
+TH	-	Krung Thai Bank	3	Banken
+TH	-	True	3	Telekommunikation
+TH	-	Siam Cement	3	Bau und Baustoffe
+TH	-	Bangkok Dusit Medical	3	Gesundheitsdienste
+TH	TH0128B10Z09	Minor International	3	Reisen und Freizeit
+TH	-	CP Foods	3	Lebensmittel
+TH	-	Central Retail	3	Einzelhandel
+TH	-	Thai Union (Thunfisch)	3	Lebensmittel
+ID	-	Bank Central Asia	2	Banken
+ID	-	Bank Rakyat Indonesia	2	Banken
+ID	-	Bank Mandiri	2	Banken
+ID	-	Telkom Indonesia	2	Telekommunikation
+ID	-	Astra International	2	Autohersteller
+ID	-	Bayan Resources	2	Metalle und Bergbau
+ID	-	Barito Renewables	2	Erneuerbare Energien
+ID	-	Amman Mineral	3	Metalle und Bergbau
+ID	-	Chandra Asri	3	Chemie
+ID	-	Bank Negara Indonesia	3	Banken
+ID	-	Indofood	3	Lebensmittel
+ID	-	Unilever Indonesia	3	Haushalt und Körperpflege
+ID	-	GoTo	3	Internet
+ID	-	AlamTri (Adaro)	3	Metalle und Bergbau
+ID	-	Vale Indonesia	3	Metalle und Bergbau
+ID	-	Aneka Tambang (Antam)	3	Gold und Silber
+ID	-	Semen Indonesia	3	Bau und Baustoffe
+PH	-	SM Investments	2	Mischkonzerne
+PH	-	BDO Unibank	2	Banken
+PH	-	ICTSI	2	Transport und Logistik
+PH	-	SM Prime	2	Immobilien
+PH	-	Bank of the Philippine Islands	3	Banken
+PH	-	Ayala Land	3	Immobilien
+PH	-	Ayala	3	Mischkonzerne
+PH	-	Meralco	3	Versorger
+PH	-	PLDT	3	Telekommunikation
+PH	-	Globe Telecom	3	Telekommunikation
+PH	-	Jollibee	3	Restaurants
+PH	-	Metrobank	3	Banken
+PH	-	Universal Robina	3	Lebensmittel
+VN	-	Vingroup	2	Mischkonzerne
+VN	-	Vietcombank	2	Banken
+VN	-	Vinhomes	2	Immobilien
+VN	-	VinFast	2	Autohersteller
+VN	-	BIDV	3	Banken
+VN	-	VietinBank	3	Banken
+VN	-	Techcombank	3	Banken
+VN	-	VPBank	3	Banken
+VN	-	Hoa Phat (Stahl)	3	Metalle und Bergbau
+VN	-	FPT	3	IT-Dienstleister
+VN	-	Vinamilk	3	Lebensmittel
+VN	-	Masan	3	Lebensmittel
+VN	-	PV Gas	3	Öl und Gas
+VN	-	Vietjet Air	3	Fluggesellschaften
+KZ	-	Kazatomprom (Uran)	2	Metalle und Bergbau
+KZ	US48581R2058	Kaspi.kz	2	Zahlungsdienste
+KZ	-	Halyk Bank	2	Banken
+KZ	-	KazMunayGas	2	Öl und Gas
+KZ	-	Air Astana	3	Fluggesellschaften
+AU	AU000000CBA7	Commonwealth Bank	0	Banken
+AU	AU000000BHP4	BHP	0	Metalle und Bergbau
+AU	AU000000NAB4	National Australia Bank	2	Banken
+AU	-	Westpac	2	Banken
+AU	AU000000ANZ3	ANZ	2	Banken
+AU	AU000000MQG1	Macquarie	2	Vermögensverwalter und Börsen
+AU	AU000000WES1	Wesfarmers	2	Einzelhandel
+AU	AU000000CSL8	CSL	1	Biotechnologie
+AU	AU000000GMG2	Goodman	2	Immobilien
+AU	-	Fortescue	2	Metalle und Bergbau
+AU	AU000000TLS2	Telstra	2	Telekommunikation
+AU	-	Transurban	2	Transport und Logistik
+AU	-	Woodside	2	Öl und Gas
+AU	AU000000WOW2	Woolworths	2	Supermärkte
+AU	-	Northern Star	2	Gold und Silber
+AU	AU000000EVN4	Evolution Mining	2	Gold und Silber
+AU	AU0000030678	Coles	2	Supermärkte
+AU	-	QBE	2	Versicherungen
+AU	AU000000STO6	Santos	2	Öl und Gas
+AU	-	Aristocrat	2	Reisen und Freizeit
+AU	AU000000BXB1	Brambles	2	Dienstleister für Firmen
+AU	-	Qantas	2	Fluggesellschaften
+AU	AU000000SUN6	Suncorp	2	Versicherungen
+AU	AU000000IAG3	Insurance Australia	2	Versicherungen
+AU	AU000000ORG5	Origin Energy	2	Versorger
+AU	AU000000S320	South32	2	Metalle und Bergbau
+AU	AU000000COH5	Cochlear	2	Medizintechnik
+AU	AU000000SCG8	Scentre	2	Immobilien
+AU	AU000000CPU5	Computershare	2	Dienstleister für Firmen
+AU	AU000000PME8	Pro Medicus	3	Software
+AU	-	WiseTech	3	Software
+AU	NZXROE0001S2	Xero	3	Software
+AU	-	Medibank	3	Krankenversicherer
+AU	AU000000REA9	REA Group	3	Internet
+AU	AU000000PLS0	PLS (Pilbara Minerals)	3	Metalle und Bergbau
+AU	-	Lynas	3	Metalle und Bergbau
+AU	-	BlueScope	3	Metalle und Bergbau
+AU	-	APA Group	3	Öl und Gas
+AU	AU000000AGL7	AGL Energy	3	Versorger
+AU	AU000000ASX7	ASX	3	Vermögensverwalter und Börsen
+AU	AU000000JBH7	JB Hi-Fi	3	Einzelhandel
+AU	AU000000SHL7	Sonic Healthcare	3	Gesundheitsdienste
+AU	AU000000SGP0	Stockland	3	Immobilien
+AU	AU0000364754	SGH	3	Mischkonzerne
+AU	-	Treasury Wine	3	Getränke
+NZ	NZFAPE0001S2	Fisher & Paykel Healthcare	2	Medizintechnik
+NZ	-	Auckland Airport	2	Transport und Logistik
+NZ	-	Meridian Energy	2	Versorger
+NZ	NZCENE0001S6	Contact Energy	3	Versorger
+NZ	-	Mercury	3	Versorger
+NZ	NZIFTE0003S3	Infratil	3	Vermögensverwalter und Börsen
+NZ	NZATME0002S8	a2 Milk	3	Lebensmittel
+NZ	NZEBOE0001S6	EBOS	3	Gesundheitsdienste
+NZ	-	Mainfreight	3	Transport und Logistik
+NZ	NZTELE0001S4	Spark	3	Telekommunikation
+NZ	NZFBUE0001S0	Fletcher Building	3	Bau und Baustoffe
+NZ	-	Air New Zealand	3	Fluggesellschaften
+NZ	NZCNUE0001S2	Chorus	3	Telekommunikation
+SA	-	Saudi Aramco	0	Öl und Gas
+SA	-	Al Rajhi Bank	1	Banken
+SA	-	Saudi Arabian Mining (Ma'aden)	2	Metalle und Bergbau
+SA	-	Saudi National Bank	2	Banken
+SA	-	Saudi Telecom (stc)	2	Telekommunikation
+SA	-	ACWA Power	2	Versorger
+SA	-	SABIC	1	Chemie
+SA	-	Riyad Bank	2	Banken
+SA	-	Saudi Electricity	2	Versorger
+SA	-	Saudi Awwal Bank	3	Banken
+SA	-	Alinma Bank	3	Banken
+SA	-	Dr. Sulaiman Al Habib	3	Gesundheitsdienste
+SA	-	SABIC Agri-Nutrients	3	Chemie
+SA	-	Almarai	3	Lebensmittel
+SA	-	Elm	3	IT-Dienstleister
+SA	-	Etihad Etisalat (Mobily)	3	Telekommunikation
+AE	-	International Holding	2	Mischkonzerne
+AE	-	TAQA	2	Versorger
+AE	-	First Abu Dhabi Bank	2	Banken
+AE	-	ADNOC Gas	2	Öl und Gas
+AE	-	e& (Etisalat)	2	Telekommunikation
+AE	-	Emirates NBD	2	Banken
+AE	-	Emaar Properties	2	Immobilien
+AE	-	Dubai Electricity and Water	2	Versorger
+AE	-	Abu Dhabi Commercial Bank	2	Banken
+AE	-	ADNOC Drilling	2	Öl-Dienstleister
+AE	-	Aldar Properties	3	Immobilien
+AE	-	Dubai Islamic Bank	3	Banken
+AE	-	ADNOC Distribution	3	Öl und Gas
+AE	-	Salik (Maut)	3	Transport und Logistik
+AE	-	Air Arabia	3	Fluggesellschaften
+QA	-	Qatar National Bank	2	Banken
+QA	-	Industries Qatar	3	Chemie
+QA	-	Qatar Islamic Bank	3	Banken
+QA	-	Ooredoo	3	Telekommunikation
+QA	-	Nakilat (Flüssiggas-Tanker)	3	Transport und Logistik
+QA	-	Qatar Electricity & Water	3	Versorger
+QA	-	Commercial Bank of Qatar	3	Banken
+IL	IL0010811243	Elbit Systems	2	Luftfahrt und Rüstung
+IL	-	Teva	1	Pharma
+IL	-	Bank Leumi	2	Banken
+IL	-	Bank Hapoalim	2	Banken
+IL	-	Check Point	1	Software
+IL	-	Tower Semiconductor	2	Halbleiter
+IL	-	Mizrahi Tefahot	2	Banken
+IL	-	Mobileye	2	Autozulieferer
+IL	-	Israel Discount Bank	2	Banken
+IL	IL0010845571	Nova	2	Halbleiter
+IL	IL0010952641	Camtek	3	Halbleiter
+IL	US6536561086	NICE	2	Software
+IL	IL0011762130	monday.com	2	Software
+IL	-	Wix	3	Software
+IL	-	Global-e	3	Software
+IL	-	SolarEdge	3	Erneuerbare Energien
+IL	IL0007200111	Enlight Renewable Energy	3	Erneuerbare Energien
+IL	-	ICL	3	Chemie
+IL	-	Phoenix Financial	3	Versicherungen
+IL	-	Azrieli	3	Immobilien
+IL	-	Bezeq	3	Telekommunikation
+ZA	-	Naspers	1	Internet
+ZA	-	AngloGold Ashanti	2	Gold und Silber
+ZA	-	Gold Fields	2	Gold und Silber
+ZA	-	FirstRand	2	Banken
+ZA	-	Standard Bank	2	Banken
+ZA	-	Capitec	2	Banken
+ZA	-	Valterra Platinum	2	Gold und Silber
+ZA	-	MTN	2	Telekommunikation
+ZA	-	Impala Platinum	2	Gold und Silber
+ZA	-	Harmony Gold	2	Gold und Silber
+ZA	-	Sibanye-Stillwater	2	Gold und Silber
+ZA	-	Absa	2	Banken
+ZA	-	Vodacom	2	Telekommunikation
+ZA	-	Sanlam	2	Versicherungen
+ZA	-	Shoprite	2	Supermärkte
+ZA	-	Nedbank	3	Banken
+ZA	-	Discovery	3	Versicherungen
+ZA	-	Kumba Iron Ore	3	Metalle und Bergbau
+ZA	-	Sasol	3	Chemie
+ZA	-	Exxaro (Kohle)	3	Metalle und Bergbau
+ZA	-	Bidcorp	3	Großhandel
+ZA	-	Bidvest	3	Mischkonzerne
+ZA	-	Aspen Pharmacare	3	Pharma
+ZA	-	Mr Price	3	Mode und Luxus
+ZA	-	Old Mutual	3	Versicherungen
+EG	-	Commercial International Bank	2	Banken
+EG	-	Talaat Moustafa	3	Immobilien
+EG	-	Eastern Company	3	Tabak
+EG	-	Telecom Egypt	3	Telekommunikation
+EG	-	Elsewedy Electric	3	Elektrotechnik
+EG	-	Abu Qir Fertilizers	3	Chemie
+EG	-	QNB Egypt	3	Banken
+EG	-	EFG Holding	3	Vermögensverwalter und Börsen
+NG	-	Dangote Cement	2	Bau und Baustoffe
+NG	-	MTN Nigeria	2	Telekommunikation
+NG	-	Airtel Africa	2	Telekommunikation
+NG	-	BUA Foods	3	Lebensmittel
+NG	-	BUA Cement	3	Bau und Baustoffe
+NG	-	Zenith Bank	3	Banken
+NG	-	Guaranty Trust	3	Banken
+NG	NGSEPLAT0008	Seplat Energy	3
+NG	-	Nigerian Breweries	3	Getränke
+MA	-	Attijariwafa Bank	2	Banken
+MA	-	Maroc Telecom	2	Telekommunikation
+MA	-	Managem	3	Gold und Silber
+MA	-	Banque Centrale Populaire	3	Banken
+MA	-	Marsa Maroc	3	Transport und Logistik
+MA	-	LafargeHolcim Maroc	3	Bau und Baustoffe
+MA	-	TAQA Morocco	3	Versorger
+KE	-	Safaricom	2	Telekommunikation
+KE	-	Equity Group	3	Banken
+KE	-	KCB	3	Banken
+KE	-	East African Breweries	3	Getränke
+KE	-	Co-operative Bank	3	Banken
+RU	-	Rosneft	1	Öl und Gas
+RU	-	Sberbank	1	Banken
+RU	-	Lukoil	1	Öl und Gas
+RU	-	Gazprom	1	Öl und Gas
+RU	-	Novatek	2	Öl und Gas
+RU	-	Norilsk Nickel	1	Metalle und Bergbau
+RU	-	Polyus	2	Gold und Silber
+RU	-	Gazprom Neft	2	Öl und Gas
+RU	-	Surgutneftegas	2	Öl und Gas
+RU	-	Tatneft	2	Öl und Gas
+RU	-	Yandex	2	Internet
+RU	-	VTB	2	Banken
+RU	-	Severstal	2	Metalle und Bergbau
+RU	-	NLMK	3	Metalle und Bergbau
+RU	-	X5 (Supermärkte)	3	Supermärkte
+RU	-	Magnit	3	Supermärkte
+RU	-	PhosAgro (Dünger)	3	Chemie
+RU	-	Rusal (Aluminium)	3	Metalle und Bergbau
+RU	-	Alrosa (Diamanten)	3	Metalle und Bergbau
+RU	-	MTS	3	Telekommunikation
+RU	-	Moskauer Börse	3	Vermögensverwalter und Börsen
+RU	-	Inter RAO	3	Versorger
+RU	-	Aeroflot	3	Fluggesellschaften

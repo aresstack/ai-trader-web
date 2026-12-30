@@ -78,7 +78,7 @@ weiter, solange sie auf ihrer Karte einen eigenen Namen hat.
 | Muster | Strenge der Mustererkennung, was davon abweicht; eigene Reiter: jede Toleranz der Kerzenmuster und der Formationen | `patterns.json` |
 | Handelsplatz | bevorzugter Platz (sonst „Automatisch“ nach Art), Handelsplatz des Charts | `defaults.json` |
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
-| Firmendaten und Derivate | Alter der Firmendaten, Standardkriterien der Suche nach Derivaten | Preferences, `finder-defaults.json` |
+| Firmendaten und Derivate | Alter der Firmendaten, ab wann Bewertungen von Analysten blasser stehen, Standardkriterien der Suche nach Derivaten | Preferences, `briefing/ratings.json`, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
 | Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Frage nach Stopp und Ziel, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
 | Berater | drei Reiter. Modelle: Sprachmodelle, Dienst, Forschung durch Claude. Stimmen: wer vorliest, mit welcher Stimme (der Lautsprecher spielt sie vor), Telefon, weitere Stimmen laden. Rechte und Kosten: was ein Berater löschen darf, [Tagesgrenze und Kosten](ki-im-hintergrund.md) | `assistant/models.json`, `assistant/voices.json`, Preferences |

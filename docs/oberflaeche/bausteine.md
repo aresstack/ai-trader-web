@@ -103,7 +103,8 @@ hinein soll (`WorkspacePanel`): `titleLead()` vor dem Namen, `headerControls()` 
 `headerCentre()` und `titleControls()` für ein Fenster mit etwas in der Mitte, `options()` für das Menü „⋯“.
 
 Ganz rechts steht in jedem Fenster das Schließen, direkt links daneben das Minimieren. Davor stehen von links nach rechts
-„⋯“, Aktualisieren, Abdocken und Maximieren.
+„⋯“, Aktualisieren, Abdocken und Maximieren. In der Seitenspalte hat die Leiste keinen Knopf zum Aktualisieren, dort ist es
+der erste Eintrag in „⋯“ (`PerspectiveView`). Ein Berater findet jeden dieser Knöpfe auch, wenn er im Menü steckt.
 
 Nie ragt etwas über den Rand, und die Leiste wirkt nicht gequetscht: Solange noch ein Knopf weichen kann, bleiben 24 px
 Luft davor. Wird es eng, weicht immer in dieser Reihenfolge:
@@ -265,6 +266,19 @@ menu.setOnChosen(this::choose);
 - `commands`: was man hier sonst noch tun kann, am Ende der Liste.
 - Zugeklappt steht nur der Name da, ohne die Anzahl, und nach 28 Zeichen gekürzt (`setLongest`); der Tooltip nennt ihn
   ganz.
+
+## Neben jedem Eintrag etwas sagen: `NotedComboBox`
+
+Eine `CompactComboBox`, deren offene Liste rechts neben jedem Eintrag ein paar Worte zeigt, etwa wie viel an einem Handelsplatz
+gehandelt wird. Zugeklappt steht nur der Name da, und die Auswahl wird davon nicht breiter. Findet sie in einer Titelzeile
+keinen Platz, zeigt das Menü „⋯“ dasselbe.
+
+```java
+venues.lookedAtProperty().addListener((o, before, looking) -> listen());      // nur dann nachsehen, wenn jemand hinsieht
+venues.notesProperty().set(Map.of(xetra, new Note("49.567 Stück", false), hamburg, new Note("geschlossen", true)));
+```
+
+`faded` macht einen Eintrag blasser, wählen kann man ihn trotzdem.
 
 ## Mehreres auswählen: `MultiChoiceMenu`
 

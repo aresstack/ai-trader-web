@@ -161,7 +161,7 @@ public final class Spotlight {
         // Only what is on screen is framed: a table wider than its window ends where the window does.
         Bounds seen = target.localToScene(local);
         for (Parent parent = target.getParent(); parent != null && parent != layer; parent = parent.getParent()) {
-            if (!(parent instanceof Region region)) continue;
+            if (!(parent instanceof Region region) || scrolls(region)) continue;
             Bounds box = region.localToScene(region.getLayoutBounds());
             double left = Math.max(seen.getMinX(), box.getMinX());
             double top = Math.max(seen.getMinY(), box.getMinY());
@@ -178,6 +178,11 @@ public final class Spotlight {
         var children = layer.getChildren();
         if (children.get(children.size() - 1) != frame) frame.toFront();
         frame.setVisible(true);
+    }
+
+    /** The pane a ScrollPane moves its content with: only as large as the view, so scrolled content hangs out of it and is still seen. */
+    private static boolean scrolls(Region region) {
+        return region.getParent() != null && region.getParent().getStyleClass().contains("viewport");
     }
 
     private static boolean shown(Node node) {

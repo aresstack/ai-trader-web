@@ -70,6 +70,17 @@ class WorldTextTest {
         assertTrue(WorldText.heat(2, 40) < WorldText.heat(10, 40));
     }
 
+    @Test void aMoveOnTheGlobeIsShortAndNeverAZeroWithASign() {
+        assertEquals("+0,8\u00a0%", WorldText.rounded(0.84));
+        assertEquals("-1,2\u00a0%", WorldText.rounded(-1.16));
+        assertEquals("0,0\u00a0%", WorldText.rounded(-0.04));
+        assertEquals(0, WorldText.direction(-0.04));
+        assertEquals(-1, WorldText.direction(-0.05));
+        java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 30);
+        assertEquals("heute", WorldText.onDay(today, today));
+        assertEquals("am Di. 29.12.", WorldText.onDay(today.minusDays(1), today));
+    }
+
     private static MarketCentre centre(String id) {
         return CENTRES.stream().filter(centre -> centre.id().equals(id)).findFirst().orElseThrow();
     }

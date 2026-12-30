@@ -1,6 +1,8 @@
 package demo.ui.fx.research.school;
 
+import com.aresstack.aitrader.analysis.evidence.SignalCatalog;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
+import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.application.school.SchoolContentCheck;
 import com.aresstack.aitrader.application.school.SchoolLibrary;
 import com.aresstack.aitrader.application.whiteboard.BoardElement;
@@ -32,6 +34,7 @@ class SchoolFilesTest {
     /** Every lesson is written, so a reference to one that does not exist is a mistake as well. */
     private static final boolean COMPLETE = true;
     private static final Path FILES = Path.of("src/main/resources/school");
+    private static final SignalCatalog MEASURED = SignalCatalog.standard();
 
     @Test void everyFileCanBeRead() {
         assertEquals(List.of(), SchoolFiles.bundled().problems());
@@ -40,12 +43,21 @@ class SchoolFilesTest {
     @Test void nothingContradictsAnything() {
         List<String> wrong = new ArrayList<>(), open = new ArrayList<>();
         for (SchoolContentCheck.Problem problem : new SchoolContentCheck(SchoolFiles.bundled().content(), SchoolFilesTest::window,
-                SchoolFilesTest::indicator).problems()) {
+                SchoolFilesTest::indicator, id -> MEASURED.subject(id).isPresent()).problems()) {
             (problem.open() ? open : wrong).add(problem.toString());
         }
         if (!open.isEmpty()) System.out.println("Noch nicht geschrieben (" + open.size() + "):\n  " + String.join("\n  ", open));
         assertEquals("", String.join("\n", wrong));
         if (COMPLETE) assertEquals("", String.join("\n", open));
+    }
+
+    /** The chart's lists and menus explain by these names; one that nobody explains would open an empty search. */
+    @Test void everyPatternAndIndicatorOfTheChartIsExplained() {
+        SchoolLibrary library = SchoolFiles.bundled().content().library();
+        List<String> unknown = new ArrayList<>();
+        for (PatternKind kind : PatternKind.values()) if (library.term(kind.label()).isEmpty()) unknown.add(kind.label());
+        for (IndicatorType type : IndicatorType.values()) if (library.term(type.label()).isEmpty()) unknown.add(type.label());
+        assertEquals(List.of(), unknown, "names that belong into \"also\" of a term");
     }
 
     /** A folder inside the program's jar cannot be listed, so what is not named in an index is not there for the program. */

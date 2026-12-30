@@ -1,6 +1,7 @@
 package demo.ui.fx.informer;
 
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -10,14 +11,10 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.Theme;
 import demo.ui.fx.connection.ConnectionController;
-import demo.ui.fx.present.AdvisorMay;
-import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.IconButton;
-import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.beans.value.ObservableValue;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -27,6 +24,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -38,10 +36,10 @@ import javafx.scene.text.TextAlignment;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -51,28 +49,29 @@ import java.util.Set;
 import java.util.prefs.Preferences;
 
 /**
- * The fiscal-year figures of the selected security over time, under its price on one time axis.
+ * The fiscal-year figures of a company over time, under its price on one time axis; part of the window "Unternehmen".
  * The figures are chosen from a dropdown grouped like the overview; a figure without a series of
- * years is listed but cannot be chosen. Every year is one bar across that year, exactly as the
+ * years is listed but cannot be chosen. Every year is one bar in the middle of that year, exactly as the
  * provider stated it: reported years solid, the provider's estimates pale and dashed, missing
  * years empty. Nothing is interpolated and no ratio is calculated from the price.
  */
 public final class FundamentalChartView extends BorderPane implements AutoCloseable {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     private static final String PREFERENCE = "fundamentalChartFigures";
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZONE);
     private static final double AXIS_WIDTH = 72;
     private static final double LEFT = 10;
     private static final double TIME_HEIGHT = 20;
+    /** A bar is a mark, no area: it does not grow wider than this. */
+    private static final double WIDEST_BAR = 28;
     private static final Color[] SERIES_COLOURS = {Color.web("#4a90e2"), Color.web("#f5b700"), Color.web("#9b6bff"),
             Color.web("#1fc7b0"), Color.web("#e07a5f"), Color.web("#7fb069")};
 
     private record Close(Instant time, double value) { }
 
     private final DesktopContext context;
+    private final Clock clock;
     private final SecurityInformation information;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Kennzahlen-Chart");
-    private final MenuButton figures = new MenuButton("Kennzahlen");
+    private final MenuButton figures = new MenuButton("Zahlen wählen");
     private final Canvas canvas = new Canvas();
     private final Pane plot = new Pane(canvas);
     private final StackPane content = new StackPane();
@@ -97,20 +96,26 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
     private String baseStatus = "";
     private int hoverYear = Integer.MIN_VALUE;
 
-    public FundamentalChartView(DesktopContext context) {
+    /** @param clock says where today is on the time axis */
+    public FundamentalChartView(DesktopContext context, Clock clock) {
         this.context = context;
+        this.clock = clock;
         this.information = context.securityInfo();
         String stored = preferences().get(PREFERENCE, "");
         for (String label : stored.split("\n")) if (!label.isBlank()) wanted.add(label);
         figures.setId("fundamental-chart-figures");
         figures.setFocusTraversable(false);
-        figures.setTooltip(new Tooltip("Kennzahlen für den Verlauf wählen.\nJeder Balken ist ein Geschäftsjahr, gezeichnet über das Kalenderjahr.\n"
-                + "Blass und gestrichelt: Schätzung des Anbieters. Grau im Menü: nur ein einzelnes Jahr vorhanden."));
-        IconButton refresh = new IconButton(Icons.REFRESH, "Bei comdirect neu laden");
-        AdvisorMay.press(refresh).setOnAction(event -> refresh());
+        figures.setMinWidth(Region.USE_PREF_SIZE);
+        figures.setTooltip(new Tooltip("Welche Zahlen der Firma gezeichnet werden.\nJeder Balken ist ein Geschäftsjahr. Blass und gestrichelt ist, was Analysten erwarten.\n"
+                + "Grau im Menü steht, wovon nur ein einzelnes Jahr bekannt ist."));
+        Label heading = new Label("Geschäftszahlen");
+        heading.getStyleClass().add("part-title");
         Region grow = new Region();
-        javafx.scene.layout.HBox.setHgrow(grow, Priority.ALWAYS);
-        setTop(new Toolbar(figures, grow, refresh));
+        HBox.setHgrow(grow, Priority.ALWAYS);
+        HBox head = new HBox(8, heading, grow, figures);
+        head.setAlignment(Pos.CENTER_LEFT);
+        head.setPadding(new Insets(0, 0, 6, 0));
+        setTop(head);
         plot.setMinSize(0, 0);
         canvas.widthProperty().bind(plot.widthProperty());
         canvas.heightProperty().bind(plot.heightProperty());
@@ -128,16 +133,11 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
         show(null, null);
     }
 
-    public ObservableValue<String> titleProperty() {
-        return title.getReadOnlyProperty();
-    }
-
     /** Follow the selection: stored figures at once, a read in the background when they are stale. */
     public void show(Instrument selected, Listing selectedListing) {
         instrument = selected;
         listing = selectedListing;
         isin = selected == null ? "" : selected.isin().strip().toUpperCase(Locale.ROOT);
-        title.set(selected == null ? "Kennzahlen-Chart" : "Kennzahlen-Chart · " + selected.name());
         history = FundamentalHistory.empty();
         closes = List.of();
         priceCurrency = "";
@@ -175,9 +175,7 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
     public String readout(int year) {
         List<String> parts = new ArrayList<>();
         for (FundamentalHistory.Series series : selected()) {
-            series.point(year).ifPresent(point -> parts.add(series.label() + " " + stated(series, point)
-                    + (point.estimate() ? " (Schätzung des Anbieters)" : "")
-                    + ", gelesen seit " + DAY.format(point.knownSince())));
+            series.point(year).ifPresent(point -> parts.add(series.label() + " " + stated(series, point) + (point.estimate() ? " (erwartet)" : "")));
         }
         return parts.isEmpty() ? "" : "Geschäftsjahr " + year + " · " + String.join(" · ", parts);
     }
@@ -189,7 +187,7 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
     public demo.ui.fx.present.Presentable presentation() {
         return new demo.ui.fx.present.Presentable() {
             @Override public String heading() {
-                return "Geschäftsjahre im Kennzahlen-Chart";
+                return "Geschäftsjahre im Chart";
             }
 
             @Override public List<Item> items() {
@@ -392,24 +390,14 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
 
     /** Why nothing is drawn; null when there is a series to draw. */
     private String emptyText() {
-        if (information == null) return "Die Firmendaten von comdirect sind gerade nicht erreichbar.";
-        if (instrument == null) return "Kein Wertpapier ausgewählt";
-        if (isin.isEmpty()) return "Keine ISIN bekannt";
         if (!selected().isEmpty()) return null;
-        if (loading) return "Kennzahlen werden gelesen …";
-        if (history.isEmpty()) return "Keine Jahreskennzahlen";
-        return "Keine Kennzahl mit mehreren Jahren";
+        if (loading) return "Geschäftszahlen werden geladen …";
+        return history.isEmpty() ? "Keine Geschäftszahlen bekannt" : "Von keiner Zahl sind mehrere Jahre bekannt";
     }
 
     private void updateStatus() {
-        String text;
-        if (loading) text = "Wird bei comdirect geladen …";
-        else if (lastFailure != null) text = lastFailure;
-        else if (history.isEmpty() || history.collectedAt() == null) text = "";
-        else {
-            text = history.source() + " · Stand " + InformerUi.stamp(history.collectedAt());
-            if (!selected().isEmpty() && closes.isEmpty()) text += " · kein Kursverlauf";
-        }
+        // Where the figures come from and how old they are, the window says for all of them.
+        String text = loading ? "Wird geladen …" : lastFailure != null ? lastFailure : "";
         baseStatus = text;
         if (hoverYear == Integer.MIN_VALUE) InformerUi.status(status, text);
     }
@@ -480,12 +468,12 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
             graphics.strokeLine(x, top, x, bottom);
             if (i < years && (years - 1 - i) % labelEvery == 0) {
                 graphics.setFill(muted);
-                graphics.fillText(String.valueOf(first + i), LEFT + (i + 0.5) * yearWidth, bottom + 4);
+                graphics.fillText(first + i + (yearWidth >= 90 && expected(drawn, first + i) ? " erwartet" : ""), LEFT + (i + 0.5) * yearWidth, bottom + 4);
             }
         }
         long start = LocalDate.of(first, 1, 1).atStartOfDay(ZONE).toEpochSecond();
         long end = LocalDate.of(last + 1, 1, 1).atStartOfDay(ZONE).toEpochSecond();
-        long now = Instant.now().getEpochSecond();
+        long now = clock.instant().getEpochSecond();
 
         double y = top;
         if (price) {
@@ -506,6 +494,12 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
             graphics.strokeLine(x, top, x, bottom);
             graphics.setLineDashes();
         }
+    }
+
+    /** Whether a year is still ahead: everything drawn for it is an estimate. */
+    private static boolean expected(List<FundamentalHistory.Series> drawn, int year) {
+        List<FundamentalHistory.Point> points = drawn.stream().flatMap(series -> series.point(year).stream()).toList();
+        return !points.isEmpty() && points.stream().allMatch(FundamentalHistory.Point::estimate);
     }
 
     private void drawPrice(GraphicsContext graphics, double top, double height, double plotWidth, long start, long end,
@@ -539,7 +533,7 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
         }
         graphics.stroke();
         graphics.setLineWidth(1);
-        title(graphics, "Kurs" + (priceCurrency.isEmpty() ? "" : " · " + priceCurrency) + " · Tagesschluss", top, text);
+        title(graphics, "Kurs" + unit(priceCurrency), top, text, text);
     }
 
     private void drawSeries(GraphicsContext graphics, FundamentalHistory.Series series, double top, double height, int first,
@@ -558,42 +552,75 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
         double base = top + 16 + inner;
         axis(graphics, low, high, top + 16, inner, plotWidth, muted, grid);
         double zero = base - (0 - low) / (high - low) * inner;
-        double inset = Math.max(2, yearWidth * 0.18);
+        double barWidth = Math.min(WIDEST_BAR, yearWidth - 2 * Math.max(2, yearWidth * 0.18));
         graphics.setTextAlign(TextAlignment.CENTER);
         for (FundamentalHistory.Point point : series.points()) {
             double value = point.value().doubleValue();
-            double x = LEFT + (point.year() - first) * yearWidth + inset;
-            double barWidth = yearWidth - 2 * inset;
+            double x = LEFT + (point.year() - first + 0.5) * yearWidth - barWidth / 2;
             double y = base - (value - low) / (high - low) * inner;
             double barTop = Math.min(y, zero), barHeight = Math.max(1, Math.abs(zero - y));
             Color fill = value < 0 ? negative : colour;
+            bar(graphics, Math.round(x) + 0.5, Math.round(barTop) + 0.5, Math.round(barWidth) - 1, Math.max(1, Math.round(barHeight) - 1), value < 0);
             if (point.estimate()) {
                 graphics.setFill(fill.deriveColor(0, 1, 1, 0.22));
-                graphics.fillRect(x, barTop, barWidth, barHeight);
+                graphics.fill();
                 graphics.setStroke(fill);
                 graphics.setLineDashes(4, 3);
-                graphics.strokeRect(Math.round(x) + 0.5, Math.round(barTop) + 0.5, Math.round(barWidth) - 1, Math.max(1, Math.round(barHeight) - 1));
+                graphics.stroke();
                 graphics.setLineDashes();
             } else {
                 graphics.setFill(fill);
-                graphics.fillRect(x, barTop, barWidth, barHeight);
+                graphics.fill();
             }
-            if (barWidth >= 30) {
+            if (yearWidth >= 52) {
                 graphics.setFill(text);
                 graphics.setTextBaseline(value < 0 ? VPos.TOP : VPos.BOTTOM);
-                graphics.fillText(compact(value) + (point.estimate() ? " e" : ""), x + barWidth / 2, value < 0 ? barTop + barHeight + 2 : barTop - 2);
+                graphics.fillText(compact(value), x + barWidth / 2, value < 0 ? barTop + barHeight + 2 : barTop - 2);
             }
         }
         graphics.setStroke(muted);
         graphics.strokeLine(LEFT, Math.round(zero) + 0.5, LEFT + plotWidth, Math.round(zero) + 0.5);
-        title(graphics, series.unit().isEmpty() ? series.label() : series.label() + " · " + series.unit(), top, colour);
+        title(graphics, series.label() + unit(series.unit()), top, colour, text);
     }
 
-    private static void title(GraphicsContext graphics, String text, double top, Color colour) {
+    /** The outline of a bar: round at the end of the value, straight on the ground line. */
+    private static void bar(GraphicsContext graphics, double x, double y, double width, double height, boolean below) {
+        double round = Math.min(4, Math.min(width / 2, height));
+        graphics.beginPath();
+        if (below) {
+            graphics.moveTo(x, y);
+            graphics.lineTo(x, y + height - round);
+            graphics.quadraticCurveTo(x, y + height, x + round, y + height);
+            graphics.lineTo(x + width - round, y + height);
+            graphics.quadraticCurveTo(x + width, y + height, x + width, y + height - round);
+            graphics.lineTo(x + width, y);
+        } else {
+            graphics.moveTo(x, y + height);
+            graphics.lineTo(x, y + round);
+            graphics.quadraticCurveTo(x, y, x + round, y);
+            graphics.lineTo(x + width - round, y);
+            graphics.quadraticCurveTo(x + width, y, x + width, y + round);
+            graphics.lineTo(x + width, y + height);
+        }
+        graphics.closePath();
+    }
+
+    private static String unit(String unit) {
+        return unit.isEmpty() ? "" : " in " + BriefingText.sign(unit);
+    }
+
+    /** The name of a pane, with its colour as a small key before it. */
+    private static void title(GraphicsContext graphics, String name, double top, Color colour, Color text) {
         graphics.setTextAlign(TextAlignment.LEFT);
         graphics.setTextBaseline(VPos.TOP);
-        graphics.setFill(colour);
-        graphics.fillText(text, LEFT + 4, top);
+        double at = LEFT + 4;
+        if (!colour.equals(text)) {
+            graphics.setFill(colour);
+            graphics.fillRoundRect(at, top + 2, 9, 9, 3, 3);
+            at += 14;
+        }
+        graphics.setFill(text);
+        graphics.fillText(name, at, top);
     }
 
     /** Three or four round values on the right, with faint lines across the pane. */
@@ -622,13 +649,29 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
 
     /** "36,8 Mrd.", "900 Mio.", "2,68": short enough to stand above a bar. */
     static String compact(double value) {
-        DecimalFormat format = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.GERMANY));
         double size = Math.abs(value);
-        if (size >= 1e12) return format.format(value / 1e12) + " Bio.";
-        if (size >= 1e9) return format.format(value / 1e9) + " Mrd.";
-        if (size >= 1e6) return format.format(value / 1e6) + " Mio.";
-        if (size >= 1e5) return format.format(value / 1e3) + " Tsd.";
-        return format.format(value);
+        for (Unit unit : Unit.values()) if (size >= unit.from) return number(value / unit.of) + unit.name;
+        return number(value);
+    }
+
+    private enum Unit {
+        TRILLION(1e12, 1e12, " Bio."), BILLION(1e9, 1e9, " Mrd."), MILLION(1e6, 1e6, " Mio."), THOUSAND(1e5, 1e3, " Tsd.");
+
+        private final double from, of;
+        private final String name;
+
+        Unit(double from, double of, String name) {
+            this.from = from;
+            this.of = of;
+            this.name = name;
+        }
+    }
+
+    /** More digits than three nobody compares. */
+    private static String number(double value) {
+        double size = Math.abs(value);
+        String pattern = size >= 100 ? "#,##0" : size >= 10 ? "#,##0.#" : "#,##0.##";
+        return new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
     }
 
     /**

@@ -133,6 +133,16 @@ final class DemoUsPrices {
         return new DemoMarket.Course.Day(days[t], StrictMath.exp(open), StrictMath.exp(high), StrictMath.exp(low), StrictMath.exp(close), volume);
     }
 
+    /** What all pieces of these shares were worth together at the last close on or before a day, in millions. */
+    static double worth(List<DemoUsCompanies.Share> shares, LocalDate day) {
+        DemoUsPrices prices = until(day);
+        int found = Arrays.binarySearch(prices.days, day);
+        int t = Math.max(0, found >= 0 ? found : -found - 2);
+        double sum = 0;
+        for (DemoUsCompanies.Share share : shares) sum += share.company().shares() * StrictMath.exp(prices.closes[DemoUsCompanies.shares().indexOf(share)][t]);
+        return sum;
+    }
+
     // ── Quarterly reports ───────────────────────────────────────
 
     /** The days on which a share reacts to its quarterly report, within the given days. */

@@ -119,7 +119,7 @@ class FundamentalChartViewTest {
             });
             for (Theme theme : Theme.values()) {
                 FundamentalChartView view = onFx(() -> {
-                    FundamentalChartView created = new FundamentalChartView(context);
+                    FundamentalChartView created = new FundamentalChartView(context, java.time.Clock.systemUTC());
                     stage[0] = new Stage();
                     Scene scene = new Scene(created, 760, 520);
                     theme.apply(scene);
@@ -146,7 +146,7 @@ class FundamentalChartViewTest {
                     assertEquals(List.of("Umsatz", "Jahresüberschuss", "Eigenkapitalquote"), view.shownFigures());
                     String year = view.readout(2024);
                     assertTrue(year.contains("Geschäftsjahr 2024") && year.contains("Umsatz 34,2 Mrd. EUR")
-                            && year.contains("Eigenkapitalquote 60,55 %"), year);
+                            && year.contains("Eigenkapitalquote 60,6 %"), year);
                     assertEquals("", view.readout(2019), "a year nobody stated has nothing to say");
                     CheckMenuItem valuation = item(view, "KGV");
                     valuation.setSelected(true);
@@ -154,7 +154,7 @@ class FundamentalChartViewTest {
                     return null;
                 });
                 onFx(() -> {
-                    assertTrue(view.readout(2026).contains("KGV 25,2 (Schätzung des Anbieters)"), view.readout(2026));
+                    assertTrue(view.readout(2026).contains("KGV 25,2 (erwartet)"), view.readout(2026));
                     view.applyCss();
                     view.layout();
                     UiPreview.write(view, "fundamental-chart-" + (theme == Theme.DARK ? "dark" : "metal") + ".png");
@@ -162,15 +162,13 @@ class FundamentalChartViewTest {
                     view.show(index, null);
                     return null;
                 });
-                awaitTrue(() -> onFx(() -> placeholder(view).contains("Keine Jahreskennzahlen")));
+                awaitTrue(() -> onFx(() -> placeholder(view).contains("Keine Geschäftszahlen")));
                 onFx(() -> {
                     assertTrue(view.shownFigures().isEmpty());
                     assertTrue(((MenuButton) view.lookup("#fundamental-chart-figures")).isDisable());
                     // Back on the share the choice is still there.
                     view.show(share, null);
                     assertEquals(List.of("Umsatz", "Jahresüberschuss", "Eigenkapitalquote", "KGV"), view.shownFigures());
-                    view.show(null, null);
-                    assertEquals("Kein Wertpapier ausgewählt", placeholder(view));
                     stage[0].close();
                     view.close();
                     FundamentalChartView.resetPreferences();

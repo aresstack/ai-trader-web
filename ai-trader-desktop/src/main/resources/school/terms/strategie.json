@@ -42,6 +42,7 @@
     "example": "Seit Monaten aufwärts, drei schwache Tage, dann ein Schluss über dem Hoch des Vortags: Das ist das Signal.",
     "watch": "Der große Trend muss noch heil sein. Fällt auch der Durchschnitt, ist es kein Rücksetzer mehr.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/s2-trend-pullback/buy"],
     "related": ["Rücksetzer", "Aufwärtstrend", "EMA"],
     "lesson": "ruecksetzer/worauf-warten"
   },
@@ -52,6 +53,7 @@
     "example": "Unterer Rand bei 42 €, gestern Schluss 41 €, heute 42,80 €: Der Kurs ist zurück, das Ziel ist die Mitte der Spanne.",
     "watch": "In einem starken Abwärtstrend kommt der Kurs oft nur kurz zurück und fällt dann weiter.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/s3-band-reversion/buy"],
     "related": ["Bollinger-Bänder", "Überverkauft", "Signal"]
   },
   {
@@ -61,6 +63,7 @@
     "example": "Altes Hoch 50 €, Sprung auf 52 €, zurück auf 50,20 €, Schluss 51 €: Jetzt hat das alte Hoch getragen.",
     "watch": "Manchmal kommt der Kurs nie zurück, dann bist du nicht dabei. Dafür ersparst du dir viele Fehlausbrüche.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/s4-breakout-retest/buy"],
     "related": ["Ausbruch", "Fehlausbruch", "Widerstand"],
     "lesson": "chart/unterstuetzung-widerstand"
   },
@@ -139,6 +142,7 @@
     "example": "Gestern Schluss 50 €, heute Eröffnung 50,60 € und Schluss 51,40 €: ein Kaufsignal.",
     "watch": "Das passiert sehr oft. Allein taugt so ein häufiges Signal selten etwas, schau auf die Trefferquote.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k01-bar-up-down/buy", "strategy/k01-bar-up-down/sell"],
     "related": ["Kurslücke", "Signal", "Trefferquote"]
   },
   {
@@ -148,6 +152,7 @@
     "example": "Schlusskurse 40, 41, 42 und 43 €: Nach dem dritten Plus kommt das Signal.",
     "watch": "Bei einer Münze fällt dreimal hintereinander Kopf in einem von acht Fällen. Drei gute Tage sind also noch keine Geschichte.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k05-consecutive-up-down/buy", "strategy/k05-consecutive-up-down/sell"],
     "related": ["Signal", "Zufallstreffer", "Trend"],
     "lesson": "pruefen/fallzahl-und-zufall"
   },
@@ -158,6 +163,7 @@
     "example": "Vortag 48 bis 52 €, heute 49 bis 51 €, Schluss 50,80 € nach Eröffnung bei 49,50 €: ein Kaufsignal.",
     "watch": "Es zeigt vor allem, dass der Markt Luft holt. Wohin es danach geht, ist offener, als das Signal klingt.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k07-inside-bar/buy", "strategy/k07-inside-bar/sell"],
     "related": ["Kerze", "Seitwärtsphase", "Signal"]
   },
   {
@@ -167,6 +173,7 @@
     "example": "Vortag 49 bis 51 €, heute 48 bis 52 €, Schluss 51,70 €: Erst haben die Verkäufer gedrückt, dann die Käufer gesiegt.",
     "watch": "Mit großem Umsatz ist er mehr wert als an einem Tag, an dem kaum jemand handelt.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k12-outside-bar/buy", "strategy/k12-outside-bar/sell"],
     "related": ["Kerze", "Volumen", "Signal"]
   },
   {
@@ -176,6 +183,7 @@
     "example": "Durchschnitt 50 €, übliche Tagesspanne 1 €, Breite das Doppelte: Über 52 € meldet sich die Strategie.",
     "watch": "Hier wird Stärke gekauft und nicht Schwäche. Wer gern gefallene Aktien kauft, muss umdenken.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k08-keltner-channels/buy", "strategy/k08-keltner-channels/sell"],
     "related": ["ATR", "Bollinger-Bänder", "Ausbruch"]
   },
   {
@@ -185,6 +193,7 @@
     "example": "Schnitt der letzten 9 Tage 50,20 €, der letzten 21 Tage 50 €: Der kurze liegt vorn.",
     "watch": "In einer Seitwärtsphase kreuzen sich die Linien ständig, und jedes Mal kostet es Gebühren.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k11-ma-crossover/buy", "strategy/k11-ma-crossover/sell"],
     "related": ["Gleitender Durchschnitt", "Goldenes Kreuz", "Seitwärtsphase"],
     "lesson": "chart/indikatoren"
   },
@@ -195,6 +204,7 @@
     "example": "Tiefs bei 43, 42, 40, 41 und 42 €: Mit dem zweiten höheren Tief gilt die 40 als Boden.",
     "watch": "Kleine Böden gibt es jede Woche. Ob es der große war, weißt du erst viel später.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k14-pivot-extension/buy", "strategy/k14-pivot-extension/sell"],
     "related": ["Boden", "Signal", "Pivot-Punkte"]
   },
   {
@@ -204,6 +214,7 @@
     "example": "Letztes Hoch 52 €, Schluss 52,30 €: Die Reihe steigender Hochs geht weiter.",
     "watch": "Damit kaufst du nie am Tiefpunkt. Dafür zeigt der Kurs schon, dass er steigen kann.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k15-pivot-reversal/buy", "strategy/k15-pivot-reversal/sell"],
     "related": ["Ausbruch", "Aufwärtstrend", "Widerstand"]
   },
   {
@@ -213,6 +224,7 @@
     "example": "Höchster Kurs der letzten 20 Tage 54 €, heute Schluss 54,60 €: ein neues Hoch.",
     "watch": "Viele dieser Ausbrüche scheitern. Die Regel lebt davon, dass wenige große Gewinne die vielen kleinen Verluste bezahlen.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k16-price-channel/buy", "strategy/k16-price-channel/sell"],
     "related": ["Ausbruch", "Höchstkurs der Periode", "Fehlausbruch"]
   },
   {
@@ -222,6 +234,7 @@
     "example": "Übliche Tagesspanne 2 €, gestern Schluss 50 €: Ab einem Schluss über 51,50 € gilt der Sprung als groß.",
     "watch": "Hinter solchen Tagen steckt meistens eine Nachricht. Lies sie, bevor du dem Sprung hinterherläufst.",
     "show": {"window": "strategies", "target": "Strategie"},
+    "evidence": ["strategy/k23-volatility-expansion/buy", "strategy/k23-volatility-expansion/sell"],
     "related": ["ATR", "Kurslücke", "Volatilität"]
   }
 ]
