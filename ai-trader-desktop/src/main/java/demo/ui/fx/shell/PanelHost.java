@@ -338,8 +338,8 @@ public final class PanelHost extends DockPane {
             refreshTaskbar();
         });
         if (panel.titleLead() != null) widget.setTitleLead(panel.titleLead(), state.kind().label());
-        if (panel.headerCentre() != null) widget.setHeaderCentre(panel.headerCentre(), panel.titleControls(), panel.headerControls());
-        else widget.getActionsBox().getChildren().addAll(panel.headerControls());
+        widget.setTitleCard(panel::titleCard);
+        widget.setHeaderContent(panel.headerCentre(), panel.titleControls(), panel.headerControls());
         widget.setOnRefresh(panel::refresh);
         widget.setOnClose(() -> workspace.execute(new WorkspaceCommand.ClosePanel(state.panelId())));
         widget.setOnGeometryChanged(geometry -> userPlaced(state.panelId(), geometry));
@@ -367,12 +367,10 @@ public final class PanelHost extends DockPane {
             userChange(pendingMaximize, state.panelId(), new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
         });
         widget.setOnWorkedIn(() -> workspace.execute(new WorkspaceCommand.FocusPanel(state.panelId())));
-        widget.setOnOptions(() -> rebuildOptions(state.panelId()));
         entries.put(state.panelId(), new Entry(widget, panel));
+        widget.setOptions(() -> options(state.panelId()));
         widget.setVisible(false);
         addWidget(widget);
-        rebuildOptions(state.panelId());
-        widget.setOnOptions(() -> rebuildOptions(state.panelId()));
         applyState(state);
     }
 
@@ -460,14 +458,13 @@ public final class PanelHost extends DockPane {
         return new WindowOcclusion.Rect(widget.getLayoutX(), widget.getLayoutY(), widget.getWidth(), widget.getHeight());
     }
 
-    private void rebuildOptions(String panelId) {
-        Entry entry = entries.get(panelId);
-        var menu = entry.widget().getOptionsMenu();
-        menu.getItems().clear();
-        menu.getItems().addAll(entry.panel().options());
-        menu.getItems().add(new SeparatorMenuItem());
-        menu.getItems().add(dockMenu(panelId));
-        demo.ui.fx.research.school.SchoolHelp.addTo(menu.getItems(), registry.state(panelId).kind());
+    /** The window's menu: what its panel offers, where to put it, the help. */
+    private List<MenuItem> options(String panelId) {
+        List<MenuItem> items = new ArrayList<>(entries.get(panelId).panel().options());
+        items.add(new SeparatorMenuItem());
+        items.add(dockMenu(panelId));
+        demo.ui.fx.research.school.SchoolHelp.addTo(items, registry.state(panelId).kind());
+        return items;
     }
 
     /** Move the same panel into one of the four tool slots. */

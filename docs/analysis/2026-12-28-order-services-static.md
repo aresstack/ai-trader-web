@@ -64,11 +64,12 @@ Teile in `legs`. Handelsplätze nennen ihre Orderformen in `createCaps` (`mode`,
 - `TbmxOrderCostPort`: Kostenauskunft, in der App verdrahtet. Fehlende Beträge bleiben leer.
 - `TbmxOrderTradingPort`, `TbmxLiveTradingPort`: fertig gebaut, aber gesperrt. `TbmxReadOnlyGuard`
   weist `simpleCreateOrder`, `confirmOrder`, `changeOrder`, `cancelOrder`, `createQuoteRequest` und
-  `acceptQuoteRequest` ab, bevor ein Zeichen die Anwendung verlässt. Einen Schalter dafür gibt es
-  nicht; die Freigabe ist eine Codeänderung nach ausdrücklicher Entscheidung.
+  `acceptQuoteRequest` ab, bevor ein Zeichen die Anwendung verlässt, dazu jeden unbekannten Dienst, dessen
+  Name nach einer Handlung klingt. Einen Schalter dafür gibt es nicht; die Freigabe ist eine Codeänderung
+  nach ausdrücklicher Entscheidung. Alle Sperren: [Ordermanagement](../domain/order-management.md).
 - Nicht kodiert, weil nicht sicher abgelesen: OCO (`bracketMarket`), Folgeorders, Ultimo und der
   Anfangs-Stop einer Trailing-Stop-Order. Solche Entwürfe werden abgelehnt, nichts wird gesendet.
-- Tests: `TbmxOrderServicesTest` mit erfundenen Antworten.
+- Tests: `TbmxOrderServicesTest` mit erfundenen Antworten, `NoOrderReachesTheBankTest` für die Sperre an der Leitung.
 
 ## Offen
 

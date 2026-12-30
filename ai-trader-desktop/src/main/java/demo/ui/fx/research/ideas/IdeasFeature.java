@@ -1,6 +1,5 @@
 package demo.ui.fx.research.ideas;
 
-import com.aresstack.aitrader.adapter.local.derivative.CarryStorage;
 import com.aresstack.aitrader.adapter.warehouse.H2IdeaStore;
 import com.aresstack.aitrader.analysis.ideas.ChartIdeas;
 import com.aresstack.aitrader.analysis.ideas.ChartPlanner;
@@ -38,6 +37,7 @@ import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.sources.RateReaders;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.time.Clock;
@@ -74,7 +74,7 @@ public final class IdeasFeature {
                 context.trading() == null ? security -> Optional.empty() : new BrokerPrices(context.trading().data(), clock));
         IdeaInstruments instruments = new IdeaInstruments(context.overview(), shares);
         MarketFacts facts = new MarketFacts(context.overview(), () -> connected(context), services, shares,
-                CarryStorage.rates(setup.folder(FOLDER).resolve("cache"), setup.environment()), clock);
+                RateReaders.curves(setup.folder(FOLDER).resolve("cache"), setup.environment()), clock);
         CompanyReader reader = new CompanyReader(setup, instruments);
         Supplier<TraderProfile> profile = () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
         HeldPositions positions = new HeldPositions(context, shares, facts::inEuros, clock);

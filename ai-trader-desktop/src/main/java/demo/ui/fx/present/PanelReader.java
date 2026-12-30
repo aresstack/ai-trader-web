@@ -236,7 +236,7 @@ public final class PanelReader {
             setting(node);
         } else if (node instanceof MenuButton menu) {
             // A menu that holds a choice is a setting; a menu of commands is a row of buttons.
-            if (menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) setting(menu);
+            if (AdvisorMay.choice(menu) != null || menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) setting(menu);
             else press(menu);
         } else if (node instanceof ValueChip chip) {
             if (!new MenuChoice(chip.items()).isEmpty()) setting(chip);
@@ -409,7 +409,7 @@ public final class PanelReader {
 
     private static String nameOfButton(ButtonBase button) {
         // A value on a button, e.g. "5 min", says what is chosen and not what the button is for.
-        String own = button instanceof ValueChip ? null : spoken(button.getText());
+        String own = button instanceof ValueChip ? null : spoken(AdvisorMay.words(button));
         // "https://www.example.com/aktien/…" is an address nobody says aloud: the tooltip or the site names the link.
         if (own != null && ADDRESS.matcher(own.strip()).matches()) {
             return firstNonBlank(address(tip(button)) ? null : tip(button), address(button.getAccessibleText()) ? null : button.getAccessibleText(), site(own));

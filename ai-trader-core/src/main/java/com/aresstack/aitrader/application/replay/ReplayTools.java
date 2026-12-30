@@ -259,6 +259,8 @@ public final class ReplayTools {
                 .append(" %, mit den passenden bei ").append(Math.round(warrants.fittingHalved() * 100)).append(" %."));
         balance.strength().ifPresent(sentence -> text.append("\nStärke: ").append(sentence));
         balance.weakness().ifPresent(sentence -> text.append("\nSchwäche: ").append(sentence));
+        balance.practise().ifPresent(exercise -> text.append(" Dazu passen die Übung „").append(exercise.title()).append("“ (replay_start mit ")
+                .append(exercise.id()).append(") und die Lektion ").append(exercise.lesson()).append(" (school_start)."));
         return text.toString();
     }
 

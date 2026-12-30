@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
-import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
@@ -184,7 +183,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case KeepChart keep -> updatePanel(workspace(), keep.panelId(),
                     panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(keep.settings()
-                            .withAnalysis(current.analysis()).withContributions(current.contributions())) : panel,
+                            .withAnalysis(current.analysis()).withContributions(current.contributions())
+                            .withProductPrices(current.productPrices())) : panel,
                     (version, panel) -> new PanelConfigured(version, panel));
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
@@ -232,7 +232,12 @@ public final class WorkspaceCommandBus implements CommandBus {
             case Undo ignored -> perspectives.history().undo().map(step -> CommandResult.ok(workspace().state()))
                     .orElseGet(() -> CommandResult.failed(workspace().state(), "Es gibt nichts mehr, was sich rückgängig machen lässt."));
             case PrepareOrder prepare -> prepareOrder(workspace(), prepare);
-            case OpenNewsArticle open -> emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
+            case OpenNewsArticle open -> {
+                // An article needs the window it is read in: one that is put away comes back, and without any there is a new one.
+                CommandResult window = openPanel(workspace(), OpenPanel.of(PanelKind.NEWS));
+                emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
+                yield window;
+            }
             case Connect ignored -> { connection.connect(); yield CommandResult.ok(workspace().state()); }
             case Disconnect ignored -> { connection.disconnect(); yield CommandResult.ok(workspace().state()); }
         };
@@ -997,25 +1002,14 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (command.overlays() != null) updated = updated.withOverlays(command.overlays());
         if (command.analysis() != null) updated = updated.withAnalysis(command.analysis());
         if (command.contributions() != null) updated = updated.withContributions(command.contributions());
+        if (command.productPrices() != null) updated = updated.withProductPrices(command.productPrices());
         return updated;
     }
 
     private CommandResult configureNews(Workspace workspace, ConfigureNews command) {
         return updatePanel(workspace, command.panelId(), panel -> panel.kind() == PanelKind.NEWS
-                        ? panel.withSettings(configured(panel.settings(), command)) : panel,
+                        ? panel.withSettings(command.settings()) : panel,
                 (version, panel) -> new PanelConfigured(version, panel));
-    }
-
-    private static NewsSettings configured(PanelSettings current, ConfigureNews command) {
-        NewsSettings updated = current instanceof NewsSettings news ? news
-                : (NewsSettings) PanelSettings.defaultsFor(PanelKind.NEWS);
-        if (command.onlySelectedInstrument() != null) {
-            updated = updated.withOnlySelectedInstrument(command.onlySelectedInstrument());
-        }
-        if (command.period() != null) updated = updated.withPeriod(command.period());
-        if (command.sources() != null) updated = updated.withSources(command.sources());
-        if (command.countries() != null) updated = updated.withCountries(command.countries());
-        return updated;
     }
 
     private CommandResult configureTimeAndSales(Workspace workspace, ConfigureTimeAndSales command) {
@@ -1025,7 +1019,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                     ? settings : PanelSettings.TimeAndSalesSettings.defaults();
             return panel.withSettings(new PanelSettings.TimeAndSalesSettings(
                     command.window() != null ? command.window() : current.window(),
-                    command.minimumSize() != null ? command.minimumSize() : current.minimumSize()));
+                    command.filter() != null ? command.filter() : current.filter()));
         }, (version, panel) -> new PanelConfigured(version, panel));
     }
 

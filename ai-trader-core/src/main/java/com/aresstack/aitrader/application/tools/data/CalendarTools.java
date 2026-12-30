@@ -55,13 +55,13 @@ public final class CalendarTools {
 
     public void register(DeskToolbox toolbox) {
         toolbox.register(new DeskTool("calendar_events",
-                "Dates: quarterly reports, central banks, economic data with expectation and result, dividends, expiry days, and what concerns "
+                "Dates: quarterly reports, central banks, economic data with expectation and result, dividends, splits, expiry days, closed exchanges, and what concerns "
                         + "the user's own securities. German time. With a security: what lies ahead for it, for a warrant its last day and the "
                         + "reports of the company behind it. Works without any window.",
                 List.of(new DeskTool.Parameter("from", "First day. " + ToolArguments.DAY + " Today when left out.", DeskTool.Kind.TEXT, false),
                         new DeskTool.Parameter("to", "Last day. Left out: the first day alone, or a week when that is left out too.", DeskTool.Kind.TEXT, false),
                         new DeskTool.Parameter("show", "important (default), mine (the user's own securities), reports, economy (central banks and "
-                                + "economic data), dividends, expiry or all.", DeskTool.Kind.TEXT, false),
+                                + "economic data), dividends, company (general meetings, splits, new shares, listings), expiry or all.", DeskTool.Kind.TEXT, false),
                         new DeskTool.Parameter("security", "Only the dates of this one: name, WKN, ISIN or US symbol. Three months ahead when no days are given.",
                                 DeskTool.Kind.TEXT, false)),
                 arguments -> DeskToolResult.text(events(ToolArguments.of(arguments)))));
@@ -147,7 +147,7 @@ public final class CalendarTools {
                 for (CalendarSelection selection : CalendarSelection.values()) {
                     if (selection.name().equalsIgnoreCase(word) || selection.label().equalsIgnoreCase(word)) yield selection;
                 }
-                throw new IllegalArgumentException("„" + word + "“ gibt es bei show nicht. Möglich sind important, mine, reports, economy, dividends, expiry und all.");
+                throw new IllegalArgumentException("„" + word + "“ gibt es bei show nicht. Möglich sind important, mine, reports, economy, dividends, company, expiry und all.");
             }
         };
     }

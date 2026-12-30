@@ -1,7 +1,6 @@
 package demo.ui.fx.research.sectors;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
-import javafx.geometry.Pos;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.Tooltip;
@@ -49,6 +48,10 @@ final class MarketCells {
         column.setPrefWidth(width);
         column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
         column.setCellFactory(ignored -> new TableCell<>() {
+            {
+                if (right) getStyleClass().add("number");
+            }
+
             @Override protected void updateItem(R item, boolean empty) {
                 super.updateItem(item, empty);
                 getStyleClass().removeAll("market-up", "market-down");
@@ -58,7 +61,6 @@ final class MarketCells {
                     return;
                 }
                 setText(text.apply(item));
-                if (right) setAlignment(Pos.CENTER_RIGHT);
                 BigDecimal value = sign.apply(item);
                 if (value != null && value.signum() != 0) getStyleClass().add(value.signum() > 0 ? "market-up" : "market-down");
                 String hint = tooltip.apply(item);

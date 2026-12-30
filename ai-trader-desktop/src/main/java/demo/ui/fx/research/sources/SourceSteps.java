@@ -28,6 +28,9 @@ final class SourceSteps {
         /** Asks a source once more. */
         void ask(String id);
 
+        /** Whether there is anything to ask it now; some are only asked for something particular. */
+        boolean asks(String id);
+
         /** Asks KeePass once more, and with it every source that waits for it. */
         void keePass();
 
@@ -66,18 +69,22 @@ final class SourceSteps {
         String id = status.source().id();
         return switch (status.state()) {
             case DELIVERS, EMPTY, ASKING -> Optional.empty();
-            case UNTRIED -> Optional.of(new Step("Jetzt prüfen", () -> desk.ask(id)));
+            case UNTRIED -> ask(id, "Jetzt prüfen");
             case OFF, WAITS, FAILED, PARTLY -> Optional.ofNullable(switch (status.help()) {
-                case SWITCHED_OFF -> new Step("Einschalten", () -> use(id, true));
+                case SWITCHED_OFF -> optional(id) ? new Step("Einschalten", () -> use(id, true)) : null;
                 case KEY -> new Step("Schlüssel eintragen", () -> desk.access(id));
                 case CONTACT -> new Step("Kontakt eintragen", () -> desk.access(SourceCatalog.SEC.id()));
                 // It is opened by the user; the program can only look again, which it also does by itself while the list is open.
                 case KEEPASS -> coupled() ? new Step("Erneut prüfen", desk::keePass) : new Step("KeePass koppeln", () -> desk.access(KeePassAccess.ID));
                 case LOGIN -> login();
                 case SETUP -> setUp(id);
-                case NOTHING -> usedUp(id) ? null : new Step("Erneut prüfen", () -> desk.ask(id));
+                case NOTHING -> usedUp(id) ? null : ask(id, "Erneut prüfen").orElse(null);
             });
         };
+    }
+
+    private Optional<Step> ask(String id, String text) {
+        return desk.asks(id) ? Optional.of(new Step(text, () -> desk.ask(id))) : Optional.empty();
     }
 
     private Step setUp(String id) {

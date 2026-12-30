@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.impact.WorldImpact.Since;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.domain.world.CaseDirection;
+import com.aresstack.aitrader.domain.world.CaseReport;
 import com.aresstack.aitrader.domain.world.WorldCase;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
@@ -33,6 +34,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One event: what it is about, which countries take part, which shares it reaches with their prices since, why it does
@@ -84,7 +86,7 @@ final class CaseView extends BorderPane {
     private final Actions actions;
     private final Companies companies;
     private final ZoneId zone;
-    private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück zu den Vorgängen");
+    private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück");
     private final Label title = new Label();
     private final Label course = new Label();
     private final CourseStrip strip = new CourseStrip();
@@ -121,7 +123,7 @@ final class CaseView extends BorderPane {
         course.getStyleClass().add("case-line");
         course.setWrapText(true);
         AdvisorMay.press(back).setOnAction(event -> actions.back());
-        showBack(false);
+        showBack(false, "Zurück");
         VBox titles = new VBox(1, title, course);
         titles.setMinWidth(0);
         HBox.setHgrow(titles, Priority.ALWAYS);
@@ -223,10 +225,22 @@ final class CaseView extends BorderPane {
         return tip;
     }
 
-    /** In a one-column window an arrow leads back to the events. */
-    void showBack(boolean wanted) {
+    /** Where the page stands in place of something else, an arrow leads back there. */
+    void showBack(boolean wanted, String where) {
         back.setVisible(wanted);
         back.setManaged(wanted);
+        back.setTooltipText(where);
+    }
+
+    /** Turns to the reports and to this one among them, e.g. after a click on a headline. */
+    void showReport(String id) {
+        tabs.getSelectionModel().select(reportsTab);
+        reports.reveal(id);
+    }
+
+    /** For tests: the report chosen among those of the event. */
+    Optional<CaseReport> chosenReport() {
+        return reports.chosen();
     }
 
     ImpactTable table() {

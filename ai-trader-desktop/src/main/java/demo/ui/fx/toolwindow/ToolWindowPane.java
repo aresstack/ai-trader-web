@@ -3,9 +3,7 @@ package demo.ui.fx.toolwindow;
 import demo.ui.fx.ui.FittedContent;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.PanelHeader;
-import javafx.geometry.Side;
 import javafx.scene.Node;
-import javafx.scene.control.ContextMenu;
 import javafx.scene.layout.BorderPane;
 
 /**
@@ -22,29 +20,21 @@ final class ToolWindowPane extends BorderPane {
         getStyleClass().add("tool-window");
         PanelHeader header = new PanelHeader(tool.title());
         header.getStyleClass().add("tool-header");
-        // Only panels that have options get the button; an empty menu would be a dead control.
-        if (tool.options() != null && !tool.options().get().isEmpty()) {
-            IconButton options = new IconButton(Icons.MORE, "Optionen");
-            ContextMenu menu = new ContextMenu();
-            options.setOnAction(event -> {
-                menu.getItems().setAll(tool.options().get());
-                menu.show(options, Side.BOTTOM, 0, 0);
-            });
-            header.addControl(options);
-        }
+        if (tool.options() != null) header.setOptions(tool.options());
         if (onFloat != null) {
             IconButton floating = new IconButton(Icons.UNDOCK, "Als Fenster in die Mitte");
             floating.setOnAction(event -> onFloat.run());
-            header.addControl(floating);
+            header.addButton(floating, PanelHeader.Stays.SHORT);
         }
         IconButton hide = new IconButton(Icons.MINIMIZE, "Ausblenden");
         hide.setOnAction(event -> onHide.run());
-        header.addControl(hide);
+        header.addButton(hide, PanelHeader.Stays.ALWAYS);
         ToolHeader own = tool.header() == null ? null : tool.header().get();
         if (own != null) {
-            header.titleLabel().textProperty().bind(own.title());
+            header.titleProperty().bind(own.title());
             header.setTitleLead(own.lead());
-            if (own.centre() != null) header.setCentre(own.centre(), own.beside(), own.controls());
+            header.setTitleCard(own.card());
+            header.setContent(own.centre(), own.beside(), own.controls());
         }
         setTop(header);
         setCenter(new FittedContent(content));
