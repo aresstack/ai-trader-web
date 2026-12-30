@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.ProductPrice;
 import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
@@ -395,6 +396,15 @@ public final class TradeIdeas {
         return load(idea.security()).flatMap(stock -> TypicalProducts.Need.of(stock, idea.levels(), idea.horizon(), today, parts.facts()))
                 .map(need -> need.until(ends.isAfter(today) ? ends : today.plusDays(1)))
                 .map(need -> parts.products().follow(new IdeaProducts.Wanted(idea.security(), need), idea.products(), then)).orElse(() -> { });
+    }
+
+    /**
+     * Whether a product an idea can be followed with costs more than usual, and what is left at the target once the share has
+     * calmed down; empty for a calculated product. Reads the stored prices of the share, so call it on a worker.
+     */
+    public Optional<ProductPrice> price(TradeIdea idea, IdeaProduct product) {
+        if (product.typical()) return Optional.empty();
+        return parts.facts().fluctuation(idea.security()).flatMap(past -> ProductPrice.of(product, idea.levels(), past));
     }
 
     private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {

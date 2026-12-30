@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.ideas.ScoreLine;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -248,7 +249,7 @@ public final class IdeaSelection {
         checks.add(spread.isPresent() ? "Geld und Brief liegen " + IdeaText.number(spread.getAsDouble(), 2) + " % auseinander"
                 : "Geld- und Briefkurs gerade nicht bekannt");
 
-        List<IdeaReason> objections = objections(draft, dates, today, levels, carrier.record());
+        List<IdeaReason> objections = objections(draft, dates, today, levels, carrier.record(), context.preferences().product());
         List<ScoreLine> score = score(draft, carrier.record(), levels, objections, context);
         int points = score.stream().mapToInt(ScoreLine::points).sum();
         if (points < ENOUGH_POINTS) {
@@ -347,8 +348,11 @@ public final class IdeaSelection {
         return List.copyOf(ids);
     }
 
-    /** @param record the measurement of the rule that carries the idea; its points are counted on their own */
-    private static List<IdeaReason> objections(Draft draft, IdeaFacts.Dates dates, LocalDate today, PriceLevels levels, TrackRecord record) {
+    /**
+     * @param record  the measurement of the rule that carries the idea; its points are counted on their own
+     * @param product what the user would follow the idea with
+     */
+    private static List<IdeaReason> objections(Draft draft, IdeaFacts.Dates dates, LocalDate today, PriceLevels levels, TrackRecord record, TraderProfile.Product product) {
         List<IdeaReason> all = new ArrayList<>();
         for (Candidate part : draft.parts) {
             for (IdeaReason objection : part.objections()) {
@@ -367,6 +371,11 @@ public final class IdeaSelection {
         all.sort(Comparator.comparingInt(IdeaReason::points).reversed());
         boolean weighty = record != null && record.enough() && record.mean() <= 0;
         all.add(weighty ? 0 : all.size(), new IdeaReason("messung", ReasonOrigin.CHART, IdeaText.doubt(record), IdeaText.sentence(record), 0));
+        if (!weighty && product == TraderProfile.Product.WARRANT && record != null) {
+            record.withWarrant().filter(warrant -> Math.round(warrant.mean()) <= 0).ifPresent(warrant -> all.add(0, new IdeaReason("messung", ReasonOrigin.CHART,
+                    "Für einen Optionsschein reichte die Regel bisher nicht: im Mittel " + IdeaText.whole(warrant.mean()) + " je Fall. Zeitwert und Spanne kosteten mehr, als die Aktie brachte.",
+                    IdeaText.warrant(record), 0)));
+        }
         return all;
     }
 

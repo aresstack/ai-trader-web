@@ -371,6 +371,8 @@
     -fx-background-radius: 3; -fx-border-radius: 3; -fx-text-fill: -at-text; -fx-padding: 3 6;
     -fx-prompt-text-fill: -at-text-faint; -fx-highlight-fill: -at-selection;
 }
+/* JavaFX writes what is selected in white, which cannot be read on the pale colour behind it. */
+.text-field { -fx-highlight-text-fill: -at-text; }
 .combo-box-base { -fx-padding: 0; }
 .text-field:focused { -fx-border-color: -at-accent; }
 .combo-box .list-cell { -fx-background-color: transparent; -fx-text-fill: -at-text; -fx-padding: 3 6; }
