@@ -19,9 +19,10 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.product.ProductSituation;
+import com.aresstack.aitrader.domain.product.ProductText;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
@@ -38,6 +39,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -51,7 +53,6 @@ public final class QuoteTools {
     /** More securities than this are answered with the daily prices that are kept already, so the broker is not asked for a year each. */
     private static final int READ_HISTORY = 3;
     private static final int YEAR = 260;
-    private static final String POINTS = "Punkte";
     private static final Pattern PAIR = Pattern.compile("([A-Za-z]{3})\\s*[/\\- ]\\s*([A-Za-z]{3})");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE dd.MM.", Locale.GERMANY);
@@ -61,20 +62,25 @@ public final class QuoteTools {
     private final ListingPreference preference;
     private final Supplier<Optional<DailyHistory>> history;
     private final Supplier<ProductLinks> links;
+    private final Function<Instrument, Optional<ProductSituation>> products;
     private final Supplier<CurrencyRates> rates;
     private final Executor worker;
     private final Clock clock;
     private final ZoneId zone;
     private Duration patience = Duration.ofSeconds(25);
 
-    /** @param worker reads several securities at once */
-    public QuoteTools(NamedSecurities securities, MarketOverview market, ListingPreference preference, Supplier<Optional<DailyHistory>> history,
-                      Supplier<ProductLinks> links, Supplier<CurrencyRates> rates, Executor worker, Clock clock, ZoneId zone) {
+    /**
+     * @param products how a warrant, knock-out or certificate stands now; may wait for its prices
+     * @param worker   reads several securities at once
+     */
+    public QuoteTools(NamedSecurities securities, MarketOverview market, ListingPreference preference, Supplier<Optional<DailyHistory>> history, Supplier<ProductLinks> links,
+                      Function<Instrument, Optional<ProductSituation>> products, Supplier<CurrencyRates> rates, Executor worker, Clock clock, ZoneId zone) {
         this.securities = securities;
         this.market = market;
         this.preference = preference;
         this.history = history;
         this.links = links;
+        this.products = products;
         this.rates = rates;
         this.worker = worker;
         this.clock = clock;
@@ -90,7 +96,7 @@ public final class QuoteTools {
         toolbox.register(new DeskTool("market_quote",
                 "What securities, indexes and currencies cost now and how they moved: price, change on the day, bid and ask, the day's "
                         + "range, then a week, a month, a quarter and a year, the distance to the year's high and the usual daily move. "
-                        + "A warrant or certificate comes with its terms and the price of what is behind it. Works without any window. "
+                        + "A warrant or certificate comes with its terms, how far the price behind it still has to move and what a day costs. "
                         + "Ask here before you name a price.",
                 List.of(new DeskTool.Parameter("securities", "Names, WKN, ISIN or US symbols, indexes such as DAX, currency pairs such as EUR/USD; "
                         + "separated by commas, at most " + MOST + ".", DeskTool.Kind.TEXT, true)),
@@ -193,12 +199,10 @@ public final class QuoteTools {
             lines.add(listing.venue() + ": kein Kurs, " + NamedSecurities.reason(unavailable));
             return new Price(null, listing.currency());
         }
-        String currency = unit(listing.currency());
-        // After hours a venue may state 0 for an order without a limit; that is no price.
-        Optional<MarketDataSnapshot.Quote> bid = now.bid().filter(QuoteTools::priced), ask = now.ask().filter(QuoteTools::priced);
-        Optional<MarketDataSnapshot.Quote> last = now.last().filter(QuoteTools::priced);
-        BigDecimal value = last.map(MarketDataSnapshot.Quote::price).orElseGet(() -> bid.isPresent() && ask.isPresent()
-                ? bid.get().price().add(ask.get().price()).divide(BigDecimal.TWO, MathContext.DECIMAL32) : bid.or(() -> ask).map(MarketDataSnapshot.Quote::price).orElse(null));
+        String currency = LivePrices.unit(listing.currency());
+        Optional<MarketDataSnapshot.Quote> bid = now.bid().filter(LivePrices::priced), ask = now.ask().filter(LivePrices::priced);
+        Optional<MarketDataSnapshot.Quote> last = now.last().filter(LivePrices::priced);
+        BigDecimal value = LivePrices.value(now).orElse(null);
         if (value == null) {
             lines.add(listing.venue() + ": kein Kurs");
             return new Price(null, currency);
@@ -217,18 +221,9 @@ public final class QuoteTools {
         if (now.low().isPresent() && now.high().isPresent() && now.low().get().signum() > 0) {
             text.append("; Tag ").append(BriefingText.price(now.low().get(), "")).append(" bis ").append(BriefingText.price(now.high().get(), ""));
         }
-        now.dayVolume().filter(volume -> volume.signum() > 0 && !currency.equals(POINTS)).ifPresent(volume -> text.append("; ").append(BriefingText.number(volume, 0)).append(" Stück gehandelt"));
+        now.dayVolume().filter(volume -> volume.signum() > 0 && !currency.equals(LivePrices.POINTS)).ifPresent(volume -> text.append("; ").append(BriefingText.number(volume, 0)).append(" Stück gehandelt"));
         lines.add(text.toString());
         return new Price(value, currency);
-    }
-
-    /** Indexes are quoted in points, whatever short word the provider has for it. */
-    private static String unit(String currency) {
-        return currency.toUpperCase(Locale.ROOT).startsWith("PKT") ? POINTS : currency;
-    }
-
-    private static boolean priced(MarketDataSnapshot.Quote quote) {
-        return quote.price().signum() > 0;
     }
 
     private String when(Instant time, Instant received) {
@@ -248,6 +243,7 @@ public final class QuoteTools {
     // ── A product and what is behind it ────────────────────────
 
     private void product(ProductLink link, List<String> lines) {
+        CompletableFuture<Optional<ProductSituation>> standing = CompletableFuture.supplyAsync(() -> products.apply(link.instrument()), worker);
         Price own = prices(link.instrument(), lines);
         if (link.state() == ProductLink.State.AMBIGUOUS) {
             lines.add("Worauf es sich bezieht, steht nicht fest: " + String.join(", ", link.candidates().stream().map(Instrument::name).toList())
@@ -274,7 +270,20 @@ public final class QuoteTools {
             lines.add(String.join(", ", state.lines(today()).stream().filter(line -> !line.label().equals("Basiswert"))
                     .map(line -> line.label() + " " + line.value()).toList()));
         }
+        needs(standing).ifPresent(lines::add);
         lines.addAll(behind);
+    }
+
+    /** How much time and movement the product still needs; the price does not wait long for it. */
+    private Optional<String> needs(CompletableFuture<Optional<ProductSituation>> standing) {
+        try {
+            return standing.get(patience.toMillis() / 3, TimeUnit.MILLISECONDS).map(ProductText::sentence).filter(sentence -> !sentence.isBlank());
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException unknown) {
+            standing.cancel(false);
+        }
+        return Optional.empty();
     }
 
     // ── How it moved ───────────────────────────────────────────
@@ -285,7 +294,7 @@ public final class QuoteTools {
         if (series == null || series.bars().size() < 2) return;
         List<DailyBar> bars = series.bars();
         DailyBar last = bars.get(bars.size() - 1);
-        String currency = unit(series.listing().currency());
+        String currency = LivePrices.unit(series.listing().currency());
         // The day that still runs has its bar already.
         String until = last.session().equals(today()) ? "heute" : "zum Schluss am " + DAY.format(last.session());
         List<String> parts = new ArrayList<>();

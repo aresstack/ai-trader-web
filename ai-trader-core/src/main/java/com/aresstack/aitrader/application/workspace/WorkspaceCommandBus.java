@@ -51,6 +51,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** The central window the user worked in last, by perspective id. */
     private final Map<String, String> lastWindow = new ConcurrentHashMap<>();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
+    private final WayBack wayBack;
 
     public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
                                Watchlists watchlists, ConnectionActions connection) {
@@ -71,6 +72,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         this.watchlists = watchlists;
         this.connection = connection == null ? ConnectionActions.unavailable() : connection;
         this.executor = Objects.requireNonNull(executor, "executor");
+        wayBack = new WayBack(perspectives, watchlists, this::areaOrUsual, this::handle);
         perspectives.observe(event -> {
             if (event instanceof PerspectiveEvent.Opened opened) executor.execute(() -> restoreSelections(opened.perspective().id()));
         });
@@ -133,8 +135,10 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private CommandResult handle(WorkspaceCommand command) {
+        var step = wayBack.before(command);
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
+        Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
         rememberFocus(command, result);
         rememberWindow(command, result);
         followFocus(workspace());
@@ -194,10 +198,23 @@ public final class WorkspaceCommandBus implements CommandBus {
                 yield CommandResult.ok(workspace().state(), id);
             }
             case ClosePerspective close -> { perspectives.close(close.perspectiveId()); yield CommandResult.ok(workspace().state()); }
+            case ResetPerspective reset -> {
+                perspectives.reset(reset.perspectiveId());
+                restoreSelections(reset.perspectiveId());
+                perspectives.activate(reset.perspectiveId());
+                yield CommandResult.ok(workspace().state());
+            }
             case ActivatePerspective activate -> { perspectives.activate(activate.perspectiveId()); yield CommandResult.ok(workspace().state()); }
             case ReorderPerspectives reorder -> { perspectives.reorder(reorder.perspectiveIds()); yield CommandResult.ok(workspace().state()); }
             case AddToWatchlist add -> addToWatchlist(workspace(), add);
             case RemoveFromWatchlist remove -> removeFromWatchlist(workspace(), remove);
+            case DeleteWatchlist delete -> {
+                if (watchlists == null) yield CommandResult.failed(workspace().state(), "Watchlists nicht verfügbar.");
+                watchlists.delete(delete.watchlistId());
+                yield CommandResult.ok(workspace().state());
+            }
+            case Undo ignored -> perspectives.history().undo().map(step -> CommandResult.ok(workspace().state()))
+                    .orElseGet(() -> CommandResult.failed(workspace().state(), "Es gibt nichts mehr, was sich rückgängig machen lässt."));
             case PrepareOrder prepare -> prepareOrder(workspace(), prepare);
             case OpenNewsArticle open -> emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
             case Connect ignored -> { connection.connect(); yield CommandResult.ok(workspace().state()); }

@@ -21,12 +21,12 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The common right-click entries of a security: registered once, appended to every window's own menu. */
+/** The common right-click entries of a security: registered once, in every window's own menu at the place it wants. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class InstrumentActionsTest {
     private static final Instrument SHARE = new Instrument("DEMO1", "Demo Industrie AG", "Xetra", "EUR");
 
-    @Test void everyOpeningShowsTheEntriesOnceBelowTheWindowsOwn() throws Exception {
+    @Test void everyOpeningShowsTheEntriesOnceAndInBlocks() throws Exception {
         try {
             Platform.startup(() -> Platform.setImplicitExit(false));
         } catch (IllegalStateException alreadyRunning) {
@@ -51,7 +51,7 @@ class InstrumentActionsTest {
                 Instrument[] clicked = {SHARE};
                 InstrumentActions.attach(services, menu, () -> Optional.ofNullable(clicked[0])
                         .map(instrument -> new InstrumentActions.Target(instrument, null, null, PanelKind.WATCHLIST, root)));
-                List<String> expected = List.of("Entfernen", "—", "Im Übungskonto kaufen", "Alarm für Demo Industrie AG", "Berater fragen");
+                List<String> expected = List.of("Entfernen", "—", "Im Übungskonto kaufen", "Alarm für Demo Industrie AG", "—", "Berater fragen");
                 for (int opening = 0; opening < 2; opening++) {
                     menu.show(root, 10, 10);
                     assertEquals(expected, texts(menu));
@@ -62,6 +62,24 @@ class InstrumentActionsTest {
                 menu.show(root, 10, 10);
                 assertEquals(List.of("Entfernen"), texts(menu));
                 menu.hide();
+
+                // A window says where they belong: below what it is for, above what only concerns its list.
+                actions.register("product", 50, target -> List.of(new MenuItem("Zur Aktie")));
+                actions.register("trading", 300, target -> List.of(new MenuItem("Handelsplan")));
+                ContextMenu list = new ContextMenu(new MenuItem("Im neuen Chart zeigen"), InstrumentActions.place(), new MenuItem("Entfernen"));
+                InstrumentActions.attach(services, list, () -> Optional.ofNullable(clicked[0])
+                        .map(instrument -> new InstrumentActions.Target(instrument, null, null, PanelKind.WATCHLIST, root)));
+                for (int opening = 0; opening < 2; opening++) {
+                    clicked[0] = SHARE;
+                    list.show(root, 10, 10);
+                    assertEquals(List.of("Im neuen Chart zeigen", "—", "Zur Aktie", "—", "Im Übungskonto kaufen", "Alarm für Demo Industrie AG", "—",
+                            "Handelsplan", "—", "Berater fragen", "—", "Entfernen"), texts(list));
+                    list.hide();
+                    clicked[0] = null;
+                    list.show(root, 10, 10);
+                    assertEquals(List.of("Im neuen Chart zeigen", "—", "Entfernen"), texts(list));
+                    list.hide();
+                }
             } finally {
                 stage.close();
             }

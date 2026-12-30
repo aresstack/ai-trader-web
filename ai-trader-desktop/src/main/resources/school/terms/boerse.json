@@ -243,7 +243,7 @@
     "short": "Der Abstand zwischen Geldkurs und Briefkurs. Ihn verlierst du in dem Moment, in dem du kaufst.",
     "example": "Kauf zu 1,00 €, Verkauf zu 0,98 €: 2 % sind weg, ohne dass sich etwas bewegt hat.",
     "watch": "Bei Aktien aus großen Indizes sind 0,1 % üblich, bei Optionsscheinen oft 1 % und mehr. Früh, spät und nachts wird sie breiter.",
-    "show": {"window": "exchanges", "target": "Spread %"},
+    "show": {"window": "exchanges", "target": "Spanne"},
     "related": ["Geldkurs", "Briefkurs", "Gebühren", "Liquidität"],
     "lesson": "derivate/spanne-und-emittent"
   },

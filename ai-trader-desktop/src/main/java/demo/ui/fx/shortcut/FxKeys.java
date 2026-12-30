@@ -33,6 +33,19 @@ public final class FxKeys {
         });
     }
 
+    /** For the edge of a menu entry: the same keys, written as on a German keyboard, "Strg+Umschalt+K". */
+    static Optional<KeyCombination> shown(KeyChord chord) {
+        return combination(chord).map(keys -> new KeyCombination() {
+            @Override public boolean match(KeyEvent event) {
+                return keys.match(event);
+            }
+
+            @Override public String getDisplayText() {
+                return chord.display();
+            }
+        });
+    }
+
     /** The chord of a key press, or empty while only modifiers are held. */
     public static Optional<KeyChord> chord(KeyEvent event) {
         KeyCode code = event.getCode();
