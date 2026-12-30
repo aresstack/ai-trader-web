@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.briefing;
 
 import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
@@ -49,7 +50,8 @@ public final class BriefingFacts {
     /** Headlines about the security, ranked. */
     public static final Part<List<NewsRanking.Ranked>> NEWS = new Part<>("Nachrichten");
     public static final Part<List<CalendarEntry>> CALENDAR = new Part<>("Termine");
-    public static final Part<List<ReportDays.ReportDay>> REPORTS = new Part<>("Berichtstage");
+    /** The former reports of the company and what they did to its price, from every source the program has. */
+    public static final Part<EarningsRecord> REPORTS = new Part<>("Frühere Berichte");
     /** An index: its members and how each of them moved. */
     public static final Part<IndexPulse> MEMBERS = new Part<>("Zusammensetzung");
     /** A fund: what it holds and costs. */
