@@ -4,6 +4,7 @@ wert = "SAP"
 
 p = desk.prices(wert, days=3650)
 name, kurs, tage = p.attrs["name"], p["close"].to_numpy(), p.index
+wer = name if p.attrs["currency"] else f"der {name}"  # ein Index
 if len(p) < 120:
     raise desk.DataError(f"Von {name} gibt es erst {len(p)} Handelstage. Das reicht für diese Frage nicht.")
 
@@ -48,29 +49,48 @@ zurueck = faelle["Tage zurück zum Hoch"].fillna(np.inf)
 def dauer(handelstage):
     if handelstage < 8:
         return f"{handelstage:.0f} Handelstage"
-    return f"{handelstage / 5:.0f} Wochen" if handelstage < 42 else f"{handelstage / 21:.0f} Monate"
+    if handelstage < 42:
+        return f"{handelstage / 5:.0f} Wochen"
+    return f"{handelstage / 21:.0f} Monate" if handelstage < 504 else f"{handelstage / 252:.0f} Jahre"
 
 
-print(f"Fällt der Kurs von {name} um mindestens {mindestens} %, ist üblicherweise nach {tiefe.median():.0f} % Schluss. "
+print(f"Fällt {wer} um mindestens {mindestens} %, ist üblicherweise nach {tiefe.median():.0f} % Schluss. "
       f"Vier von fünf Rückgängen endeten, bevor {tiefe.quantile(0.8):.0f} % verloren waren.\n")
 print(f"Bis zum Tief dauerte es üblicherweise {dauer(abwaerts.median())}.", end=" ")
 haelfte, viele = np.quantile(zurueck, [0.5, 0.75], method="higher")
 if np.isfinite(haelfte):
-    print(f"Von dort zurück zum alten Hoch brauchte jeder zweite Fall höchstens {dauer(haelfte)}, "
-          + (f"drei von vier höchstens {dauer(viele)}.\n" if np.isfinite(viele) else "mehr als jeder vierte hat es bis heute nicht geschafft.\n"))
+    print("Von dort zurück zum alten Hoch "
+          + (f"brauchte jeder zweite Fall höchstens {dauer(haelfte)}, mehr als jeder vierte hat es bis heute nicht geschafft.\n" if np.isinf(viele)
+             else f"brauchten drei von vier Fällen höchstens {dauer(viele)}.\n" if dauer(viele) == dauer(haelfte)
+             else f"brauchte jeder zweite Fall höchstens {dauer(haelfte)}, drei von vier höchstens {dauer(viele)}.\n"))
 else:
     print("Das alte Hoch hat der Kurs nach mehr als der Hälfte der Fälle bis heute nicht wieder erreicht.\n")
 
-stand = (1 - kurs[-1] / kurs[hoch]) * 100
-if tief is None:
-    print(f"Zurzeit steht er {stand:.1f} % unter dem letzten Hoch vom {tage[hoch]:%d.%m.%Y}. So ein Rückgang läuft gerade nicht.\n")
-else:
+
+def unter(stelle):
+    return (1 - kurs[-1] / kurs[stelle]) * 100
+
+
+if tief is not None:
     bisher = (1 - kurs[tief] / kurs[hoch]) * 100
     tiefer = tiefe[tiefe > bisher]
-    print(f"Zurzeit läuft so ein Rückgang: Seit dem {tage[hoch]:%d.%m.%Y} ging es bis zu {bisher:.0f} % abwärts, jetzt sind es {stand:.0f} %. "
-          + (f"Von {len(faelle)} früheren gingen {len(tiefer)} noch tiefer, üblicherweise bis {tiefer.median():.0f} %.\n" if len(tiefer)
-             else f"Tiefer ging es bei keinem der {len(faelle)} früheren.\n"))
-print(f"Gezählt sind {len(faelle)} Rückgänge aus {(tage[-1] - tage[0]).days / 365.25:.0f} Jahren.")
+    stand = (f"Zurzeit läuft so ein Rückgang: Seit dem {tage[hoch]:%d.%m.%Y} ging es "
+             + (f"{bisher:.0f} % abwärts, und tiefer als jetzt stand der Kurs seitdem nicht. " if tief == len(kurs) - 1
+                else f"bis zu {bisher:.0f} % abwärts, jetzt sind es {unter(hoch):.0f} %. ")
+             + (f"Tiefer ging es bei keinem der {len(faelle)} früheren." if tiefer.empty
+                else f"Von {len(faelle)} früheren ging nur einer noch tiefer, bis {tiefer.iloc[0]:.0f} %." if len(tiefer) == 1
+                else f"Von {len(faelle)} früheren gingen {len(tiefer)} noch tiefer, üblicherweise bis {tiefer.median():.0f} %."))
+elif unter(hoch) >= 1:
+    stand = f"Zurzeit steht der Kurs {unter(hoch):.1f} % unter dem letzten Hoch vom {tage[hoch]:%d.%m.%Y}. Ein Rückgang von {mindestens} % ist das noch nicht."
+else:
+    stand = "Zurzeit läuft kein solcher Rückgang."
+# Nach einem langen Abstieg in mehreren Stufen ist der höchste Stand viel weiter weg als das letzte Hoch.
+spitze = kurs.argmax()
+if unter(spitze) >= max(mindestens, unter(hoch) + 1):
+    stand += f" Gegenüber dem höchsten Stand dieser Jahre vom {tage[spitze]:%d.%m.%Y} liegt der Kurs {unter(spitze):.0f} % tiefer."
+print(stand + "\n")
+print(f"Gezählt sind {len(faelle)} Rückgänge aus {(tage[-1] - tage[0]).days / 365.25:.0f} Jahren. "
+      f"Zu Ende ist einer, sobald der Kurs vom Tief aus wieder um {mindestens} % gestiegen ist.")
 
 fig, ax = plt.subplots()
 ax.plot(tage, kurs, label="Kurs")

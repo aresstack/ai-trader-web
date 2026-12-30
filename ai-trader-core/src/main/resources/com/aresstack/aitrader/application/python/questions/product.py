@@ -10,6 +10,9 @@ if art == "Express-Zertifikat":
 steigt, faktor, barriere = t.attrs["rises"], t.attrs["factor"], t.attrs["barrier"] if t.attrs["watched"] else None
 endet = "Turbo" in art
 kauf, waehrung = t.attrs["ask"] or t.attrs["bid"], t.attrs["price_currency"] or "Punkte"
+# Ein Index kostet keine Währung, sondern Punkte, und kaufen kann man nur einen ETF auf ihn.
+wer, selbst = (aktie, aktie + " selbst") if t.attrs["price_currency"] else (f"der {aktie}", f"einem ETF auf den {aktie}")
+stellen = 4 if jetzt < 2 else 2 if jetzt < 1000 else 0
 # Gebühren als Teil des Einsatzes; ohne Einsatz sind sie nicht bekannt.
 einsatz = t.attrs["stake"]
 kaufen, verkaufen, aktienorder = (t.attrs[was] / einsatz if einsatz else 0 for was in ("fee_buy", "fee_sell", "fee_share"))
@@ -88,24 +91,24 @@ print(f"In {gelohnt:.0f} von 100 früheren Zeiträumen hätte sich {dieser} {sch
 grenze = schwelle(kauf * (1 + kaufen)) if frist == letzter else None
 if grenze:
     noch = (grenze > jetzt) == steigt
-    print(f"Dafür {'muss' if noch else 'darf'} {aktie} bis dahin {'mindestens' if noch else 'höchstens'} um {abs(grenze / jetzt - 1) * 100:.1f} % "
-          f"{'steigen' if grenze > jetzt else 'fallen'}, auf {grenze:,.2f} {waehrung}.\n")
+    print(f"Dafür {'muss' if noch else 'darf'} {wer} bis dahin {'mindestens' if noch else 'höchstens'} um {abs(grenze / jetzt - 1) * 100:.1f} % "
+          f"{'steigen' if grenze > jetzt else 'fallen'}, auf {grenze:,.{stellen}f} {waehrung}.\n")
 elif frist == letzter and t[letzter].max() <= kauf * (1 + kaufen):
     print("Selbst im besten Fall zahlt die Bank am letzten Tag weniger aus, als der Kauf mit Gebühr kostet.\n")
 if endet:
-    print(f"Der Knock-out kommt, sobald {aktie} {barriere:,.2f} {waehrung} berührt, das sind {abs(barriere / jetzt - 1) * 100:.1f} % {'weniger' if steigt else 'mehr'} als jetzt.\n")
+    print(f"Der Knock-out kommt, sobald {wer} {barriere:,.{stellen}f} {waehrung} berührt, das sind {abs(barriere / jetzt - 1) * 100:.1f} % {'weniger' if steigt else 'mehr'} als jetzt.\n")
 elif barriere:
-    print(f"In {hundert(beruehrt):.0f} von 100 hätte {aktie} vorher die Barriere bei {barriere:,.2f} {waehrung} berührt"
+    print(f"In {hundert(beruehrt):.0f} von 100 hätte {wer} vorher die Barriere bei {barriere:,.{stellen}f} {waehrung} berührt"
           + (", damit wäre der Bonus verloren.\n" if "Bonus" in art else ".\n"))
 
 jahre = dauer / 365.25
 im_jahr, ohne = ((kurs[-1] / kurs[0]) ** (1 / jahre) - 1) * 100, hundert(ergebnisse(frist, ohne_trend=True)[0] > 0)
 if abs(ohne - gelohnt) >= 3:
-    print(f"{aktie} ist in dieser Zeit im Schnitt um {abs(im_jahr):.0f} % im Jahr {'gestiegen' if im_jahr > 0 else 'gefallen'}. "
+    print(f"{wer[0].upper() + wer[1:]} ist in dieser Zeit im Schnitt um {abs(im_jahr):.0f} % im Jahr {'gestiegen' if im_jahr > 0 else 'gefallen'}. "
           f"Ohne diesen Trend wären es {ohne:.0f} statt {gelohnt:.0f} von 100 gewesen.\n")
 if steigt:
-    selbst = netto(verlauf(frist)[2] / jetzt, aktienorder, aktienorder)
-    print(f"Mit {aktie} selbst hätte es sich in {hundert(selbst > 0):.0f} von 100 gelohnt, im Schnitt wäre es {betrag(selbst.mean())} gewesen.\n")
+    direkt = netto(verlauf(frist)[2] / jetzt, aktienorder, aktienorder)
+    print(f"Mit {selbst} hätte es sich in {hundert(direkt > 0):.0f} von 100 gelohnt, im Schnitt wäre es {betrag(direkt.mean())} gewesen.\n")
 if not einsatz:
     gebuehren = "Gebühren sind nicht abgezogen."
 elif not kaufen and not verkaufen:
@@ -116,7 +119,7 @@ else:
                  + (", die Auszahlung am letzten Tag ist frei." if letzter and verkaufen else "."))
 print(f"Gerechnet ist mit {len(ergebnis)} Zeiträumen aus {jahre:.0f} Jahren. Sie überschneiden sich, ganz verschieden sind nur {dauer // frist}. "
       f"Was ein Verkauf{' vor dem letzten Tag' if letzter else ''} bringt, ist geschätzt.\n\n{gebuehren}"
-      + (" Der Wechselkurs bleibt, wie er ist." if waehrung not in ("Punkte", t.attrs["currency"]) else ""))
+      + (" Umgerechnet ist mit dem Wechselkurs von heute." if waehrung not in ("Punkte", t.attrs["currency"]) else ""))
 
 unten, oben = max(-100, ergebnis.min()), max(5, np.quantile(ergebnis, 0.98))
 breite = next(b for b in (1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 10_000) if (oben - unten) / b <= 24)
