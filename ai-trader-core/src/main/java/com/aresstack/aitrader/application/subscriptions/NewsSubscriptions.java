@@ -134,12 +134,6 @@ public final class NewsSubscriptions {
         return listing == null ? List.of() : listing.items();
     }
 
-    /** When the headline was published that stands at this place of a subscription's list, or its last one; empty without any. */
-    public Optional<Instant> published(String id, int place) {
-        List<ExternalNewsItem> items = items(id);
-        return items.isEmpty() ? Optional.empty() : Optional.of(time(items.get(Math.min(place, items.size()) - 1)));
-    }
-
     /** The running subscription whose headlines name this {@link NewsSubscription#origin}. */
     public Optional<NewsSubscription> byOrigin(String origin) {
         return list().stream().filter(subscription -> subscription.origin().equals(origin)).findFirst();

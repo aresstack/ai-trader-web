@@ -24,9 +24,9 @@ Kopf. Berichte, die zu keiner Hypothese gehören, stehen darunter.
 | Was noch fehlt | Datenlücken, zugeklappt |
 
 „Neu“ und der Stift öffnen denselben Dialog. Wertpapiere werden mit Namen, WKN oder ISIN gesucht, ein Optionsschein steht für
-seinen Basiswert. Kriterien, die das Programm misst, stellt der Nutzer aus Wertpapier, Bewegung und Zahl zusammen („Demo US
-Corp steigt um mehr als 10 %“); daneben gehen eigene Worte. Jede Änderung ist eine neue Fassung, gemessen wird weiter ab der
-ersten.
+seinen Basiswert. Kennt das Programm den nicht sicher, fragt es unter der Suche, worauf sich der Schein bezieht, bei mehreren
+der Reihe nach. Kriterien, die das Programm misst, stellt der Nutzer aus Wertpapier, Bewegung und Zahl zusammen („Demo US Corp
+steigt um mehr als 10 %“); daneben gehen eigene Worte. Jede Änderung ist eine neue Fassung, gemessen wird weiter ab der ersten.
 
 Im Fenstermenü: kopieren, Länderbezüge, „Stündlich aktualisieren“, Datenbestand. Das Fenster merkt sich Reiter und Hypothese.
 
@@ -34,9 +34,10 @@ Im Fenstermenü: kopieren, Länderbezüge, „Stündlich aktualisieren“, Daten
 
 - Wer eine Hypothese aufschlägt, bekommt sie auf dem neuesten Stand: gerechnet wird von selbst und nur, was veraltet ist. Das
   kostet nichts. Zuerst kommen die Kurse, dann Nachrichten und Firmenzahlen. Eine abgeschlossene Hypothese bleibt, wie sie ist.
-- Das Sprachmodell fragt nur „Mit Einschätzung der Berater“ hinter dem runden Pfeil; der höchste Preis steht im Menü. Gefragt
-  wird über [`BackgroundModel`](../architecture/ki-im-hintergrund.md). Es bekommt die Hypothese und die gespeicherten Befunde,
-  aber nichts aus dem Depot.
+- Das Sprachmodell fragt nur „Mit Einschätzung der Berater“ hinter dem runden Pfeil. Wählbar ist das erst, wenn der höchste
+  Preis dasteht (`PaidItem`), und die Einschätzung sagt selbst, wenn es seither neuere Daten gibt. Gefragt wird über
+  [`BackgroundModel`](../architecture/ki-im-hintergrund.md). Es bekommt die Hypothese und die gespeicherten Befunde, aber
+  nichts aus dem Depot.
 - „Stündlich aktualisieren“ (Vorgabe: aus) rechnet zwei Minuten nach dem Start und dann jede Stunde alle offenen Hypothesen
   nach, ohne Sprachmodell. Tritt dabei ein, was eine widerlegt, kommt genau eine Meldung (`Notifications`); ihr Klick öffnet die
   Hypothese. Den Stand ändert immer nur der Nutzer.
@@ -82,8 +83,11 @@ Absatzmarkt und keinen Zulieferer.
   Hypothese über `WindowMemory.want(id)`.
 
 Gemessen wird nur an Schlusskursen: `DeskEvidence` lässt den Handelstag weg, der beim Lesen noch lief (`SessionTimes`). Ein
-Kriterium wie „schließt über 90 €“ kann deshalb nie während des Tages eintreten. Firmenzahlen liest es wie das Fenster
-Unternehmen, wenn sie fehlen oder älter sind, als die Einstellungen erlauben; steht dort „nur manuell“, nimmt es, was da ist.
+Kriterium wie „schließt über 90 €“ kann deshalb nie während des Tages eintreten. Der Rückblick legt die Schlusskurse seit der
+ersten Fassung im Datenbestand ab; daher misst die Seite auch eine alte Hypothese vom ersten Tag an. Eine Nachrichtenquelle,
+die nicht antwortet, wird als Lücke genannt. Dass es keine Meldungen gibt, ist dagegen eine Antwort. Firmenzahlen liest es wie
+das Fenster Unternehmen, wenn sie fehlen oder älter sind, als die Einstellungen erlauben; steht dort „nur manuell“, nimmt es,
+was da ist.
 
 ## Verfahren im Katalog
 
@@ -95,10 +99,11 @@ Unternehmen, wenn sie fehlen oder älter sind, als die Einstellungen erlauben; s
 | `hypothesis_review` | Hypothese | Tageskurse der genannten Wertpapiere seit der ersten Fassung (oder ab `since`), gemessen an der erwarteten Richtung | 24 Stunden |
 | `hypothesis_synthesis` | Hypothese | die Teilberichte; sortiert nach stützend und widersprechend, auf Wunsch mit der Einschätzung des Sprachmodells | 24 Stunden |
 
-Ein Bericht wird wiederverwendet, solange er jünger ist als die Gültigkeit, Daten gefunden hat, den neuesten Schlusskurs
-kennt, vom selben Verfahren in derselben Version mit denselben Parametern stammt und, bei der Synthese, auf den neuesten
-Fassungen seiner Teilberichte beruht. Ein neuer Versuch, der nichts Neues bringt, wird keine neue Fassung. Teilberichte je
-Wertpapier gehören keiner Hypothese und werden von mehreren Hypothesen geteilt.
+Ein Bericht wird wiederverwendet, solange er jünger ist als die Gültigkeit, Daten gefunden hat, von jedem Wertpapier den
+neuesten Schlusskurs kennt (New York schließt später als Frankfurt), vom selben Verfahren in derselben Version mit denselben
+Parametern stammt und, bei der Synthese, auf den neuesten Fassungen seiner Teilberichte beruht. Ein neuer Versuch, der nichts
+Neues bringt oder keine Daten findet, wird keine neue Fassung. Teilberichte je Wertpapier gehören keiner Hypothese und werden
+von mehreren Hypothesen geteilt.
 
 Jeder Befund trägt seine Art: Fakt (beobachtet, mit Quelle), Zahl (berechnet), Annahme (auch Schätzungen des Anbieters), Schluss
 eines Sprachmodells oder Datenlücke. Die Seite zeigt die Quelle darunter und Annahmen als solche, der kopierte Text ebenso.

@@ -74,11 +74,7 @@ public final class TechnicalMethod implements AnalysisMethod {
         double close = last.close().doubleValue();
         List<Observation> derived = new ArrayList<>();
         Instant observed = last.day().atStartOfDay(ZoneOffset.UTC).toInstant();
-        // The bars themselves go into the data stock, so a later analysis of the past finds what was known when.
-        for (Evidence.Bar bar : bars) {
-            derived.add(new Observation(prices.sourceId(), Observation.Layer.SOURCE, security.subject(), "close", bar.close(), "",
-                    prices.currency(), bar.day().atStartOfDay(ZoneOffset.UTC).toInstant(), null, now));
-        }
+        derived.addAll(prices.closes(security, bars.getFirst().day(), now));
 
         List<Finding> course = new ArrayList<>();
         course.add(Finding.fact("Schlusskurs " + Text.price(last.close(), currency) + " am " + Text.day(last.day(), now) + ".", source));

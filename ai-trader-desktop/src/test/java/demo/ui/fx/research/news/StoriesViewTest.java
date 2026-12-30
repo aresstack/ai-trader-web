@@ -308,23 +308,94 @@ class StoriesViewTest {
         StoriesView view = bench.open(900, 500);
         onFx(() -> {
             view.set(new NewsSettings(Scope.IMPORTANT));
-            ((SearchField) view.lookup("#news-search")).setText("Raumschiff");
             return null;
         });
-        await("no story", () -> onFx(() -> list(view).getItems().isEmpty()));
-        assertContains(text(empty(view)), "Zu „Raumschiff“ gibt es hier keine Meldung.");
-        press(empty(view), "Überall suchen");
-        await("a search elsewhere", () -> text(empty(view)).contains("Thema verfolgen"));
-        assertEquals("Alles", onFx(() -> ((MenuButton) view.lookup("#news-scope")).getText()));
+        search(view, "Raumschiff");
+        await("no story", () -> text(empty(view)).contains("Zu „Raumschiff“ gibt es keine Meldung."));
+        assertEquals("Durchsucht sind alle gespeicherten Nachrichten seit Donnerstag, 24. Dezember.",
+                onFx(() -> ((Label) list(view).getPlaceholder().lookup(".empty-sentence")).getTooltip().getText()));
+        assertContains(text(empty(view)), "Thema verfolgen");
 
+        // There is something, but not among what the filters let through.
         onFx(() -> {
             view.set(new NewsSettings(Scope.ALL).withThemes(Set.of("Zinsen")));
             return null;
         });
-        await("the reason", () -> text(empty(view)).contains("Keine Meldung passt zu deiner Auswahl."));
+        search(view, "Mustermotoren");
+        await("the reason", () -> text(empty(view)).contains("Zu „Mustermotoren“ passt mit diesen Filtern keine Meldung."));
+        press(empty(view), "Filter löschen");
+        await("the hits", () -> rows(view).equals(List.of(OUTLOOK, PLANT)));
+        assertEquals("Mustermotoren", onFx(() -> ((SearchField) view.lookup("#news-search")).getText()), "the question stays");
+
+        search(view, "");
+        onFx(() -> {
+            view.set(new NewsSettings(Scope.ALL).withThemes(Set.of("Zinsen")));
+            return null;
+        });
+        await("the other reason", () -> text(empty(view)).contains("Keine Meldung passt zu deiner Auswahl."));
         press(empty(view), "Alles zeigen");
-        await("all stories", () -> rows(view).contains(OUTLOOK));
-        assertEquals("", onFx(() -> ((SearchField) view.lookup("#news-search")).getText()));
+        await("all stories", () -> rows(view).contains(MARKET));
+    }
+
+    private static void search(StoriesView view, String words) throws Exception {
+        onFx(() -> {
+            ((SearchField) view.lookup("#news-search")).setText(words);
+            return null;
+        });
+    }
+
+    @Test void aSearchFindsWhatIsStoredWhereverItStands() throws Exception {
+        String museum = "Mustermotoren eröffnet Museum", record = "Autobauer meldet Rekordjahr", town = "Stadtfest in Musterhausen gut besucht";
+        bench.kept("k1", museum, Duration.ofDays(40), NewsBench.MOTOREN);
+        bench.kept("k2", record, Duration.ofDays(60), NewsBench.MOTOREN);
+        bench.kept("k3", town, Duration.ofDays(20));
+        StoriesView view = bench.open(900, 700);
+        onFx(() -> {
+            view.set(new NewsSettings(Scope.IMPORTANT));
+            return null;
+        });
+        await("what matters", () -> rows(view).contains(OUTLOOK));
+        search(view, "mustermotoren");
+        await("the oldest report", () -> rows(view).contains(record));
+        // The one from two months ago does not name the company; it is about it all the same.
+        assertEquals(List.of("[Wichtige Treffer]", OUTLOOK, "[Weitere Treffer]", PLANT, museum, record), rows(view));
+        assertTrue(status(view).startsWith("4 Meldungen seit 31.10."), status(view));
+        assertContains(onFx(() -> ((Label) view.lookup("#news-status")).getTooltip().getText()),
+                "Durchsucht sind alle gespeicherten Nachrichten seit Samstag, 31. Oktober.");
+        bench.click(view, museum);
+        await("the article of an old report", () -> text(seen(view, "#news-reader")).contains(museum));
+
+        // Another question takes its place, and without one the window shows its own news again, with nothing of the old days between them.
+        search(view, "stadtfest");
+        await("the other hit", () -> rows(view).equals(List.of("[Treffer in allen Nachrichten]", town)));
+        search(view, "");
+        await("what matters again", () -> rows(view).contains(OUTLOOK) && !rows(view).contains(town));
+        assertFalse(rows(view).contains(museum), rows(view).toString());
+    }
+
+    @Test void whatWasBroughtInForAShareLeavesNoGapsInTheListOfEverything() throws Exception {
+        String museum = "Mustermotoren eröffnet Museum", town = "Stadtfest in Musterhausen gut besucht";
+        bench.kept("k1", museum, Duration.ofDays(20), NewsBench.MOTOREN);
+        bench.kept("k3", town, Duration.ofDays(20));
+        // So much that the end of the list is not in sight; whoever reads on to it asks for older days.
+        for (int k = 0; k < 60; k++) bench.headline("m" + k, "Marktbericht Nummer " + k, Duration.ofMinutes(100 + 7 * k));
+        StoriesView share = bench.open(900, 500), all = bench.open(900, 500);
+        onFx(() -> {
+            share.show(NewsBench.MOTOREN_SHARE);
+            share.set(new NewsSettings(Scope.THIS, NewsPeriod.ONE_MONTH, Set.of(), Set.of(), Set.of()));
+            all.set(new NewsSettings(Scope.ALL));
+            return null;
+        });
+        await("the older news of the share", () -> rows(share).contains(museum));
+        bench.settle();
+        assertFalse(rows(share).contains(town));
+        assertFalse(rows(all).contains(museum), "nobody would see that other news of that day are missing");
+
+        onFx(() -> {
+            all.set(new NewsSettings(Scope.ALL, NewsPeriod.ONE_MONTH, Set.of(), Set.of(), Set.of()));
+            return null;
+        });
+        await("the whole month", () -> rows(all).contains(museum) && rows(all).contains(town));
     }
 
     private static EmptyState empty(StoriesView view) throws Exception {

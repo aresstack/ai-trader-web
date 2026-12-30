@@ -4,16 +4,24 @@ import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
+import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSituation.Level;
 import com.aresstack.aitrader.domain.product.ProductText;
+import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -26,7 +34,7 @@ import java.util.stream.Stream;
 
 /**
  * What a warrant, a knock-out or a certificate brings at any price of its share on any later day: the calculation behind
- * the windows as a table. Whether the user holds it, and how many, a script never learns.
+ * the windows as a table, and what the orders cost. Whether the user holds it, and how many, a script never learns.
  */
 final class LabProducts {
     /** The prices of the share go from a fifth to three times the one now, in steps of a percent. */
@@ -39,10 +47,14 @@ final class LabProducts {
 
     private final ResearchServices services;
     private final LabNames names;
+    private final CostPlanning costs;
+    private final Clock clock;
 
-    LabProducts(ResearchServices services, LabNames names) {
+    LabProducts(ResearchServices services, LabNames names, CostPlanning costs, Clock clock) {
         this.services = services;
         this.names = names;
+        this.costs = costs;
+        this.clock = clock;
     }
 
     /**
@@ -63,7 +75,9 @@ final class LabProducts {
         Map<String, List<?>> columns = new LinkedHashMap<>();
         columns.put("underlying", prices);
         for (int day : days(days, curve)) columns.put(String.valueOf(day), prices.stream().map(price -> rounded(curve.sale(price, day, 0, touched))).toList());
-        return new PythonFrame(columns, about(now, curve, found), ProductText.describe(link) + " (" + (found.wkn().isEmpty() ? found.isin() : found.wkn()) + ")"
+        Map<String, Object> about = about(now, curve, found);
+        about.putAll(fees(now, curve, situations));
+        return new PythonFrame(columns, about, ProductText.describe(link) + " (" + (found.wkn().isEmpty() ? found.isin() : found.wkn()) + ")"
                 + (now.prices().at() == null ? "" : ": Kurs vom " + MADE.format(now.prices().at().atZone(ZoneId.systemDefault()))));
     }
 
@@ -117,6 +131,38 @@ final class LabProducts {
         about.put("days", curve.days().isPresent() ? curve.days().getAsInt() : null);
         about.put("volatility", curve.volatility().isPresent() ? rounded(curve.volatility().getAsDouble() * 100) : null);
         return about;
+    }
+
+    /**
+     * What one order costs in euro when it is as large as the user's usually are; without that size nothing is known. The
+     * share is there to compare with, for an index a fund on it. Blocks.
+     */
+    private Map<String, Object> fees(ProductSituation now, ProductCurve curve, ProductSituations situations) {
+        Map<String, Object> about = new LinkedHashMap<>();
+        for (String none : List.of("stake", "fee_buy", "fee_sell", "fee_share", "fees_assumed")) about.put(none, null);
+        Optional<Money> usual = services.find(TraderProfiles.class).map(profiles -> profiles.current().stakePerTrade());
+        if (usual.isEmpty()) return about;
+        Money stake = usual.get();
+        ProductLink link = now.link();
+        String issuer = curve.terms().issuer(), group = link.type().tariffGroup();
+        String venue = DirectTrading.names(situations.venue(link).orElse(null), issuer);
+        BigDecimal price = now.prices().ask() == null ? now.prices().bid() : now.prices().ask();
+        TypicalCosts.Fee buy = fee(venue, issuer, group, OrderDraft.Side.BUY, stake, price);
+        TypicalCosts.Fee sell = fee(venue, issuer, group, OrderDraft.Side.SELL, stake, price);
+        boolean index = link.subject().isIndex();
+        TypicalCosts.Fee share = fee(index ? "" : DirectTrading.names(link.listing().orElse(null), ""), "", index ? "ETF" : TypicalCosts.SHARE,
+                OrderDraft.Side.BUY, stake, BigDecimal.valueOf(curve.start()));
+        about.put("stake", number(stake.amount()));
+        about.put("fee_buy", number(buy.amount().amount()));
+        about.put("fee_sell", number(sell.amount().amount()));
+        about.put("fee_share", number(share.amount().amount()));
+        about.put("fees_assumed", buy.assumed() || sell.assumed());
+        return about;
+    }
+
+    private TypicalCosts.Fee fee(String venue, String issuer, String group, OrderDraft.Side side, Money stake, BigDecimal price) {
+        BigDecimal pieces = price == null || price.signum() <= 0 ? BigDecimal.ONE : stake.amount().divide(price, 0, RoundingMode.DOWN).max(BigDecimal.ONE);
+        return TypicalCosts.fee(costs, venue, issuer, group, side, pieces, stake, clock.instant());
     }
 
     private static Double level(Optional<Level> level) {

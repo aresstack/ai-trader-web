@@ -271,11 +271,12 @@ class NewsDeskTest {
         assertEquals(List.of("Agentur"), first.publishers(), "one report read at two places has one publisher");
         NewsStory week = desk.board().stories().stream().filter(story -> story.title().startsWith("Wochenrückblick")).findFirst().orElseThrow();
         assertTrue(week.concerns("", "DE0000000009"), "the page says that it belongs to the security");
-        assertTrue(desk.board().reach().isAfter(LocalDate.of(2026, 12, 1)));
+        LocalDate reach = desk.board().reach();
+        assertTrue(reach.isAfter(LocalDate.of(2026, 12, 1)));
 
         desk.olderAbout(SHARE);
         await(() -> titles(desk).contains("Mustermotoren baut Werk in Portugal"));
-        assertEquals(LocalDate.of(2026, 11, 28), desk.board().reach());
+        assertEquals(reach, desk.board().reach(), "nobody asked for everything else of those days");
         desk.olderAbout(SHARE);
         await(() -> pagesRead.size() == 3);
         desk.olderAbout(SHARE);
@@ -288,25 +289,126 @@ class NewsDeskTest {
         assertFalse(titles(desk).contains("Mustermotoren vor hundert Jahren"));
     }
 
-    @Test void whereTheSiteHasNoMoreTheArchiveGoesOn() {
-        Instant earlier = clock.now.minus(Duration.ofDays(40));
-        shelf.add(earlier.atZone(BERLIN).toLocalDate(), List.of(NewsReport.of(new NewsHeadline("a", earlier, "Mustermotoren eröffnet Museum", "Agentur"), earlier)));
+    /** A report of the broker from days ago, as the program kept it. */
+    private NewsReport kept(String id, String title, Duration ago, String... tags) {
+        Instant time = clock.now.minus(ago);
+        NewsReport report = NewsReport.of(new NewsHeadline(id, time, title, "Agentur", List.of(tags)), time);
+        shelf.add(time.atZone(BERLIN).toLocalDate(), List.of(report));
+        return report;
+    }
+
+    private static List<String> all(NewsDesk desk) {
+        return desk.board().stories().stream().map(NewsStory::id).toList();
+    }
+
+    @Test void whatWasKeptAboutASecurityComesBeforeTheNextPageOfTheSite() {
+        kept("museum", "Mustermotoren eröffnet Museum", Duration.ofDays(40));
+        kept("tagged", "Autobauer in Feierlaune", Duration.ofDays(45), "DE0000000009");
+        kept("other", "Stadtfest in Musterhausen gut besucht", Duration.ofDays(40));
         pages.add(List.of(listed("p1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(3))));
+        pages.add(List.of(listed("p2", "Mustermotoren baut Werk in Portugal", Duration.ofDays(3))));
         NewsDesk desk = desk(look());
+        LocalDate reach = desk.board().reach();
+        Focus wide = new Focus(SHARE.id(), SHARE.isin(), "Mustermotoren", "", Set.of(), "Mustermotoren");
         desk.about(SHARE);
         await(() -> titles(desk).contains("Mustermotoren hebt Prognose an"));
-        for (int step = 1; step <= 2; step++) {
-            LocalDate wanted = desk.board().reach().minusDays(14);
-            desk.olderAbout(SHARE);
-            await(() -> desk.board().reach().equals(wanted));
-        }
-        assertTrue(titles(desk).contains("Mustermotoren eröffnet Museum"));
+        desk.olderAbout(SHARE, wide);
+        await(() -> titles(desk).contains("Mustermotoren eröffnet Museum"));
+        assertTrue(all(desk).contains("tagged"), "also where only the tag says so");
+        assertFalse(all(desk).contains("other"), "what else happened then stays put away");
+        List<String> recent = desk.board().recent(BERLIN).stream().map(NewsStory::id).toList();
+        assertEquals(all(desk).stream().filter(id -> !List.of("museum", "tagged").contains(id)).toList(), recent, "the days that are here in full");
+        assertEquals(reach, desk.board().reach());
         assertEquals(List.of(0), pagesRead);
-        LocalDate before = desk.board().reach();
+        desk.olderAbout(SHARE, wide);
+        await(() -> titles(desk).contains("Mustermotoren baut Werk in Portugal"));
+        assertEquals(List.of(0, 1), pagesRead);
+
         // A bond has no page of its own there.
         desk.olderAbout(new Instrument("X", "Musteranleihe", "", "EUR", "DE0000000009", "", java.math.BigDecimal.ONE, List.of(), "", "Anleihe"));
-        await(() -> desk.board().reach().isBefore(before));
-        assertEquals(List.of(0), pagesRead);
+        settle(desk);
+        assertEquals(List.of(0, 1), pagesRead);
+    }
+
+    @Test void theNewsOfAnIndexAreThoseOfItsMarket() {
+        kept("fed", "Fed senkt Leitzins um 25 Basispunkte", Duration.ofDays(30));
+        kept("named", "Musterindex vor dem Verfallstag", Duration.ofDays(31), MOTOREN);
+        kept("company", "Mustermotoren eröffnet Museum", Duration.ofDays(32), MOTOREN);
+        NewsDesk desk = desk(look());
+        Focus index = new Focus("IDX", "", "Musterindex", "US", Set.of(), "Musterindex");
+        desk.reachBack(index, clock.now.atZone(BERLIN).toLocalDate().minusDays(31));
+        await(() -> all(desk).contains("fed"));
+        assertEquals(List.of("fed", "named"), all(desk), "a company is not the market");
+        assertEquals(List.of("fed", "named"), ids(StoryFilter.of(Scope.THIS), desk.board().stories(), index));
+        // The day before belongs to it as well once somebody asks for it, also when it only comes in now.
+        kept("later", "Fed prüft höhere Leitzinsen", Duration.ofDays(50));
+        desk.reachBack(index, LocalDate.of(2020, 1, 1));
+        await(() -> all(desk).contains("later"));
+    }
+
+    @Test void aSearchGoesThroughEverythingThatWasKept() {
+        kept("museum", "Mustermotoren eröffnet Museum", Duration.ofDays(20), MOTOREN);
+        kept("autos", "Autobauer in Feierlaune", Duration.ofDays(30), MOTOREN);
+        kept("fed", "Fed cuts rates by 25 basis points", Duration.ofDays(40));
+        kept("old", "Museum in Musterhausen schließt", Duration.ofDays(80));
+        kept("first", "Stadtfest in Musterhausen gut besucht", Duration.ofDays(85));
+        headline("now", "Museum in Musterstadt eröffnet", Duration.ofHours(1));
+        NewsDesk desk = desk(look());
+        NewsDesk.Found museum = search(desk, "museum", null);
+        assertEquals(List.of("museum", "old"), museum.stories().stream().map(NewsStory::id).toList(), "what the board has is not told again");
+        assertEquals(desk.board().reach(), museum.until());
+        assertEquals(clock.now.minus(Duration.ofDays(85)).atZone(BERLIN).toLocalDate(), museum.first(), "the news go back to this day");
+        assertEquals(List.of("now"), all(desk), "a search brings nothing in");
+
+        assertEquals(List.of("museum"), found(desk, "museum", clock.now.atZone(BERLIN).toLocalDate().minusDays(60)));
+        assertEquals(List.of("museum", "autos"), found(desk, "Muster Motors", null), "by the English name, whatever the headline calls it");
+        assertEquals(List.of("fed"), found(desk, "zinsen", null), "by what it is about");
+        assertEquals(List.of("fed"), found(desk, "zinsen fed", null));
+        assertEquals(List.of(), found(desk, "zinsen museum", null));
+        assertEquals(List.of(), found(desk, " ", null));
+    }
+
+    @Test void aSearchFindsEveryReportOnceAndNothingOfACancelledTopic() {
+        Instant time = clock.now.minus(Duration.ofDays(30));
+        kept("feed", "Mustermotoren eröffnet Museum", Duration.ofDays(30), MOTOREN);
+        shelf.add(time.atZone(BERLIN).toLocalDate(), List.of(NewsReport.of(listed("p1", "ROUNDUP: Mustermotoren eröffnet Museum", Duration.ofDays(30)), "", "Top News", time),
+                new NewsReport("gone", "Museum für Deiche", "", "de", time, com.aresstack.aitrader.domain.news.NewsTimePrecision.EXACT, time, NewsKind.NEWS,
+                        List.of(new NewsReport.Carrier("abo/abo-9/1", "x", "Verlag", "https://demo.invalid/x")), List.of(), List.of(), List.of())));
+        orders();
+        NewsDesk.Found found = search(desk(look()), "museum", null);
+        assertEquals(List.of("feed"), found.stories().stream().map(NewsStory::id).toList());
+        assertEquals(1, found.stories().getFirst().reports().size());
+        assertEquals(List.of("Top News"), found.stories().getFirst().categories());
+    }
+
+    @Test void aSearchTheUserGaveUpTellsNothing() throws Exception {
+        for (int day = 20; day < 80; day++) kept("n" + day, "Mustermotoren baut Werk " + day, Duration.ofDays(day));
+        NewsDesk desk = desk(look());
+        List<NewsDesk.Found> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.CountDownLatch busy = new java.util.concurrent.CountDownLatch(1);
+        desk.search("werk", null, found -> {
+            try {
+                busy.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        desk.search("mustermotoren", null, told::add).close();
+        busy.countDown();
+        assertEquals(60, search(desk, "baut", null).stories().size());
+        assertEquals(List.of(), told);
+    }
+
+    private static NewsDesk.Found search(NewsDesk desk, String words, LocalDate from) {
+        java.util.concurrent.CompletableFuture<NewsDesk.Found> all = new java.util.concurrent.CompletableFuture<>();
+        desk.search(words, from, found -> {
+            if (found.done()) all.complete(found);
+        });
+        return all.orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).join();
+    }
+
+    private static List<String> found(NewsDesk desk, String words, LocalDate from) {
+        return search(desk, words, from).stories().stream().map(NewsStory::id).toList();
     }
 
     @Test void aHeadlineReadOnAPageFirstBecomesTheBrokersReportLater() {
@@ -443,10 +545,16 @@ class NewsDeskTest {
         NewsSubscription dikes = orders().subscribeFeed("https://demo.invalid/feed", "Deiche", "", NewsSubscription.USER);
         NewsDesk desk = desk(look());
         assertEquals(List.of("Deich in Musterhausen hält"), titles(desk));
+        kept("other", "Stadtfest in Musterhausen gut besucht", Duration.ofDays(33));
         desk.reachBackFor(dikes);
         await(() -> desk.board().stories().size() == 2);
         assertEquals(List.of("Deich in Musterhausen hält", "Deichbau in Musterhausen"), titles(desk));
-        assertEquals(LocalDate.of(2026, 11, 25), desk.board().reach());
+
+        // From then on also what only comes in later.
+        clock.now = clock.now.plus(Duration.ofMinutes(40));
+        feeds.put("https://demo.invalid/feed", List.of(item("Deichweg in Musterhausen gesperrt", "https://demo.invalid/weg", clock.now.minus(Duration.ofDays(50)))));
+        orders.readDue();
+        await(() -> titles(desk).contains("Deichweg in Musterhausen gesperrt"));
     }
 
     private static String id(String url) {

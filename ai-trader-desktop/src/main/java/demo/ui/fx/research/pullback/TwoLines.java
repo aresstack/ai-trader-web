@@ -1,17 +1,21 @@
 package demo.ui.fx.research.pullback;
 
+import demo.ui.fx.ui.TextWidths;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
+import javafx.scene.text.Font;
 
 /** Two texts one below the other in a table row; where the room does not suffice, each is cut by itself. The second may be missing. */
 final class TwoLines extends Region {
+    private static final Font USUAL = Font.font("Segoe UI", 12), SMALL = Font.font("Segoe UI", 11);
     final Label first = new Label();
     final Label second = new Label();
     private final boolean right;
     private boolean onlyFirst;
     private boolean whole;
     private double most = Double.MAX_VALUE;
+    private Font font = USUAL;
 
     /** @param right for figures, which end at the right edge */
     TwoLines(boolean right) {
@@ -28,6 +32,15 @@ final class TwoLines extends Region {
         second.setText(below);
         second.setVisible(!below.isEmpty());
         requestLayout();
+        return this;
+    }
+
+    /**
+     * How the style sheet writes the first text. The columns of a table are measured before anything is drawn, and by then
+     * a label knows neither its font nor its width; without this the first picture would show cut names.
+     */
+    TwoLines writes(Font wanted) {
+        font = wanted;
         return this;
     }
 
@@ -49,7 +62,13 @@ final class TwoLines extends Region {
     }
 
     @Override protected double computePrefWidth(double height) {
-        return Math.min(most, Math.ceil(Math.max(first.prefWidth(-1), !second.getText().isEmpty() && !onlyFirst ? second.prefWidth(-1) : 0)));
+        return Math.min(most, Math.ceil(Math.max(width(first, font), !second.getText().isEmpty() && !onlyFirst ? width(second, SMALL) : 0)));
+    }
+
+    private static double width(Label label, Font font) {
+        if (label.getSkin() != null) return label.prefWidth(-1);
+        double icon = label.getGraphic() == null ? 0 : label.getGraphic().prefWidth(-1) + label.getGraphicTextGap();
+        return TextWidths.of(label.getText(), font) + icon;
     }
 
     @Override protected double computeMinWidth(double height) {

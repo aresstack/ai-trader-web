@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventStatus;
 import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.events.MarketSession;
 
@@ -56,7 +57,7 @@ public record ReportReactions(List<Reaction> reactions) {
     }
 
     /**
-     * @param session the trading day that answered
+     * @param session the trading day that answered; null when the source of the report names the move itself
      * @param percent move of that day against the close before the report
      * @param twoDays true when the time of the report is unknown and the move covers two trading days
      */
@@ -73,26 +74,42 @@ public record ReportReactions(List<Reaction> reactions) {
      */
     public static List<Release> releases(Collection<ReportDays.ReportDay> documents, Collection<CalendarEntry> entries, MarketSession market,
                                          LocalDate today) {
-        List<Release> releases = new ArrayList<>();
+        List<Release> published = new ArrayList<>();
         for (ReportDays.ReportDay document : documents) {
             ZonedDateTime at = document.published().atZone(market.zone());
-            if (at.toLocalDate().isAfter(today) || known(releases, at.toLocalDate()) != null) continue;
-            releases.add(new Release(at.toLocalDate(), phase(at.toLocalTime(), market), "", Surprise.UNKNOWN, document.link()));
+            if (at.toLocalDate().isAfter(today) || known(published, at.toLocalDate()) != null) continue;
+            published.add(new Release(at.toLocalDate(), phase(at.toLocalTime(), market), "", Surprise.UNKNOWN, document.link()));
         }
+        return join(published, entries, today);
+    }
+
+    /**
+     * Adds what the calendar tells to publications known already, newest first; a report both know appears once. An estimated
+     * day that passed without a result was a guess, not a report.
+     */
+    public static List<Release> join(Collection<Release> known, Collection<CalendarEntry> entries, LocalDate today) {
+        List<Release> releases = new ArrayList<>(known);
         for (CalendarEntry entry : entries) {
             if (entry.kind() != EventKind.EARNINGS_RELEASE || !entry.timing().dated() || entry.timing().date().isAfter(today)) continue;
+            boolean out = entry.details() instanceof EventDetails.Earnings earnings && earnings.published();
+            if (entry.status() == EventStatus.ESTIMATED && !out) continue;
             Release same = known(releases, entry.timing().date());
-            Release described = new Release(same == null ? entry.timing().date() : same.date(),
-                    same == null ? entry.timing().phase() : same.phase(), entry.period(), surprise(entry.details()), same == null ? "" : same.link());
-            if (same == null) releases.add(described);
-            else releases.set(releases.indexOf(same), described);
+            Surprise surprise = surprise(entry.details());
+            if (same == null) releases.add(new Release(entry.timing().date(), entry.timing().phase(), entry.period(), surprise, ""));
+            else releases.set(releases.indexOf(same), new Release(same.date(), same.phase(), entry.period().isEmpty() ? same.period() : entry.period(),
+                    surprise == Surprise.UNKNOWN ? same.surprise() : surprise, same.link()));
         }
         releases.sort(Comparator.comparing(Release::date).reversed());
         return releases;
     }
 
     private static Release known(List<Release> releases, LocalDate date) {
-        return releases.stream().filter(entry -> Math.abs(ChronoUnit.DAYS.between(entry.date(), date)) <= SAME_REPORT_DAYS).findFirst().orElse(null);
+        return releases.stream().filter(release -> same(release.date(), date)).findFirst().orElse(null);
+    }
+
+    /** Whether two sources mean the same report by these days. */
+    static boolean same(LocalDate one, LocalDate two) {
+        return Math.abs(ChronoUnit.DAYS.between(one, two)) <= SAME_REPORT_DAYS;
     }
 
     private static MarketPhase phase(LocalTime time, MarketSession market) {

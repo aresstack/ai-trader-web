@@ -70,6 +70,22 @@ public final class CalendarText {
     }
 
     /**
+     * What happens on a date of politics or of a central bank and why it counts, as far as whoever listed it wrote that
+     * down; empty for all others.
+     */
+    public static String story(CalendarItem item) {
+        return item.entries().stream().map(CalendarText::story).filter(text -> !text.isEmpty()).findFirst().orElse("");
+    }
+
+    /** The same for a single entry of the calendar. */
+    public static String story(CalendarEntry entry) {
+        String text = entry.timing().rawText();
+        // Elsewhere the source's own text is a way to write the day.
+        boolean sentence = text.endsWith(".") && text.split(" ").length > 4;
+        return sentence && (entry.kind() == EventKind.POLITICS || entry.kind() == EventKind.CENTRAL_BANK) ? text : "";
+    }
+
+    /**
      * What the date means for a shareholder, for dates whose name says little to a beginner; empty for the others.
      *
      * @param frankfurt the trading days of the German exchanges, for the day after a German general meeting
@@ -210,7 +226,7 @@ public final class CalendarText {
             return "Verschoben, vorher war es " + EventPhrases.weekday(before) + ", " + BriefingText.day(before, item.day()) + ".";
         }
         if (guessed(item)) return "Der Tag ist geschätzt, weil die Zahlen vor einem Jahr am " + ReportForecast.yearBefore(entry) + " kamen. Meist stimmt das auf eine Woche genau.";
-        if (item.estimated()) return "Der Tag ist geschätzt, das Unternehmen hat ihn noch nicht bestätigt.";
+        if (item.estimated()) return item.group().security() ? "Der Tag ist geschätzt, das Unternehmen hat ihn noch nicht bestätigt." : "Der Tag steht noch nicht endgültig fest.";
         return "";
     }
 

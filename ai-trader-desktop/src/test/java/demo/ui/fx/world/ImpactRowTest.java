@@ -3,10 +3,12 @@ package demo.ui.fx.world;
 import com.aresstack.aitrader.application.impact.CaseImpact;
 import com.aresstack.aitrader.application.impact.CaseMoves;
 import com.aresstack.aitrader.application.impact.Effect;
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.domain.world.Certainty;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -120,6 +122,16 @@ class ImpactRowTest {
         assertTrue(company.lines().stream().anyMatch(line -> line.text().equals("„Nvidia warnt vor höheren Kosten durch US-Zölle auf Chips“ (Reuters, 21.12.)")),
                 company.lines().toString());
         assertTrue(steps.stream().noneMatch(step -> step.kind().equals("Kurs")), "no price step while no prices are read");
+    }
+
+    @Test void whatLiesAheadIsToldWithTheReasonAndThePageItStandsOn() {
+        LocalDate today = LocalDate.of(2026, 12, 29), first = LocalDate.of(2027, 2, 1), last = LocalDate.of(2027, 3, 31);
+        CaseReasons.Step step = CaseReasons.dates(List.of(new CaseDates.Ahead(first, last, null, "Demogrenze erreicht", false, "",
+                "Dann geht das Geld aus.", "Demoamt", "https://demo.invalid/grenze")), today);
+        assertEquals("Was ansteht", step.title());
+        assertEquals("Voraussichtlich im Februar oder März: Demogrenze erreicht. Dann geht das Geld aus.", step.lines().get(0).text());
+        assertEquals("Demoamt", step.lines().get(0).sources().get(0).describe());
+        assertNull(CaseReasons.dates(List.of(), today), "nothing is known, so nothing is said");
     }
 
     @Test void everyWordForEffectAndCertaintyIsExplained() {

@@ -168,6 +168,9 @@ stellt und was die Spanne kostet („Wer 520 Stück kauft und sofort wieder verk
 Hat die Heimatbörse der Aktie dahinter geschlossen, steht das auch da, mit der sonst üblichen Spanne, sobald sie bekannt
 ist. Dasselbe gilt für jeden Platz, der kein Orderbuch liefert.
 
+Gehandelt wird die Aktie dahinter. Ein Link öffnet ihr Orderbuch in einem eigenen Fenster („Orderbuch von Demo Industrie
+zeigen“), der Schein bleibt stehen.
+
 ### Wenn die Verbindung abbricht
 
 Das letzte Orderbuch bleibt stehen, grau und mit der Uhrzeit. Ein anderer Handelsplatz räumt es weg, denn seine Preise
@@ -199,6 +202,8 @@ Oben die Summe, darunter jeder einzelne Umsatz, der neueste zuerst:
 - **Zeitraum:** 10 Minuten, 1 Stunde, heute oder seit gestern. Vor Handelsbeginn und an freien Tagen heißt „Heute“ wie der
   letzte Handelstag, zum Beispiel „Freitag“. Hat noch niemand gehandelt, zeigt die Liste die letzten Umsätze davor, bis zu
   einer Woche zurück.
+- **Viel gehandelte Aktien:** Der Broker liefert höchstens 2.000 Umsätze auf einmal, manchmal ist das nur ein Teil des Tages. Dann
+  zeigt die Liste die neuesten, und die Summe und die Zeile daneben sagen, seit wann: „Seit 14:50: 1.497 Umsätze, 14.970 Stück“.
 - **Mehr Spalten:** Der Durchschnittskurs (VWAP) ist am Anfang ausgeblendet. Wird es eng, gehen Änderung, Wert und Art zuerst.
 
 ### Wie „Kauf“ und „Verkauf“ zustande kommen
@@ -211,22 +216,31 @@ Kauf, tiefer heißt Verkauf, gleich heißt wie zuvor. Das ist eine Schätzung, u
 
 Was der Emittent verkauft, veröffentlicht niemand, und an der Börse wird ein Schein nur ab und zu gehandelt. Deshalb stehen
 oben Geld, Spanne und Brief, ob gerade jemand Kurse stellt, und ein Link zu den Umsätzen der Aktie dahinter. Gibt es gar
-keine Umsätze, sagt das Fenster in einem Satz warum, statt eine leere Tabelle zu zeigen.
+keine Umsätze, sagt das Fenster in einem Satz warum, statt eine leere Tabelle zu zeigen. Dabei unterscheidet es, ob niemand
+gehandelt hat oder ob der Broker die Umsätze dieses Platzes nicht liefert: Das ist so, wenn der Kurs von einem Umsatz weiß, der
+in der Liste fehlt.
 
 | Baustein | Aufgabe |
 |---|---|
-| `application/timesales/TimeAndSales`, `TradeFeed` | fragt die Umsätze ab, bei leerer Antwort weiter zurück, bei abgeschnittener noch einmal nach den neuesten |
+| `application/timesales/TimeAndSales`, `TradeFeed` | fragt die Umsätze ab, bei leerer Antwort weiter zurück, bei abgeschnittener noch einmal nach den neuesten, so weit zurück, wie eine Antwort reicht |
 | `application/timesales/TimeAndSalesProjection`, `QuoteTrail` | die Zeilen: Änderung, Kauf oder Verkauf, was groß ist |
 | `application/timesales/TradeFlow`, `TradeText` | die Summe der letzten Minuten und alle Sätze, dieselben für Fenster und Berater |
 | `panel/TimeAndSalesPanel`, `FlowBand`, `TradeTable` | das Fenster, die Summe und die Liste |
 | `panel/LiveFeeds`, `CalmPicture`, `VenueWords`, `PriceMenu`, `UnderlyingLink` | für alle Fenster über einen Handelsplatz: Abos, ruhiges Bild, Sätze zum Platz, Rechtsklick auf einen Kurs, Weg zur Aktie |
 
+## Was die Berater davon wissen
+
+Ein Berater beantwortet dieselben Fragen im Gespräch, ohne ein Fenster zu öffnen: wo der Kauf am wenigsten kostet
+(`venue_compare`), wie das Orderbuch aussieht (`venue_book`) und welche Umsätze auffallen (`venue_trades`), siehe
+[Berater lesen Daten ohne Fenster](../architecture/berater-daten.md). Betrag, Rangliste und Sätze sind die der Fenster. In den
+Fenstern selbst stehen die passenden Fragen als Vorschlag bereit („Wo am günstigsten?“, „Limit oder sofort?“, „Was fällt auf?“).
+
 ## Nur mit echtem Zugang zu prüfen
 
 - Ob comdirect bei mehr als 2.000 Umsätzen die ältesten oder die neuesten liefert. Das Programm kommt mit beidem zurecht.
+- Ob comdirect für jeden Handelsplatz einzelne Umsätze liefert, auch für Quotrix und gettex.
 - Ob einzelne Umsätze ohne Stückzahl kommen und ob sie Handel oder nur Kurse sind. Heute zählen sie nicht als Umsatz, sobald
   andere eine Stückzahl haben.
-
 - Ob jeder Handelsplatz Kerzen über ein Jahr und Stundenkerzen mit Volumen liefert. Fehlen sie, fehlt die Zeile „52 Wochen“ oder
   der Vergleich mit dem üblichen Volumen, sonst nichts.
 - Wie viele Preise ein Handelsplatz im Orderbuch liefert, ob Zahl der Aufträge und Uhrzeit dabei sind und was der Emittent

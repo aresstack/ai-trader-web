@@ -16,13 +16,14 @@ import java.util.OptionalDouble;
  * to mean something, who was in a hurry, and whether it is remarkably more than before on the same day.
  *
  * @param from    when the period began, or the first trade of the day it is about
+ * @param whole   false when the list begins only with that first trade and older ones of the period are missing
  * @param last    the newest trade in it
  * @param pieces  all pieces together
  * @param value   what they cost, in the currency of the venue
  * @param buyers  the share of the pieces bought in a hurry among those whose side is known, 0 to 1; empty where none is
  * @param pace    how many times as much as before on the same day, per minute; 1 while there is nothing to compare with
  */
-public record TradeFlow(Span span, Instant from, Instant last, int trades, BigDecimal pieces, BigDecimal value, OptionalDouble buyers, double pace) {
+public record TradeFlow(Span span, Instant from, boolean whole, Instant last, int trades, BigDecimal pieces, BigDecimal value, OptionalDouble buyers, double pace) {
     /** How far a sum reaches back. */
     public enum Span {
         FIVE_MINUTES(5), QUARTER(15), HOUR(60),
@@ -58,21 +59,25 @@ public record TradeFlow(Span span, Instant from, Instant last, int trades, BigDe
         List<TimeAndSalesView.Row> today = rows.stream().takeWhile(row -> LocalDate.ofInstant(row.time(), zone).equals(day)).toList();
         boolean running = open && day.equals(LocalDate.ofInstant(now, zone));
         int listed = window == TimeAndSalesWindow.TEN_MINUTES ? 10 : window == TimeAndSalesWindow.SIXTY_MINUTES ? 60 : Integer.MAX_VALUE;
+        // Of the time before the first trade of a list that is cut off nothing is known.
+        Instant first = today.getLast().time();
+        boolean whole = !view.cutOff() || today.size() < rows.size();
         if (running) {
             for (Span span : Span.values()) {
-                if (span == Span.DAY || span.minutes >= listed) break;
-                List<TimeAndSalesView.Row> within = since(today, now.minus(Duration.ofMinutes(span.minutes)));
-                if (within.size() >= (span == before ? STILL : ENOUGH)) return Optional.of(sum(span, now.minus(Duration.ofMinutes(span.minutes)), within, today, now));
+                Instant from = now.minus(Duration.ofMinutes(span.minutes));
+                if (span == Span.DAY || span.minutes >= listed || !whole && from.isBefore(first)) break;
+                List<TimeAndSalesView.Row> within = since(today, from);
+                if (within.size() >= (span == before ? STILL : ENOUGH)) return Optional.of(sum(span, from, true, within, today));
             }
         }
-        return Optional.of(sum(Span.DAY, listed < Integer.MAX_VALUE ? view.since() : today.getLast().time(), today, today, now));
+        return Optional.of(sum(Span.DAY, whole && listed < Integer.MAX_VALUE ? view.since() : first, whole, today, today));
     }
 
     private static List<TimeAndSalesView.Row> since(List<TimeAndSalesView.Row> rows, Instant from) {
         return rows.stream().takeWhile(row -> !row.time().isBefore(from)).toList();
     }
 
-    private static TradeFlow sum(Span span, Instant from, List<TimeAndSalesView.Row> rows, List<TimeAndSalesView.Row> day, Instant now) {
+    private static TradeFlow sum(Span span, Instant from, boolean whole, List<TimeAndSalesView.Row> rows, List<TimeAndSalesView.Row> day) {
         BigDecimal pieces = BigDecimal.ZERO, value = BigDecimal.ZERO, bought = BigDecimal.ZERO, sold = BigDecimal.ZERO;
         for (TimeAndSalesView.Row row : rows) {
             pieces = pieces.add(row.size());
@@ -81,7 +86,7 @@ public record TradeFlow(Span span, Instant from, Instant last, int trades, BigDe
             if (row.side() == TradeSide.SELLER) sold = sold.add(row.size());
         }
         double told = bought.add(sold).doubleValue();
-        return new TradeFlow(span, from, rows.getFirst().time(), rows.size(), pieces, value,
+        return new TradeFlow(span, from, whole, rows.getFirst().time(), rows.size(), pieces, value,
                 told > 0 ? OptionalDouble.of(bought.doubleValue() / told) : OptionalDouble.empty(), pace(span, from, pieces, day.subList(rows.size(), day.size())));
     }
 

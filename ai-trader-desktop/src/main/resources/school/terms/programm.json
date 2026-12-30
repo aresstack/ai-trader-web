@@ -3,7 +3,7 @@
     "term": "Watchlist",
     "also": ["Beobachtungsliste", "Merkliste", "Watchlists"],
     "short": "Deine Liste mit Wertpapieren, die du im Auge behalten willst. Die Kurse darin laufen von allein weiter.",
-    "example": "Fünf US-Aktien, die gerade gefallen sind: Mit einem Klick springt der Chart von einer zur nächsten.",
+    "example": "Fünf US-Aktien, die gerade gefallen sind: Mit einem Doppelklick springt der Chart von einer zur nächsten.",
     "watch": "Zehn Werte, die du kennst, sind mehr wert als hundert, die du nie anschaust.",
     "show": {"window": "watchlist", "target": "Watchlist"},
     "related": ["Kursalarm", "Verknüpfung", "Smarte Liste"],
