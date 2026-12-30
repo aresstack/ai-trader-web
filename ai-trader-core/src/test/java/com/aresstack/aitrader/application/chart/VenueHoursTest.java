@@ -47,6 +47,22 @@ class VenueHoursTest {
         assertEquals(Optional.empty(), hours.nextOpening(at("2026-12-30T15:00:00Z")));
     }
 
+    @Test void aDayIsOverWithItsSessionOrWhenTheNextDateHasBegun() {
+        LocalDate day = LocalDate.of(2026, 12, 29), next = day.plusDays(1);
+        VenueHours xetra = VenueHours.of(GERMAN, listing("XTR", "Xetra"));
+        assertFalse(xetra.over(day, at("2026-12-29T16:30:00Z")), "the closing auction belongs to it");
+        assertTrue(xetra.over(day, at("2026-12-29T17:00:00Z")));
+        assertTrue(xetra.over(day, at("2026-12-30T05:00:00Z")));
+        assertFalse(xetra.over(next, at("2026-12-30T07:55:00Z")), "a price before the opening belongs to a day that is only just beginning");
+        VenueHours unknown = VenueHours.unknown(ZoneId.of("Europe/Berlin"));
+        assertFalse(unknown.over(day, at("2026-12-29T22:30:00Z")), "nobody knows when it closes");
+        assertTrue(unknown.over(day, at("2026-12-29T23:00:00Z")));
+        VenueHours currencies = VenueHours.of(null, listing("FX", "FX"));
+        assertFalse(currencies.over(day, at("2026-12-29T21:59:00Z")));
+        assertTrue(currencies.over(day, at("2026-12-29T22:00:00Z")), "17:00 in New York");
+        assertTrue(currencies.over(LocalDate.of(2026, 12, 18), at("2026-12-19T12:00:00Z")), "Friday's day is over on Saturday");
+    }
+
     @Test void weekendsAndHolidaysLeadBackToTheLastTradingDay() {
         VenueHours xetra = VenueHours.of(GERMAN, listing("XTR", "Xetra"));
         assertEquals(LocalDate.of(2026, 12, 11), xetra.dayAt(at("2026-12-13T12:00:00Z")), "Sunday");
