@@ -68,12 +68,16 @@ public final class FinnhubNews implements ExternalNewsPort {
         ContextHttp.Response response = ContextHttp.ask(transport,
                 ContextHttp.Request.get(URI.create(address), Map.of("X-Finnhub-Token", token.strip())), label());
         if (response.status() == 200) return response.body();
-        throw new IllegalStateException(switch (response.status()) {
+        throw new IllegalStateException(refusal(response.status()));
+    }
+
+    static String refusal(int status) {
+        return switch (status) {
             case 401 -> "Finnhub lehnt den Schlüssel ab";
             case 403 -> "Finnhub: dieser Abruf gehört nicht zum gebuchten Tarif";
             case 429 -> "Finnhub meldet zu viele Abfragen";
-            default -> "Finnhub antwortet mit Status " + response.status();
-        });
+            default -> "Finnhub antwortet mit Status " + status;
+        };
     }
 
     List<ExternalNewsItem> parse(String body, Instant now, String ticker) {

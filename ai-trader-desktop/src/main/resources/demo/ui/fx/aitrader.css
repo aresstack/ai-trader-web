@@ -249,12 +249,17 @@
 .empty-state .progress-indicator { -fx-progress-color: -at-text-faint; }
 .empty-state .empty-action { -fx-font-size: 11px; -fx-min-height: 24; }
 
+/* ── Facts with their names, and where a value lies in its range (Facts, RangeBar) ── */
+.facts .fact-value { -fx-font-size: 12px; }
+.range-bar .range-track { -fx-background-color: -at-active; -fx-background-radius: 2; }
+.range-bar .range-mark { -fx-background-color: -at-accent; -fx-background-radius: 2; }
+.table-cell.depth-price { -fx-font-weight: bold; }
+
 /* ── Quote table (watchlist): tree table with optional groups ── */
 .tree-table-view { -fx-background-color: -at-surface; -fx-border-color: transparent; -fx-padding: 0; -fx-table-cell-border-color: transparent; }
 .tree-table-view .column-header-background { -fx-background-color: -at-table-header; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .tree-table-view .column-header, .tree-table-view .filler { -fx-background-color: transparent; -fx-border-color: transparent -at-border transparent transparent; -fx-size: 24; }
 .tree-table-view .column-header .label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-alignment: CENTER_LEFT; -fx-padding: 0 4; }
-.tree-table-view .column-header .label.quote-header { -fx-padding: 0; }
 .tree-table-view .column-header.number .label { -fx-alignment: CENTER_RIGHT; }
 .tree-table-row-cell { -fx-background-color: -at-surface; -fx-cell-size: 22; -fx-text-fill: -at-text; -fx-padding: 0; }
 .tree-table-row-cell:odd { -fx-background-color: -at-table-stripe; }
