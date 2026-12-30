@@ -58,6 +58,48 @@ class BrowserPythonRoomTest {
         assertEquals(List.of("Siemens AG, Tageskurse Xetra"), report.origins());
     }
 
+    /** Nullable columns, numbers of the decimal module, whole arrays in a cell: nothing breaks, and an empty cell is empty. */
+    @Test void cellsOfEveryKindBecomeATable() {
+        PythonReport report = run(room, """
+                from decimal import Decimal
+                show(pd.DataFrame({"name": ["SAP", None], "zahl": [1, None], "anteil": [1.5, None], "ja": [True, None],
+                                   "tag": [pd.Timestamp("2026-01-02"), None]}).convert_dtypes())
+                show(pd.DataFrame({"reihe": [np.arange(3), None], "betrag": [Decimal("1.25"), None], "offen": ["SAP", np.nan]}))
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error());
+        List<PythonReport.Table> tables = report.parts().stream().map(PythonReport.Table.class::cast).toList();
+        assertEquals(List.of(PythonReport.Kind.TEXT, PythonReport.Kind.NUMBER, PythonReport.Kind.NUMBER, PythonReport.Kind.FLAG, PythonReport.Kind.TIME),
+                tables.getFirst().columns().stream().map(PythonReport.Column::kind).toList());
+        assertEquals(List.of("SAP", 1L, 1.5, true, "02.01.2026"), tables.getFirst().rows().getFirst());
+        assertEquals(java.util.Collections.nCopies(5, null), tables.getFirst().rows().getLast());
+        assertEquals(PythonReport.Kind.NUMBER, tables.getLast().columns().get(1).kind());
+        assertEquals(java.util.Arrays.asList("[0 1 2]", 1.25, "SAP"), tables.getLast().rows().getFirst());
+        assertEquals(java.util.Collections.nCopies(3, null), tables.getLast().rows().getLast());
+    }
+
+    /** What a script changes beyond its own names is gone with it: the same script brings out the same, whatever ran before. */
+    @Test void aResultDoesNotDependOnTheScriptsBeforeIt() {
+        String probe = """
+                import sys
+                from decimal import Decimal
+                print(Decimal(100) / Decimal(7), np.geterr(), pd.get_option("display.precision"), pd.get_option("mode.sim_interactive"),
+                      sys.getrecursionlimit(), desk.now(), random := np.random.rand())
+                """;
+        String before = text(run(room, probe));
+        PythonReport meddling = run(room, """
+                import decimal, sys
+                decimal.getcontext().prec = 2
+                np.seterr(all="raise")
+                np.random.seed(7)
+                pd.set_option("display.precision", 1, "mode.sim_interactive", True)
+                sys.setrecursionlimit(900)
+                desk.now = lambda: "nie"
+                print(Decimal := decimal.Decimal(100) / decimal.Decimal(7), desk.now())
+                """);
+        assertEquals("14 nie\n", text(meddling), meddling.error());
+        assertEquals(before, text(run(room, probe)));
+    }
+
     @Test void drawsAChartAndSaysWhatItShows() throws IOException {
         PythonReport report = run(room, """
                 import matplotlib.pyplot as plt

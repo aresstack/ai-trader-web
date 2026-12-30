@@ -3,6 +3,7 @@ package demo.ui.fx.world;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -35,6 +36,10 @@ final class ShareActions {
 
     void chart(Company share) {
         open(PanelKind.CHART, share);
+    }
+
+    void chart(Instrument share) {
+        if (workspace != null) workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, share, null));
     }
 
     private void open(PanelKind kind, Company share) {

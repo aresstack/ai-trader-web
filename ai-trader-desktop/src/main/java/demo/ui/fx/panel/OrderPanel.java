@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.OrderPreparationView;
 import demo.ui.fx.practice.IndexOffer;
 import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.ShareOffer;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.product.UnderlyingPrices;
 import demo.ui.fx.workspace.DesktopContext;
@@ -45,7 +46,7 @@ public final class OrderPanel implements AutoCloseable {
         view.attachAccounts(context.accountOverview());
         PracticeDesk practice = context.research() == null ? null : context.research().find(PracticeDesk.class).orElse(null);
         view.attachPractice(practice);
-        if (context.research() != null) view.attachIndexOffer(new IndexOffer(context, workspace, practice));
+        if (context.research() != null) view.attachOffers(new IndexOffer(context, workspace, practice), new ShareOffer(context, workspace, practice));
         if (context.research() != null) context.research().find(EventViews.class).ifPresent(events -> view.attachDates(events.ahead(workspace)));
         UnderlyingPrices.of(context.research()).ifPresent(view::attachUnderlying);
         // Back to an unfinished order goes the whole desk; a venue picked in the ticket stays local, the chart keeps its own.

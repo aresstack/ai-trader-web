@@ -87,6 +87,21 @@ class CalculationsTest {
         assertEquals(1, calculations.answered(ReadyQuestion.SETBACKS, "DE0007164600", "SAP SE").orElseThrow().report().parts().size());
     }
 
+    /** The user and an advisor ask at the same time: both results stay, and one question asked twice is answered in one place. */
+    @Test void whoeverAsksAtTheSameTimeGetsANumberOfTheirOwn() throws Exception {
+        List<Thread> askers = new ArrayList<>();
+        for (int asker = 0; asker < 8; asker++) {
+            String name = "Frager " + asker;
+            askers.add(Thread.ofPlatform().start(() -> {
+                for (int number = 0; number < 10; number++) calculations.run(name + ", " + number, "1", name);
+                calculations.answer(ReadyQuestion.MOVES, "DE0007164600", "SAP SE", name);
+            }));
+        }
+        for (Thread asker : askers) asker.join();
+        assertEquals(81, calculations.list().size());
+        assertEquals(calculations.list(), store.kept.descendingMap().values().stream().toList(), "on the disk as on the screen");
+    }
+
     /** Whoever looks when the calculation has ended finds its result; in between there is no moment with neither. */
     @Test void theEndIsToldWithTheResult() {
         List<String> seen = new ArrayList<>();
