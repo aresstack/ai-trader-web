@@ -94,6 +94,8 @@ final class LessonRun implements Runnable {
     private final ChangeListener<String> elsewhere = (observable, before, now) -> perspectiveChanged(now);
     private final ListChangeListener<FxPerspectives.Tab> closed = change -> tabsChanged();
     private final Object lock = new Object();
+    /** Held while the advisor does something for the user, so that the next step does not begin in the middle of it. */
+    private final Object acting = new Object();
     private boolean ended;
     /** Something else took the windows, e.g. an advisor who shows the answer to a question; the lesson waits. */
     private boolean cutOff;
@@ -180,6 +182,8 @@ final class LessonRun implements Runnable {
             lock.notifyAll();
         }
         voice.hush();
+        // Nobody needs the help any more that is just being given.
+        helper.shutdownNow();
         WalkthroughPlayer running = player;
         if (running != null) running.end();
     }
@@ -290,8 +294,10 @@ final class LessonRun implements Runnable {
         turn = new Turn(part);
         Turn begun = turn;
         if (part.watch() != null) part.watch().begin();
-        // The frame belongs to the step that set it; a step that shows something else replaces it itself.
-        if (part.step().moves().stream().allMatch(move -> move instanceof Move.Open || move instanceof Move.Close || move instanceof Move.Run)) hands.unpoint();
+        synchronized (acting) {
+            // Whatever the help was just doing for the step before is over now; it does not begin anything else for it.
+        }
+        if (!framed(part.step().moves())) hands.unpoint();
         stage.look();
         if (part.last() && script.lesson() != null && !finished) {
             finished = true;
@@ -299,6 +305,15 @@ final class LessonRun implements Runnable {
         }
         if (before != null && before.replay != null) Platform.runLater(() -> closeReplay(before));
         if (part.from() instanceof LessonStep.Replay exercise) Platform.runLater(() -> openReplay(begun, exercise));
+    }
+
+    /**
+     * The frame belongs to the step that set it. Only when the next one frames something itself, in windows that are there,
+     * it stays until then, so that it goes from one place to the other without being gone in between.
+     */
+    private boolean framed(List<Move> moves) {
+        return moves.stream().anyMatch(move -> !(move instanceof Move.Open || move instanceof Move.Close || move instanceof Move.Run))
+                && moves.stream().noneMatch(move -> move instanceof Move.Open open && !Stagehand.PROGRAM.equals(open.window()) && hands.window(open.window()).isEmpty());
     }
 
     private void waiting(Turn at, Duration waited) {
@@ -350,7 +365,11 @@ final class LessonRun implements Runnable {
         LessonStep.Task task = (LessonStep.Task) at.part.from();
         switch (help) {
             case HINT -> voice.say(task.hint());
-            case FRAME -> make(stage.place(task));
+            case FRAME -> {
+                synchronized (acting) {
+                    if (turn == at && !leaving) make(stage.place(task));
+                }
+            }
             case SHOWN -> show(at, task);
             case NONE -> {
             }
@@ -363,8 +382,10 @@ final class LessonRun implements Runnable {
         // An order is only filled in. The user sends it, and then the task is done.
         if (task.goal() instanceof Goal.PracticeOrder order && stage.fill(order)) return;
         for (Act act : task.shown()) {
-            if (turn != at || leaving) return;
-            make(stage.move(act));
+            synchronized (acting) {
+                if (turn != at || leaving) return;
+                make(stage.move(act));
+            }
         }
         long until = System.currentTimeMillis() + LOOK;
         while (turn == at && !leaving && System.currentTimeMillis() < until) {
