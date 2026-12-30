@@ -76,6 +76,10 @@ final class ChartPanel implements WorkspacePanel {
         }
         if (context.securityInfo() != null) view.setFundamentals(context.securityInfo());
         view.setOnAskAdvisor(this::askAdvisor);
+        view.setSpotActions(price -> selection == null ? List.of() : context.research().find(InstrumentActions.class)
+                .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
+                        com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));
+        context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {
