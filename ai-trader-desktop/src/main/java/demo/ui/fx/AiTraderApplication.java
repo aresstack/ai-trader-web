@@ -112,7 +112,7 @@ public final class AiTraderApplication extends Application {
                 Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
                 settings, new demo.ui.fx.connection.FxKeePassPairingCallback(stage));
         var locatorSettings = new com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings();
-        var settingsDialog = new demo.ui.fx.connection.LoginSettingsDialog(settings, vault, locatorSettings);
+        var settingsPages = new demo.ui.fx.settings.SettingsPages(settings, vault, locatorSettings);
         // The login vault and the broker connection are only built for a normal start; the demo needs neither.
         AppSources sources = demoMode
                 ? AppSources.demo(com.aresstack.aitrader.adapter.demo.app.DemoBroker.create(
@@ -144,8 +144,7 @@ public final class AiTraderApplication extends Application {
         ListingPreference preference = defaults;
         var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
                 new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
-        settingsDialog.setIndicatorProfiles(indicatorProfiles);
-        settingsDialog.setDefaults(defaults);
+        settingsPages.indicatorProfiles(indicatorProfiles).defaults(defaults);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         perspectives.load();
         var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())
@@ -205,8 +204,8 @@ public final class AiTraderApplication extends Application {
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
-        settingsDialog.withShortcuts(shortcuts);
-        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts)
+        var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages.shortcuts(shortcuts)::create);
+        new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
