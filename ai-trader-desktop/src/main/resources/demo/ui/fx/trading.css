@@ -50,6 +50,8 @@
 .strategy-row-name { -fx-font-weight: bold; -fx-text-fill: -at-text; }
 .strategy-row-sentence { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 .strategy-table .table-row-cell:unusable .strategy-row-name, .strategy-table .table-row-cell:unusable .strategy-row-sentence { -fx-text-fill: -at-text-faint; }
+/* A hit rate measured with other settings than the user's; seen in the chosen row too, whose text has one colour. */
+.strategy-table .table-cell:other-settings { -fx-opacity: 0.55; }
 .strategy-now { -fx-text-fill: -at-text-muted; -fx-alignment: center-left; }
 .strategy-now:signal { -fx-text-fill: -at-accent; -fx-font-weight: bold; }
 

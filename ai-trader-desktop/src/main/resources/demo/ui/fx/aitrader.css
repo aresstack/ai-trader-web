@@ -182,6 +182,35 @@
     -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0;
 }
 .panel-header .title { -fx-font-weight: bold; -fx-font-size: 11px; -fx-text-fill: -at-chrome-text; }
+/* Before the name of a window that shows an instrument: the chain and the instrument's code, a link to choose another. */
+.instrument-code { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; -fx-cursor: hand; -fx-padding: 0; }
+.instrument-code:hover, .instrument-code:focus-visible { -fx-underline: true; }
+/* The search in the place of the code. */
+.compact-instrument-search.in-title .text-field { -fx-font-size: 11px; -fx-padding: 1 6 1 6; -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20; }
+.button.icon-button.window-link { -fx-min-width: 22; -fx-pref-width: 22; -fx-max-width: 22; -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22; }
+.button.icon-button.window-link:focus-visible { -fx-border-color: -at-accent; -fx-border-radius: 3; }
+.window-link-sample { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
+/* A chain in the colour of its group (ColourGroup): a bead as in the old ProTrader, the chain on it in dark or white. */
+.window-link-sample.in-group, .button.icon-button.window-link.in-group, .button.icon-button.window-link.in-group:hover {
+    -fx-background-color: -at-group; -fx-background-radius: 9; -fx-background-insets: 2; }
+.window-link-sample.in-group { -fx-background-insets: 0; }
+.in-group .icon, .icon-button.in-group:hover .icon { -fx-stroke: -at-group-ink; }
+.link-yellow { -at-group: #ffe11a; -at-group-ink: #222222; }
+.link-red { -at-group: #e23b34; -at-group-ink: #ffffff; }
+.link-blue { -at-group: #2f62e6; -at-group-ink: #ffffff; }
+.link-green { -at-group: #1fa84a; -at-group-ink: #ffffff; }
+.link-orange { -at-group: #ff9626; -at-group-ink: #222222; }
+.link-violet { -at-group: #8d4bd6; -at-group-ink: #ffffff; }
+.link-turquoise { -at-group: #2bc9c4; -at-group-ink: #222222; }
+.link-pink { -at-group: #f58cc0; -at-group-ink: #222222; }
+/* What a code stands for, while the mouse rests on it (InstrumentCard). */
+.instrument-card { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border-strong; -fx-padding: 8 10 8 10;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 10, 0.15, 0, 3); }
+.instrument-card .label { -fx-text-fill: -at-text; }
+.instrument-card .caption { -fx-text-fill: -at-text-muted; }
+.instrument-card .instrument-card-name { -fx-font-size: 13px; -fx-font-weight: bold; }
+.instrument-card .instrument-card-faint { -fx-text-fill: -at-text-faint; }
+.instrument-card .button.icon-button.instrument-card-copy { -fx-min-width: 20; -fx-pref-width: 20; -fx-max-width: 20; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
 .center-tabs { -fx-padding: 4 8 0 8; -fx-spacing: 2; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .center-tab { -fx-background-color: transparent; -fx-padding: 5 12 5 12; -fx-text-fill: -at-text-muted; }
 .center-tab:hover { -fx-background-color: -at-hover; }
@@ -484,7 +513,6 @@
 .advisor-top .icon-button.has-details .icon { -fx-stroke: #7fc1ff; }
 .advisor-top .icon-button:hover { -fx-background-color: rgba(255, 255, 255, 0.16); }
 .advisor-call-state { -fx-padding: 5 2 0 2; -fx-text-fill: #d5dbe4; -fx-font-size: 11px; }
-.model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
 .chat-composer .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 0; }
 /* What the microphone has understood so far: still changing, so lighter than what stands. */
@@ -508,7 +536,9 @@
 /* A search hit: its name, below it what tells it from the others. */
 .search-popup .search-hit { -fx-alignment: center-left; }
 .search-hit .search-hit-details { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
-.search-hit:filled:selected .search-hit-details .text { -fx-fill: -at-text-muted; }
+/* What the program itself offers says at its right end what it is. */
+.search-hit .search-hit-kind { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.search-hit:filled:selected .search-hit-details, .search-hit:filled:selected .search-hit-kind { -fx-text-fill: -at-text-muted; }
 /* Choice from a long list: a field that turns into a search while its list is open */
 .searchable-choice { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-padding: 0 0 0 0; }
 .searchable-choice:contains-focus { -fx-border-color: -at-accent; }

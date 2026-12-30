@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.practice;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
@@ -10,15 +12,14 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Sourced;
-import com.aresstack.aitrader.domain.trading.UnderlyingId;
 import com.aresstack.aitrader.domain.trading.data.Bar;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
-import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
-import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.DividendOutlook;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
@@ -47,15 +48,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the practice account asks the real data supply for, and what it never takes from it. */
 class DeskPracticeMarketTest {
-    private static final Listing FRANKFURT = venue("DEMO-U@FSE", "FSE", "EUR"), NASDAQ = venue("DEMO-U@NASDAQ", "NASDAQ", "USD"),
-            DELAYED = venue("DEMO-U@ARCA", "ARCA", "USD"), SILENT = venue("DEMO-U@BATS", "BATS", "USD");
-    private static final InstrumentRef WARRANT = new InstrumentRef("DEMO-W", "DEMO01", "", "Demo-Call"), UNDERLYING = new InstrumentRef("DEMO-U", "", "US000DEMO0U1", "Demo US");
+    private static final Listing FRANKFURT = venue("DEMO-U@FSE", "EUR"), NASDAQ = venue("DEMO-U@NASDAQ", "USD"), POINTS = venue("DEMO-I@IX", "PKT");
+    private static final Instrument TURBO = new Instrument("DEMO-T", "Demo-Turbo", "", "EUR", "", "DEMO01", null, List.of(), "", "Knock-out"),
+            UNDERLYING = new Instrument("DEMO-U", "Demo US", "", "USD", "US000DEMO0U1", "", null, List.of(), "", "Aktie"),
+            INDEX = new Instrument("DEMO-I", "Demo Index", "", "PKT", "", "", null, List.of(), "", "Index");
 
     private final List<HistoryRequest> asked = new ArrayList<>();
     private final Map<String, Sourced<BigDecimal>> rates = new HashMap<>();
-    private final Map<Listing, DataQuality> quality = new HashMap<>();
     private DataQuality history = DataQuality.LIVE;
-    private UnderlyingLink link = UnderlyingLink.unique(WARRANT, new UnderlyingId("US000DEMO0U1"), UNDERLYING, "Test");
+    private ProductLink link = ProductLink.searching(TURBO);
     private DividendSource dividends = DividendSource.none("Test");
 
     /** Answers only what the practice account may ask; anything else, above all the account and the broker's costs, fails the test. */
@@ -63,16 +64,20 @@ class DeskPracticeMarketTest {
         case "bars" -> bars((Listing) arguments[0], (HistoryRequest) arguments[1]);
         case "calendar" -> TradingCalendar.weekdays(ScriptedMarket.BERLIN, java.time.LocalTime.of(9, 0), java.time.LocalTime.of(17, 30), null);
         case "fxRate" -> rates.getOrDefault(arguments[0] + "/" + arguments[1], Sourced.unavailable("Test", "kein Kurs"));
-        case "underlying" -> link;
-        case "listings" -> List.of(FRANKFURT, SILENT, DELAYED, NASDAQ);
-        case "quote" -> quote((Listing) arguments[0]);
         default -> throw new AssertionError("The practice account must not ask for " + method.getName());
     });
 
     private DeskPracticeMarket market() {
         return new DeskPracticeMarket(data, proxy(CostPlanning.class, (self, method, arguments) -> {
             throw new AssertionError(method.getName());
-        }), DerivativeAnalysis.unavailable("Test"), dividends, new ScriptedMarket(), null);
+        }), DerivativeAnalysis.unavailable("Test"), () -> proxy(ProductLinks.class, (self, method, arguments) -> link),
+                proxy(CurrencyRates.class, (self, method, arguments) -> past((String) arguments[1], (LocalDate) arguments[2])), dividends, new ScriptedMarket(), null);
+    }
+
+    /** A dollar rate for one day only. */
+    private static Optional<ExchangeRate> past(String currency, LocalDate day) {
+        return currency.equals("USD") && day.equals(LocalDate.of(2026, 2, 27)) ? Optional.of(new ExchangeRate("EUR", "USD", d("1.20"),
+                ExchangeRate.Kind.REFERENCE, day, MORNING, "Test", DataQuality.DELAYED)) : Optional.empty();
     }
 
     @Test void whatWasMissedIsReadInTheFinestCandlesTheProviderKeeps() {
@@ -109,15 +114,27 @@ class DeskPracticeMarketTest {
         assertTrue(market().perEuro("USD").isEmpty());
     }
 
-    @Test void aBarrierIsWatchedWhereTheUnderlyingRunsInTheRightCurrency() {
-        quality.put(FRANKFURT, DataQuality.LIVE);
-        quality.put(DELAYED, DataQuality.DELAYED);
-        assertEquals(Optional.of(DELAYED), market().underlying(terms("USD")), "better late than never");
-        quality.put(NASDAQ, DataQuality.LIVE);
-        assertEquals(Optional.of(NASDAQ), market().underlying(terms("USD")));
-        assertEquals(Optional.of(FRANKFURT), market().underlying(terms("EUR")));
-        link = UnderlyingLink.unknown(WARRANT, "Test");
-        assertTrue(market().underlying(terms("USD")).isEmpty(), "nobody guesses what moves a product");
+    @Test void whatIsBookedAfterwardsNeedsTheRateOfThatDay() {
+        assertEquals(Optional.of(d("1.20")), market().perEuro("USD", LocalDate.of(2026, 2, 27)));
+        assertTrue(market().perEuro("USD", LocalDate.of(2026, 2, 26)).isEmpty());
+    }
+
+    @Test void aBarrierIsWatchedWithAPriceInItsOwnCurrency() {
+        assertTrue(market().product(TURBO).isEmpty(), "nothing is known yet");
+        link = link.withTerms(terms("USD"), Optional.empty(), MORNING);
+        assertEquals(Optional.empty(), market().product(TURBO).orElseThrow().underlying(), "terms alone do not say where to look");
+        link = link.to(UNDERLYING, Optional.of(FRANKFURT));
+        assertEquals(Optional.empty(), market().product(TURBO).orElseThrow().underlying(), "euros say nothing about a barrier in dollars");
+        link = link.to(UNDERLYING, Optional.of(NASDAQ));
+        assertEquals(new PracticeMarket.Product(terms("USD"), Optional.of(NASDAQ)), market().product(TURBO).orElseThrow());
+        // An index is quoted in points, whatever currency its products are written in.
+        link = link.withTerms(terms("EUR"), Optional.empty(), MORNING).to(INDEX, Optional.of(POINTS));
+        assertEquals(Optional.of(POINTS), market().product(TURBO).orElseThrow().underlying());
+    }
+
+    @Test void aShareIsNoProduct() {
+        link = ProductLink.itself(SHARE);
+        assertTrue(market().product(SHARE).isEmpty());
     }
 
     @Test void onlyAnAnnouncedDividendBecomesMoney() {
@@ -152,14 +169,8 @@ class DeskPracticeMarketTest {
         return new Candle(time, d("100"), d("101"), d("99"), d("100"), 10);
     }
 
-    private QuoteSnapshot quote(Listing listing) {
-        DataQuality known = quality.get(listing);
-        if (known == null) throw new IllegalStateException("Der Handelsplatz antwortet nicht.");
-        return new QuoteSnapshot(listing, null, null, Sourced.of(d("100"), MORNING, "Test", known), null, null);
-    }
-
     private static DerivativeTerms terms(String currency) {
-        return new DerivativeTerms(WARRANT, ProductType.TURBO_LONG, Optional.empty(), currency, "EUR", d("80"), null, d("80"), d("0.1"), null, null, null, false, false, "",
+        return new DerivativeTerms(InstrumentRef.of(TURBO), ProductType.TURBO_LONG, Optional.empty(), currency, "EUR", d("80"), null, d("80"), d("0.1"), null, null, null, false, false, "",
                 Set.of(), "Test", MORNING);
     }
 
@@ -167,8 +178,9 @@ class DeskPracticeMarketTest {
         return new Instrument("DEMO-" + type, "Demo", "", "EUR", "", "", null, List.of(), "", type);
     }
 
-    private static Listing venue(String id, String exchange, String currency) {
-        return new Listing(new ListingId(id), "DEMO-U", exchange, exchange, currency, BigDecimal.ONE);
+    private static Listing venue(String id, String currency) {
+        String[] parts = id.split("@");
+        return new Listing(new ListingId(id), parts[0], parts[1], parts[1], currency, BigDecimal.ONE);
     }
 
     private static <T> T proxy(Class<T> type, InvocationHandler answers) {

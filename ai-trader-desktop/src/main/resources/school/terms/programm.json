@@ -74,10 +74,11 @@
   },
   {
     "term": "Verknüpfung",
-    "also": ["Farbgruppe", "Gruppe", "Gruppe A", "Gruppe B", "Gruppe C", "Eigenes Instrument", "Eigenes Instrument (unverknüpft)"],
-    "short": "Fenster in derselben Gruppe zeigen immer dasselbe Wertpapier.",
-    "example": "Chart und Nachrichten in Gruppe A: Klickst du in der Watchlist auf eine Aktie, wechseln beide mit.",
-    "watch": "Springt ein Fenster ständig um? Gib ihm „Eigenes Instrument“, dann bleibt es, wo es ist.",
+    "also": ["Kette", "Farbgruppe", "Gruppe", "Unverknüpft", "Eigenes Instrument"],
+    "short": "Woher ein Fenster sein Wertpapier hat. Die Kette im Titel zeigt es: Ohne Farbe ist es das, mit dem du gerade arbeitest.",
+    "example": "Du klickst in der Watchlist auf eine Aktie, und Chart, Nachrichten und Analysten zeigen sie sofort.",
+    "watch": "Springt ein Fenster ständig um? Gib ihm über das Kürzel im Titel ein eigenes Wertpapier oder über die Kette eine Farbe.",
+    "show": {"window": "chart", "target": "Verknüpfung"},
     "related": ["Fenster", "Perspektive", "Watchlist"],
     "lesson": "programm/fenster-anordnen"
   },

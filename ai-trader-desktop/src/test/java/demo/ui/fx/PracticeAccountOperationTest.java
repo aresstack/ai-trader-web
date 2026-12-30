@@ -7,14 +7,19 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.practice.PracticeBooking;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
+import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.PracticeWords;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -74,16 +79,36 @@ class PracticeAccountOperationTest {
             PracticePosition bought = practice.broker().positions(account).getFirst();
             assertEquals(0, new BigDecimal("100").compareTo(bought.quantity()));
             assertTrue(bought.result().signum() < 0, "spread and fee are gone at once: " + bought.result());
+            await("the bell knows of the purchase", () -> desk.services().find(NoticeCenter.class).orElseThrow().history().entries().stream()
+                    .anyMatch(entry -> entry.notice().title().equals("Übung: Demo Bank AG gekauft")));
 
             // A purchase below the price waits, and so does the sale at a target or a stop.
             rightClick(desk, bank, xetra, new BigDecimal("19.00"), "practice-buy");
-            await("the limit is filled in", () -> onFx(() -> control("order-limit", TextField.class).filter(field -> field.getText().equals("19")).isPresent()));
+            await("the limit is filled in", () -> onFx(() -> control("order-limit", TextField.class).filter(field -> field.getText().equals("19,00")).isPresent()));
+            onFx(() -> {
+                CheckBox exits = control("order-follow-up", CheckBox.class).orElseThrow();
+                exits.fire();
+                assertEquals(OrderDraft.Type.OCO, control("order-follow-up-type", ComboBox.class).orElseThrow().getValue(),
+                        "a purchase is usually sold again at whichever comes first");
+                exits.fire();
+                return null;
+            });
             enter("order-quantity", "50");
+            keepTicketOpen(practice, false);
             press("order-send");
             press("order-confirm-send");
             await("the limit order waits", () -> practice.broker().practiceOrders(account).stream().filter(PracticeOrder::working).count() == 1);
+            await("the ticket is gone, so a card says it", () -> onFx(() -> control("order-send", ButtonBase.class).isEmpty()
+                    && desk.stage().getScene().getRoot().lookupAll(".notice-title").stream()
+                    .anyMatch(title -> ((Labeled) title).getText().equals("Übung: Order für Demo Bank AG wartet"))));
+            keepTicketOpen(practice, true);
             rightClick(desk, bank, xetra, new BigDecimal("18.50"), "practice-sell");
-            await("the stop is filled in", () -> onFx(() -> control("order-stop", TextField.class).filter(field -> field.getText().equals("18,5")).isPresent()));
+            await("the stop is filled in", () -> onFx(() -> control("order-stop", TextField.class).filter(field -> field.getText().equals("18,50")).isPresent()));
+            String free = PracticeWords.euros(practice.broker().available(account));
+            assertTrue(practice.broker().report(account).reserved().signum() > 0);
+            await("ticket and footer name the same money: " + free, () -> onFx(() ->
+                    control("order-practice-money", Label.class).filter(label -> label.getText().contains(free)).isPresent()
+                            && control("status-cash", Label.class).filter(label -> free.startsWith(label.getText().replaceAll("[^0-9.,]", ""))).isPresent()));
             press("order-send");
             press("order-confirm-send");
             await("the stop order waits", () -> practice.broker().practiceOrders(account).stream().filter(PracticeOrder::working).count() == 2);
@@ -126,6 +151,13 @@ class PracticeAccountOperationTest {
             Thread.sleep(600);
             again.shot("practice-5-after-restart.png");
         }
+    }
+
+    private static void keepTicketOpen(PracticeDesk practice, boolean open) throws Exception {
+        onFx(() -> {
+            practice.settings(practice.settingsProperty().get().keepingTicketOpen(open));
+            return null;
+        });
     }
 
     private static BigDecimal held(PracticeDesk practice, AccountId account) {

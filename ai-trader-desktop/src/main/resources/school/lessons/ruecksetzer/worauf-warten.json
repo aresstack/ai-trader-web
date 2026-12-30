@@ -15,7 +15,7 @@
     {"say": "Ein Alarm ist kein Kauf. Er sagt nur: Schau jetzt hin."},
     {"ask": "Der Alarm klingelt, die Aktie ist über deine Marke gestiegen. Was kommt zuerst?", "choices": ["Nachsehen, ob der Grund für den Kauf noch stimmt", "Sofort kaufen, dafür war der Alarm ja da", "Die Marke noch höher setzen"], "right": 0, "because": ["Richtig. Vielleicht gibt es heute eine Nachricht, die alles ändert.", "Der Alarm weckt dich, er denkt aber nicht für dich.", "Dann hättest du nie eine Marke gebraucht."]},
     {"say": "Schreib den Auslöser am besten auf, bevor du kaufst. Ein Satz genügt: Ich kaufe, wenn der Schlusskurs über vierzig Euro liegt."},
-    {"task": "Jetzt du: Setz einen Alarm auf den Kurs, bei dem du wirklich handeln würdest.", "until": {"alarm": {}}, "hint": "Die Kursalarme stehen im Menü unter Panel öffnen in der Gruppe Kurse und Charts. Dort gibst du den Kurs ein."}
+    {"task": "Jetzt du: Setz einen Alarm auf den Kurs, bei dem du wirklich handeln würdest.", "until": {"alarm": {}}, "hint": "Die Kursalarme stehen im Menü unter Fenster öffnen in der Gruppe Kurse und Charts. Dort gibst du den Kurs ein."}
   ],
   "remember": "Leg den Auslöser fest, bevor du kaufst: Schlusskurs, höheres Tief oder zurückeroberte Marke. Alles andere ist Hoffnung.",
   "next": ["ruecksetzer/plan-vor-dem-kauf", "programm/alarm-setzen"],

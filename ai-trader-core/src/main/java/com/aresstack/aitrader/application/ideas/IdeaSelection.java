@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.domain.ideas.Dislike;
+import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
@@ -38,7 +39,8 @@ import java.util.stream.Stream;
  * <ol>
  *   <li>everything found about one security in one direction is put together;</li>
  *   <li>hard exclusions: a rule that has clearly lost money so far, too little traded, a penny stock, a quarterly
- *       report within two trading days, too wide a gap between bid and ask, a chance below twice the risk;</li>
+ *       report within two trading days, too wide a gap between bid and ask, a stop closer than the price moves on an
+ *       ordinary day, a chance below twice the risk;</li>
  *   <li>points: reasons of different origin count fully, further ones of the same origin half; a measured
  *       advantage adds, objections subtract;</li>
  *   <li>at most {@value #MOST} ideas, at most {@value #PER_SECTOR} of one branch.</li>
@@ -61,6 +63,8 @@ public final class IdeaSelection {
     static final double WIDEST_SPREAD = 0.6;
     static final int REPORT_SESSIONS = 2;
     static final int LEAST_BARS = 60;
+    /** Ideas on show give way only to clearly better ones, so that the list does not turn over with every new price. */
+    private static final int STANDING = 10;
     /** How far below the price a better entry may lie to be worth waiting for, in percent. */
     private static final double WAIT_PERCENT = 6;
 
@@ -224,6 +228,13 @@ public final class IdeaSelection {
                     : "Der Kurs steht schon am Ziel von " + IdeaText.price(wanted.target(), security.currency()), sources);
         }
         PriceLevels levels = now.get();
+        // Right above its stop an idea seems to risk next to nothing, but the next ordinary day ends it.
+        double usual = stock.usualDay().orElse(0), room = Math.abs(price.doubleValue() - levels.stop().doubleValue());
+        if (room < usual * (carrier.horizon() == Horizon.DAYS ? 0.7 : 1)) {
+            return refuse(security, "Zu nah am Stopp", "Bis zum Stopp von " + IdeaText.price(levels.stop(), security.currency()) + " sind es nur "
+                    + IdeaText.share(room / price.doubleValue() * 100) + ", an einem üblichen Tag bewegt sich der Kurs um "
+                    + IdeaText.share(usual / price.doubleValue() * 100), sources);
+        }
         if (levels.ratio() < RATIO) {
             return Decision.no(new RefusedIdea(security, "Chance zu klein", IdeaText.odds(levels) + ": nur " + IdeaText.ratio(levels), sources),
                     betterEntry(draft, carrier, levels, price, stock, context));
@@ -435,7 +446,7 @@ public final class IdeaSelection {
     /**
      * An idea that could be shown now.
      *
-     * @param points its rank; an older idea loses a little every day
+     * @param points its rank; an idea on show has a lead and loses a little of it every day
      * @param fresh  whether it has yet to be written down
      */
     public record Contender(IdeaEntry entry, int points, boolean fresh) {
@@ -444,7 +455,7 @@ public final class IdeaSelection {
         }
 
         static Contender standing(IdeaEntry entry) {
-            return new Contender(entry, entry.idea().points() - 2 * entry.outcome().sessions(), false);
+            return new Contender(entry, entry.idea().points() + STANDING - 2 * entry.outcome().sessions(), false);
         }
     }
 

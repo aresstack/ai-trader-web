@@ -261,6 +261,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     }
 
     /** The product with exactly this id; a key that merely names its WKN or ISIN is none. */
+    /** Whether an instrument is a product that follows another one; its issuer quotes it, no order of another investor waits there. */
+    public boolean quotedByIssuer(String instrumentId) {
+        return product(instrumentId).isPresent() || List.of(PRODUCT, SECOND_PRODUCT, USD_PRODUCT, TURBO, TWIN_PRODUCT).stream().anyMatch(known -> known.id().equals(instrumentId));
+    }
+
     private Optional<DemoProducts.Product> product(String instrumentId) {
         return products.find(instrumentId).filter(product -> product.instrument().id().equals(instrumentId));
     }
@@ -335,6 +340,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         }
     }
 
+    /** Whether the quote of a listing was scripted instead of made up. */
+    public boolean scripted(Listing listing) {
+        return scriptedQuotes.containsKey(listing.id().value());
+    }
+
     /** Deliver the current quotes and histories again, e.g. after the clock moved. */
     public void tick() {
         if (down) return;
@@ -380,7 +390,9 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         Instant time = end != null ? end.at() : direct ? lastTrade(LONG_DAY, now) : now;
         double middle = end != null ? end.price() : product.prices(new double[] {level(product.parts(), time)}, tradingDay(product.parts(), time))[0];
         double half = end != null ? -1 : halfSpread(product, middle, time) * (direct ? 0.75 : 1);
-        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), time));
+        // Nobody deals at night: the last trade is one of the day before, so a chart keeps showing that day.
+        Instant dealt = end != null ? end.at() : lastTrade(LONG_DAY, now);
+        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), dealt));
         Optional<MarketDataSnapshot.Quote> bid = Optional.empty();
         Optional<MarketDataSnapshot.Quote> ask = Optional.empty();
         if (half >= 0) {
@@ -617,6 +629,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         // Twelve digits first, so 0.3 stays 0.3 and is not rounded to the next step by its last binary digits.
         BigDecimal steps = BigDecimal.valueOf(price).round(new java.math.MathContext(12)).divide(step, 0, mode);
         return steps.multiply(step).setScale(step.scale(), RoundingMode.UNNECESSARY);
+    }
+
+    /** The distance between two prices next to each other on the grid of the demo venues. */
+    public static BigDecimal step(BigDecimal price) {
+        return step(price.doubleValue());
     }
 
     private static BigDecimal step(double price) {

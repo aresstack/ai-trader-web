@@ -75,7 +75,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private final ReadOnlyStringWrapper title;
     private final ValueChip typeChip = new ValueChip("Zertifikate-Typ");
     private final SearchField underlying = new SearchField("Basiswert: Name, ISIN oder WKN");
-    private final ToggleIconButton follow = new ToggleIconButton(Icons.LINK, "Auswahl als Basiswert übernehmen");
+    private final ToggleIconButton follow = new ToggleIconButton(Icons.TARGET, "Auswahl als Basiswert übernehmen");
     private final ToggleIconButton more = new ToggleIconButton(Icons.FILTER, "Mehr Kriterien ein-/ausblenden");
     private final IconButton search = new IconButton(Icons.SEARCH, "Bei comdirect suchen", "Enter");
     private final FlowPane filters = new FlowPane(8, 6);

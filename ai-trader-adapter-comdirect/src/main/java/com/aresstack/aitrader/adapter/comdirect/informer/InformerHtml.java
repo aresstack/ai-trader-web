@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -20,6 +21,11 @@ import java.util.regex.Pattern;
  * text in a {@code title} attribute, which wins over the shortened cell text.
  */
 final class InformerHtml {
+    /** Names of parameters that belong to the login or the customer and not to the page. */
+    private static final Pattern PRIVATE = Pattern.compile(".*(?:sess|token|ticket|auth(?!or)|login|passw|secret|csrf|cookie|signat|kunde|konto|depot|user|zugang|customer|account).*"
+            + "|(?:.*_)?sid|state|execution|key|pin|tan", Pattern.CASE_INSENSITIVE);
+    /** What a page names its things by: numbers, codes and words, no long mixture as a session has it. */
+    private static final Pattern PLAIN_VALUE = Pattern.compile("(?=.{1,80}$)(?!(?=.*\\d)(?=.*\\p{L})[\\p{L}\\d]{24,}$)[\\p{L}\\d_.,:+%/-]+");
     private static final Pattern NUMBER = Pattern.compile("^([+-]?)\\s*(\\d{1,3}(?:\\.\\d{3})*(?:,\\d+)?|\\d+(?:,\\d+)?)(?![\\d.,]*\\d)\\s*(.*)$");
 
     private InformerHtml() {
@@ -34,7 +40,8 @@ final class InformerHtml {
         Element titled = element.selectFirst("[title]");
         String text = titled != null && titled.hasAttr("title") && !titled.attr("title").isBlank()
                 && element.text().contains("..") ? titled.attr("title") : element.text();
-        return text.replace(' ', ' ').replaceAll("\\s+", " ").strip();
+        // Long words carry invisible marks where they may be split.
+        return text.replace("\u00ad", "").replace('\u00a0', ' ').replaceAll("\\s+", " ").strip();
     }
 
     /** Parse "211,53 Mrd. EUR", "+2,23 %", "110.650", "--"; empty for placeholders. */
@@ -81,12 +88,16 @@ final class InformerHtml {
     }
 
     static InfoSection section(Element table) {
+        return section(table, title(table));
+    }
+
+    static InfoSection section(Element table, String title) {
         List<String> columns = new ArrayList<>();
         Element head = table.selectFirst("thead");
         if (head != null) {
             for (Element cell : head.select("th, td")) {
                 if (cell.hasClass("hidden-all")) continue;
-                columns.add(text(cell));
+                columns.add(once(text(cell)));
             }
         }
         List<List<String>> rows = new ArrayList<>();
@@ -96,7 +107,7 @@ final class InformerHtml {
             Elements first = bodyRows.get(0).select("> th, > td");
             if (first.size() > 1 && first.stream().allMatch(cell -> cell.tagName().equals("th"))) {
                 for (Element cell : first) {
-                    if (!cell.hasClass("hidden-all")) columns.add(text(cell));
+                    if (!cell.hasClass("hidden-all")) columns.add(once(text(cell)));
                 }
                 bodyRows = bodyRows.subList(1, bodyRows.size());
             } else if (first.size() > 1 && first.stream().allMatch(cell -> !cell.attr("data-label").isBlank())) {
@@ -108,11 +119,40 @@ final class InformerHtml {
             for (Element cell : row.select("> th, > td")) {
                 // Mobile duplicates of the row label are hidden on the desktop and would double the label.
                 if (cell.hasClass("table__column-mobile-toggle") || cell.hasClass("hidden-all")) continue;
-                cells.add(text(cell));
+                String text = text(cell);
+                // A direction is a picture on these pages; in the snapshot it has to be a sign.
+                if (text.length() <= 2 && cells.size() < columns.size() && PageSigns.column(columns.get(cells.size()))) text = PageSigns.sign(cell);
+                cells.add(text);
             }
             if (cells.stream().anyMatch(cell -> !cell.isEmpty())) rows.add(cells);
         }
-        return new InfoSection(title(table), columns, rows);
+        return new InfoSection(title, columns, rows);
+    }
+
+    /** A head that is a link for sorting says its word twice, once of it for narrow screens. */
+    private static String once(String text) {
+        int half = text.length() / 2;
+        return text.length() % 2 == 1 && text.charAt(half) == ' ' && text.substring(0, half).equals(text.substring(half + 1)) ? text.substring(0, half) : text;
+    }
+
+    /**
+     * The table that belongs to a heading of a page with many: the first one behind it, unless another heading stands
+     * in between, or the one whose own head it is.
+     */
+    static Optional<Element> tableOf(Document document, Pattern heading) {
+        boolean open = false;
+        for (Element element : document.getAllElements()) {
+            String tag = element.tagName();
+            if (tag.equals("table") && open) return Optional.of(element);
+            boolean names = heading.matcher(text(element)).matches();
+            if (names && (tag.equals("th") || tag.equals("caption") || element.closest("thead") != null)) {
+                Element table = element.closest("table");
+                if (table != null) return Optional.of(table);
+            }
+            if (tag.matches("h[1-6]")) open = names;
+            else if (names && element.closest("table") == null) open = true;
+        }
+        return Optional.empty();
     }
 
     /** The heading that introduces a table: a caption, a heading inside the header, or the previous h2/h3/h4. */
@@ -180,16 +220,54 @@ final class InformerHtml {
                 && document.selectFirst("table") == null;
     }
 
-    /** Host and path of an address for a diagnosis; the query may carry session data and is dropped. */
+    /** Host and path of an address for a diagnosis; what follows them may carry session data and is dropped. */
     static String place(String url) {
         if (url == null || url.isBlank()) return "(keine Adresse)";
+        String place;
         try {
             java.net.URI uri = java.net.URI.create(url.strip());
-            return (uri.getHost() == null ? "" : uri.getHost()) + (uri.getRawPath() == null ? "" : uri.getRawPath());
+            place = (uri.getHost() == null ? "" : uri.getHost()) + (uri.getRawPath() == null ? "" : uri.getRawPath());
         } catch (IllegalArgumentException malformed) {
-            int cut = url.indexOf('?');
-            return cut < 0 ? url : url.substring(0, cut);
+            place = url.replaceAll("[?#].*$", "").replaceFirst("^https?://", "");
         }
+        return place.replaceAll(";.*$", "");
+    }
+
+    /**
+     * An address to keep and to open later in the user's own browser: the public host, which asks for a login where
+     * one is needed, and no parameter that belongs to the login or the customer.
+     */
+    static String shareable(String url) {
+        if (url == null || !url.startsWith("http")) return "";
+        String place = place(url).replaceFirst("^kunde\\.comdirect\\.de/", "www.comdirect.de/");
+        List<String> kept = parameters(url).stream().filter(InformerHtml::harmless).toList();
+        return "https://" + place + (kept.isEmpty() ? "" : "?" + String.join("&", kept));
+    }
+
+    /** What an address asks a page for, for the log: names only, and of those that belong to the login only how many there are. */
+    static String asked(String url) {
+        List<String> all = parameters(url);
+        List<String> kept = all.stream().filter(InformerHtml::harmless).map(part -> part.substring(0, part.indexOf('='))).distinct().toList();
+        long hidden = all.stream().filter(part -> !harmless(part)).count();
+        return (kept.isEmpty() ? "ohne Parameter" : "Parameter " + String.join(", ", kept)) + (hidden == 0 ? "" : ", " + hidden + " weitere");
+    }
+
+    /** The value of a parameter as it stands in the address; empty when it is not there. */
+    static String parameter(String url, String name) {
+        return parameters(url).stream().filter(part -> part.toUpperCase(Locale.ROOT).startsWith(name.toUpperCase(Locale.ROOT) + "="))
+                .map(part -> part.substring(name.length() + 1)).findFirst().orElse("");
+    }
+
+    private static List<String> parameters(String url) {
+        int start = url == null ? -1 : url.indexOf('?');
+        if (start < 0) return List.of();
+        return java.util.Arrays.stream(url.substring(start + 1).replaceAll("#.*$", "").split("&")).filter(part -> part.indexOf('=') > 0).toList();
+    }
+
+    private static boolean harmless(String parameter) {
+        int equals = parameter.indexOf('=');
+        String name = parameter.substring(0, equals);
+        return name.matches("[\\w.-]{1,40}") && !PRIVATE.matcher(name).matches() && PLAIN_VALUE.matcher(parameter.substring(equals + 1)).matches();
     }
 
     private static String path(String url) {

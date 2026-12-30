@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
@@ -18,9 +19,12 @@ import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.workspace.ActiveDesk;
+import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -51,6 +56,7 @@ class IdeasInProgramTest {
     private static final AccountId BANK = new AccountId("DEMO-DEPOT-1");
     @TempDir Path home;
     private DemoDesk program;
+    private long calmSince;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
@@ -90,10 +96,13 @@ class IdeasInProgramTest {
         Thread.sleep(500);
     }
 
-    /** All prices are there and measured, and the ideas know it. */
+    /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
     private boolean settled() {
         EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        return measured.state() == EvidenceStatus.State.READY && measured.securities() > 60 && !desk().stale() && !desk().ideas().progress().running();
+        boolean calm = measured.state() == EvidenceStatus.State.READY && measured.securities() > 60 && !desk().stale() && !desk().ideas().progress().running();
+        if (!calm) calmSince = 0;
+        else if (calmSince == 0) calmSince = System.nanoTime();
+        return calm && System.nanoTime() - calmSince > 1_200_000_000L;
     }
 
     private ProductTable.Way way(TraderProfile.Product kind) throws Exception {
@@ -121,6 +130,23 @@ class IdeasInProgramTest {
         });
     }
 
+    private static void labels(Node node, List<Label> all) {
+        if (node instanceof Label label && !label.getText().isEmpty()) all.add(label);
+        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) labels(child, all);
+    }
+
+    /** Every text of every card in view has its place; what was arranged before it knew its style has none. */
+    private static List<String> hiddenTexts() throws Exception {
+        return onFx(() -> {
+            List<Label> all = new ArrayList<>();
+            for (Node cell : control("ideas-list", IdeaList.class).orElseThrow().lookupAll(".list-cell")) {
+                if (cell.isVisible() && cell instanceof ListCell<?> known && !known.isEmpty()) labels(known.getGraphic(), all);
+            }
+            assertFalse(all.isEmpty(), "no card in view");
+            return all.stream().filter(label -> label.getHeight() < 8 || label.getWidth() < 4).map(Label::getText).toList();
+        });
+    }
+
     @Test void anIdeaIsExplainedPractisedWatchedAndPutAside() throws Exception {
         program = DemoDesk.open(home);
         await("the first ideas", () -> !board().buy().isEmpty());
@@ -141,6 +167,12 @@ class IdeasInProgramTest {
         }
         assertTrue(board.positions().stream().anyMatch(advice -> advice.position().practice()), "the practice account is judged as well");
         assertTrue(board.positions().stream().allMatch(advice -> advice.action() != PositionAdvice.Action.UNKNOWN), board.positions().toString());
+        for (PositionAdvice advice : board.positions()) {
+            HeldPosition position = advice.position();
+            assertTrue(position.price() != null && position.price().compareTo(advice.price()) == 0, "judged at the price of now: " + advice);
+            boolean rising = position.needs() == null || position.needs().rising();
+            if (advice.action() == PositionAdvice.Action.TRAIL_STOP) assertTrue(rising == advice.stop().compareTo(advice.price()) < 0, "a stop on the wrong side: " + advice);
+        }
 
         // The window opens with the best idea chosen and explained.
         String window = Stagehand.get().open(PanelKind.IDEAS, null);
@@ -186,7 +218,12 @@ class IdeasInProgramTest {
                 "stop and target are prices of the warrant");
         assertTrue(number("order-quantity").signum() > 0 && number("order-quantity").compareTo(warrant.quantity()) <= 0, number("order-quantity") + " of " + warrant.quantity());
         assertEquals("Idee: " + desk().ideas().sourceName(best.leadSource()), text("order-practice-origin"));
-        Thread.sleep(400);
+        // The cards are drawn anew while the ticket finds its place beside them.
+        for (int i = 0; i < 3; i++) {
+            desk().ideas().refreshPositions();
+            Thread.sleep(300);
+            assertEquals(List.of(), hiddenTexts(), "round " + i);
+        }
         program.shot("ideas-practice.png");
 
         // The share itself instead: its own marks.

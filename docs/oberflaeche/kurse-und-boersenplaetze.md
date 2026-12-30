@@ -50,7 +50,45 @@ Oben steht die Antwort, darunter die Rangliste:
 
 Gespeichert wird in `quotes/choices.json` und `quotes/spreads.json` im Datenverzeichnis.
 
+## Markttiefe: Wer wartet zu welchem Preis?
+
+Ein Bild statt zweier Tabellen: links die Käufer, rechts die Verkäufer, in der Mitte die besten Preise. Der Balken hinter
+einer Stückzahl zeigt, wie viel dort liegt. Darüber stehen Geld, Spanne und Brief groß, darunter die eigene Order:
+
+> Kaufen 1.000 Stück · 1.000 Stück im Schnitt zu 25,17 €, 2,2 Cent über dem besten Preis.
+
+- **Ein Klick auf einen Preis** trägt ihn als Limit in die Order ein, mit der Stückzahl aus der Zeile darunter. Gesendet
+  wird nichts. Der Rechtsklick bietet Kauf und Verkauf und das übliche Menü.
+- **Große Aufträge** fallen auf: ab dem Dreifachen dessen, was sonst in diesem Orderbuch liegt.
+- **Eigenes** steht am Preis: offene Orders, Stopps, Ziele und Alarme bekommen einen Punkt, sein Text sagt, was es ist.
+- **Mehr Spalten** (Summe bis zum Preis, Zahl der Aufträge, Uhrzeit) stehen im Menü der Titelzeile. Wird es eng, gehen sie
+  zuerst, der Preis und die Stückzahl nie.
+- **Käufer gegen Verkäufer** als Leiste unter den Preisen: wessen Stücke in diesem Orderbuch überwiegen.
+
+### Optionsscheine und Plätze ohne Orderbuch
+
+Für einen Schein gibt es kein Orderbuch, nur den Kurs des Emittenten. Dann steht an derselben Stelle, ob er gerade Kurse
+stellt und was die Spanne kostet („Wer 520 Stück kauft und sofort wieder verkauft, verliert 15,60 € durch die Spanne.“).
+Hat die Heimatbörse der Aktie dahinter geschlossen, steht das auch da, mit der sonst üblichen Spanne, sobald sie bekannt
+ist. Dasselbe gilt für jeden Platz, der kein Orderbuch liefert.
+
+### Wenn die Verbindung abbricht
+
+Das letzte Orderbuch bleibt stehen, grau und mit der Uhrzeit. Ein anderer Handelsplatz räumt es weg, denn seine Preise
+sind andere. Nach einem Fehler fragt das Fenster nach 15 Sekunden von selbst wieder.
+
+| Baustein | Aufgabe |
+|---|---|
+| `application/depth/DepthPicture` | das Orderbuch als Bild: ein Preis je Zeile, Anteil des Balkens, was auffällig groß ist |
+| `application/depth/DepthFill`, `DepthText` | was eine Order dort bekommt, und die Sätze dazu, dieselben für Fenster und Berater |
+| `application/exchanges/VenueNow` | ob ein Platz oder der Emittent gerade handelt |
+| `panel/MarketDepthPanel`, `DepthLadder` | das Fenster und das Bild |
+| `panel/QuoteBand`, `BalanceBar`, `OrderQuestion`, `QuestionLine` | Geld, Spanne und Brief, die Leiste, die Order und ihre Zeile; auch für die anderen Fenster |
+
 ## Nur mit echtem Zugang zu prüfen
+
+- Wie viele Preise ein Handelsplatz im Orderbuch liefert, ob Zahl der Aufträge und Uhrzeit dabei sind und was der Emittent
+  dort sendet (kein Orderbuch, ein leeres oder eines mit einer Zeile; alle drei Fälle sind vorgesehen).
 
 - Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
 - Ob der Emittent abends und vor 8 Uhr Kurse stellt und mit welcher Stückzahl.

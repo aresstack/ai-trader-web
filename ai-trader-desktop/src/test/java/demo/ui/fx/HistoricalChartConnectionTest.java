@@ -107,7 +107,8 @@ class HistoricalChartConnectionTest {
             // A trade after the last candle is the price again.
             onFx(() -> { quotes.get(0).accept(quote("101.00", START.plusSeconds(29 * 60 + 30))); return null; });
             assertEquals("101,00 EUR", onFx(price::getText));
-            assertEquals("1,00 %", onFx(change::getText), "against the previous close");
+            // In the evening the day is over: then the daily candles are asked first, which this market does not have.
+            await(() -> change.getText().equals("1,00 %"), "against the previous close");
 
             onFx(() -> { connection[0].disconnect(); return null; });
             await(() -> connection[0].state() == ConnectionController.State.DISCONNECTED, "disconnected");

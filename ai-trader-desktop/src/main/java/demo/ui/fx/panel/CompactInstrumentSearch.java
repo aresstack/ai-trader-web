@@ -21,6 +21,8 @@ import java.util.function.Consumer;
  */
 final class CompactInstrumentSearch extends HBox {
     private static final double HITS_WIDTH = 360;
+    /** Room for a name in a title bar, and what is left of it in a narrow window: enough for the prompt. */
+    private static final double TITLE_WIDTH = 150, TITLE_LEAST = 110;
 
     private final TextField field = new TextField();
     private final InstrumentFinder finder;
@@ -65,5 +67,15 @@ final class CompactInstrumentSearch extends HBox {
 
     void hide() {
         finder.hide();
+    }
+
+    /** For a window's title bar: the field alone, low and narrow. */
+    CompactInstrumentSearch inTitle() {
+        getStyleClass().add("in-title");
+        getChildren().setAll(field);
+        field.setPromptText("Name, WKN, ISIN");
+        field.setPrefWidth(TITLE_WIDTH);
+        field.setMinWidth(TITLE_LEAST);
+        return this;
     }
 }

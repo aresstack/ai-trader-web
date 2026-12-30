@@ -1,6 +1,8 @@
 package demo.ui.fx.research.briefing;
 
 import com.aresstack.aitrader.application.briefing.StockBriefing;
+import com.aresstack.aitrader.application.chart.ChartSpan;
+import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.Listing;
@@ -32,6 +34,8 @@ import java.util.Map;
 final class CurveBox extends VBox implements AutoCloseable {
     /** The course of a day is asked for again after this time; in between the running price goes on with it. */
     private static final long FRESH_SECONDS = 300;
+    /** Sooner while the line on screen is the last trading day's and the new one has begun. */
+    private static final long NEW_DAY_SECONDS = 20;
 
     private record Kept(PriceCurve.Course course, Instant at) {
     }
@@ -128,7 +132,8 @@ final class CurveBox extends VBox implements AutoCloseable {
             return;
         }
         Kept known = kept.get(key(wanted));
-        boolean old = known == null || known.at().plusSeconds(wanted.daily() ? 6 * 3600 : FRESH_SECONDS).isBefore(desk.clock().instant());
+        long fresh = wanted.daily() ? 6 * 3600 : wanted == CurvePeriod.DAY && known != null && newDay(known.course()) ? NEW_DAY_SECONDS : FRESH_SECONDS;
+        boolean old = known == null || known.at().plusSeconds(fresh).isBefore(desk.clock().instant());
         if (old && online()) load(wanted);
         if (known != null) put(live(known.course(), wanted), "Kein Kurs in diesem Zeitraum");
         else if (!online()) put(PriceCurve.Course.NONE, "Braucht die Verbindung zur comdirect");
@@ -149,8 +154,21 @@ final class CurveBox extends VBox implements AutoCloseable {
         change.setVisible(drawn);
     }
 
+    private VenueHours hours() {
+        return VenueHours.of(briefing == null ? null : briefing.subject().instrument(), listing);
+    }
+
+    /** Whether the running price already belongs to the next trading day: the line then starts anew instead of going on. */
+    private boolean newDay(PriceCurve.Course course) {
+        if (newest == null || newest.last().isEmpty() || newest.last().get().time() == null || course.points().isEmpty()) return false;
+        VenueHours hours = hours();
+        return hours.dateOf(newest.last().get().time()).isAfter(hours.dateOf(course.points().getLast().time()));
+    }
+
     private PriceCurve.Course live(PriceCurve.Course course, CurvePeriod wanted) {
         if (newest == null || newest.last().isEmpty() || newest.last().get().time() == null) return course;
+        // The last trading day stays as it was until the new one has a line of its own.
+        if (wanted == CurvePeriod.DAY && newDay(course)) return course;
         PriceCurve.Course measured = wanted != CurvePeriod.DAY || newest.previousClose().isEmpty() ? course
                 : new PriceCurve.Course(course.points(), newest.previousClose().get().doubleValue(), course.currency(), false);
         MarketDataSnapshot.Quote last = newest.last().get();
@@ -158,14 +176,15 @@ final class CurveBox extends VBox implements AutoCloseable {
     }
 
     private PriceCurve.Course daily(List<DailyBar> bars, CurvePeriod wanted) {
-        LocalDate from = wanted.from(briefing.today());
+        LocalDate last = bars.getLast().session(), today = briefing.today();
+        boolean open = last.isBefore(today) && briefing.move().map(move -> move.session().equals(today)).orElse(false);
+        // Months and years reach back from the last trading day, as in every chart.
+        LocalDate from = wanted.from(open ? today : last);
         List<PriceCurve.Point> points = new ArrayList<>();
         for (DailyBar bar : bars) if (!bar.session().isBefore(from)) points.add(new PriceCurve.Point(bar.session().atTime(LocalTime.NOON).atZone(zone).toInstant(), bar.close().doubleValue()));
         BigDecimal price = briefing.price();
         if (price != null && !points.isEmpty()) {
-            LocalDate last = points.getLast().time().atZone(zone).toLocalDate(), today = briefing.today();
             PriceCurve.Point now = new PriceCurve.Point((last.isBefore(today) ? today : last).atTime(LocalTime.NOON).atZone(zone).toInstant(), price.doubleValue());
-            boolean open = last.isBefore(today) && briefing.move().map(move -> move.session().equals(today)).orElse(false);
             if (open) points.add(now);
             else if (last.equals(today)) points.set(points.size() - 1, now);
         }
@@ -177,10 +196,12 @@ final class CurveBox extends VBox implements AutoCloseable {
         if (key.equals(loading) || closed) return;
         loading = key;
         Listing target = listing;
+        VenueHours hours = hours();
         desk.context().worker().execute(() -> {
             PriceCurve.Course course = null;
             try {
-                List<Candle> candles = desk.context().overview().history(target, wanted.range().request(desk.clock().instant(), zone, wanted.step())).candles();
+                List<Candle> candles = ChartSpan.loadCurve(wanted.range(), wanted.step(), hours, desk.clock().instant(),
+                        request -> desk.context().overview().history(target, request)).candles();
                 course = course(candles, target, wanted);
             } catch (RuntimeException unavailable) {
                 // The line stays as it was; the next look asks again.
@@ -200,7 +221,7 @@ final class CurveBox extends VBox implements AutoCloseable {
     private PriceCurve.Course course(List<Candle> candles, Listing target, CurvePeriod wanted) {
         List<PriceCurve.Point> points = new ArrayList<>(candles.size());
         for (Candle candle : candles) if (candle.close() != null && candle.close().signum() > 0) points.add(new PriceCurve.Point(candle.time(), candle.close().doubleValue()));
-        return new PriceCurve.Course(wanted.cut(points, zone), null, target.currency(), wanted.daily());
+        return new PriceCurve.Course(points, null, target.currency(), wanted.daily());
     }
 
     ChoiceMenu<CurvePeriod> period() {

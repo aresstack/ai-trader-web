@@ -8,7 +8,7 @@ import java.util.Optional;
  * or as a free window in the central area; the kind only decides defaults and whether several
  * instances make sense.
  *
- * <p>Adding a view: the third argument is its submenu under "Panel öffnen" ({@link PanelGroup}).
+ * <p>Adding a view: the third argument is its submenu under "Fenster öffnen" ({@link PanelGroup}).
  * It is required, so a view cannot be added without a place in the menu; a view that deliberately
  * has no menu entry is listed in {@link #inMenu()}. A kind whose window is still being built is a
  * slot: the desktop offers it only once a feature has registered its view.
@@ -97,13 +97,13 @@ public enum PanelKind {
         this.group = java.util.Objects.requireNonNull(group, "group");
     }
 
-    /** The submenu of "Panel öffnen" this view is listed in. */
+    /** The submenu of "Fenster öffnen" this view is listed in. */
     public PanelGroup group() {
         return group;
     }
 
     /**
-     * Whether "Panel öffnen" lists this view. The order list belongs to the depot window and the
+     * Whether "Fenster öffnen" lists this view. The order list belongs to the depot window and the
      * multi-timeframe analysis is a mode of the chart window; stored panels of both still open.
      */
     public boolean inMenu() {
@@ -115,8 +115,8 @@ public enum PanelKind {
     }
 
     /**
-     * Kinds that show one instrument: they start without one when opened fresh, offer a compact
-     * instrument search and accept instruments dropped from watchlists, searches and finders.
+     * Kinds that show one instrument. Their windows name it in the title, accept another one by search or
+     * drop, can be linked, and the linked windows follow them while they have the focus.
      */
     public boolean instrumentBound() {
         return switch (this) {

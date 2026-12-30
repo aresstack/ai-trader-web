@@ -262,11 +262,11 @@ public final class Watched {
             }
 
             @Override public AnalystReport collectReport(String isin, AnalystRating rating) {
-                return told(REPORTS, () -> port.collectReport(isin, rating), report -> 1);
+                return told(REPORTS, () -> port.collectReport(isin, rating), report -> report.text().isEmpty() ? 0 : 1);
             }
 
             @Override public HouseComparison compareHouses(String isin, AnalystRating rating) {
-                return told(HOUSES, () -> port.compareHouses(isin, rating), comparison -> comparison.houses().size());
+                return told(HOUSES, () -> port.compareHouses(isin, rating), comparison -> comparison.houses().size() + (comparison.explanation().isEmpty() ? 0 : 1));
             }
 
             /** Pages of the customer area that are read one by one; a call without a page says nothing about the source. */

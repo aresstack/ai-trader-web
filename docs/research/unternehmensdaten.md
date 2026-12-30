@@ -8,8 +8,8 @@ Fenster und Berater lesen dieselben Daten über `SecurityInformation`.
 | Quelle | Gilt für | Liefert | Braucht |
 | --- | --- | --- | --- |
 | SEC EDGAR (`SecCompanies`) | alle Unternehmen, die an die US-Börsenaufsicht berichten: US-Werte, dazu SAP, ASML, Shell, Novartis und weitere | zehn Geschäftsjahre; bei US-Unternehmen acht Quartale und die letzten zwölf Monate; Umsatz, Ergebnis, Margen, Cashflow, Bilanz, Dividende, Aktienzahl | nichts, weder Schlüssel noch Kontaktangabe |
-| Comdirect Informer (`InformerSecurityInfo`) | jede Aktie, die comdirect führt | Porträt, fünf Geschäftsjahre, KGVe, Dividenden; nach der Anmeldung Bilanzprognose und Analystenbewertungen | Microsoft Edge auf dem Rechner, für die Kundenseiten die Anmeldung |
-| Finnhub (`FinnhubRatings`, `FinnhubFacts`) | US-Werte | Kaufen/Halten/Verkaufen je Monat, Ergebnis gegen Schätzung, nächster Zahlentermin | Schlüssel im KeePass |
+| Comdirect Informer (`InformerSecurityInfo`) | jede Aktie, die comdirect führt | Porträt mit Aktionären, Vorstand, Aufsichtsrat und Beteiligungen, fünf Geschäftsjahre, KGVe, Dividenden; nach der Anmeldung Bilanzprognose mit Revisionen, Analystenbewertungen, ihre Begründungen und die Trefferquoten der Häuser | Microsoft Edge auf dem Rechner, für die Kundenseiten die Anmeldung |
+| Finnhub (`FinnhubRatings`, `FinnhubFacts`, `FinnhubQuarters`) | US-Werte | Kaufen/Halten/Verkaufen je Monat, Ergebnis gegen Schätzung, nächster Zahlentermin | Schlüssel im KeePass |
 
 `JoinedSecurityInfo` liest Informer und SEC nebeneinander und macht daraus einen Datenbestand:
 
@@ -40,7 +40,7 @@ Liste nur gegen eine Kontaktangabe herausgibt. Mit Kontaktangabe wird die aktuel
 | Werkzeug | Liefert |
 | --- | --- |
 | `data_company` | Porträt, Geschäftsjahre, Quartale, letzte zwölf Monate, Dividenden, Teiler für KGV, KBV und KUV, Schätzungen und nächster Zahlentermin, je Block mit Quelle und Stand |
-| `data_analysts` | Urteil, einzelne Bewertungen mit Haus, Tag und Kursziel, Verlauf der Empfehlungen; ohne Anmeldung die Zahlen von Finnhub oder der Grund, warum es keine gibt |
+| `data_analysts` | Urteil, einzelne Bewertungen mit Haus, Tag, Kursziel und Trefferquote des Hauses, die neueste zuerst, Verlauf der Empfehlungen; mit `house` die Begründung eines Hauses und seine anderen Bewertungen, mit `best_houses` jedes Haus einmal, das treffsicherste zuerst; ohne Anmeldung die Zahlen von Finnhub oder der Grund, warum es keine gibt |
 
 Beide nehmen Name, ISIN, WKN oder US-Symbol. `SecurityLookup` sucht in Watchlists, Indexmitgliedern und der Liste der SEC
 und erst danach beim Broker. Passt ein Name auf mehrere Unternehmen, kommt die Liste zurück und keine Vermutung.
