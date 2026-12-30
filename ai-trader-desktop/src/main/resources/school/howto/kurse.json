@@ -126,7 +126,7 @@
     "question": "Wie wechsle ich den Handelsplatz?",
     "also": ["andere Börse wählen", "Tradegate statt Xetra", "Kurs aus New York", "Börse umstellen"],
     "window": "quote",
-    "answer": "Im Fenster „Kurse“ steht oben der Handelsplatz. Klick darauf und wähl einen anderen, die verknüpften Fenster gehen mit.\nWelcher Platz von allein genommen wird, legst du in den Einstellungen unter „Handelsplatz“ fest.",
+    "answer": "Im Fenster „Kurse“ steht oben der Handelsplatz. Klick darauf und wähl einen anderen, die verknüpften Fenster gehen mit. Neben jedem Platz steht, wie viel dort heute gehandelt wurde, bei Optionsscheinen die Spanne, oder warum es dort keinen guten Kurs gibt.\nWelcher Platz von allein genommen wird, legst du in den Einstellungen unter „Handelsplatz“ fest.",
     "steps": [
       {"say": "Hier oben wechselst du die Börse.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Handelsplatz wechseln"}}]}
     ],
