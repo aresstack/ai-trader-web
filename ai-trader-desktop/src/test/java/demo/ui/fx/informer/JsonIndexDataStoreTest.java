@@ -52,6 +52,21 @@ class JsonIndexDataStoreTest {
         }
     }
 
+    @Test void ofEqualListsOnlyTheFirstAndTheLastStay(@TempDir Path directory) {
+        JsonIndexDataStore store = new JsonIndexDataStore(directory);
+        IndexComposition.Status complete = IndexComposition.Status.COMPLETE;
+        for (int day = 1; day <= 5; day++) {
+            store.appendComposition(snapshot(Instant.parse("2026-12-0" + day + "T09:00:00Z"), complete, "DE0007164600", "DE0008404005"));
+        }
+        store.appendComposition(snapshot(Instant.parse("2026-12-06T09:00:00Z"), complete, "DE0007164600", "DE000A1EWWW0"));
+        store.appendComposition(snapshot(Instant.parse("2026-12-07T09:00:00Z"), complete, "DE0007164600", "DE000A1EWWW0"));
+        List<Instant> kept = store.compositionHistory(DAX.isin()).stream().map(IndexComposition::collectedAt).toList();
+        assertEquals(List.of("2026-12-07T09:00:00Z", "2026-12-06T09:00:00Z", "2026-12-05T09:00:00Z", "2026-12-01T09:00:00Z"),
+                kept.stream().map(Instant::toString).toList());
+        assertEquals(kept, new JsonIndexDataStore(directory).compositionHistory(DAX.isin()).stream().map(IndexComposition::collectedAt).toList(),
+                "the files say the same as the memory");
+    }
+
     @Test void directoryRefreshesStoreAndReportChanges(@TempDir Path directory) {
         JsonIndexDataStore store = new JsonIndexDataStore(directory);
         List<IndexComposition> served = new ArrayList<>(List.of(
