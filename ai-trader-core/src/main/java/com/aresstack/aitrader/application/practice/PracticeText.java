@@ -23,6 +23,10 @@ final class PracticeText {
         return new DecimalFormat("#,##0.00", SYMBOLS).format(amount.setScale(2, RoundingMode.HALF_UP)) + " €";
     }
 
+    static String price(BigDecimal price) {
+        return new DecimalFormat("#,##0.00##", SYMBOLS).format(price);
+    }
+
     static String pieces(BigDecimal quantity) {
         return new DecimalFormat("#,##0.####", SYMBOLS).format(quantity) + " Stück";
     }

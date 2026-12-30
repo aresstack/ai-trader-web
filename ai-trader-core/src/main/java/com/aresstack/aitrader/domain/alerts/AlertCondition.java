@@ -25,6 +25,11 @@ public interface AlertCondition {
     /** What it waits for, short enough for a table: "unter 200,00 €", "RSI (14) über 70". */
     String text(Alert alert);
 
+    /** Whom it is about where that is neither one security nor all of them, e.g. every one of a list; else empty. */
+    default String about() {
+        return "";
+    }
+
     /** What has to be watched for it. */
     Set<AlertNeed> needs();
 

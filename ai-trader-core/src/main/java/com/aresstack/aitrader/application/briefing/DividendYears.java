@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.fundamentals.CompanyFigure;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
 import com.aresstack.aitrader.domain.DividendRecord;
+import com.aresstack.aitrader.domain.FundamentalFigure;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -12,7 +13,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 /**
  * What a company paid its shareholders: one sum per year, the single payments, and what it means in one sentence.
@@ -47,7 +50,8 @@ public record DividendYears(List<Paid> years, String currency, List<DividendReco
         }
         // Who pays every quarter has not paid all of the running year yet.
         if (!sums.isEmpty() && sums.lastKey() >= today.getYear() && times.get(sums.lastKey()) < times.getOrDefault(sums.lastKey() - 1, 0)) sums.pollLastEntry();
-        if (sums.isEmpty()) figures.reported(CompanyFigure.DIVIDEND).forEach(year -> sums.put(year.year(), year.value()));
+        // A source without the days of payment names whole years, and among its figures those without a dividend too.
+        if (records.stream().noneMatch(record -> record.date() != null)) figures.reported(CompanyFigure.DIVIDEND).forEach(year -> sums.put(year.year(), year.value()));
         List<Paid> years = new ArrayList<>(sums.entrySet().stream().map(entry -> new Paid(entry.getKey(), entry.getValue())).toList());
         // Years before the first payment say nothing.
         while (!years.isEmpty() && years.getFirst().amount().signum() == 0) years.removeFirst();
@@ -67,18 +71,54 @@ public record DividendYears(List<Paid> years, String currency, List<DividendReco
 
     private static String sentence(CompanyFigures figures, List<Paid> years, List<DividendRecord> payments, String currency, BigDecimal price, String priceIn,
                                    LocalDate today) {
-        if (years.isEmpty()) return figures.isEmpty() ? "" : "Diese Firma hat zuletzt keine Dividende gezahlt.";
-        Paid last = years.getLast();
-        if (last.amount().signum() == 0 || last.year() < today.getYear() - 2) {
-            Paid paid = years.stream().filter(year -> year.amount().signum() > 0).reduce((one, other) -> other).orElse(last);
-            return "Die letzte Dividende gab es für " + paid.year() + ".";
+        CompanyFigures.Year lately = figures.running(CompanyFigure.DIVIDEND).orElse(null);
+        Paid last = years.isEmpty() ? null : years.getLast();
+        if (last == null || last.amount().signum() == 0 || last.year() < today.getYear() - 2 || lately != null && lately.value().signum() == 0) {
+            return withoutARecentYear(figures, lately, years.stream().filter(year -> year.amount().signum() > 0).reduce((one, other) -> other).orElse(null),
+                    payments.stream().anyMatch(record -> record.date() != null), price, priceIn);
         }
         boolean ahead = payments.stream().anyMatch(record -> year(record) == last.year() && record.date() != null && record.date().isAfter(today));
-        StringBuilder text = new StringBuilder("Für ").append(last.year()).append(ahead ? " gibt es " : " gab es ").append(BriefingText.price(last.amount(), currency)).append(" je Aktie");
-        if (price != null && price.signum() > 0 && currency.equalsIgnoreCase(priceIn == null ? "" : priceIn)) {
-            text.append(", das sind ").append(BriefingText.percent(last.amount().doubleValue() / price.doubleValue() * 100)).append(" vom aktuellen Kurs");
+        return "Für " + last.year() + (ahead ? " gibt es " : " gab es ") + BriefingText.price(last.amount(), currency) + " je Aktie" + worth(last.amount(), currency, price, priceIn) + "."
+                + reliable(years, currency);
+    }
+
+    /**
+     * What is newer than the last year with a dividend, and else that year. Nobody is said to pay nothing while the source
+     * names what all shares together were paid, or does not name the dividend at all.
+     *
+     * @param paid   the last year with a dividend; null without any
+     * @param listed whether the source lists every payment, so that none is missing after the last one
+     */
+    private static String withoutARecentYear(CompanyFigures figures, CompanyFigures.Year lately, Paid paid, boolean listed, BigDecimal price, String priceIn) {
+        if (lately != null && lately.value().signum() > 0) {
+            String currency = CompanyFigures.currency(lately.unit());
+            return "In den letzten zwölf Monaten gab es " + BriefingText.price(lately.value(), currency) + " je Aktie" + worth(lately.value(), currency, price, priceIn) + ".";
         }
-        return text.append('.').append(reliable(years, currency)).toString();
+        List<FundamentalFigure> stated = figures.latest().map(latest -> latest.figures()).orElse(List.of()).stream().filter(figure -> CompanyFigure.DIVIDEND.matches(figure.label())).toList();
+        int since = paid == null ? 0 : FundamentalHistory.order(Integer.toString(paid.year()));
+        if (lately == null) {
+            FundamentalFigure quarter = stated.stream().filter(figure -> figure.present() && figure.period().startsWith("Q") && FundamentalHistory.order(figure.period()) > since)
+                    .max(Comparator.comparingInt(figure -> FundamentalHistory.order(figure.period()))).orElse(null);
+            if (quarter != null && quarter.value().signum() > 0) {
+                return "Im " + quarter.period().charAt(1) + ". Quartal " + quarter.period().substring(3) + " gab es " + BriefingText.price(quarter.value(), CompanyFigures.currency(quarter.unit())) + " je Aktie.";
+            }
+            CompanyFigures.Year together = figures.lastReported(CompanyFigure.PAYOUT).orElse(null);
+            if (together != null && together.value().signum() > 0 && (paid == null || together.year() > paid.year())) {
+                return "Für " + together.year() + " hat die Firma ihren Aktionären zusammen " + BriefingText.money(together.value(), CompanyFigures.currency(together.unit()))
+                        + " gezahlt. Wie viel es je Aktie war, sagt die Quelle nicht.";
+            }
+        }
+        if (figures.isEmpty()) return "";
+        if (paid == null) return stated.isEmpty() ? "Zur Dividende macht die Quelle keine Angabe." : "Diese Firma hat zuletzt keine Dividende gezahlt.";
+        int results = figures.lastReported(CompanyFigure.NET_INCOME).or(() -> figures.lastReported(CompanyFigure.EPS)).map(CompanyFigures.Year::year).orElse(paid.year());
+        boolean told = listed || IntStream.rangeClosed(paid.year() + 1, results).allMatch(year -> stated.stream().anyMatch(figure -> Objects.equals(FundamentalHistory.year(figure.period()), year)));
+        return "Die letzte " + (told ? "" : "bekannte ") + "Dividende gab es für " + paid.year() + ".";
+    }
+
+    /** Nothing where price and dividend are not in the same currency. */
+    private static String worth(BigDecimal amount, String currency, BigDecimal price, String priceIn) {
+        if (price == null || price.signum() <= 0 || !currency.equalsIgnoreCase(priceIn == null ? "" : priceIn)) return "";
+        return ", das sind " + BriefingText.percent(amount.doubleValue() / price.doubleValue() * 100) + " vom aktuellen Kurs";
     }
 
     private static String reliable(List<Paid> years, String currency) {
