@@ -56,6 +56,11 @@ public record PracticeOrder(String id, String requestId, String parentId, String
                     draft.trailingOffset(), draft.validity(), draft.validUntil(), draft.restriction());
         }
 
+        /** The same order over another number of pieces. */
+        public Terms pieces(BigDecimal number) {
+            return new Terms(listing, side, type, number, limit, stop, trailingOffset, validity, validUntil, restriction);
+        }
+
         /** The same order as a draft; checks the combination again, e.g. after a change. */
         public OrderDraft draft() {
             return OrderDraft.builder(listing, side, type, quantity).limit(limit).stop(stop).trailingOffset(trailingOffset)

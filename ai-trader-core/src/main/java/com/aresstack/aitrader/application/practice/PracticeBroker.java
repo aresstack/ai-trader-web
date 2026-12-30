@@ -25,7 +25,6 @@ import com.aresstack.aitrader.domain.practice.PracticeInstrument;
 import com.aresstack.aitrader.domain.practice.PracticeLedger;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import com.aresstack.aitrader.domain.practice.PracticeSettings;
-import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
@@ -475,8 +474,8 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         PracticeInstrument known = PracticeInstrument.of(instrument, listing);
         readRate(source, known.currency(), clock.instant());
         QuoteSnapshot quote = quote(source, listing);
-        Sourced<BigDecimal> side = draft.side() == OrderDraft.Side.BUY ? quote.ask() : quote.bid();
-        BigDecimal market = side.known().or(() -> quote.last().known()).filter(price -> price.signum() > 0).orElse(null);
+        Expected expected = expected(quote, draft.side(), OrderDraft.Type.MARKET, null, null);
+        BigDecimal market = expected == null ? null : expected.price();
         PracticeOrder order;
         synchronized (this) {
             PracticeBook book = book(account);
@@ -515,29 +514,72 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
 
     /** What an order would cost now, by the rule that books it. */
     CostEstimate estimate(AccountId account, OrderDraft draft) {
+        PracticeCheck check = check(account, draft);
+        PracticeCheck.Costs costs = check.costs().orElseThrow(() -> new IllegalStateException(check.missing()));
+        return new CostEstimate(draft, Optional.of(costs.value()), "EUR", "EUR",
+                Optional.of(new CostEstimate.PriceBasis(costs.price(), costs.currency(), costs.basis())),
+                List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, costs.assumed() ? "Ordergebühr (angenommen)" : "Ordergebühr laut Tarif",
+                        costs.fee(), "EUR")), clock.instant());
+    }
+
+    /**
+     * What the order ticket says about an order before it is sent: free money, free pieces and the costs.
+     * May ask the market for an exchange rate, so it is not for the UI thread.
+     */
+    public PracticeCheck check(AccountId account, OrderDraft draft) {
         PracticeMarket source = ready(account);
         Listing listing = draft.listing();
         PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
         readRate(source, instrument.currency(), clock.instant());
-        QuoteSnapshot quote = quote(source, listing);
-        boolean buy = draft.side() == OrderDraft.Side.BUY;
-        BigDecimal price = draft.type().requiresLimit() ? draft.limit() : draft.type().requiresStop() ? draft.stop() : null;
-        String basis = draft.type().requiresLimit() ? "Limit" : draft.type().requiresStop() ? "Stop" : buy ? "Briefkurs" : "Geldkurs";
-        if (price == null) price = (buy ? quote.ask() : quote.bid()).known().filter(value -> value.signum() > 0).orElse(null);
-        if (price == null) {
-            price = quote.last().known().filter(value -> value.signum() > 0).orElseThrow(() -> new IllegalStateException("Ohne Kurs lassen sich die Kosten nicht berechnen."));
-            basis = "letzter Kurs";
-        }
-        BigDecimal expected = price;
-        PracticeBook.Charge charge;
+        Expected expected = expected(quote(source, listing), draft.side(), draft.type(), draft.limit(), draft.stop());
         synchronized (this) {
-            charge = book(account).charge(PracticeOrder.Terms.of(draft), instrument, expected, clock.instant(), pricing)
-                    .orElseThrow(() -> new IllegalStateException("Der Wechselkurs für " + instrument.currency() + " fehlt noch."));
+            PracticeBook book = book(account);
+            BigDecimal available = book.available(pricing);
+            BigDecimal held = book.held(listing.instrumentId());
+            BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
+            if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.");
+            Optional<PracticeCheck.Costs> costs = book.charge(PracticeOrder.Terms.of(draft), instrument, expected.price(), clock.instant(), pricing)
+                    .map(charge -> new PracticeCheck.Costs(charge.value(), charge.fee(), charge.assumed(), expected.price(), instrument.currency(),
+                            expected.basis()));
+            return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.");
         }
-        return new CostEstimate(draft, Optional.of(charge.value()), "EUR", "EUR",
-                Optional.of(new CostEstimate.PriceBasis(expected, instrument.currency(), basis)),
-                List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, charge.assumed() ? "Ordergebühr (angenommen)" : "Ordergebühr laut Tarif",
-                        charge.fee(), "EUR")), clock.instant());
+    }
+
+    /**
+     * Whole pieces that an amount in euros buys, the fee included; empty without a price or an exchange rate.
+     * May ask the market for the rate, so it is not for the UI thread.
+     *
+     * @param limit the price the purchase names; {@code null} for the present ask
+     */
+    public Optional<BigDecimal> affordable(AccountId account, Listing listing, BigDecimal limit, BigDecimal amount) {
+        PracticeMarket source = ready(account);
+        PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
+        readRate(source, instrument.currency(), clock.instant());
+        OrderDraft.Type type = limit == null ? OrderDraft.Type.MARKET : OrderDraft.Type.LIMIT;
+        Expected expected = expected(quote(source, listing), OrderDraft.Side.BUY, type, limit, null);
+        if (expected == null) return Optional.empty();
+        PracticeOrder.Terms one = new PracticeOrder.Terms(listing, OrderDraft.Side.BUY, type, BigDecimal.ONE, limit, null, null, null, null, null);
+        synchronized (this) {
+            return book(account).affordable(one, instrument, expected.price(), amount, clock.instant(), pricing);
+        }
+    }
+
+    /** Money a new purchase can use: the cash without what open purchases will need. */
+    public synchronized BigDecimal available(AccountId account) {
+        return book(account).available(pricing);
+    }
+
+    private record Expected(BigDecimal price, String basis) {
+    }
+
+    /** The price an order will probably be executed at, and what it is called; {@code null} when none is known. */
+    private static Expected expected(QuoteSnapshot quote, OrderDraft.Side side, OrderDraft.Type type, BigDecimal limit, BigDecimal stop) {
+        if (type.requiresLimit() && limit != null) return new Expected(limit, "Limit");
+        if (type.requiresStop() && stop != null) return new Expected(stop, "Stop");
+        boolean buy = side == OrderDraft.Side.BUY;
+        return (buy ? quote.ask() : quote.bid()).known().filter(value -> value.signum() > 0)
+                .map(value -> new Expected(value, buy ? "Briefkurs" : "Geldkurs"))
+                .or(() -> quote.last().known().filter(value -> value.signum() > 0).map(value -> new Expected(value, "letzter Kurs"))).orElse(null);
     }
 
     void later(Runnable task) {

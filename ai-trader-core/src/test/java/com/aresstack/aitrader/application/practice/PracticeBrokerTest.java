@@ -333,6 +333,31 @@ class PracticeBrokerTest {
         assertEquals(List.of(account), broker.accounts());
     }
 
+    @Test void anAmountBuysAsManyPiecesAsItPaysForWithTheFee() {
+        // 1,000 euros at 100 with a fee of 10 leave 990 for the pieces.
+        same("9", broker.affordable(account, XETRA, null, d("1000")).orElseThrow());
+        same("10", broker.affordable(account, XETRA, null, d("1010")).orElseThrow());
+        same("19", broker.affordable(account, XETRA, d("50"), d("1000")).orElseThrow());
+        same("0", broker.affordable(account, XETRA, null, d("50")).orElseThrow());
+        BigDecimal all = broker.affordable(account, XETRA, null, broker.available(account)).orElseThrow();
+        assertEquals(OrderLifecycleStatus.FILLED, place(OrderDraft.builder(XETRA, BUY, OrderDraft.Type.MARKET, all)).status());
+        market.quotes.clear();
+        assertTrue(broker.affordable(account, XETRA, null, d("1000")).isEmpty());
+    }
+
+    @Test void theTicketIsToldMoneyPiecesAndCosts() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        place(draft(SELL, OrderDraft.Type.LIMIT, "4").limit(d("120")).validity(OrderDraft.Validity.GOOD_TILL_CANCELLED));
+        PracticeCheck check = broker.check(account, draft(SELL, OrderDraft.Type.MARKET, "6").build());
+        same("8990", check.available());
+        same("10", check.held());
+        same("6", check.free());
+        same("594", check.costs().orElseThrow().value());
+        same("10", check.costs().orElseThrow().fee());
+        assertEquals("Geldkurs", check.costs().orElseThrow().basis());
+        assertFalse(check.costs().orElseThrow().assumed());
+    }
+
     // ── Which prices count ──────────────────────────────────────
 
     @Test void nothingIsExecutedAgainstAStalePrice() {

@@ -20,6 +20,7 @@ import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -139,6 +140,15 @@ final class PracticeBook {
         return sum;
     }
 
+    /** Money a new purchase can use. */
+    BigDecimal available(Pricing pricing) {
+        return available(pricing, "");
+    }
+
+    private BigDecimal available(Pricing pricing, String exceptOrder) {
+        return ledger.cash().subtract(reserved(pricing, exceptOrder)).max(BigDecimal.ZERO);
+    }
+
     private static String instrumentOf(PracticeOrder order) {
         return order.terms().listing().instrumentId();
     }
@@ -162,6 +172,28 @@ final class PracticeBook {
                 : stated.currency().equals(currency) ? perEuro : pricing.perEuro(stated.currency()).orElse(null);
         return Optional.of(rate == null ? new Charge(value, fees.of(value), true, perEuro)
                 : new Charge(value, euros(stated.amount(), rate), false, perEuro));
+    }
+
+    /**
+     * Whole pieces that an amount in euros buys, the fee included; zero when it does not reach for one.
+     * Empty while the exchange rate is unknown.
+     */
+    Optional<BigDecimal> affordable(PracticeOrder.Terms purchase, PracticeInstrument instrument, BigDecimal price, BigDecimal amount,
+                                    Instant at, Pricing pricing) {
+        BigDecimal perEuro = instrument.currency().equals("EUR") ? BigDecimal.ONE : pricing.perEuro(instrument.currency()).orElse(null);
+        if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
+        BigDecimal piece = price.multiply(instrument.factor()).divide(perEuro, MathContext.DECIMAL64);
+        if (piece.signum() <= 0 || amount.signum() <= 0) return Optional.of(BigDecimal.ZERO);
+        // The fee grows with the order, so the largest number of pieces that still fits is found by halving.
+        BigInteger none = BigInteger.ZERO;
+        BigInteger most = amount.divide(piece, 0, RoundingMode.DOWN).toBigInteger();
+        while (none.compareTo(most) < 0) {
+            BigInteger middle = none.add(most).add(BigInteger.ONE).shiftRight(1);
+            Optional<Charge> charge = charge(purchase.pieces(new BigDecimal(middle)), instrument, price, at, pricing);
+            if (charge.isPresent() && charge.get().value().add(charge.get().fee()).compareTo(amount) <= 0) none = middle;
+            else most = middle.subtract(BigInteger.ONE);
+        }
+        return Optional.of(new BigDecimal(none));
     }
 
     static BigDecimal euros(BigDecimal amount, BigDecimal perEuro) {
@@ -268,7 +300,7 @@ final class PracticeBook {
                 throw new OrderRejectedException(free.compareTo(held) == 0
                         ? "Im Übungskonto liegen davon nur " + PracticeText.pieces(held) + "."
                         : "Von " + PracticeText.pieces(held) + " sind nur noch " + PracticeText.pieces(free.max(BigDecimal.ZERO))
-                                + " frei, der Rest steckt in offenen Verkaufsorders.");
+                                + " frei, der Rest steckt in offenen Verkaufsorders. Streiche sie zuerst.");
             }
             return;
         }
@@ -277,7 +309,7 @@ final class PracticeBook {
         Optional<Charge> charge = charge(terms, instrument, price, now, pricing);
         if (charge.isEmpty()) return;
         BigDecimal needed = charge.get().value().add(charge.get().fee());
-        BigDecimal available = ledger.cash().subtract(reserved(pricing, exceptOrder)).max(BigDecimal.ZERO);
+        BigDecimal available = available(pricing, exceptOrder);
         if (needed.compareTo(available) > 0) {
             throw new OrderRejectedException("Dafür reicht das Übungsgeld nicht: Nötig sind etwa " + PracticeText.euros(needed)
                     + ", frei sind " + PracticeText.euros(available) + ".");
@@ -324,10 +356,7 @@ final class PracticeBook {
     List<PracticeEvent> execute(PracticeOrder order, BigDecimal quantity, BigDecimal price, Instant time, boolean caughtUp, String note,
                                 Pricing pricing) {
         PracticeInstrument instrument = instruments.get(instrumentOf(order)).at(order.terms().listing());
-        PracticeOrder.Terms part = new PracticeOrder.Terms(order.terms().listing(), order.terms().side(), order.terms().type(), quantity,
-                order.terms().limit(), order.terms().stop(), order.terms().trailingOffset(), order.terms().validity(),
-                order.terms().validUntil(), order.terms().restriction());
-        Optional<Charge> priced = charge(part, instrument, price, time, pricing);
+        Optional<Charge> priced = charge(order.terms().pieces(quantity), instrument, price, time, pricing);
         if (priced.isEmpty()) {
             put(order.waitingFor("Wartet auf den Wechselkurs für " + instrument.currency() + "."));
             return List.of();

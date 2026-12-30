@@ -7,7 +7,8 @@ import com.aresstack.aitrader.domain.AccountId;
  *
  * @param confirmation   what has to happen between "send" and the order
  * @param keepTicketOpen whether the order ticket keeps its entries after sending
- * @param selected       the account chosen last; {@code null} before the first choice
+ * @param selected       the practice account the user has chosen last; empty when a depot of the bank was chosen
+ *                       after it, {@code null} before the first choice
  */
 public record PracticeSettings(Confirmation confirmation, boolean keepTicketOpen, String selected) {
     /** The steps between the send button and the order, as the ProTrader names them. */
@@ -41,7 +42,8 @@ public record PracticeSettings(Confirmation confirmation, boolean keepTicketOpen
         return new PracticeSettings(confirmation, value, selected);
     }
 
+    /** Remember the user's choice. Of a depot of the bank only that it was one is kept, never its number. */
     public PracticeSettings selecting(AccountId account) {
-        return new PracticeSettings(confirmation, keepTicketOpen, account == null ? null : account.value());
+        return new PracticeSettings(confirmation, keepTicketOpen, PracticeAccounts.isPractice(account) ? account.value() : "");
     }
 }
