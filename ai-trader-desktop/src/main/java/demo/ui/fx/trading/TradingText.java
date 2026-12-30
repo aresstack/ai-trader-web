@@ -82,6 +82,18 @@ public final class TradingText {
         return value == null ? MISSING : format("#,##0.0#", value) + " %";
     }
 
+    /** A result in percent with its sign; decimals only where they still say something: "+4,3 %", "−28 %". */
+    public static String signedPercent(double value) {
+        double shown = Math.abs(value) < 9.95 ? Math.round(value * 10) / 10.0 : Math.round(value);
+        String text = format(Math.abs(shown) < 10 ? "#,##0.0" : "#,##0", BigDecimal.valueOf(Math.abs(shown))) + " %";
+        return shown == 0 ? "0,0 %" : (shown < 0 ? "−" : "+") + text;
+    }
+
+    /** A share or a size without its sign and without decimals: "43 %". */
+    public static String wholePercent(double value) {
+        return format("#,##0", BigDecimal.valueOf(Math.abs(value))) + " %";
+    }
+
     private static String format(String pattern, BigDecimal value) {
         DecimalFormat format = new DecimalFormat(pattern, SYMBOLS);
         format.setRoundingMode(RoundingMode.HALF_UP);
