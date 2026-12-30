@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 40
     env:
       AITRADER_FX_TEST: "1"
+      # The Edge of this machine is installed without the rights its sandbox needs and refuses to start, its Chrome is fine.
+      AITRADER_BROWSER: /opt/google/chrome/chrome
       JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=de -Duser.country=DE
     steps:
       - uses: actions/checkout@v4
