@@ -1,8 +1,10 @@
 package demo.ui.fx.research.finder;
 
+import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.finder.FittingProducts.Limits;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
+import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.Opinion;
 import com.aresstack.aitrader.application.finder.Opinion.Level;
 import com.aresstack.aitrader.application.finder.OpinionText;
@@ -29,8 +31,10 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -43,6 +47,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class FinderDesk {
     private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", CRITERIA = "criteria.";
+    /** Answers that are there at once when the user comes back to a share. */
+    private static final int REMEMBERED = 60;
 
     private final DesktopContext context;
     private final FinderChoices choices;
@@ -51,6 +57,12 @@ public final class FinderDesk {
     /** Currency of the levels somebody else has said for a share, until the search has turned them into its own. */
     private final Map<String, String> currencies = new HashMap<>();
     private final Map<String, Errand> errands = new HashMap<>();
+    private final Map<String, List<Held>> held = new HashMap<>();
+    private final Map<Asked, Result> answers = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Asked, Result> eldest) {
+            return size() > REMEMBERED;
+        }
+    };
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final ShareCloses closes;
     private Opinion habit;
@@ -258,6 +270,69 @@ public final class FinderDesk {
         List<ProductFamily> families = new ArrayList<>(kinds.possible(opinion.view(), underlying.isIndex()));
         families.sort(Comparator.comparing(family -> family.product() != profile().preferred()));
         return new Request(underlying, opinion, currencies.getOrDefault(key(underlying), ""), families, issuer(), errand == null ? null : errand.limits());
+    }
+
+    /** Everything an answer depends on besides the prices. */
+    private record Asked(String share, Opinion opinion, String currency, List<ProductFamily> families, String issuer, Limits limits, TraderProfile profile) {
+    }
+
+    private Asked asked(Request request) {
+        return new Asked(key(request.underlying()), request.opinion(), request.currency(), request.families(), request.issuer(), request.limits(), profile());
+    }
+
+    /** What the search found is kept with its time, for whoever goes on to another share and comes back. */
+    void remember(Request request, Result answer) {
+        answers.put(asked(request), answer);
+    }
+
+    /** The last answer to this question, however old it is. */
+    Optional<Result> remembered(Request request) {
+        return Optional.ofNullable(answers.get(asked(request)));
+    }
+
+    // ── Looked at beside each other ─────────────────────────────
+
+    /** A product that stays in the picture of its share whatever else the user looks at, always in the same colour. */
+    record Held(FittingProduct product, int slot) {
+        String key() {
+            return product.product().key();
+        }
+    }
+
+    /** So many products can stay; the chosen one comes on top of them. */
+    static final int MOST_HELD = Compared.SLOTS - 1;
+
+    /** What the user keeps in the picture of this share, in both windows, in the order he took it in. */
+    List<Held> held(Instrument underlying) {
+        return underlying == null ? List.of() : held.getOrDefault(key(underlying), List.of());
+    }
+
+    boolean roomToHold(Instrument underlying) {
+        return held(underlying).size() < MOST_HELD;
+    }
+
+    void hold(Instrument underlying, FittingProduct product, int slot) {
+        if (!roomToHold(underlying) || held(underlying).stream().anyMatch(each -> each.key().equals(product.product().key()))) return;
+        List<Held> more = new ArrayList<>(held(underlying));
+        more.add(new Held(product, slot));
+        held.put(key(underlying), List.copyOf(more));
+        tell();
+    }
+
+    void letGo(Instrument underlying, String product) {
+        List<Held> rest = held(underlying).stream().filter(each -> !each.key().equals(product)).toList();
+        if (rest.size() == held(underlying).size()) return;
+        held.put(key(underlying), rest);
+        tell();
+    }
+
+    /** The first colour nothing in the picture has; {@code taken} is one more that is in use, negative for none. */
+    int freeSlot(Instrument underlying, int taken) {
+        for (int slot = 0; slot < Compared.SLOTS; slot++) {
+            int wanted = slot;
+            if (slot != taken && held(underlying).stream().noneMatch(each -> each.slot() == wanted)) return slot;
+        }
+        return Compared.SLOTS - 1;
     }
 
     // ── Telling the windows ─────────────────────────────────────

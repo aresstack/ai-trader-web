@@ -92,7 +92,7 @@ class AdvisorPresentationTest {
             }
             String chart = call(tools, "view_read", Map.of("panel", chartId));
             log.append(chart).append("\n\n");
-            assertTrue(chart.contains("Erkannte Muster im Chart"), chart);
+            assertTrue(chart.contains("Erkannte Muster und Ereignisse im Chart"), chart);
             String pattern = chart.lines().filter(line -> line.contains(" — ") && !line.contains("Kerzenmuster")).findFirst()
                     .orElseGet(() -> chart.lines().filter(line -> line.contains(" — ")).findFirst().orElseThrow());
             String patternId = pattern.strip().split(" — ")[0];
@@ -111,10 +111,13 @@ class AdvisorPresentationTest {
             // The chart's range is a setting like any other.
             assertTrue(chart.contains("Zeitraum = 1 Jahr"), chart);
 
-            // Where it is set: the row of buttons below the chart is framed as one.
+            // Where it is set: the row of buttons below the chart is framed as one. In a narrow window there is a menu instead.
+            call(tools, "view_window", Map.of("panel", chartId, "action", "maximieren"));
+            Thread.sleep(400);
             String buttons = call(tools, "view_point", Map.of("panel", chartId, "target", "Zeitraum"));
             log.append(buttons).append("\n\n");
             assertTrue(buttons.startsWith("Hervorgehoben: die Einstellung „Zeitraum“ (steht auf „1 Jahr“)"), buttons);
+            call(tools, "view_window", Map.of("panel", chartId, "action", "wiederherstellen"));
             // What only a menu offers: it opens with the entry marked, and closes again with the frame.
             String where = call(tools, "view_point", Map.of("panel", chartId, "target", "Darstellung"));
             log.append(where).append("\n\n");

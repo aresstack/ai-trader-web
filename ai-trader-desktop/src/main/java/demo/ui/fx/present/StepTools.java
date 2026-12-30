@@ -19,6 +19,8 @@ final class StepTools {
     private static final Duration PATIENCE = Duration.ofMinutes(3);
     /** So long a caller outside waits to hear that the first step works. */
     private static final long FIRST = 8_000;
+    /** The steps shown last for a caller outside, who asks later how they went; null before the first. */
+    private static volatile WalkthroughPlayer last;
 
     private StepTools() {
     }
@@ -44,11 +46,12 @@ final class StepTools {
         if (tour.steps().stream().flatMap(step -> step.moves().stream()).anyMatch(move -> move instanceof Move.Tool tool && tool.name().equals("view_steps"))) {
             throw new IllegalArgumentException("Ein Schritt kann nicht selbst wieder Schritte zeigen.");
         }
-        WalkthroughPlayer player = new WalkthroughPlayer(tour, telling == null ? Narrator.silent() : new TellingNarrator(telling))
+        WalkthroughPlayer player = new WalkthroughPlayer(awaitable(tour), telling == null ? Narrator.silent() : new TellingNarrator(telling))
                 .stopAtProblem(true).patience(PATIENCE);
         StepCard.show(player);
         player.start();
         if (telling == null) {
+            last = player;
             long until = System.currentTimeMillis() + FIRST;
             while (WalkthroughPlayer.running().filter(player::equals).isPresent() && player.now().step() == 1 && System.currentTimeMillis() < until) Thread.sleep(100);
             if (WalkthroughPlayer.running().filter(player::equals).isEmpty()) return told(tour, player.await(() -> false), false);
@@ -62,6 +65,12 @@ final class StepTools {
         return told(tour, report, true);
     }
 
+    /** What a window keeps to itself, e.g. a key the user pastes in, no step can wait for: there the user says that it is done. */
+    private static Walkthrough awaitable(Walkthrough tour) {
+        return new Walkthrough(tour.title(), tour.steps().stream().map(step -> step.until() instanceof Until.Stands stands
+                && !Stagehand.get().told(stands.window(), stands.setting()) ? step.until(Until.click()) : step).toList());
+    }
+
     /** What an assistant outside hears when it asks how far the steps are. */
     private static String running() {
         return WalkthroughPlayer.running().map(player -> {
@@ -72,14 +81,18 @@ final class StepTools {
                 case PAUSED -> ": Der Nutzer hat angehalten.";
                 case DONE -> " war der letzte.";
             };
-        }).orElse("Es läuft gerade nichts. Mit steps zeigst du etwas in Schritten.");
+        }).orElseGet(() -> {
+            WalkthroughPlayer before = last;
+            return before == null ? "Es läuft gerade nichts. Mit steps zeigst du etwas in Schritten."
+                    : told(before.tour(), before.await(() -> false), false);
+        });
     }
 
     private static String told(Walkthrough tour, WalkthroughPlayer.Report report, boolean said) {
         int steps = tour.steps().size();
         StringBuilder text = new StringBuilder();
         switch (report.ending()) {
-            case COMPLETE -> text.append("Alle ").append(steps).append(" Schritte sind gezeigt.");
+            case COMPLETE -> text.append(steps == 1 ? "Der Schritt ist gezeigt." : "Alle " + steps + " Schritte sind gezeigt.");
             case STOPPED -> text.append("Der Nutzer hat bei Schritt ").append(report.step()).append(" von ").append(steps).append(" beendet.");
             case NOBODY -> text.append("Bei Schritt ").append(report.step()).append(" von ").append(steps)
                     .append(" hat der Nutzer nach drei Minuten noch nicht getan, worum du ihn gebeten hast.");

@@ -147,6 +147,9 @@ class ProductSituationsTest {
         assertEquals("Turbo Long auf Demo Industrie AG, Knock-out bei 90,00 €, läuft ohne Ende", ProductText.describe(situations.now(named("DEMO04")).link()));
         assertEquals("Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)", ProductText.brief(situations.now(named("DEMO01")).link()));
         assertEquals("Turbo Long 90,00 € (DEMO04)", ProductText.brief(situations.now(named("DEMO04")).link()));
+        assertEquals("Discount-Call auf Demo Industrie 78,00 €, bis 19.06.2026", ProductText.name(situations.now(named("DEMO01")).link(), "Demo Industrie"));
+        assertEquals("Turbo Long auf Demo Industrie 90,00 €", ProductText.name(situations.now(named("DEMO04")).link(), "Demo Industrie"));
+        assertEquals("Demo Industrie AG", ProductText.name(situations.now(named("DEMOA1")).link(), "Demo Industrie"));
         assertEquals("Demo Industrie AG", ProductText.describe(situations.now(named("DEMOA1")).link()));
     }
 
