@@ -14,7 +14,7 @@ ist. Screener, Marktkarte, Aktienüberblick und Handelsplan lesen dieselben Erei
 | core `domain/events` | `MarketEvent`, `EventTiming`, `EventSubject`, `EventSource`, `EventDetails`, `EventExposure`, `HoldingPeriod`, `ExDividendEffect`, `MarketSession` |
 | core `application/events` (Kalender) | `EventCalendar`, `CalendarEntry`, `EarningsOutlook`, `EventWatch`, `EventAssessment`, `EventNotice`, `EventTableImport`, `CalendarUpkeep`, `ExpiryDays`, Ports `EventCalendarSource`, `EventStore` |
 | core `application/events` (lesbar gemacht) | `CalendarReader`, `CalendarItem`, `CalendarItems`, `CalendarText`, `CalendarSelection`, `EconomicTopics`, `GermanMoment`, `OwnValue`, `CalendarFile` |
-| core `application/events` (Quartalszahlen) | `UpcomingEvents`, `UpcomingEvent`, `EarningsHistory`, `PastReport`, `MarketReactions`, Ports `InstrumentLinks`, `PastFigures` |
+| core `application/events` (Quartalszahlen) | `UpcomingEvents`, `UpcomingEvent`, `EarningsHistory`, `PastReport`, `MarketReactions`, `ReportForecast`, `ReportRhythm`, Ports `InstrumentLinks`, `PastFigures` |
 | adapter-demo `demo/app` | `DemoEventCalendar`, `DemoReports`, `DemoEconomy` (erfundene Termine und Zahlen, nur in der Demo) |
 | desktop `demo/ui/fx/research/events` | `EventsFeature`, `EventDesk`, `DateLinks`, `OwnValues`, `EventCalendarView`, `EventImportDialog`, `JsonEventStore`, `EventCalendarHome` |
 
@@ -31,11 +31,20 @@ und andere Pakete es bereits benutzen.
 - **Zusammenführen.** Gleiche Art, gleiches Unternehmen (ISIN, sonst Symbol) und gleicher Tag
   sind dasselbe Ereignis. Nennen zwei Quellen für einen Bericht Tage im Abstand bis 14 Tage,
   ist es derselbe Bericht mit Widerspruch (`CalendarEntry.conflict`). Die Rangfolge der Quellen
-  entscheidet das Datum (`EventCalendar.setSourcePriority`, Standard: comdirect zuerst). Eine
+  entscheidet das Datum (`EventCalendar.setSourcePriority`, Standard: comdirect zuerst). Ein angekündigter
+  Tag geht dabei jedem geschätzten vor, und eine Schätzung daneben ist kein Widerspruch. Eine
   nachrangige Quelle darf bei gleichem Tag die fehlende Marktphase ergänzen (`phaseSource`).
 - **Verschiebung.** Nennt dieselbe Quelle für einen noch ausstehenden Bericht einen anderen Tag,
   ist das eine Verschiebung (Status „verschoben“, vorheriger Termin bleibt sichtbar). Nennt sie
-  nach dem Bericht einen neuen Tag, ist es der nächste Bericht.
+  nach dem Bericht einen neuen Tag, ist es der nächste Bericht. War der erste Tag nur geschätzt,
+  ist es keine Verschiebung, sondern eine Berichtigung (`EventChange.Type.CORRECTED`). Das gilt auch,
+  wenn der geschätzte Tag schon ohne Bericht verstrichen ist.
+- **Geschätzte Berichte** (Status „geschätzt“) stehen auf dem Tag, mit dem zu rechnen ist: Kennt das
+  Programm die früheren Berichte der Firma, ist das seine eigene Schätzung (`setForecast`), sonst die
+  der Quelle. Verstreicht der Tag ohne Ergebnis, war es keiner, und der Eintrag fällt weg.
+- **Was eine Tabelle weglässt, nimmt sie nicht zurück.** Der Screener nennt zu einem Treffer nur den
+  Tag, unter demselben Quellennamen wie die Kalenderseite. Dass der Tag geschätzt ist und was erwartet
+  wird, bleibt stehen (`MarketEvent.completedBy`).
 - **Termine mit Titel.** Wirtschaftsdaten, Notenbanksitzungen, Politik und Verfallstage gehören zu
   einem Land; dort sind zwei Termine nur derselbe, wenn auch ihr Titel gleich ist
   (`EventKind.titled()`, `EventDetails.Economic.title()`).
@@ -51,12 +60,16 @@ und andere Pakete es bereits benutzen.
   Termin hat sich verschoben, aber es ist etwas Neues bekannt“, zum Beispiel ein Ergebnis.
 - **Nächster Bericht.** `EventCalendar.earnings(symbolOderIsin)` liefert einen vergangenen Termin
   nie als nächsten Bericht.
+- **ISIN und Kürzel.** Finviz nennt nur Kürzel. Wer nach einer ISIN fragt (`earnings`, `eventsOf`,
+  `EventWatch`), bekommt auch, was unter dem zugehörigen Kürzel steht (`setTickerOfIsin`).
 - **Ex-Tag und Zahltag** sind zwei Ereignisse. `ExDividendEffect` stellt Dividende und
   unbereinigte Veränderung nebeneinander und rechnet bei bereinigten oder unbekannten Kursen
   nichts ein zweites Mal heraus. Es erklärt nie den Kursverlust.
 - **Haltezeitraum.** `EventExposure.of(timing, holding)` vergleicht als Zeitpunkte und liefert
   innerhalb, außerhalb, möglicherweise oder unbekannt. `EventWatch` prüft bei jeder
-  Terminänderung erneut und erzeugt je Änderung genau einen Hinweis. Die ursprüngliche
+  Terminänderung erneut und erzeugt je Änderung genau einen Hinweis. Ein geschätzter Bericht kann
+  zehn Tage früher oder später kommen und liegt deshalb meist nur „möglicherweise“ darin; rät eine
+  Quelle einen anderen Tag als zuvor, ist das keinen Hinweis wert. Die ursprüngliche
   Einschätzung (`EventAssessment`) bleibt unverändert. Ein Hinweis sperrt keine Order.
 - **Abdeckung.** Für Zeiträume ohne Abdeckung durch eine Quelle zeigt die Ansicht, dass ein
   leerer Tag kein Beleg für einen ereignisfreien Tag ist.
@@ -190,6 +203,32 @@ zugeordnet. Ohne Zuordnung bleibt der Wert ohne Termine; geraten wird nicht.
   wird deshalb über Geschäftsjahr und Quartalsnummer, und nur, wenn die Ergebnisse zu denen des
   Unternehmens passen. Sonst bleibt die Erwartung leer.
 
+### Geschätzte Berichte (seit 2026-12-30)
+
+`ReportForecast` steht vor `ReportDays` und merkt sich die Antworten in `research/events/report-days.properties`. Daraus und aus
+den Berichten, die der Kalender selbst gesehen hat, rechnet `ReportRhythm` den nächsten Bericht aus, sobald jemand danach fragt.
+Gespeichert wird eine Schätzung nie; sie ist ein `CalendarEntry` mit der Quelle „eigene Schätzung“ und dem Status geschätzt.
+`next` nennt einen Bericht, zu dem keine Quelle etwas sagt, `better` setzt einen nur geratenen auf den besseren Tag.
+
+- **Regel:** der Bericht, der vor einem Jahr auf das Gegenstück des letzten Berichts folgte, plus 364 Tage. Zahlen, denen innerhalb
+  von 45 Tagen weitere folgen, zählen nicht (Auslieferungen eines Autobauers, Ausblick im Januar). Fehlt ein Quartal in der
+  Vorgeschichte oder passt der letzte Bericht zu keinem Vorjahr, gibt es keine Schätzung.
+- **Messung** an den Meldungen 8-K (Punkt 2.02) von 100 US-Firmen aus fünf Jahren: 98 von 100 Schätzungen höchstens zehn Tage
+  daneben, 75 höchstens drei. Bei jungen Firmen mit nur vier bekannten Berichten 97 und 73. Der bloße Abstand der letzten zwei
+  Berichte trifft nur in 66 von 100 Fällen auf zehn Tage genau.
+- **Was Finviz rät** („(Est.)“), ist genau dieser bloße Abstand. Am 2026-12-30 standen dort Coca-Cola auf dem 27. Januar statt um den
+  9. Februar, Amazon eine Woche zu früh, Intel acht Tage zu spät; von 515 Berichten ab 10 Mrd. $ waren 36 angekündigt. Gegen die
+  neun angekündigten, die sich vergleichen ließen, lag die eigene Schätzung achtmal höchstens zwei Tage daneben, einmal fünf.
+- **Wo sie nicht gilt:** Hat die Firma einen Tag angekündigt und wieder zurückgenommen oder ist sie später dran als vor einem
+  Jahr, bleibt es beim Tag der Quelle.
+- **Abrufe:** im Hintergrund, eine Firma nach der anderen, wenn keine Quelle ihren nächsten Bericht angekündigt nennt: zuerst alle
+  eigenen Werte, dann je Runde des Kalenders 40 Firmen ab 10 Mrd. $ Börsenwert, die größten zuerst. Eine Antwort gilt 30 Tage, ab
+  zehn Tagen vor dem geschätzten Bericht einen Tag, am Tag selbst sechs Stunden. Nach drei Fehlern nacheinander ruht die Runde.
+  Wer die Vorgeschichte einer Firma öffnet, etwa im Orderfenster, bringt der Schätzung dasselbe bei, ohne zweiten Abruf.
+- **Wer sie liest:** alle Leser des Kalenders, denn `EventCalendar` fragt bei jedem geratenen Bericht nach (`setForecast`). Berichte, zu
+  denen keine Quelle etwas sagt, kennen `UpcomingEvents` (`UpcomingEvent.guessed`) und damit Order, Handelsplan, Scheinbegleiter und
+  Berater, `EventWatch` für laufende Pläne und `CalendarReader.between` für die eigenen Werte.
+
 ### Deutsche Termine (seit 2026-12-28)
 
 Zwei weitere Quellen laufen neben Finviz, ohne Schlüssel und ohne Anmeldung:
@@ -218,7 +257,9 @@ Einzelheiten:
   „Schlusstermin“ (spätester Tag) geschätzt.
 - Beide Quellen nennen nur den Tag. Eine Uhrzeit wird nicht ergänzt, auch nicht die bei Destatis
   übliche (8:00 Uhr).
-- US-Konjunkturtermine und Berichte von US-Firmen von comdirect bleiben weg, solange Finviz sie liefert.
+- US-Konjunkturtermine und die Listen der Berichte von US-Firmen von comdirect bleiben weg, solange Finviz sie liefert. Eigene
+  US-Werte werden einzeln gefragt, und dort zählen auch die Berichte, denn comdirect nennt ein Jahr und Finviz fünf Wochen.
+  Sie tragen ISIN und US-Kürzel, damit beide Quellen von demselben Bericht sprechen und Finviz die Uhrzeit ergänzen kann.
 - Abschalten: `-Daitrader.events.comdirect=off`, `-Daitrader.events.destatis=off`.
 - Nicht gebaut: Eurostat (die veröffentlichte Kalenderadresse `calendar_EN.ics` antwortete am
   2026-12-28 mit 404), Bundesbank-Statistiktermine (nur als Seite, kein Exportformat), EQS News

@@ -23,7 +23,7 @@
   {
     "window": "watchlist",
     "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
-    "howto": ["wert-beobachten", "watchlist-anlegen", "watchlist-gruppen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
+    "howto": ["wert-beobachten", "viele-werte-einfuegen", "watchlist-anlegen", "watchlist-gruppen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
     "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
   },
@@ -236,6 +236,13 @@
     "howto": ["ruecksetzer-finden", "warum-faellt-die-aktie", "schein-zum-ruecksetzer", "fallendes-messer", "in-stufen-kaufen"],
     "lesson": "ruecksetzer/kandidaten-finden",
     "terms": ["Rücksetzer", "Rücksetzer-Radar", "Fallendes Messer", "Boden"]
+  },
+  {
+    "window": "hit_rates",
+    "purpose": "Zeigt, welche Muster und Signale früher wirklich einen Vorteil hatten und welche Aktien sie gerade zeigen.",
+    "howto": ["welche-signale-taugen", "aktien-mit-signal", "signale-meiner-aktie"],
+    "lesson": "pruefen/fallzahl-und-zufall",
+    "terms": ["Trefferquote", "Fallzahl", "Vergleichswert", "Rücktest"]
   },
   {
     "window": "portfolio",

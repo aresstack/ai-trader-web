@@ -26,9 +26,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Account positions, valuation and cash; independent of the selection. A click hands the position's
- * instrument to the windows of the default group, like one in the watchlist; its context actions open
- * chart, news or the order tool for it.
+ * Account positions, valuation and cash; independent of the selection. A double click hands the position's
+ * instrument to the linked windows, like one in the watchlist; its context actions open a chart of its own, news
+ * or the order tool for it.
  * Orders are only prepared, never transmitted from here.
  */
 final class PortfolioPanel implements WorkspacePanel {
@@ -53,10 +53,10 @@ final class PortfolioPanel implements WorkspacePanel {
                     () -> context.orders() == null ? List.of() : List.copyOf(context.orders().orders())));
             view.attachProduct(demo.ui.fx.research.product.ProductView.of(context.research(), demo.ui.fx.research.product.ProductView.Size.SMALL));
         }
-        view.setOnPosition(this::select);
+        view.attachPicks(workspace);
     }
 
-    /** Commands run independently; anything depending on the selection must wait for this result. */
+    /** For the order window, whatever chain this one has. Commands run independently; anything depending on the selection must wait for this result. */
     private CompletableFuture<CommandResult> select(PositionValuation position) {
         String group = WorkspaceState.DEFAULT_GROUP;
         if (position.instrument() != null) {

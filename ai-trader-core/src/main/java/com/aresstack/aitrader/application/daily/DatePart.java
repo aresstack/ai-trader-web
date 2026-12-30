@@ -129,7 +129,8 @@ final class DatePart {
         boolean small = item.size() == CalendarItem.Size.SMALL;
         boolean large = item.size() == CalendarItem.Size.LARGE;
         return new Due(appointment, own, switch (item.group()) {
-            case REPORT -> own != null ? 11 : !large ? 0 : item.score() >= GIANT ? 6 : 4;
+            // On which day a company reports that nobody follows here is only worth a word once the company has announced it.
+            case REPORT -> own != null ? 11 : !large || item.estimated() ? 0 : item.score() >= GIANT ? 6 : 4;
             case EX_DIVIDEND, SPLIT, CAPITAL -> own != null ? HEAVY : 0;
             case MEETING, LISTING -> own != null ? 4 : 0;
             case CENTRAL_BANK, ECONOMY -> large ? 10 : small ? 0 : 6;

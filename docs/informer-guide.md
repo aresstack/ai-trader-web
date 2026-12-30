@@ -27,8 +27,8 @@ nennt, und „–“, wenn Comdirect für diesen Index gar keine Mitglieder nenn
 World). Von welchem Tag die Liste ist, sagt der Hinweis an der Zeile. Alle Listen erneuern sich
 jede Woche von selbst, solange das Programm läuft, auch ohne dass jemand den Index öffnet; das
 Aktualisieren-Symbol liest nur früher. Die Erhebung braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
-es über die Brokersuche auf und macht es zur Auswahl der Gruppe A (Chart, Nachrichten,
-Unternehmen folgen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
+es über die Brokersuche auf und gibt es an alle Fenster, die folgen (Chart, Nachrichten,
+Unternehmen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
 der Broker kennt; die Statuszeile nennt, wie viele aufgelöst wurden. Für beides ist die
 Brokerverbindung nötig, die Erhebung selbst nicht.
 

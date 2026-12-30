@@ -167,13 +167,13 @@ class EvidenceCardTest {
             Popup popup = EvidenceCard.open(services, owner, HAMMER, null).orElseThrow();
             popup.setAutoHide(false);
             EvidenceCard card = (EvidenceCard) popup.getContent().get(0);
-            assertEquals("Mit einem Optionsschein im Mittel +2 % (sonst -1 %), in 44 % mit Gewinn (sonst 41 %).", text(card, "#evidence-warrant"));
-            assertEquals(List.of("-5 %", "-2 %", "+2 %", "-1 %", "-9 %"), row(card, 8));
-            assertEquals(List.of("-3 %", "-3 %", "-1 %", "-6 %", "+3 %"), row(card, 9));
+            assertEquals("Mit einem Optionsschein im Mittel +2 % (sonst −1 %), in 44 % mit Gewinn (sonst 41 %).", text(card, "#evidence-warrant"));
+            assertEquals(List.of("−5 %", "−2 %", "+2 %", "−1 %", "−9 %"), row(card, 8));
+            assertEquals(List.of("−3 %", "−3 %", "−1 %", "−6 %", "+3 %"), row(card, 9));
             assertEquals("Nach zehn Handelstagen kein messbarer Vorteil", text(card, "#evidence-verdict"));
             click(card.lookup("#evidence-days-20"));
             assertEquals("Nach 20 Handelstagen messbar besser als sonst, für einen Optionsschein zu wenig", text(card, "#evidence-verdict"));
-            assertTrue(card.attachment().details().contains("Mit einem Optionsschein im Mittel -1 %"), card.attachment().details());
+            assertTrue(card.attachment().details().contains("Mit einem Optionsschein im Mittel −1 %"), card.attachment().details());
             return new Object[]{stage, popup, card};
         }, parts -> {
             EvidenceCard card = (EvidenceCard) parts[2];
@@ -280,14 +280,14 @@ class EvidenceCardTest {
             EvidenceCard card = (EvidenceCard) popup.getContent().get(0);
             // Without a window manager the focus wanders about.
             popup.setAutoHide(false);
-            assertFalse(card.lookup("#evidence-hold").isVisible(), "nothing to stop while it rests");
+            assertFalse(card.lookup("#evidence-hold").getParent().isVisible(), "nothing to stop while it rests");
             book.measuring(812, 2014, true);
             return new Object[]{stage, popup, card};
         }, parts -> {
             EvidenceCard card = (EvidenceCard) parts[2];
             IconButton hold = (IconButton) card.lookup("#evidence-hold");
             assertEquals("812 von 2.014 durchsucht", text(card, "#evidence-progress"));
-            assertTrue(hold.isVisible());
+            assertTrue(hold.getParent().isVisible());
             assertTrue(((Label) card.lookup("#evidence-basis")).getWidth() + ((Label) card.lookup("#evidence-progress")).getWidth() + hold.getWidth() < card.getWidth());
             UiPreview.write(card, "trefferquote-wird-gemessen.png");
             hold.fire();

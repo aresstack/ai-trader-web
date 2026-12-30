@@ -26,6 +26,11 @@ class SchoolQuestionsTest {
             Wie finde ich einen Call auf SAP? → optionsschein-finden
             Nach welchen Kriterien filtere ich Optionsscheine? → selbst-filtern
             Welcher Schein ist besser? → produkte-vergleichen
+            Wie oft hätte sich mein Schein gelohnt? → schein-gelohnt
+            Wie groß ist die Chance, dass sich der Schein lohnt? → schein-gelohnt
+            Wie wahrscheinlich gewinne ich mit dem Optionsschein? → schein-gelohnt
+            Wie tief fällt SAP, bevor sie dreht? → fertige-frage
+            Wie weit bewegt sich SAP in einem Monat? → fertige-frage
             Wie lange soll der Schein laufen? → restlaufzeit-waehlen
             Welchen Basispreis nehme ich? → basispreis-waehlen
             Wie finde ich einen Turbo? → knock-out-finden

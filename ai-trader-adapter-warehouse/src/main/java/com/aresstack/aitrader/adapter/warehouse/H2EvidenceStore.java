@@ -45,6 +45,9 @@ import java.util.function.Consumer;
  * prices, so a file of an unknown layout is emptied and not converted.
  */
 public final class H2EvidenceStore implements EvidenceStore {
+    /** Name of the file in the folder given to {@link #open}. */
+    public static final String FILE = "evidence.mv.db";
+
     private static final int SCHEMA = 2;
     /** What came with the second layout; empty until the next measurement. */
     private static final String WARRANT = "warrant_cases INT, warrant_mean DOUBLE PRECISION, warrant_gains DOUBLE PRECISION, "
@@ -69,7 +72,7 @@ public final class H2EvidenceStore implements EvidenceStore {
             throw new UncheckedIOException(failure);
         }
         // Read from start to end once and then answered from memory, so a small cache will do.
-        return connect("jdbc:h2:file:" + folder.toAbsolutePath().resolve("evidence").toString().replace('\\', '/') + ";CACHE_SIZE=8192");
+        return connect(H2File.in(folder, FILE) + ";CACHE_SIZE=8192");
     }
 
     /** A store that lives in memory under the given name, for tests. */

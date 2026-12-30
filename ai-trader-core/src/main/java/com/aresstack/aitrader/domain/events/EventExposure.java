@@ -29,14 +29,25 @@ public enum EventExposure {
      * the US close and an exit in the German evening are compared correctly.
      */
     public static EventExposure of(EventTiming timing, HoldingPeriod holding) {
-        var window = timing == null ? java.util.Optional.<EventWindow>empty() : timing.window();
-        if (window.isEmpty() || holding == null) return UNKNOWN;
-        var earliest = window.get().earliest();
-        var latest = window.get().latest();
+        return of(timing == null ? null : timing.window().orElse(null), holding);
+    }
+
+    /** The same for a day that is only guessed and may come out so many days earlier or later. */
+    public static EventExposure around(EventTiming timing, int days, HoldingPeriod holding) {
+        if (timing == null || !timing.dated()) return UNKNOWN;
+        var first = timing.date().minusDays(days).atStartOfDay(timing.marketZone()).toInstant();
+        var last = timing.date().plusDays(days + 1).atStartOfDay(timing.marketZone()).toInstant();
+        return of(new EventWindow(first, last), holding);
+    }
+
+    private static EventExposure of(EventWindow window, HoldingPeriod holding) {
+        if (window == null || holding == null) return UNKNOWN;
+        var earliest = window.earliest();
+        var latest = window.latest();
         // Over before the entry: a span that ends at the entry instant is over; one instant exactly at the entry is not decidable.
-        if (latest.isBefore(holding.entry()) || (latest.equals(holding.entry()) && !window.get().exact())) return OUTSIDE;
+        if (latest.isBefore(holding.entry()) || (latest.equals(holding.entry()) && !window.exact())) return OUTSIDE;
         if (!holding.exitPlanned()) return UNKNOWN;
-        if (earliest.isAfter(holding.exitLatest()) || (earliest.equals(holding.exitLatest()) && !window.get().exact())) return OUTSIDE;
+        if (earliest.isAfter(holding.exitLatest()) || (earliest.equals(holding.exitLatest()) && !window.exact())) return OUTSIDE;
         if (!earliest.isBefore(holding.entry()) && !latest.isAfter(holding.exitEarliest())) return INSIDE;
         return POSSIBLY;
     }

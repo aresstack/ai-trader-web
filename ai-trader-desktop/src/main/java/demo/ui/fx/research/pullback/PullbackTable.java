@@ -7,7 +7,6 @@ import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackMark;
 import com.aresstack.aitrader.domain.pullback.SimilarCases;
 import demo.ui.fx.dnd.InstrumentDrag;
-import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
@@ -24,7 +23,6 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 
 import java.text.Collator;
 import java.util.Comparator;
@@ -46,8 +44,6 @@ final class PullbackTable {
 
     /** What the user can do with a row. */
     interface Acts {
-        void open(Pullback row);
-
         void dismiss(Pullback row);
 
         ContextMenu menu(Pullback row);
@@ -86,14 +82,11 @@ final class PullbackTable {
         table.setRowFactory(view -> new Row());
         table.setOnKeyPressed(event -> {
             Pullback row = table.getSelectionModel().getSelectedItem();
-            if (row == null) return;
-            if (event.getCode() == KeyCode.ENTER) acts.open(row);
-            else if (event.getCode() == KeyCode.DELETE) acts.dismiss(row);
-            else return;
+            if (row == null || event.getCode() != KeyCode.DELETE) return;
+            acts.dismiss(row);
             event.consume();
         });
-        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem())
-                .map(row -> InstrumentTransfer.of(row.stock().instrument(), row.stock().listing())));
+        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(row -> PullbackActions.transfer(row.stock())));
     }
 
     private TableColumn<Pullback, Pullback> column(String title, Comparator<Pullback> order, java.util.function.Supplier<TableCell<Pullback, Pullback>> cell) {
@@ -323,9 +316,6 @@ final class PullbackTable {
         private ContextMenu menu;
 
         Row() {
-            setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null) acts.open(getItem());
-            });
             setOnContextMenuRequested(event -> {
                 if (getItem() == null) return;
                 if (menu != null) menu.hide();
