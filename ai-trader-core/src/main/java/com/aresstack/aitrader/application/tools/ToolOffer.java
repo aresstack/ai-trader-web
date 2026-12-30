@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +24,9 @@ import java.util.function.Consumer;
 public final class ToolOffer {
     /** The tool that opens further topics. */
     public static final String OPEN = "tools_open";
+
+    /** The arguments by which the tools for the windows say which one is meant. */
+    private static final List<String> WINDOW = List.of("panel", "kind");
 
     private final List<DeskTool> all;
     private final Map<String, ToolTopic> topics = new LinkedHashMap<>();
@@ -82,12 +86,24 @@ public final class ToolOffer {
 
     /**
      * Runs a tool by its name, also one whose topic is still closed: a model may know it from earlier in the conversation.
+     * Whoever works on a window that has a topic of its own gets its tools along: in a chart one may want to draw.
      *
      * @throws IllegalArgumentException in words for the model when there is no such tool or an argument is missing
      */
     public DeskToolResult call(String name, Map<String, Object> arguments) throws Exception {
         DeskTool tool = find(name).orElseThrow(() -> new IllegalArgumentException(unknown(name)));
-        return tool.call(arguments);
+        DeskToolResult result = tool.call(arguments);
+        String more = tool == opener ? "" : window(arguments);
+        return more.isEmpty() || !(result instanceof DeskToolResult.Text words) ? result : DeskToolResult.text(words.text() + "\n\n" + more);
+    }
+
+    /** Opens the topic of the window a call was about, e.g. {@code chart-3}, and says so; empty when there is nothing to open. */
+    private synchronized String window(Map<String, Object> arguments) {
+        for (String argument : WINDOW) {
+            String id = arguments.get(argument) instanceof String text ? text.strip().toLowerCase(Locale.ROOT).replaceFirst("-\\d+$", "") : "";
+            if (closed(id)) return open(id);
+        }
+        return "";
     }
 
     /** What a tool takes, to read what a model sent for it; empty when there is no such tool. */
@@ -131,7 +147,7 @@ public final class ToolOffer {
         List<String> found = new ArrayList<>();
         List<String> unknown = new ArrayList<>();
         for (String part : wanted.split("[,;\\n\\[\\]\"]+")) {
-            String word = part.strip().toLowerCase(java.util.Locale.ROOT);
+            String word = part.strip().toLowerCase(Locale.ROOT);
             if (word.isEmpty()) continue;
             Optional<String> topic = topic(word);
             if (topic.isEmpty()) unknown.add(part.strip());
