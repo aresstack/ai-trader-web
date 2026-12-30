@@ -98,6 +98,7 @@ public final class CandleChart extends Region {
             "Doppelklick oder Pos1: neueste Kerzen zeigen und neu einpassen",
             "Rechtsklick: was bei diesem Kurs möglich ist",
             "Preislinie ziehen (Alarm, Order, Stopp, Ziel): verschieben, Esc bricht ab",
+            "Klick auf eine Marke an der Zeitachse: Ereignis öffnen",
             "Umschalt + Ziehen: Zeitraum für die Indexbeiträge markieren");
     /** The arrow in the corner between the axes: folds the area under the price (volume and indicator panes) away and back. */
     private final javafx.scene.control.Label lowerFold = new javafx.scene.control.Label();
@@ -234,6 +235,7 @@ public final class CandleChart extends Region {
             mouseX = -1;
             mouseY = -1;
             priceLines.leave();
+            eventLayer.pointAt(null);
             if (patternLayer.point(-1, -1, -1, candles.size() - 1)) drawPatterns();
             else drawHover();
         });
@@ -247,6 +249,14 @@ public final class CandleChart extends Region {
                     && !drawingLayer.drawingMode() && patternLayer.click(event.getX(), event.getY())) {
                 drawPatterns();
                 return;
+            }
+            // A mark at the time axis opens what it stands for; a second click on it is no wish for another view.
+            if (event.getButton() == MouseButton.PRIMARY && event.isStillSincePress()) {
+                var mark = markAt(event.getX(), event.getY());
+                if (mark.isPresent()) {
+                    if (event.getClickCount() == 1) onEventClick.accept(new EventSpot(mark.get(), event.getScreenX(), event.getScreenY()));
+                    return;
+                }
             }
             if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2
                     || drawingLayer.drawingMode() || !drawingLayer.selected().isEmpty()
@@ -273,6 +283,12 @@ public final class CandleChart extends Region {
             current();
             if (frame == null || candles.isEmpty()) return;
             spot = spotAt(event);
+            var mark = markAt(event.getX(), event.getY());
+            if (mark.isPresent()) {
+                onEventMenu.accept(new EventSpot(mark.get(), event.getScreenX(), event.getScreenY()));
+                event.consume();
+                return;
+            }
             // Outside the price area and on a price line there is only what belongs to the place itself.
             if (projection == null || spot.price() == null || spot.line() != null) {
                 onSpotMenu.accept(spot);
@@ -642,6 +658,58 @@ public final class CandleChart extends Region {
     public ChartPlot plotted() {
         current();
         return frame == null ? null : plot();
+    }
+
+    // ── What happened ──────────────────────────────────────────
+
+    private final EventLayer eventLayer = new EventLayer();
+    /** Height of the row of marks between the picture and the time labels; 0 without any. */
+    private double eventRow;
+    private java.util.function.Consumer<EventSpot> onEventClick = clicked -> { };
+    private java.util.function.Consumer<EventSpot> onEventMenu = clicked -> { };
+
+    /** A mark at the time axis the user clicked, and where on the screen. */
+    public record EventSpot(com.aresstack.aitrader.application.chart.EventPlaces.Mark mark, double screenX, double screenY) {
+    }
+
+    /** What happened to the charted security, as marks at the time axis. */
+    public void setEvents(List<com.aresstack.aitrader.application.chart.ChartEvents.Shown> events) {
+        if (eventLayer.setEvents(events)) draw();
+    }
+
+    /** The last price before the first candle, which says how far the first price of the day moved; may give null. */
+    public void setPriceBefore(java.util.function.Supplier<BigDecimal> price) {
+        eventLayer.setBefore(price);
+    }
+
+    /** Hears of a click on a mark and of a right click on one. */
+    public void setOnEvents(java.util.function.Consumer<EventSpot> click, java.util.function.Consumer<EventSpot> menu) {
+        onEventClick = click == null ? clicked -> { } : click;
+        onEventMenu = menu == null ? clicked -> { } : menu;
+    }
+
+    /** The marks of the whole chart, also those beside the part on screen. */
+    public List<com.aresstack.aitrader.application.chart.EventPlaces.Mark> eventMarks() {
+        current();
+        return frame == null ? List.of() : eventLayer.marks();
+    }
+
+    /** The mark of an event in the chart's own coordinates; null while the picture does not show it. */
+    public javafx.geometry.Bounds eventMark(String id) {
+        current();
+        double[] box = frame == null ? null : eventLayer.boxOf(id, plot());
+        return box == null ? null : new javafx.geometry.BoundingBox(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+    }
+
+    /** An event and what the price made of it in one line. */
+    public String describe(com.aresstack.aitrader.application.chart.ChartEvents.Event event) {
+        current();
+        return eventLayer.describe(event);
+    }
+
+    private java.util.Optional<com.aresstack.aitrader.application.chart.EventPlaces.Mark> markAt(double x, double y) {
+        current();
+        return frame == null || drawingLayer.drawingMode() ? java.util.Optional.empty() : eventLayer.at(x, y, plot());
     }
 
     public void setSignalMarks(List<SignalMark> values) {
@@ -1065,6 +1133,7 @@ public final class CandleChart extends Region {
         current();
         mouseX = event.getX();
         mouseY = event.getY();
+        eventLayer.pointAt(markAt(mouseX, mouseY).orElse(null));
         boolean drawingFollows = false;
         if (projection != null) {
             drawingFollows = drawingLayer.hover(mouseX, mouseY, projection);
@@ -1083,6 +1152,7 @@ public final class CandleChart extends Region {
     private javafx.scene.Cursor cursorAt(double x, double y) {
         boolean prices = inPriceArea(x, y) && !drawingLayer.drawingMode();
         if (!prices) priceLines.leave();
+        if (!prices && eventLayer.pointed() != null) return javafx.scene.Cursor.HAND;
         if (prices && priceLines.hover(x, y)) return javafx.scene.Cursor.V_RESIZE;
         return inPriceArea(x, y) ? drawingLayer.cursor(x, y, projection) : javafx.scene.Cursor.DEFAULT;
     }
@@ -1388,7 +1458,7 @@ public final class CandleChart extends Region {
         double plotRight = width - RIGHT;
         double step = Math.min(Math.max(1, plotRight - LEFT) / viewport.slots(), MAX_STEP);
         double origin = LEFT + viewport.lead() * step;
-        boolean hovering = mouseX >= LEFT && mouseX < plotRight && mouseY >= TOP && mouseY <= height - BOTTOM;
+        boolean hovering = mouseX >= LEFT && mouseX < plotRight && mouseY >= TOP && mouseY <= height - BOTTOM - eventRow;
         int hovered = hovering ? viewport.first() + Math.max(0, Math.min(viewport.count() - 1, (int) Math.floor((mouseX - origin) / step))) : -1;
         return new TimeView(viewport.first(), viewport.count(), origin, step, hovered, LEFT);
     }
@@ -1411,7 +1481,9 @@ public final class CandleChart extends Region {
         boolean volumeArea = showVolume && hasVolume && !lowerCollapsed;
         double[] compared = comparisonLayer.prepare(candles, period, viewport.first(), viewport.count(), zone);
         double[] included = java.util.stream.DoubleStream.concat(java.util.Arrays.stream(includedPrices), java.util.Arrays.stream(compared)).toArray();
-        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, included);
+        boolean marked = eventLayer.prepare(candles, period, hoursLayer.hours(), zone, height);
+        eventRow = marked ? EventLayer.ROW : 0;
+        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, included, eventRow);
         hoursLayer.draw(graphics, plot());
         drawSelection(graphics);
         List<TimeTicks.Tick> times = timeTicks();
@@ -1427,6 +1499,7 @@ public final class CandleChart extends Region {
         drawPanes(graphics);
         if (volumeArea) drawVolume(graphics);
         drawTimeAxis(graphics, times);
+        eventLayer.draw(graphics, plot(), marked);
         // Before every label: no line runs through a text.
         drawLastPriceLine(graphics);
         List<double[]> tags = drawTradeMarkers(graphics);
@@ -1479,6 +1552,7 @@ public final class CandleChart extends Region {
         }
         drawHeader(graphics);
         drawTradeDetails(graphics);
+        eventLayer.drawHover(graphics, plot(), mouseX, mouseY);
     }
 
     /** The marked span as a band behind the series. */
@@ -1719,7 +1793,7 @@ public final class CandleChart extends Region {
             if (tick.label().isEmpty()) continue;
             double half = textWidth(tick.label()) / 2;
             graphics.fillText(tick.label(), Math.max(LEFT + half, Math.min(frame.plotRight - half, snap(frame.x(tick.index() - frame.first)))),
-                    frame.volumeBottom + 5);
+                    frame.axisTop + 5);
         }
         graphics.setTextAlign(TextAlignment.LEFT);
         graphics.setTextBaseline(VPos.BASELINE);
@@ -1768,10 +1842,10 @@ public final class CandleChart extends Region {
         double labelWidth = textWidth(time) + 10;
         double left = Math.max(LEFT, Math.min(frame.plotRight - labelWidth, x - labelWidth / 2));
         graphics.setFill(CROSSHAIR);
-        graphics.fillRect(left, frame.volumeBottom + 2, labelWidth, 17);
+        graphics.fillRect(left, frame.axisTop + 2, labelWidth, 17);
         graphics.setFill(Color.WHITE);
         graphics.setTextBaseline(VPos.TOP);
-        graphics.fillText(time, left + 5, frame.volumeBottom + 4);
+        graphics.fillText(time, left + 5, frame.axisTop + 4);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
@@ -1783,7 +1857,8 @@ public final class CandleChart extends Region {
         graphics.setFont(LABEL);
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
-        int linked = !hovering && linkedIndex >= 0 && linkedIndex < candles.size() ? linkedIndex : index;
+        int linked = eventLayer.pointed() != null ? eventLayer.pointed().candle()
+                : !hovering && linkedIndex >= 0 && linkedIndex < candles.size() ? linkedIndex : index;
         Readout readout = readout(linked);
         if (readoutOutside) report(readout);
         else graphics.fillText(readout.candle() + readout.extra(), PAD, caption.isEmpty() ? 5 : 22);
@@ -2319,6 +2394,8 @@ public final class CandleChart extends Region {
         double priceBottom;
         double volumeTop;
         double volumeBottom;
+        /** Where the row of the time labels begins; below the picture and the marks at its lower edge. */
+        double axisTop;
         double minimum;
         double maximum;
         double volumeMaximum;
@@ -2362,7 +2439,8 @@ public final class CandleChart extends Region {
         }
 
         static Frame of(List<Candle> candles, ChartViewport viewport, double width, double height,
-                        boolean showVolume, double top, List<IndicatorResult> indicators, double left, double[] included) {
+                        boolean showVolume, double top, List<IndicatorResult> indicators, double left, double[] included,
+                        double marks) {
             Frame frame = new Frame();
             frame.top = top;
             frame.left = left;
@@ -2373,7 +2451,8 @@ public final class CandleChart extends Region {
             frame.step = Math.min(frame.plotWidth() / viewport.slots(), MAX_STEP);
             frame.lead = viewport.lead();
             frame.origin = left + frame.lead * frame.step;
-            frame.volumeBottom = height - BOTTOM;
+            frame.axisTop = height - BOTTOM;
+            frame.volumeBottom = frame.axisTop - marks;
             double plotHeight = frame.volumeBottom - top;
             frame.volumeTop = showVolume ? frame.volumeBottom - (plotHeight * VOLUME_SHARE - 3) : frame.volumeBottom;
             for (IndicatorResult result : indicators) {
