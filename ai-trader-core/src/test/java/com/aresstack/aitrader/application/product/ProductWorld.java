@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -18,6 +19,7 @@ import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
+import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
@@ -58,6 +60,8 @@ final class ProductWorld {
     Consumer<ProductLink> linked = changed -> { };
     Consumer<AccountState> account = state -> { };
     List<AccountPosition> positions = List.of();
+    AccountId depot = new AccountId("DEMO-DEPOT");
+    TradingCalendar calendar = TradingData.unavailable(TradingMode.DEMO, "").calendar("");
     /** What the analysis answers; without one no product can be valued. */
     ProductCurve curve;
 
@@ -106,8 +110,24 @@ final class ProductWorld {
         };
     }
 
+    /** Worth one euro, of which every day takes the same share of it. */
+    static ProductCurve melting(DerivativeTerms terms, double share) {
+        return new ProductCurve() {
+            @Override public DerivativeTerms terms() { return terms; }
+            @Override public double start() { return 100; }
+            @Override public double price() { return worth(100, 0, 0, false); }
+            @Override public double spread() { return 0; }
+            @Override public OptionalInt days() { return terms.valuationDate() == null ? OptionalInt.empty() : OptionalInt.of(60); }
+            @Override public OptionalDouble volatility() { return OptionalDouble.empty(); }
+            @Override public boolean volatilityFitted() { return false; }
+            @Override public double worth(double underlying, int day, double shift, boolean touched) {
+                return Math.max(0, underlying / 100 - share * day);
+            }
+        };
+    }
+
     AccountState state() {
-        return new AccountState(null, true, positions, TradeActivity.OrderState.CURRENT, List.of(), NOW, 1);
+        return new AccountState(depot, depot != null, positions, TradeActivity.OrderState.CURRENT, List.of(), NOW, 1);
     }
 
     void holds(String id, String quantity, String cost) {
@@ -143,7 +163,7 @@ final class ProductWorld {
         }
         case "account" -> state();
         case "productSheet" -> Optional.empty();
-        case "calendar" -> TradingData.unavailable(TradingMode.DEMO, "").calendar("");
+        case "calendar" -> calendar;
         case "fxRate" -> {
             BigDecimal rate = rates.get("" + arguments[0] + arguments[1]);
             yield rate == null ? Sourced.unavailable("Test", "keiner") : Sourced.of(rate, NOW, "Test", DataQuality.LIVE);

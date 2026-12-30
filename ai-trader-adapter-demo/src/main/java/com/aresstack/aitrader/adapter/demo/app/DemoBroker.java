@@ -88,9 +88,13 @@ public final class DemoBroker implements BrokerSessionPort {
         supply.disconnect();
     }
 
-    /** Next to the reference product: another product and two shares, bought on some of the last days, so there is something to win and to lose. */
+    /**
+     * Next to the reference product: a knock-out, a warrant that ends soon and two shares, bought on some of the last
+     * days, so there is something to win, to lose and to be reminded of.
+     */
     private void fillDepot(DemoPast past) {
         hold(past, DemoMarket.TURBO, 500, 16);
+        hold(past, DemoDerivatives.LAST_WEEKS, 400, 9);
         hold(past, DemoCompanies.byInstrumentId("DEMO-G").orElseThrow().instrument(), 30, 26);
         hold(past, DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument(), 25, 4);
     }
