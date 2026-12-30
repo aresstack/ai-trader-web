@@ -40,7 +40,7 @@ class AnalystListsTest {
         assertEquals(Recommendation.HOLD, first.recommendation());
         assertEquals(Trend.DOWN, first.ratingTrend());
         assertEquals("https://example.test/UBS", first.link());
-        assertEquals("UBS senkt Beispiel auf 'Neutral' - Ziel 19 Euro", AnalystLists.titles(list("", "", "", "")).get(0));
+        assertEquals("UBS senkt Beispiel auf 'Neutral' - Ziel 19 Euro", first.note());
         assertNull(ratings.get(2).time());
         assertEquals("JPMorgan", ratings.get(2).house());
         assertEquals(Recommendation.OTHER, ratings.get(2).recommendation(), "without a sign the headline says no advice");

@@ -40,12 +40,6 @@ public final class AnalystLists {
         return column(columns, TITLES) >= 0 && (column(columns, "quelle", "haus", "institut") >= 0 || column(columns, "datum", "tag") >= 0);
     }
 
-    /** The headlines of a list from top to bottom, one for every rating that {@link #ratings} makes of it. */
-    public static List<String> titles(InfoSection table) {
-        int title = column(lower(table.columns()), TITLES);
-        return title < 0 ? List.of() : table.rows().stream().map(row -> cell(row, title)).filter(text -> !text.isBlank()).toList();
-    }
-
     /**
      * The calls of a list of headlines.
      *
