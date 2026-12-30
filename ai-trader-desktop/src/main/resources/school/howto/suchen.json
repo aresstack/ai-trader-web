@@ -278,7 +278,7 @@
   {
     "id": "dividende-suchen",
     "question": "Wie finde ich Aktien mit hoher Dividende?",
-    "also": ["Dividendenaktien", "welche Firma zahlt viel Dividende", "nach Dividende suchen", "gute Dividendenzahler"],
+    "also": ["Dividendenaktien", "welche Aktien zahlen viel Dividende", "nach Dividende suchen", "gute Dividendenzahler"],
     "window": "screener",
     "answer": "Öffne den „Screener“ und nimm die Suche „Hohe Dividende“. Sie zeigt alle Aktien, die im letzten Jahr mindestens vier Prozent ihres Kurses ausgeschüttet haben, die höchste Dividende zuerst.\nDie obersten sind selten die besten: Oft ist nur der Kurs eingebrochen, und die Dividende wird bald gekürzt. Schau deshalb nach, ob der Gewinn sie noch trägt.",
     "steps": [

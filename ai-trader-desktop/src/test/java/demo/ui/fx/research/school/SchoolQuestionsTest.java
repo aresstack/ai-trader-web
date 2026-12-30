@@ -117,6 +117,8 @@ class SchoolQuestionsTest {
             Wie mache ich ein Fenster zu? → fenster-schliessen
             Wie finde ich Aktien mit hoher Dividende? → dividende-suchen
             Welche Aktien zahlen viel Dividende? → dividende-suchen
+            Was ist gerade in China los? → land-auswaehlen
+            Warum zeigt die Marktübersicht nur noch ein Land? → land-auswaehlen
             """;
 
     @Test void whatTheUserAsksFindsItsInstruction() {

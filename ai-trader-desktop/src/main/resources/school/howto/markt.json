@@ -192,6 +192,18 @@
     "lesson": "nachrichten/weltlage-kugel"
   },
   {
+    "id": "land-auswaehlen",
+    "question": "Wie sehe ich nur, was ein bestimmtes Land betrifft?",
+    "also": ["Land auf der Weltkugel anklicken", "was ist in China los", "Vorgänge in einem Land", "Aktien aus Japan", "Marktübersicht zeigt nur noch ein Land"],
+    "window": "world",
+    "answer": "Klick das Land auf der Weltkugel an oder wähl es darüber aus. Dann siehst du nur noch, was dort läuft, und die Marktübersicht geht gleich mit.\nWorauf ein Fenster eingegrenzt ist, steht vor seinem Namen. Ein Klick darauf zeigt wieder alles, ein Klick ins Meer auch.",
+    "steps": [
+      {"say": "Klickst du ein Land an, dreht sich die Kugel dorthin. Auf der kleinen Karte steht, welche Börse es hat und was dort läuft.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "land-JP"}}]},
+      {"say": "Hier wählst du ein Land aus der Liste, oder gleich eine ganze Region.", "do": [{"point": {"window": "world", "target": "Region oder Land"}}]}
+    ],
+    "lesson": "nachrichten/weltlage-kugel"
+  },
+  {
     "id": "branche-welt",
     "question": "In welchen Ländern sitzt eine Branche?",
     "also": ["Branchen auf der Weltkugel", "wofür ist ein Land bekannt", "Autoländer", "wo sitzen die Halbleiterfirmen", "Branchen nach Land"],
