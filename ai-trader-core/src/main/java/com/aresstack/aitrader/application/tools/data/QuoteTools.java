@@ -21,7 +21,6 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.product.ProductLink;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
@@ -51,7 +50,6 @@ public final class QuoteTools {
     /** More securities than this are answered with the daily prices that are kept already, so the broker is not asked for a year each. */
     private static final int READ_HISTORY = 3;
     private static final int YEAR = 260;
-    private static final String POINTS = "Punkte";
     private static final Pattern PAIR = Pattern.compile("([A-Za-z]{3})\\s*[/\\- ]\\s*([A-Za-z]{3})");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE dd.MM.", Locale.GERMANY);
@@ -193,12 +191,10 @@ public final class QuoteTools {
             lines.add(listing.venue() + ": kein Kurs, " + NamedSecurities.reason(unavailable));
             return new Price(null, listing.currency());
         }
-        String currency = unit(listing.currency());
-        // After hours a venue may state 0 for an order without a limit; that is no price.
-        Optional<MarketDataSnapshot.Quote> bid = now.bid().filter(QuoteTools::priced), ask = now.ask().filter(QuoteTools::priced);
-        Optional<MarketDataSnapshot.Quote> last = now.last().filter(QuoteTools::priced);
-        BigDecimal value = last.map(MarketDataSnapshot.Quote::price).orElseGet(() -> bid.isPresent() && ask.isPresent()
-                ? bid.get().price().add(ask.get().price()).divide(BigDecimal.TWO, MathContext.DECIMAL32) : bid.or(() -> ask).map(MarketDataSnapshot.Quote::price).orElse(null));
+        String currency = LivePrices.unit(listing.currency());
+        Optional<MarketDataSnapshot.Quote> bid = now.bid().filter(LivePrices::priced), ask = now.ask().filter(LivePrices::priced);
+        Optional<MarketDataSnapshot.Quote> last = now.last().filter(LivePrices::priced);
+        BigDecimal value = LivePrices.value(now).orElse(null);
         if (value == null) {
             lines.add(listing.venue() + ": kein Kurs");
             return new Price(null, currency);
@@ -217,18 +213,9 @@ public final class QuoteTools {
         if (now.low().isPresent() && now.high().isPresent() && now.low().get().signum() > 0) {
             text.append("; Tag ").append(BriefingText.price(now.low().get(), "")).append(" bis ").append(BriefingText.price(now.high().get(), ""));
         }
-        now.dayVolume().filter(volume -> volume.signum() > 0 && !currency.equals(POINTS)).ifPresent(volume -> text.append("; ").append(BriefingText.number(volume, 0)).append(" Stück gehandelt"));
+        now.dayVolume().filter(volume -> volume.signum() > 0 && !currency.equals(LivePrices.POINTS)).ifPresent(volume -> text.append("; ").append(BriefingText.number(volume, 0)).append(" Stück gehandelt"));
         lines.add(text.toString());
         return new Price(value, currency);
-    }
-
-    /** Indexes are quoted in points, whatever short word the provider has for it. */
-    private static String unit(String currency) {
-        return currency.toUpperCase(Locale.ROOT).startsWith("PKT") ? POINTS : currency;
-    }
-
-    private static boolean priced(MarketDataSnapshot.Quote quote) {
-        return quote.price().signum() > 0;
     }
 
     private String when(Instant time, Instant received) {
@@ -285,7 +272,7 @@ public final class QuoteTools {
         if (series == null || series.bars().size() < 2) return;
         List<DailyBar> bars = series.bars();
         DailyBar last = bars.get(bars.size() - 1);
-        String currency = unit(series.listing().currency());
+        String currency = LivePrices.unit(series.listing().currency());
         // The day that still runs has its bar already.
         String until = last.session().equals(today()) ? "heute" : "zum Schluss am " + DAY.format(last.session());
         List<String> parts = new ArrayList<>();
