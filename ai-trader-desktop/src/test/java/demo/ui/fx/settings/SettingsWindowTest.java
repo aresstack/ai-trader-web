@@ -14,6 +14,7 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.present.AdvisorRights;
+import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.ui.TooltipDelay;
@@ -103,7 +104,7 @@ class SettingsWindowTest {
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Informer und Finder", "Ton", "Berater",
                 "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
-        expected.put("general", List.of("tooltip-delay"));
+        expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
         List<String> chart = new ArrayList<>(List.of("default-indicator-profile", "timeframe-reset"));
         for (Timeframe timeframe : Timeframe.values()) {
@@ -214,6 +215,7 @@ class SettingsWindowTest {
         onFx(() -> {
             // Typed, not confirmed with Enter.
             this.<Spinner<Integer>>control("tooltip-delay").getEditor().setText("650");
+            this.<CheckBox>control("search-field-grows").setSelected(false);
             return null;
         });
         choose("appearance");
@@ -281,6 +283,7 @@ class SettingsWindowTest {
         // Read again from the stores, as after a restart.
         SettingsFixture restarted = onFx(() -> new SettingsFixture(directory));
         assertEquals(650, TooltipDelay.get().millis());
+        assertFalse(SearchFieldWidth.get().grows());
         assertEquals(Theme.DARK, ThemeManager.get().theme());
         assertEquals(SnapLayout.CUSTOM_ID, SnapSettings.get().defaultLayoutId());
         assertEquals(List.of(3, 4, 6), List.of(SnapSettings.get().customRows(), SnapSettings.get().customColumns(), SnapSettings.get().gap()));
@@ -312,6 +315,7 @@ class SettingsWindowTest {
         assertFalse(this.<CheckBox>control("timeframe-enabled-FOUR_YEARS").isSelected());
         choose("general");
         assertEquals(650, this.<Spinner<Integer>>control("tooltip-delay").getValue());
+        assertFalse(this.<CheckBox>control("search-field-grows").isSelected());
     }
 
     @Test void cancellingLeavesTheStoredValues() throws Exception {
@@ -321,7 +325,13 @@ class SettingsWindowTest {
         login.saveKeepAlive(true, 4);
         int[] reloads = new int[1];
         var subscription = TimeframeSettings.get().onChange(ignored -> reloads[0]++);
-        open("venue", LARGE);
+        SearchFieldWidth.get().setGrows(true);
+        open("general", LARGE);
+        onFx(() -> {
+            this.<CheckBox>control("search-field-grows").setSelected(false);
+            return null;
+        });
+        choose("venue");
         onFx(() -> {
             this.<TextField>control("preferred-exchange").setText("STU");
             return null;
@@ -333,6 +343,7 @@ class SettingsWindowTest {
             return null;
         });
         assertFalse(dialog.isShowing());
+        assertTrue(SearchFieldWidth.get().grows());
         assertEquals("FRA", SelectionDefaults.preferredExchange());
         assertEquals(4, login.keepAliveMinutes());
 

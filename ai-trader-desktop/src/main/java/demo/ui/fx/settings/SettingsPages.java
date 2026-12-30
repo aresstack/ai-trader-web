@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.sound.SoundDevice;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.ui.TooltipDelay;
@@ -54,7 +55,7 @@ public final class SettingsPages {
     /** New pages with the values that hold now. */
     public List<SettingsPage> create() {
         List<SettingsPage> pages = new ArrayList<>(List.of(
-                new GeneralPage(TooltipDelay.get()),
+                new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get()),
                 new AppearancePage(SnapSettings.get()),
                 new ChartPage(profiles, TimeframeSettings.get()),
                 new VenuePage(defaults),

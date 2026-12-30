@@ -54,7 +54,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 
 | Reiter | Inhalt | gespeichert in |
 |---|---|---|
-| Allgemein | Wartezeit der Tooltips | Preferences |
+| Allgemein | Suchfeld beim Reinklicken verbreitern, Wartezeit der Tooltips | Preferences |
 | Darstellung | Thema, Fensterraster | Preferences, `snap-layout.json` |
 | Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
 | Handelsplatz | bevorzugter Platz, Handelsplatz des Charts | Preferences, `defaults.json` |
