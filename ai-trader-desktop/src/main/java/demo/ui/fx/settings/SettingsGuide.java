@@ -42,6 +42,8 @@ public final class SettingsGuide implements GuidedWindow {
     private static final int HITS = 10;
     /** So many choices of a drop-down are named. */
     private static final int CHOICES = 14;
+    /** What says more than this about itself, such as a table, says it on its page and not in the overview. */
+    private static final int BRIEF = 120;
 
     private final SettingsWindow window;
     private final Supplier<Window> owner;
@@ -142,7 +144,8 @@ public final class SettingsGuide implements GuidedWindow {
             else if (card.page().longList() && inside.size() > 3) {
                 text.append(inside.size()).append(" Einstellungen, z. B. ").append(inside.get(0).name()).append('\n');
             } else {
-                text.append(String.join(" · ", inside.stream().map(place -> place.name() + standing(place)).toList())).append('\n');
+                text.append(String.join(" · ", inside.stream().map(place -> place.name() + (now(place).length() > BRIEF ? "" : standing(place))).toList()))
+                        .append('\n');
             }
         }
         return text.append("Unten: ").append(SettingsWindow.SAVE).append(" · ").append(SettingsWindow.CANCEL).toString();

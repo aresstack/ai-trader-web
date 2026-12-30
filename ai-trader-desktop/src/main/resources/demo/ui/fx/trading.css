@@ -33,6 +33,7 @@
 .trading-finding-info { -fx-text-fill: -at-text-muted; }
 .trading-finding-warning { -fx-text-fill: -at-warn; }
 .trading-finding-blocking { -fx-text-fill: -at-down; -fx-font-weight: bold; }
+.dialog-pane .tariff-problem { -fx-text-fill: -at-down; }
 
 .trade-plan .kv-value, .positions-view .kv-value, .exit-plan .kv-value { -fx-font-weight: normal; }
 

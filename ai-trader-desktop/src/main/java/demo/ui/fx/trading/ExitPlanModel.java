@@ -1,6 +1,7 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.FifoLots;
@@ -69,7 +70,7 @@ public final class ExitPlanModel {
         return Optional.of(new SalePlanRequest(product.listing(), product.issuer(), product.productGroup(), lots,
                 legs(input.executed()), legs(input.planned()), input.stressPrice(), bid, input.personalThreshold(),
                 input.personalOperator(), input.safetyBuffer(),
-                input.netTarget() == null ? null : new Money(input.netTarget(), currency), product.listing().exchangeId(),
+                input.netTarget() == null ? null : new Money(input.netTarget(), currency), DirectTrading.names(product.listing(), product.issuer()),
                 product.grid(), at));
     }
 

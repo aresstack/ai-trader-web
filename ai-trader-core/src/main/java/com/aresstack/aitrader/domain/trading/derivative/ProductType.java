@@ -78,14 +78,16 @@ public enum ProductType {
     }
 
     /**
-     * The product group a fee tariff names for this kind: {@code "WARRANT"}, {@code "CERTIFICATE"}
+     * The product group a fee tariff names for this kind: {@code "WARRANT"}, {@code "KNOCK_OUT"}, {@code "CERTIFICATE"}
      * or {@code "SHARE"}; empty for an unknown kind, so a tariff that depends on the group answers
-     * "unknown" instead of a guessed fee. Every fee request uses this one mapping.
+     * "unknown" instead of a guessed fee. Every fee request uses this one mapping. Knock-outs are a group of their own
+     * because German law forbids banks to reduce their fees since June 2026.
      */
     public String tariffGroup() {
         return switch (this) {
             case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT -> "WARRANT";
-            case TURBO_LONG, TURBO_SHORT, FACTOR_LONG, FACTOR_SHORT, DISCOUNT_CERTIFICATE, BONUS_CERTIFICATE, REVERSE_BONUS_CERTIFICATE,
+            case TURBO_LONG, TURBO_SHORT -> "KNOCK_OUT";
+            case FACTOR_LONG, FACTOR_SHORT, DISCOUNT_CERTIFICATE, BONUS_CERTIFICATE, REVERSE_BONUS_CERTIFICATE,
                  EXPRESS_CERTIFICATE, REVERSE_CONVERTIBLE, CAPITAL_PROTECTION, OUTPERFORMANCE_CERTIFICATE, RANGE_CERTIFICATE,
                  INDEX_CERTIFICATE, BASKET_CERTIFICATE, OTHER_CERTIFICATE -> "CERTIFICATE";
             case UNDERLYING -> "SHARE";
@@ -99,11 +101,17 @@ public enum ProductType {
      */
     public static String tariffGroupOf(String categoryText) {
         String type = categoryText == null ? "" : categoryText.toLowerCase(java.util.Locale.ROOT);
+        if (type.contains("knock") || type.contains("turbo") || type.contains("mini-future") || type.contains("mini future")) return "KNOCK_OUT";
         if (type.contains("optionsschein") || type.contains("warrant")) return "WARRANT";
-        if (type.contains("zertifikat") || type.contains("certificate") || type.contains("knock") || type.contains("aktienanleihe")
-                || type.contains("strukturiertes produkt") || type.contains("mini-future") || type.contains("mini future")) return "CERTIFICATE";
+        if (type.contains("zertifikat") || type.contains("certificate") || type.contains("aktienanleihe")
+                || type.contains("strukturiertes produkt")) return "CERTIFICATE";
         if (type.contains("aktie") || type.contains("share") || type.contains("stock")) return "SHARE";
         return "";
+    }
+
+    /** Whether a tariff group stands for products a bank issues on another security, not for the security itself. */
+    public static boolean issued(String tariffGroup) {
+        return tariffGroup.equals("WARRANT") || tariffGroup.equals("KNOCK_OUT") || tariffGroup.equals("CERTIFICATE");
     }
 
     /** The tariff group of a product: from its terms when they name its kind, otherwise from the provider's category text. */
