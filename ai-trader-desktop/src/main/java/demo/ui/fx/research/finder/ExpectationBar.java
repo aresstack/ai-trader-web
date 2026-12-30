@@ -281,7 +281,7 @@ final class ExpectationBar extends HBox {
         errand.setVisible(shown);
         errand.setManaged(shown);
         if (!shown) return;
-        errand.setText(asked.replaced() == null ? limits : "Ersatz für " + asked.replaced().label());
+        errand.setText(asked.replaced() == null ? limits : "Nachfolger für " + asked.replaced().label());
         errand.setTooltip(new Tooltip((limits.isEmpty() ? "" : "Es werden nur Produkte gesucht, die passen: " + limits + ".\n") + "Ein Klick zeigt wieder alle."));
     }
 

@@ -38,9 +38,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -108,8 +110,12 @@ class ProductSearchTest {
     }
 
     private ProductSearch search(DemoBroker prices) {
+        return search(prices, environment.clock());
+    }
+
+    private ProductSearch search(DemoBroker prices, Clock clock) {
         return new ProductSearch(new DerivativeFinder(provider), prices.tradingData(), analysis, CurrencyRates::none, () -> profile, ListingPreference.first(),
-                () -> issuer, chosen -> issuer = chosen, environment.clock(), worker, Duration.ZERO);
+                () -> issuer, chosen -> issuer = chosen, clock, worker, Duration.ZERO);
     }
 
     private Instrument instrument(String key) {
@@ -195,6 +201,38 @@ class ProductSearchTest {
         assertTrue(known.best().orElseThrow().answer().atTarget().percent().compareTo(before) > 0);
         assertEquals(List.of("WARRANTS", "CERTIFICATES"), provider.resolved.stream().map(question -> question.split(" ")[0]).distinct().toList());
         assertEquals(provider.resolved.stream().distinct().toList(), provider.resolved, "the share is looked up once per finder");
+    }
+
+    @Test void theTimeOfAnAnswerIsThatOfItsPrices() {
+        Instant[] now = {TradingFixtures.NOW};
+        ProductSearch search = search(broker, new Clock() {
+            @Override public ZoneId getZone() {
+                return environment.clock().getZone();
+            }
+
+            @Override public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override public Instant instant() {
+                return now[0];
+            }
+        });
+        Request request = Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT);
+        assertEquals(TradingFixtures.NOW, all(search, request).getLast().at());
+        int asked = provider.asked.size();
+
+        // Whoever asks again after four minutes gets the same lists; that does not make them four minutes younger.
+        now[0] = TradingFixtures.NOW.plus(Duration.ofMinutes(4));
+        assertEquals(TradingFixtures.NOW, all(search, request).getLast().at());
+        assertEquals(asked, provider.asked.size());
+
+        // Later the old prices are there at once with their time, and new ones replace them.
+        now[0] = TradingFixtures.NOW.plus(Duration.ofMinutes(12));
+        List<Result> later = all(search, request);
+        assertEquals(TradingFixtures.NOW, later.getFirst().at());
+        assertEquals(now[0], later.getLast().at());
+        assertTrue(provider.asked.size() > asked);
     }
 
     private static List<String> names(Result result) {

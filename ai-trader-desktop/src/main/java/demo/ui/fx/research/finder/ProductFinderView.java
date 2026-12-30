@@ -1,18 +1,20 @@
 package demo.ui.fx.research.finder;
 
 import com.aresstack.aitrader.application.finder.AnswerText;
+import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
 import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.FittingProducts.State;
 import com.aresstack.aitrader.application.finder.Opinion;
-import com.aresstack.aitrader.application.finder.Opinion.Level;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
+import com.aresstack.aitrader.domain.finder.ProductNames;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -22,6 +24,9 @@ import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.research.finder.Compared.Wanted;
+import demo.ui.fx.research.finder.FinderDesk.Held;
+import demo.ui.fx.research.finder.PayoffChart.Level;
 import demo.ui.fx.research.finder.TargetChart.Close;
 import demo.ui.fx.research.finder.TargetChart.Mark;
 import demo.ui.fx.research.finder.TargetChart.Picture;
@@ -29,6 +34,7 @@ import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -48,6 +54,7 @@ import javafx.util.Duration;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,8 +74,16 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private static final java.time.Duration FRESH = java.time.Duration.ofMinutes(5);
     /** From this width on the chart stands beside the list, from this height on otherwise above it. */
     static final double BESIDE = 760, ABOVE = 520;
+    /** With so much room the payoff picture stands below the list and all the figures beside it. */
+    private static final double ROOMY_WIDTH = 1000, ROOMY_HEIGHT = 660;
+    /** From these heights on picture and figures are in view, beside the list and in a narrow window below it. */
+    private static final double PICTURE_BESIDE = 400, FIGURES_BELOW = 620, PICTURE_BELOW = 760, FIGURES_LAST = 930;
     private static final double LOW = 330;
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
+    /** What stands in no place opens as wide as this. */
+    private static final double APART_WIDTH = 460;
+    private static final String KEEP = "Im Auszahlungsbild behalten", LET_GO = "Aus dem Auszahlungsbild nehmen";
+    private static final String FULL = "Mehr als fünf Produkte passen nicht in ein Bild. Nimm erst eines heraus.";
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY), DAY_AND_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMANY);
 
     private final FinderKind window;
     private final FinderDesk desk;
@@ -78,19 +93,29 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private final ProductTable table;
     private final ProductPane chosen;
     private final TargetChart chart;
+    private final PayoffView payoff;
+    private final ProductFigures figures = new ProductFigures();
+    private final FinderPresentation presentation;
     private final EmptyState empty = new EmptyState(Icons.SEARCH, "");
     private final VBox nothing = new VBox(8, empty);
     private final StackPane list = new StackPane();
     private final HBox middle = new HBox();
-    private final VBox left = new VBox();
+    private final VBox left = new VBox(), right = new VBox();
     private final PauseTransition soon = new PauseTransition(SHARE_PAUSE);
     private final Popup popup = new Popup();
     private final StackPane popupChart = new StackPane();
+    private final VBox apart = new VBox(6);
+    private final Companion more = new Companion(this, apart);
     private final Subscription changes, links;
 
     private Instrument selected, share;
     private Request asked;
     private Result result;
+    /** What the list shows: the result, or while the target is dragged what is known about the products there. */
+    private Result shown;
+    /** The product in the foreground of the picture and its colour there. */
+    private String front = "";
+    private int frontSlot;
     /** What the user had said when the result was asked for. */
     private Opinion heardFor;
     private List<Close> closes = List.of();
@@ -112,12 +137,12 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         setId("finder-" + panelId);
         chart = new TargetChart(new TargetChart.Aim() {
             @Override public void target(BigDecimal price, int days, boolean done) {
-                Opinion opinion = desk.opinion(share).aimingAt(Level.at(price), price()).withDays(days);
+                Opinion opinion = desk.opinion(share).aimingAt(Opinion.Level.at(price), price()).withDays(days);
                 aimed(opinion, done);
             }
 
             @Override public void stop(BigDecimal price, boolean done) {
-                aimed(desk.opinion(share).withStop(Level.at(price)), done);
+                aimed(desk.opinion(share).withStop(Opinion.Level.at(price)), done);
             }
         });
         bar = new ExpectationBar(window, desk, new ExpectationBar.Wishes() {
@@ -142,7 +167,15 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             }
         });
         table = new ProductTable("product-finder-" + window.name().toLowerCase(Locale.ROOT));
-        chosen = new ProductPane(hand);
+        chosen = new ProductPane(hand, this::openMore);
+        payoff = new PayoffView(desk.context().worker(), analysis());
+        payoff.setOnFigures(figures::show);
+        payoff.setOnPick(table::choose);
+        payoff.setOnRelease(key -> {
+            if (share != null) desk.letGo(share, key);
+        });
+        presentation = new FinderPresentation(this);
+        table.setRings(this::ring);
         table.setOnSelected(this::choose);
         menu();
         nothing.setAlignment(javafx.geometry.Pos.CENTER);
@@ -150,15 +183,19 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         list.getChildren().addAll(table, nothing);
         list.setMinSize(0, 0);
         VBox.setVgrow(list, Priority.ALWAYS);
-        left.getChildren().addAll(list, chosen);
         left.setMinSize(0, 0);
+        right.setMinSize(0, 0);
+        right.getStyleClass().add("beside");
         HBox.setHgrow(left, Priority.ALWAYS);
-        middle.getChildren().add(left);
+        VBox.setVgrow(chart, Priority.SOMETIMES);
+        VBox.setVgrow(payoff, Priority.ALWAYS);
+        middle.getChildren().addAll(left, right);
         middle.setMinSize(0, 0);
         setTop(bar);
         setCenter(middle);
         popupChart.getStyleClass().addAll("search-popup", "finder", "finder-chart-popup");
         popup.getContent().add(popupChart);
+        apart.getStyleClass().addAll("search-popup", "finder", "finder-more-popup");
         popup.setAutoHide(true);
         popup.setHideOnEscape(true);
         soon.setOnFinished(event -> ask());
@@ -248,6 +285,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         running = () -> { };
         asked = null;
         result = null;
+        shown = null;
+        front = "";
         closes = List.of();
         closesFor = "";
         volatility = 0;
@@ -255,7 +294,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         table.judge(null);
         chosen.clear();
         chart.show((Picture) null);
+        payoff.show(null);
         popup.hide();
+        more.hide();
         words();
         if (next == null) {
             soon.stop();
@@ -263,12 +304,28 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             bar.state(false, "", "");
             return;
         }
+        if (comeBack()) return;
         loading("Passende Produkte werden gesucht …");
         if (first) ask();
-        else {
-            soon.setDuration(SHARE_PAUSE);
-            soon.playFromStart();
-        }
+        else later(SHARE_PAUSE);
+    }
+
+    /** What was found for this share before is there at once; only when it is old it is asked for again. */
+    private boolean comeBack() {
+        Request request = desk.request(share, kinds());
+        Result before = request.families().isEmpty() ? null : desk.remembered(request).orElse(null);
+        if (before == null) return false;
+        asked = request;
+        heard(before);
+        if (!old(before)) return true;
+        asked = null;
+        later(SHARE_PAUSE);
+        return true;
+    }
+
+    private void later(Duration pause) {
+        soon.setDuration(pause);
+        soon.playFromStart();
     }
 
     Instrument share() {
@@ -282,8 +339,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         if (closed) return;
         words();
         if (share == null) return;
-        soon.setDuration(WORD_PAUSE);
-        soon.playFromStart();
+        compare();
+        later(WORD_PAUSE);
     }
 
     /** The search again although nothing has changed, because the prices are to be new. */
@@ -293,8 +350,11 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     }
 
     private void refreshWhenOld() {
-        if (result != null && result.finished() && share != null && result.at() != null
-                && result.at().plus(FRESH).isBefore(desk.clock().instant())) refresh();
+        if (result != null && result.finished() && share != null && !searching && old(result)) refresh();
+    }
+
+    private boolean old(Result answer) {
+        return answer.at() != null && answer.at().plus(FRESH).isBefore(desk.clock().instant());
     }
 
     private void ask() {
@@ -310,8 +370,10 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             asks++;
             asked = null;
             result = null;
+            shown = null;
             table.clear();
             chosen.clear();
+            payoff.show(null);
             nothing(kinds.refusal(request.view(), share.isIndex()).orElse("Dafür gibt es nichts Passendes."));
             empty.action("Alle Arten", () -> bar.pick(Kinds.offered(window).getLast()));
             bar.state(false, "", "");
@@ -341,6 +403,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             heardFor = desk.opinion(share);
             asked = desk.request(share, kinds());
         }
+        if (answer.state() == State.DONE) desk.remember(desk.request(share, kinds()), answer);
         boolean something = answer.products().values().stream().anyMatch(products -> !products.isEmpty());
         // While the search is under way what was there stays, until there is something new to show.
         if (answer.expectation() != null && (something || answer.finished() || result == null)) show(answer);
@@ -362,13 +425,14 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             return;
         }
         Instant at = answer.at() == null ? desk.clock().instant() : answer.at();
-        bar.state(false, TIME.format(at.atZone(desk.clock().getZone())), "Stand der Preise. Die Suche läuft von selbst wieder, sobald sie älter als fünf Minuten sind." + (answer.message().isEmpty() ? "" : "\n" + answer.message()));
+        bar.state(false, (at.atZone(desk.clock().getZone()).toLocalDate().equals(desk.today()) ? TIME : DAY_AND_TIME).format(at.atZone(desk.clock().getZone())), "Stand der Preise. Die Suche läuft von selbst wieder, sobald sie älter als fünf Minuten sind." + (answer.message().isEmpty() ? "" : "\n" + answer.message()));
     }
 
     // ── Showing ─────────────────────────────────────────────────
 
     private void show(Result answer) {
         result = answer;
+        shown = answer;
         boolean something = answer.products().values().stream().anyMatch(products -> !products.isEmpty());
         words();
         if (something) {
@@ -388,6 +452,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         }
         background(answer);
         draw();
+        compare();
     }
 
     /** The sentence at the top: what the user said and what came of it. */
@@ -427,10 +492,88 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     }
 
     private void choose(ProductRow row) {
-        if (share == null || result == null) return;
-        chosen.show(row, share, AnswerText.of(result, desk.today()).orElse(null));
+        if (share == null || shown == null) return;
+        chosen.show(row, share, AnswerText.of(shown, desk.today()).orElse(null));
         if (row.product() != null) hand.prepare(row.product(), share);
         draw();
+        compare();
+    }
+
+    // ── The picture of gain and loss ────────────────────────────
+
+    /** The chosen product, those the user keeps there, and the share itself. */
+    private void compare() {
+        if (share == null || shown == null || shown.expectation() == null || shown.inputs() == null) {
+            payoff.show(null);
+            return;
+        }
+        ProductRow row = table.selectedRow().filter(each -> each.product() != null).orElse(null);
+        String key = row != null && row.buyable() ? row.key() : "";
+        List<Held> held = desk.held(share);
+        front(key, held);
+        List<Wanted> wanted = new ArrayList<>();
+        if (!key.isEmpty()) wanted.add(new Wanted(key, name(row.product()), frontSlot, true, held.stream().anyMatch(each -> each.key().equals(key)), row.product().answer(), true));
+        for (Held each : held) {
+            if (each.key().equals(key)) continue;
+            Optional<FittingProduct> now = shown.all().stream().filter(product -> product.product().key().equals(each.key())).findFirst();
+            wanted.add(new Wanted(each.key(), name(each.product()), each.slot(), false, true, now.orElse(each.product()).answer(), now.isPresent()));
+        }
+        if (shown.share() != null) {
+            wanted.add(new Wanted(ProductFamily.SHARE.name(), share.isIndex() ? "Der Index selbst" : "Die Aktie selbst", Compared.SHARE, row != null && !row.buyable(), false, shown.share().answer(), true));
+        }
+        payoff.show(new PayoffView.Subject(wanted, shown.expectation(), shown.inputs(), shown.unit(), share.isIndex() ? "Index" : "Aktie", levels(row), desk.today()));
+        table.ringsChanged();
+    }
+
+    private static String name(FittingProduct product) {
+        return ProductNames.brief(product.answer().terms()).whole();
+    }
+
+    /** The product in the foreground has a colour too: its own when it stays in the picture, otherwise the first free one. */
+    private void front(String key, List<Held> held) {
+        Optional<Held> own = held.stream().filter(each -> each.key().equals(key)).findFirst();
+        if (own.isPresent()) frontSlot = own.get().slot();
+        else if (!key.equals(front) || held.stream().anyMatch(each -> each.slot() == frontSlot)) frontSlot = desk.freeSlot(share, -1);
+        front = key;
+    }
+
+    private List<Level> levels(ProductRow row) {
+        double now = shown.inputs().underlyingPrice().value().doubleValue(), target = shown.expectation().target().doubleValue();
+        boolean moves = Math.abs(target / now - 1) > 0.002;
+        List<Level> levels = new ArrayList<>();
+        levels.add(new Level("now", moves ? "heute" : "heute und Ziel", now));
+        if (moves) levels.add(new Level("target", "Ziel", target));
+        if (shown.expectation().stop() != null) levels.add(new Level("stop", "Stopp", shown.expectation().stop().doubleValue()));
+        marks(row).stream().filter(Mark::end).forEach(mark -> levels.add(new Level("barrier", mark.name(), mark.price().doubleValue())));
+        return levels;
+    }
+
+    /** The ring behind a product in the list: it stays in the picture, or it is there only while it is chosen. */
+    private ProductTable.Ring ring(ProductRow row) {
+        if (share == null || !row.buyable()) return null;
+        Optional<Held> held = kept(row);
+        return new ProductTable.Ring(held.map(Held::slot).orElse(row.key().equals(front) ? frontSlot : -1), held.isPresent(), full(row) ? FULL : "", () -> keep(row));
+    }
+
+    private Optional<Held> kept(ProductRow row) {
+        return share == null ? Optional.empty() : desk.held(share).stream().filter(each -> each.key().equals(row.key())).findFirst();
+    }
+
+    /** Whether there is no colour left for this product. */
+    private boolean full(ProductRow row) {
+        return kept(row).isEmpty() && !desk.roomToHold(share);
+    }
+
+    /** Keeps a product in the picture, or takes it out again. */
+    private void keep(ProductRow row) {
+        if (share == null || !row.buyable() || full(row)) return;
+        if (kept(row).isPresent()) {
+            desk.letGo(share, row.key());
+            return;
+        }
+        desk.hold(share, row.product(), row.key().equals(front) ? frontSlot : desk.freeSlot(share, front.isEmpty() ? -1 : frontSlot));
+        // Whoever keeps a product in the picture wants to see it.
+        reveal();
     }
 
     // ── The chart ───────────────────────────────────────────────
@@ -473,12 +616,11 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         }
         BigDecimal yearly = result.inputs().volatility().value();
         volatility = yearly == null ? 0 : yearly.doubleValue();
-        chart.show(new Picture(closes, now, result.expectation(), volatility, marks(), result.unit(), desk.today()));
+        chart.show(new Picture(closes, now, result.expectation(), volatility, marks(table.selectedRow().orElse(null)), result.unit(), desk.today()));
     }
 
-    /** The levels that decide about the chosen product. */
-    private List<Mark> marks() {
-        ProductRow row = table.selectedRow().orElse(null);
+    /** The levels that decide about a product. */
+    private static List<Mark> marks(ProductRow row) {
         if (row == null || !row.buyable()) return List.of();
         DerivativeTerms terms = row.product().answer().terms();
         List<Mark> marks = new ArrayList<>();
@@ -520,6 +662,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
                 looking = false;
                 if (closed || share == null) return;
                 if (answer != null && wanted == look && answer.expectation() != null && next != null) {
+                    shown = answer;
                     table.setVisible(true);
                     nothing.setVisible(false);
                     table.show(answer, desk.today());
@@ -535,40 +678,72 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             popup.hide();
             return;
         }
-        var at = below.getScene() == null ? null : below.localToScreen(0, below.getLayoutBounds().getHeight() + 3);
-        if (at == null || result == null) return;
+        if (below.getScene() == null || result == null) return;
         chart.setPrefSize(400, 230);
         popupChart.getChildren().setAll(chart);
-        popup.show(below, at.getX() - 120, at.getY());
+        Ui.showUnder(popup, below, 412, 242);
     }
 
-    /** The chart stands where there is room: beside the list, above it, or in a window of its own below its button. */
+    /** Picture and figures of the chosen product where the window has no room for them: they stand beside it while the user goes on. */
+    private void openMore(Node button) {
+        if (more.isShowing()) {
+            more.hide();
+            return;
+        }
+        if (shown == null) return;
+        apart.setPrefWidth(APART_WIDTH);
+        apart.applyCss();
+        more.show(button, APART_WIDTH, apart.prefHeight(APART_WIDTH));
+    }
+
+    /**
+     * Every part stands where there is room for it. The list and the chosen product in words are always there; the
+     * chart of the target, the picture of gain and loss and the figures stand beside or below them, and what has no
+     * place opens from a button.
+     */
     private void arrange() {
         double width = getWidth(), height = getHeight();
-        boolean beside = width >= BESIDE, above = !beside && height >= ABOVE;
+        boolean beside = width >= BESIDE, above = !beside && height >= ABOVE, roomy = width >= ROOMY_WIDTH && height >= ROOMY_HEIGHT;
+        boolean pictureBeside = beside && !roomy && height >= PICTURE_BESIDE, pictureBelow = roomy || !beside && height >= PICTURE_BELOW;
+        boolean figuresBelow = !roomy && height >= (beside ? FIGURES_BELOW : FIGURES_LAST);
+        List<Node> first = new ArrayList<>(), second = new ArrayList<>(), rest = new ArrayList<>();
+        if (above) first.add(chart);
+        first.addAll(List.of(list, chosen));
+        if (pictureBelow) first.add(payoff);
+        if (figuresBelow) first.add(figures);
+        if (beside) second.add(chart);
+        if (pictureBeside) second.add(payoff);
+        if (roomy) second.add(figures);
+        for (Node part : List.of(payoff, figures)) if (!first.contains(part) && !second.contains(part)) rest.add(part);
+
+        list.setMinHeight(roomy ? Math.round(height * 0.40) : 0);
+        list.setPrefHeight(roomy ? list.getMinHeight() : Region.USE_COMPUTED_SIZE);
+        list.setMaxHeight(roomy ? list.getMinHeight() : Double.MAX_VALUE);
+        chart.setMinHeight(beside || above ? 90 : 0);
+        chart.setPrefHeight(Math.round(roomy ? height * 0.42 : beside ? pictureBeside ? height * 0.36 : 170 : Math.min(220, height * 0.3)));
+        payoff.setPrefHeight(pictureBelow && !roomy ? Math.round(height * 0.3) : Region.USE_COMPUTED_SIZE);
+        right.setPrefWidth(Math.round(Math.min(440, Math.max(270, width * 0.34))));
+        right.setMinWidth(right.getPrefWidth());
+        right.setMaxWidth(right.getPrefWidth());
+        VBox.setVgrow(chart, beside && !pictureBeside && !roomy ? Priority.ALWAYS : Priority.NEVER);
+        VBox.setVgrow(payoff, pictureBelow && !roomy ? Priority.NEVER : Priority.ALWAYS);
+
+        // Whatever moves is taken out of its old place before it comes to the new one.
+        settle(left, first);
+        settle(right, second);
+        settle(apart, rest);
+        right.setVisible(beside);
+        right.setManaged(beside);
+        if (rest.isEmpty()) more.hide();
+        if (beside || above) popup.hide();
         chosen.low(height < LOW);
+        chosen.offerMore(!rest.isEmpty());
         bar.low(height > 0 && height < LOW);
         bar.offerChart(!beside && !above);
-        if (beside) {
-            chart.setPrefWidth(Math.round(Math.min(440, Math.max(270, width * 0.34))));
-            chart.setMinWidth(chart.getPrefWidth());
-            if (!middle.getChildren().contains(chart)) {
-                left.getChildren().remove(chart);
-                popupChart.getChildren().clear();
-                middle.getChildren().setAll(left, chart);
-            }
-        } else if (above) {
-            chart.setMinWidth(0);
-            chart.setPrefHeight(Math.round(Math.min(220, height * 0.3)));
-            if (!left.getChildren().contains(chart)) {
-                middle.getChildren().setAll(left);
-                popupChart.getChildren().clear();
-                left.getChildren().add(0, chart);
-            }
-        } else if (chart.getParent() == middle || chart.getParent() == left) {
-            left.getChildren().remove(chart);
-            middle.getChildren().setAll(left);
-        }
+    }
+
+    private static void settle(javafx.scene.layout.Pane place, List<Node> parts) {
+        if (!place.getChildren().equals(parts)) place.getChildren().setAll(parts);
     }
 
     // ── What can be done with a product ─────────────────────────
@@ -578,16 +753,20 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         MenuItem open = new MenuItem("Chart öffnen"), page = new MenuItem("Seite bei comdirect öffnen");
         open.setOnAction(event -> onProduct(product -> hand.chart(product.product(), share)));
         page.setOnAction(event -> onProduct(product -> hand.page(product.product())));
-        MenuItem buy = new MenuItem("Kaufen …"), practise = new MenuItem("Üben …");
+        MenuItem buy = new MenuItem("Kaufen …"), practise = new MenuItem("Üben …"), keep = new MenuItem(KEEP);
+        keep.setId("finder-keep");
+        keep.setOnAction(event -> onProduct(this::keep));
         buy.setOnAction(event -> onProduct(product -> hand.order(product.product(), share)));
         practise.setOnAction(event -> onProduct(product -> hand.practise(product.product(), share)));
-        menu.getItems().addAll(practise, buy, open, InstrumentActions.place(), page);
+        menu.getItems().addAll(practise, buy, open, keep, InstrumentActions.place(), page);
         menu.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING, event -> {
             ProductRow row = table.selectedRow().orElse(null);
             boolean there = row != null && row.product() != null, online = there && hand.online();
             for (MenuItem item : List.of(open, buy, practise)) item.setDisable(!online);
             practise.setVisible(hand.practice());
             page.setDisable(!there || row.product().page().isBlank());
+            keep.setText(there && kept(row).isPresent() ? LET_GO : KEEP);
+            keep.setDisable(!there || !row.buyable() || full(row));
         });
         InstrumentActions.attach(desk.context().research(), menu, () -> table.selectedRow().filter(row -> row.product() != null)
                 .map(row -> new InstrumentActions.Target(hand.instrument(row.product(), share), null, null, window == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES, table)));
@@ -615,7 +794,32 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** What is painted here, for the advisors. */
     public Presentable presentable() {
-        return chart.getScene() == null ? null : chart;
+        return presentation;
+    }
+
+    /** What the list shows now; null before the first answer. */
+    Result shown() {
+        return shown;
+    }
+
+    LocalDate today() {
+        return desk.today();
+    }
+
+    DerivativeAnalysis analysis() {
+        return desk.context().trading().derivatives();
+    }
+
+    /** Brings picture and figures into view where the window has no room for them; gives whether it had to open them. */
+    boolean reveal() {
+        if (apart.getChildren().isEmpty() || more.isShowing()) return false;
+        openMore(chosen.moreButton());
+        return more.isShowing();
+    }
+
+    /** Closes what {@link #reveal} has opened. */
+    void conceal() {
+        more.hide();
     }
 
     // ── For tests ───────────────────────────────────────────────
@@ -645,6 +849,18 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         return chosen;
     }
 
+    PayoffView payoff() {
+        return payoff;
+    }
+
+    ProductFigures figures() {
+        return figures;
+    }
+
+    Popup more() {
+        return more.popup();
+    }
+
     @Override public void close() {
         chosen.close();
         closed = true;
@@ -653,6 +869,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         running.close();
         changes.close();
         links.close();
+        payoff.close();
         popup.hide();
+        more.hide();
     }
 }
