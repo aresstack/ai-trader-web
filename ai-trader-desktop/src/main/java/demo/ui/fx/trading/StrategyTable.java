@@ -3,17 +3,20 @@ package demo.ui.fx.trading;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
-import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import demo.ui.fx.ui.TableColumns;
+import javafx.application.Platform;
+import javafx.beans.InvalidationListener;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
+import javafx.scene.control.IndexedCell;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.layout.Region;
 
 import java.util.Comparator;
@@ -23,7 +26,7 @@ import java.util.function.Function;
 
 /** The list of strategies: name and one sentence, what each says now, and how it did at this security. */
 final class StrategyTable {
-    private static final PseudoClass UNUSABLE = PseudoClass.getPseudoClass("unusable"), SIGNAL = PseudoClass.getPseudoClass("signal"),
+    private static final PseudoClass UNUSABLE = PseudoClass.getPseudoClass("unusable"), RARE = PseudoClass.getPseudoClass("rare"), SIGNAL = PseudoClass.getPseudoClass("signal"),
             OTHER_SETTINGS = PseudoClass.getPseudoClass("other-settings");
     /** Up to this width the sentence is worth more than the less important columns. */
     private static final double SENTENCE = 250;
@@ -44,7 +47,7 @@ final class StrategyTable {
         name.setPrefWidth(SENTENCE);
         TableColumn<StrategyRow, StrategyRow> now = new TableColumn<>("Jetzt");
         now.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
-        now.setComparator(Comparator.comparing((StrategyRow row) -> !row.signal()).thenComparing(row -> row.now().isEmpty()).thenComparing(StrategyRow::now));
+        now.setComparator(Comparator.comparing((StrategyRow row) -> !row.convincing()).thenComparing(row -> !row.signal()).thenComparing(row -> row.now().isEmpty()).thenComparing(StrategyRow::now));
         now.setCellFactory(column -> new NowCell());
         TableColumn<StrategyRow, Double> result = percent("Ergebnis", StrategyRow::result, true);
         TableColumn<StrategyRow, Double> ahead = percent("Gegen Halten", row -> row.holding() ? null : row.ahead(), false);
@@ -78,10 +81,12 @@ final class StrategyTable {
             table.getColumns().add(ahead);
             table.getColumns().add(setback);
             table.getColumns().add(invested);
-            columns = TableColumns.of(table, id).always(now, result).fills(name, SENTENCE).optional(hits, won, ahead, setback, invested)
+            // Figures that rest on a handful of purchases stand paler.
+            for (TableColumn<?, ?> figure : List.of(result, won, ahead, setback, invested)) figure.getStyleClass().add("strategy-figure");
+            columns = TableColumns.of(table, id).always(now, result).fills(name, SENTENCE).optional(won, hits, ahead, setback, invested)
                     .numbers(result, won, ahead, setback, invested).offAtFirst(setback, invested)
                     .explain(result, "Was aus dem Einsatz geworden wäre, nach Kosten")
-                    .explain(won, "Beendete Käufe, die nach Kosten im Plus lagen")
+                    .explain(won, "Beendete Käufe, die nach Kosten im Plus lagen. Weniger als " + StrategyTrial.FEW + " beweisen nichts und stehen blass da.")
                     .explain(ahead, "Prozentpunkte besser oder schlechter, als am ersten Tag zu kaufen und zu behalten")
                     .explain(setback, "Größter Fall vom Höchststand auf dem Weg")
                     .explain(invested, "An so vielen Tagen war etwas gekauft");
@@ -89,6 +94,8 @@ final class StrategyTable {
         columns.explain(now, "Was die Strategie nach dem letzten fertigen Börsentag sagt")
                 .explain(hits, "Wie oft der Kurs bei allen gemessenen Aktien nach zehn Tagen so lief, wie das Signal erwarten lässt").numbers(hits).install();
         table.setRowFactory(view -> new Row());
+        // Rows that were laid out before a column left stay as wide as they were and offer to be scrolled sideways to nothing.
+        table.getVisibleLeafColumns().addListener((InvalidationListener) left -> Platform.runLater(table::refresh));
         table.setPlaceholder(new Label("Die Strategien sind hier nicht verfügbar."));
     }
 
@@ -109,9 +116,17 @@ final class StrategyTable {
         columns.refresh();
     }
 
-    /** What to look at when nothing was picked before: a strategy that says to act, else the best one that beats nothing but itself. */
-    StrategyRow firstPick(StrategyReview review) {
-        return table.getItems().stream().filter(StrategyRow::signal).findFirst()
+    /** Bring the chosen line back into sight after it slipped out of it; one that can be seen stays where it is. */
+    void reveal() {
+        int index = table.getSelectionModel().getSelectedIndex();
+        if (index < 0 || !(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
+        IndexedCell<?> first = flow.getFirstVisibleCell(), last = flow.getLastVisibleCell();
+        if (first == null || last == null || index <= first.getIndex() || index >= last.getIndex()) table.scrollTo(Math.max(0, index - 1));
+    }
+
+    /** What to look at when nothing was picked before: a strategy whose signal is worth something, else the best one. */
+    StrategyRow firstPick() {
+        return table.getItems().stream().filter(StrategyRow::convincing).findFirst()
                 .or(() -> table.getItems().stream().filter(row -> !row.holding() && row.usable()).findFirst())
                 .orElse(table.getItems().isEmpty() ? null : table.getItems().get(0));
     }
@@ -224,7 +239,7 @@ final class StrategyTable {
     private static final class NowCell extends TableCell<StrategyRow, StrategyRow> {
         @Override protected void updateItem(StrategyRow row, boolean empty) {
             super.updateItem(row, empty);
-            boolean signal = !empty && row != null && row.signal();
+            boolean signal = !empty && row != null && row.convincing();
             setText(empty || row == null ? null : row.now());
             pseudoClassStateChanged(SIGNAL, signal);
             if (!getStyleClass().contains("strategy-now")) getStyleClass().add("strategy-now");
@@ -242,12 +257,14 @@ final class StrategyTable {
         @Override protected void updateItem(StrategyRow row, boolean empty) {
             super.updateItem(row, empty);
             pseudoClassStateChanged(UNUSABLE, !empty && row != null && !row.usable());
+            pseudoClassStateChanged(RARE, !empty && row != null && row.rare());
             if (empty || row == null) {
                 setTooltip(null);
                 return;
             }
             String code = row.strategy() == null || row.strategy().code().isBlank() ? "" : "\nAuch bekannt als " + row.strategy().code();
-            tip.setText(row.summary() + (row.tip().isBlank() || row.tip().equals(row.summary()) ? "" : "\n" + row.tip()) + code);
+            tip.setText(row.summary() + (row.tip().isBlank() || row.tip().equals(row.summary()) ? "" : "\n" + row.tip())
+                    + (row.doubt().isEmpty() ? "" : "\n" + row.doubt()) + code);
             setTooltip(tip);
         }
     }

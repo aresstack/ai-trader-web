@@ -2,12 +2,14 @@ package com.aresstack.aitrader.application.trading.strategy;
 
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
+import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
 import com.aresstack.aitrader.domain.trading.strategy.PatternMatch;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewRequest;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyContext;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyEvaluation;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 
@@ -37,6 +39,21 @@ public interface StrategyAnalysis {
      */
     default StrategySpec fixed(StrategySpec spec) {
         return spec;
+    }
+
+    /**
+     * What sells again what a buying strategy has bought, as in {@link #review}: its own counter signal with the same
+     * settings where it has one, else the stop that follows the price. Empty when the strategies are not there.
+     */
+    default Optional<StrategySpec> exitFor(StrategySpec entry) {
+        if (!CatalogStrategyIds.entries().contains(entry.strategyId())) return defaults(StrategyIds.E4_ATR_TRAIL);
+        return defaults(CatalogStrategyIds.exitOf(entry.strategyId())).map(exit -> {
+            StrategySpec same = exit;
+            for (var setting : entry.parameters().entrySet()) {
+                if (exit.parameters().containsKey(setting.getKey())) same = same.with(setting.getKey(), setting.getValue());
+            }
+            return same;
+        });
     }
 
     /** Evaluate at {@code context.asOf()}; too little history or stale data yields findings, not a signal. */
