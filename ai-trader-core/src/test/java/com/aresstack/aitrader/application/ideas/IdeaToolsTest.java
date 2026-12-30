@@ -45,6 +45,7 @@ class IdeaToolsTest {
     private final List<HeldPosition> held = new ArrayList<>();
     private final List<String> opened = new ArrayList<>();
     private String viewed = "", pending = "";
+    private IdeaDebates debates;
     private TradeIdeas ideas;
 
     private final class Desk implements IdeaTools.Desk {
@@ -87,7 +88,8 @@ class IdeaToolsTest {
                 List.of(source("kurs", IdeaSource.Stage.WIDE, found), source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", A, ReasonOrigin.SECTOR, 12)))),
                 IdeaProducts.none(), () -> IdeaPreferences.of(List.of("demo")), () -> held, id -> id.equals("regeln") ? "Regeln" : "Handel"));
         DeskToolbox toolbox = new DeskToolbox();
-        IdeaTools.register(toolbox, ideas, new Desk(), at(EVENING), ZoneId.of("Europe/Berlin"));
+        debates = new IdeaDebates(ideas, store, (brief, material) -> "DAFÜR\nDer Trend hält.\nDAGEGEN\nUnter 95 € war die Idee falsch.", at(EVENING), ZoneId.of("Europe/Berlin"));
+        IdeaTools.register(toolbox, ideas, debates, new Desk(), at(EVENING), ZoneId.of("Europe/Berlin"));
         return toolbox;
     }
 
@@ -252,6 +254,15 @@ class IdeaToolsTest {
         assertTrue(assertThrows(IllegalArgumentException.class, () -> call(toolbox, "ideas_results", Map.of("of", "Horoskop"))).getMessage().contains("Es gibt Ideen von: "));
 
         says(call(toolbox, "ideas_explain", Map.of("idea", "DEMA")), "Frühere Ideen dazu:\n- Demo A AG");
+    }
+
+    @Test void whatTwoAdvisorsSaidAboutItIsToldAsWell() throws Exception {
+        DeskToolbox toolbox = toolbox();
+        assertFalse(call(toolbox, "ideas_explain", Map.of("idea", "Demo A AG")).contains("abgewogen"));
+
+        debates.hold(debates.about(ideas.board().buy().getFirst()));
+
+        says(call(toolbox, "ideas_explain", Map.of("idea", "Demo A AG")), "zwei Berater abgewogen (10. März). Forschung dafür: Der Trend hält. Handel dagegen: Unter 95 € war die Idee falsch.");
     }
 
     @Test void whatWasPutAsideIsSaid() throws Exception {

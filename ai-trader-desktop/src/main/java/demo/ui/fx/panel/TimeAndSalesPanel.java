@@ -151,6 +151,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         underlying = new UnderlyingLink(workspace, PanelKind.TIME_AND_SALES, "Umsätze");
         venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
         table = new TradeTable(none, new PriceMenu(context.research(), this::clicked, this::prepare), zone);
+        quoteBand.setOnPrice(QuoteBand::meets, this::prepare);
         table.setOnMarked(row -> mark(row.orElse(null)));
         words.getChildren().add(underlying);
         period.setId("trades-period");
@@ -413,7 +414,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     private VenueNow price(Instant now) {
         VenueQuote venue = VenueQuote.of(listing, quote, now);
         VenueNow said = VenueNow.of(venue, link == null ? ProductLink.itself(instrument) : link, spreads, now, zone);
-        quoteBand.show(quote.bid(), quote.ask(), currency());
+        quoteBand.show(listing, quote.bid(), quote.ask());
         quoteBand.explain("Spanne: der Abstand zwischen Geld und Brief. So viel verlierst du je Stück, wenn du kaufst und sofort wieder verkaufst.");
         words.show(said);
         return said;
