@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 
@@ -92,7 +91,7 @@ public final class McpDeskServer implements AutoCloseable {
 
     private static FunctionToolDesc describe(DeskTool tool) {
         return new FunctionToolDesc(tool.name()).description(tool.description()).inputSchema(ToolSchema.of(tool))
-                .doHandle(arguments -> convert(tool.handler().call(arguments == null ? Map.of() : arguments)));
+                .doHandle(arguments -> convert(tool.call(arguments)));
     }
 
     private static Object convert(DeskToolResult result) {
