@@ -80,7 +80,7 @@ class JsonPracticeStoreTest {
                 NOW, NOW, NOW, NOW, NOW.plusSeconds(60), List.of(new PracticeOrder.Fill(number + "-3", d("10"), d("100.10"), NOW)), "");
         PracticeOrder waiting = new PracticeOrder(number + "-4", "", number + "-2", "", trailing, PracticeOrder.State.WORKING, d("97.50"), true, NOW,
                 NOW, NOW, NOW, null, List.of(), "Wartet auf die Eröffnung.");
-        DerivativeTerms terms = new DerivativeTerms(new InstrumentRef("DEMO-W", "DE000DEMO0W1", "DEMO0W"), ProductType.KNOCK_OUT_CALL,
+        DerivativeTerms terms = new DerivativeTerms(new InstrumentRef("DEMO-W", "DEMO0W", "DE000DEMO0W1", "Demo Turbo"), ProductType.TURBO_LONG,
                 Optional.of(new UnderlyingId("DEMO-A")), "EUR", "EUR", d("80"), null, d("80.00"), d("0.1"), LocalDate.of(2026, 6, 19),
                 LocalDate.of(2026, 6, 26), new Money(d("0.001"), "EUR"), false, false, "Demo Bank", Set.of("minimumAmount"), "Test", NOW);
         return new PracticeAccount(PracticeAccounts.numbered(number).value(), "Übung für Optionsscheine", "", NOW, d("25000.00"),
