@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.daily;
 
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
@@ -30,7 +31,8 @@ final class WatchPart {
     private static final int POINTS = 4;
     /** Below this weight a date is worth a line among the dates, not a look ahead. */
     private static final int LEAST_DATE = 6;
-    private static final int WORDS_THAT_SAY_IT = 10;
+    /** "Der Leitzins bestimmt, was Kredite kosten und was sicheres Geld abwirft." does not say yet what that means for a price. */
+    private static final int WORDS_THAT_SAY_IT = 12;
 
     /** The part and the points it names. */
     record Outlook(PartDraft draft, List<WatchPoint> points) {
@@ -147,7 +149,9 @@ final class WatchPart {
                         new WatchPoint(WatchPoint.Kind.RESULTS, subject, DatePart.called(due, names), due.item().key(), null, statement, "Zahlen", due.day(), DatePart.latest(due.item())), 8);
                 told++;
             } else if (due.item().topic() != null && due.weight() >= LEAST_DATE) {
-                String why = why(due.item().topic().why());
+                // What this summit is about says more than what politics does to prices in general.
+                String story = due.item().group() == CalendarItem.Group.POLITICS ? CalendarText.story(due.item()) : "";
+                String why = story.isEmpty() ? why(due.item().topic().why()) : story;
                 if (why.isEmpty()) continue;
                 EventDetails.Economic figure = CalendarText.keyFigure(due.item());
                 EventDetails.Reading expected = figure == null ? null : figure.consensus();

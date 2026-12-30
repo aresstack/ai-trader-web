@@ -36,7 +36,8 @@ Stopp ist nur ein Hinweis. Wer seinen Stopp eben erst gesetzt hat, bekommt weder
 nachziehen“ zu lesen, bevor sich der Kurs bewegt hat.
 
 Von wann an ein Verfall, ein Termin oder eine Barriere erwähnt wird, steht in den Einstellungen für Scheine
-(`ProductReminders`).
+(`ProductReminders`). Bei Quartalszahlen steht dabei, wie weit die Aktie danach steigen muss, damit der Schein nicht verliert
+([`ReportOutcome`](../architecture/schein-und-basiswert.md#was-die-quartalszahlen-aus-einem-schein-machen)).
 
 ## Stopp und Ziel
 
