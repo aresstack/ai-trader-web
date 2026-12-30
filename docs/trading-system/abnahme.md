@@ -29,13 +29,13 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 | Gebühren im Basiswert | Ein Lauf direkt in einer Aktie fragt den Tarif mit der Produktgruppe für Aktien | `ReplayMarketGroupTest` |
 | S6-01–S6-10 | Screener: Profile, Filter, Tabellenimport, Fehlerfälle | `FinvizScreenerTest`, `ScreenerViewTest` |
 | S6 eigene Berechnung | Fünf Filter aus Tageskursen ohne Finviz, nicht bewertbare Mitglieder, Tageskursspeicher | `LocalScreenerTest`, `CachedDailyHistoryTest`, `ScreenersProvidersTest`, `LocalScreenerViewTest` |
-| T01, T02 | Branchenvergleich | `SectorComparisonTest` |
+| T01, T02 | Branchenvergleich | `SectorTreeTest`, `SectorsViewTest` |
 | T03–T05 | Ereigniskalender | `EventCalendarTest`, `EventCalendarViewTest` |
 | T06, T07 | Nachrichten aus mehreren Quellen | `NewsMergerTest`, `NewsSourcesInteractionTest` |
-| T08 | Marktkarte | `HeatMapTest`, `BoardPanelTest` |
+| T08 | Marktkarte | `HeatMapTest`, `MapViewTest` |
 | T09–T11 | ETF-Screener, Aktionen, Handelskosten | `EtfIndexMatchTest`, `EtfPromotionTest`, `EtfTradeCostsTest` |
 | T12, T13 | Insidergeschäfte | `FinvizInsiderTableTest`, `SecReportsTest`, `InsiderLedgerTest` |
-| T14 | Ausfall einer Quelle | `EtfSourceFailureTest`, `SectorBoardsTest` |
+| T14 | Ausfall einer Quelle | `EtfSourceFailureTest`, `StockDeskTest` |
 
 ## 2. Nur mit Testdaten belegt
 

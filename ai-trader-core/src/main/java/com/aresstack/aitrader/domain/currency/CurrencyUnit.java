@@ -1,9 +1,11 @@
 package com.aresstack.aitrader.domain.currency;
 
+import java.util.Currency;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The unit a price is written in: a currency and how many of the units make one of it. London quotes
@@ -22,6 +24,8 @@ public record CurrencyUnit(String currency, int perUnit) {
             Map.entry("ILa", new CurrencyUnit("ILS", 100)), Map.entry("€", new CurrencyUnit("EUR", 1)),
             Map.entry("$", new CurrencyUnit("USD", 1)), Map.entry("US$", new CurrencyUnit("USD", 1)),
             Map.entry("£", new CurrencyUnit("GBP", 1)));
+    /** The codes that are currencies; in a longer text three capital letters may mean anything. */
+    private static final Set<String> CODES = Currency.getAvailableCurrencies().stream().map(Currency::getCurrencyCode).collect(Collectors.toUnmodifiableSet());
     /** What sources write in the place of a currency for index points and for prices in percent. */
     private static final Set<String> NO_CURRENCY = Set.of("PKT", "PTS", "XXP", "XXX", "PCT", "PRZ");
 
@@ -33,6 +37,16 @@ public record CurrencyUnit(String currency, int perUnit) {
         if (known != null) return Optional.of(known);
         String code = text.toUpperCase(Locale.ROOT);
         return code.matches("[A-Z]{3}") && !NO_CURRENCY.contains(code) ? Optional.of(new CurrencyUnit(code, 1)) : Optional.empty();
+    }
+
+    /** Finds the unit a longer text names, such as "Mio. USD", "1,20 €" or "Pence"; empty when it names none. */
+    public static Optional<CurrencyUnit> within(String text) {
+        if (text == null) return Optional.empty();
+        for (String word : text.split("[^\\p{L}\\p{Sc}]+")) {
+            if (word.equalsIgnoreCase("pence")) return of("GBX");
+            if (WRITTEN.containsKey(word) || CODES.contains(word) && !NO_CURRENCY.contains(word)) return of(word);
+        }
+        return Optional.empty();
     }
 
     /** The code amounts of this unit carry, e.g. "GBX" for pence. */

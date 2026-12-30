@@ -1024,7 +1024,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                     ? settings : PanelSettings.TimeAndSalesSettings.defaults();
             return panel.withSettings(new PanelSettings.TimeAndSalesSettings(
                     command.window() != null ? command.window() : current.window(),
-                    command.minimumSize() != null ? command.minimumSize() : current.minimumSize()));
+                    command.filter() != null ? command.filter() : current.filter()));
         }, (version, panel) -> new PanelConfigured(version, panel));
     }
 

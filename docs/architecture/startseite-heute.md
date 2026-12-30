@@ -33,13 +33,17 @@ Regeln, die für alle gelten:
 - Höchstens fünf Zeilen je Karte. Eine Karte, deren Dienst fehlt oder die nichts zu sagen hat, erscheint nicht.
 - Zu einem Schein steht in der zweiten Zeile, was die Aktie dahinter heute macht, und wann er verfällt, wenn das in den
   nächsten 30 Tagen ist. Die Aktien hinter gehaltenen Scheinen zählen bei Terminen und Nachrichten als eigene Werte.
+- „Im Depot“ heißt immer das Depot der Bank. Ein Wert, der nur im Übungskonto liegt, heißt auch so, egal welches
+  Konto gerade gewählt ist. Bei den Terminen kommt das Depot vor allem anderen, und die Zahlen eines Werts aus
+  Übungskonto oder Watchlist weichen keinem Bericht, den niemand beobachtet.
 - Der Satz über den Markt entsteht aus den Zahlen (`MarketSentence`), nicht aus einem Sprachmodell.
 - Abends stehen die US-Märkte vorn, am Wochenende heißen die Karten „Die Woche an den Märkten“ und „Nächste Woche“.
 - Die kleinen Tageslinien zeigen den Handelstag nach der Regel aller Charts (`docs/domain/boersentage.md`): der letzte
-  ganz, bis der neue Kurse hat, dann nur der neue. Die Veränderung daneben gehört zu diesem Tag. Rechnet die Bank nachts
-  schon mit dem neuen Vortagesschluss, kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind,
-  steht keine Veränderung da statt einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben,
-  ist grau.
+  ganz, bis der neue Kurse hat, dann nur der neue. Linie und Veränderung daneben gehören immer zum selben Tag; bis zur
+  ersten Kerze eines neuen Tages gibt es keine Linie. Rechnet die Bank nachts schon mit dem neuen Vortagesschluss,
+  kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind, steht keine Veränderung da statt
+  einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben, ist grau. Hat ein Wert im
+  Depot heute noch keinen Kurs, zählt er für „heute“ mit null, nicht mit dem Gewinn von gestern.
 - Ohne Kurse behauptet keine Karte etwas: „Heute nichts, was sich aufdrängt“ steht erst da, wenn gesucht wurde.
 - „Xetra öffnet in 2 Stunden“ und „Heute Feiertag in den USA“ kommen aus `VenueCalendars` und `TradingCalendar`.
 

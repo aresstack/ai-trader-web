@@ -33,7 +33,7 @@ public record TrailingCondition(BigDecimal percent) implements AlertCondition {
     }
 
     @Override public Map<String, String> settings() {
-        return Map.of("percent", percent.toPlainString());
+        return Map.of("percent", AlertText.plain(percent));
     }
 
     @Override public String text(Alert alert) {
