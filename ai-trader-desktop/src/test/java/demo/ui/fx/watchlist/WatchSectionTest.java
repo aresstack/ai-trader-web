@@ -46,6 +46,18 @@ class WatchSectionTest {
         assertEquals(List.of("DAX (2)", "USA (1)", "Ohne Gruppe (1)"), own.stream().map(section -> section.head().headline()).toList());
     }
 
+    @Test void onlyTheFirstRowsOfAllSectionsAreKept() {
+        List<WatchRow> rows = List.of(Rows.row("Chemie", "DAX", "100", "100"), Rows.row("Auto", "DAX", "90", "100"), Rows.row("Bank", "USA", "103", "100"));
+        List<WatchSection> all = WatchSection.of(rows, WatchOrder.OWN.in(WatchlistSettings.defaults()), row -> true);
+        assertEquals(List.of("DAX (2)", "USA (1)"), WatchSection.first(all, 3).stream().map(section -> section.head().headline()).toList());
+        assertEquals(List.of("DAX (2)"), WatchSection.first(all, 2).stream().map(section -> section.head().headline()).toList());
+        assertEquals(List.of("DAX (1)"), WatchSection.first(all, 1).stream().map(section -> section.head().headline()).toList(), "the title counts what is shown");
+        List<WatchRow> plain = List.of(Rows.row("Chemie", "", "100", "100"), Rows.row("Auto", "", "90", "100"));
+        List<WatchSection> first = WatchSection.first(WatchSection.of(plain, WatchOrder.MOVE.in(WatchlistSettings.defaults()), row -> true), 1);
+        assertEquals("Auto", first.getFirst().rows().getFirst().entry().instrumentName(), "the one that moves most");
+        assertEquals(1, first.getFirst().rows().size());
+    }
+
     @Test void theSearchFindsNamesGroupsAndHints() {
         List<WatchRow> rows = List.of(Rows.row("Demo Chemie AG", "DAX", "100", "100"), Rows.row("Demo Bank AG", "", "103", "100"),
                 Rows.row("Demo Auto AG", "", "90", "100", WatchHint.TODAY + 6, "Zahlen heute Abend"));

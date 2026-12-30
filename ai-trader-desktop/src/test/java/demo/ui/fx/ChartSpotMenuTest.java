@@ -132,7 +132,9 @@ class ChartSpotMenuTest {
             return null;
         });
         assertEquals(1, onFx(() -> chart.drawings().drawings().size()).intValue());
-        rightClick(robot, chart, 400, 200);
+        // The line lies on a whole cent, which can be some pixels away from where the mouse was.
+        double line = onFx(() -> chart.projection().y(chart.drawings().drawings().getFirst().anchors().getFirst().price()));
+        rightClick(robot, chart, 400, line);
         await(() -> menu() != null, "the menu of the drawing");
         List<String> texts = onFx(() -> menu().getItems().stream().map(MenuItem::getText).toList());
         assertTrue(texts.stream().anyMatch(text -> text != null && text.startsWith("Zeichnung löschen")), "" + texts);

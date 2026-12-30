@@ -109,7 +109,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     private final CompactComboBox<String> countryChoice = new CompactComboBox<>(value -> value.isEmpty() ? "Alle Länder" : value);
     private final CompactComboBox<String> sectorChoice = new CompactComboBox<>(value -> value.isEmpty() ? "Alle Branchen" : value);
     private final Button resetFilters = new Button("Zurücksetzen");
-    private final ToggleGroup modes = new ToggleGroup();
+    private final ToggleGroup modes = AdvisorMay.name(new ToggleGroup(), "Ansicht");
     private final StackPane centre = new StackPane();
     private final HBox loading = new HBox(6);
     private final ProgressBar loadingBar = new ProgressBar();

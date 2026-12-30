@@ -1,9 +1,12 @@
 package demo.ui.fx.research.ideas;
 
+import com.aresstack.aitrader.application.ideas.IdeaResults;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
@@ -34,7 +37,10 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
-/** What to buy, what to do with what one has and what to watch, below each other; a card for every idea. */
+/**
+ * What to buy, what to do with what one has and what to watch, below each other; a card for every idea. The idea book
+ * uses the same list: its balance first, then the ideas that still run and those that have ended.
+ */
 final class IdeaList extends ListView<BoardLine> {
     /** Left and right of a card, and the room a scroll bar may take. */
     private static final double AROUND = 16;
@@ -52,6 +58,9 @@ final class IdeaList extends ListView<BoardLine> {
 
         /** The user wants to see the chart of the share. */
         void open(BoardLine line);
+
+        /** What the user calls an idea source. */
+        String source(String id);
     }
 
     private final Courses courses;
@@ -139,7 +148,7 @@ final class IdeaList extends ListView<BoardLine> {
     private final class Cell extends ListCell<BoardLine> {
         Cell() {
             setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null && getItem().selectable()) actions.open(getItem());
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null && getItem().security() != null) actions.open(getItem());
             });
         }
 
@@ -168,6 +177,8 @@ final class IdeaList extends ListView<BoardLine> {
                 case BoardLine.Held held -> held(held.advice());
                 case BoardLine.Watched watched -> watched(watched.watch());
                 case BoardLine.PutAside aside -> aside(aside.entry());
+                case BoardLine.Balance balance -> balance(balance);
+                case BoardLine.Past past -> past(past.entry());
                 case BoardLine.Nothing nothing -> nothing(nothing);
             };
         }
@@ -267,12 +278,7 @@ final class IdeaList extends ListView<BoardLine> {
         head.getChildren().addAll(figure(IdeaText.age(LocalDate.ofInstant(idea.createdAt(), IdeasView.ZONE), today.get()), "muted"),
                 figure(IdeaText.price(idea.levels().entry(), idea.security().currency()), "idea-price"));
 
-        IdeaChart chart = new IdeaChart(true);
-        chart.setPrefSize(116, 38);
-        chart.setMinSize(116, 38);
-        courses.ask(idea.security(), series -> {
-            if (series != null) chart.show(series.bars(), IdeaChart.Marks.of(idea));
-        });
+        IdeaChart chart = chart(idea.security(), IdeaChart.Marks.of(idea));
         FlowPane odds = new FlowPane(12, 0, figure("Risiko " + IdeaText.share(idea.levels().riskPercent())),
                 figure("Chance " + IdeaText.share(idea.levels().chancePercent()), "idea-strong"), figure(idea.horizon().label(), "muted"));
         Label record = sentence(IdeaText.brief(idea.record()), "muted");
@@ -288,6 +294,16 @@ final class IdeaList extends ListView<BoardLine> {
         return card;
     }
 
+    private IdeaChart chart(IdeaSecurity security, IdeaChart.Marks marks) {
+        IdeaChart chart = new IdeaChart(true);
+        chart.setPrefSize(116, 38);
+        chart.setMinSize(116, 38);
+        courses.ask(security, series -> {
+            if (series != null) chart.show(series.bars(), marks);
+        });
+        return chart;
+    }
+
     /** The product to follow an idea with, on one line where there is room, else on two. */
     private static Node product(IdeaProduct product) {
         Label name = figure(IdeaText.shortly(product), "idea-strong");
@@ -297,11 +313,54 @@ final class IdeaList extends ListView<BoardLine> {
         return line;
     }
 
+    // ---- the idea book
+
+    /** The colour of a gain or a loss; a price that did not move has none. */
+    static String tone(double percent) {
+        return percent > 0.05 ? "price-up" : percent < -0.05 ? "price-down" : "muted";
+    }
+
+    private static Node balance(BoardLine.Balance balance) {
+        IdeaResults.Line all = balance.results().all();
+        VBox card = new VBox(2, sentence(balance.title(), "idea-name"));
+        if (all.closed() == 0) {
+            card.getChildren().add(sentence(all.open() == 0 ? "Noch keine Idee" : IdeaText.count(all.open(), "Idee läuft", "Ideen laufen") + ", noch keine ist zu Ende"));
+            return card;
+        }
+        card.getChildren().addAll(sentence(IdeaText.count(all.closed(), "beendete Idee", "beendete Ideen") + ", " + Math.round(all.gainRate()) + " % mit Gewinn"),
+                sentence("Im Mittel " + IdeaText.percent(all.mean()) + " nach Kosten" + (Double.isNaN(all.market()) ? "" : ", der Index " + IdeaText.percent(all.market())), "muted"));
+        return card;
+    }
+
+    private Node past(IdeaEntry entry) {
+        TradeIdea idea = entry.idea();
+        IdeaOutcome outcome = entry.outcome();
+        double result = outcome.closed() ? outcome.afterCosts() : outcome.percent();
+        HBox head = row(6, grows(sentence(idea.security().name(), "idea-name")));
+        if (idea.direction() == IdeaDirection.FALLING) head.getChildren().add(figure("fallend", "muted"));
+        if (idea.byAdvisor()) head.getChildren().add(figure("Berater " + IdeaAuthors.name(idea.author()), "muted"));
+        head.getChildren().add(figure(IdeaText.percent(result), "idea-price", tone(result)));
+
+        LocalDate written = LocalDate.ofInstant(idea.createdAt(), IdeasView.ZONE);
+        VBox words = new VBox(1, sentence(IdeaText.ended(outcome), "idea-strong"),
+                sentence((idea.byAdvisor() ? "Vorschlag" : actions.source(idea.leadSource())) + " vom " + IdeaText.day(written, today.get())
+                        + (entry.hidden() ? ", ausgeblendet" : ""), "muted"));
+        TraderProfile.Product preferred = profile.get().preferred();
+        idea.product(preferred).ifPresent(product -> outcome.product(preferred).ifPresent(brought ->
+                words.getChildren().add(sentence(IdeaText.shortly(product) + ": " + IdeaText.whole(brought.percent())))));
+        HBox.setHgrow(words, Priority.ALWAYS);
+        HBox picture = new HBox(8, chart(idea.security(), IdeaChart.Marks.of(entry)), words);
+        picture.setAlignment(Pos.CENTER_LEFT);
+        return new VBox(3, head, picture);
+    }
+
+    // ---- what one has, and what to wait for
+
     private Node held(PositionAdvice advice) {
         HBox head = row(6, grows(sentence(advice.position().label(), "idea-name")));
         if (advice.position().practice()) head.getChildren().add(figure("Übung", "muted"));
         Double gain = advice.position().gainPercent();
-        if (gain != null) head.getChildren().add(figure(IdeaText.percent(gain), gain > 0.05 ? "price-up" : gain < -0.05 ? "price-down" : "muted"));
+        if (gain != null) head.getChildren().add(figure(IdeaText.percent(gain), tone(gain)));
         return new VBox(2, head, label(advice.title(), "idea-strong"), sentence(advice.sentence()));
     }
 

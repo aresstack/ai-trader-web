@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.news;
 
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerPages;
 import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.news.PublicNews.Headline;
 import com.aresstack.aitrader.application.news.PublicNews.Kind;
@@ -57,11 +58,12 @@ class ComdirectNewsTest {
     private int status = 200;
 
     private ComdirectNews news(Path stateFile) {
-        return new ComdirectNews(address -> {
+        return new ComdirectNews(new InformerPages(address -> {
             asked.add(address.toString());
+            if (status == 0) throw new java.io.IOException("no network");
             String body = site.get(address.toString());
-            return new ComdirectNews.Response(status != 200 ? status : body == null ? 404 : 200, body, address);
-        }, clock, stateFile, waited::add);
+            return new InformerPages.Page(status != 200 ? status : body == null ? 404 : 200, body, address);
+        }, clock, waited::add), clock, stateFile);
     }
 
     /** A row of a table with the link in its address. */
@@ -105,7 +107,7 @@ class ComdirectNewsTest {
         assertEquals(List.of(new Headline("bbbb000000000001", "Aktien New York Schluss: Kurse steigen", Instant.parse("2026-12-17T21:31:00Z"),
                 "https://www.comdirect.de/inf/news/usa-2026-12-29-roundup-bbbb000000000001-ntid-250994")), older.headlines());
         assertFalse(older.further(), "a link back to the first page leads nowhere further");
-        assertEquals(List.of(ComdirectNews.PAUSE, ComdirectNews.PAUSE), waited, "one request at a time with a pause in between");
+        assertEquals(List.of(InformerPages.PAUSE, InformerPages.PAUSE), waited, "one request at a time with a pause in between");
 
         asked.clear();
         news(folder.resolve("pages.properties")).about(ISIN, Kind.SHARE, 0);
@@ -150,10 +152,31 @@ class ComdirectNewsTest {
         status = 200;
         IllegalStateException waiting = assertThrows(IllegalStateException.class, () -> news.about(ISIN, Kind.SHARE, 0));
         assertTrue(waiting.getMessage().contains("30 Minuten"), waiting.getMessage());
-        assertTrue(news.next(true).isEmpty());
+        assertThrows(IllegalStateException.class, () -> news.next(true));
         assertEquals(1, asked.size());
-        clock.now = clock.now.plus(ComdirectNews.BACK_OFF);
+        clock.now = clock.now.plus(InformerPages.REST);
         assertEquals(3, news.about(ISIN, Kind.SHARE, 0).headlines().size());
+    }
+
+    @Test void aListThatFailsGivesWayToTheOthersAndIsTriedAgainSoon() {
+        site.put(LIST, "<select name=\"NEWS_CATEGORY\"><option value=\"USA_DPA\">USA</option></select><table>"
+                + row("Heute, 05:05 Uhr", "Ministerin dämpft Erwartungen", "cccc000000000001") + "</table>");
+        site.put(LIST + "?NEWS_CATEGORY=USA_DPA&RANGE=1Y", "<table>" + row("Heute, 05:05 Uhr", "Meldung aus den USA", "dddd000000000001") + "</table>");
+        site.put(LIST + "?NEWS_CATEGORY=TOP_NEWS_DPA&RANGE=1Y", "<table>" + row("Heute, 05:05 Uhr", "Wichtige Meldung", "dddd000000000002") + "</table>");
+        ComdirectNews news = news(null);
+        // Without a network the page that names the categories is asked for again, not only after hours.
+        status = 0;
+        assertThrows(IllegalStateException.class, () -> news.next(false));
+        status = 200;
+        clock.now = clock.now.plus(ComdirectNews.EVERYTHING);
+        assertEquals("", news.next(false).orElseThrow().category());
+        status = 0;
+        for (int k = 0; k < 2; k++) assertThrows(IllegalStateException.class, () -> news.next(false));
+        assertTrue(news.next(false).isEmpty(), "both had their turn");
+        status = 200;
+        clock.now = clock.now.plus(ComdirectNews.ANOTHER_TRY);
+        assertEquals(List.of("Top News", "USA"), java.util.stream.Stream.of(news.next(false), news.next(false)).map(list -> list.orElseThrow().category()).sorted().toList());
+        assertTrue(news.next(false).isEmpty());
     }
 
     @Test void whatTheSiteExcludesForProgramsIsNeverOpened() {

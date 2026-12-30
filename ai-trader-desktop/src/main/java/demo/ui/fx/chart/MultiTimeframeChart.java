@@ -361,7 +361,7 @@ public final class MultiTimeframeChart extends Region {
             case ONE_AND_HALF_WEEKS, THREE_WEEKS -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
                 step = time -> time.plusDays(1);
-                format = DateTimeFormatter.ofPattern("EE dd.MM.", Locale.GERMAN);
+                format = DateTimeFormatter.ofPattern("ccc dd.MM.", Locale.GERMAN);
             }
             case SIX_WEEKS -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
@@ -389,6 +389,8 @@ public final class MultiTimeframeChart extends Region {
                 format = DateTimeFormatter.ofPattern("MMM yyyy", Locale.GERMAN);
             }
         }
+        // The last trading day is not always today: its first hour carries the date.
+        DateTimeFormatter opening = timeframe == Timeframe.ONE_DAY ? DateTimeFormatter.ofPattern("ccc dd.MM. HH:mm", Locale.GERMAN) : format;
         boolean yearAtJanuary = timeframe == Timeframe.EIGHT_YEARS || timeframe == Timeframe.FOUR_YEARS;
         int index = 0;
         int guard = 0;
@@ -404,7 +406,7 @@ public final class MultiTimeframeChart extends Region {
                     x = points.get(index).x();
                 }
                 String label = yearAtJanuary && cursor.getMonthValue() == 1
-                        ? String.valueOf(cursor.getYear()) : format.format(cursor);
+                        ? String.valueOf(cursor.getYear()) : (result.isEmpty() ? opening : format).format(cursor);
                 result.add(new Tick(x, label));
             }
             cursor = step.apply(cursor);

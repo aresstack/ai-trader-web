@@ -239,6 +239,45 @@ class PanelHostWindowStateTest {
         assertEquals(new DockWidget.Geometry(0, 0, 1000, 700), inOrder(List.of(first)).get(first));
     }
 
+    @Test void afterAStartTheWindowsLieOverEachOtherAsTheyWereLeft() throws Exception {
+        open(PanelKind.QUOTE);
+        open(PanelKind.DEPTH);
+        bus.execute(new WorkspaceCommand.MaximizePanel(panelId, true)).get(5, TimeUnit.SECONDS);
+        settle();
+        List<PanelKind> left = fx(() -> stacked(host, perspectives));
+        assertEquals(List.of(PanelKind.QUOTE, PanelKind.DEPTH, PanelKind.EXCHANGES), left.subList(left.size() - 3, left.size()));
+        perspectives.saveNow();
+
+        Perspectives next = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
+        next.load();
+        try {
+            fx(() -> {
+                MarketOverview overview = new MarketOverview(query -> List.of(), instrument -> List.of(), null, null, List::of);
+                ListingPreference first = ListingPreference.first();
+                DesktopContext context = new DesktopContext(overview, null, null, null, null, connection, first, worker);
+                FxWorkspace workspace = new FxWorkspace(next.active(), new WorkspaceCommandBus(next, overview, first, null, null, worker));
+                PanelRegistry panels = new PanelRegistry(workspace, new PanelFactory(context));
+                PanelHost started = new PanelHost(workspace, panels);
+                try {
+                    assertEquals(left, stacked(started, next), "the maximized window covers the others again");
+                } finally {
+                    started.closeAll();
+                    panels.close();
+                }
+                return null;
+            });
+        } finally {
+            next.close();
+        }
+    }
+
+    /** The windows as they lie over each other, the one in front last. */
+    private static List<PanelKind> stacked(PanelHost host, Perspectives of) {
+        return of.active().state().panels().stream().filter(panel -> host.widget(panel.panelId()) != null)
+                .sorted(java.util.Comparator.comparingInt(panel -> host.getChildren().indexOf(host.widget(panel.panelId()))))
+                .map(com.aresstack.aitrader.application.workspace.PanelState::kind).toList();
+    }
+
     @Test void aClickOnTheTitleBarIsNoMove() throws Exception {
         String id = open(PanelKind.QUOTE);
         settle();

@@ -176,6 +176,7 @@ class PerspectiveShellTest {
                 var context = new DesktopContext(overview, new LiveNews(() -> headlines), new ReadNewsArticle(id -> "Artikeltext"),
                         watchlists, accountOverview, connection[0], ListingPreference.first(), worker, indices,
                         demo.ui.fx.informer.InformerFixtures.securityInformation(home), demo.ui.fx.informer.InformerFixtures.derivativeFinder());
+                context.research().provide(com.aresstack.aitrader.application.news.story.NewsDesk.class, demo.ui.fx.research.news.NewsDesks.of(context.news()));
                 host[0] = new PerspectiveHost(context, fx[0]);
                 stage[0] = new Stage();
                 // Where the window was last time; the screen of this test still shows that place.

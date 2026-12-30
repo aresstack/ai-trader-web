@@ -103,6 +103,7 @@ class NewsFilesTest {
         // Another place for the article opens it as well: whoever chooses one wants to read.
         memory.change(state -> state.reading(NewsWindowMemory.Reading.BELOW));
         assertFalse(memory.state().closed());
+        until(() -> new NewsWindowMemory(file).state().equals(memory.state()));
         // A width that leaves no room for the list is not taken over.
         assertEquals(0.5, memory.state().right(0.99).right());
         assertEquals(13, memory.state().textSize(200).textSize());

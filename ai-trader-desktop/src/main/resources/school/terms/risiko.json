@@ -79,11 +79,11 @@
   },
   {
     "term": "Chance-Risiko-Verhältnis",
-    "also": ["CRV", "Chance zu Risiko", "Chance-Risiko", "Verhältnis von Chance zu Risiko"],
+    "also": ["CRV", "Chance/Risiko", "Chance zu Risiko", "Chance-Risiko", "Verhältnis von Chance zu Risiko"],
     "short": "Wie viel du gewinnen kannst, verglichen mit dem, was du riskierst.",
     "example": "Kauf 40 €, Stopp 38 €, Ziel 46 €: 6 € Chance für 2 € Risiko, also 3 zu 1. Dann genügt es, wenn jeder vierte Handel klappt.",
     "watch": "Ein Ziel hinter dem nächsten Widerstand macht nur auf dem Papier ein gutes Verhältnis.",
-    "show": {"window": "ideas", "target": "Chance zu Risiko"},
+    "show": {"window": "ideas", "target": "Chance/Risiko"},
     "related": ["Trefferquote", "Kursziel", "Stopp", "Erwartungswert"],
     "lesson": "risiko/chance-zu-risiko"
   },
@@ -93,7 +93,7 @@
     "short": "In wie vielen von hundert Fällen etwas aufgegangen ist.",
     "example": "4 von 10 Trades gewinnen, jeder das Dreifache von dem, was ein Verlust kostet: 12 Einheiten gewonnen, 6 verloren.",
     "watch": "Allein sagt sie nichts. Es fehlen die Zahl der Fälle, die Größe der Verluste und der Vergleich mit einem beliebigen Tag.",
-    "show": {"window": "ideas", "target": "Trefferquote"},
+    "show": {"window": "ideas", "target": "Fällen"},
     "related": ["Fallzahl", "Vergleichswert", "Chance-Risiko-Verhältnis"],
     "lesson": "pruefen/fallzahl-und-zufall"
   },

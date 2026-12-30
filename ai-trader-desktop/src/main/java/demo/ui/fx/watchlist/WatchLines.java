@@ -86,7 +86,7 @@ final class WatchLines implements WatchView {
         }
         if (!marked.isEmpty()) mark(marked, false);
         // More rows than before would otherwise begin somewhere in the first one.
-        if (top && !rows.isEmpty()) list.scrollTo(0);
+        if (top) toTop();
     }
 
     /** Whether a list or table shows its first row in full. */
@@ -104,11 +104,11 @@ final class WatchLines implements WatchView {
         return marked.size() == 1 ? Optional.of(marked.getFirst()) : Optional.empty();
     }
 
-    @Override public void mark(Collection<WatchRow> rows) {
-        mark(rows, true);
+    @Override public void toTop() {
+        if (!list.getItems().isEmpty()) list.scrollTo(0);
     }
 
-    private void mark(Collection<WatchRow> rows, boolean intoView) {
+    @Override public void mark(Collection<WatchRow> rows, boolean intoView) {
         following = true;
         try {
             list.getSelectionModel().clearSelection();

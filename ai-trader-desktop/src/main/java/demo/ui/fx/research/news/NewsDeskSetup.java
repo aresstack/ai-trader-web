@@ -1,5 +1,6 @@
 package demo.ui.fx.research.news;
 
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerPages;
 import com.aresstack.aitrader.adapter.comdirect.news.ComdirectNews;
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.app.DemoPublicNews;
@@ -68,7 +69,7 @@ final class NewsDeskSetup {
     private static PublicNews pages(ResearchSetup setup, Path folder, Clock clock) {
         if (DemoMode.active()) return new DemoPublicNews(clock);
         if (setup.connection() == null) return PublicNews.none();
-        PublicNews pages = new ComdirectNews(clock, folder.resolve("cache").resolve("comdirect-pages.properties"));
+        PublicNews pages = new ComdirectNews(InformerPages.of(setup.services(), clock), clock, folder.resolve("cache").resolve("comdirect-pages.properties"));
         return setup.services().find(DataSources.class).map(told -> Watched.pages(told, SourceCatalog.COMDIRECT_NEWS.id(), pages)).orElse(pages);
     }
 

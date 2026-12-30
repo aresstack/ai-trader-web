@@ -88,6 +88,7 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
   Bewegung kostet dich etwa 0,96 €.“
 - `whatIf(situation, aktie, tag)`: „Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,37 € wert.“
 - `brief(link)`: „Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)“, für Menüs und Listen mit mehreren Scheinen
+- `kind(link)`: nur „Discount-Call 78,00 €“, wenn Tag und WKN schon daneben stehen
 
 ## Die kleine Ansicht
 
@@ -134,7 +135,40 @@ wechselt dieses Fenster, aus einer Liste heraus die Auswahl für alle Fenster, d
 diese eine Stelle: `context.research().find(Holdings.class)`. Es ist immer das Konto, das der Nutzer in den Fenstern gewählt
 hat, also das Depot der Bank oder das [Übungskonto](uebungskonto.md). Beide werden nie zusammengezählt. Wechselt er das
 Konto, rechnet `follow` von selbst neu.
-`account()` sagt, welches Konto das ist, und ist leer, solange es noch nicht gelesen wurde.
+`account()` sagt, welches Konto das ist, und ist leer, solange es noch nicht gelesen wurde. Der Kaufkurs ist der Einstand
+je Stück, im Übungskonto also mit der Gebühr des Kaufs, so wie ihn auch das Depotfenster zeigt.
+
+## Nachfolger
+
+Läuft einem Schein die Zeit davon oder kommt der Knock-out nahe, schlägt `ProductSuccessors` (`application/product`) vor, was
+an seine Stelle treten kann, und rechnet aus, was der Wechsel kostet und wann er sich lohnt.
+
+```java
+ProductSuccessors successors = context.research().find(ProductSuccessors.class).orElseThrow();
+
+Subscription search = successors.find(situation, answer -> …);          // sofort zurück, meldet sich bei jedem neuen Fund
+Answer answer = successors.await(situation, Duration.ofSeconds(30));    // wartet; für Berater, nie auf dem JavaFX-Thread
+```
+
+- Gesucht wird mit der einen Suche aller Produkte (`FittingProducts`): dieselbe Art auf denselben Basiswert, der letzte Tag
+  mindestens 30 Tage später, eine Knock-out-Schwelle mindestens so weit weg wie jetzt und nie näher als 7,5 %.
+- Vorgeschlagen werden höchstens drei, die sich in Basispreis oder Laufzeit merklich unterscheiden, der beste zuerst.
+- `due(situation)` sagt, ob es Zeit ist: letzter Tag in höchstens 30 Tagen, 1,5 % Verlust am Tag oder 5 % bis zum Knock-out.
+- Ein `Successor` trägt seine eigene `ProductSituation` in der Stückzahl, die der Erlös aus dem Verkauf nach beiden Gebühren
+  bezahlt. Hält der Nutzer nichts, gibt es nur die Vorschläge für ein Stück; lässt sich nichts vergleichen, sagt `gap()` warum.
+
+`ProductSwitch` (`domain/product`) vergleicht beide Wege am letzten Tag des alten Scheins, bei Papieren ohne Ende in zwei
+Wochen: `cost()` sind beide Gebühren und die Spanne des neuen Papiers, `kept(aktie)` und `changed(aktie)` das Geld danach,
+`keepingBetter()` die Kurse der Aktie, bei denen Halten mehr bringt. Die Gebühr eines späteren Verkaufs ist nicht enthalten.
+Kennt das Preisverzeichnis keine Gebühr, zählt die übliche Annahme und heißt „geschätzt“. `SwitchText` macht daraus zwei Sätze:
+
+> Der Wechsel kostet etwa 16,34 €: 10,00 € Gebühren und 6,34 € Spanne. Halten bringt nur mehr, wenn die Aktie am 22. März
+> über 106,51 € (+6,5 %) steht.
+
+In der Karte „Lage des Scheins“ steht das unter „Nachfolger“ (`ProductSuccession`). Ist es Zeit, klappt der Abschnitt von
+selbst auf und sucht, sonst mit einem Klick. Die Tabelle „was wäre, wenn“ bekommt dann die Spalte „mit Wechsel“; fett ist, was
+mehr bringt. „Verkaufen“ und „Kaufen“ füllen nur die Order aus, im Konto, das gerade gewählt ist (`ProductOrders`). Ist der
+alte Schein verkauft, bietet eine Meldung den Kauf des Nachfolgers an.
 
 ## Hinweise zu eigenen Scheinen
 
@@ -152,7 +186,8 @@ Konto, rechnet `follow` von selbst neu.
 
 - Jeder Anlass kommt genau einmal, auch nach einem Neustart. Wer 30 Tage vorher nicht am Rechner war, hört es beim nächsten
   Start. Betrifft ein Anlass mehr als zwei Scheine zugleich, steht alles auf einer Karte.
-- Ein Klick öffnet die Karte „Lage des Scheins“, bei mehreren Scheinen das Depot.
+- Ein Klick öffnet die Karte „Lage des Scheins“, bei mehreren Scheinen das Depot. Läuft die Zeit davon, führt der Knopf
+  „Wechseln“ in der Meldung gleich zu den [Nachfolgern](#nachfolger).
 - Alle Einstellungen stehen im Einstellungsfenster unter „Meldungen“, Karte „Deine Scheine“. Sie gelten ab dem nächsten Blick.
 - `KnockOutAlarms` setzt den Alarm einmal je Schein. Löscht ihn der Nutzer, bleibt er weg; ändert er ihn, gehört er ihm. Wird
   der Schein verkauft, verschwindet der Alarm. Hat er ausgelöst und der Kurs sich wieder entfernt, wacht er erneut.

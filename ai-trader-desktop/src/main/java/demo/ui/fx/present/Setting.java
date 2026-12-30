@@ -5,10 +5,11 @@ import demo.ui.fx.ui.ToggleSwitch;
 import demo.ui.fx.ui.ValueChip;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
@@ -17,7 +18,6 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.Tab;
@@ -37,8 +37,8 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * A control that chooses what a window shows: a drop-down, a text or date field, a switch, a tab. Reads and sets
- * it as the user would. Lives for one look at the window; on the JavaFX thread.
+ * A control that chooses what a window shows: a drop-down, a text or date field, a switch, a tab, or a row of buttons of
+ * which one is pressed. Reads and sets it as the user would. Lives for one look at the window; on the JavaFX thread.
  */
 public final class Setting {
     /** What is said of a control that holds nothing. */
@@ -51,12 +51,23 @@ public final class Setting {
     private final String help;
     /** Other names it answers to: its tooltip, its prompt, its id. */
     private final List<String> aliases;
+    /** The buttons of which one is pressed at a time, each a setting that can also be named by itself; empty for any other control. */
+    private final List<Setting> members;
     private String name = "";
 
     Setting(Node node, String help, List<String> aliases) {
         this.node = node;
         this.help = help == null ? "" : help;
         this.aliases = List.copyOf(aliases);
+        this.members = List.of();
+    }
+
+    /** Buttons that belong together: pressing one lets go of the others. */
+    Setting(List<Setting> members) {
+        this.node = members.get(0).node;
+        this.help = "";
+        this.aliases = List.of();
+        this.members = List.copyOf(members);
     }
 
     void name(String name) {
@@ -71,6 +82,55 @@ public final class Setting {
         return node;
     }
 
+    /** Where it is on screen; buttons that belong together are one area. */
+    Presentable.Spot spot() {
+        if (members.isEmpty()) return new Presentable.Spot(node, node::getLayoutBounds);
+        Node around = node.getParent();
+        while (around != null && !holdsAll(around)) around = around.getParent();
+        if (around == null) return new Presentable.Spot(node, node::getLayoutBounds);
+        Node whole = around;
+        return new Presentable.Spot(whole, () -> {
+            Bounds area = null;
+            for (Setting member : members) {
+                Bounds own = whole.sceneToLocal(member.node.localToScene(member.node.getLayoutBounds()));
+                if (own == null) continue;
+                area = area == null ? own : around(area, own);
+            }
+            return area;
+        });
+    }
+
+    private boolean holdsAll(Node candidate) {
+        return members.stream().allMatch(member -> {
+            for (Node at = member.node; at != null; at = at.getParent()) if (at == candidate) return true;
+            return false;
+        });
+    }
+
+    private static Bounds around(Bounds one, Bounds other) {
+        double left = Math.min(one.getMinX(), other.getMinX());
+        double top = Math.min(one.getMinY(), other.getMinY());
+        return new BoundingBox(left, top, Math.max(one.getMaxX(), other.getMaxX()) - left, Math.max(one.getMaxY(), other.getMaxY()) - top);
+    }
+
+    boolean disabled() {
+        return members.isEmpty() ? node.isDisabled() : members.stream().allMatch(Setting::disabled);
+    }
+
+    /** Whether several of the choices can be on at once, e.g. the columns of a table. */
+    boolean several() {
+        MenuChoice menu = menu();
+        return menu != null && menu.several();
+    }
+
+    /** The menu the choice is made in, as it stands there now; null for a control without one. */
+    private MenuChoice menu() {
+        // A drop-down whose entries are not menu entries, e.g. check boxes, tells them itself.
+        List<MenuItem> told = AdvisorMay.choice(node);
+        List<MenuItem> items = told != null ? told : node instanceof MenuButton button ? button.getItems() : node instanceof ValueChip chip ? chip.items() : null;
+        return items == null ? null : new MenuChoice(items);
+    }
+
     /** What the program explains about it when the mouse rests on it; empty when it says nothing. */
     public String help() {
         return help;
@@ -82,20 +142,13 @@ public final class Setting {
 
     /** What kind of control it is, in a word a model understands. */
     public String kind() {
+        if (!members.isEmpty()) return "choice";
         if (node instanceof TextInputControl || node instanceof InstrumentCodeLink) return "text";
         if (node instanceof DatePicker) return "date";
         if (node instanceof Slider || node instanceof Spinner) return "number";
         if (node instanceof TabPane) return "tabs";
         if (node instanceof ComboBox || node instanceof ChoiceBox || menu() != null) return "choice";
         return "switch";
-    }
-
-    /** The menu the choice is made in, as it stands there now; null for a control without one. */
-    private List<MenuItem> menu() {
-        List<MenuItem> told = AdvisorMay.choice(node);
-        if (told != null) return told;
-        if (node instanceof MenuButton button) return button.getItems();
-        return node instanceof ValueChip chip ? chip.items() : null;
     }
 
     /** The button that opens the menu the choice is made in, to show the way to an entry; empty for a control without one. */
@@ -107,6 +160,7 @@ public final class Setting {
     }
 
     public String value() {
+        if (!members.isEmpty()) return members.stream().filter(member -> member.value().equals("an")).map(Setting::name).findFirst().orElse("");
         if (node instanceof TextInputControl field) return field.getText() == null ? "" : field.getText();
         if (node instanceof DatePicker picker) return picker.getValue() == null ? "" : DAY.format(picker.getValue());
         if (node instanceof ComboBox<?> combo) return label(combo, combo.getValue());
@@ -120,14 +174,7 @@ public final class Setting {
             return tab == null ? "" : title(tab);
         }
         if (node instanceof InstrumentCodeLink code) return code.instrument() == null ? "" : code.instrument().name();
-        if (menu() != null) {
-            List<String> chosen = new ArrayList<>();
-            for (MenuItem item : menu()) {
-                if (item instanceof RadioMenuItem radio && radio.isSelected()) chosen.add(Press.textOf(radio));
-                if (item instanceof CheckMenuItem check && check.isSelected()) chosen.add(Press.textOf(check));
-            }
-            return String.join(", ", chosen);
-        }
+        if (menu() != null) return menu().value();
         if (node instanceof TitledPane pane) return pane.isExpanded() ? "an" : "aus";
         if (node instanceof ToggleButton toggle) return toggle.isSelected() ? "an" : "aus";
         if (node instanceof CheckBox check) return check.isSelected() ? "an" : "aus";
@@ -138,10 +185,11 @@ public final class Setting {
     /** What can be chosen; empty for a field to type into, "an"/"aus" for a switch. */
     public List<String> options() {
         List<String> options = new ArrayList<>();
-        if (node instanceof ComboBox<?> combo) combo.getItems().forEach(item -> options.add(label(combo, item)));
+        if (!members.isEmpty()) members.stream().filter(member -> !member.disabled()).forEach(member -> options.add(member.name()));
+        else if (node instanceof ComboBox<?> combo) combo.getItems().forEach(item -> options.add(label(combo, item)));
         else if (node instanceof ChoiceBox<?> choice) choice.getItems().forEach(item -> options.add(label(choice, item)));
         else if (node instanceof TabPane tabs) tabs.getTabs().forEach(tab -> options.add(title(tab)));
-        else if (menu() != null) options.addAll(choices(menu()));
+        else if (menu() != null) options.addAll(menu().options());
         else if (kind().equals("switch")) options.addAll(List.of("an", "aus"));
         return options;
     }
@@ -163,7 +211,7 @@ public final class Setting {
      */
     public String set(String value) {
         // What is chosen behind a button takes effect a moment later; until then it still says what was before.
-        List<String> behind = AdvisorMay.choice(node) == null ? List.of() : options();
+        List<String> behind = AdvisorMay.choice(node) == null || several() ? List.of() : options();
         ready(value).run();
         return behind.isEmpty() ? value() : behind.get(match(behind, value.strip()));
     }
@@ -178,7 +226,8 @@ public final class Setting {
     private Runnable ready(String value) {
         String wanted = value == null ? "" : value.strip();
         boolean empty = wanted.isEmpty() || wanted.equalsIgnoreCase(EMPTY);
-        if (node.isDisabled()) throw new IllegalArgumentException("„" + name + "“ ist gerade nicht wählbar.");
+        if (disabled()) throw new IllegalArgumentException("„" + name + "“ ist gerade nicht wählbar.");
+        if (!members.isEmpty()) return pressed(wanted);
         // Which instrument is meant takes a search, see Stagehand.
         if (node instanceof InstrumentCodeLink) return () -> {
             throw new IllegalStateException("Das Instrument eines Fensters wird gesucht, nicht hier gesetzt.");
@@ -220,6 +269,7 @@ public final class Setting {
             if (node instanceof TitledPane pane) return () -> pane.setExpanded(on);
             return ((ButtonBase) node)::fire;
         }
+        if (menu() != null) return menu().ready(name, wanted);
         List<String> options = options();
         int index = wanted.equalsIgnoreCase(EMPTY) && options.contains("") ? options.indexOf("") : match(options, wanted);
         if (index < 0 && node instanceof ComboBox combo && combo.isEditable()) {
@@ -234,35 +284,31 @@ public final class Setting {
         }
         if (node instanceof ComboBox combo) return () -> combo.getSelectionModel().select(index);
         if (node instanceof ChoiceBox choice) return () -> choice.getSelectionModel().select(index);
-        if (node instanceof TabPane tabs) return () -> tabs.getSelectionModel().select(index);
-        List<MenuItem> items = menu();
-        return () -> choose(items, options.get(index));
+        return () -> ((TabPane) node).getSelectionModel().select(index);
     }
 
-    /** The entries of a menu that are a choice, as far as they can be chosen right now. */
-    static List<String> choices(List<MenuItem> items) {
-        List<String> names = new ArrayList<>();
-        for (MenuItem item : items) {
-            if ((item instanceof RadioMenuItem || item instanceof CheckMenuItem) && !item.isDisable()) names.add(Press.textOf(item));
+    /** The one of the buttons that is meant is pressed; "leer" lets go of the one that is, where the window allows it. */
+    private Runnable pressed(String wanted) {
+        if (wanted.isEmpty() || wanted.equalsIgnoreCase(EMPTY)) {
+            return () -> members.stream().filter(member -> member.value().equals("an")).findFirst().ifPresent(member -> ((ButtonBase) member.node).fire());
         }
-        return names;
+        List<Setting> open = members.stream().filter(member -> !member.disabled()).toList();
+        int index = match(open.stream().map(Setting::name).toList(), wanted);
+        if (index < 0) throw new IllegalArgumentException("„" + name + "“ kennt „" + wanted + "“ nicht. Zur Wahl: " + String.join(", ", options()) + ".");
+        return open.get(index).ready("an");
     }
 
-    static void choose(List<MenuItem> items, String name) {
-        for (MenuItem item : items) {
-            if (!name.equals(Press.textOf(item)) || item.isDisable()) continue;
-            if (item instanceof RadioMenuItem radio) radio.setSelected(true);
-            else if (item instanceof CheckMenuItem check) check.setSelected(!check.isSelected());
-            else continue;
-            item.fire();
-            return;
-        }
+    /** The place of exactly this choice, or -1. */
+    static int exact(List<String> options, String wanted) {
+        for (int i = 0; i < options.size(); i++) if (options.get(i).equalsIgnoreCase(wanted.strip())) return i;
+        return -1;
     }
 
     /** The exact choice first, then the one that begins with the words, then one that contains them. */
     static int match(List<String> options, String wanted) {
         String needle = wanted.toLowerCase(Locale.ROOT);
-        for (int i = 0; i < options.size(); i++) if (options.get(i).equalsIgnoreCase(wanted)) return i;
+        int exact = exact(options, wanted);
+        if (exact >= 0) return exact;
         if (needle.isEmpty()) return -1;
         for (int i = 0; i < options.size(); i++) if (options.get(i).toLowerCase(Locale.ROOT).startsWith(needle)) return i;
         if (needle.length() < 2) return -1;

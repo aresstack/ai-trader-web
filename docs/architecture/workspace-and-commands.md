@@ -419,8 +419,10 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 
 - Titelleiste (`TitleBar`): links Menü und Perspektiven-Tabs mit „+“, rechts globale Suche, Zinsen
   und Dollarkurs, Uhr, Fensterknöpfe; der Name steht nur bei genug Platz in der Mitte. Keine
-  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand; in schmalen
-  Fenstern geben zuerst die freie Mitte, die Tabs, die Suche und die Kennzahlen Platz ab.
+  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand. Die Namen der
+  Perspektiven bleiben ganz lesbar: Ihr Schließkreuz zeigt nur der aktive Reiter und der unter der Maus,
+  und in schmalen Fenstern geben zuerst die freie Mitte, die Kennzahlen neben der Uhr und das Suchfeld
+  Platz ab. Erst danach werden die längsten Namen gekürzt (`PerspectiveTabs.widths`).
 - Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Panel
   offen; Icons per Drag-and-drop zwischen allen vier Bereichen und auf die Mitte verschiebbar
   (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
@@ -544,8 +546,8 @@ Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikato
 6M, 3M, 6W, 3W, 1½W, 1T; Reihenfolge längster zuerst = Legendenreihenfolge) mit festen
 Spektralfarben (warm = kurz: 1T rot, 1½W orange, 3W gelb, 6W gelbgrün, 3M grün, 6M cyan, 1J
 blau, 2J indigo, 4J blauviolett, 8J violett), die unabhängig von Thema und Auswahl gleich
-bleiben. „1T“ ist der letzte Handelstag: angefragt werden einige Tage, behalten wird nur die
-jüngste Sitzung in den Daten, damit am Wochenende der Freitag erscheint statt nichts.
+bleiben. „1T“ ist der letzte Handelstag nach derselben Regel wie im Chart
+([Zeiträume nach Börsentagen](../domain/boersentage.md)); die längeren Zeiträume zählen vom letzten Handelstag zurück.
 `MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: der **angeforderte**
 Zeitraum (`Timeframe.span`) wird auf die volle Breite abgebildet (x = 0 nomineller Beginn,
 x = 1 letzte Kerze), die Kursachse bleibt gemeinsam. Liefert der Anbieter weniger Historie
@@ -666,7 +668,7 @@ die, für die die Historie reicht), das letzte Golden oder Death Cross der 50er 
 Linie mit Datum, 52-Wochen-Hoch und -Tief, den Höchstkurs der verfügbaren Historie mit Datum
 (ehrlich als „Hoch seit <Jahr>“ benannt, nie als Allzeithoch), die Entwicklung seit
 Jahresbeginn gegen den letzten Vorjahresschluss (nur wenn die Historie den Jahresanfang
-abdeckt), RSI 14, ATR 14, ADX 14 (über Ta4j), das Volumen des letzten Tages relativ zum
+abdeckt), RSI 14, ATR 14, ADX 14, das Volumen des letzten Tages relativ zum
 20-Tage-Schnitt sowie Unterstützungs- und Widerstandszonen (`PriceZone`: Swing-Hochs und
 -Tiefs mit Fenster ±5 Tage, zu Bändern gebündelt bei ≤ 1,5 % Abstand, ab zwei Berührungen, je
 drei nächste unter und über dem Kurs). Nicht berechenbare Werte fehlen, statt geschätzt zu
@@ -695,8 +697,9 @@ Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht da
 
 ### Technische Indikatoren (`ai-trader-analysis`, Paket `indicator`)
 
-Ta4j 0.18 (für Java 21 gebaut) liefert die Berechnung, bleibt aber vollständig in
-`Ta4jIndicatorEngine` gekapselt: Domäne und Oberfläche sehen nur `IndicatorType`
+Ta4j 0.18 (für Java 21 gebaut) liefert viele der Berechnungen; was die Bibliothek nicht hat, zu
+langsam oder anders als die Erfinder rechnet (RSI, ATR, ADX, Supertrend), steht in `IndicatorMath`.
+Beides bleibt vollständig in `Ta4jIndicatorEngine` gekapselt: Domäne und Oberfläche sehen nur `IndicatorType`
 (SMA, EMA, Bollinger, Supertrend, RSI, MACD, ATR, ADX, OBV mit Platzierung, Parametern,
 Hilfslinien und festem Wertebereich), `IndicatorSpec` (Typ plus Parameter, Umwandlung von und
 nach `PanelSettings.OverlaySpec`), `IndicatorResult`/`IndicatorLine` (Linien als double-Arrays
