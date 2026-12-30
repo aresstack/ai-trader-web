@@ -5,39 +5,91 @@ import com.aresstack.aitrader.application.port.IndexMembersPort;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketIndex;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /**
- * Invented indexes over the {@link DemoCompanies}: one with all of them and one per sector, so
- * the market overview, index watchlists and the sector views have a small, complete universe.
+ * Invented indexes: one over the twelve {@link DemoCompanies} of Demo Xetra, one over the sixty
+ * {@link DemoUsCompanies}, and one per sector of each. The market overview, index watchlists, the
+ * screener and the sector views so have two complete markets, a small one and one of a sensible size.
  */
 public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     static final String SOURCE = "Demo-Daten";
     public static final String ALL_ISIN = DemoCompanies.isin("DEMOIX0");
-    private static final MarketIndex.IndexFilter REGION = new MarketIndex.IndexFilter("region", "DEMO", "Demoland");
+    public static final String US_ISIN = DemoCompanies.isin("DEMOUX0");
+    public static final String US_NAME = "Demo-US-Index";
 
-    /** The index over all companies as a chartable instrument; its level follows from the members' prices. */
-    public static final com.aresstack.aitrader.domain.Instrument INSTRUMENT = new com.aresstack.aitrader.domain.Instrument(
-            "DEMO-IX", "Demo-Index 12", "Demo Xetra", "PKT", ALL_ISIN, "DEMOIX", java.math.BigDecimal.ONE, List.of("XETRA"), "DIX", "Index");
-    /** Chosen so that the index stands near 10,000 points at the members' starting prices. */
-    private static final java.math.BigDecimal DIVISOR = new java.math.BigDecimal("15.35");
+    /** The index over the companies of Demo Xetra as a chartable instrument; its level follows from the members' prices. */
+    public static final Instrument INSTRUMENT = new Instrument("DEMO-IX", "Demo-Index 12", "Demo Xetra", "PKT", ALL_ISIN, "DEMOIX",
+            BigDecimal.ONE, List.of("XETRA"), "DIX", "Index");
+    public static final Instrument US_INSTRUMENT = new Instrument("DEMO-USIX", US_NAME, "Demo NYSE", "PKT", US_ISIN, "DEMOUX",
+            BigDecimal.ONE, List.of(DemoUsCompanies.NYSE), "DUX", "Index");
 
     /**
-     * Index points per unit of a member's price: its share count over the divisor. The weight of a
-     * member at any instant is this factor times its price over the index level.
+     * An index whose level is the sum of its members' prices times their share counts over a divisor.
+     *
+     * @param companies the members
+     * @param divisor   chosen so that the index stands at a round level at the members' given prices
      */
-    public static java.math.BigDecimal pointsPerPrice(DemoCompanies.Company company) {
-        return java.math.BigDecimal.valueOf(company.shares()).divide(DIVISOR, 8, java.math.RoundingMode.HALF_EVEN);
+    public record Basket(Instrument instrument, String region, String regionLabel, String sectorPrefix, String sectorIsinBody,
+                         List<DemoCompanies.Company> companies, BigDecimal divisor) {
+        public Basket {
+            companies = List.copyOf(companies);
+        }
+
+        /**
+         * Index points per unit of a member's price: its share count over the divisor. The weight of a
+         * member at any instant is this factor times its price over the index level.
+         */
+        public BigDecimal pointsPerPrice(DemoCompanies.Company company) {
+            return BigDecimal.valueOf(company.shares()).divide(divisor, 8, RoundingMode.HALF_EVEN);
+        }
+
+        public Optional<BigDecimal> pointsPerPrice(String isin) {
+            return companies.stream().filter(company -> company.isin().equals(isin)).findFirst().map(this::pointsPerPrice);
+        }
+
+        List<String> sectors() {
+            Set<String> sectors = new LinkedHashSet<>();
+            for (DemoCompanies.Company company : companies) sectors.add(company.sector());
+            return List.copyOf(sectors);
+        }
+
+        private List<DemoCompanies.Company> inSector(String sector) {
+            return companies.stream().filter(company -> company.sector().equals(sector)).toList();
+        }
+
+        private String sectorIsin(int position) {
+            return DemoCompanies.isin(sectorIsinBody + (position + 1));
+        }
     }
 
-    public static java.util.Optional<java.math.BigDecimal> pointsPerPrice(String isin) {
-        return DemoCompanies.byIsin(isin).map(DemoIndexes::pointsPerPrice);
+    /** Near 10,000 points at the members' starting prices. */
+    private static final Basket XETRA = new Basket(INSTRUMENT, "DEMO", "Demoland", "Demo ", "DEMOIX", DemoCompanies.all(), new BigDecimal("15.35"));
+    /** Near 7,000 points at the members' given prices. */
+    private static final Basket US = new Basket(US_INSTRUMENT, "DEMOUS", "Demo-USA", "Demo US ", "DEMOUX", DemoUsCompanies.all(), new BigDecimal("2150"));
+
+    /** Every index with a level of its own. */
+    public static List<Basket> baskets() {
+        return List.of(XETRA, US);
+    }
+
+    public static Optional<Basket> basket(String isin) {
+        return baskets().stream().filter(basket -> basket.instrument().isin().equals(isin)).findFirst();
+    }
+
+    static Optional<Basket> basketOfInstrument(String instrumentId) {
+        return baskets().stream().filter(basket -> basket.instrument().id().equals(instrumentId)).findFirst();
     }
 
     private final Clock clock;
@@ -48,31 +100,27 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
 
     @Override public IndexCatalog collectCatalog(Progress progress) {
         List<MarketIndex> indexes = new ArrayList<>();
-        indexes.add(new MarketIndex(ALL_ISIN, "Demo-Index 12", "demo://index/alle", "Demoland", DemoCompanies.all().size(), null,
-                List.of(REGION)));
-        List<String> sectors = sectors();
-        for (int i = 0; i < sectors.size(); i++) {
-            String sector = sectors.get(i);
-            indexes.add(new MarketIndex(sectorIsin(i), "Demo " + sector, "demo://index/" + sector.toLowerCase(), "Demoland",
-                    members(sector).size(), null, List.of(REGION, new MarketIndex.IndexFilter("sector", sector, sector))));
+        for (Basket basket : baskets()) {
+            MarketIndex.IndexFilter region = new MarketIndex.IndexFilter("region", basket.region(), basket.regionLabel());
+            indexes.add(new MarketIndex(basket.instrument().isin(), basket.instrument().name(), "demo://index/" + basket.instrument().id(),
+                    basket.regionLabel(), basket.companies().size(), null, List.of(region)));
+            List<String> sectors = basket.sectors();
+            for (int i = 0; i < sectors.size(); i++) {
+                String sector = sectors.get(i);
+                indexes.add(new MarketIndex(basket.sectorIsin(i), basket.sectorPrefix() + sector,
+                        "demo://index/" + basket.instrument().id() + "/" + sector.toLowerCase(Locale.ROOT).replace(' ', '-'), basket.regionLabel(),
+                        basket.inSector(sector).size(), null, List.of(region, new MarketIndex.IndexFilter("sector", sector, sector))));
+            }
         }
         (progress == null ? Progress.NONE : progress).report(1, 1, "Demo-Indizes", indexes.size());
         return new IndexCatalog(clock.instant(), SOURCE, "demo://index", indexes);
     }
 
     @Override public IndexComposition collectMembers(MarketIndex index) {
-        List<IndexMember> members;
-        if (index.isin().equals(ALL_ISIN)) {
-            members = members(null);
-        } else {
-            List<String> sectors = sectors();
-            int position = -1;
-            for (int i = 0; i < sectors.size(); i++) if (sectorIsin(i).equals(index.isin())) position = i;
-            if (position < 0) {
-                return new IndexComposition(index.isin(), index.name(), clock.instant(), IndexComposition.Status.UNAVAILABLE, null, List.of(),
-                        SOURCE, "Die Demo-Daten kennen diesen Index nicht.");
-            }
-            members = members(sectors.get(position));
+        List<IndexMember> members = members(index.isin());
+        if (members.isEmpty()) {
+            return new IndexComposition(index.isin(), index.name(), clock.instant(), IndexComposition.Status.UNAVAILABLE, null, List.of(),
+                    SOURCE, "Die Demo-Daten kennen diesen Index nicht.");
         }
         return new IndexComposition(index.isin(), index.name(), clock.instant(), IndexComposition.Status.COMPLETE, members.size(), members,
                 SOURCE, null);
@@ -86,19 +134,17 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
                 to.members().size() - added.size());
     }
 
-    private static String sectorIsin(int position) {
-        return DemoCompanies.isin("DEMOIX" + (position + 1));
+    private static List<IndexMember> members(String isin) {
+        for (Basket basket : baskets()) {
+            if (basket.instrument().isin().equals(isin)) return members(basket.companies());
+            List<String> sectors = basket.sectors();
+            for (int i = 0; i < sectors.size(); i++) if (basket.sectorIsin(i).equals(isin)) return members(basket.inSector(sectors.get(i)));
+        }
+        return List.of();
     }
 
-    private static List<String> sectors() {
-        Set<String> sectors = new LinkedHashSet<>();
-        for (DemoCompanies.Company company : DemoCompanies.all()) sectors.add(company.sector());
-        return List.copyOf(sectors);
-    }
-
-    private static List<IndexMember> members(String sector) {
-        return DemoCompanies.all().stream().filter(company -> sector == null || company.sector().equals(sector))
-                .map(company -> new IndexMember(company.isin(), company.instrument().name(), null, null,
-                        "demo://unternehmen/" + company.instrument().id())).toList();
+    private static List<IndexMember> members(List<DemoCompanies.Company> companies) {
+        return companies.stream().map(company -> new IndexMember(company.isin(), company.instrument().name(), null, null,
+                "demo://unternehmen/" + company.instrument().id())).toList();
     }
 }

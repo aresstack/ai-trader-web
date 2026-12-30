@@ -5,6 +5,8 @@ import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -80,7 +82,7 @@ class MarketDepthPanelInteractionTest {
             onFx(() -> {
                 DesktopContext context = new DesktopContext(overview, null, null, null, null, connection[0], null,
                         Runnable::run);
-                panel[0] = new MarketDepthPanel(context);
+                panel[0] = new MarketDepthPanel(new PanelState("depth-1", PanelKind.DEPTH, null, null, 0, 0, false), context, null);
                 stage[0] = new Stage();
                 StackPane root = new StackPane(panel[0].node());
                 Scene scene = new Scene(root, 760, 300);

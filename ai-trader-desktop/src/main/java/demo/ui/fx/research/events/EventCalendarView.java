@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.HoldingPeriod;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -142,7 +143,9 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
             });
         }
         from.setId("events-from");
+        from.setAccessibleText("Zeitspanne von");
         to.setId("events-to");
+        to.setAccessibleText("Zeitspanne bis");
         for (ToggleButton kind : List.of(earnings, dividends, meetings, economic)) {
             kind.setSelected(true);
             kind.selectedProperty().addListener((observable, before, now) -> {
@@ -157,7 +160,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         importButton.setOnAction(event -> new EventImportDialog(this, calendar.clock()).show(getScene() == null ? null : getScene().getWindow()));
         IconButton refresh = new IconButton(Icons.REFRESH, "Angebundene Quellen neu abrufen");
         refresh.setId("events-refresh");
-        refresh.setOnAction(event -> refresh());
+        AdvisorMay.press(refresh).setOnAction(event -> refresh());
         Toolbar first = new Toolbar(today, week, span, from, to);
         first.separator();
         first.getChildren().addAll(earnings, dividends, meetings, economic);
@@ -165,12 +168,16 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         first.getChildren().addAll(importButton, refresh);
 
         scope.setId("events-scope");
+        scope.setTooltip(new Tooltip("Für wen die Termine gelten"));
         scope.setPrefWidth(190);
         scope.valueProperty().addListener((observable, before, now) -> {
             if (!adjusting) reload();
         });
         Label holdingLabel = new Label("Haltezeitraum");
         holdingLabel.getStyleClass().add("caption");
+        entryField.setAccessibleText("Haltezeitraum: Einstieg");
+        exitFromField.setAccessibleText("Haltezeitraum: Ausstieg frühestens");
+        exitToField.setAccessibleText("Haltezeitraum: Ausstieg spätestens");
         for (TextField field : List.of(entryField, exitFromField, exitToField)) {
             field.setPrefWidth(150);
             field.textProperty().addListener((observable, before, now) -> reload());

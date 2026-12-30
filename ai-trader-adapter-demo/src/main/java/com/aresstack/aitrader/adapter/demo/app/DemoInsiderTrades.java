@@ -57,10 +57,10 @@ public final class DemoInsiderTrades implements InsiderTradesPort {
 
     @Override public List<InsiderTransaction> load(String symbol, Set<String> knownFilingIds) {
         String wanted = symbol == null ? "" : symbol.strip().toUpperCase(Locale.ROOT);
-        DemoCompanies.Company company = DemoCompanies.all().stream()
-                .filter(candidate -> candidate.instrument().symbol().equals(wanted)).findFirst().orElse(null);
+        DemoCompanies.Company company = DemoCompanies.bySymbol(wanted).orElse(null);
         if (company == null) return List.of();
-        int index = DemoCompanies.all().indexOf(company);
+        // The reports of every company lie within the last three months.
+        int index = DemoCompanies.everywhere().indexOf(company) % DemoCompanies.all().size();
         LocalDate today = clock.instant().atZone(ZONE).toLocalDate();
         BigDecimal base = new BigDecimal(company.open() == null ? "100.00" : company.open());
         List<InsiderTransaction> lines = new ArrayList<>();

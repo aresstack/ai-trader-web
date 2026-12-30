@@ -17,7 +17,9 @@ public enum EventKind {
     /** A central bank decides on its interest rates; the subject is its country or the euro area. */
     CENTRAL_BANK("Notenbanksitzung"),
     /** Elections, summits, deadlines for tariffs and laws. */
-    POLITICS("Politik");
+    POLITICS("Politik"),
+    /** Options and futures of an exchange expire; the subject is the exchange's country. */
+    EXPIRY("Verfallstag");
 
     private final String label;
 
@@ -35,5 +37,13 @@ public enum EventKind {
 
     public boolean dividend() {
         return this == EX_DIVIDEND || this == DIVIDEND_PAYMENT;
+    }
+
+    /**
+     * Dates of a country rather than of a company. Several of them can fall on one day, so they are told
+     * apart by what they are called ({@link EventDetails.Economic#title()}).
+     */
+    public boolean titled() {
+        return this == ECONOMIC_RELEASE || this == CENTRAL_BANK || this == POLITICS || this == EXPIRY;
     }
 }

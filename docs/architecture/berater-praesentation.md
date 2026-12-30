@@ -8,14 +8,20 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 
 | Werkzeug | Wirkung |
 |---|---|
-| `view_list` | offene Fenster der aktiven Perspektive und die Fensterarten, die sich öffnen lassen |
-| `view_open(kind, instrument?)` | öffnet ein Fenster oder holt es nach vorn; ein Chart desselben Werts wird nicht doppelt geöffnet |
-| `view_read(panel, rows?, from?, containing?)` | Einstellungen mit ihren Wahlmöglichkeiten, Tabellen zeilenweise, Texte, und was das Fenster malt (z. B. erkannte Muster mit Id) |
-| `view_set(panel, setting, value)` | stellt eine Einstellung wie der Nutzer: Auswahl, Filtertext, Schalter, Reiter |
+| `view_list` | Perspektiven, offene Fenster der aktiven Perspektive und die Fensterarten, die sich öffnen lassen |
+| `view_open(kind, instrument?)` | öffnet ein Fenster oder holt es nach vorn; ein Chart desselben Werts wird nicht doppelt geöffnet. Mit dem Namen einer Perspektive wechselt es dorthin |
+| `view_window(panel, action)` | schließen, maximieren, wiederherstellen, minimieren |
+| `view_read(panel, rows?, from?, containing?)` | Einstellungen mit ihren Wahlmöglichkeiten, Knöpfe und Menüs, Tabellen zeilenweise, Texte, und was das Fenster malt (z. B. erkannte Muster mit Id) |
+| `view_set(panel, setting, value)` | stellt eine Einstellung wie der Nutzer: Auswahl, Filtertext, Datum, Schalter, Reiter; „leer“ leert ein Feld |
+| `view_press(panel, button)` | rahmt einen Knopf ein und drückt ihn, aber nur, wenn das Fenster ihn freigegeben hat (`AdvisorMay.press`) |
 | `view_point(panel, target, table?, select?)` | holt das Fenster nach vorn, rollt das Ziel in Sicht und rahmt es ein |
 | `view_point_end` | nimmt den Rahmen weg |
-| `whiteboard_draw`, `whiteboard_read`, `whiteboard_erase` | zeichnet auf dem [Whiteboard](whiteboard.md), liest es und entfernt eigene Elemente |
 
+`programm` als `panel` ist das Hauptfenster selbst: Menü, Suche, Perspektiven, Seitenleisten, Statusleiste.
+
+| Werkzeug | Wirkung |
+|---|---|
+| `whiteboard_draw`, `whiteboard_read`, `whiteboard_erase` | zeichnet auf dem [Whiteboard](whiteboard.md), liest es und entfernt eigene Elemente |
 | `chart_read(panel, candles?)` | Intervall und Spanne der Kerzen, Indikatoren (auch die wählbaren), Zeichnungen mit Id und Urheber, Zeichenwerkzeuge, Hervorhebungen, auf Wunsch die letzten Kerzen |
 | `chart_draw(panel, tool, points, text?, colour?, dash?, extend?)` | zeichnet mit einem Zeichenwerkzeug des Charts; Anker als `Zeit Kurs; Zeit Kurs` |
 | `chart_erase(panel, drawings)` | löscht Zeichnungen: eigene frei, die des Nutzers nach dessen Einstellung |
@@ -23,8 +29,17 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | `chart_highlight(panel, pattern, colour?)` | lässt alle Muster einer Art in einer Neonfarbe leuchten |
 | `chart_highlight_end(panel, highlight?)` | nimmt eine Hervorhebung oder alle wieder weg |
 
-Ziel von `view_point` ist die Id eines gemalten Elements, eine Zeilennummer, Worte einer Zeile, der Name einer
-Einstellung oder ein Wort aus den Texten des Fensters.
+Ziel von `view_point` ist eines davon:
+
+- die Id eines gemalten Elements (Muster, Kachel, Handelsplatz),
+- eine Zeilennummer oder Worte einer Zeile; `Zeile 2 > Kurs` ist eine einzelne Zelle,
+- der Name einer Einstellung, eines Knopfs, eines Reiters oder einer Spalte,
+- ein Weg in ein Menü: `Optionen > Drucken`, `Chart-Einstellungen > Intervall`, `Zeile 2 > Rechtsklick > Chart öffnen`.
+  Das Menü geht auf, der Eintrag ist markiert, ausgewählt wird nichts; es schließt sich mit dem Rahmen,
+- ein Wort aus den Texten des Fensters.
+
+Die Antwort nennt auch, was das Programm selbst zu dem Ziel erklärt (Tooltip, Begriff aus dem Lexikon). So kann ein
+Berater ein Bedienelement erklären, das er nicht kennt.
 
 ## Wer die Werkzeuge benutzt
 
@@ -36,13 +51,54 @@ Einstellung oder ein Wort aus den Texten des Fensters.
   ein Berater so aus den Fenstern; `AdvisorBrief` sagt ihm das nur, wenn die Werkzeuge wirklich angeboten sind.
   Ein Werkzeug, das scheitert, meldet dem Modell den Grund in Worten.
 
+## Dasselbe aus dem Programm heraus: `Stagehand`
+
+Die Werkzeuge `view_*` sind nur die Hülle um `demo.ui.fx.present.Stagehand`. Wer im Programm etwas öffnen, stellen oder
+zeigen will, ohne dass ein Modell beteiligt ist (die Trading-Schule, eine geführte Einrichtung), ruft es direkt:
+
+```java
+Stagehand hands = Stagehand.get();
+String chart = hands.open("chart", "Demo Bank AG");        // gibt die Fenster-Id
+String before = hands.value(chart, "Zeitraum").orElse(""); // zum Zurückstellen
+hands.set(chart, "Zeitraum", "1 Jahr");
+hands.point(chart, "Chart-Einstellungen > Intervall", "");
+hands.missing(chart, "Kopf-Schulter");                     // leer, wenn es das gibt, sonst der Grund in Worten
+hands.selected("news", "");                                // die gewählte Zeile
+hands.window("news");                                      // die Id, solange das Fenster zu sehen ist
+```
+
+- Ein Fenster meint man mit seiner Id oder, solange nur eines seiner Art offen ist, mit der Art. `programm` (auch `main`)
+  ist das Hauptfenster.
+- Was öffnet, stellt oder zeigt, wartet, bis es zu sehen ist, und gehört deshalb auf einen eigenen Thread, nie auf den
+  JavaFX-Thread. Nachsehen (`value`, `selected`, `missing`, `window`) geht von überall.
+- Was nicht geht, sagt eine `IllegalArgumentException` in Worten für den Nutzer. `missing`, `missingSetting` und
+  `missingButton` prüfen dasselbe vorher, ohne etwas zu rahmen oder zu ändern. So findet ein Test, dass ein Fenster
+  umgebaut wurde und eine Lektion ins Leere zeigt.
+- Die Grenzen unten gelten hier genauso.
+
 ## Wie ein Fenster dazu kommt
 
 Nichts, in den meisten Fällen. `PanelReader` liest ein Fenster aus dem, woraus es gebaut ist: Tabellen, Listen
-und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen), Auswahlfelder, Textfelder, Schalter,
-Auswahlmenüs und Reiter werden Einstellungen. Der Name einer Einstellung ist die erste Zeile ihres Tooltips,
-sonst ihr Platzhalter, ihre Beschriftung oder ihre Id. Ein neues Fenster ist damit ohne eigenen Code lesbar und
-bedienbar, solange seine Bedienelemente einen Tooltip oder eine Id haben.
+und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen, auch herausgerollte Zeilen und Spalten, für
+die gerade kein Platz ist), Auswahlfelder, Text- und Datumsfelder, Schalter, Auswahlmenüs, aufklappbare Bereiche und
+Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen.
+
+Ein Bedienelement heißt so, wie der Nutzer es liest (`Captions`): nach der Beschriftung davor oder darüber, auch
+„Laufzeit bis“ für das zweite Datum einer Zeile; sonst nach der ersten Zeile seines Tooltips, seinem Platzhalter oder
+seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit ohne eigenen Code lesbar und bedienbar. Es braucht nur:
+
+1. **Beschriftung oder Tooltip an jedem Bedienelement.** Was weder das eine noch das andere hat, versteht auch der
+   Nutzer nicht. Wo die Beschriftung etwas anderes meint, gibt `setAccessibleText` den Namen.
+2. **`AdvisorMay.press(knopf)` an jedem Knopf, der nur holt, rechnet oder blättert** (Suchen, Neu laden, Tag zurück).
+   Ein Berater kann dann eine Suche von den Kriterien bis zum Ergebnis vorführen. Nie an einem Knopf, der eine Order
+   sendet, ändert oder streicht, etwas des Nutzers löscht oder das Programm umstellt.
+3. **`AdvisorMay.open(knopf, menü)` an einem Knopf, der ein eigenes Kontextmenü öffnet.** Dann kann der Berater sagen,
+   was darin steht, und es zum Zeigen öffnen. Füllt sich das Menü erst beim Öffnen, übergibt man eine Funktion, die
+   die Einträge liefert. `MenuButton` und `ValueChip` gehen von selbst.
+
+`PanelReaderTest` zeigt an einem erfundenen Fenster, was daraus wird.
+
+Kennwortfelder werden nie gelesen, genannt oder gestellt.
 
 Nur was ein Fenster selbst malt, muss es selbst sagen: `WorkspacePanel.presentable()` liefert ein
 `Presentable` mit
@@ -51,7 +107,7 @@ Nur was ein Fenster selbst malt, muss es selbst sagen: `WorkspacePanel.presentab
 - `show(id)`: bringt es in Sicht und markiert es auf die Art des Fensters; liefert die Fläche für den Rahmen,
 - `release()`: nimmt die Markierung zurück,
 - `choices()`: Einstellungen, die nicht als Bedienelement auf der Fläche liegen (beim Chart Zeitraum, Intervall
-  und Darstellung, die im Einstellungsmenü stehen).
+  und Darstellung, die im Einstellungsmenü stehen), und in `where`, worauf man zeigt, wenn jemand fragt, wo das geht.
 
 Der Chart ist das erste Beispiel (`ChartPresentation`): Seine Elemente sind die erkannten Muster. `show`
 verschiebt den Ausschnitt, bis das Muster ganz zu sehen ist, und zeichnet dessen Linien wie unter der Maus. Welche
@@ -96,10 +152,12 @@ oder der Nutzer in dem Fenster eine Maustaste drückt.
 
 ## Grenzen, mit Absicht
 
-- Kein Werkzeug drückt einen Knopf. Ein Knopf tut etwas (senden, löschen, stornieren); Einstellungen wählen nur
-  aus, was zu sehen ist.
+- Ein Berater drückt nur Knöpfe, die ein Fenster freigegeben hat. Jeden anderen zeigt er, und der Nutzer drückt.
+- Aus einem Menü wählt er nie etwas aus, er zeigt nur den Weg.
 - Das Orderfenster und das Beraterfenster werden gezeigt und gelesen, aber nicht bedient
-  (`ViewTools.operable`). Damit kann kein Werkzeug hier eine Order aufgeben, ändern oder streichen.
+  (`Stagehand.operable`), was immer darin freigegeben wäre. Damit kann kein Werkzeug hier eine Order aufgeben, ändern
+  oder streichen.
+- Im Hauptfenster (`programm`) drückt er keinen Knopf.
 
 ## Was noch fehlt
 
@@ -122,7 +180,7 @@ Der Branchenvergleich besteht nur aus Tabellen und braucht nichts Eigenes.
 Offen:
 
 - Hängt ein schwebendes Fenster der Mitte über den Rand der Arbeitsfläche, rückt `view_point` es so weit herein,
-  dass das Gezeigte zu sehen ist (`ViewTools.bringIn`, Größe bleibt). Ein maximiertes Fenster und die
+  dass das Gezeigte zu sehen ist (`Stagehand`, Größe bleibt). Ein maximiertes Fenster und die
   Werkzeugfenster am Rand bleiben, wo sie sind; was in einem Fenster selbst abgeschnitten ist, wird nur so weit
   gerahmt, wie es zu sehen ist.
 - Mit einem echten Modell und mit Live-Daten ist das Zeigen noch nicht durchgespielt.

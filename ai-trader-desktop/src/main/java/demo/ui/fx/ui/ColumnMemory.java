@@ -83,6 +83,36 @@ public final class ColumnMemory {
     public record Sort(String column, boolean descending) {
     }
 
+    /** Where one table keeps what the user has made of it; a window with settings of its own brings its own. */
+    public interface Store {
+        /** For a table that keeps nothing. */
+        Store NONE = new Store() {
+            @Override public Layout load() {
+                return Layout.NONE;
+            }
+
+            @Override public void save(Layout layout) {
+            }
+        };
+
+        Layout load();
+
+        void save(Layout layout);
+    }
+
+    /** The place of one kind of table in this memory. */
+    public Store table(String name) {
+        return new Store() {
+            @Override public Layout load() {
+                return of(name);
+            }
+
+            @Override public void save(Layout layout) {
+                change(name, before -> layout);
+            }
+        };
+    }
+
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
     private final Map<String, Layout> tables = new TreeMap<>();
     private Path file;
