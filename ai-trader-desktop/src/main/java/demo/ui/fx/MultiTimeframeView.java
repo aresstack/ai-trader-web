@@ -4,6 +4,8 @@ import com.aresstack.aitrader.analysis.timeframe.MultiTimeframeAnalysis;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframeMode;
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.chart.DayWindow;
+import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -531,17 +533,40 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.refresh();
         long request = ++version;
         LocalDate today = LocalDate.now();
+        VenueHours hours = VenueHours.of(instrument, listing);
         for (Timeframe timeframe : preferences.enabledLongestFirst()) {
-            executor.submit(() -> subscribe(request, listing, timeframe, today));
+            if (timeframe == Timeframe.ONE_DAY) {
+                DayWindow day = DayWindow.of(hours, java.time.Instant.now(), timeframe.period());
+                executor.submit(() -> subscribeDay(request, listing, day));
+            } else {
+                executor.submit(() -> subscribe(request, listing, timeframe, timeframe.request(today), java.util.function.UnaryOperator.identity()));
+            }
         }
     }
 
-    private void subscribe(long request, Listing target, Timeframe timeframe, LocalDate today) {
+    /**
+     * The last trading day of the venue in minutes. Before the first trades of a day, or after a holiday
+     * nobody knew of, the answer is empty; then the days before are asked for.
+     */
+    private void subscribeDay(long request, Listing target, DayWindow day) {
+        subscribe(request, target, Timeframe.ONE_DAY, day.request(), candles -> {
+            java.util.Optional<DayWindow> wider = candles.size() < 2 ? day.widened(candles) : java.util.Optional.empty();
+            if (wider.isEmpty()) return Timeframe.ONE_DAY.select(candles, day.hours().zone());
+            executor.submit(() -> subscribeDay(request, target, wider.get()));
+            return null;
+        });
+    }
+
+    /** @param selected what the timeframe shows of an answer; null when it waits for another one */
+    private void subscribe(long request, Listing target, Timeframe timeframe, com.aresstack.aitrader.domain.HistoryRequest history,
+            java.util.function.UnaryOperator<List<com.aresstack.aitrader.domain.Candle>> selected) {
         try {
-            Subscription created = overview.subscribeHistory(target, timeframe.request(today),
+            Subscription created = overview.subscribeHistory(target, history,
                     snapshot -> Platform.runLater(() -> {
                         if (closed || version != request) return;
-                        analysis.put(timeframe, timeframe.select(snapshot.candles(), java.time.ZoneId.systemDefault()));
+                        List<com.aresstack.aitrader.domain.Candle> candles = selected.apply(snapshot.candles());
+                        if (candles == null) return;
+                        analysis.put(timeframe, candles);
                         received(timeframe);
                         updateLevels(timeframe, request);
                     }),

@@ -74,7 +74,8 @@ public final class DemoBroker implements BrokerSessionPort {
         indexes = new DemoIndexes(environment.clock());
         capabilities = new DemoOrderCapabilities(Map.of("XETRA", DemoOrderCapabilities.EXCHANGE,
                 TradingFixtures.VENUE, DemoOrderCapabilities.REGIONAL, DemoMarket.DELAYED_VENUE, DemoOrderCapabilities.REGIONAL,
-                DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE));
+                DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE, DemoUsCompanies.NYSE, DemoOrderCapabilities.EXCHANGE,
+                DemoUsCompanies.NASDAQ, DemoOrderCapabilities.EXCHANGE));
         liveTrading = new DemoLiveTrading();
         // Like a broker before the login: nothing answers until the application connects.
         supply.disconnect();
