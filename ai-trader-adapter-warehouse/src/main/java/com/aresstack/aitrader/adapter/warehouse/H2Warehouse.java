@@ -37,8 +37,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * The analysis data store in one H2 database file. Three logically separate areas share it: what sources
@@ -591,23 +589,7 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
     // ---- a copy while it is open ----
 
     @Override public synchronized void copyTo(Path target) throws IOException {
-        Path packed = Files.createTempFile("aitrader-", ".zip");
-        try (Statement statement = connection.createStatement()) {
-            // The database's own way to a complete copy while it is in use: its file, packed.
-            statement.execute("BACKUP TO '" + packed.toAbsolutePath().toString().replace("'", "''") + "'");
-            try (ZipInputStream files = new ZipInputStream(Files.newInputStream(packed))) {
-                for (ZipEntry entry = files.getNextEntry(); entry != null; entry = files.getNextEntry()) {
-                    if (!entry.getName().endsWith(FILE)) continue;
-                    Files.copy(files, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                    return;
-                }
-            }
-            throw new IOException("The copy holds no " + FILE + ".");
-        } catch (SQLException failure) {
-            throw new IOException("Der Analysespeicher lässt sich nicht kopieren.", failure);
-        } finally {
-            Files.deleteIfExists(packed);
-        }
+        H2Copy.of(connection, FILE, target);
     }
 
     /** Rows are only added, apart from links that are marked as retired, so counting them tells every change. */

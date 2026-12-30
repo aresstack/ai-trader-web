@@ -9,6 +9,12 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   auch ohne Verbindung ansehen.
 - **Kaufen und verkaufen:** Rechtsklick auf ein Wertpapier, dann „Im Übungskonto kaufen“ oder „verkaufen“. Die Ordermaske
   öffnet sich fertig ausgefüllt und zeigt beim Tippen Kurswert, Gebühr und Summe.
+- **Schein auf eine Aktie oder einen Index kaufen:** Rechtsklick, dann „Passenden Schein im Übungskonto kaufen“. Das Menü
+  zeigt den besten Schein aus bis zu drei Arten, die in „Mein Handel“ stehen, und was er am Ziel bringt und am Stopp
+  kostet. Ein Klick füllt die Ordermaske mit Stückzahl, Ziel und Stopp aus. Im Chart ist der Kurs unter der Maus das Ziel,
+  sonst eine übliche Bewegung.
+- **Im Depot:** Ein Klick auf eine Position zeigt sie in Chart und Nachrichten daneben. Bei einem Schein steht unter den
+  Positionen, wie viel Zeit und Bewegung er noch braucht.
 - **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro.
 - **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine
   Ausführung streicht die andere.
@@ -45,6 +51,18 @@ und einen eigenen `OrderTradingPort`.
 - `TradingGate` und `TbmxReadOnlyGuard` sind unverändert: Auf einer echten Verbindung bleibt die Bank gesperrt.
 
 Geprüft in `PracticeOrderSafetyTest` und `PracticeSafetyTest`.
+
+## Welche Scheine angeboten werden
+
+`ProductOffers` bestimmt die Fragen an die Produktsuche (`FittingProducts`), `ProductMenu` zeigt die Antworten:
+
+- Arten, Einsatz, höchster Verlust und Haltedauer kommen aus „Mein Handel“, die bevorzugte Art steht oben. Wer dort nur
+  steigende Kurse handelt, bekommt keine Puts. Wer nur Aktien kauft, sieht den Eintrag nicht.
+- Ein Kurs im Chart gilt als Ziel, wenn er 2 bis 40 Prozent entfernt ist. Der Stopp liegt halb so weit auf der anderen
+  Seite.
+- Gesucht wird nur, solange das Menü offen ist.
+- Die Stückzahl passt zum Stopp: Wird er erreicht, kostet der Kauf höchstens den Verlust je Trade. Deshalb gehen Ziel und
+  Stopp mit in die Maske.
 
 ## Für andere Fenster
 

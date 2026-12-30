@@ -90,9 +90,10 @@ class SignalSourceTest {
         assertEquals(Candidate.Role.LEAD, idea.role());
         assertEquals(Horizon.DAYS, idea.horizon());
         assertNull(idea.levels(), "Stopp und Ziel kommen aus dem Kursverlauf");
-        assertEquals("Signal „Doppelboden, Ausbruch“ vom 9. März: Danach standen Kurse nach zehn Handelstagen im Mittel +1,9 %, vergleichbare Aktien +0,6 %.",
+        assertEquals("Signal „Doppelboden, Ausbruch“ vom 9. März: Danach blieben bisher im Mittel +1,4 %, sonst waren es +0,1 %.",
                 idea.reasons().getFirst().text());
-        assertEquals("214 frühere Fälle, deutsche Aktien im Aufwärtstrend, 38 Werte, 03/2017 bis 03/2026", idea.reasons().getFirst().basis());
+        assertEquals("214 frühere Fälle, jeweils nach zehn Handelstagen und nach Kosten, deutsche Aktien im Aufwärtstrend, 38 Werte, 03/2017 bis 03/2026. "
+                + "Zum Vergleich ähnliche Aktien in derselben Zeit.", idea.reasons().getFirst().basis());
         assertEquals(19, idea.points(), "gezählt wird, was mit Sicherheit bleibt: 0,5 Punkte");
 
         TrackRecord record = idea.record();
@@ -121,7 +122,7 @@ class SignalSourceTest {
         Candidate warning = find(new Measured().signal("Schulter-Kopf-Schulter", Verdict.WORSE, -1.2, 0.6, 0.6)).getFirst();
         assertEquals(Candidate.Role.SUPPORT, warning.role());
         assertEquals(List.of(), warning.reasons());
-        assertTrue(warning.objections().getFirst().text().contains("im Mittel −1,2 %, vergleichbare Aktien +0,6 %"), warning.objections().toString());
+        assertTrue(warning.objections().getFirst().text().contains("im Mittel −1,7 %, sonst waren es +0,1 %"), warning.objections().toString());
     }
 
     @Test void whileNothingIsMeasuredYetTheUserIsTold() {

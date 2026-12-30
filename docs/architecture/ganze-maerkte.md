@@ -11,7 +11,7 @@ entsteht und aktuell bleibt. Er baut auf den [Tageskursen ganzer Märkte](tagesk
 | `StockFacts` | Eine Aktie: ihre Tageskerzen, ihr Unternehmen und alles, was daraus folgt (Indikatoren, Muster, Kennzahlen). |
 | `MarketFacts` | Ein Markt: seine Aktien, der gemeinsame Handelstag, Branche und Markt im Vergleich, Termine. |
 | `StockDesk` | Hält `MarketFacts` für jeden gefragten Markt aktuell und sagt, wenn sich etwas geändert hat. |
-| `SearchDesk` | Lässt die Suchen laufen und meldet neue Treffer. `SearchBook` kennt die fertigen und die eigenen Suchen. |
+| `SearchDesk` | Lässt die Suchen laufen. `SearchBook` kennt die fertigen und die eigenen Suchen, `SearchBells` ihre Glocken. |
 
 `StockDesk` und `SearchDesk` stehen in `context.research()`:
 
@@ -63,9 +63,23 @@ sector: Technologie|Halbleiter
 Links und rechts stehen eine Zahl, ein Maß (`Measure`) oder ein Indikator des Charts mit seinen Einstellungen. Die
 fertigen Suchen stehen in `ReadySearches`. Ein Treffer ist „neu“, wenn die Aktie am Handelstag davor noch keiner war.
 
-Hat eine Suche die Glocke, läuft sie auch ohne offenes Fenster in dem Markt mit, in dem die Glocke gesetzt wurde.
-Jede Aktie wird je Handelstag einmal gemeldet, mehrere neue Treffer in einer Meldung (`Notifications`). Eigene Suchen
-haben die Glocke von Anfang an, fertige nicht.
+Wie streng Muster erkannt werden, gilt für das ganze Programm (`PatternRules`). Ändert sich das, laufen die Suchen nach
+Mustern sofort neu.
+
+## Die Glocke ist ein Alarm
+
+Eine Suche mit Glocke ist ein Alarm der Art `screener` mit dem Profil `<Suche>@<Markt>` ([Kursalarme](kursalarme.md)).
+Es gibt keine zweite Liste: Wer den Alarm in der Alarmliste löscht, schaltet die Glocke aus, und umgekehrt. Sie läuft
+auch ohne offenes Fenster. `SearchBells` reicht neue Treffer an den `AlertDesk` weiter, jede Aktie je Handelstag einmal.
+Was schon Treffer war, als die Glocke gesetzt oder der Markt zum ersten Mal vollständig gelesen wurde, ist keine Neuigkeit.
+Eigene Suchen haben die Glocke von Anfang an, fertige nicht. `AlertSearches` bietet die Suchen im Dialog für Alarme an.
+
+## Das Fenster
+
+`SearchView` zeigt Suchen, Treffer und Chart. Ab 940 Punkten Breite stehen die drei nebeneinander, ab 580 werden die
+Suchen zur Liste zum Aufklappen, darunter steht der Chart unter den Treffern, und unter 420 Punkten Höhe bleibt nur die
+Liste. Es merkt sich Markt, Suche, Spalten, Zeitraum und Breiten (`ViewMemory`). `SearchPanel` ist das Fenster dazu und
+der Reiter in der Marktübersicht. Die alte Ansicht für Listen aus Finviz (`ScreenerView`) öffnet sich über ⋯.
 
 ## Noch nicht mit einer echten Anmeldung geprüft
 
