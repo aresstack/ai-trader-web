@@ -255,6 +255,20 @@ menu.getItems().add(MenuTips.tip(item, "Stellt die Fenster wieder so hin, wie di
 Er steht neben dem Menü und verdeckt keinen Eintrag. Er geht auch an ausgegrauten Einträgen, dort sagt er, warum es
 gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
 
+## Tooltips in Tabellen: `CellTip`
+
+Jeder `Tooltip` ist ein eigenes kleines Fenster, dessen Stil beim Anlegen nachgeschlagen wird. `setTooltip(new Tooltip(…))` in
+`updateItem` kostet darum mehr als der ganze Rest der Tabelle, bei jedem Öffnen und bei jedem Scrollen. Mit `CellTip` teilen
+sich alle Zellen einen einzigen, und gefragt wird erst, wenn die Maus auf der Zelle steht:
+
+```java
+private final CellTip tips = new CellTip();                                  // einer je Tabelle
+
+tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle
+```
+
+Ein leerer Text heißt: kein Tooltip. Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst.
+
 ## Karte eines Wertpapiers: `InstrumentCard`
 
 `InstrumentCard.install(feld, () -> instrument, links)` zeigt, sobald die Maus auf dem Feld ruht, Name, WKN und ISIN mit je einem

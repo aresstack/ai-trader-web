@@ -160,7 +160,12 @@ class TradingDeskDemoRunTest {
                 return null;
             });
 
-            demo.ui.fx.trading.StrategiesView strategies = onFx(() -> new demo.ui.fx.trading.StrategiesView(fx.context, fx.workspace));
+            demo.ui.fx.trading.StrategiesView strategies = onFx(() -> {
+                var focus = fx.workspace.focusSelection().orElseThrow();
+                var made = new demo.ui.fx.trading.StrategiesView(fx.context, fx.workspace, focus::instrument);
+                made.showInstrument(focus.instrument(), focus.listing());
+                return made;
+            });
             fx.show(strategies, Theme.DARK, 1100, 760);
             FxHarness.awaitTrue(() -> onFx(() -> !((javafx.scene.control.TableView<?>) strategies.lookup("#strategies-buy")).getItems().isEmpty()
                     && !text(strategies, "#strategy-verdict").isBlank()));
