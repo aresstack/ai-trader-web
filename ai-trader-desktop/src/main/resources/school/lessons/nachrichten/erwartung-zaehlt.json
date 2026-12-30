@@ -5,8 +5,8 @@
   "advisor": "handel",
   "opening": "Die Firma meldet einen Rekordgewinn, und der Kurs fällt. Das ist kein Irrtum, sondern der Normalfall an der Börse.",
   "steps": [
-    {"say": "Der Kurs enthält schon, was alle erwarten. Bewegt wird er nur vom Unterschied zwischen Erwartung und Wirklichkeit."},
-    {"say": "Unser Beispiel: Alle rechnen mit einem Gewinn von einem Euro zwanzig je Aktie. Die Firma meldet einen Euro zehn, das ist mehr als im letzten Jahr und trotzdem zu wenig."},
+    {"say": "Der Kurs enthält schon, was alle erwarten. Bewegt wird er nur vom Unterschied zwischen Erwartung und Wirklichkeit.", "picture": "erwartung.svg"},
+    {"say": "Unser Beispiel: Alle rechnen mit einem Gewinn von einem Euro zwanzig je Aktie. Die Firma meldet einen Euro zehn, das ist mehr als im letzten Jahr und trotzdem zu wenig.", "picture": "erwartung.svg"},
     {"ask": "Eine Firma verdient zehn Prozent mehr als vor einem Jahr, erwartet waren zwanzig. Was macht der Kurs meistens?", "choices": ["Er fällt", "Er steigt, zehn Prozent sind doch gut", "Er bleibt gleich"], "right": 0, "because": ["Genau. Gemessen wird an der Erwartung, nicht am Vorjahr.", "Gut ja, aber die Hoffnung war größer.", "Dafür müsste die Erwartung genau getroffen werden."]},
     {"say": "Deshalb gibt es an der Börse einen alten Spruch: Kaufen, wenn das Gerücht kommt, verkaufen, wenn die Nachricht kommt. Der Kurs läuft der Meldung oft voraus."},
     {"say": "Schau dir den Chart vor der Nachricht an. Ist er vorher schon stark gestiegen, war die gute Nachricht wahrscheinlich längst eingepreist.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "3 Monate"}}]},

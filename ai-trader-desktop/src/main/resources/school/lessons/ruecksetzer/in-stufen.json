@@ -6,8 +6,8 @@
   "needs": ["ruecksetzer/worauf-warten"],
   "opening": "Alles auf einmal kaufen oder in drei Schritten? Beides geht, aber nur eins davon verzeiht dir einen zu frühen Einstieg.",
   "steps": [
-    {"say": "Statt dreihundert Aktien auf einmal kaufst du dreimal hundert, zu festgelegten Kursen. So findest du einen vernünftigen Durchschnitt, ohne den Tiefpunkt zu kennen."},
-    {"say": "Unser Beispiel: hundert Stück bei zwanzig Euro, hundert bei achtzehn und hundert bei sechzehn. Dein Durchschnitt liegt bei achtzehn Euro."},
+    {"say": "Statt dreihundert Aktien auf einmal kaufst du dreimal hundert, zu festgelegten Kursen. So findest du einen vernünftigen Durchschnitt, ohne den Tiefpunkt zu kennen.", "picture": "stufen.svg"},
+    {"say": "Unser Beispiel: hundert Stück bei zwanzig Euro, hundert bei achtzehn und hundert bei sechzehn. Dein Durchschnitt liegt bei achtzehn Euro.", "picture": "stufen.svg"},
     {"ask": "Alle drei Käufe sind gemacht, die Aktie steht wieder bei zwanzig Euro. Wie viel bist du im Plus?", "choices": ["600 Euro", "Nichts, sie steht ja bei meinem ersten Kaufkurs", "900 Euro"], "right": 0, "because": ["Richtig, 300 Aktien mal 2 Euro.", "Beim ersten Kauf stimmt das. Die beiden anderen waren billiger.", "Du hast 300 Aktien, und jede steht 2 Euro über deinem Durchschnitt."]},
     {"say": "Der wichtigste Satz dazu: Alle Stufen stehen fest, bevor du die erste kaufst. Sonst ist es kein Plan, sondern Hoffnung in Scheiben."},
     {"say": "Und jede Stufe braucht einen Grund. Eine Unterstützung ist einer, zwei Euro billiger ist keiner."},

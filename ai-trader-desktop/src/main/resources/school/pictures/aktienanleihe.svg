@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="74" y1="206" x2="452" y2="206" stroke-width="1" stroke-opacity="0.4"/>
+  <polyline points="74,191.1 303.1,42.6 452,42.6" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="74" y1="72.3" x2="452" y2="72.3" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="78" y="64.3" font-size="15">eingesetzt 1.000 €</text>
+  <circle cx="154.2" cy="139.1" r="5.5" fill="#d0524f" stroke="none"/>
+  <text x="168.2" y="147.1" font-size="15">zehn Aktien und die Zinsen</text>
+  <circle cx="257.3" cy="72.3" r="5.5" stroke="none"/>
+  <text x="271.3" y="94.3" font-size="15">ab 92 € im Plus</text>
+  <text x="452" y="33.6" font-size="15" text-anchor="end" font-weight="bold">1.080 €, mehr wird es nie</text>
+  <line x1="303.1" y1="206" x2="303.1" y2="212" stroke-width="1.5"/>
+  <text x="303.1" y="228" font-size="15" text-anchor="middle">Basispreis 100 €</text>
+  <text x="263" y="252" font-size="15" text-anchor="middle">Kurs der Aktie nach einem Jahr</text>
+</svg>

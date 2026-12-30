@@ -40,9 +40,9 @@ Was hier steht, liest der Lader genau so. Geprüft wird es mit
 
     bash gradlew :ai-trader-desktop:test --tests demo.ui.fx.research.school.SchoolFilesTest
 
-Die Meldungen nennen Datei, Schritt und was zu ändern ist. Verweise auf Lektionen, Begriffe und Anleitungen, die es noch
-nicht gibt, listet der Test nur auf; sind alle Inhalte geschrieben, wird `COMPLETE` im Test auf `true` gestellt, dann sind
-auch sie ein Fehler.
+Die Meldungen nennen Datei, Schritt und was zu ändern ist. Auch ein Verweis auf eine Lektion, einen Begriff oder eine
+Anleitung, die es nicht gibt, ist ein Fehler. Was gelehrt wird, welche Zahlen zusammengehören und woher sie kommen, steht in
+[domain/trading-schule-inhalte.md](../domain/trading-schule-inhalte.md).
 
 Unbekannte Felder sind ein Fehler, damit Tippfehler auffallen. Alles UTF-8, unter
 `ai-trader-desktop/src/main/resources/school/`.

@@ -24,6 +24,7 @@ final class NewsPanel implements WorkspacePanel {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Nachrichten");
     private final CheckMenuItem onlySelected = new CheckMenuItem("Nur ausgewähltes Instrument");
     private final com.aresstack.aitrader.application.port.Subscription events;
+    private final com.aresstack.aitrader.application.news.NewsInGerman german;
     private PanelState state;
 
     private final FxWorkspace tradingWorkspace;
@@ -33,7 +34,8 @@ final class NewsPanel implements WorkspacePanel {
         this.context = context;
         this.tradingWorkspace = workspace;
         view = new LiveNewsView(context.news(), context.articles(), context.connection());
-        context.research().find(com.aresstack.aitrader.application.news.NewsInGerman.class).ifPresent(view::setGerman);
+        german = context.research().findOr(com.aresstack.aitrader.application.news.NewsInGerman.class, com.aresstack.aitrader.application.news.NewsInGerman.none());
+        view.setGerman(german);
         onlySelected.setOnAction(event -> workspace.execute(
                 new WorkspaceCommand.ConfigureNews(this.state.panelId(), onlySelected.isSelected())));
         view.showFilterToggle(true);
@@ -52,7 +54,9 @@ final class NewsPanel implements WorkspacePanel {
 
     /** Hands a headline to the advisor in front, attached to the next question like a file. */
     private void askAdvisor(com.aresstack.aitrader.domain.NewsHeadline headline) {
-        String text = headline.headline() == null ? "" : headline.headline().strip();
+        String original = headline.headline() == null ? "" : headline.headline().strip();
+        // The advisor finds the row by its words, so they are the ones on screen.
+        String text = german.shown(original);
         String name = text.length() > 48 ? text.substring(0, 47).stripTrailing() + "…" : text;
         if (name.isEmpty()) return;
         StringBuilder details = new StringBuilder("Fenster ").append(state.panelId()).append(" (Nachrichten)");
@@ -61,8 +65,9 @@ final class NewsPanel implements WorkspacePanel {
             details.append(" · ").append(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
                     .withZone(java.time.ZoneId.systemDefault()).format(headline.time()));
         }
-        details.append("\nÜberschrift: ").append(text)
-                .append("\nview_read liest die Meldungen dieses Fensters, view_point rahmt diese mit Worten aus der Überschrift ein.");
+        details.append("\nÜberschrift: ").append(text);
+        if (!text.equals(original)) details.append("\nIm Original: ").append(original);
+        details.append("\nview_read liest die Meldungen dieses Fensters, view_point rahmt diese mit Worten aus der Überschrift ein.");
         demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
                 demo.ui.fx.assistant.Suggestions.NEWS_ITEM, name, details.toString()));
     }

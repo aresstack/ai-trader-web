@@ -89,7 +89,7 @@ final class WatchMenus {
         up.setDisable(!single || !owner.ownOrder());
         down.setDisable(!single || !owner.ownOrder());
         MenuItem remove = item(marked.size() < 2 ? "Entfernen" : marked.size() + " Einträge entfernen", owner::remove);
-        ContextMenu menu = new ContextMenu(chart, order, new SeparatorMenuItem(), groups(marked), up, down, new SeparatorMenuItem(), remove, new SeparatorMenuItem());
+        ContextMenu menu = new ContextMenu(chart, order, InstrumentActions.place(), groups(marked), up, down, new SeparatorMenuItem(), remove, new SeparatorMenuItem());
         menu.getItems().addAll(owner.exports());
         InstrumentActions.attach(context.research(), menu, () -> one.get().map(row -> {
             InstrumentTransfer entry = WatchTransfers.of(row);

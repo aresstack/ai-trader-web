@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="150" y1="128" x2="464" y2="128" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <polyline points="16,40 22.3,43.4 28.6,49.5 34.9,54.7 41.1,59.7 47.4,66.9 53.7,72.7 60,78 66.7,85.5 73.3,89.4 80,92 86.7,94.5 93.3,98.3 100,104 106,115.8 112,128.1 118,141.5 124,154.7 130,166.2 136,178.8 142,190.4 148,200 154.4,193.2 160.8,185.2 167.2,176.7 173.6,171.8 180,164.9 186.4,156 192.8,147.8 199.2,143.4 205.6,134.9 212,128 218.4,135.4 224.9,142.7 231.3,150 237.8,155.7 244.2,161.3 250.7,167.5 257.1,173.4 263.6,181.1 270,190 276,183.6 282,179.6 288,173 294,167 300,161.6 306,156.9 312,151.2 318,142 324,139.4 330,134 336,128 342.4,122.8 348.8,115.6 355.2,107 361.6,101.6 368,96 374,91.2 380,89.1 386,86.2 392,80.9 398,80.3 404,77.3 410,72 416,68.8 422,65 428,62.6 434,56.4 440,54.1 446,51.7 452,48.8 458,45.8 464,44" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="148" cy="200" r="5.5" stroke="none"/>
+  <circle cx="270" cy="190" r="5.5" stroke="none"/>
+  <circle cx="212" cy="128" r="4" stroke="none"/>
+  <text x="148" y="226" font-size="14" text-anchor="middle">erstes Tief</text>
+  <text x="270" y="216" font-size="14" text-anchor="middle">zweites Tief:</text>
+  <text x="270" y="234" font-size="14" text-anchor="middle">nicht mehr tiefer</text>
+  <text x="188" y="116" font-size="14" text-anchor="middle">Hoch dazwischen</text>
+  <circle cx="336" cy="128" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <text x="464" y="150" font-size="14" text-anchor="end">erst hier bestätigt</text>
+</svg>
