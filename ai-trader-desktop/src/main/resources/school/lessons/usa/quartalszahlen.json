@@ -15,7 +15,7 @@
     {"ask": "Deine Aktie meldet morgen, du bist zwölf Prozent im Plus und kein Anleger für zehn Jahre. Was ist vernünftig?", "choices": ["Einen Teil verkaufen und den Rest laufen lassen", "Alles behalten, es lief ja gut", "Schnell noch nachkaufen"], "right": 0, "because": ["Eine gute Lösung, sie kostet dich nur die Hälfte der Nerven.", "Kann klappen. Es ist aber eine Wette auf eine Nacht.", "Dann wettest du noch mehr auf eine Zahl, die niemand kennt."]},
     {"say": "Die Firmen melden in Wellen: Mitte Januar, April, Juli und Oktober geht es los, die Banken zuerst. In diesen Wochen lohnt sich jeden Abend ein Blick in den Kalender."},
     {"say": "In den USA wird übrigens darüber gestritten, ob Firmen künftig nur noch zweimal im Jahr berichten müssen. Bis Ende zweitausendsechsundzwanzig war dazu nichts beschlossen."},
-    {"task": "Jetzt du: Such im Kalender, wann deine nächste Aktie berichtet. Steht der Termin vor oder nach dem Handel?", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben wählst du Quartalszahlen, und mit dem Pfeil blätterst du weiter."}
+    {"task": "Jetzt du: Such im Kalender, wann deine nächste Aktie berichtet. Steht der Termin vor oder nach dem Handel?", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Fenster öffnen in der Gruppe Markt. Oben wählst du Quartalszahlen, und mit dem Pfeil blätterst du weiter."}
   ],
   "remember": "Es zählt die Überraschung, nicht der Gewinn. Und entscheide vor den Zahlen, wie viel du in der Nacht halten willst.",
   "next": ["nachrichten/erwartung-zaehlt", "unternehmen/quartalsbericht"],

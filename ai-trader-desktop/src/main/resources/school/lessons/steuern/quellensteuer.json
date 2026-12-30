@@ -16,7 +16,7 @@
     {"ask": "Du willst eine US-Aktie für drei Wochen kaufen. Wie wichtig ist die US-Steuer für dich?", "choices": ["Nur wichtig, wenn in dieser Zeit eine Dividende kommt", "Sehr wichtig, sie nehmen auch vom Gewinn etwas", "US-Aktien sind für Deutsche steuerfrei"], "right": 0, "because": ["Richtig. Auf deinen Kursgewinn behalten die USA in der Regel nichts ein.", "In der Regel nicht. Den Kursgewinn versteuerst du nur in Deutschland.", "Das wäre etwas. Die deutsche Steuer gilt auch für US-Aktien."]},
     {"say": "Und noch etwas überrascht viele. Versteuert wird in Euro, und zwar mit dem Wechselkurs vom Kauftag und vom Verkaufstag, also zählt auch ein Gewinn aus dem Dollar."},
     {"say": "US-Firmen zahlen ihre Dividende meistens viermal im Jahr. Die Termine stehen im Kalender.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Dividenden"}}]},
-    {"task": "Jetzt du: Such im Kalender die nächste Dividende einer US-Aktie, die dich interessiert.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben wählst du Dividenden, und mit dem Pfeil blätterst du weiter."}
+    {"task": "Jetzt du: Such im Kalender die nächste Dividende einer US-Aktie, die dich interessiert.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Fenster öffnen in der Gruppe Markt. Oben wählst du Dividenden, und mit dem Pfeil blätterst du weiter."}
   ],
   "remember": "Die USA nehmen fünfzehn Prozent der Dividende, und Deutschland rechnet sie an. Auf Kursgewinne greift nur das deutsche Finanzamt zu.",
   "next": ["usa/dollar-und-euro", "unternehmen/wachstum-oder-dividende"],

@@ -1,0 +1,323 @@
+package demo.ui.fx.research.ideas;
+
+import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.domain.ideas.IdeaDirection;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
+
+/** What to buy, what to do with what one has and what to watch, below each other; a card for every idea. */
+final class IdeaList extends ListView<BoardLine> {
+    /** Left and right of a card, and the room a scroll bar may take. */
+    private static final double AROUND = 16;
+    /** The space between a number and its unit, or between a day and its month. */
+    private static final Pattern UNIT = Pattern.compile("(?<=\\d) (?=[%€$£]|Mio\\.|Mrd\\.)|(?<=\\d\\.) (?=Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)|(?<=Mio\\.|Mrd\\.) (?=[€$£])");
+
+    /** What a card can ask the window for. */
+    interface Actions {
+        void showAgain(IdeaEntry entry);
+
+        void watch(WatchIdea watch);
+
+        /** Whether an alarm waits for this condition. */
+        boolean watched(WatchIdea watch);
+
+        /** The user wants to see the chart of the share. */
+        void open(BoardLine line);
+    }
+
+    private final Courses courses;
+    private final Supplier<LocalDate> today;
+    private final Supplier<TraderProfile> profile;
+    private final Actions actions;
+    private final ReadOnlyObjectWrapper<BoardLine> chosen = new ReadOnlyObjectWrapper<>();
+    private boolean filling;
+    /** Whether the user chose the line, or whoever showed it to them; else a better one may take its place. */
+    private boolean meant;
+
+    IdeaList(Courses courses, Supplier<LocalDate> today, Supplier<TraderProfile> profile, Actions actions) {
+        this.courses = courses;
+        this.today = today;
+        this.profile = profile;
+        this.actions = actions;
+        setId("ideas-list");
+        setAccessibleText("Ideen");
+        getStyleClass().add("idea-list");
+        setCellFactory(list -> new Cell());
+        getSelectionModel().selectedIndexProperty().addListener((observable, before, after) -> {
+            if (!filling) chosen(before.intValue(), after.intValue());
+        });
+    }
+
+    /** What the user looks at; it stays when only figures change. */
+    ReadOnlyObjectProperty<BoardLine> chosenProperty() {
+        return chosen.getReadOnlyProperty();
+    }
+
+    /** Headings are passed over, in the direction the user came from. */
+    private void chosen(int before, int after) {
+        if (after < 0 || after >= getItems().size()) return;
+        if (getItems().get(after).selectable()) {
+            meant = true;
+            chosen.set(getItems().get(after));
+            return;
+        }
+        int step = before >= 0 && before < after ? 1 : before > after ? -1 : 1;
+        int next = after;
+        while (next >= 0 && next < getItems().size() && !getItems().get(next).selectable()) next += step;
+        int target = next < 0 || next >= getItems().size() ? before : next;
+        javafx.application.Platform.runLater(() -> {
+            if (target >= 0 && target < getItems().size() && getItems().get(target).selectable()) getSelectionModel().select(target);
+            else getSelectionModel().clearSelection();
+        });
+    }
+
+    /** @param wanted what to choose; empty keeps what is chosen, or takes the first line there is */
+    void show(List<BoardLine> lines, Optional<Predicate<BoardLine>> wanted) {
+        BoardLine kept = meant ? chosen.get() : null;
+        int index = wanted.map(test -> first(lines, test)).orElse(-1);
+        if (index >= 0) meant = true;
+        if (index < 0 && kept != null) index = first(lines, line -> line.key().equals(kept.key()));
+        if (index < 0) {
+            meant = false;
+            index = first(lines, line -> true);
+        }
+        filling = true;
+        try {
+            if (!getItems().equals(lines)) getItems().setAll(lines);
+            if (index < 0) getSelectionModel().clearSelection();
+            else if (getSelectionModel().getSelectedIndex() != index) getSelectionModel().clearAndSelect(index);
+        } finally {
+            filling = false;
+        }
+        chosen.set(index < 0 ? null : lines.get(index));
+        if (wanted.isPresent() && index > 0) scrollTo(Math.max(0, index - 1));
+    }
+
+    private static int first(List<BoardLine> lines, Predicate<BoardLine> test) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).selectable() && test.test(lines.get(i))) return i;
+        }
+        return -1;
+    }
+
+    /** Draws the cards anew, e.g. after an alarm was set or another kind of product became the preferred one. */
+    void redraw() {
+        refresh();
+    }
+
+    // ---- the cards
+
+    private final class Cell extends ListCell<BoardLine> {
+        Cell() {
+            setOnMouseClicked(event -> {
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null && getItem().selectable()) actions.open(getItem());
+            });
+        }
+
+        @Override protected void updateItem(BoardLine line, boolean empty) {
+            super.updateItem(line, empty);
+            setText(null);
+            getStyleClass().removeAll("idea-heading", "idea-quiet");
+            setTooltip(null);
+            if (empty || line == null) {
+                setGraphic(null);
+                return;
+            }
+            if (line instanceof BoardLine.Heading) getStyleClass().add("idea-heading");
+            else if (!line.selectable()) getStyleClass().add("idea-quiet");
+            Card card = new Card(node(line));
+            setGraphic(card);
+            // Measured in the middle of a layout pass: a label that does not know its style yet would count as nothing,
+            // and the pass would not hear of it any more when it does.
+            card.applyCss();
+        }
+
+        private Node node(BoardLine line) {
+            return switch (line) {
+                case BoardLine.Heading heading -> heading(heading);
+                case BoardLine.Buy buy -> buy(buy.entry());
+                case BoardLine.Held held -> held(held.advice());
+                case BoardLine.Watched watched -> watched(watched.watch());
+                case BoardLine.PutAside aside -> aside(aside.entry());
+                case BoardLine.Nothing nothing -> nothing(nothing);
+            };
+        }
+    }
+
+    /** As wide as the list and as high as its text then needs; a list asks its cells for their height only. */
+    private final class Card extends VBox {
+        Card(Node content) {
+            getChildren().add(content);
+            getStyleClass().add("idea-card");
+            prefWidthProperty().bind(IdeaList.this.widthProperty().subtract(AROUND));
+            setMinWidth(0);
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            return super.computePrefHeight(width < 0 ? Math.max(120, IdeaList.this.getWidth() - AROUND) : width);
+        }
+
+        @Override protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+    }
+
+    /** Keeps a unit with its number and a month with its day, so that no line ends between them. */
+    static String glue(String text) {
+        return text == null ? "" : UNIT.matcher(text).replaceAll("\u00a0");
+    }
+
+    static Label label(String text, String... styles) {
+        Label label = new Label(glue(text));
+        label.getStyleClass().addAll(styles);
+        label.setMinWidth(0);
+        return label;
+    }
+
+    /** A sentence that takes the lines it needs. */
+    static Label sentence(String text, String... styles) {
+        Label label = label(text, styles);
+        label.setWrapText(true);
+        label.setMinHeight(Region.USE_PREF_SIZE);
+        return label;
+    }
+
+    /** A figure is never cut; the text beside it gives way. */
+    static Label figure(String text, String... styles) {
+        Label label = new Label(glue(text));
+        label.getStyleClass().addAll(styles);
+        label.setMinWidth(Region.USE_PREF_SIZE);
+        return label;
+    }
+
+    static Tooltip tip(String text) {
+        Tooltip tip = new Tooltip(text);
+        tip.setWrapText(true);
+        tip.setMaxWidth(420);
+        return tip;
+    }
+
+    private static HBox row(double gap, Node... nodes) {
+        HBox row = new HBox(gap, nodes);
+        row.setAlignment(Pos.BASELINE_LEFT);
+        return row;
+    }
+
+    private static Node grows(Region node) {
+        node.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(node, Priority.ALWAYS);
+        return node;
+    }
+
+    private Node heading(BoardLine.Heading heading) {
+        Label title = label(heading.title(), "heading");
+        title.setTooltip(tip(heading.meaning()));
+        return title;
+    }
+
+    private static Node nothing(BoardLine.Nothing nothing) {
+        Label sentence = sentence(nothing.sentence(), "muted");
+        if (!nothing.reason().isEmpty()) sentence.setTooltip(tip(nothing.reason()));
+        return sentence;
+    }
+
+    private Node aside(IdeaEntry entry) {
+        Hyperlink back = new Hyperlink("Zurückholen");
+        back.setId("ideas-back");
+        back.setMinWidth(Region.USE_PREF_SIZE);
+        back.setOnAction(action -> actions.showAgain(entry));
+        return row(6, grows(sentence(entry.idea().security().name() + " ist ausgeblendet.", "muted")), back);
+    }
+
+    private Node buy(IdeaEntry entry) {
+        TradeIdea idea = entry.idea();
+        VBox card = new VBox(3);
+        HBox head = row(6, grows(sentence(idea.security().name(), "idea-name")));
+        if (idea.direction() == IdeaDirection.FALLING) head.getChildren().add(figure("fallend", "muted"));
+        if (idea.byAdvisor()) head.getChildren().add(figure("Berater " + IdeaAuthors.name(idea.author()), "muted"));
+        head.getChildren().addAll(figure(IdeaText.age(LocalDate.ofInstant(idea.createdAt(), IdeasView.ZONE), today.get()), "muted"),
+                figure(IdeaText.price(idea.levels().entry(), idea.security().currency()), "idea-price"));
+
+        IdeaChart chart = new IdeaChart(true);
+        chart.setPrefSize(116, 38);
+        chart.setMinSize(116, 38);
+        courses.ask(idea.security(), series -> {
+            if (series != null) chart.show(series.bars(), IdeaChart.Marks.of(idea));
+        });
+        FlowPane odds = new FlowPane(12, 0, figure("Risiko " + IdeaText.share(idea.levels().riskPercent())),
+                figure("Chance " + IdeaText.share(idea.levels().chancePercent()), "idea-strong"), figure(idea.horizon().label(), "muted"));
+        Label record = sentence(IdeaText.brief(idea.record()), "muted");
+        record.setTooltip(tip(IdeaText.sentence(idea.record())));
+        VBox figures = new VBox(1, odds, record);
+        HBox.setHgrow(figures, Priority.ALWAYS);
+        HBox picture = new HBox(8, chart, figures);
+        picture.setAlignment(Pos.CENTER_LEFT);
+
+        card.getChildren().addAll(head, sentence(idea.summary()), picture);
+        TraderProfile.Product preferred = profile.get().preferred();
+        idea.product(preferred).ifPresent(product -> card.getChildren().add(product(product)));
+        return card;
+    }
+
+    /** The product to follow an idea with, on one line where there is room, else on two. */
+    private static Node product(IdeaProduct product) {
+        Label name = figure(IdeaText.shortly(product), "idea-strong");
+        Label odds = figure(IdeaText.odds(product));
+        FlowPane line = new FlowPane(10, 0, name, odds);
+        name.setTooltip(tip(IdeaText.product(product) + "\n" + IdeaText.basis(product)));
+        return line;
+    }
+
+    private Node held(PositionAdvice advice) {
+        HBox head = row(6, grows(sentence(advice.position().label(), "idea-name")));
+        if (advice.position().practice()) head.getChildren().add(figure("Übung", "muted"));
+        Double gain = advice.position().gainPercent();
+        if (gain != null) head.getChildren().add(figure(IdeaText.percent(gain), gain > 0.05 ? "price-up" : gain < -0.05 ? "price-down" : "muted"));
+        return new VBox(2, head, label(advice.title(), "idea-strong"), sentence(advice.sentence()));
+    }
+
+    private Node watched(WatchIdea watch) {
+        boolean set = actions.watched(watch);
+        IconButton bell = new IconButton(Icons.BELL, set ? "Der Alarm ist gesetzt" : "Alarm setzen, der dann Bescheid gibt");
+        bell.setId("ideas-watch");
+        if (set) bell.getStyleClass().add("drawing-active");
+        bell.setOnAction(action -> {
+            if (!set) actions.watch(watch);
+        });
+        HBox head = row(6, grows(sentence(watch.security().name(), "idea-name")), figure(IdeaText.price(watch.price(), watch.security().currency()), "idea-price"));
+        VBox words = new VBox(2, head, sentence(IdeaText.condition(watch), "idea-strong"), sentence(watch.summary(), "muted"));
+        HBox.setHgrow(words, Priority.ALWAYS);
+        HBox card = new HBox(6, words, bell);
+        card.setAlignment(Pos.CENTER_LEFT);
+        return card;
+    }
+}

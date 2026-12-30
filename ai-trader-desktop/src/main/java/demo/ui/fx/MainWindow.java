@@ -1,5 +1,6 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -11,6 +12,7 @@ import demo.ui.fx.header.FxStatusBar;
 import demo.ui.fx.header.FxStatusBarRegistry;
 import demo.ui.fx.menu.FxHamburgerMenu;
 import demo.ui.fx.menu.WindowMenu;
+import demo.ui.fx.search.DeskEntries;
 import demo.ui.fx.shell.GlobalSearch;
 import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.shell.PerspectiveTabs;
@@ -94,7 +96,8 @@ public class MainWindow {
         root.setTop(createTitleBar(stage, scene));
         statusBar = new FxStatusBar(context.connection(), context.accountOverview(),
                 new demo.ui.fx.account.PositionValuationModel(context.accountOverview(), context.overview(),
-                        context.listingPreference(), context.worker(), java.time.Clock.systemUTC()));
+                        context.listingPreference(), context.worker(), java.time.Clock.systemUTC(), context.research().findOr(
+                        com.aresstack.aitrader.application.currency.CurrencyRates.class, com.aresstack.aitrader.application.currency.CurrencyRates.none())));
         FxStatusBarRegistry.register(statusBar);
         perspectives.setOnFailure(statusBar::showMessage);
         statusBar.setTaskbar(new demo.ui.fx.shell.WindowTaskbar(host.activeProperty()));
@@ -134,6 +137,8 @@ public class MainWindow {
         ContextMenu hamburger = FxHamburgerMenu.build(scene, windows, context.connection(), openSettings, shortcuts);
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
         demo.ui.fx.present.AdvisorMay.open(menu, hamburger);
+        context.research().find(ProgramSearch.class).ifPresent(program ->
+                DeskEntries.register(program, perspectives, shortcuts, host::offers, context.connection()));
         search = new GlobalSearch(context, perspectives);
         search.showShortcut(shortcuts.display(DeskShortcuts.SEARCH));
         Button minimize = windowButton(Icons.MINIMIZE, "Minimieren");

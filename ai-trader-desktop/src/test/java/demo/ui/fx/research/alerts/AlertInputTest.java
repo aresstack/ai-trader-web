@@ -257,6 +257,9 @@ class AlertInputTest {
 
     @Test void theWatchlistShowsTheNearestAlarmAndAClickSetsOne() throws Exception {
         open();
+        // In a narrow column the watchlist has two lines per value; the columns belong to its table.
+        demo.ui.fx.present.Stagehand.get().set("watchlist", "Ansicht", "Tabelle");
+        await("the table", () -> onFx(() -> program.stage().getScene().getRoot().lookup("#watchlist-entries") instanceof TreeTableView<?>));
         TreeTableView<?> table = onFx(() -> (TreeTableView<?>) program.stage().getScene().getRoot().lookup("#watchlist-entries"));
         onFx(() -> {
             table.getColumns().stream().filter(column -> column.getUserData() == QuoteColumn.ALERT).findFirst()

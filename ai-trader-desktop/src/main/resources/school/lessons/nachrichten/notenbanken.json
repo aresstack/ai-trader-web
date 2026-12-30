@@ -14,7 +14,7 @@
     {"say": "Nur in den Wochen im März, in denen die Uhren auseinanderlaufen, kommt er schon um neunzehn Uhr. Der Kalender rechnet das für dich um."},
     {"ask": "In zwei Stunden kommt eine Zinsentscheidung. Was machst du mit deinen Scheinen?", "choices": ["Prüfen, ob ich mit einem großen Sprung leben kann", "Mehr kaufen, der Ausschlag kommt ja", "Nichts, die Notenbank betrifft meine Aktie nicht"], "right": 0, "because": ["Richtig. Und wenn nicht, wird die Position vorher kleiner.", "In welche Richtung er kommt, weiß niemand.", "Fast jede Aktie hängt an den Zinsen, manche direkt, manche über die Kunden."]},
     {"say": "Und beim Dollar siehst du die Wirkung am schnellsten. Hohe US-Zinsen ziehen Geld in den Dollar, und das ändert auch den Wert deiner US-Aktien in Euro."},
-    {"task": "Jetzt du: Such im Kalender die nächste Zinsentscheidung. Liegt sie in deiner Haltedauer?", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben wählst du Notenbanken und Konjunktur, und mit dem Pfeil blätterst du weiter."}
+    {"task": "Jetzt du: Such im Kalender die nächste Zinsentscheidung. Liegt sie in deiner Haltedauer?", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Fenster öffnen in der Gruppe Markt. Oben wählst du Notenbanken und Konjunktur, und mit dem Pfeil blätterst du weiter."}
   ],
   "remember": "Der Leitzins ist der Preis des Geldes. Und es zählt der Ausblick, nicht der Schritt, den alle erwartet haben.",
   "next": ["nachrichten/inflation-und-arbeitsmarkt", "usa/dollar-und-euro"],

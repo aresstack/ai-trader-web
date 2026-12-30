@@ -9,7 +9,6 @@ import com.aresstack.aitrader.analysis.research.screener.SearchResult;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
 import com.aresstack.aitrader.application.IndexDirectory;
-import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
@@ -17,10 +16,13 @@ import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
 import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertHit;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.informer.IndexSeed;
+import demo.ui.fx.research.alerts.AlertSearches;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -150,47 +152,92 @@ class StockDeskTest {
         }
     }
 
-    @Test void aNewHitIsToldOnceAndOpensItsSearch(@TempDir Path folder) throws Exception {
-        List<Notice> notices = new CopyOnWriteArrayList<>();
+    @Test void aNewHitIsToldOnceThroughTheAlarms(@TempDir Path folder) throws Exception {
+        List<Alert> told = new CopyOnWriteArrayList<>();
         StockSearch search = new StockSearch(SearchBook.newId(), "Meine Suche", "", ConditionText.readAll("change <= -2"), null, true);
         String market = DemoMarkets.US;
-        int first;
         try (DemoMarkets demo = new DemoMarkets(DemoMarkets.EVENING, folder, null)) {
-            demo.notifications.listen(notices::add);
+            demo.alerts.onHit(told::addAll);
             demo.desk().await(market, PATIENCE);
             await("all shares", () -> demo.desk().facts(market).orElseThrow().stocks().size() == 60);
-            StockSearch kept = demo.searches().book().save(search, market);
-            assertEquals(new SearchBook.Bell(market, true), demo.searches().book().bell(kept.id()).orElseThrow(), "a new own search tells by itself");
+            demo.clock.now = demo.clock.now.plusSeconds(60);
+            StockSearch kept = demo.searches().save(search, market);
+            assertTrue(demo.searches().rings(market, kept.id()), "a new own search tells by itself");
+            assertFalse(demo.searches().rings(DemoMarkets.GERMAN, kept.id()));
             SearchResult result = demo.searches().run(kept, market, PATIENCE).orElseThrow();
-            long fresh = result.hits().stream().filter(SearchResult.Hit::fresh).count();
-            assertTrue(fresh > 0, "somebody always falls in the demo");
+            assertTrue(result.freshHits() > 0, "somebody always falls in the demo");
             // Nobody has a window open: the bell alone keeps the search running.
-            demo.searches().show("window", market, kept.id());
-            await("the notice", () -> !notices.isEmpty());
-            assertEquals(1, notices.size());
-            Notice notice = notices.getFirst();
-            assertTrue(notice.title().contains("Meine Suche"), notice.title());
-            assertFalse(notice.text().isBlank());
-            assertNotNull(notice.open());
-            first = notices.size();
-        }
-        // The next start on the same evening: nothing new happened, so nothing is told again.
-        try (DemoMarkets demo = new DemoMarkets(DemoMarkets.EVENING, folder, null)) {
-            demo.notifications.listen(notices::add);
-            await("the search without a window", () -> demo.searches().result(market, search.id()).filter(result -> result.assessed() == 60).isPresent());
+            await("the search without a window", () -> demo.searches().result(market, kept.id()).filter(found -> found.assessed() == 60).isPresent());
             Thread.sleep(200);
-            assertEquals(first, notices.size(), "told before the restart");
-            // A day later other shares have fallen.
-            demo.clock.now = Instant.parse("2026-12-30T22:00:00Z");
-            demo.services.find(com.aresstack.aitrader.application.research.history.HistoryKeeper.class).orElseThrow().wake();
-            await("the next day's notice", () -> notices.size() > first);
-            // Switched off, it stays quiet.
-            demo.searches().ring(search.id(), market, false);
-            int told = notices.size();
-            demo.clock.now = Instant.parse("2027-01-02T22:00:00Z");
-            demo.services.find(com.aresstack.aitrader.application.research.history.HistoryKeeper.class).orElseThrow().wake();
-            Thread.sleep(300);
-            assertEquals(told, notices.size());
+            assertEquals(List.of(), told, "what is there already when the search is saved is no news");
+        }
+        // The next evening other shares have fallen; the program looks for them by itself.
+        try (DemoMarkets demo = new DemoMarkets("2026-12-30T22:00:00Z", folder, null)) {
+            demo.alerts.onHit(told::addAll);
+            await("the next day's hits", () -> !told.isEmpty());
+            assertEquals(1, told.size());
+            AlertHit news = told.getFirst().last();
+            assertTrue(news.headline().contains("Meine Suche"), news.headline());
+            String first = demo.searches().result(market, search.id()).orElseThrow().hits().stream().filter(SearchResult.Hit::fresh).findFirst().orElseThrow().stock().name();
+            assertTrue(news.toString().contains(first), news + " names " + first);
+        }
+        // Another start on the same evening: nothing new happened, so nothing is told again.
+        try (DemoMarkets demo = new DemoMarkets("2026-12-30T22:05:00Z", folder, null)) {
+            demo.alerts.onHit(told::addAll);
+            await("the search again", () -> demo.searches().result(market, search.id()).filter(result -> result.assessed() == 60).isPresent());
+            Thread.sleep(200);
+            assertEquals(1, told.size(), "told before the restart");
+            // Switched off in the list of alarms, the bell is off here too.
+            demo.alerts.disarm(told.getFirst().id());
+            assertFalse(demo.searches().rings(market, search.id()));
+        }
+        try (DemoMarkets demo = new DemoMarkets("2027-01-04T22:00:00Z", folder, null)) {
+            demo.alerts.onHit(told::addAll);
+            demo.searches().show("window", market, search.id());
+            await("the search on screen", () -> demo.searches().result(market, search.id()).filter(result -> result.assessed() == 60 && result.freshHits() > 0).isPresent());
+            Thread.sleep(200);
+            assertEquals(1, told.size(), "switched off, it stays quiet");
+        }
+    }
+
+    @Test void theSearchesStandAmongTheAlarmsAndFollowEachOther() throws Exception {
+        try (DemoMarkets demo = DemoMarkets.open(DemoMarkets.EVENING)) {
+            SearchDesk desk = demo.searches();
+            AlertSearches offered = demo.services.find(AlertSearches.class).orElseThrow();
+            desk.show("window", DemoMarkets.GERMAN, ReadySearches.PULLBACK.id());
+            String german = demo.desk().markets().find(DemoMarkets.GERMAN).orElseThrow().label();
+            String profile = ReadySearches.FALLEN.id() + "@" + DemoMarkets.GERMAN;
+            assertTrue(offered.choices().stream().anyMatch(choice -> choice.value().equals(profile) && choice.label().equals("Stark gefallen, " + german)), "for the market on screen");
+            assertTrue(offered.choices().stream().noneMatch(choice -> choice.value().endsWith("@" + DemoMarkets.US)));
+
+            // Set in the list of alarms, without the searches knowing.
+            List<String> changes = new CopyOnWriteArrayList<>();
+            desk.listen(new SearchDesk.Listener() {
+                @Override public void searchesChanged() {
+                    changes.add("changed");
+                }
+
+                @Override public void asked(SearchDesk.Request request) {
+                    changes.add(request.search() + " in " + request.market());
+                }
+            });
+            Alert alarm = demo.alerts.add(com.aresstack.aitrader.application.alerts.AlertRequest.of(null, null,
+                    demo.alerts.kinds().create("screener", Map.of("profile", profile))).repeating());
+            assertTrue(desk.rings(DemoMarkets.GERMAN, ReadySearches.FALLEN.id()), "the bell shows an alarm wherever it was set");
+            assertTrue(changes.contains("changed"));
+            desk.ring(ReadySearches.FALLEN.id(), DemoMarkets.GERMAN, false);
+            assertTrue(demo.alerts.find(alarm.id()).isEmpty());
+
+            // A renamed search is called by its new name there too, a deleted one is gone.
+            StockSearch own = desk.save(new StockSearch(SearchBook.newId(), "Eins", "", ConditionText.readAll("change <= -2"), null, true), DemoMarkets.US);
+            assertEquals(1, demo.alerts.all().size());
+            desk.save(own.named("Zwei"), DemoMarkets.US);
+            assertTrue(demo.alerts.all().getFirst().condition().settings().get("name").startsWith("Zwei, "), demo.alerts.all().toString());
+            assertTrue(offered.choices().stream().anyMatch(choice -> choice.value().equals(own.id() + "@" + DemoMarkets.US)), "an own search where it was made");
+            offered.open(own.id() + "@" + DemoMarkets.US);
+            assertTrue(changes.contains(own.id() + " in " + DemoMarkets.US), changes.toString());
+            desk.delete(own.id());
+            assertEquals(List.of(), demo.alerts.all());
         }
     }
 

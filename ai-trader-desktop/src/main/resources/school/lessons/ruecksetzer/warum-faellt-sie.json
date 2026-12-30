@@ -16,7 +16,7 @@
     {"ask": "Eine Firma senkt ihre Gewinnprognose um die Hälfte, die Aktie fällt um dreißig Prozent. In welche Schublade kommt das?", "choices": ["Reparierbar, aber langsam", "Vorübergehend, morgen ist es vergessen", "Auf jeden Fall kaputt"], "right": 0, "because": ["Meistens ja. So etwas dauert oft Quartale und nicht Tage, also hast du Zeit.", "Eine halbierte Prognose vergisst der Markt nicht über Nacht.", "So hart muss man nicht sein. Kaputt ist sie erst, wenn das Geschäft selbst nicht mehr trägt."]},
     {"say": "Und wenn du keinen Grund findest? Dann ist genau das dein Ergebnis: Jemand weiß vielleicht etwas, das du nicht weißt."},
     {"say": "Denk auch an die harmlosen Gründe. Am Tag nach der Hauptversammlung fehlt oft einfach die Dividende im Kurs, das ist kein Sturz."},
-    {"task": "Jetzt du: Such den stärksten Falltag im Chart und die Nachricht dazu. In welche Schublade gehört der Grund?", "until": {"opened": {"window": "news"}}, "hint": "Das Nachrichtenfenster steht im Menü unter Panel öffnen in der Gruppe Analyse und Nachrichten."}
+    {"task": "Jetzt du: Such den stärksten Falltag im Chart und die Nachricht dazu. In welche Schublade gehört der Grund?", "until": {"opened": {"window": "news"}}, "hint": "Das Nachrichtenfenster steht im Menü unter Fenster öffnen in der Gruppe Analyse und Nachrichten."}
   ],
   "remember": "Erst der Grund, dann der Kurs. Vorübergehend ist eine Chance, reparierbar braucht Zeit, und kaputt lässt du liegen.",
   "next": ["ruecksetzer/abschlag-und-split", "ruecksetzer/messer-oder-erholung"],

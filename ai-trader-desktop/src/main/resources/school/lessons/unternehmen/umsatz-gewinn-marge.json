@@ -16,7 +16,7 @@
     {"ask": "Der Umsatz steigt um zwanzig Prozent, und der Gewinn fällt. Was ist wahrscheinlich passiert?", "choices": ["Das Wachstum war teuer erkauft", "Die Firma hat sich verrechnet", "Egal, mehr Umsatz ist immer gut"], "right": 0, "because": ["Richtig. Vielleicht mit Rabatten, vielleicht mit viel Werbung, und genau das liest du dann nach.", "Das kommt vor, ist aber selten die Erklärung.", "Nur wenn davon auch etwas übrig bleibt."]},
     {"say": "Für dich als Aktionär zählt am Ende der Gewinn je Aktie. Er verteilt den ganzen Gewinn auf alle Aktien, und erst damit kannst du ihn mit dem Kurs vergleichen."},
     {"say": "Und pass bei Ausreißern auf. Verkauft eine Firma ihr altes Hochhaus, sieht der Gewinn einmal wunderbar aus, aber dieses Hochhaus verkauft sie nur einmal."},
-    {"task": "Jetzt du: Öffne die Unternehmensdaten zu einer Aktie aus deiner Liste. Steigt der Umsatz, und steigt der Gewinn mit?", "until": {"opened": {"window": "company"}}, "hint": "Das Fenster Unternehmen steht im Menü unter Panel öffnen in der Gruppe Analyse und Nachrichten."}
+    {"task": "Jetzt du: Öffne die Unternehmensdaten zu einer Aktie aus deiner Liste. Steigt der Umsatz, und steigt der Gewinn mit?", "until": {"opened": {"window": "company"}}, "hint": "Das Fenster Unternehmen steht im Menü unter Fenster öffnen in der Gruppe Analyse und Nachrichten."}
   ],
   "remember": "Umsatz ist, was hereinkommt, Gewinn ist, was bleibt. Die Marge ist das Verhältnis, und ihre Richtung erzählt die Geschichte.",
   "next": ["unternehmen/kgv", "unternehmen/quartalsbericht"],

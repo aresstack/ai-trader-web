@@ -18,7 +18,7 @@
     {"say": "Wenn du gern gefallene Aktien kaufst, merk dir das besonders. Nach einem Kursrutsch ist die erwartete Schwankung hoch, und während der Erholung sinkt sie gegen deinen Call."},
     {"say": "Die Aktie selbst kennt dieses Problem nicht, und ein Knock-out kaum. Beide haben fast keinen Zeitwert."},
     {"replay": "schein-waehlen", "cases": 2, "say": "Zwei alte Fälle zum Üben. Achte darauf, ob ein Schein für dieselbe Chance viel mehr Schwankung verlangt als die anderen."},
-    {"task": "Jetzt du: Öffne den Ereigniskalender und schau, wann eine deiner Aktien die nächsten Zahlen bringt.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben wählst du Quartalszahlen."}
+    {"task": "Jetzt du: Öffne den Ereigniskalender und schau, wann eine deiner Aktien die nächsten Zahlen bringt.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Fenster öffnen in der Gruppe Markt. Oben wählst du Quartalszahlen."}
   ],
   "remember": "Vor Zahlen und nach Schreckenstagen sind Scheine teuer. Prüf die erwartete Schwankung, bevor du kaufst.",
   "next": ["derivate/omega-und-delta", "usa/quartalszahlen"],

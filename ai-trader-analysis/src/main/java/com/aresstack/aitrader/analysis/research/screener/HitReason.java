@@ -4,6 +4,7 @@ import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.research.screener.Condition.Comparison;
 import com.aresstack.aitrader.analysis.research.screener.Condition.InSector;
 import com.aresstack.aitrader.analysis.research.screener.Condition.PatternSeen;
+import com.aresstack.aitrader.analysis.research.screener.ConditionText.Place;
 import com.aresstack.aitrader.analysis.research.screener.SearchRun.Check;
 import com.aresstack.aitrader.analysis.research.screener.SearchRun.Verdict;
 import com.aresstack.aitrader.application.briefing.BriefingText;
@@ -101,15 +102,15 @@ final class HitReason {
                 parts.add(switch (one.relation()) {
                     case RISING -> left + " steigt";
                     case FALLING -> left + " fällt";
-                    case CROSSED_ABOVE -> left + " kreuzte " + ConditionText.describe(one.right()) + " am " + DAY.format(check.day()) + " nach oben";
-                    case CROSSED_BELOW -> left + " kreuzte " + ConditionText.describe(one.right()) + " am " + DAY.format(check.day()) + " nach unten";
+                    case CROSSED_ABOVE -> left + " kreuzte " + ConditionText.right(one, one.right(), Place.AFTER_CROSSES) + " am " + DAY.format(check.day()) + " nach oben";
+                    case CROSSED_BELOW -> left + " kreuzte " + ConditionText.right(one, one.right(), Place.AFTER_CROSSES) + " am " + DAY.format(check.day()) + " nach unten";
                     case ABOVE, BELOW, BETWEEN -> {
                         if (one.right() instanceof Operand.Fixed || check.target() <= 0) {
                             yield left + (one.left() instanceof Operand.OfIndicator ? " bei " : " ")
                                     + ConditionText.value(one.left(), check.value(), stock.currency());
                         }
                         double apart = (check.value() / check.target() - 1) * 100;
-                        yield left + " " + percent(Math.abs(apart)) + (apart >= 0 ? " über " : " unter ") + ConditionText.describe(one.right());
+                        yield left + " " + percent(Math.abs(apart)) + (apart >= 0 ? " über " : " unter ") + ConditionText.right(one, one.right(), Place.AFTER_OVER);
                     }
                 });
             }

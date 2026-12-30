@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.application.company.AnalystLists;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.AnalystRating.Recommendation;
@@ -30,8 +31,9 @@ final class AnalystReading {
     /** "12", "12 Analysten", "12 (63 %)", never an amount or a share of something. */
     private static final Pattern COUNT = Pattern.compile("(\\d{1,3})(?:\\s*(?:analysten?|empfehlungen?|stimmen?|mal|x))?(?:\\s*\\([^)]*\\))?");
     private static final Pattern CURRENT = Pattern.compile("aktuell|heute|derzeit|momentan|current");
-    private static final Pattern DAY = Pattern.compile("\\b(\\d{2}\\.\\d{2}\\.(?:\\d{4}|\\d{2}))(?!\\d)");
     private static final Pattern CURRENCY = Pattern.compile("\\b([A-Z]{3})\\b");
+    /** What stands next to the day of a summary; the "Stand" of a price has a time behind it. */
+    private static final Pattern MADE = Pattern.compile("\\bstand\\b(?!.*\\d{1,2}:\\d{2})|\\bletzte vom\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private AnalystReading() {
     }
@@ -93,9 +95,25 @@ final class AnalystReading {
             Integer analysts = values.entrySet().stream().filter(entry -> entry.getKey().contains("anzahl") || entry.getKey().contains("analysten"))
                     .map(entry -> count(entry.getValue())).filter(java.util.Objects::nonNull).findFirst().orElse(null);
             Targets targets = targets(parts, part);
-            return new AnalystConsensus(buy, hold, sell, analysts, targets.average, targets.high, targets.low, targets.currency, asOf(part, texts), false);
+            return new AnalystConsensus(buy, hold, sell, analysts, targets.average, targets.high, targets.low, targets.currency, asOf(part, tables, texts), false);
         }
         return null;
+    }
+
+    /** True when the page has the provider's summary, but without a single count: nobody rates this share. */
+    static boolean nobody(List<InfoSection> tables) {
+        for (InfoSection table : tables) {
+            Map<String, String> values = values(table);
+            List<String> counts = values.entrySet().stream().filter(entry -> GRADE.matcher(entry.getKey()).matches()).map(Map.Entry::getValue).toList();
+            if (counts.size() >= 2 && counts.stream().allMatch(value -> InformerHtml.placeholder(value) || "0".equals(value))) return true;
+        }
+        return false;
+    }
+
+    /** True for a part that says nothing but how many are for buying, holding and selling and when the last one spoke. */
+    static boolean counts(InfoSection table) {
+        return table.columns().isEmpty() && table.rows().stream().allMatch(row -> GRADE.matcher(label(row.get(0))).matches()
+                || row.stream().anyMatch(cell -> MADE.matcher(cell).find()));
     }
 
     private record Targets(BigDecimal average, BigDecimal high, BigDecimal low, String currency) { }
@@ -190,24 +208,26 @@ final class AnalystReading {
         return new InfoSection(text.title(), List.of(), rows);
     }
 
-    /** The day the summary was made, when the page says "Stand" or the summary itself carries one. */
-    private static LocalDate asOf(InfoSection summary, List<InfoSection> texts) {
-        List<String> lines = new ArrayList<>(List.of(summary.title()));
-        lines.addAll(summary.columns());
-        summary.rows().forEach(row -> lines.add(String.join(" ", row)));
-        texts.forEach(text -> text.rows().forEach(row -> lines.add(String.join(" ", row))));
-        for (String line : lines) {
-            if (!line.toLowerCase(Locale.ROOT).contains("stand")) continue;
-            LocalDate day = day(line);
-            if (day != null) return day;
+    /** The day the summary was made: "Stand 18.12.26" or "letzte vom 14.12.26", next to the summary first. */
+    private static LocalDate asOf(InfoSection summary, List<InfoSection> tables, List<InfoSection> texts) {
+        List<InfoSection> parts = new ArrayList<>(List.of(summary));
+        parts.addAll(tables);
+        parts.addAll(texts);
+        for (InfoSection part : parts) {
+            List<String> lines = new ArrayList<>(List.of(part.title()));
+            lines.addAll(part.columns());
+            part.rows().forEach(row -> lines.add(String.join(" ", row)));
+            for (String line : lines) {
+                LocalDate day = MADE.matcher(line).find() ? day(line) : null;
+                if (day != null) return day;
+            }
         }
         return null;
     }
 
     /** The first German date in a text, with or without a time behind it; null without one. */
     static LocalDate day(String text) {
-        Matcher day = DAY.matcher(text == null ? "" : text);
-        return day.find() ? InformerSecurityInfo.date(day.group(1)) : null;
+        return AnalystLists.day(text);
     }
 
     private static Integer count(String text) {

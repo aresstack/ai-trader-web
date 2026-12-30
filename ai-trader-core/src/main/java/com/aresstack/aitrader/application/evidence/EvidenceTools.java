@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.evidence;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
@@ -23,7 +24,7 @@ import java.util.TreeMap;
 
 /**
  * The measured track record as tools of the desk, so that an advisor answers "is it worth buying after this
- * pattern?" with figures and not from a textbook. The tools only read.
+ * pattern?" with figures and not from a textbook. The tools read; one of them can hold the measurement up.
  */
 public final class EvidenceTools {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -37,6 +38,10 @@ public final class EvidenceTools {
     }
 
     public static void register(DeskToolbox toolbox, Evidence evidence, ShareReading.Reader reader) {
+        toolbox.topic(ToolTopic.of("evidence", "how often a pattern, a candle, an indicator signal or a strategy was right in the past, and which "
+                        + "shares give such a signal now", "",
+                "wie oft", "trefferquote", "erfolgsquote", "zuverlässig", "verlässlich", "bewährt", "wahrscheinlich", "muster",
+                "formation", "signal", "kerze", "statistisch"));
         DeskTool.Parameter market = text("market", "us, de or eur; leave out for all measured shares.", false);
         DeskTool.Parameter trend = text("trend", "Where the share itself was heading: up, sideways or down against its 200-day average; leave out for any.", false);
         DeskTool.Parameter phase = text("phase", "How the whole market was doing: rising, mixed or falling; leave out for any.", false);
@@ -71,6 +76,16 @@ public final class EvidenceTools {
         toolbox.register(DeskTool.of("evidence_status",
                 "How far the measurement of patterns and signals is, what it rests on, and what its limits are.",
                 arguments -> DeskToolResult.text(status(evidence.status()) + "\n" + EvidenceText.LIMITS)));
+        toolbox.register(new DeskTool("evidence_pause",
+                "Stops the measurement of patterns and signals where it is, for example because the user needs the computer for something "
+                        + "else, or lets it go on. It runs in the background on daily prices; what is measured can still be read. It goes on "
+                        + "by itself with the next start of the program.",
+                List.of(new DeskTool.Parameter("resume", "true to let it go on; leave out to stop it.", DeskTool.Kind.FLAG, false)),
+                arguments -> {
+                    if (Boolean.parseBoolean(string(arguments, "resume"))) evidence.resume();
+                    else evidence.pause();
+                    return DeskToolResult.text(status(evidence.status()));
+                }));
     }
 
     // ---- the answers ----

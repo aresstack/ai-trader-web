@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.pullback;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
@@ -46,6 +47,9 @@ public final class PullbackTools {
      * @param product  what the user usually buys, as the subject of a sentence, e.g. "Ein Optionsschein"; empty for shares
      */
     public static void register(DeskToolbox toolbox, PullbackRadar radar, Finder finder, Supplier<PullbackUniverse> universe, Supplier<String> product) {
+        toolbox.topic(ToolTopic.of("pullback", "shares that have fallen: why, what became of similar falls, and whether it looks like a chance", "",
+                "rücksetzer", "gefallen", "fällt", "fallen", "absturz", "abgestürzt", "eingebrochen", "einbruch", "kurssturz", "kursrutsch", "erhol",
+                "verlierer", "abverkauf", "korrektur", "schnäppchen", "nachkauf"));
         toolbox.register(new DeskTool("pullback_list",
                 "Stocks that have fallen, the largest fall first, each with the reason and its source, whether it fell alone or with the market, what became "
                         + "of similar falls after 20 trading days, and an assessment. Use it for 'which setback is the most interesting today?' and for any "

@@ -373,6 +373,7 @@ public final class PanelHost extends DockPane {
         widget.setVisible(false);
         addWidget(widget);
         rebuildOptions(state.panelId());
+        widget.setOnOptions(() -> rebuildOptions(state.panelId()));
         applyState(state);
     }
 

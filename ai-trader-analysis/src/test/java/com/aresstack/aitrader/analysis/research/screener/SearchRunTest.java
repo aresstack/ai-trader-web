@@ -80,7 +80,7 @@ class SearchRunTest {
         MarketFacts market = Shares.market(turn);
         SearchResult within = SearchRun.run(search("sma(5) crosses above sma(20) within 15"), market);
         assertEquals(1, within.hits().size());
-        assertTrue(within.hits().getFirst().reason().matches("SMA 5 kreuzte SMA 20 am \\d+\\.\\d+\\. nach oben"), within.hits().getFirst().reason());
+        assertTrue(within.hits().getFirst().reason().matches("5-Tage-Linie kreuzte die 20-Tage-Linie am \\d+\\.\\d+\\. nach oben"), within.hits().getFirst().reason());
         assertEquals(0, SearchRun.run(search("sma(5) crosses above sma(20) within 1"), market).hits().size());
         assertEquals(0, SearchRun.run(search("sma(5) crosses below sma(20) within 15"), market).hits().size());
     }
@@ -88,7 +88,7 @@ class SearchRunTest {
     @Test void ownConditionsAreExplainedWithTheRealNumbers() {
         StockFacts share = Shares.share("A", 300, LAST, Sector.HEALTH, Shares.figures("A", 1e9, 1e10, 2), i -> 100 + i * 0.1, i -> 1000, 1);
         SearchResult result = SearchRun.run(search("pe <= 15", "price >= sma(200)", "sector: Gesundheit"), Shares.market(share));
-        assertEquals("KGV 13, Kurs 8,3 % über SMA 200, Gesundheit", result.hits().getFirst().reason());
+        assertEquals("KGV 13, Kurs 8,3 % über der 200-Tage-Linie, Gesundheit", result.hits().getFirst().reason());
     }
 
     @Test void aMarketWhereAFewSharesAlreadyHaveTodayIsSeenOnYesterday() {
