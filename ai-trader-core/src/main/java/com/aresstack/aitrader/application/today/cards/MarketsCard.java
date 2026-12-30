@@ -94,9 +94,19 @@ public final class MarketsCard implements TodayCard.Selectable {
 
     @Override public List<Option> options() {
         List<MarketEntry> shown = shown(DayPhase.TRADING);
-        List<Option> result = new ArrayList<>(shown.stream().map(entry -> new Option(entry.key(), entry.name(), true)).toList());
-        entries.stream().filter(entry -> !shown.contains(entry)).forEach(entry -> result.add(new Option(entry.key(), entry.name(), false)));
+        List<Option> result = new ArrayList<>(shown.stream().map(entry -> new Option(entry.key(), entry.name(), true, missing(entry))).toList());
+        entries.stream().filter(entry -> !shown.contains(entry)).forEach(entry -> result.add(new Option(entry.key(), entry.name(), false, "")));
         return result;
+    }
+
+    /** Only what was looked for and not found is known to be missing. */
+    private String missing(MarketEntry entry) {
+        if (!entry.rate().isEmpty()) {
+            boolean there = rates.pending() || rates.get().orElse(List.of()).stream().anyMatch(quote -> quote.id().equals(entry.rate()));
+            return there ? "" : "Diesen Zinssatz liefert gerade keine Quelle.";
+        }
+        Kept<TodayInstruments.Found> found = look(entry.ids());
+        return found.pending() || found.get().isPresent() ? "" : "Dafür liefert der Broker keinen Kurs.";
     }
 
     @Override public void choose(List<String> keys) {

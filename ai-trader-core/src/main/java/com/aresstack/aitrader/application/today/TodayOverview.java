@@ -322,6 +322,17 @@ public final class TodayOverview implements AutoCloseable {
         return card.speaks() || !settings.hidden().contains(card.key());
     }
 
+    /** Asks every card at once instead of at its own pace; what it shows stays until the answer is there. */
+    public void refresh() {
+        synchronized (this) {
+            slots.values().forEach(slot -> {
+                slot.due = true;
+                slot.emptySince = 0;
+            });
+        }
+        ask(false);
+    }
+
     private void tick() {
         try {
             look();

@@ -53,8 +53,12 @@ public interface TodayCard {
 
     /** Whether the user can choose what the card shows, see {@link Selectable}. */
     interface Selectable extends TodayCard {
-        /** One thing that can be shown. */
-        record Option(String key, String name, boolean shown) {
+        /**
+         * One thing that can be shown.
+         *
+         * @param missing why it does not show although it is chosen, in words for the user; empty when nothing is known against it
+         */
+        record Option(String key, String name, boolean shown, String missing) {
         }
 
         /** Everything that can be shown, the shown ones first and in their order. */
