@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.workspace.DesktopContext;
@@ -130,6 +131,11 @@ public final class IdeasDesk implements AutoCloseable {
     /** What that is worth with the share at the suggested stop, as a sentence; empty for a share and when nobody knows. */
     String atStop(PositionAdvice advice) {
         return held.atStop(advice);
+    }
+
+    /** Which security really lies in the depot behind a position, e.g. the warrant on the share; empty while nobody has looked. */
+    public Optional<InstrumentRef> holding(HeldPosition position) {
+        return held.paper(position).map(paper -> InstrumentRef.of(paper.instrument()));
     }
 
     /** What the window remembers, kept next to the ideas. */

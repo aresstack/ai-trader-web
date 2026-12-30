@@ -42,7 +42,7 @@ public record PracticeSettings(Confirmation confirmation, boolean keepTicketOpen
         return new PracticeSettings(confirmation, value, selected);
     }
 
-    /** Remember the user's choice. Of a depot of the bank only that it was one is kept, never its number. */
+    /** Remember the user's choice. Of a depot of the bank only that it was one is kept, never its number; null stands for one too. */
     public PracticeSettings selecting(AccountId account) {
         return new PracticeSettings(confirmation, keepTicketOpen, PracticeAccounts.isPractice(account) ? account.value() : "");
     }

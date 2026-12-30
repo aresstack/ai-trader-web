@@ -12,10 +12,13 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * One value of a watchlist with everything the program knows about it at this moment. The sources of hints judge it, the
@@ -42,6 +45,14 @@ public record Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigur
 
     public Watched withHints(List<WatchHint> found) {
         return new Watched(entry, price, figures, next, found, now);
+    }
+
+    /** The same value with hints of these kinds before the others; what needs attention today stays in front. */
+    public Watched led(Set<WatchHint.Symbol> kinds) {
+        if (kinds.isEmpty() || hints.size() < 2 || hints.getFirst().attention()) return this;
+        List<WatchHint> led = new ArrayList<>(hints);
+        led.sort(Comparator.comparing(hint -> !kinds.contains(hint.symbol())));
+        return withHints(led);
     }
 
     /** Whether the price is only the last known close, shown until a real one arrives. */

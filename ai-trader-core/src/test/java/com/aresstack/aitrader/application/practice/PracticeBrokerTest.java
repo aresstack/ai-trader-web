@@ -115,6 +115,18 @@ class PracticeBrokerTest {
         same("101", broker.portfolio(account).positions().getFirst().averageCost());
     }
 
+    /** The line in the chart stands at the price that was paid, without fees and only for what is still held. */
+    @Test void thePurchasePriceIsThatOfThePiecesStillHeld() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        market.quote(XETRA, "109", "110");
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        same("105", broker.positions(account).getFirst().entry());
+        assertTrue(broker.positions(account).getFirst().averageCost().compareTo(d("105")) > 0, "the cost contains the fees");
+        place(draft(SELL, OrderDraft.Type.MARKET, "10"));
+        // What was bought first is sold first.
+        same("110", broker.positions(account).getFirst().entry());
+    }
+
     @Test void sellingBringsTheBidAndTheResultIsAfterBothFees() {
         place(draft(BUY, OrderDraft.Type.MARKET, "10"));
         market.quote(XETRA, "120", "121");
@@ -136,6 +148,22 @@ class PracticeBrokerTest {
         same("992", broker.portfolio(account).netValue());
         market.rates.clear();
         assertEquals(1, broker.bookings(account).stream().filter(line -> line.currency().equals("USD")).count());
+    }
+
+    /** London quotes in pence; read as pounds, everything would cost a hundred times as much. */
+    @Test void penceAreHundredthsOfAPound() {
+        for (String written : List.of("GBp", "GBX")) {
+            Listing london = new Listing(new ListingId("DEMO-A@LON-" + written), "DEMO-A", "LON-" + written, "Demo London", written, BigDecimal.ONE);
+            // 80 pence are one euro.
+            market.rates.put("GBX", d("80"));
+            market.rates.put("GBP", d("0.80"));
+            market.quote(london, "1590", "1600");
+            BigDecimal before = cash();
+            BrokerOrder bought = broker.place(account, written, OrderDraft.builder(london, BUY, OrderDraft.Type.MARKET, d("10")).build());
+            assertEquals(OrderLifecycleStatus.FILLED, bought.status());
+            // 16,000 pence are 160 pounds or 200 euros, and the fee is 10.
+            same("210", before.subtract(cash()));
+        }
     }
 
     @Test void whatIsBookedAfterwardsCountsWithTheRateOfItsDay() {

@@ -61,9 +61,15 @@ final class EventActions {
 
     // --- The security behind a date ------------------------------------------------------------
 
-    /** What an entry needs to know about a company's security: the one at hand, else after a search in the background. */
-    private void find(EventSubject subject, Consumer<Optional<Instrument>> then) {
-        Optional<Instrument> known = desk.companies().known(subject);
+    /** The security a date is about as far as it is at hand: an own product itself, else the share of the company. */
+    private Optional<Instrument> known(CalendarItem item) {
+        return item.group() == CalendarItem.Group.PRODUCT_END ? Optional.of(item.own().instrument()) : desk.companies().known(item.entry().subject());
+    }
+
+    /** The same, after a search in the background when it is not at hand. */
+    private void find(CalendarItem item, Consumer<Optional<Instrument>> then) {
+        EventSubject subject = item.entry().subject();
+        Optional<Instrument> known = known(item);
         if (known.isPresent()) {
             then.accept(known);
             return;
@@ -80,22 +86,22 @@ final class EventActions {
         });
     }
 
-    /** Why the chart of a company cannot be opened right now; empty when it can. */
+    /** Why the chart of a security cannot be opened right now; empty when it can. */
     String chartGap(CalendarItem item) {
         if (!desk.connected()) return "Für Kurse und Charts bitte zuerst anmelden.";
+        if (item.group() == CalendarItem.Group.PRODUCT_END) return "";
         return desk.companies().missing(item.entry().subject()) ? item.title() + " gibt es bei comdirect nicht, oder der Name ist nicht eindeutig." : "";
     }
 
-    /** Opens the chart of the company; an economic date has none. */
+    /** Opens the chart of the security; an economic date has none. */
     void openChart(CalendarItem item) {
-        EventSubject subject = item.entry().subject();
-        if (!subject.company() || workspace == null) return;
+        if (!item.group().security() || workspace == null) return;
         String gap = chartGap(item);
         if (!gap.isEmpty()) {
             tell.accept(gap);
             return;
         }
-        find(subject, found -> {
+        find(item, found -> {
             if (found.isEmpty()) {
                 tell.accept(chartGap(item));
                 return;
@@ -110,8 +116,8 @@ final class EventActions {
     /** The right-click menu: what the calendar offers, then what every window offers for the security. */
     void menu(CalendarItem item, Node owner, double screenX, double screenY) {
         ContextMenu menu = new ContextMenu();
-        EventSubject subject = item.entry().subject();
-        if (subject.company()) {
+        boolean security = item.group().security();
+        if (security) {
             String gap = chartGap(item);
             MenuItem chart = gap.isEmpty() ? new MenuItem("Chart öffnen", Icons.of(Icons.CANDLES, Ui.ICON_SIZE)) : greyed("Chart öffnen", gap);
             if (gap.isEmpty()) chart.setOnAction(event -> openChart(item));
@@ -123,13 +129,13 @@ final class EventActions {
         MenuItem save = new MenuItem("Als Kalenderdatei speichern …", Icons.of(Icons.CALENDAR, Ui.ICON_SIZE));
         save.setOnAction(event -> export(List.of(item), item.title(), owner.getScene().getWindow()));
         menu.getItems().add(save);
-        if (subject.company()) {
+        if (security) {
             // Trading, watchlists and the advisors need the security itself, which may still have to be looked up.
-            Optional<Instrument> known = desk.companies().known(subject);
+            Optional<Instrument> known = known(item);
             known.ifPresent(instrument -> InstrumentActions.attach(desk.context().research(), menu,
                     () -> Optional.of(new InstrumentActions.Target(instrument, null, null, PanelKind.EVENT_CALENDAR, owner))));
-            if (known.isEmpty() && desk.connected() && !desk.companies().missing(subject)) {
-                find(subject, found -> {
+            if (known.isEmpty() && desk.connected() && !desk.companies().missing(item.entry().subject())) {
+                find(item, found -> {
                     if (found.isPresent() && menu.isShowing()) {
                         menu.hide();
                         menu(item, owner, screenX, screenY);

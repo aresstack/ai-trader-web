@@ -10,6 +10,8 @@ import java.util.Optional;
 final class TourWindows {
     /** So long a setting is framed before it changes, in milliseconds: first where it is, then what it does. */
     private static final long SEEN = 900;
+    /** So long something may take to appear, in milliseconds: rows and columns come with the data. */
+    private static final long COMING = 3000;
 
     private final Stagehand hands;
     private final Map<PanelKind, String> opened = new EnumMap<>(PanelKind.class);
@@ -60,9 +62,18 @@ final class TourWindows {
                 if (onScreen(close.window())) hands.close(window(close.window()));
             }
             case Move.Set set -> set(set, seen);
-            case Move.Press press -> hands.press(window(press.window()), press.button());
-            case Move.Select select -> hands.point(window(select.window()), select.row(), select.table(), true);
-            case Move.Point point -> hands.point(window(point.window()), point.target(), point.table());
+            case Move.Press press -> {
+                await(press);
+                hands.press(window(press.window()), press.button());
+            }
+            case Move.Select select -> {
+                await(select);
+                hands.point(window(select.window()), select.row(), select.table(), true);
+            }
+            case Move.Point point -> {
+                await(point);
+                hands.point(window(point.window()), point.target(), point.table());
+            }
             case Move.Tool tool -> hands.tool(tool.name(), tool.arguments());
             case Move.Run run -> {
                 try {
@@ -76,7 +87,13 @@ final class TourWindows {
         }
     }
 
+    /** Lets a window finish what it is just building up; a moment later the move says itself what is missing. */
+    private void await(Move move) {
+        for (long waited = 0; waited < COMING && missing(move).isPresent(); waited += 200) Stagehand.pause(200);
+    }
+
     private void set(Move.Set set, boolean seen) {
+        await(set);
         String id = window(set.window());
         boolean menu = false;
         if (seen && hands.missing(id, set.setting()).isEmpty()) {

@@ -170,7 +170,7 @@ class ProductSearchTest {
         } while (page.more());
         ProductEvaluation evaluation = new ProductEvaluation(analysis, new UnderlyingReader(broker.tradingData(), CurrencyRates::none, ListingPreference.first(), environment.clock()), environment.clock());
         List<FittingProduct> order = evaluation.evaluate(ProductFamily.WARRANT, rows, List.of(),
-                new ProductEvaluation.Conditions(result.inputs().volatility().value().doubleValue(), result.inputs().fxRate()), result.expectation(), Limits.NONE);
+                new ProductEvaluation.Conditions(result.inputs().volatility().value().doubleValue(), result.inputs().fxRate(), false), result.expectation(), Limits.NONE);
         int place = order.stream().map(FittingProduct::product).toList().indexOf(result.best().orElseThrow().product());
         assertTrue(rows.size() > 200 && place >= 0 && place < order.size() / 10, "Platz " + (place + 1) + " von " + order.size());
     }
@@ -311,6 +311,19 @@ class ProductSearchTest {
         assertEquals(State.FAILED, result.state());
         assertTrue(result.message().contains("Wechselkurs"), result.message());
         assertNull(result.share());
+    }
+
+    @Test void anIndexIsWrittenInPointsAndPaidInMoney() {
+        Instrument index = instrument("DEMOIX");
+        assertTrue(index.isIndex());
+        Result result = all(search(), Request.usual(index, View.RISES).of(ProductFamily.WARRANT, ProductFamily.KNOCK_OUT, ProductFamily.INDEX)).getLast();
+        assertEquals(State.DONE, result.state(), result.message());
+        assertEquals("EUR", result.currency());
+        assertEquals(List.of(), result.gaps());
+        assertNull(result.share(), "nobody can buy the index itself");
+        FittingProduct best = result.best().orElseThrow();
+        assertTrue(best.recommended(), best.product().name() + " " + best.broken());
+        assertTrue(AnswerText.of(result, LocalDate.now(environment.clock())).orElseThrow().story(best).contains(" Pkt."), "the target is no amount of money");
     }
 
     @Test void whatCannotBeLookedForIsNamedWithItsReason() {

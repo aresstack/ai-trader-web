@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.TradingMode;
+import com.aresstack.aitrader.domain.trading.cost.FeeTariff;
 import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.cost.FeeTariff;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
@@ -240,7 +241,11 @@ class ExpectationEngineTest {
     }
 
     @Test void aVenueIsChosenWhereTheTariffKnowsOne() {
-        DerivativeAnalysis partner = DerivativeModule.create(TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock()), new FixtureCosts(TradingFixtures.tariff()));
+        // Without the venues where every issuer costs the same.
+        FeeTariff all = TradingFixtures.tariff();
+        FeeTariff named = new FeeTariff(all.version(), all.zone(), all.rules().stream().filter(rule -> !rule.issuer().isEmpty() || !rule.productGroup().contains(ProductType.BONUS_CERTIFICATE.tariffGroup())).toList(),
+                all.source(), all.verified());
+        DerivativeAnalysis partner = DerivativeModule.create(TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock()), new FixtureCosts(named));
         DerivativeTerms call = terms(ProductType.CLASSIC_CALL);
         double value = value(call);
         ProductAnswer answer = partner.answer(call, bid(value), ask(value), inputs(), RISE, new ArrayList<>()).orElseThrow();

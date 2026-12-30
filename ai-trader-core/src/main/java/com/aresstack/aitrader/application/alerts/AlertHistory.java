@@ -47,7 +47,7 @@ final class AlertHistory {
         // Nights, weekends and holidays have no candles, so the days are counted generously; intraday the
         // providers keep only so many days, and a longer range would be answered with coarser candles.
         double days = period == AggregationPeriod.ONE_DAY ? count * 1.5 + 10
-                : Math.min(period == AggregationPeriod.ONE_HOUR ? 14 : period == AggregationPeriod.FIVE_MINUTES ? 3 : 7,
+                : Math.min(period == AggregationPeriod.ONE_HOUR ? 14 : period == AggregationPeriod.FIVE_MINUTES ? 3.9 : 7,
                         count * period.length().toSeconds() / 86_400d * 4.5 + 3);
         Instant from = before.minus((long) (days * 24), ChronoUnit.HOURS);
         HistoricalDataSnapshot history = market.candles(listing, HistoryRequest.from(from, calendar.zone(), period));

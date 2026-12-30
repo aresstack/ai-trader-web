@@ -71,7 +71,7 @@ public final class AlertDesk implements AutoCloseable {
     private final Map<String, Alert> alerts = new LinkedHashMap<>();
     private final Map<String, AlertFeed> feeds = new HashMap<>();
     private final Map<String, Poll> polls = new LinkedHashMap<>();
-    private final Map<String, Instant> asked = new HashMap<>();
+    private final Map<String, Asked> asked = new HashMap<>();
     /** Alarms whose missed time could not be looked up: the next price tells what had happened, not what happens now. */
     private final Set<String> late = new HashSet<>();
     private final Map<String, Instant> venueRetry = new HashMap<>();
@@ -86,6 +86,10 @@ public final class AlertDesk implements AutoCloseable {
     private boolean unsaved;
     private boolean saving;
     private Instant saved = Instant.EPOCH;
+
+    /** When a condition was asked last: by the clock of the market, and by that of the computer it is work for. */
+    private record Asked(Instant time, long nanos) {
+    }
 
     /** A source that is asked now and then. */
     private static final class Poll {
@@ -246,6 +250,15 @@ public final class AlertDesk implements AutoCloseable {
         synchronized (lock) {
             return Optional.ofNullable(get(idOrKey)).map(alert -> view(alert, clock.instant()));
         }
+    }
+
+    /**
+     * For whoever lets the user enter an alarm: what it would do as it stands.
+     *
+     * @param arrived called on the worker when more is known than at the last answer
+     */
+    public AlertOutlook outlook(Runnable arrived) {
+        return new AlertOutlook(market, clock, worker, arrived);
     }
 
     /** Another condition, note or end for an alarm; it is watched anew from now on. */
@@ -475,8 +488,8 @@ public final class AlertDesk implements AutoCloseable {
     }
 
     private boolean calm(Alert alert, Instant now) {
-        Instant last = asked.get(alert.id());
-        return last == null || Duration.between(last, now).compareTo(CALM) >= 0;
+        Asked last = asked.get(alert.id());
+        return last == null || Duration.between(last.time(), now).compareTo(CALM) >= 0 || System.nanoTime() - last.nanos() >= CALM.toNanos();
     }
 
     private void quote(AlertFeed feed, int connection, MarketDataSnapshot snapshot) {
@@ -511,7 +524,7 @@ public final class AlertDesk implements AutoCloseable {
             LOG.log(System.Logger.Level.WARNING, "Alarm " + alert.condition().kind() + " nicht prüfbar", broken);
             return;
         }
-        if (feed != null && feed.spot != null) asked.put(alert.id(), now);
+        if (feed != null && feed.spot != null) asked.put(alert.id(), new Asked(now, System.nanoTime()));
         if (finding.hit().isPresent()) {
             boolean past = needsPrice(alert) ? late.contains(alert.id()) : before(alert, finding.hit().get().time(), now);
             alert = alert.hit(AlertHit.of(finding.hit().get(), now, past), finding.memory());
@@ -825,13 +838,15 @@ public final class AlertDesk implements AutoCloseable {
         AlertView.State state = state(alert, waiting, now);
         BigDecimal mark = null;
         Distance distance = null;
+        boolean beyond = false;
         try {
             mark = alert.condition().mark(moment).orElse(null);
             distance = alert.on() ? alert.condition().distance(moment).orElse(null) : null;
+            beyond = alert.on() && !alert.condition().already(moment).isEmpty();
         } catch (RuntimeException broken) {
             LOG.log(System.Logger.Level.DEBUG, "Abstand nicht bestimmbar", broken);
         }
-        return new AlertView(alert, state, waiting, moment.price().orElse(null), mark, distance, alert.condition().follows(alert));
+        return new AlertView(alert, state, waiting, moment.price().orElse(null), mark, distance, beyond, alert.condition().follows(alert));
     }
 
     private static AlertView.State state(Alert alert, String waiting, Instant now) {
@@ -859,7 +874,11 @@ public final class AlertDesk implements AutoCloseable {
         if (feed.spot == null) return "noch kein Kurs";
         if (feed.closed(now)) return "Handelsplatz geschlossen";
         if (feed.historyMissing && !AlertHistory.periods(alert).isEmpty()) return "Kursverlauf fehlt";
-        return "";
+        try {
+            return alert.condition().missing(moment(alert, feed, now, List.of()));
+        } catch (RuntimeException broken) {
+            return "Kursverlauf unlesbar";
+        }
     }
 
     // ---- keeping ----------------------------------------------------------------------------------------
