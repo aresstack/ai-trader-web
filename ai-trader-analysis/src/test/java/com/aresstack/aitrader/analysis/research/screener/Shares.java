@@ -40,6 +40,15 @@ final class Shares {
     /** A share whose close on day {@code i} (0 is the oldest) follows the formula; high and low lie 1 % around it. */
     static StockFacts share(String isin, int days, LocalDate last, Sector sector, StockFigures figures, IntToDoubleFunction close,
                             IntToDoubleFunction volume, double dayShare) {
+        return share(isin, "USD", days, last, sector, figures, close, volume, dayShare);
+    }
+
+    static StockFacts euro(String isin, int days, LocalDate last, Sector sector, IntToDoubleFunction close) {
+        return share(isin, "EUR", days, last, sector, null, close, i -> 1000, 1);
+    }
+
+    private static StockFacts share(String isin, String currency, int days, LocalDate last, Sector sector, StockFigures figures,
+                                    IntToDoubleFunction close, IntToDoubleFunction volume, double dayShare) {
         List<LocalDate> sessions = new ArrayList<>();
         for (LocalDate day = last; sessions.size() < days; day = day.minusDays(1)) {
             if (day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY) sessions.addFirst(day);
@@ -50,7 +59,7 @@ final class Shares {
             bars.add(new DailyBar(sessions.get(i), decimal(price), decimal(price * 1.01), decimal(price * 0.99), decimal(price),
                     decimal(volume.applyAsDouble(i))));
         }
-        Listing listing = new Listing(new ListingId(isin + "@NYSE"), "DEMO-" + isin, "NYSE", "NYSE", "USD", BigDecimal.ONE);
+        Listing listing = new Listing(new ListingId(isin + "@NYSE"), "DEMO-" + isin, "NYSE", "NYSE", currency, BigDecimal.ONE);
         DailySeries series = new DailySeries(isin, "DEMO-" + isin, "", "Demo " + isin, "", listing, true, sessions.getFirst(), bars, Instant.EPOCH);
         return new StockFacts(isin, "Demo " + isin, series, sector == null ? null : new Classified(isin, isin, sector, ""), figures, dayShare);
     }

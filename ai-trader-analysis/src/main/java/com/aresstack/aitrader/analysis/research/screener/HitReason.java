@@ -117,10 +117,8 @@ final class HitReason {
     }
 
     private static void sector(List<String> parts, MarketFacts market, StockFacts stock) {
-        stock.sector().ifPresent(sector -> {
-            double change = market.sectorChange(sector, 1, 0);
-            if (!Double.isNaN(change)) parts.add("Branche " + BriefingText.signed(change));
-        });
+        double change = market.sectorChange(stock, 1, 0);
+        if (!Double.isNaN(change)) parts.add("Branche " + BriefingText.signed(change));
     }
 
     private static void losses(List<String> parts, MarketFacts market, StockFacts stock) {

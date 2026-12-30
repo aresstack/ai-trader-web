@@ -123,8 +123,17 @@ class SearchRunTest {
         assertTrue(Double.isNaN(alone.value(bank, Measure.AGAINST_SECTOR, 0)), "one share is no sector");
         MarketFacts wide = new MarketFacts("test", "Test", 1, List.of(bank), neighbours, Shares.TODAY, stock -> null);
         assertEquals(-3, wide.value(bank, Measure.AGAINST_SECTOR, 0), 1e-9);
-        assertEquals(3, wide.sectorSize(Sector.FINANCIALS));
+        assertEquals(3, wide.peers(bank).size());
         assertEquals(1, wide.stocks().size(), "neighbours are not searched");
+    }
+
+    @Test void aMixedListKeepsTheDaysOfBothMarketsApart() {
+        StockFacts york = moved("A", Sector.ENERGY, -6), london = Shares.euro("B", 301, LAST.plusDays(1), Sector.ENERGY, i -> i == 300 ? 95 : 100);
+        StockFacts paris = Shares.euro("C", 301, LAST.plusDays(1), Sector.ENERGY, i -> 100);
+        MarketFacts mixed = Shares.market(york, london, paris);
+        assertTrue(mixed.current(york) && mixed.current(london), "New York has not opened yet, Europe has");
+        assertEquals(List.of("A", "B"), names(SearchRun.run(ReadySearches.FALLEN, mixed).hits()));
+        assertEquals(2, mixed.peers(london).size(), "compared with the energy shares at home");
     }
 
     @Test void largeCompaniesCountMoreWhenTheirSizeIsKnown() {

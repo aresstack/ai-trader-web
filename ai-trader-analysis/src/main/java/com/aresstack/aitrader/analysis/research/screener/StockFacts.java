@@ -47,7 +47,7 @@ public final class StockFacts {
     private static final int YEAR_MINIMUM = 200;
     private static final int VOLUME_MINIMUM = 40;
     /** Two years are enough for the longest average with a year of it to look back on. */
-    private static final int KEPT = 2 * YEAR + QUARTER;
+    public static final int KEPT = 2 * YEAR + QUARTER;
     private static final PatternRegistry PATTERNS = PatternRegistry.standard();
 
     private final String isin;

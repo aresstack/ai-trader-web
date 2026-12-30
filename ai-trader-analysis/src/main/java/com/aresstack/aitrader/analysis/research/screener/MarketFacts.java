@@ -5,7 +5,9 @@ import com.aresstack.aitrader.domain.research.sectors.Sector;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +17,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * The shares of a market side by side: what every one of them did on the same trading day, how its sector and the whole
@@ -23,6 +26,9 @@ import java.util.function.Function;
  * <p>While a market is open the shares are read one after the other, so for some minutes a few already have today's bar and
  * the others do not. The day of the market is therefore the newest one at least half of its shares have. A share that is
  * already further is looked at one day earlier, a share that does not have that day yet is not {@link #current}.
+ *
+ * <p>A watchlist may hold shares from New York and from Frankfurt. Each currency has its own day then, and a share is
+ * compared with the sector at its own home, because on most days the two markets do not move alike.
  */
 public final class MarketFacts {
     /** Fewer shares than this are no sector to compare with. */
@@ -33,12 +39,16 @@ public final class MarketFacts {
     private record Span(Object group, int sessions, int back) {
     }
 
+    private record Peers(Sector sector, String currency) {
+    }
+
     private final String code;
     private final String label;
     private final int members;
     private final Map<String, StockFacts> stocks = new LinkedHashMap<>();
-    private final Map<Sector, List<StockFacts>> sectors = new HashMap<>();
+    private final Map<Peers, List<StockFacts>> sectors = new HashMap<>();
     private final Map<String, Integer> ahead = new HashMap<>();
+    private final Map<String, LocalDate> sessions = new HashMap<>();
     private final LocalDate session;
     private final LocalDate today;
     private final Function<StockFacts, LocalDate> reports;
@@ -62,11 +72,14 @@ public final class MarketFacts {
         for (StockFacts stock : stocks) if (stock.size() > 0) this.stocks.put(stock.isin(), stock);
         Map<String, StockFacts> all = new LinkedHashMap<>(this.stocks);
         for (StockFacts stock : neighbours) if (stock.size() > 0) all.putIfAbsent(stock.isin(), stock);
-        this.session = commonDay(this.stocks.values());
+        Map<String, List<StockFacts>> homes = this.stocks.values().stream().collect(Collectors.groupingBy(StockFacts::currency));
+        homes.forEach((currency, shares) -> sessions.put(currency, commonDay(shares)));
+        this.session = homes.entrySet().stream().max(Comparator.comparingInt(home -> home.getValue().size())).map(home -> sessions.get(home.getKey())).orElse(null);
         for (StockFacts stock : all.values()) {
-            stock.sector().ifPresent(sector -> sectors.computeIfAbsent(sector, key -> new java.util.ArrayList<>()).add(stock));
+            stock.sector().ifPresent(sector -> sectors.computeIfAbsent(new Peers(sector, stock.currency()), key -> new ArrayList<>()).add(stock));
+            LocalDate common = sessions.get(stock.currency());
             int days = 0;
-            while (session != null && days < stock.size() && stock.day(days).isAfter(session)) days++;
+            while (common != null && days < stock.size() && stock.day(days).isAfter(common)) days++;
             ahead.put(stock.isin(), days);
         }
     }
@@ -103,7 +116,7 @@ public final class MarketFacts {
         return Optional.ofNullable(isin == null ? null : stocks.get(isin));
     }
 
-    /** The trading day all numbers belong to; null while no share is known. */
+    /** The trading day all numbers belong to, in a mixed list that of most shares; null while no share is known. */
     public LocalDate session() {
         return session;
     }
@@ -114,8 +127,8 @@ public final class MarketFacts {
 
     /** Whether the share has the market's day; others are neither searched nor averaged. */
     public boolean current(StockFacts stock) {
-        LocalDate day = stock.day(ahead(stock));
-        return session != null && session.equals(day);
+        LocalDate common = sessions.get(stock.currency());
+        return common != null && common.equals(stock.day(ahead(stock)));
     }
 
     /** How many of the share's days are newer than the market's day. */
@@ -151,18 +164,18 @@ public final class MarketFacts {
     }
 
     private double againstSector(StockFacts stock, int sessions, int back) {
-        return stock.sector().map(sector -> change(stock, sessions, back) - sectorChange(sector, sessions, back)).orElse(Double.NaN);
+        return change(stock, sessions, back) - sectorChange(stock, sessions, back);
     }
 
-    /** How the shares of a sector did together; NaN when too few of them are known. */
-    public double sectorChange(Sector sector, int sessions, int back) {
-        List<StockFacts> shares = sectors.getOrDefault(sector, List.of());
-        return shares.size() < SECTOR_MINIMUM ? Double.NaN : average(sector, shares, sessions, back);
+    /** How the shares of the share's sector did together; NaN when too few of them are known. */
+    public double sectorChange(StockFacts stock, int sessions, int back) {
+        List<StockFacts> peers = peers(stock);
+        return peers.size() < SECTOR_MINIMUM ? Double.NaN : average(new Peers(stock.sector().orElseThrow(), stock.currency()), peers, sessions, back);
     }
 
-    /** How many shares stand for the sector. */
-    public int sectorSize(Sector sector) {
-        return sectors.getOrDefault(sector, List.of()).size();
+    /** The shares of the same sector at the same home, the share itself and neighbours outside this market included. */
+    public List<StockFacts> peers(StockFacts stock) {
+        return stock.sector().map(sector -> sectors.getOrDefault(new Peers(sector, stock.currency()), List.of())).orElse(List.of());
     }
 
     /** How the whole market did, larger companies counting more. */
