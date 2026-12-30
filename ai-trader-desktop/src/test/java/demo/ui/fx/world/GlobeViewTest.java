@@ -207,7 +207,7 @@ class GlobeViewTest {
             fx(() -> {
                 mouse(scene, MouseEvent.MOUSE_DRAGGED, 300 + moved * 4, 300 + moved);
                 if (moved % 5 == 0) globe.refresh();
-                if (moved % 7 == 0) globe.showCounts(java.util.Map.of());
+                if (moved % 7 == 0) globe.showSigns(java.util.List.of());
                 // Runs after the frame that follows this event has been put together.
                 globe.getScene().addPostLayoutPulseListener(new Runnable() {
                     @Override public void run() {
@@ -241,7 +241,7 @@ class GlobeViewTest {
         // Thirty updates that change nothing about the colours, as when indexes arrive one after the other.
         for (int update = 0; update < 30; update++) {
             fx(() -> {
-                globe.showCounts(java.util.Map.of());
+                globe.showSigns(java.util.List.of());
                 globe.showColours(code -> "DE".equals(code) ? java.awt.Color.GREEN : null);
                 globe.refresh();
                 return null;
@@ -283,8 +283,8 @@ class GlobeViewTest {
         assertTrue(rows.size() >= 1, "trading place");
         fx(() -> {
             globe.refresh();
-            globe.showCounts(java.util.Map.of());
-            globe.showFacts(code -> java.util.List.of());
+            globe.showSigns(java.util.List.of());
+            globe.showFacts(code -> facts(java.util.List.of()));
             return null;
         });
         java.util.List<Node> after = fx(this::cardRows);
@@ -292,20 +292,24 @@ class GlobeViewTest {
         for (int row = 0; row < rows.size(); row++) assertTrue(rows.get(row) == after.get(row), "row " + row + " was rebuilt");
         // A section arriving changes the set of rows; one of its texts changing afterwards changes only that label.
         fx(() -> {
-            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
-                    java.util.List.of(new GlobeView.CardRow("S&P 500  7.398,06  -0,28 %", "Stand Di. 29.12.")))));
+            globe.showFacts(code -> facts(java.util.List.of(new CountryCard.Section("Leitindex",
+                    java.util.List.of(new CountryCard.Row("S&P 500  7.398,06  -0,28 %", "Stand Di. 29.12."))))));
             return null;
         });
         java.util.List<Node> withIndex = fx(this::cardRows);
         assertEquals(rows.size() + 2, withIndex.size());
         fx(() -> {
-            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
-                    java.util.List.of(new GlobeView.CardRow("S&P 500  7.401,10  -0,24 %", "Stand Di. 29.12.")))));
+            globe.showFacts(code -> facts(java.util.List.of(new CountryCard.Section("Leitindex",
+                    java.util.List.of(new CountryCard.Row("S&P 500  7.401,10  -0,24 %", "Stand Di. 29.12."))))));
             return null;
         });
         java.util.List<Node> moved = fx(this::cardRows);
         for (int row = 0; row < withIndex.size(); row++) assertTrue(withIndex.get(row) == moved.get(row), "row " + row + " was rebuilt");
         assertTrue(fx(() -> card.lookupAll(".label").stream().anyMatch(label -> "S&P 500  7.401,10  -0,24\u00a0%".equals(((javafx.scene.control.Label) label).getText()))));
+    }
+
+    private static GlobeView.CountryFacts facts(java.util.List<CountryCard.Section> sections) {
+        return new GlobeView.CountryFacts(true, sections, "", "Nichts hinterlegt.");
     }
 
     private java.util.List<Node> cardRows() {
@@ -316,8 +320,8 @@ class GlobeViewTest {
         java.util.List<Boolean> told = new java.util.ArrayList<>();
         fx(() -> {
             stage.setWidth(1000);
-            globe.onFold(told::add);
-            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex", java.util.List.of(new GlobeView.CardRow("Index " + code, "Stand heute")))));
+            globe.card().onFold(told::add);
+            globe.showFacts(code -> facts(java.util.List.of(new CountryCard.Section("Leitindex", java.util.List.of(new CountryCard.Row("Index " + code, "Stand heute"))))));
             globe.select("CN");
             return null;
         });
@@ -352,7 +356,7 @@ class GlobeViewTest {
         Thread.sleep((long) demo.ui.fx.ui.TooltipDelay.get().millis() + 200);
         settle();
         assertTrue(fx(card::getHeight) > 80, "whole while the mouse is there");
-        assertTrue(fx(globe::folded), "and still folded for good");
+        assertTrue(fx(globe.card()::folded), "and still folded for good");
         fx(() -> {
             mouse(card, MouseEvent.MOUSE_EXITED, 500, 500);
             return null;
@@ -374,10 +378,10 @@ class GlobeViewTest {
         fx(() -> {
             stage.setWidth(1000);
             stage.setHeight(420);
-            globe.onRow(opened::add);
-            java.util.List<GlobeView.CardRow> rows = java.util.stream.IntStream.range(0, 20)
-                    .mapToObj(number -> new GlobeView.CardRow("Vorgang " + number, "läuft seit gestern", "case-" + number)).toList();
-            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("20 laufende Vorgänge", rows)));
+            globe.card().onRow(opened::add);
+            java.util.List<CountryCard.Row> rows = java.util.stream.IntStream.range(0, 20)
+                    .mapToObj(number -> new CountryCard.Row("Vorgang " + number, "läuft seit gestern", "case-" + number)).toList();
+            globe.showFacts(code -> facts(java.util.List.of(new CountryCard.Section("20 laufende Vorgänge", rows))));
             globe.select("US");
             return null;
         });
@@ -427,9 +431,9 @@ class GlobeViewTest {
             fx(() -> {
                 // Data arriving, the clock ticking and the hand turning the globe, all between two frames.
                 globe.flyTo(20 + turn * 5, -150 + turn * 45);
-                globe.showCounts(java.util.Map.of());
-                globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
-                        java.util.List.of(new GlobeView.CardRow("Index " + turn, "Kurs wird geladen …")))));
+                globe.showSigns(java.util.List.of());
+                globe.showFacts(code -> facts(java.util.List.of(new CountryCard.Section("Leitindex",
+                        java.util.List.of(new CountryCard.Row("Index " + turn, "Kurs wird geladen …"))))));
                 globe.refresh();
                 globe.select(country);
                 return null;

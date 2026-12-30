@@ -60,6 +60,11 @@ public final class StockSectors {
         return Optional.ofNullable(Shipped.BY_INDUSTRY.get(industry)).map(sector -> new Classified(isin, "", sector, industry));
     }
 
+    /** The sector most companies of an industry are in; empty for an industry the {@link CompanyDirectory} does not name. */
+    public static Optional<Sector> sectorOf(String industry) {
+        return Optional.ofNullable(industry == null ? null : Shipped.BY_INDUSTRY.get(industry.strip()));
+    }
+
     /** Every share of the shipped classification. */
     public static List<Classified> shipped() {
         return List.copyOf(Shipped.BY_ISIN.values());
