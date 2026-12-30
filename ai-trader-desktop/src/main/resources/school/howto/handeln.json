@@ -345,9 +345,10 @@
     "question": "Wie prüfe ich eine Handelsidee?",
     "also": ["stimmt der Vorschlag", "Idee bewerten", "Chance und Risiko", "soll ich das machen"],
     "window": "ideas",
-    "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp?\nZum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
+    "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp?\nBist du unsicher, drück „Abwägen“, dann spricht ein Berater dafür und einer dagegen. Zum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
     "steps": [
-      {"say": "Fang mit den Gegenargumenten an.", "do": [{"open": {"window": "ideas"}}]}
+      {"say": "Fang mit den Gegenargumenten an.", "do": [{"open": {"window": "ideas"}}]},
+      {"say": "Dieser Knopf holt zwei Berater dazu. Einer ist dafür, einer dagegen.", "do": [{"point": {"window": "ideas", "target": "Abwägen"}}]}
     ],
     "lesson": "pruefen/handelsideen"
   },

@@ -8,12 +8,14 @@ import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.UnaryOperator;
 
 /**
  * The honest balance: every idea is written down when it comes up and followed to its target, its stop or its
@@ -67,7 +69,7 @@ public final class IdeaBook {
     public List<IdeaEntry> follow(IdeaMarkets markets, IdeaFacts facts) {
         Map<String, List<DailyBar>> indexes = new HashMap<>();
         Map<String, Optional<Double>> euros = new HashMap<>();
-        List<IdeaEntry> ended = new java.util.ArrayList<>();
+        Map<String, IdeaOutcome> news = new HashMap<>();
         for (IdeaEntry entry : entries()) {
             if (!entry.open()) continue;
             if (Thread.currentThread().isInterrupted()) break;
@@ -77,7 +79,18 @@ public final class IdeaBook {
             IdeaStock stock = IdeaStock.of(security, bars.get().days(), bars.get().homeVolume(), clock.instant());
             IdeaOutcome next = IdeaFollower.follow(entry.idea(), stock, indexes.computeIfAbsent(security.market(), markets::index),
                     IdeaFollower.COSTS_PERCENT, euros.computeIfAbsent(security.currency(), currency -> Optional.ofNullable(euros(facts, currency))).orElse(null));
-            if (next.equals(entry.outcome())) continue;
+            if (!next.equals(entry.outcome())) news.put(entry.idea().id(), next);
+        }
+        return settle(news);
+    }
+
+    /** Looking at the prices took a while; what the user has decided about an idea meanwhile stays. */
+    private synchronized List<IdeaEntry> settle(Map<String, IdeaOutcome> news) {
+        List<IdeaEntry> ended = new ArrayList<>();
+        if (news.isEmpty()) return ended;
+        for (IdeaEntry entry : entries()) {
+            IdeaOutcome next = news.get(entry.idea().id());
+            if (next == null) continue;
             IdeaEntry updated = entry.with(next);
             store.update(updated);
             if (next.closed()) ended.add(updated);
@@ -98,7 +111,7 @@ public final class IdeaBook {
         return change(id, IdeaEntry::shownAgain);
     }
 
-    private Optional<IdeaEntry> change(String id, java.util.function.UnaryOperator<IdeaEntry> change) {
+    private synchronized Optional<IdeaEntry> change(String id, UnaryOperator<IdeaEntry> change) {
         Optional<IdeaEntry> changed = entry(id).map(change);
         changed.ifPresent(store::update);
         return changed;
