@@ -74,6 +74,14 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         return group != null ? group : ownGroup(panelId);
     }
 
+    /**
+     * Whether the window shows the share or index behind a warrant or a certificate while one is chosen. The
+     * instrument of the window stays the product; only what the window tells about it changes.
+     */
+    public boolean showsUnderlying() {
+        return kind.aboutUnderlying() || settings instanceof PanelSettings.ChartSettings chart && !chart.productPrices();
+    }
+
     public Optional<String> groupIfLinked() {
         return Optional.ofNullable(group);
     }

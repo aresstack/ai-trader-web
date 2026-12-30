@@ -55,7 +55,10 @@ public final class AdvisorMay {
         return button;
     }
 
-    /** The label shows a shortened text, e.g. a name in a narrow list; an advisor reads and finds this one instead. Null for its own. */
+    /**
+     * The label shows a shortened text, e.g. a name in a narrow list; an advisor reads and finds this one instead. On a
+     * button that shows a value it says what the button is for. Null for its own.
+     */
     public static void read(Labeled label, String whole) {
         if (whole != null) label.getProperties().put(WORDS, whole);
         else if (label.hasProperties()) label.getProperties().remove(WORDS);

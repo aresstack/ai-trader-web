@@ -53,9 +53,12 @@ final class ProductActions {
         List<MenuItem> items = new ArrayList<>();
         if (link.known()) items.add(item(to(link.subject()) + " " + link.subject().name(), item -> {
             lines.look(target.instrument());
-            go(target, link.subject());
+            String chart = chart(target);
+            // A chart shows either of the two and keeps the product as its instrument.
+            if (chart != null) execute(WorkspaceCommand.ConfigureChart.productPrices(chart, false));
+            else go(target, link.subject());
         }));
-        items.add(item("Lage des " + ProductText.product(link).substring(4) + "s …", item -> {
+        items.add(item("Lage " + ProductText.possessive(ProductText.product(link)) + " …", item -> {
             ContextMenu menu = item.getParentPopup();
             ProductCard.open(services, target.instrument(), target.owner(), menu.getAnchorX(), menu.getAnchorY());
         }));
@@ -67,7 +70,12 @@ final class ProductActions {
         if (own.isEmpty()) return List.of();
         List<MenuItem> items = new ArrayList<>();
         Menu products = new Menu("Deine Scheine");
-        for (ProductLink link : own) products.getItems().add(item(ProductText.brief(link), item -> go(target, link.instrument())));
+        for (ProductLink link : own) products.getItems().add(item(ProductText.brief(link), item -> {
+            // Whoever asks for the product here has its share before his eyes already.
+            String chart = chart(target);
+            if (chart != null) execute(WorkspaceCommand.ConfigureChart.productPrices(chart, true));
+            go(target, link.instrument());
+        }));
         items.add(products);
         if (target.from() == PanelKind.CHART) {
             List<ProductLink> drawn = lines.shown(target.instrument());
@@ -102,11 +110,18 @@ final class ProductActions {
 
     /** A window with a security of its own changes to the other one; in a list it is chosen like the row that was clicked. */
     private void go(Target target, Instrument other) {
-        services.find(ActiveDesk.class).ifPresent(front -> {
-            String window = window(target.owner());
-            front.get().execute(window != null ? WorkspaceCommand.AssignInstrument.of(window, other, null)
-                    : WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, other));
-        });
+        String window = window(target.owner());
+        execute(window != null ? WorkspaceCommand.AssignInstrument.of(window, other, null)
+                : WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, other));
+    }
+
+    private void execute(WorkspaceCommand command) {
+        services.find(ActiveDesk.class).ifPresent(front -> front.get().execute(command));
+    }
+
+    /** The chart window the menu was opened in, or null. */
+    private static String chart(Target target) {
+        return target.from() == PanelKind.CHART ? window(target.owner()) : null;
     }
 
     private static String window(Node node) {

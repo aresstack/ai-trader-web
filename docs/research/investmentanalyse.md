@@ -5,7 +5,8 @@ geprüft, das Ergebnis als versionierter Bericht gespeichert und vom Fenster wie
 
 ## Bedienung
 
-Fenster „Investmentanalyse“ (Fenster öffnen → Analyse und Nachrichten).
+Fenster „Investmentanalyse“ (Fenster öffnen → Analyse und Nachrichten), Reiter „Hypothesen“. Der erste Reiter zeigt die
+[Tagesberichte der Berater](tagesberichte.md).
 
 | Element | Wirkung |
 |---|---|
@@ -100,7 +101,7 @@ Mit `--demo` legt die Anwendung beim ersten Start eine erfundene Hypothese über
   (`Kurs von <Name oder ISIN> über|unter <Kurs>`, `<Name oder ISIN> seit der Fassung über|unter <Prozent> %`;
   der Dialog fügt sie über die Zeile unter dem Textfeld ein). Freier Text bleibt die eigene Beurteilung. Ein
   erfülltes Kriterium steht im Bericht; der Stand der Hypothese wird nicht von selbst geändert.
-- Kein Tagesbericht zu einer festen Uhrzeit und keine Benachrichtigung, wenn sich etwas geändert hat.
+- Keine Benachrichtigung, wenn sich an einer Hypothese etwas geändert hat.
 - Kein Python und keine abgesicherte Ausführung KI-erzeugter Verfahren; der Katalog nimmt weitere
   Java-Verfahren über `AnalysisCatalog.add` auf.
 - Der Rückblick misst nur den Kursverlauf seit der Fassung. Er ist kein Backtest über frühere, vergleichbare

@@ -18,3 +18,15 @@
 .evidence-figure { -fx-font-size: 12px; }
 .evidence-figure.days { -fx-font-weight: bold; }
 .evidence-figure.measurable { -fx-font-weight: bold; -fx-font-size: 11px; }
+
+/* The chart's list of patterns: how often each was right, and the caption that puts the best ones first. */
+.pattern-rate { -fx-text-fill: -at-text-muted; -fx-cursor: hand; }
+.pattern-rate:measurable { -fx-text-fill: -at-text; -fx-font-weight: bold; }
+/* Measured with other tolerances or on other candles than the chart shows. */
+.pattern-rate:reserved { -fx-opacity: 0.55; }
+.pattern-rate:hover, .pattern-order:hover { -fx-text-fill: -at-accent; }
+.search-popup .caption.pattern-order { -fx-padding: 0; -fx-cursor: hand; }
+.pattern-order-arrow {
+    -fx-background-color: -at-text-muted; -fx-shape: "M 0 0 L 7 0 L 3.5 4 Z";
+    -fx-min-width: 7; -fx-pref-width: 7; -fx-max-width: 7; -fx-min-height: 4; -fx-pref-height: 4; -fx-max-height: 4;
+}
