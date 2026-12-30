@@ -97,6 +97,18 @@ public final class NamedSecurities {
         return market.commonName(instrument) + (ids.isEmpty() ? "" : " (" + String.join(", ", ids) + ")");
     }
 
+    /**
+     * The ISIN of what somebody names; empty when nobody knows it. Blocking, as {@link #find}.
+     *
+     * @throws IllegalArgumentException in words when several fit
+     */
+    public String isinOf(String words) {
+        Found found = find(words);
+        if (found.known()) return isin(found.instrument());
+        if (!found.others().isEmpty()) throw new IllegalArgumentException(found.problem());
+        return "";
+    }
+
     /** The broker's id of a security is its ISIN. */
     private static String isin(Instrument instrument) {
         return instrument.isin().isBlank() && Isin.valid(instrument.id()) ? instrument.id() : instrument.isin();
