@@ -1,26 +1,45 @@
-# Investmentanalyse: Hypothesen, Teilberichte, Synthese (Issue 50)
+# Investmentanalyse: Hypothesen
 
-Stand: 2026-12-28. Erster Durchstich durch das Epic: eine Hypothese wird angelegt, gegen vorhandene Daten
-geprüft, das Ergebnis als versionierter Bericht gespeichert und vom Fenster wie vom KI-Assistenten gelesen.
+Stand: 2026-12-30. Eine Hypothese ist eine Vermutung des Nutzers („Neue Zölle belasten Technologiewerte“). Das Programm misst
+sie an den Kursen seit dem Tag, an dem sie aufgestellt wurde, sammelt, was dafür und was dagegen spricht, und sagt Bescheid,
+wenn eintritt, was sie widerlegt.
 
 ## Bedienung
 
 Fenster „Investmentanalyse“ (Fenster öffnen → Analyse und Nachrichten), Reiter „Hypothesen“. Der erste Reiter zeigt die
 [Tagesberichte der Berater](tagesberichte.md).
 
-| Element | Wirkung |
-|---|---|
-| Auswahl links oben | Hypothese wählen; „Alle Berichte“ zeigt jeden gespeicherten Bericht |
-| Plus | Neue Hypothese: Aussage, Erwartung, Länder, Branchen, Wertpapiere, Widerlegungskriterien |
-| Zahnrad | Hypothese ändern; die bisherige Fassung bleibt gespeichert |
-| Pfeil im Kreis | Alle Berichte der Hypothese aktualisieren; gerechnet wird nur, was veraltet ist |
-| Kurvensymbol | Ein einzelnes Verfahren ausführen, je Wertpapier der Hypothese oder für das gewählte Instrument |
-| Auswahl rechts oben | Frühere Fassungen des gezeigten Berichts |
-| Fenstermenü | Alles neu berechnen, Stündlich aktualisieren, Länderbezüge, Bericht kopieren, Datenbestand |
+Links stehen alle Hypothesen mit ihrem Stand („Fallende Kurse · 2 von 2 wie erwartet“). Ein Warnzeichen steht dabei, wenn ein
+Kriterium dagegen eingetreten oder der Zeitraum vorbei ist. In einem schmalen Fenster liegt die Liste hinter dem Knopf links im
+Kopf. Berichte, die zu keiner Hypothese gehören, stehen darunter.
 
-Jeder Befund trägt eine Marke: Fakt (beobachtet, mit Quelle), Zahl (berechnet), Ann. (Annahme, auch Schätzungen
-des Anbieters), KI (Schluss eines Sprachmodells), fehlt (Datenlücke). Ein Pfeil zeigt, in welche Richtung ein
-Befund für das Wertpapier weist. Veraltete Berichte stehen grau in der Liste; der Grund steht im Tooltip.
+| Auf der Seite | Inhalt |
+|---|---|
+| Kopf | erwartete Richtung, bis wann, seit wann; Stand wählen (offen, bestätigt, widerlegt …), ändern, neu prüfen |
+| Kurse seit dem … | je Wertpapier Kurs damals und heute, Verlauf und ob er wie erwartet lief; der Knopf rechts sucht Optionsscheine mit dieser Richtung und der Zeit, die noch bleibt |
+| Dafür, Dagegen | berechnete Befunde als Sätze, mit Quelle und Stand |
+| Widerlegt, wenn | jedes Kriterium und ob es eingetreten ist, mit Tag und Kurs; was sich nicht messen lässt, prüft der Nutzer selbst |
+| Einschätzung der Berater | nur wenn sie jemand angefordert hat |
+| Berichte dazu | Nachrichtenlage, Kursbild und Kennzahlen zum Aufklappen, mit früheren Fassungen |
+| Was noch fehlt | Datenlücken, zugeklappt |
+
+„Neu“ und der Stift öffnen denselben Dialog. Wertpapiere werden mit Namen, WKN oder ISIN gesucht, ein Optionsschein steht für
+seinen Basiswert. Kriterien, die das Programm misst, stellt der Nutzer aus Wertpapier, Bewegung und Zahl zusammen („Demo US
+Corp steigt um mehr als 10 %“); daneben gehen eigene Worte. Jede Änderung ist eine neue Fassung, gemessen wird weiter ab der
+ersten.
+
+Im Fenstermenü: kopieren, Länderbezüge, „Stündlich aktualisieren“, Datenbestand. Das Fenster merkt sich Reiter und Hypothese.
+
+## Was kostet und was nicht
+
+- Wer eine Hypothese aufschlägt, bekommt sie auf dem neuesten Stand: gerechnet wird von selbst und nur, was veraltet ist. Das
+  kostet nichts. Zuerst kommen die Kurse, dann Nachrichten und Firmenzahlen. Eine abgeschlossene Hypothese bleibt, wie sie ist.
+- Das Sprachmodell fragt nur „Mit Einschätzung der Berater“ hinter dem runden Pfeil; der höchste Preis steht im Menü. Gefragt
+  wird über [`BackgroundModel`](../architecture/ki-im-hintergrund.md). Es bekommt die Hypothese und die gespeicherten Befunde,
+  aber nichts aus dem Depot.
+- „Stündlich aktualisieren“ (Vorgabe: aus) rechnet zwei Minuten nach dem Start und dann jede Stunde alle offenen Hypothesen
+  nach, ohne Sprachmodell. Tritt dabei ein, was eine widerlegt, kommt genau eine Meldung (`Notifications`); ihr Klick öffnet die
+  Hypothese. Den Stand ändert immer nur der Nutzer.
 
 ## Länderbezüge der Unternehmen
 
@@ -47,15 +66,24 @@ Absatzmarkt und keinen Zulieferer.
 ## Aufbau
 
 - `domain.insight`: `Hypothesis`, `Report` mit `ReportSection` und `Finding`, `Observation`, `DataSource`.
-- `application.insight`: der Dienst `Insights`, der Katalog `AnalysisCatalog` mit der Schnittstelle
-  `AnalysisMethod`, die Ports `ReportStore`, `HypothesisStore`, `ObservationStore`, `Evidence` (was ein
-  Verfahren lesen darf) und `InsightModel` (Sprachmodell), dazu `InsightTools` für den Assistenten.
+- `application.insight`: der Dienst `Insights` (`refresh` rechnet kostenlos, `assess` fragt das Modell, `price` nennt vorher
+  den Preis, `upkeep` ist die stündliche Runde), der Katalog `AnalysisCatalog` mit der Schnittstelle `AnalysisMethod`, die Ports
+  `ReportStore`, `HypothesisStore`, `ObservationStore`, `Evidence` (was ein Verfahren lesen darf) und `InsightModel`
+  (Sprachmodell), dazu `InsightTools` für den Assistenten. `HypothesisPage` ist, was über eine Hypothese gespeichert ist, fertig
+  zum Lesen: Kurse (`PriceCourse`), Befunde, Kriterien (`Criterion`), Einschätzung (`Assessment`), Lücken. `HypothesisWords` sagt
+  es in den Worten, die Fenster, kopierter Text und Berater gemeinsam haben.
 - `ai-trader-adapter-warehouse`: `H2Warehouse`, eine H2-Datei unter `research/insight/analysis`. Tabellen:
   `data_source`, `observation` (Quelle oder berechnet, mit Beobachtungs-, Veröffentlichungs- und Importzeit),
   `hypothesis`, `report`, `report_basis`, `country_link`. Es wird nur angefügt: korrigierte Werte, neue Fassungen und neue
   Berichte stehen neben den alten.
-- `demo.ui.fx.research.insight`: Fenster, Hypothesendialog und `DeskEvidence`, das die Tageskurse des
-  Screeners, die zusammengeführten Nachrichten und die Kennzahlen des Fensters Unternehmen liest.
+- `demo.ui.fx.research.insight`: `HypothesesArea` mit Liste (`HypothesisList`) und Seite (`HypothesisView`), der Dialog
+  (`HypothesisDialog`, `CriteriaEditor`), `InsightUpkeep` für die Runden und `DeskEvidence`, das die Tageskurse des
+  Screeners, die zusammengeführten Nachrichten und die Kennzahlen des Fensters Unternehmen liest. Andere Fenster öffnen eine
+  Hypothese über `WindowMemory.want(id)`.
+
+Gemessen wird nur an Schlusskursen: `DeskEvidence` lässt den Handelstag weg, der beim Lesen noch lief (`SessionTimes`). Ein
+Kriterium wie „schließt über 90 €“ kann deshalb nie während des Tages eintreten. Firmenzahlen liest es wie das Fenster
+Unternehmen, wenn sie fehlen oder älter sind, als die Einstellungen erlauben; steht dort „nur manuell“, nimmt es, was da ist.
 
 ## Verfahren im Katalog
 
@@ -65,47 +93,43 @@ Absatzmarkt und keinen Zulieferer.
 | `fundamental_development` | Wertpapier | gesammelte Kennzahlen, Gemeldetes getrennt von Schätzungen | 7 Tage |
 | `technical_picture` | Wertpapier | Tageskurse: Renditen, Durchschnitte, Jahresspanne, Schwankung, Umsatz, Vergleichswert | 12 Stunden |
 | `hypothesis_review` | Hypothese | Tageskurse der genannten Wertpapiere seit der ersten Fassung (oder ab `since`), gemessen an der erwarteten Richtung | 24 Stunden |
-| `hypothesis_synthesis` | Hypothese | die Teilberichte; sortiert nach stützend und widersprechend, dazu die Einschätzung des Sprachmodells | 24 Stunden |
+| `hypothesis_synthesis` | Hypothese | die Teilberichte; sortiert nach stützend und widersprechend, auf Wunsch mit der Einschätzung des Sprachmodells | 24 Stunden |
 
-Ein Bericht wird wiederverwendet, solange er jünger ist als die Gültigkeit, vom selben Verfahren in derselben
-Version mit denselben Parametern stammt und, bei der Synthese, auf den neuesten Fassungen seiner Teilberichte
-beruht. Teilberichte je Wertpapier gehören keiner Hypothese und werden von mehreren Hypothesen geteilt.
+Ein Bericht wird wiederverwendet, solange er jünger ist als die Gültigkeit, Daten gefunden hat, den neuesten Schlusskurs
+kennt, vom selben Verfahren in derselben Version mit denselben Parametern stammt und, bei der Synthese, auf den neuesten
+Fassungen seiner Teilberichte beruht. Ein neuer Versuch, der nichts Neues bringt, wird keine neue Fassung. Teilberichte je
+Wertpapier gehören keiner Hypothese und werden von mehreren Hypothesen geteilt.
 
-„Stündlich aktualisieren“ im Fenstermenü (Vorgabe: aus) hält die Teilberichte offener Hypothesen aktuell, solange
-das Programm läuft: zwei Minuten nach dem Start und dann jede Stunde wird gerechnet, was veraltet ist. Das
-Sprachmodell wird dabei nie gefragt; eine Synthese, deren Teilberichte sich geändert haben, steht als veraltet in
-der Liste, bis du sie erneuerst.
-
-Die Synthese rechnet ohne Sprachmodell. Nur ihr letzter Abschnitt fragt das im KI-Assistenten gewählte Modell;
-es bekommt ausschließlich die gespeicherten Befunde. Ohne Modell steht dort eine Datenlücke.
+Jeder Befund trägt seine Art: Fakt (beobachtet, mit Quelle), Zahl (berechnet), Annahme (auch Schätzungen des Anbieters), Schluss
+eines Sprachmodells oder Datenlücke. Die Seite zeigt die Quelle darunter und Annahmen als solche, der kopierte Text ebenso.
 
 ## Werkzeuge für den Assistenten (MCP)
 
-`insight_methods`, `insight_sources`, `insight_hypotheses`, `insight_hypothesis_save`, `insight_run`,
-`insight_refresh`, `insight_reports`, `insight_report`, `insight_report_file`, `insight_countries`,
-`insight_country_link`, `insight_country_unlink`. Eine Hypothese aus einem
-Werkzeug ist als Vorschlag der Maschine markiert; ein vom Assistenten abgelegter Bericht ist eine Notiz, und
-jede Zeile ohne Marke gilt als Schluss des Modells. Kein Werkzeug berührt eine Order.
+`insight_methods`, `insight_sources`, `insight_hypotheses`, `insight_hypothesis` (die ganze Seite als Text),
+`insight_hypothesis_save`, `insight_run`, `insight_refresh`, `insight_reports`, `insight_report`, `insight_report_file`,
+`insight_countries`, `insight_country_link`, `insight_country_unlink`. `insight_refresh` rechnet kostenlos; nur mit `assessed`
+fragt es ein Sprachmodell. Eine Hypothese aus einem Werkzeug ist als Vorschlag eines Beraters markiert; ein vom Assistenten
+abgelegter Bericht ist eine Notiz, und jede Zeile ohne Marke gilt als Schluss des Modells. Kein Werkzeug berührt eine Order.
 
 ## Demo-Modus
 
-Mit `--demo` legt die Anwendung beim ersten Start eine erfundene Hypothese über zwei erfundene Unternehmen an
-(Titel beginnt mit „Demo:“), datiert drei Monate zurück, damit der Rückblick etwas zu messen hat.
+Mit `--demo` legt die Anwendung beim ersten Start eine erfundene Hypothese über zwei erfundene Unternehmen an („Zölle belasten
+Technologiewerte“), datiert drei Monate zurück, damit es etwas zu messen gibt.
 
 ## Grenzen und offene Punkte
 
 - Geopolitik: Meldungen werden an Namen erkannt, nicht am Inhalt. Standorte, Absatzmärkte und Zulieferer kommen
   nur durch Einträge mit Quelle hinein; eine automatische Quelle dafür (etwa Umsatz nach Regionen aus
   Geschäftsberichten) und eine eigene geopolitische Datenquelle fehlen (eigenes Folge-Epic).
-- Widerlegungskriterien: der Rückblick prüft nur Schwellen in fester Form an den Schlusskursen seit dem Starttag
-  (`Kurs von <Name oder ISIN> über|unter <Kurs>`, `<Name oder ISIN> seit der Fassung über|unter <Prozent> %`;
-  der Dialog fügt sie über die Zeile unter dem Textfeld ein). Freier Text bleibt die eigene Beurteilung. Ein
-  erfülltes Kriterium steht im Bericht; der Stand der Hypothese wird nicht von selbst geändert.
-- Keine Benachrichtigung, wenn sich an einer Hypothese etwas geändert hat.
+- Widerlegungskriterien: gemessen werden nur Schwellen an den Schlusskursen seit dem Starttag. Der Dialog baut sie aus
+  Auswahllisten; gespeichert werden sie in fester Form (`Kurs von <Name oder ISIN> über|unter <Kurs>`, `<Name oder ISIN> seit
+  der Fassung über|unter <Prozent> %`), die auch ein Berater schreiben kann. Freier Text bleibt die eigene Beurteilung.
+- Gemeldet wird nur, was eine Hypothese widerlegt, und nur in der stündlichen Runde. Dass ihr Zeitraum vorbei ist, steht in der
+  Liste.
 - Kein Python und keine abgesicherte Ausführung KI-erzeugter Verfahren; der Katalog nimmt weitere
   Java-Verfahren über `AnalysisCatalog.add` auf.
 - Der Rückblick misst nur den Kursverlauf seit der Fassung. Er ist kein Backtest über frühere, vergleichbare
   Lagen und belegt keine Ursache; in die Synthese geht er nicht ein, damit der Kurs nicht doppelt zählt.
   `observation` hält für einen späteren Backtest die drei Zeitpunkte fest.
 - Tageskurse kommen aus dem gemeinsamen Speicher des Screeners und brauchen für neue Werte die Anmeldung beim
-  Broker. Am echten Konto, mit echtem KeePass und einem echten Sprachmodell ist nichts davon geprüft.
+  Broker. Am echten Konto, mit echten Firmenzahlen und einem echten Sprachmodell ist nichts davon geprüft.

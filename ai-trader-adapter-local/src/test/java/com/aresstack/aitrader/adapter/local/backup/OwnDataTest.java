@@ -17,22 +17,24 @@ class OwnDataTest {
     @TempDir Path home;
 
     @Test void everyKindOfDataHasItsName() {
-        assertPart(BackupPart.WATCHLISTS, "watchlists.xml");
+        assertPart(BackupPart.WATCHLISTS, "watchlists.xml", "research/watchlist/standard.json");
         assertPart(BackupPart.DRAWINGS, "drawings.json", "whiteboard/whiteboard.svg");
         assertPart(BackupPart.ALERTS, "research/alerts/alerts.json");
-        assertPart(BackupPart.PRACTICE, "research/practice/konto-1.json", "research/practice/accounts/konto-1.json");
+        assertPart(BackupPart.PRACTICE, "practice/uebung-1.json", "practice/einstellungen.json", "practice/archiv/uebung-1-20260316-091200.json");
         assertPart(BackupPart.JOURNAL, "research/journal/2026.json");
-        assertPart(BackupPart.IDEAS, "research/ideas/ideas.json", "research/insight/analysis.mv.db", "research/lab/12.json", "research/briefing/notes.json");
+        assertPart(BackupPart.IDEAS, "research/ideas/ideas.json", "research/insight/analysis.mv.db", "research/lab/12.json", "research/briefing/notes.json",
+                "research/daily/reports.mv.db");
         assertPart(BackupPart.TRADING, "trading/fees/tariff.json", "trading/desktop/plans.json");
         assertPart(BackupPart.CONVERSATIONS, "assistant/conversations/nora.jsonl");
-        assertPart(BackupPart.SCHOOL, "research/school/progress.json");
+        assertPart(BackupPart.SCHOOL, "research/school/progress.json", "research/replay/results.json");
         assertPart(BackupPart.COMPANIES, "informer/analysts/DE0000000077/20260316T080000Z.json");
         assertPart(BackupPart.SETTINGS, "shortcuts.json", "perspectives.json", "assistant/models.json", "research/trader/profile.json",
                 "research/news/symbols.json");
     }
 
     @Test void aNewFeatureIsPartOfItWithoutBeingNamed() {
-        assertPart(BackupPart.WINDOWS, "research/something-new/state.json", "research/something-new/deep/er.json", "another/thing.json");
+        assertPart(BackupPart.WINDOWS, "research/something-new/state.json", "research/something-new/deep/er.json", "another/thing.json",
+                "research/watchlist/recent.json");
     }
 
     @Test void nothingThatOpensSomethingIsEverPartOfIt() {
@@ -48,6 +50,11 @@ class OwnDataTest {
                 "research/something-new/cache/page.json", "research/etf/etf-pages.json",
                 "research/briefing/headlines/demo.json", "trading/exchange-rates.json", "research/events/finviz-fetches.properties",
                 "research/news/marketaux-budget.properties", "watchlists.xml.bak", "drawings.json.tmp", "research/insight/analysis.trace.db");
+    }
+
+    @Test void aStateNeverHoldsTheOnesBeforeIt() {
+        assertLeftOut("snapshots/AiTrader 2026-03-16 09.12.zip", "snapshots/AiTrader-Demo 2026-03-16 09.12.31 (2).zip",
+                "AiTrader Umzug 2026-03-16.zip", "berichte/AiTrader-Bericht-2026-03-16-0912.zip", "snapshots/AiTrader 2026-03-16 09.12.zip.1a2b3c4d.part");
     }
 
     @Test void onlyPathsBelowTheDataFolderAreAccepted() {

@@ -56,6 +56,10 @@ holt sie nicht zurück.
 | `LessonCard`, `LessonBar` | die Karte neben dem gezeigten Ort und die Leiste am unteren Rand des Hauptfensters |
 
 - Gesprochen wird mit der Stimme des Beraters. Ohne Stimme steht der Text nur auf der Karte und wartet die Lesezeit ab.
+- Solange auf dem Schreibtisch der Lektion kein Fenster offen ist, steht der Berater groß in der Mitte, und was er sagt, daneben
+  in einer Sprechblase, samt Bild, Frage oder Aufgabe. Sobald ein Fenster aufgeht, ist die Karte wieder klein und steht daneben.
+- Der Rahmen gehört dem Schritt, der ihn setzt, und geht mit ihm. Ein Schritt ohne eigenen Handgriff zeigt also auf nichts; die
+  Karte bleibt dann stehen, wo sie stand. Soll ein Rahmen über zwei Schritte bleiben, braucht auch der zweite sein `point`.
 - Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
   vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
 - Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.

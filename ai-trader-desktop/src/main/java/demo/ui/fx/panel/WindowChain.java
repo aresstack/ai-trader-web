@@ -94,8 +94,8 @@ final class WindowChain extends IconButton {
             return FOLLOW + workspace.leadingWindow().filter(leader -> !leader.panelId().equals(state.panelId()))
                     .map(leader -> ": " + WindowTitle.text(name(workspace.instrument(leader.selectionGroup())), leader.kind().label())).orElse("");
         }
-        return state.colour().map(colour -> GROUP + colour.label() + ": zeigt dasselbe Instrument wie alle Fenster dieser Farbe")
-                .orElse(UNLINKED + ": behält sein eigenes Instrument");
+        return state.colour().map(colour -> GROUP + colour.label() + ": zeigt dasselbe Wertpapier wie alle Fenster dieser Farbe")
+                .orElse(UNLINKED + ": behält sein eigenes Wertpapier");
     }
 
     private String ofAList() {

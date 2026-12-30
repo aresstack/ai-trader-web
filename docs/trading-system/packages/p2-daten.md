@@ -35,7 +35,7 @@ Ausführungen vom einen `OwnOrderFeed`, das Konto aus der Auswahl der Anwendung.
 | `source` | `comdirect Web-ProTrader` bzw. `Demo`. |
 | `delay` | Bekannte Verzögerung: 0 bei Echtzeit, `null` bei verzögerten Plätzen (der Anbieter nennt die Dauer nicht). |
 | `LIVE` / `DELAYED` | Aus `qualityId` des Tickers: `realtime` bzw. `delayed`. Ein unbekannter Wert gilt als verzögert und steht in `note`. Damit ist je Listing ablesbar, ob der Platz in Echtzeit freigeschaltet ist. |
-| `STALE` | Strom unterbrochen oder Sitzung getrennt (letzter Wert bleibt sichtbar), oder Geld/Brief älter als das Frischefenster (5 Minuten). „Letzter“ altert nicht von selbst; sein Alter steht in `asOf`. |
+| `STALE` | Strom unterbrochen oder Sitzung getrennt (letzter Wert bleibt sichtbar), oder Geld/Brief älter als das Frischefenster (5 Minuten). Ein verzögerter Platz meldet jeden Kurs erst nach gut einer Viertelstunde; dort beginnt das Fenster deshalb nach der üblichen Verzögerung (zusammen 20 Minuten). „Letzter“ altert nicht von selbst; sein Alter steht in `asOf`. |
 | `FIXTURE` | Demo-Daten. Ein Demo-Platz, der sich als verzögert ausgibt, bleibt `DELAYED`. |
 | `UNAVAILABLE` | Nichts geliefert; der Grund steht in `note`. Nie ein Nullkurs. |
 

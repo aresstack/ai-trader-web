@@ -154,9 +154,9 @@ public final class ViewTools {
                 else if (Stagehand.aboutOne(kind)) text.append(" · auch zu einem Wertpapier");
                 text.append('\n');
             }
-            text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Instrument, beide auch für view_set. "
+            text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Wertpapier, beide auch für view_set. "
                     + "Verknüpft mit dem aktiven Fenster zeigt es das Wertpapier, mit dem der Nutzer gerade arbeitet, in einer Farbe dasselbe wie "
-                    + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Instrument eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
+                    + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Wertpapier eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
             text.append("Fenster mit einer Liste haben dieselbe Kette. Was dort gewählt wird, und worauf die Liste eingegrenzt wird, z. B. auf ein Land "
                     + "oder eine Branche, gilt verknüpft für alle verknüpften Fenster, in einer Farbe für diese Farbe, unverknüpft nur dort. "
                     + "Die Eingrenzung steht als Schildchen im Titel; ein Klick darauf hebt sie auf.\n");

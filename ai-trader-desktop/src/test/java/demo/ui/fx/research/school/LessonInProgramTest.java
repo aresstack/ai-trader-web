@@ -20,6 +20,7 @@ import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.present.Narrator;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Control;
@@ -27,6 +28,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterAll;
@@ -251,6 +253,61 @@ class LessonInProgramTest {
         assertEquals("", card());
         desk.shot("lesson-after.png");
         hands.close(mine);
+    }
+
+    /** Where there is nothing else to look at the advisor stands large in the middle; beside a window the card is a small note again. */
+    @Test void theAdvisorHasTheEmptyDeskForThemselves() throws Exception {
+        HELD.addAll(List.of("Es geht los", "Erst ein Gedanke", "Hier stellst du", "Darüber noch"));
+        start(say("Erst ein Gedanke."),
+                say("Hier stellst du den Zeitraum ein.", new Act.Open("chart", Act.Example.SHARE), new Act.Point("chart", "Chart-Einstellungen", "")),
+                say("Darüber noch ein Wort."));
+        await("the advisor stands on the desk", () -> board() != null && onCard(".step-title", node -> ((Label) node).getText()).equals(List.of("Eine Probe")));
+        Thread.sleep(400);
+        desk.shot("lesson-board.png");
+        Bounds middle = onFx(() -> {
+            Node area = desk.stage().getScene().getRoot().lookupAll(".workspace-area").stream().filter(LessonInProgramTest::seen).findFirst().orElseThrow();
+            return area.localToScene(area.getLayoutBounds());
+        });
+        Bounds advisor = onFx(() -> board().localToScene(board().getLayoutBounds())), words = onFx(LessonInProgramTest::words);
+        assertTrue(advisor.getWidth() > 200, "large: " + advisor);
+        assertTrue(advisor.getMaxX() < words.getMinX(), "the words beside the advisor");
+        assertEquals(middle.getCenterY(), advisor.getCenterY(), 2);
+        assertEquals(middle.getCenterY(), words.getCenterY(), 2);
+        assertEquals(middle.getCenterX(), (advisor.getMinX() + words.getMaxX()) / 2, 2);
+
+        HELD.remove("Es geht los");
+        await("the first thought", () -> card().startsWith("Erst"));
+        assertEquals(advisor, onFx(() -> board().localToScene(board().getLayoutBounds())), "the advisor does not move about");
+        assertEquals(List.of(), onCard(".step-title", node -> node));
+
+        HELD.remove("Erst ein Gedanke");
+        await("the place in the chart is framed", () -> card().startsWith("Hier") && onFx(() -> Spotlight.get().bounds() != null));
+        await("the card is a note beside it", () -> board() == null && onFx(() -> words().getWidth() == 320));
+        Thread.sleep(300);
+        Bounds beside = onFx(LessonInProgramTest::words);
+
+        HELD.remove("Hier stellst du");
+        await("the next thought", () -> card().startsWith("Darüber"));
+        await("the frame went with its step", () -> onFx(() -> Spotlight.get().target() == null));
+        Thread.sleep(300);
+        assertEquals(beside.getMinX(), onFx(() -> words().getMinX()), 1, "the card stays where the eyes are");
+        assertEquals(beside.getMinY(), onFx(() -> words().getMinY()), 1);
+    }
+
+    /** The advisor on the empty desk, or null. */
+    private static Node board() throws Exception {
+        return onFx(() -> desk.stage().getScene().getRoot().getChildrenUnmodifiable().stream().filter(ImageView.class::isInstance).findFirst().orElse(null));
+    }
+
+    private static boolean seen(Node node) {
+        for (Node at = node; at != null; at = at.getParent()) if (!at.isVisible()) return false;
+        return true;
+    }
+
+    /** Where the words stand; on the JavaFX thread. */
+    private static Bounds words() {
+        Node card = desk.stage().getScene().getRoot().lookup("#step-card");
+        return card.localToScene(card.getLayoutBounds());
     }
 
     @Test void helpWithATaskComesBitByBit() throws Exception {

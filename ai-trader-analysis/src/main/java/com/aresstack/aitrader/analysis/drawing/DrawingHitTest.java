@@ -15,8 +15,13 @@ public final class DrawingHitTest {
      *
      * @param drawing the drawing under the pixel
      * @param handle  index of the handle (anchor) under the pixel, or -1 for the drawing's body
+     * @param edge    the edge of that anchor when it was hit there, which moves one way only; null for the anchor itself
      */
-    public record Hit(Drawing drawing, int handle) {
+    public record Hit(Drawing drawing, int handle, DrawingTool.Edge edge) {
+        public Hit(Drawing drawing, int handle) {
+            this(drawing, handle, null);
+        }
+
         public boolean onHandle() {
             return handle >= 0;
         }
@@ -49,6 +54,8 @@ public final class DrawingHitTest {
             Drawing drawing = drawings.get(i);
             DrawingTool tool = tools.find(drawing.tool()).orElse(null);
             if (tool == null) continue;
+            DrawingTool.Edge edge = tool.edge(drawing, x, y, projection);
+            if (edge != null) return Optional.of(new Hit(drawing, edge.anchor(), edge));
             for (DrawingShape shape : tool.shapes(drawing, projection)) {
                 if (hits(shape, x, y)) return Optional.of(new Hit(drawing, -1));
             }
@@ -64,6 +71,8 @@ public final class DrawingHitTest {
             case DrawingShape.Rectangle rect -> hitsRectangle(rect, x, y);
             case DrawingShape.Ellipse ellipse -> hitsEllipse(ellipse, x, y);
             case DrawingShape.Area area -> area.points().size() > 2 && LineGeometry.inside(area.points(), x, y);
+            case DrawingShape.Zone zone -> x >= zone.x() && x <= zone.x() + zone.width() && y >= zone.y() && y <= zone.y() + zone.height();
+            case DrawingShape.Level level -> LineGeometry.distance(x, y, level.x1(), level.y(), level.x2(), level.y()) <= TOLERANCE;
             case DrawingShape.Text text -> x >= text.x() - 2 && x <= text.x() + 7 * text.text().length() + 2
                     && y >= text.y() - 13 && y <= text.y() + 3;
         };

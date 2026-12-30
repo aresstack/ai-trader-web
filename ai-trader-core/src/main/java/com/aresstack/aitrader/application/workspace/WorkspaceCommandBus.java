@@ -196,7 +196,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             case OpenInstrumentPanel open -> openInstrumentPanel(workspace(), open);
             case FocusPanel focus -> workspace().state().panel(focus.panelId()).isPresent()
                     ? focusWindow(workspace(), focus.panelId())
-                    : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
+                    : CommandResult.failed(workspace().state(), "Fenster nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case KeepChart keep -> updatePanel(workspace(), keep.panelId(),
                     panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(keep.settings()
@@ -274,7 +274,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         Instrument instrument = command.instrument() != null ? completeMasterData(command.instrument())
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
-            return failSelection(workspace, command.group(), "Instrument nicht gefunden: " + command.instrumentId());
+            return failSelection(workspace, command.group(), "Wertpapier nicht gefunden: " + command.instrumentId());
         }
         Listing listing = command.listing() != null ? command.listing() : chooseListing(instrument).orElse(null);
         return show(workspace, command.group(), new Selection(instrument, listing), command.sourcePanelId(), sequence);
@@ -335,7 +335,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         }
         if (listing == null) return failSelection(workspace, command.group(), "Handelsplatz nicht gefunden: " + command.listingId());
         if (!listing.instrumentId().equals(selection.instrument().id())) {
-            return CommandResult.failed(current, "Handelsplatz gehört nicht zum ausgewählten Instrument.");
+            return CommandResult.failed(current, "Handelsplatz gehört nicht zum ausgewählten Wertpapier.");
         }
         if (isStale(key, sequence)) return CommandResult.ok(workspace.state());
         // A venue picked by hand is a preference worth remembering for this instrument.
@@ -356,14 +356,14 @@ public final class WorkspaceCommandBus implements CommandBus {
      */
     private CommandResult assignInstrument(Workspace workspace, AssignInstrument command) {
         PanelState panel = workspace.state().panel(command.panelId()).orElse(null);
-        if (panel == null) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.panelId());
+        if (panel == null) return CommandResult.failed(workspace.state(), "Fenster nicht gefunden: " + command.panelId());
         String own = PanelState.ownGroup(panel.panelId());
         String key = sequenceKey(workspace, panel.followsFocus() ? own : panel.selectionGroup());
         long sequence = nextSequence(key);
         Instrument instrument = command.instrument() != null ? completeMasterData(command.instrument())
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
-            return failSelection(workspace, panel.selectionGroup(), "Instrument nicht gefunden: " + command.instrumentId());
+            return failSelection(workspace, panel.selectionGroup(), "Wertpapier nicht gefunden: " + command.instrumentId());
         }
         Selection selection = selectionFor(panel.kind(), instrument, command.listing(), false);
         if (!panel.followsFocus()) {
@@ -693,7 +693,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         Instrument instrument = command.instrument() != null ? command.instrument()
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
-            return CommandResult.failed(workspace.state(), "Instrument nicht gefunden: " + command.instrumentId());
+            return CommandResult.failed(workspace.state(), "Wertpapier nicht gefunden: " + command.instrumentId());
         }
         PanelSettings settings = null;
         if (command.kind() == PanelKind.CHART) {
@@ -798,7 +798,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         long sequence = nextSequence(sequenceKey(workspace, group));
         Instrument instrument = resolveInstrument(reference.instrumentId()).orElse(null);
         if (instrument == null) {
-            failSelection(workspace, group, "Instrument nicht gefunden: " + reference.instrumentId());
+            failSelection(workspace, group, "Wertpapier nicht gefunden: " + reference.instrumentId());
             return;
         }
         Listing stored = reference.listingId() == null ? null : overview.listings(instrument).stream()
@@ -936,7 +936,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (kind.isPresent() && command.visible()) {
                 return openPanel(workspace, new OpenPanel(kind.get(), WorkspaceState.DEFAULT_GROUP, null, true));
             }
-            return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
+            return CommandResult.failed(workspace.state(), "Fenster nicht gefunden: " + command.toolId());
         }
         String id = panel.get().panelId();
         if (command.visible()) {
@@ -954,7 +954,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** Move a window to another place; it stays linked, or unlinked, the way it was. */
     private CommandResult moveTool(Workspace workspace, MoveTool command) {
         Optional<PanelState> panel = resolvePanel(workspace.state(), command.toolId());
-        if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
+        if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Fenster nicht gefunden: " + command.toolId());
         String id = panel.get().panelId();
         // A parked window leaves the status bar whichever way it is moved: into a slot or back
         // into the centre, where it reappears in its previous frame.
@@ -986,7 +986,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult minimizePanel(Workspace workspace, MinimizePanel command) {
         WorkspaceState current = workspace.state();
         if (current.panel(command.panelId()).isEmpty()) {
-            return CommandResult.failed(current, "Panel nicht gefunden: " + command.panelId());
+            return CommandResult.failed(current, "Fenster nicht gefunden: " + command.panelId());
         }
         if (command.minimized() && !current.inCenter(command.panelId())) {
             return CommandResult.failed(current, "Nur Fenster in der Mitte können minimiert werden.");
@@ -1026,7 +1026,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult linkPanel(Workspace workspace, LinkPanel command) {
         WorkspaceState state = workspace.state();
         PanelState panel = state.panel(command.panelId()).orElse(null);
-        if (panel == null) return CommandResult.failed(state, "Panel nicht gefunden: " + command.panelId());
+        if (panel == null) return CommandResult.failed(state, "Fenster nicht gefunden: " + command.panelId());
         String target = linkOf(panel.kind(), command.group());
         if (Objects.equals(panel.group(), target)) return CommandResult.ok(state);
         return target == null ? unlink(workspace, panel, command.keepShown()) : link(workspace, panel, target);
@@ -1157,7 +1157,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             return new Workspace.Transition(updated, List.of(new PanelMoved(updated.version(), changed)));
         });
         return next.panel(command.panelId()).isPresent() ? CommandResult.ok(next)
-                : CommandResult.failed(next, "Panel nicht gefunden: " + command.panelId());
+                : CommandResult.failed(next, "Fenster nicht gefunden: " + command.panelId());
     }
 
     private CommandResult configureChart(Workspace workspace, ConfigureChart command) {
@@ -1227,7 +1227,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             return new Workspace.Transition(updated, List.of(event.apply(updated.version(), changed)));
         });
         return next.panel(panelId).isPresent() ? CommandResult.ok(next)
-                : CommandResult.failed(next, "Panel nicht gefunden: " + panelId);
+                : CommandResult.failed(next, "Fenster nicht gefunden: " + panelId);
     }
 
     private String newPanelId(PanelKind kind) {

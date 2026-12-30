@@ -559,7 +559,7 @@ final class EtfScreenerView extends BorderPane {
             EtfCostComparison costs = variant.costs().get();
             lines.add(variant.listing().venue() + ": Kauf " + EtfText.fee(costs.purchaseFee()) + " (" + costs.purchaseFee().status().label()
                     + "), Verkauf " + EtfText.fee(costs.saleFeeNow()) + " (" + costs.saleFeeNow().status().label() + "). "
-                    + "Ergebnis = Stück × (Geld − Brief) − Kaufkosten − Verkaufskosten, vor Steuern; der Spread steckt in den beiden Kursen.");
+                    + "Ergebnis = Stück × (Geld − Brief) − Kaufkosten − Verkaufskosten, vor Steuern; die Spanne steckt in den beiden Kursen.");
             if (costs.purchasePromotion().special().isPresent()) lines.add("Kauf: " + costs.purchasePromotion().summary() + ".");
             if (costs.salePromotion().special().isPresent()) lines.add("Verkauf: " + costs.salePromotion().summary() + ".");
             for (Finding finding : costs.findings()) lines.add(finding.message());
@@ -641,7 +641,7 @@ final class EtfScreenerView extends BorderPane {
         variants.getColumns().add(right(column("Brief", 76, row -> EtfText.price(row.ask()))));
         variants.getColumns().add(right(column("Geld", 76, row -> EtfText.price(row.bid()))));
         variants.getColumns().add(column("Zeit", 84, row -> EtfText.time(row.quoteTime(), bench.clock().instant())));
-        variants.getColumns().add(right(column("Spread", 64, row -> EtfText.price(row.spread()))));
+        variants.getColumns().add(right(column("Spanne", 64, row -> EtfText.price(row.spread()))));
         variants.getColumns().add(right(column("Stück", 56, row -> costs(row, costs -> EtfText.quantity(costs.quantity())))));
         variants.getColumns().add(right(column("Kaufkosten", 96, row -> costs(row, costs -> EtfText.fee(costs.purchaseFee())))));
         variants.getColumns().add(right(column("Restbudget", 96, row -> costs(row, costs -> EtfText.money(costs.remainingBudget())))));

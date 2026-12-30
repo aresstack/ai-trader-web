@@ -165,8 +165,11 @@ final class LessonGoals {
         return switch (goal) {
             case Goal.Opened opened -> hands.window(opened.window()).isPresent();
             case Goal.Setting setting -> {
-                String value = window(setting.window()).flatMap(id -> hands.value(id, setting.setting())).orElse("");
-                yield setting.anyChange() ? value : (Object) same(value, setting.value());
+                Optional<String> window = window(setting.window());
+                String value = window.flatMap(id -> hands.value(id, setting.setting())).orElse("");
+                // A menu may call the choice by more than the button does: "Deine Werte (3)" and "Betrifft: Deine Werte".
+                yield setting.anyChange() ? value : (Object) (same(value, setting.value())
+                        || window.filter(id -> hands.stands(id, setting.setting(), setting.value())).isPresent());
             }
             case Goal.Selected selected -> {
                 Optional<String> window = window(selected.window());

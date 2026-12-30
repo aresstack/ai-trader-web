@@ -914,7 +914,7 @@ Reiter öffnen (`PanelKind.window()`); `PanelKind.WARRANTS`/`CERTIFICATES` (Fens
 mehrfach): Suche nach der eigenen Erwartung und, hinter dem Trichter „Alle Kriterien“, das Formular der Bank mit ihrer
 Trefferliste, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
 Standardkriterien je Finder und Zertifikatetyp: `FinderDefaults`, `finder-defaults.json`. Vorlage „Derivate“ (Chart, beide
-Finder, Unternehmen offen). Einstellungen → Informer und Finder: automatische Aktualisierung ab n Tagen (0 = manuell).
+Finder, Unternehmen offen). Einstellungen → Firmen und Derivate: automatische Aktualisierung ab n Tagen (0 = manuell).
 
 **Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,

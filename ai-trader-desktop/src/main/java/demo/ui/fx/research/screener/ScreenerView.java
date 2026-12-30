@@ -296,7 +296,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
                 Hit hit = empty || getTableRow() == null ? null : getTableRow().getItem();
                 setText(empty ? null : value);
                 setTooltip(hit == null ? null : new Tooltip(hit.link == null
-                        ? "Rechtsklick: „Instrument zuordnen …“. Ohne Zuordnung gibt es keinen Chart und keine Nachrichten."
+                        ? "Rechtsklick: „Wertpapier zuordnen …“. Ohne Zuordnung gibt es keinen Chart und keine Nachrichten."
                         : hit.link.name() + " · ISIN " + hit.link.isin() + " · " + hit.link.origin().label()));
             }
         });
@@ -350,7 +350,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             TableRow<Hit> row = new TableRow<>();
             MenuItem chart = item("Im neuen Chart zeigen", () -> Optional.ofNullable(row.getItem()).ifPresent(hit -> openPanel(hit, PanelKind.CHART)));
             MenuItem news = item("Nachrichten öffnen", () -> Optional.ofNullable(row.getItem()).ifPresent(hit -> openPanel(hit, PanelKind.NEWS)));
-            MenuItem assign = item("Instrument zuordnen …", () -> Optional.ofNullable(row.getItem()).ifPresent(this::showAssignDialog));
+            MenuItem assign = item("Wertpapier zuordnen …", () -> Optional.ofNullable(row.getItem()).ifPresent(this::showAssignDialog));
             MenuItem unassign = item("Zuordnung lösen", () -> Optional.ofNullable(row.getItem()).ifPresent(this::unassign));
             row.setContextMenu(new ContextMenu(chart, news, new SeparatorMenuItem(), assign, unassign));
             return row;
@@ -803,11 +803,11 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     }
 
     private void openPanel(Hit hit, PanelKind kind) {
-        if (assigned(hit)) workspace.execute(new WorkspaceCommand.OpenInstrumentPanel(kind, null, null, hit.link.instrumentId()));
+        if (assigned(hit) && workspace != null) workspace.execute(new WorkspaceCommand.OpenInstrumentPanel(kind, null, null, hit.link.instrumentId()));
     }
 
     private boolean assigned(Hit hit) {
-        if (hit.link == null) status.setText(hit.row.symbol() + " ist noch keinem comdirect-Instrument zugeordnet (Rechtsklick: „Instrument zuordnen …“).");
+        if (hit.link == null) status.setText(hit.row.symbol() + " ist noch keinem Wertpapier bei comdirect zugeordnet (Rechtsklick: „Wertpapier zuordnen …“).");
         return hit.link != null;
     }
 
@@ -1003,7 +1003,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
                 List<Choice> choices = results.stream().map(Choice::new).toList();
                 ChoiceDialog<Choice> dialog = new ChoiceDialog<>(choices.get(0), choices);
                 dialog.setTitle(hit.row.symbol() + " zuordnen");
-                dialog.setHeaderText("Welches Instrument ist " + hit.row.symbol() + "?");
+                dialog.setHeaderText("Welches Wertpapier ist " + hit.row.symbol() + "?");
                 Dialogs.decorate(dialog);
                 if (getScene() != null) dialog.initOwner(getScene().getWindow());
                 dialog.showAndWait().ifPresent(choice -> assign(hit, choice.instrument()));

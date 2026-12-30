@@ -1,6 +1,7 @@
 package demo.ui.fx.chart;
 
 import com.aresstack.aitrader.analysis.drawing.AttributeOption;
+import com.aresstack.aitrader.analysis.drawing.ChanceRiskTool;
 import com.aresstack.aitrader.analysis.drawing.ChartPoint;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
 import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
@@ -81,7 +82,14 @@ public final class DrawingMenu {
         menu.setId("chart-draw-here");
         java.time.Instant time = spot.candle() >= 0 && spot.candle() < chart.candles().size() ? chart.candles().get(spot.candle()).time() : null;
         if (time != null && spot.price() != null) {
-            menu.getItems().add(hereItem(HorizontalLineTool.ID, "Linie bei " + spot.price().toPlainString().replace('.', ','), time, spot.price().doubleValue()));
+            String price = spot.price().toPlainString().replace('.', ',');
+            menu.getItems().add(hereItem(HorizontalLineTool.ID, "Linie bei " + price, time, spot.price().doubleValue()));
+            layerTool(ChanceRiskTool.ID).ifPresent(tool -> {
+                MenuItem item = new MenuItem(tool.label() + " ab " + price, Icons.of(tool.icon(), 16));
+                item.setId("drawing-here-" + tool.id());
+                item.setOnAction(event -> chart.planFrom(spot.candle(), spot.price().doubleValue()));
+                menu.getItems().add(0, item);
+            });
         }
         if (time != null) {
             double price = spot.price() != null ? spot.price().doubleValue() : chart.candles().get(spot.candle()).close().doubleValue();
@@ -90,6 +98,10 @@ public final class DrawingMenu {
         if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().addAll(toolItems());
         return menu;
+    }
+
+    private java.util.Optional<DrawingTool> layerTool(String id) {
+        return chart.drawings().tools().find(id);
     }
 
     private MenuItem hereItem(String tool, String label, java.time.Instant time, double price) {
@@ -143,8 +155,52 @@ public final class DrawingMenu {
         DrawingLayer layer = chart.drawings();
         Drawing selected = layer.selected().orElse(null);
         DrawingStyle current = selected != null ? selected.style() : layer.defaultStyle();
+        DrawingTool tool = selected == null ? null : layer.tools().find(selected.tool()).orElse(null);
         List<MenuItem> items = new ArrayList<>();
+        if (tool == null || tool.styled()) items.addAll(strokeItems(current));
+        if (tool != null && tool.extendable()) {
+            CheckMenuItem extend = new CheckMenuItem("Nach rechts verlängern");
+            extend.setSelected("right".equals(selected.attribute("extend")));
+            extend.setOnAction(event -> {
+                layer.updateSelected(drawing -> drawing.withAttribute("extend", extend.isSelected() ? "right" : ""));
+                chart.refresh();
+            });
+            items.add(extend);
+        }
+        if (tool != null) {
+            for (AttributeOption option : tool.options()) {
+                CheckMenuItem item = new CheckMenuItem(option.label());
+                item.setSelected(option.isOn(selected));
+                item.setOnAction(event -> {
+                    layer.updateSelected(drawing -> option.apply(drawing, item.isSelected()));
+                    chart.refresh();
+                });
+                items.add(item);
+            }
+        }
 
+        if (!items.isEmpty()) items.add(new SeparatorMenuItem());
+        MenuItem delete = new MenuItem("Zeichnung löschen\tEntf");
+        delete.setId("drawing-delete");
+        delete.setDisable(selected == null);
+        delete.setOnAction(event -> {
+            layer.deleteSelected();
+            chart.refresh();
+        });
+        items.add(delete);
+        MenuItem clear = new MenuItem("Alle Zeichnungen dieses Charts löschen");
+        clear.setDisable(layer.drawings().isEmpty());
+        clear.setOnAction(event -> {
+            layer.clear();
+            chart.refresh();
+        });
+        items.add(clear);
+        return items;
+    }
+
+    /** Colour, width and dash of the lines. */
+    private List<MenuItem> strokeItems(DrawingStyle current) {
+        List<MenuItem> items = new ArrayList<>();
         Menu colour = new Menu("Linienfarbe");
         ToggleGroup colours = new ToggleGroup();
         COLOURS.forEach((name, value) -> {
@@ -180,45 +236,6 @@ public final class DrawingMenu {
             dash.getItems().add(item);
         }
         items.add(dash);
-
-        DrawingTool tool = selected == null ? null : layer.tools().find(selected.tool()).orElse(null);
-        if (tool != null && tool.extendable()) {
-            CheckMenuItem extend = new CheckMenuItem("Nach rechts verlängern");
-            extend.setSelected("right".equals(selected.attribute("extend")));
-            extend.setOnAction(event -> {
-                layer.updateSelected(drawing -> drawing.withAttribute("extend", extend.isSelected() ? "right" : ""));
-                chart.refresh();
-            });
-            items.add(extend);
-        }
-        if (tool != null) {
-            for (AttributeOption option : tool.options()) {
-                CheckMenuItem item = new CheckMenuItem(option.label());
-                item.setSelected(option.isOn(selected));
-                item.setOnAction(event -> {
-                    layer.updateSelected(drawing -> option.apply(drawing, item.isSelected()));
-                    chart.refresh();
-                });
-                items.add(item);
-            }
-        }
-
-        items.add(new SeparatorMenuItem());
-        MenuItem delete = new MenuItem("Zeichnung löschen\tEntf");
-        delete.setId("drawing-delete");
-        delete.setDisable(selected == null);
-        delete.setOnAction(event -> {
-            layer.deleteSelected();
-            chart.refresh();
-        });
-        items.add(delete);
-        MenuItem clear = new MenuItem("Alle Zeichnungen dieses Charts löschen");
-        clear.setDisable(layer.drawings().isEmpty());
-        clear.setOnAction(event -> {
-            layer.clear();
-            chart.refresh();
-        });
-        items.add(clear);
         return items;
     }
 

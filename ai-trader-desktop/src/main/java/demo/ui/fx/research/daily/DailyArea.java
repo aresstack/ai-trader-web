@@ -21,14 +21,10 @@ import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
-import javafx.css.PseudoClass;
-import javafx.geometry.Pos;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
@@ -48,21 +44,15 @@ import java.util.logging.Logger;
  * it finds the report that fits the moment; it is written then if nobody has written it yet.
  */
 public final class DailyArea extends StackPane implements AutoCloseable {
-    /** The list and a report beside it need at least this much. */
-    private static final double BESIDE = 700;
     private static final int MOST = 150;
     /** Longer than any report takes to be written, also by the advisors. */
     private static final long PATIENCE = TimeUnit.MINUTES.toNanos(5);
-    private static final PseudoClass OVER = PseudoClass.getPseudoClass("over");
 
     private final Newsroom room;
     private final DesktopContext context;
     private final ReportPage page;
     private final ArchiveList archive;
-    private final BorderPane beside = new BorderPane();
-    private final IconButton all = AdvisorMay.press(new IconButton(Icons.LIST, "Alle Berichte"));
-    /** Takes the clicks beside the list while it lies over the report. */
-    private final Region curtain = new Region();
+    private final ListAndPage both;
     private final Subscription written, settings;
     /** Looks whether another report fits the moment by now. */
     private final Timeline clock = new Timeline(new KeyFrame(Duration.seconds(30), event -> tick()));
@@ -101,25 +91,21 @@ public final class DailyArea extends StackPane implements AutoCloseable {
             }
 
             @Override public void open(DailyReport report, DailyReport.Passage found) {
-                curtain(false);
+                DailyArea.this.both.open(false);
                 pick(report, found);
             }
 
             @Override public void write(DailyKind kind) {
-                curtain(false);
+                DailyArea.this.both.open(false);
                 DailyArea.this.write(kind, DailyReports.Words.PROGRAM);
             }
         }, this::settings);
+        IconButton all = AdvisorMay.press(new IconButton(Icons.LIST, "Alle Berichte"));
         all.setId("daily-all");
-        all.setOnAction(event -> curtain(!archive.isVisible()));
         page.leading(all);
         page.hint(AccessHint.of("comdirect", "Für einen neuen Bericht fehlt die Verbindung zu comdirect.").then(this::enter));
-        curtain.getStyleClass().add("daily-curtain");
-        curtain.setOnMousePressed(event -> curtain(false));
-        beside.setCenter(page);
-        getChildren().add(beside);
-        arrange(true);
-        widthProperty().addListener((observable, before, width) -> arrange(width.doubleValue() >= BESIDE));
+        both = new ListAndPage(archive, page, all);
+        getChildren().add(both);
         addEventHandler(KeyEvent.KEY_PRESSED, this::pressed);
 
         written = room.reports().onReport(report -> Platform.runLater(() -> arrived(report)));
@@ -132,35 +118,9 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         enter();
     }
 
-    // ── Beside each other, or the list over the report ──────────
-
-    private void arrange(boolean wide) {
-        if (wide == (archive.getParent() == beside) && archive.getParent() != null) return;
-        beside.setLeft(null);
-        getChildren().removeAll(curtain, archive);
-        archive.pseudoClassStateChanged(OVER, !wide);
-        all.setVisible(!wide);
-        if (wide) {
-            archive.setVisible(true);
-            beside.setLeft(archive);
-        } else {
-            StackPane.setAlignment(archive, Pos.CENTER_LEFT);
-            getChildren().addAll(curtain, archive);
-            curtain(false);
-        }
-    }
-
-    private void curtain(boolean open) {
-        if (archive.getParent() == beside) return;
-        archive.setVisible(open);
-        curtain.setVisible(open);
-    }
-
     private void pressed(KeyEvent event) {
-        if (event.getTarget() instanceof TextInputControl) return;
-        if (event.getCode() == KeyCode.SPACE) page.playOrPause();
-        else if (event.getCode() == KeyCode.ESCAPE && curtain.isVisible()) curtain(false);
-        else return;
+        if (event.getCode() != KeyCode.SPACE || event.getTarget() instanceof TextInputControl) return;
+        page.playOrPause();
         event.consume();
     }
 

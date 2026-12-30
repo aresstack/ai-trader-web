@@ -3,6 +3,7 @@ package demo.ui.fx.research.daily;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPlace;
+import demo.ui.fx.present.Setting;
 import demo.ui.fx.present.Stagehand;
 import javafx.application.Platform;
 
@@ -91,7 +92,7 @@ final class ReportPlaces implements AutoCloseable {
         PanelKind kind = kind(fact.place().window());
         if (along != null && !open().contains(along)) along = null;
         if (along != null && kind.instrumentBound() && hands.title(along).equals(kind.label())) {
-            hands.set(along, "Instrument", fact.place().what());
+            hands.set(along, Setting.INSTRUMENT, fact.place().what());
             bring(fact);
             return;
         }

@@ -22,10 +22,10 @@
   {
     "term": "Kursalarm",
     "also": ["Alarm", "Alarme", "Kursalarme", "Preisalarm", "Price Alert"],
-    "short": "Das Programm beobachtet einen Kurs für dich und sagt Bescheid, wenn deine Marke erreicht ist.",
+    "short": "Das Programm beobachtet für dich einen Kurs, eine Linie oder ein Ereignis und sagt Bescheid, wenn es so weit ist.",
     "example": "Aktie bei 44 €, Alarm bei 40 €: Fällt sie auf 40 €, bekommst du eine Meldung.",
     "watch": "Er kauft und verkauft nichts, und er wartet nur, solange das Programm läuft. War es aus, holt es nach dem Start nach, was in der Zwischenzeit passiert ist.",
-    "show": {"window": "alerts", "target": "Kursalarme"},
+    "show": {"window": "alerts", "target": "Alarm setzen"},
     "related": ["Watchlist", "Limit-Order", "Meldung"],
     "lesson": "programm/alarm-setzen"
   },
@@ -77,7 +77,7 @@
   },
   {
     "term": "Verknüpfung",
-    "also": ["Kette", "Farbgruppe", "Gruppe", "Unverknüpft", "Eigenes Instrument"],
+    "also": ["Kette", "Farbgruppe", "Gruppe", "Unverknüpft", "Eigenes Wertpapier"],
     "short": "Woher ein Fenster sein Wertpapier hat. Die Kette im Titel zeigt es: Ohne Farbe ist es das, mit dem du gerade arbeitest.",
     "example": "Du klickst in der Watchlist doppelt auf eine Aktie, und Chart, Nachrichten und Analysten zeigen sie sofort.",
     "watch": "Springt ein Fenster ständig um? Gib ihm über das Kürzel im Titel ein eigenes Wertpapier oder über die Kette eine Farbe.",
@@ -188,7 +188,7 @@
     "watch": "Alte Kurse sagen, was üblich war, und nicht, was kommt. Schau immer auch auf die Zahl der Fälle.",
     "show": {"window": "lab", "target": "Forschungslabor"},
     "related": ["Forschungsberater", "Fallzahl", "Vergleichswert"],
-    "lesson": "pruefen/fallzahl-und-zufall"
+    "lesson": "pruefen/forschungsberater"
   },
   {
     "term": "Bericht des Beraters",
@@ -202,8 +202,8 @@
   {
     "term": "Investmentanalyse",
     "also": ["Hypothese", "Hypothesen"],
-    "short": "Eine Vermutung über die Zukunft, die ein Berater immer wieder mit neuen Nachrichten abgleicht.",
-    "example": "„Die Zinsen sinken, und Wohnungsfirmen erholen sich“: Jeder Bericht sagt, was dafür und was dagegen spricht.",
+    "short": "Hier stellst du eine Vermutung über die Zukunft auf, und das Programm misst sie an Kursen, Firmenzahlen und Nachrichten.",
+    "example": "„Die Zinsen sinken, und Wohnungsfirmen erholen sich“: Du siehst die Kurse seit diesem Tag und was dafür und was dagegen spricht.",
     "watch": "Schreib gleich dazu, was sie widerlegen würde. Sonst findest du immer einen Grund weiterzuhoffen.",
     "show": {"window": "insight", "target": "Hypothesen"},
     "related": ["Berater", "Forschungsberater", "Handelsplan"]
@@ -214,7 +214,7 @@
     "short": "Die Seite für den Anfang: Märkte, dein Depot, was stark gefallen ist und was heute noch ansteht.",
     "example": "17:30 Uhr, Feierabend: ein Blick, und du weißt, ob heute etwas los ist.",
     "watch": "Steht dort nichts Wichtiges, ist das auch eine Antwort. Niemand zwingt dich, jeden Tag zu handeln.",
-    "show": {"window": "today", "target": "Heute"},
+    "show": {"window": "today", "target": "heute"},
     "related": ["Ereigniskalender", "Rücksetzer-Radar", "Handelsidee"],
     "lesson": "programm/seite-heute"
   },
@@ -224,9 +224,9 @@
     "short": "Sucht Aktien, die stark gefallen sind, nennt den Grund und zeigt, was nach ähnlichen Stürzen früher passiert ist.",
     "example": "Minus 8 %, davon 6 Punkte allein und 2 mit dem Markt: Hier ist etwas in der Firma passiert.",
     "watch": "„Kein Grund gefunden“ heißt nicht, dass es keinen gibt. Dann lies selbst nach, bevor du kaufst.",
-    "show": {"window": "pullbacks", "target": "Rücksetzer"},
+    "show": {"window": "pullbacks", "target": "Grund"},
     "related": ["Rücksetzer", "Fallendes Messer", "Gewinnwarnung"],
-    "lesson": "ruecksetzer/warum-faellt-sie"
+    "lesson": "ruecksetzer/kandidaten-finden"
   },
   {
     "term": "Screener",
@@ -245,7 +245,7 @@
     "example": "Zwei ETFs auf denselben Index mit 0,07 und 0,20 % Kosten: Bei 10.000 € sind das 13 € Unterschied im Jahr.",
     "watch": "Die laufenden Kosten sind nicht alles. Bei kurzer Haltedauer zählt die Spanne mehr.",
     "show": {"window": "etf_screener", "target": "ETF-Screener"},
-    "related": ["ETF", "Laufende Kosten", "Spread"]
+    "related": ["ETF", "Laufende Kosten", "Spanne"]
   },
   {
     "term": "Aktienuniversum",
@@ -278,8 +278,8 @@
   {
     "term": "Weltlage",
     "also": ["Weltkugel", "Globus"],
-    "short": "Das Fenster mit den laufenden Vorgängen der Welt und einer Kugel dazu. Du siehst, was wo passiert und welche deiner Werte es trifft.",
-    "example": "Zeit auf morgen gestellt: In Washington leuchtet die Notenbanksitzung auf.",
+    "short": "Das Fenster mit dem, was gerade in der Welt läuft: Zölle, Zinsen, Kriege, Wahlen. Daneben steht, welche deiner Werte es trifft, und eine Kugel zeigt, wo.",
+    "example": "US-Zölle auf Halbleiter: seit zehn Tagen neun Meldungen, vier deiner Werte sind betroffen.",
     "watch": "Eine Meldung am anderen Ende der Welt betrifft dich erst, wenn eine deiner Firmen dort etwas zu tun hat.",
     "show": {"window": "world", "target": "Vorgänge"},
     "related": ["Politikberater", "Handelszeiten", "Ereigniskalender"],
@@ -315,7 +315,7 @@
   },
   {
     "term": "Kennzahlen-Chart",
-    "short": "Zeigt Umsatz, Gewinn oder Dividende einer Firma über die Jahre als Balken und Linien.",
+    "short": "Zeigt im Fenster „Unternehmen“ unter „Kennzahlen“, wie sich Umsatz, Gewinn oder Dividende einer Firma über die Jahre entwickelt haben.",
     "example": "Umsatz fünf Jahre lang plus 8 %, Gewinn seit zwei Jahren gleich: Die Marge schrumpft.",
     "watch": "Der Kurs folgt auf lange Sicht meistens dem Gewinn. Laufen beide auseinander, lohnt sich ein genauer Blick.",
     "show": {"window": "fundamental_chart", "target": "Zahlen wählen"},
@@ -337,7 +337,7 @@
     "short": "Hier stehen alle Handelsideen des Programms mit dem, was später wirklich daraus wurde. Auch die schlechten.",
     "example": "50 Ideen, 24 am Ziel, 26 nicht: 48 %. Entscheidend ist, was ein Kauf an irgendeinem Tag gebracht hätte.",
     "watch": "Erst ab etwa 30 Fällen sagt eine Quote überhaupt etwas.",
-    "show": {"window": "ideas", "target": "Ideen"},
+    "show": {"window": "ideas", "target": "Was das Fenster zeigt"},
     "related": ["Handelsidee", "Trefferquote", "Fallzahl"],
     "lesson": "pruefen/handelsideen"
   },
