@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.DataQuality;
@@ -149,7 +150,7 @@ public final class DeskPracticeMarket implements PracticeMarket {
 
     /** Strike and barrier are only worth comparing with a price in their own currency; an index has none, only points. */
     private static boolean comparable(Listing underlying, DerivativeTerms terms, ProductLink link) {
-        return link.subject().isIndex() || underlying.currency().equalsIgnoreCase(terms.underlyingCurrency());
+        return link.subject().isIndex() || CurrencyUnit.same(underlying.currency(), terms.underlyingCurrency());
     }
 
     @Override public Optional<BigDecimal> payout(DerivativeTerms terms, BigDecimal underlyingPrice, LocalDate day) {
@@ -162,7 +163,7 @@ public final class DeskPracticeMarket implements PracticeMarket {
         if (instrument.isin().isBlank()) return List.of();
         Set<String> currencies = new LinkedHashSet<>();
         currencies.add(currency);
-        if (!instrument.currency().isBlank()) currencies.add(instrument.currency().toUpperCase(Locale.ROOT));
+        CurrencyUnit.of(instrument.currency()).map(CurrencyUnit::code).ifPresent(currencies::add);
         currencies.addAll(DIVIDEND_CURRENCIES);
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         for (String stated : currencies) {

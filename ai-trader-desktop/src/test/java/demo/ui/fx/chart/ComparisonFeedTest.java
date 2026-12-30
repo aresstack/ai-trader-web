@@ -184,6 +184,22 @@ class ComparisonFeedTest {
         await(() -> broker.open().size() == 1, "asked again");
     }
 
+    @Test void aNewTradingDayIsMeasuredFromTheCloseOfTheOneThatEnded() throws Exception {
+        show(new ComparisonSpec("DEX", "Demo-Index", "1", false));
+        begin(SHARE);
+        await(() -> broker.open().size() == 1, "the stream");
+        broker.open().getFirst().send(5000, 5050);
+        await(() -> onFx(() -> !feed.group("").lines().isEmpty()), "the line");
+        assertEquals(2, broker.dailyAsked.size());
+
+        // The chart stays open over night. What was read while the old day ran does not know its close.
+        onFx(() -> { feed.firstDay(DAY.plusDays(1)); return null; });
+        assertEquals(1, onFx(() -> feed.group("").lines().size()), "the line stays");
+        await(() -> broker.dailyAsked.size() == 4 && broker.open().size() == 1, "the closes are read again");
+        await(() -> onFx(() -> feed.group("").before() == 150 && feed.group("").lines().getFirst().before() == 7500), "measured from the day that ended");
+        assertEquals(DAY, onFx(() -> feed.group("").beforeDay()));
+    }
+
     @Test void whatFollowsTheChartIsLookedUpForEverySecurity() throws Exception {
         show(new ComparisonSpec(ComparisonSource.INDEX, "Index", "1", false));
         begin(SHARE);

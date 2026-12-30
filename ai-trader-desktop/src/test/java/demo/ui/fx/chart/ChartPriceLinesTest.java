@@ -50,6 +50,8 @@ class ChartPriceLinesTest {
         try {
             onFx(() -> {
                 tagsStandBesideEachOther();
+                theMouseListsWhatLiesBehindAnEdge();
+                narrowChartsKeepTheTagsInside();
                 movedOnReleaseOnly();
                 escapePutsItBack();
                 everyStepIsToldOnTheWay();
@@ -77,15 +79,79 @@ class ChartPriceLinesTest {
             chart.layout();
             UiPreview.write(chart, "price-lines-" + (dark ? "dark" : "light") + ".png");
             List<Bounds> tags = new ArrayList<>();
-            for (String id : List.of("alarm", "entry", "order", "stop", "target", "barrier", "idea", "far1", "far2", "far3")) {
+            for (String id : List.of("alarm", "entry", "order", "stop", "target", "barrier", "idea", "far1")) {
                 Bounds tag = chart.priceLineTag(id);
                 assertNotNull(tag, id);
                 tags.forEach(other -> assertFalse(other.intersects(tag), id + " lies on another tag"));
                 tags.add(tag);
             }
-            assertNull(chart.priceLineTag("far4"), "the rest at an edge is only counted");
+            assertNull(chart.priceLineTag("far2"), "the rest at an edge is only counted");
+            assertNotNull(chart.priceLineCount(true));
+            assertNull(chart.priceLineCount(false), "one line alone needs no number");
             assertTrue(chart.priceLineTag("barrier").getMaxY() > 300, "a line below the picture waits at its lower edge");
         }
+    }
+
+    private void theMouseListsWhatLiesBehindAnEdge() {
+        for (boolean dark : new boolean[] {false, true}) {
+            CandleChart chart = chart();
+            chart.setDark(dark);
+            moved.clear();
+            chart.setOnPriceLineMoved((shown, price) -> moved.add(shown.line().id()));
+            chart.setPriceLines(List.of(line("barrier1", PriceLines.Kind.KNOCK_OUT, "80.00", "DEMO01: Knock-out", false),
+                    line("barrier2", PriceLines.Kind.KNOCK_OUT, "85.50", "DEMO02: Knock-out", false),
+                    line("alarm", PriceLines.Kind.ALARM, "90.00", "Alarm unter 90,00", true),
+                    line("even", PriceLines.Kind.BREAK_EVEN, "95.20", "DEMO03: Gewinnschwelle", false)));
+            chart.layout();
+            Node canvas = canvas(chart);
+            Bounds count = chart.priceLineCount(false);
+            assertNotNull(chart.priceLineTag("even"), "the nearest one keeps its tag");
+            assertNull(chart.priceLineTag("alarm"));
+            assertFalse(count.intersects(chart.priceLineTag("even")));
+            mouse(canvas, MouseEvent.MOUSE_MOVED, MouseButton.NONE, count.getCenterX(), count.getCenterY());
+            chart.layout();
+            UiPreview.write(chart, "price-lines-listed-" + (dark ? "dark" : "light") + ".png");
+            List<Bounds> rows = List.of("even", "alarm", "barrier2", "barrier1").stream().map(chart::priceLineTag).toList();
+            for (int i = 1; i < rows.size(); i++) assertTrue(rows.get(i).getMinY() >= rows.get(i - 1).getMaxY(), "by price, each in a row of its own");
+            // The way to a row leads through the list, which stays open; one that may be moved is pulled into the picture.
+            Bounds row = rows.get(1);
+            mouse(canvas, MouseEvent.MOUSE_MOVED, MouseButton.NONE, row.getCenterX(), row.getCenterY());
+            assertEquals(Cursor.V_RESIZE, canvas.getCursor());
+            mouse(canvas, MouseEvent.MOUSE_PRESSED, MouseButton.PRIMARY, row.getCenterX(), row.getCenterY());
+            mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseButton.PRIMARY, row.getCenterX(), 200);
+            mouse(canvas, MouseEvent.MOUSE_RELEASED, MouseButton.PRIMARY, row.getCenterX(), 200);
+            chart.layout();
+            assertEquals(List.of("alarm"), moved);
+            assertEquals(chart.priceAt(200), chart.priceLines().stream().filter(shown -> shown.line().id().equals("alarm")).findFirst().orElseThrow().line().price().doubleValue(), 0.05);
+            // Away from the list it is gone.
+            count = chart.priceLineCount(false);
+            mouse(canvas, MouseEvent.MOUSE_MOVED, MouseButton.NONE, count.getCenterX(), count.getCenterY());
+            assertNotNull(chart.priceLineTag("barrier1"));
+            mouse(canvas, MouseEvent.MOUSE_MOVED, MouseButton.NONE, 200, 100);
+            assertNull(chart.priceLineTag("barrier1"));
+        }
+    }
+
+    private void narrowChartsKeepTheTagsInside() {
+        CandleChart chart = chart();
+        chart.resize(250, 420);
+        chart.setPriceLines(List.of(line("one", PriceLines.Kind.BREAK_EVEN, "80.00", "DEMO01: Gewinnschwelle am Laufzeitende des Scheins", false),
+                line("two", PriceLines.Kind.KNOCK_OUT, "85.50", "DEMO02: Höchstbetrag am Laufzeitende des Scheins", false),
+                line("in1", PriceLines.Kind.ENTRY, "100.40", "DEMO03: Einstieg vom ersten Handelstag", false),
+                line("in2", PriceLines.Kind.TARGET, "100.41", "DEMO04: Ziel aus dem Handelsplan", false)));
+        chart.layout();
+        UiPreview.write(chart, "price-lines-narrow.png");
+        Bounds count = chart.priceLineCount(false);
+        Bounds nearest = chart.priceLineTag("two");
+        assertTrue(count.getMinX() >= 0 && count.getMaxX() <= nearest.getMinX(), count + " " + nearest);
+        for (String id : List.of("in1", "in2")) {
+            Bounds tag = chart.priceLineTag(id);
+            assertTrue(tag == null || tag.getMinX() >= 0, id);
+        }
+        assertTrue(chart.priceLineTag("in1") == null || chart.priceLineTag("in2") == null, "two that do not fit beside each other do not lie on each other");
+        // The one without a tag shows it under the mouse.
+        String hidden = chart.priceLineTag("in1") == null ? "in1" : "in2";
+        assertNull(chart.priceLineTag(hidden));
     }
 
     private void movedOnReleaseOnly() {
