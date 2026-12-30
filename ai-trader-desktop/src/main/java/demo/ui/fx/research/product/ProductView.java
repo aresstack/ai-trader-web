@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductLink.State;
 import com.aresstack.aitrader.domain.product.ProductSituation;
+import com.aresstack.aitrader.domain.product.ProductSwitch;
 import com.aresstack.aitrader.domain.product.ProductText;
 import demo.ui.fx.research.product.ProductPicture.Figure;
 import demo.ui.fx.search.InstrumentFinder;
@@ -54,11 +55,13 @@ public final class ProductView extends VBox implements AutoCloseable {
     }
 
     private static final PseudoClass MISSING = PseudoClass.getPseudoClass("missing");
+    /** What brings more, keeping or changing. */
+    private static final PseudoClass BEST = PseudoClass.getPseudoClass("best");
 
     private final ProductDesk desk;
     private final Size size;
     private final Label title = new Label();
-    private final IconButton change = new IconButton(Icons.SEARCH, "Anderen Basiswert zuordnen");
+    private final IconButton reassign = new IconButton(Icons.SEARCH, "Anderen Basiswert zuordnen");
     private final Label sentence = new Label();
     private final CompactComboBox<Instrument> choice = new CompactComboBox<>(ProductView::named);
     private final TextField search = new TextField();
@@ -66,24 +69,29 @@ public final class ProductView extends VBox implements AutoCloseable {
     private final VBox figures = new VBox();
     private final GridPane outlook = new GridPane();
     private final ProductWhatIf whatIf = new ProductWhatIf();
+    /** What could take its place; only on the full view. */
+    private final ProductSuccession succession;
     private final List<Label> values = new ArrayList<>();
     private final List<Label> cells = new ArrayList<>();
     private List<String> names = List.of();
     private List<String> days = List.of();
     private Instrument shown;
     private ProductPicture picture;
+    /** The change the user looks at, set on the FX thread and read where the next picture is worked out. */
+    private volatile ProductSwitch change;
     private Subscription following;
     private boolean filling;
 
     /** The view on the services of the running program; without them it stays empty. */
     public static ProductView of(ResearchServices services, Size size) {
-        return new ProductView(services.find(ProductDesk.class).orElse(null), size);
+        return new ProductView(services.find(ProductDesk.class).orElse(null), size, services);
     }
 
-    ProductView(ProductDesk desk, Size size) {
+    private ProductView(ProductDesk desk, Size size, ResearchServices services) {
         super(6);
         this.desk = desk;
         this.size = size;
+        succession = size == Size.FULL && desk != null ? new ProductSuccession(desk, services, this::compare) : null;
         getStyleClass().add("product-view");
         title.setId("product-title");
         title.getStyleClass().add("heading");
@@ -100,18 +108,19 @@ public final class ProductView extends VBox implements AutoCloseable {
         search.setId("product-search");
         search.setPromptText("Basiswert: Name, ISIN oder WKN");
         finder = desk == null ? null : new InstrumentFinder(search, desk.overview(), desk.worker(), this::place, (found, shift, alt) -> choose(found));
-        change.setId("product-change");
-        change.setOnAction(event -> {
+        reassign.setId("product-change");
+        reassign.setOnAction(event -> {
             visible(search, !search.isVisible());
             if (search.isVisible()) search.requestFocus();
         });
         Region between = new Region();
         HBox.setHgrow(between, Priority.ALWAYS);
-        HBox head = new HBox(6, title, between, change);
+        HBox head = new HBox(6, title, between, reassign);
         head.setAlignment(Pos.CENTER_LEFT);
         outlook.getStyleClass().add("product-outlook");
         getChildren().addAll(head, sentence, choice, search, figures);
         if (size == Size.FULL) getChildren().addAll(outlook, whatIf);
+        if (succession != null) getChildren().add(succession);
         gone(this);
     }
 
@@ -126,12 +135,28 @@ public final class ProductView extends VBox implements AutoCloseable {
             gone(this);
             return;
         }
-        following = desk.situations().follow(instrument, situation -> {
-            ProductPicture next = ProductPicture.of(situation);
-            Platform.runLater(() -> {
-                if (shown == instrument) paint(next);
-            });
+        following = desk.situations().follow(instrument, situation -> picture(instrument, situation));
+    }
+
+    /** Works out what is shown, never on the FX thread. */
+    private void picture(Instrument instrument, ProductSituation situation) {
+        ProductPicture next = ProductPicture.of(situation, change);
+        Platform.runLater(() -> {
+            if (shown == instrument) paint(next);
         });
+    }
+
+    /** Unfolds what could take the place of the product, whether or not it is time to change. */
+    void openSuccessors() {
+        if (succession != null) succession.open();
+    }
+
+    /** The user looks at another change, or at none. */
+    private void compare(ProductSwitch other) {
+        change = other;
+        Instrument instrument = shown;
+        ProductPicture now = picture;
+        if (now != null) desk.worker().execute(() -> picture(instrument, now.situation()));
     }
 
     /** What is shown right now, e.g. for an advisor; null while nothing is. */
@@ -148,6 +173,7 @@ public final class ProductView extends VBox implements AutoCloseable {
         if (following != null) following.close();
         following = null;
         if (finder != null) finder.hide();
+        if (succession != null) succession.close();
     }
 
     // ── Another underlying ──────────────────────────────────────
@@ -185,7 +211,7 @@ public final class ProductView extends VBox implements AutoCloseable {
         offer(link);
         // Nobody could tell what moves it: the user is asked at once. A wrong answer is changed on the full view.
         if (link.state() == State.UNKNOWN) visible(search, true);
-        visible(change, size == Size.FULL && link.known());
+        visible(reassign, size == Size.FULL && link.known());
         visible(figures, !next.figures().isEmpty());
         show(next.figures());
         if (size == Size.FULL) {
@@ -197,6 +223,7 @@ public final class ProductView extends VBox implements AutoCloseable {
                 whatIf.show(next.situation());
             }
         }
+        if (succession != null) succession.show(next.situation());
     }
 
     /** Several underlyings fit: the user says once which one it is. */
@@ -224,9 +251,14 @@ public final class ProductView extends VBox implements AutoCloseable {
 
     private void show(ProductPicture next) {
         if (!next.days().equals(days)) build(next);
-        for (int k = 0, row = 0; row < next.rows().size(); row++) {
-            cells.get(k++).setText(next.rows().get(row).underlying());
-            for (Figure value : next.rows().get(row).values()) show(cells.get(k++), value);
+        int k = 0;
+        for (ProductPicture.Row row : next.rows()) {
+            cells.get(k++).setText(row.underlying());
+            for (int column = 0; column < row.values().size(); column++) {
+                Label cell = cells.get(k++);
+                show(cell, row.values().get(column));
+                cell.pseudoClassStateChanged(BEST, column == row.best());
+            }
         }
     }
 

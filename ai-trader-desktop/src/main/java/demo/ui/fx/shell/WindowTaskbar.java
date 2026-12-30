@@ -161,11 +161,11 @@ public final class WindowTaskbar extends HBox {
         return menu;
     }
 
-    /** Full window title (kind, instrument and whatever the panel shows, e.g. the venue) and the state on a second line. */
+    /** The whole window title (instrument and kind, or whatever the panel shows) and the state on a second line. */
     static String tooltip(PanelHost.TaskbarWindow window) {
         String label = window.kind().label();
         String title = window.title() == null || window.title().isBlank() ? label : window.title();
-        String full = title.equals(label) || title.startsWith(label) ? title : label + ": " + title;
+        String full = title.startsWith(label) || title.endsWith(label) ? title : label + ": " + title;
         return full + "\n" + window.state().label();
     }
 

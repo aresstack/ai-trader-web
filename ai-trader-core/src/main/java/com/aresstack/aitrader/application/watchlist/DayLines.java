@@ -1,10 +1,12 @@
 package com.aresstack.aitrader.application.watchlist;
 
-import com.aresstack.aitrader.application.chart.DayWindow;
+import com.aresstack.aitrader.application.chart.ChartSpan;
 import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -25,8 +27,9 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 /**
- * The course of the running trading day for the small lines of a watchlist; outside the trading hours that of the last one.
- * Its beginning is read once in the background, afterwards the prices the list gets anyway go on with it.
+ * The course of the last trading day for the small lines of a watchlist, as in a chart of one day: it stays until the new
+ * day has prices and then begins anew with them. Its beginning is read once in the background, afterwards the prices the
+ * list gets anyway go on with it.
  */
 public final class DayLines implements AutoCloseable {
     /** Reads candles; blocking. */
@@ -88,17 +91,10 @@ public final class DayLines implements AutoCloseable {
     private boolean read(Listing listing) {
         Instant now = clock.instant();
         VenueHours hours = VenueHours.of(null, listing);
-        DayWindow window = DayWindow.of(hours, now, STEP);
-        List<Candle> candles = priced(source.candles(listing, window.request()));
-        if (candles.isEmpty()) {
-            // A holiday nobody knew of, or nothing has traded yet: the day before is better than nothing.
-            DayWindow wider = window.widened(candles).orElse(null);
-            if (wider != null) candles = priced(wider.cut(source.candles(listing, wider.request())));
-        }
+        List<Candle> candles = ChartSpan.loadCurve(ChartRange.TODAY, STEP, hours, now,
+                request -> new HistoricalDataSnapshot(listing, STEP, priced(source.candles(listing, request)), null, null)).candles();
         if (candles.isEmpty()) return false;
-        LocalDate day = hours.dateOf(candles.getLast().time());
-        List<Candle> last = candles.stream().filter(candle -> hours.dateOf(candle.time()).equals(day)).toList();
-        courses.put(listing.id().value(), new Course(hours, hours.dayAt(now), day, last));
+        courses.put(listing.id().value(), new Course(hours, hours.dayAt(now), candles));
         listeners.forEach(listener -> listener.accept(listing.id()));
         return true;
     }
@@ -128,15 +124,18 @@ public final class DayLines implements AutoCloseable {
     private static final class Course {
         private final LocalDate asked;
         private final VenueHours hours;
-        private final LocalDate day;
+        private LocalDate day;
         private final List<Instant> times = new ArrayList<>();
         private final List<BigDecimal> prices = new ArrayList<>();
+        /** The first price of the next day; a line needs two, so the old one stays until the second. */
+        private BigDecimal opening;
+        private Instant openedAt;
         private volatile boolean interrupted;
 
-        Course(VenueHours hours, LocalDate asked, LocalDate day, List<Candle> candles) {
+        Course(VenueHours hours, LocalDate asked, List<Candle> candles) {
             this.hours = hours;
             this.asked = asked;
-            this.day = day;
+            this.day = hours.dateOf(candles.getLast().time());
             for (Candle candle : candles) {
                 times.add(candle.time());
                 prices.add(candle.close());
@@ -145,8 +144,28 @@ public final class DayLines implements AutoCloseable {
 
         synchronized void goOn(BigDecimal price, Instant time) {
             Instant last = times.getLast();
-            if (time.isBefore(last) || !hours.dateOf(time).equals(day)) return;
-            if (Duration.between(last, time).compareTo(STEP.length()) < 0) {
+            if (time.isBefore(last)) return;
+            LocalDate date = hours.dateOf(time);
+            if (date.isAfter(day)) {
+                if (openedAt == null || date.isAfter(hours.dateOf(openedAt))) {
+                    openedAt = time;
+                    opening = price;
+                    return;
+                }
+                if (!time.isAfter(openedAt)) return;
+                day = date;
+                times.clear();
+                prices.clear();
+                times.add(openedAt);
+                prices.add(opening);
+                openedAt = null;
+                opening = null;
+                times.add(time);
+                prices.add(price);
+                return;
+            }
+            // The opening stays where it is; from the second price on, each five minutes have one that moves.
+            if (times.size() > 1 && Duration.between(last, time).compareTo(STEP.length()) < 0) {
                 prices.set(prices.size() - 1, price);
             } else {
                 times.add(time);

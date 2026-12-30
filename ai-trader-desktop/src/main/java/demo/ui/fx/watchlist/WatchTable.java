@@ -98,6 +98,7 @@ public final class WatchTable implements WatchView {
             if (event.getCode() == KeyCode.DELETE) actions.remove();
             if (event.getCode() == KeyCode.ENTER) single().ifPresent(actions::opened);
         });
+        AdvisorMay.pick(table, () -> single().ifPresent(actions::chosen));
         table.getColumns().setAll(columns.values());
         following = true;
         try {

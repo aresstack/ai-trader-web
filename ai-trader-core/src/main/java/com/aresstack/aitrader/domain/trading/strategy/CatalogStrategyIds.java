@@ -54,6 +54,11 @@ public final class CatalogStrategyIds {
         return exitId != null && exitId.startsWith("e-") && ENTRIES.contains(exitId.substring(2)) ? Optional.of(exitId.substring(2)) : Optional.empty();
     }
 
+    /** Whether a strategy, buying or selling, goes by the patterns of the chart: which one it was differs from signal to signal. */
+    public static boolean onPatterns(String id) {
+        return List.of(CANDLE_PATTERNS, CHART_PATTERNS, exitOf(CANDLE_PATTERNS), exitOf(CHART_PATTERNS)).contains(id);
+    }
+
     /** Number of the strategy: up to 23 the one in the list of issue #37. */
     public static int number(String id) {
         String entry = id.startsWith("e-") ? id.substring(2) : id;

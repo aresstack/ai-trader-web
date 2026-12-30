@@ -27,6 +27,9 @@ außen (über MCP) benutzen dieselben Werkzeuge; was nicht als Werkzeug angemeld
 | `desk_screenshot` | `max_width` (optional, Vorgabe 1400) | Bild des Fensters, wie der Nutzer es sieht |
 | `desk_state` | – | Fenster, Perspektiven und die Fenster der aktiven Perspektive mit Platz und Auswahl, als JSON |
 
+`desk_state` nennt zu jedem Fenster mit Instrument unter `link`, woher es das hat: „verknüpft“, „Gruppe Gelb“ oder „unverknüpft“
+([Verknüpfung der Fenster](workspace-and-commands.md#verknüpfung-der-fenster)); `pickedInList` ist die letzte Wahl in einer Liste.
+
 Beide sehen nur hin. Es gibt kein Werkzeug, das eine Order berührt. Die übrigen Werkzeuge für die Fenster beschreibt
 [Berater zeigen im Programm](berater-praesentation.md).
 

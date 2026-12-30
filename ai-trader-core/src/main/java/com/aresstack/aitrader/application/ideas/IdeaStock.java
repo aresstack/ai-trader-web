@@ -107,7 +107,8 @@ public final class IdeaStock {
 
     /**
      * How far the price moves on an ordinary day, from the high to the low and including the gap to the day before:
-     * Wilder's average true range of 14 days, in the currency of the prices. Empty with too short a history.
+     * Wilder's average true range of 14 days, which begins with the plain average of the first 14, in the currency of the
+     * prices. Empty with too short a history.
      */
     public OptionalDouble usualDay() {
         if (bars.size() < USUAL_DAYS) return OptionalDouble.empty();
@@ -116,7 +117,7 @@ public final class IdeaStock {
             double high = bars.get(i).high().doubleValue(), low = bars.get(i).low().doubleValue();
             double before = bars.get(Math.max(0, i - 1)).close().doubleValue();
             double range = i == 0 ? high - low : Math.max(high, before) - Math.min(low, before);
-            usual = i == 0 ? range : usual + (range - usual) / USUAL_DAYS;
+            usual += i < USUAL_DAYS ? range / USUAL_DAYS : (range - usual) / USUAL_DAYS;
         }
         return OptionalDouble.of(usual);
     }

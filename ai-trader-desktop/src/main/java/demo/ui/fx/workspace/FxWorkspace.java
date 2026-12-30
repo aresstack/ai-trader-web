@@ -1,13 +1,16 @@
 package demo.ui.fx.workspace;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.ColourGroup;
 import com.aresstack.aitrader.application.workspace.CommandBus;
 import com.aresstack.aitrader.application.workspace.CommandResult;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.Workspace;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -74,6 +77,31 @@ public final class FxWorkspace implements AutoCloseable {
     public Optional<com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference> pendingSelection(String group) {
         if (bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands) {
             return commands.perspectives().pendingSelection(state.get().perspectiveId(), group);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The instrument kept under a selection key, see {@link PanelState#selectionGroup()}: the one shown, or the
+     * stored one it waits for, as far as that is known before the login.
+     */
+    public Optional<Instrument> instrument(String key) {
+        return selection(key).map(Selection::instrument)
+                .or(() -> pendingSelection(key).map(reference -> reference.instrument()));
+    }
+
+    /** What the windows of a colour show, in whichever perspective; empty while no window but the given one wears it. */
+    public Optional<Instrument> instrumentOf(ColourGroup colour, String exceptPanelId) {
+        if (bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands) {
+            return commands.instrumentOf(colour, exceptPanelId);
+        }
+        return instrument(colour.id());
+    }
+
+    /** The window the linked ones follow at the moment; empty while none has the focus that shows an instrument. */
+    public Optional<PanelState> leadingWindow() {
+        if (bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands) {
+            return commands.leadingWindow(state.get());
         }
         return Optional.empty();
     }
