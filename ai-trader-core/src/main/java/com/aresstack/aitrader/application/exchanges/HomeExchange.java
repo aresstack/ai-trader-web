@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.application.world.MarketCentres;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 
@@ -54,6 +55,17 @@ public record HomeExchange(String name, VenueSession session) {
             return Optional.of(new HomeExchange(LIKE_PARIS.get(country), VenueSession.at(Centres.calendar("paris"), now)));
         }
         return venues.stream().anyMatch(VenueSession::xetra) ? Optional.of(xetra(now)) : Optional.empty();
+    }
+
+    /**
+     * The exchange that moves a security: for a product the one of what it follows. Empty while that is not known, because
+     * then nothing can be said about when the product is quoted closely.
+     *
+     * @param venues the venues of the security itself
+     */
+    public static Optional<HomeExchange> of(ProductLink link, Collection<Listing> venues, Instant now) {
+        if (!link.product()) return of(link.subject(), venues, now);
+        return link.known() ? of(link.subject(), link.listing().stream().toList(), now) : Optional.empty();
     }
 
     private static HomeExchange xetra(Instant now) {

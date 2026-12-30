@@ -69,6 +69,7 @@ public final class StockMarkets {
         this.sectors = sectors;
         this.products = products;
         if (directory != null) directory.observe(event -> {
+            if (!touches(event)) return;
             synchronized (indexes) {
                 indexes.clear();
                 homes = null;
@@ -76,6 +77,17 @@ public final class StockMarkets {
             changed();
         });
         if (lists != null) lists.observe(all -> changed());
+    }
+
+    /** The lists of all indexes are renewed one after the other; only those of the markets on offer matter here. */
+    private boolean touches(IndexDirectory.Event event) {
+        return switch (event) {
+            case IndexDirectory.Event.CatalogUpdated all -> true;
+            case IndexDirectory.Event.CompositionUpdated one -> universes.definitions().stream()
+                    .anyMatch(market -> market.index().equalsIgnoreCase(one.composition().indexName()));
+            case IndexDirectory.Event.Progress running -> false;
+            case IndexDirectory.Event.Failed failed -> false;
+        };
     }
 
     /** Called on the thread that changed an index or a watchlist. */

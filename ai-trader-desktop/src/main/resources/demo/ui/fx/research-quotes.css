@@ -31,3 +31,30 @@
 .label.venue-direct { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; -fx-padding: 0 4 1 4; -fx-background-color: -at-hover; -fx-background-radius: 3; }
 .exchange-table .venue-best .venue-strong { -fx-font-weight: bold; }
 .exchange-table .table-row-cell:filled .venue-side { -fx-background-color: -at-accent-soft; }
+
+/* Bid, spread and ask in large figures, the same in every window about prices. */
+.quote-band { -fx-padding: 4 10 3 10; }
+.quote-band .quote-value { -fx-font-size: 21px; -fx-font-weight: bold; }
+.quote-band:narrow .quote-value { -fx-font-size: 17px; }
+.balance-bar { -fx-padding: 0 10 4 10; }
+.balance-bar .balance-track { -fx-min-height: 5; -fx-pref-height: 5; -fx-max-height: 5; -fx-background-color: -at-active; -fx-background-radius: 2; }
+.balance-bar .balance-part { -fx-background-color: -at-accent; -fx-background-radius: 2; }
+
+/* Markttiefe: a bar for what waits at every price, a large order stands out. */
+.depth-ladder { -fx-border-color: -at-border transparent transparent transparent; -fx-padding: 2 0 0 0; }
+.depth-middle { -fx-background-color: -at-border; }
+.depth-line .label { -fx-font-size: 12px; }
+.depth-line .depth-price { -fx-font-weight: bold; }
+.depth-line .depth-extra { -fx-text-fill: -at-text-muted; }
+.depth-line .depth-bar { -fx-background-color: -at-accent-soft; -fx-background-radius: 2; }
+.depth-line.depth-large .depth-bar { -fx-background-color: -at-accent; -fx-opacity: 0.5; }
+.depth-line.depth-large .label { -fx-font-weight: bold; }
+.depth-line:hover { -fx-background-color: -at-hover; }
+.depth-line.depth-pointed { -fx-background-color: -at-selection; }
+.depth-line .depth-own { -fx-background-color: -at-warn; -fx-background-radius: 3; }
+.depth-question { -fx-padding: 4 8 5 8; -fx-border-color: -at-border transparent transparent transparent; }
+.depth-alone { -fx-padding: 8 16 8 16; -fx-border-color: -at-border transparent transparent transparent; }
+.depth-alone .label { -fx-text-alignment: center; }
+.depth-alone .depth-words { -fx-font-size: 13px; -fx-font-weight: bold; }
+.depth-hint .label { -fx-font-size: 12px; }
+.depth-hint .icon { -fx-stroke: -at-warn; }

@@ -145,7 +145,7 @@ class OrderTicketCapabilitiesTest {
             awaitTrue(() -> label(view[0]).startsWith("Demo-Ordermöglichkeiten"));
             onFx(() -> {
                 assertEquals("LIMIT", ((ComboBox<?>) view[0].lookup("#order-type")).getValue().toString());
-                assertEquals("10,2", ((TextField) view[0].lookup("#order-limit")).getText());
+                assertEquals("10,20", ((TextField) view[0].lookup("#order-limit")).getText());
                 return null;
             });
         } finally {

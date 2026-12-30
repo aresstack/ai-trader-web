@@ -21,6 +21,7 @@ import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.Orientation;
 import javafx.scene.control.Label;
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 /**
@@ -71,6 +73,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     private IdeaBoard board = IdeaBoard.empty();
     private IdeaEntry aside;
     private Optional<Predicate<BoardLine>> looking = Optional.empty();
+    private final AtomicBoolean told = new AtomicBoolean();
     private boolean closed;
 
     IdeasView(DesktopContext context, FxWorkspace workspace, IdeasDesk desk, Clock clock) {
@@ -132,6 +135,13 @@ final class IdeasView extends BorderPane implements AutoCloseable {
 
     private void follow() {
         closing.add(ideas.listen(() -> IdeasDesk.ui(this::read)));
+        closing.add(desk.watch(() -> {
+            // Hundreds of prices may arrive in a second; one look at the state is enough for all of them.
+            if (told.compareAndSet(false, true)) Platform.runLater(() -> {
+                told.set(false);
+                if (!closed) state();
+            });
+        }));
         desk.wantedProperty().addListener(wanted);
         closing.add(() -> desk.wantedProperty().removeListener(wanted));
         context.research().find(TraderProfiles.class).ifPresent(profiles -> until(profiles.onChange(profile -> IdeasDesk.ui(() -> {
@@ -175,16 +185,24 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         boolean fresh = now.computedAt() != null && !now.computedAt().equals(board.computedAt());
         board = now;
         if (fresh) courses.forget();
-        busy.setVisible(progress.running());
-        again.setDisable(progress.running());
-        state.setText(progress.running() && board.computed() ? step(progress) : board.computed() ? asOf() : "");
-        state.setTooltip(notes().isEmpty() ? null : IdeaList.tip(notes()));
+        state();
         if (!board.computed() || board.session() == null && board.positions().isEmpty()) {
             empty(progress);
             return;
         }
         if (getCenter() != split) setCenter(split);
         show(looking);
+    }
+
+    /** How new the ideas are, and what is still being done about them. */
+    private void state() {
+        TradeIdeas.Progress progress = ideas.progress();
+        String pending = progress.running() || !board.computed() ? "" : desk.pending();
+        busy.setVisible(progress.running() || !pending.isEmpty());
+        again.setDisable(progress.running());
+        state.setText(!board.computed() ? "" : progress.running() ? step(progress) : pending.isEmpty() ? asOf() : asOf() + ", " + pending);
+        String more = pending.isEmpty() ? notes() : "Die Liste kann sich noch ändern: " + pending + "." + (notes().isEmpty() ? "" : "\n" + notes());
+        state.setTooltip(more.isEmpty() ? null : IdeaList.tip(more));
     }
 
     private static String step(TradeIdeas.Progress progress) {
