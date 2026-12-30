@@ -289,6 +289,7 @@ def _style(look):
     matplotlib.figure.Figure.tight_layout = lambda *_, **__: None
     # A ready-made style would bring its own colours along.
     matplotlib.style.use = lambda *_, **__: None
+    pd.reset_option("^plotting")
     # pandas counts days by their frequency on its axes; a forecast drawn into such a chart by its dates is out of sight.
     pd.plotting.plot_params["x_compat"] = True
     return plt
@@ -655,7 +656,7 @@ def _fresh():
     decimal.setcontext(_DECIMAL.copy())
     sys.setrecursionlimit(_DEPTH)
     vars(desk).update(_DESK)
-    pd.reset_option("all")
+    pd.reset_option("^(?!plotting)")  # those would load matplotlib; see _style
     pd.set_option("display.width", 160, "display.max_columns", 20, "display.max_rows", 60)
 
 
