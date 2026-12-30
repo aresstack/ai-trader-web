@@ -8,12 +8,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -23,6 +25,9 @@ import java.util.function.BooleanSupplier;
  * since its last stored bar. The last days are always read again, because the newest stored bar
  * may have been taken during the session. When an earlier day no longer matches what is stored
  * (prices adjusted after a split), the whole series is read again.
+ *
+ * <p>Share splits the source has not worked into its older prices are worked in before anything is stored
+ * ({@link SplitRepair}), so everybody who reads the bars sees one unbroken course.
  *
  * <p>A series read at a foreign venue for want of a home listing looks for the home listing again
  * at every top-up.
@@ -46,6 +51,14 @@ public final class CachedDailyHistory implements DailyHistory {
 
         /** Daily bars of the listing from the given day on, in any order. */
         List<DailyBar> bars(Target target, LocalDate from, HomeMarket market);
+
+        /**
+         * The close before a trading day in the shares of that day, as its running quote states it. Asked for only after a
+         * jump overnight, to tell a split from a crash; empty when no quote of that day says it.
+         */
+        default Optional<BigDecimal> previousClose(Target target, LocalDate day, HomeMarket market) {
+            return Optional.empty();
+        }
     }
 
     /** @param home whether the listing belongs to the wanted market */
@@ -106,6 +119,9 @@ public final class CachedDailyHistory implements DailyHistory {
     /** A stored close that differs by more than this from the fresh one means adjusted prices. */
     private static final BigDecimal ADJUSTMENT_TOLERANCE = new BigDecimal("0.005");
 
+    private static final System.Logger LOG = System.getLogger(CachedDailyHistory.class.getName());
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     private final Source source;
     private final Store store;
     private final BooleanSupplier online;
@@ -120,6 +136,7 @@ public final class CachedDailyHistory implements DailyHistory {
     private final Map<String, Instant> unknown = new ConcurrentHashMap<>();
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final Set<String> told = ConcurrentHashMap.newKeySet();
 
     public CachedDailyHistory(Source source, Store store, BooleanSupplier online, Clock clock) {
         this(source, store, online, clock, Duration.ofMinutes(20));
@@ -217,22 +234,54 @@ public final class CachedDailyHistory implements DailyHistory {
         List<DailyBar> bars = null;
         LocalDate since = reach;
         Change change = Change.REWRITTEN;
+        LocalDate finished = SessionTimes.lastFinalDay(market, now);
         if (covers && cached != null && cached.last().isPresent()) {
             LocalDate from = cached.last().get().session().minusDays(OVERLAP_DAYS);
-            List<DailyBar> fresher = source.bars(target, from, market);
+            List<DailyBar> fresher = merge(List.of(), source.bars(target, from, market));
+            if (!consistent(cached.bars(), fresher)) fresher = SplitRepair.again(cached.bars(), fresher);
             if (consistent(cached.bars(), fresher)) {
-                bars = merge(cached.bars(), fresher);
+                SplitRepair.Result merged = repaired(isin, target, market, merge(cached.bars(), fresher), finished);
+                bars = merged.bars();
                 since = cached.since();
-                change = change(cached.bars(), bars);
+                change = merged.splits().isEmpty() ? change(cached.bars(), bars) : Change.REWRITTEN;
             }
         }
-        if (bars == null) bars = merge(List.of(), source.bars(target, reach, market));
+        if (bars == null) bars = repaired(isin, target, market, merge(List.of(), source.bars(target, reach, market)), finished).bars();
         if (bars.size() > KEPT_BARS) bars = bars.subList(bars.size() - KEPT_BARS, bars.size());
         DailySeries series = new DailySeries(isin, target.instrumentId(), target.symbol(), target.name(), target.wkn(), target.listing(),
                 target.home(), since, bars, now);
         remember(key, series.newest(RECENT_BARS));
         store.save(market.id(), series);
         return new Answer(series, change);
+    }
+
+    /** With every split worked in; each one is told once in the log, however often the series is read. */
+    private SplitRepair.Result repaired(String isin, Target target, HomeMarket market, List<DailyBar> bars, LocalDate finished) {
+        SplitRepair.Result result = SplitRepair.of(bars, finished);
+        int newest = bars.size() - 1;
+        if (newest > 0) {
+            // Whether the newest day is a crash or the first one in new shares, its own prices cannot tell for sure.
+            DailyBar day = result.bars().get(newest), before = result.bars().get(newest - 1);
+            Optional<SplitRepair.Split> stated = !SplitRepair.jumped(before, day) ? Optional.empty()
+                    : previousClose(target, day.session(), market).flatMap(close -> SplitRepair.between(day.session(), before.close(), close));
+            if (stated.isPresent()) result = result.with(stated.get());
+        }
+        for (SplitRepair.Split split : result.splits()) {
+            if (told.add(isin.toUpperCase(Locale.ROOT) + split.day())) {
+                LOG.log(System.Logger.Level.INFO, "Aktiensplit " + split.ratio() + " bei " + target.name() + " (" + isin + ") am "
+                        + DAY.format(split.day()) + ": Die gespeicherten Tageskurse davor sind umgerechnet.");
+            }
+        }
+        return result;
+    }
+
+    private Optional<BigDecimal> previousClose(Target target, LocalDate day, HomeMarket market) {
+        try {
+            return source.previousClose(target, day, market).filter(close -> close.signum() > 0);
+        } catch (RuntimeException unavailable) {
+            LOG.log(System.Logger.Level.DEBUG, "No quote for " + target.listing(), unavailable);
+            return Optional.empty();
+        }
     }
 
     /** The first calendar day of a wish for so many sessions: five a week, plus room for holidays. */
