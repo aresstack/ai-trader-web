@@ -20,6 +20,11 @@
     -at-tick-down: rgba(224, 100, 100, 0.22);
     -at-warn: #e0a84a;
     -at-favourite: #f5c518;
+    /* Further lines of a chart beside the first one, which has the accent: told apart by everybody, never a rise or a fall */
+    -at-line-1: #d68a2a;
+    -at-line-2: #c2508f;
+    -at-line-3: #30b0a6;
+    -at-line-4: #7d7d12;
     /* A star that holds for some of several lists, hatched in the 24 units of an icon. */
     -at-favourite-partly: linear-gradient(from 1px 1px to 4.5px 4.5px, repeat, -at-favourite 0%, -at-favourite 50%, transparent 50%, transparent 100%);
     -at-icon: #b4bbc6;

@@ -3,29 +3,18 @@ package demo.ui.fx.research.finder;
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts.Limits;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
-import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
-import demo.ui.fx.DemoDesk;
 import demo.ui.fx.informer.DerivativeFinderView;
-import javafx.geometry.Point2D;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
-import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -39,88 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** The search by expectation in the running program, used like somebody who only knows what he expects of a share. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
-class ProductFinderWindowTest {
-    private static final String SHARE = "DEMO-ARVX";
-    @TempDir static Path home;
-    private static DemoDesk desk;
-    private final List<String> opened = new ArrayList<>();
-
-    @BeforeAll static void start() throws Exception {
-        desk = DemoDesk.open(home, "2026-03-02T15:00:00Z");
-        onFx(() -> {
-            desk.stage().setWidth(1920);
-            desk.stage().setHeight(1080);
-            return null;
-        });
-    }
-
-    @AfterAll static void stop() throws Exception {
-        desk.close();
-    }
-
-    @AfterEach void closeWindows() throws Exception {
-        for (String panel : opened) desk.run(new WorkspaceCommand.ClosePanel(panel));
-        onFx(() -> {
-            FinderDesk shared = desk.services().find(FinderDesk.class).orElseThrow();
-            Instrument share = desk.instrument(SHARE);
-            shared.endErrand(share);
-            shared.say(share, com.aresstack.aitrader.application.finder.Opinion.usual(View.RISES));
-            shared.kinds(FinderKind.WARRANTS, share, Kinds.offered(FinderKind.WARRANTS).getFirst());
-            shared.kinds(FinderKind.CERTIFICATES, share, Kinds.offered(FinderKind.CERTIFICATES).getFirst());
-            return null;
-        });
-    }
-
-    // ── The user ──────────────────────────────────────────────
-
-    private String open(PanelKind kind, Instrument instrument) throws Exception {
-        String panel = desk.run(WorkspaceCommand.OpenInstrumentPanel.of(kind, instrument, null));
-        opened.add(panel);
-        desk.run(new WorkspaceCommand.MaximizePanel(panel, true));
-        return panel;
-    }
-
-    private static ProductFinderView view(String panel) {
-        return (ProductFinderView) desk.stage().getScene().getRoot().lookup("#finder-" + panel);
-    }
-
-    /** Waits until the search has answered what was said last, and gives what the window shows. */
-    private static List<ProductRow> found(String panel) throws Exception {
-        await("the search has finished", () -> onFx(() -> view(panel) != null && view(panel).settled()));
-        return onFx(() -> view(panel).table().lines());
-    }
-
-    private static <T> T in(String panel, java.util.function.Function<ProductFinderView, T> question) throws Exception {
-        return onFx(() -> question.apply(view(panel)));
-    }
-
-    private static void type(String panel, String field, String text) throws Exception {
-        onFx(() -> {
-            TextField target = (TextField) view(panel).lookup("#" + field);
-            target.requestFocus();
-            target.setText(text);
-            target.fireEvent(new javafx.event.ActionEvent());
-            return null;
-        });
-    }
-
-    private static String text(String panel, String field) throws Exception {
-        return onFx(() -> view(panel).lookup("#" + field) instanceof TextField input ? input.getText() : ((Label) view(panel).lookup("#" + field)).getText());
-    }
-
-    private static void press(String panel, String button) throws Exception {
-        await(button + " can be pressed", () -> onFx(() -> !view(panel).lookup("#" + button).isDisabled()));
-        onFx(() -> {
-            ((ButtonBase) view(panel).lookup("#" + button)).fire();
-            return null;
-        });
-    }
-
-    private static void mouse(Node node, javafx.event.EventType<MouseEvent> kind, Point2D inside) {
-        Point2D at = node.localToScene(inside);
-        node.fireEvent(new MouseEvent(kind, at.getX(), at.getY(), at.getX(), at.getY(), MouseButton.PRIMARY, 1, false, false, false, false, kind != MouseEvent.MOUSE_RELEASED, false, false, false, false, false, null));
-    }
-
+class ProductFinderWindowTest extends FinderProgram {
     // ── What he sees and does ─────────────────────────────────
 
     @Test void openingTheWindowIsEnough() throws Exception {
@@ -294,20 +202,26 @@ class ProductFinderWindowTest {
         assertTrue(all.stream().filter(ProductRow::buyable).anyMatch(row -> !row.product().answer().terms().valuationDate().isAfter(end)), "without the limit the nearer ones are back");
     }
 
-    /** "Zeig es mir" in the school frames something in these windows; it has to be there. */
+    /** "Zeig es mir" in the school and in the lexicon frames something in these windows; it has to be there. */
     @Test void theSchoolPointsAtWhatIsThere() throws Exception {
         List<String> missing = new ArrayList<>();
+        List<Path> pages;
+        try (var files = java.nio.file.Files.walk(Path.of("src/main/resources/school"))) {
+            pages = files.filter(file -> file.toString().endsWith(".json")).toList();
+        }
         for (PanelKind kind : List.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES)) {
             found(open(kind, desk.instrument(SHARE)));
             String window = kind.name().toLowerCase(java.util.Locale.ROOT);
-            String text = java.nio.file.Files.readString(Path.of("src/main/resources/school/howto/suchen.json"));
-            var places = java.util.regex.Pattern.compile("\\{\\s*\"window\"\\s*:\\s*\"" + window + "\"\\s*,\\s*\"target\"\\s*:\\s*\"([^\"]+)\"").matcher(text);
-            while (places.find()) {
-                String target = places.group(1);
-                demo.ui.fx.present.Stagehand.get().missing(window, target).ifPresent(why -> missing.add(window + ": " + target));
+            var pointer = java.util.regex.Pattern.compile("\\{\\s*\"window\"\\s*:\\s*\"" + window + "\"\\s*,\\s*\"target\"\\s*:\\s*\"([^\"]+)\"");
+            java.util.Set<String> targets = new java.util.TreeSet<>();
+            for (Path page : pages) {
+                var places = pointer.matcher(java.nio.file.Files.readString(page));
+                while (places.find()) targets.add(places.group(1));
             }
+            assertTrue(targets.size() > 10, "the school leads here: " + targets);
+            for (String target : targets) demo.ui.fx.present.Stagehand.get().missing(window, target).ifPresent(why -> missing.add(window + ": " + target));
         }
-        assertEquals(List.of(), missing.stream().distinct().toList());
+        assertEquals(List.of(), missing);
     }
 
     // ── Where a product goes ────────────────────────────────────
@@ -351,15 +265,5 @@ class ProductFinderWindowTest {
             control("finder-all-criteria", ButtonBase.class).orElseThrow().fire();
             return null;
         });
-    }
-
-    static List<String> labels(Parent parent) {
-        List<String> texts = new ArrayList<>();
-        for (Node child : parent.getChildrenUnmodifiable()) {
-            if (!child.isVisible()) continue;
-            if (child instanceof javafx.scene.control.Labeled label && label.getText() != null && !label.getText().isBlank()) texts.add(label.getText());
-            if (child instanceof Parent more) texts.addAll(labels(more));
-        }
-        return texts;
     }
 }

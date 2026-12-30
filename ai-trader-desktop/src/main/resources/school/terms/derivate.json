@@ -182,7 +182,7 @@
     "short": "Wie stark die Aktie laut Preis des Scheins noch schwanken wird, auf ein Jahr gerechnet. Je höher, desto teurer der Schein.",
     "example": "Derselbe Schein mit drei Monaten Laufzeit kostet bei 35 % etwa 0,72 €, bei 50 % etwa 1,02 €.",
     "watch": "Vor Quartalszahlen und nach Kursstürzen ist sie hoch und fällt danach schnell. Vergleich sie mit der historischen Volatilität und mit anderen Emittenten.",
-    "show": {"window": "warrants", "target": "implizite Volatilität"},
+    "show": {"window": "warrants", "target": "Implizite Volatilität"},
     "related": ["Vega", "Historische Volatilität", "VIX", "Quartalszahlen"],
     "lesson": "derivate/erwartete-schwankung"
   },
@@ -248,7 +248,7 @@
     "short": "Der Kurs, ab dem du nicht mehr verlierst. Beim Call am letzten Tag ist das der Basispreis plus der Preis des ganzen Rechts.",
     "example": "Basispreis 100 €, zehn Scheine zu 0,89 €: 108,90 €.",
     "watch": "Verkaufst du vor dem Ende, liegt sie näher, weil du noch Zeitwert bekommst. Spanne und Gebühren gehören dazu.",
-    "show": {"window": "product_comparison", "target": "Szenario"},
+    "show": {"window": "warrants", "target": "Im Plus ab"},
     "related": ["Gebühren", "Spread", "Zeitwert", "Rest-Break-even"],
     "lesson": "derivate/durchrechnen"
   },
@@ -275,7 +275,7 @@
     "short": "Ein Hebelpapier, das der Aktie fast eins zu eins folgt. Berührt sie die Schwelle, ist es sofort am Ende.",
     "example": "Aktie 100 €, Basispreis und Schwelle 80 €, zehn Papiere je Aktie: Preis 2 €, Hebel 5.",
     "watch": "Such erst die Schwelle aus und dann den Hebel. Nach einer Untersuchung der Finanzaufsicht verloren rund drei von vier Kleinanlegern damit Geld.",
-    "show": {"window": "warrants", "target": "Knock-Out"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Knock-out-Schwelle", "Hebel", "Finanzierungskosten", "Restwert"],
     "lesson": "derivate/knock-out-auswaehlen",
     "sources": [
@@ -289,7 +289,7 @@
     "short": "Ein Knock-out auf steigende Kurse. Die Schwelle liegt unter der Aktie.",
     "example": "Basispreis 80 €, Aktie steigt von 100 auf 110 €: Das Papier steigt von 2 auf 3 €, also um 50 %.",
     "watch": "Eine Kurslücke über Nacht kann die Schwelle reißen, bevor du reagieren kannst.",
-    "show": {"window": "warrants", "target": "Vorauswahl"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Turbo Short", "Knock-out-Schwelle", "Long"],
     "lesson": "derivate/knock-out-auswaehlen"
   },
@@ -299,7 +299,7 @@
     "short": "Ein Knock-out auf fallende Kurse. Die Schwelle liegt über der Aktie.",
     "example": "Basispreis 120 €, Aktie fällt von 100 auf 90 €: Das Papier steigt von 2 auf 3 €.",
     "watch": "Erholungen nach einem Sturz sind oft die schnellsten Bewegungen überhaupt. Genau die reißen diese Schwelle.",
-    "show": {"window": "warrants", "target": "Vorauswahl"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Turbo Long", "Short", "Knock-out-Schwelle"]
   },
   {
@@ -308,7 +308,7 @@
     "short": "Der Kurs, bei dem ein Knock-out sofort endet. Eine einzige Berührung reicht.",
     "example": "Schwelle 80 €: Fällt die Aktie um zehn Uhr kurz auf 79,90 € und schließt bei 85 €, ist das Papier trotzdem weg.",
     "watch": "Leg sie hinter das letzte Tief und mindestens drei normale Tagesspannen entfernt, besser mehr.",
-    "show": {"window": "warrants", "target": "Knock-Out"},
+    "show": {"window": "certificates", "target": "Knock-out-Schwelle"},
     "related": ["Abstand zum Knock-out", "Restwert", "ATR", "Unterstützung"],
     "lesson": "derivate/knock-out-auswaehlen"
   },
@@ -318,7 +318,7 @@
     "short": "Wie weit die Aktie noch von der Schwelle entfernt ist, in Prozent.",
     "example": "Aktie 100 €, Schwelle 80 €: 20 %. Bei einer normalen Tagesspanne von 2 € sind das zehn Tagesspannen.",
     "watch": "Er schrumpft, wenn die Aktie auf die Schwelle zuläuft, und der Hebel wächst dabei. Setz einen Alarm darauf.",
-    "show": {"window": "warrants", "target": "Abstand zum Knock-Out"},
+    "show": {"window": "certificates", "target": "Abstand zum Knock-out"},
     "related": ["Knock-out-Schwelle", "ATR", "Kursalarm"],
     "lesson": "derivate/knock-out-auswaehlen"
   },
@@ -416,7 +416,7 @@
     "short": "Eine Schuldverschreibung einer Bank, deren Wert an einer Aktie, einem Index oder einem Korb hängt. Die Art sagt, nach welcher Regel.",
     "example": "Drei Ideen: nachbilden wie ein Index-Zertifikat, tauschen wie Discount oder Bonus, hebeln wie Knock-out oder Faktor.",
     "watch": "Geht der Emittent pleite, kann alles weg sein, egal wie gut die Aktie läuft.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Emittent", "Emittentenrisiko", "Discount-Zertifikat", "Bonus-Zertifikat", "Express-Zertifikat"],
     "lesson": "derivate/zertifikate-ueberblick"
   },
@@ -426,7 +426,7 @@
     "short": "Bildet einen Index oder einen anderen einzelnen Wert eins zu eins nach, ohne Hebel.",
     "example": "Index bei 20.000 Punkten, Verhältnis 0,01: Das Zertifikat kostet 200 €. Steigt der Index um 1 %, sind es 202 €.",
     "watch": "Es sieht aus wie ein ETF, hängt aber an der Bank. Schau auch, ob du die Dividenden bekommst.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["ETF", "Kursindex", "Performanceindex", "Basket-Zertifikat"],
     "lesson": "derivate/index-und-kapitalschutz"
   },
@@ -436,7 +436,7 @@
     "short": "Bildet einen Korb aus mehreren Aktien nach, oft zu einem Thema.",
     "example": "Fünf Aktien zu je 20 %: Halbiert sich eine und die anderen bleiben stehen, verliert der Korb 10 %.",
     "watch": "Frag, wer den Korb zusammenstellt, wie oft er umgebaut wird und was das im Jahr kostet.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Index-Zertifikat", "Managementgebühr", "Streuung"],
     "lesson": "derivate/index-und-kapitalschutz"
   },
@@ -446,7 +446,7 @@
     "short": "Du bekommst die Aktie mit Rabatt, dafür ist dein Gewinn nach oben begrenzt.",
     "example": "Aktie 100 €, Zertifikat 90 €, Cap 105 €, ein Jahr: Bleibt die Aktie stehen, verdienst du gut 11 %, höchstens sind es knapp 17 %.",
     "watch": "Gut für seitwärts. Fällt die Aktie weiter als der Rabatt, verlierst du mit, und eine Dividende bekommst du nicht.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Discount", "Cap", "Seitwärtsrendite", "Maximalrendite", "Aktienanleihe"],
     "lesson": "derivate/discount-zertifikat"
   },
@@ -456,7 +456,7 @@
     "short": "Die Obergrenze: Steigt die Aktie darüber, verdienst du daran nichts mehr.",
     "example": "Cap 105 €, die Aktie steigt auf 200 €: Du bekommst 105 €.",
     "watch": "Je tiefer der Cap, desto größer der Rabatt und desto kleiner die Chance. Erreicht wird der volle Betrag erst am Ende der Laufzeit.",
-    "show": {"window": "product_comparison", "target": "Cap"},
+    "show": {"window": "certificates", "target": "Cap"},
     "related": ["Discount-Zertifikat", "Maximalrendite", "Discount-Call"],
     "lesson": "derivate/discount-zertifikat"
   },
@@ -496,7 +496,7 @@
     "short": "Zahlt am Ende einen festen Bonus, wenn die Aktie die Schwelle nie berührt hat. Sonst bekommst du nur, was die Aktie wert ist.",
     "example": "Aktie 100 €, Zertifikat 102 €, Schwelle 75 €, Bonus 115 €: Hält die Schwelle, sind es knapp 13 % Gewinn.",
     "watch": "Einmal berührt heißt für immer weg, auch wenn sich die Aktie erholt. Prüf zuerst den Abstand und dann die Rendite.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Barriere", "Bonusrendite", "Aufgeld", "Reverse-Bonus-Zertifikat"],
     "lesson": "derivate/bonus-zertifikat"
   },
@@ -545,7 +545,7 @@
     "short": "Ein Bonus-Zertifikat für fallende Kurse. Die Schwelle liegt über der Aktie.",
     "example": "Aktie 100 €, Startwert 200 €, Schwelle 125 €, Bonus 115 €: Bleibt sie immer unter 125 €, gibt es mindestens 115 €. Fällt sie auf 80 €, sind es 120 €.",
     "watch": "Ein Übernahmeangebot kann die Aktie über Nacht über die Schwelle heben. Dann ist der Bonus weg, und du machst Verlust.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Bonus-Zertifikat", "Short", "Barriere"],
     "lesson": "derivate/bonus-zertifikat"
   },
@@ -555,7 +555,7 @@
     "short": "Prüft an festen Tagen, ob die Aktie hoch genug steht. Ist sie es, bekommst du dein Geld mit Zinsen zurück, sonst läuft es weiter.",
     "example": "100 € Einsatz, 6 € je Jahr: Nach einem Jahr steht die Aktie zu tief, nach zwei Jahren reicht es. Du bekommst 112 €.",
     "watch": "Läuft es gut, ist schnell Schluss. Läuft es schlecht, sitzt du bis zum letzten Tag auf dem Risiko der Aktie.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Beobachtungstag", "Auszahlungslevel", "Vorzeitige Rückzahlung", "Barriere"],
     "lesson": "derivate/express-zertifikat"
   },
@@ -602,7 +602,7 @@
     "short": "Zahlt einen festen, hohen Zins. Steht die Aktie am Ende unter dem Basispreis, bekommst du Aktien statt Geld zurück.",
     "example": "1.000 € zu 8 %, Basispreis 100 €: Endet die Aktie bei 70 €, hast du zehn Aktien für 700 € und 80 € Zinsen, zusammen 780 €.",
     "watch": "Der hohe Zins ist die Bezahlung für das Risiko der Aktie. Nimm sie nur bei einer Aktie, die du auch geliefert haben willst.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Kupon", "Protect", "Discount-Zertifikat", "Nennwert"],
     "lesson": "derivate/aktienanleihe"
   },
@@ -649,7 +649,7 @@
     "short": "Zahlt am Ende mindestens einen zugesagten Teil deines Geldes zurück. Dafür bist du bei Gewinnen nur mit einem Anteil dabei.",
     "example": "Voller Schutz, 60 % Anteil: Steigt der Index um 30 %, bekommst du 18 %. Fällt er um 30 %, bekommst du dein Geld zurück.",
     "watch": "Der Schutz gilt nur am letzten Tag und nur, solange der Emittent zahlen kann. Die Inflation nagt trotzdem.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Partizipationsrate", "Emittentenrisiko", "Inflation"],
     "lesson": "derivate/index-und-kapitalschutz"
   },
@@ -669,7 +669,7 @@
     "short": "Steigt oberhalb des Basispreises schneller als die Aktie, darunter fällt es genauso wie sie.",
     "example": "Basispreis 100 €, 150 % Teilhabe: Endet die Aktie bei 120 €, bekommst du 130 €. Endet sie bei 80 €, sind es 80 €.",
     "watch": "Bezahlt wird das mit der Dividende. Es lohnt sich nur, wenn die Aktie deutlich steigt.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Partizipationsrate", "Bandbreiten-Zertifikat", "Dividende"],
     "lesson": "derivate/index-und-kapitalschutz"
   },
@@ -679,7 +679,7 @@
     "short": "Verdoppelt den Anstieg in einem bestimmten Bereich. Darüber ist Schluss, darunter fällt es wie die Aktie.",
     "example": "Doppelt zwischen 100 und 120 €: Endet die Aktie bei 110 €, bekommst du 120 €. Mehr als 140 € gibt es nie.",
     "watch": "Gut, wenn du einen kleinen Anstieg erwartest. Bei einem großen wärst du mit der Aktie besser dran.",
-    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "show": {"window": "certificates", "target": "Produktart"},
     "related": ["Outperformance-Zertifikat", "Cap", "Partizipationsrate"],
     "lesson": "derivate/index-und-kapitalschutz"
   },
@@ -743,7 +743,7 @@
     "short": "Der Kurs von Dollar oder einer anderen Währung ändert nichts am Ergebnis. Es zählt nur die Bewegung der Aktie.",
     "example": "US-Aktie plus 10 %, Dollar minus 5 %: Ohne Absicherung bleiben in Euro 4,5 %, mit Absicherung 10 %.",
     "watch": "Die Absicherung kostet etwas, und sie nimmt dir auch die Gewinne, wenn der Dollar steigt.",
-    "show": {"window": "certificates", "target": "Währungsgesichert (Quanto)"},
+    "show": {"window": "certificates", "target": "Währungsgesichert"},
     "related": ["Währungsrisiko", "Wechselkurs", "US-Dollar"],
     "lesson": "usa/dollar-und-euro"
   },
@@ -753,7 +753,6 @@
     "short": "Was der Emittent oder die Fondsgesellschaft jedes Jahr für die Verwaltung abzieht.",
     "example": "1 % im Jahr auf 200 €: 2 € gehen jedes Jahr vom Wert ab, ohne dass eine Rechnung kommt.",
     "watch": "Bei Körben zu Modethemen ist sie oft höher als bei einem ETF mit ähnlichem Inhalt.",
-    "show": {"window": "certificates", "target": "Management"},
     "related": ["Laufende Kosten", "Basket-Zertifikat", "Index-Zertifikat"],
     "lesson": "derivate/index-und-kapitalschutz"
   },
@@ -775,7 +774,7 @@
     "short": "Die erste Frage in der Suche: Soll das Papier bei steigenden oder bei fallenden Kursen verdienen?",
     "example": "Bei Optionsscheinen heißt die Wahl Call oder Put, bei Knock-outs Bull oder Bear.",
     "watch": "Ein Klick auf der falschen Seite, und alle Treffer sind genau verkehrt herum.",
-    "show": {"window": "warrants", "target": "Vorauswahl"},
+    "show": {"window": "warrants", "target": "Ich erwarte"},
     "related": ["Call", "Put", "Turbo Long", "Turbo Short"],
     "lesson": "derivate/optionsschein-auswaehlen"
   },

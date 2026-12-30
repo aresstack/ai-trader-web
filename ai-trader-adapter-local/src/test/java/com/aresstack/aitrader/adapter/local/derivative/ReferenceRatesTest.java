@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.local.derivative;
 
 import com.aresstack.aitrader.application.sources.RequestReport;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.application.trading.derivative.InterestRateSource;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trading.DataQuality;
@@ -170,6 +171,34 @@ class ReferenceRatesTest {
         offline.rate("EUR", day, 91);
         assertEquals(1, queued.size(), "no retry storm: the next attempt waits");
         assertEquals(0.022, offline.rate("EUR", day, 91).value().doubleValue(), 1e-9);
+    }
+
+    @Test void aYearThatHasJustBegunHasNoRatesYet(@TempDir Path directory) {
+        List<String> years = new ArrayList<>();
+        ReferenceRates.Transport site = address -> {
+            String text = address.toString();
+            if (text.contains("/YC/")) return ECB_CURVE;
+            if (text.contains("/EST/")) return ECB_OVERNIGHT;
+            years.add(text.replaceAll(".*csv/(\\d+)/.*", "$1"));
+            if (text.contains("/2027/")) throw new Unreached.Refused(404);
+            return "Date,\"3 Mo\"\n12/31/2026,4.10\n";
+        };
+        ReferenceRates begun = new ReferenceRates(directory.resolve("begun"), at("2027-01-02T10:00:00Z"), Runnable::run, bank, treasury, site);
+        begun.rate("USD", LocalDate.of(2027, 1, 2), 91);
+        assertEquals(List.of("2024", "2025", "2026", "2027"), years);
+        assertEquals("", begun.lastError());
+        assertEquals(List.of("EZB: 1", "US: 1"), told);
+        assertEquals(LocalDate.of(2026, 12, 31).atStartOfDay(ZoneOffset.UTC).toInstant(), begun.rate("USD", LocalDate.of(2027, 1, 2), 91).asOf());
+
+        // Later in the year a missing page is trouble.
+        told.clear();
+        ReferenceRates late = new ReferenceRates(directory.resolve("late"), at("2027-01-12T10:00:00Z"), Runnable::run, bank, treasury, site);
+        late.rate("USD", LocalDate.of(2027, 1, 12), 91);
+        assertEquals(List.of("EZB: 1", "US: Das US-Finanzministerium hat den Abruf abgelehnt (HTTP 404)."), told);
+    }
+
+    private static Clock at(String instant) {
+        return Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
     }
 
     @Test void demoModeUsesAFixedCurveWithoutAnyRequest(@TempDir Path directory) {
