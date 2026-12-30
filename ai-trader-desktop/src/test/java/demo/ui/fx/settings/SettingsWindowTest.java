@@ -10,6 +10,7 @@ import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.product.ProductReminders;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
@@ -89,7 +90,7 @@ class SettingsWindowTest extends PagesOnScreen {
         expected.put("research", List.of("informer-days", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
         expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
-                "notice-quiet-from", "notice-quiet-until"));
+                "notice-quiet-from", "notice-quiet-until", "product-expiry", "product-decay", "product-barrier", "product-report", "product-quotes"));
         List<String> advisors = new ArrayList<>(List.of("model-name", "model-work-name", "model-address", "model-keepass-entry",
                 "model-outside-research"));
         for (Advisor advisor : Advisor.staff()) {
@@ -226,6 +227,13 @@ class SettingsWindowTest extends PagesOnScreen {
             assertTrue(this.<ComboBox<String>>control("notice-advisor").isDisabled(), "nobody speaks, nobody to choose");
             this.<ComboBox<LocalTime>>control("notice-quiet-from").setValue(LocalTime.of(21, 30));
             assertEquals(NoticeSettings.Choice.STANDARD, NoticeSettings.get().current(), "heard at once, kept only on saving");
+            ComboBox<Integer> expiry = control("product-expiry");
+            assertEquals(List.of("30, 10 und 3 Tage vorher", "10 und 3 Tage vorher", "3 Tage vorher", "Nie"),
+                    expiry.getItems().stream().map(expiry.getConverter()::toString).toList());
+            expiry.setValue(10);
+            this.<ComboBox<Double>>control("product-barrier").setValue(0.0);
+            this.<CheckBox>control("product-quotes").setSelected(false);
+            assertEquals(ProductReminders.USUAL, stores.products.current().reminders());
             return null;
         });
         choose("advisors");
@@ -281,6 +289,8 @@ class SettingsWindowTest extends PagesOnScreen {
         assertEquals(TraderProfile.Experience.BEGINNER, trader.experience(), "what was not touched here stays");
         assertEquals(NoticeSettings.Choice.STANDARD.withSound(NoticeSettings.BELL).withSpeak(false).withQuiet(true, LocalTime.of(21, 30), LocalTime.of(7, 0)),
                 NoticeSettings.get().current());
+        assertEquals(new ProductReminders(10, ProductReminders.USUAL.decay(), 0, ProductReminders.USUAL.reportDays(), false),
+                restarted.products.current().reminders());
         assertEquals(30, restarted.login.informerRefreshDays());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());

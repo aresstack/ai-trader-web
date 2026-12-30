@@ -44,6 +44,9 @@ final class PracticeBook {
     interface Pricing {
         Optional<BigDecimal> perEuro(String currency);
 
+        /** The rate of the day something happened; what is booked afterwards counts with it. */
+        Optional<BigDecimal> perEuro(String currency, Instant at);
+
         FeeQuote fee(FeeRequest request);
 
         String feeGroup(com.aresstack.aitrader.domain.Instrument instrument);
@@ -181,7 +184,7 @@ final class PracticeBook {
     /** What an execution at a price means in euros; empty while the exchange rate is unknown. */
     Optional<Charge> charge(PracticeOrder.Terms terms, PracticeInstrument instrument, BigDecimal price, Instant at, Pricing pricing) {
         String currency = instrument.currency();
-        BigDecimal perEuro = currency.equals("EUR") ? BigDecimal.ONE : pricing.perEuro(currency).orElse(null);
+        BigDecimal perEuro = currency.equals("EUR") ? BigDecimal.ONE : pricing.perEuro(currency, at).orElse(null);
         if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
         BigDecimal volume = terms.quantity().multiply(price).multiply(instrument.factor());
         BigDecimal value = euros(volume, perEuro);
@@ -190,7 +193,7 @@ final class PracticeBook {
         Money stated = quote.total().orElse(null);
         if (stated == null) return Optional.of(new Charge(value, fees.of(value), true, perEuro));
         BigDecimal rate = stated.currency().equals("EUR") ? BigDecimal.ONE
-                : stated.currency().equals(currency) ? perEuro : pricing.perEuro(stated.currency()).orElse(null);
+                : stated.currency().equals(currency) ? perEuro : pricing.perEuro(stated.currency(), at).orElse(null);
         return Optional.of(rate == null ? new Charge(value, fees.of(value), true, perEuro)
                 : new Charge(value, euros(stated.amount(), rate), false, perEuro));
     }
@@ -473,7 +476,7 @@ final class PracticeBook {
     /** A dividend for the pieces held; nothing when there are none. */
     Optional<PracticeEvent> dividend(PracticeInstrument instrument, BigDecimal pieces, PracticeMarket.Dividend dividend, Instant at, Pricing pricing) {
         String currency = dividend.currency().isBlank() ? instrument.currency() : dividend.currency();
-        BigDecimal perEuro = currency.equals("EUR") ? BigDecimal.ONE : pricing.perEuro(currency).orElse(null);
+        BigDecimal perEuro = currency.equals("EUR") ? BigDecimal.ONE : pricing.perEuro(currency, at).orElse(null);
         if (perEuro == null || pieces.signum() <= 0) return Optional.empty();
         PracticeBooking booking = new PracticeBooking(nextId(), PracticeBooking.Kind.DIVIDEND, at, instrument.instrument().id(), "", pieces,
                 dividend.amount(), currency, perEuro, euros(pieces.multiply(dividend.amount()), perEuro), null, false, false,

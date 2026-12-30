@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.school;
 
+import com.aresstack.aitrader.application.search.Words;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
 import com.aresstack.aitrader.domain.school.HowTo;
 import com.aresstack.aitrader.domain.school.Lesson;

@@ -3,6 +3,7 @@ package demo.ui.fx.notify;
 import com.aresstack.aitrader.application.notify.Notice;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.Ui;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -44,7 +45,7 @@ final class NoticeCard extends HBox {
         // The stack may be squeezed in a low window; a card then goes whole instead of losing its last line.
         setMinHeight(Region.USE_PREF_SIZE);
 
-        Label title = new Label(notice.title());
+        Label title = new Label(Ui.unitsKept(notice.title()));
         title.getStyleClass().add("notice-title");
         title.setWrapText(true);
         title.setMinHeight(Region.USE_PREF_SIZE);
@@ -62,7 +63,7 @@ final class NoticeCard extends HBox {
         VBox words = new VBox(2, head);
         HBox.setHgrow(words, Priority.ALWAYS);
         if (!notice.text().isEmpty()) {
-            Label text = new Label(notice.text());
+            Label text = new Label(Ui.unitsKept(notice.text()));
             text.getStyleClass().add("notice-text");
             text.setWrapText(true);
             text.setMinHeight(Region.USE_PREF_SIZE);

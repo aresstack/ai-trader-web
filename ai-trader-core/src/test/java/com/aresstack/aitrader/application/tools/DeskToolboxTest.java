@@ -28,4 +28,47 @@ class DeskToolboxTest {
         DeskToolbox toolbox = new DeskToolbox().register(DeskTool.of("desk_state", "x", arguments -> DeskToolResult.text("")));
         assertThrows(IllegalArgumentException.class, () -> toolbox.register(DeskTool.of("desk_state", "y", arguments -> DeskToolResult.text(""))));
     }
+
+    @Test void aTopicIsToldBySomebodyOrByItsFirstTool() {
+        DeskToolbox toolbox = new DeskToolbox()
+                .register(DeskTool.of("world_news", "Headlines. Newest first.", arguments -> DeskToolResult.text("")))
+                .register(DeskTool.of("alarm_list", "The price alarms the user has set. Only those that wait.", arguments -> DeskToolResult.text("")))
+                .register(DeskTool.of("world_impact", "What it means.", arguments -> DeskToolResult.text("")))
+                .topic(ToolTopic.of("world", "the news of the world", "Frag dort zuerst.", "welt"))
+                .topic(ToolTopic.of("world", "which shares an event reaches", "", "betroffen", "Welt"))
+                .topic(ToolTopic.of("replay", "nobody has a tool for this", ""));
+        assertEquals(List.of(new ToolTopic("world", "the news of the world; which shares an event reaches", "Frag dort zuerst.", List.of("welt", "betroffen")),
+                new ToolTopic("alarm", "The price alarms the user has set.", "", List.of("alarm"))), toolbox.topics());
+    }
+
+    @Test void theWordsOfATopicAreFoundInsideOthersButAShortOneStandsAlone() {
+        ToolTopic chart = ToolTopic.of("chart", "", "", "muster", "RSI", "Kopf-Schulter", "wie oft");
+        assertEquals(1, chart.meant("Siehst du da ein Umkehrmuster?"));
+        assertEquals(2, chart.meant("Blende den RSI ein, und dann die Kopf-Schulter-Formation."));
+        assertEquals(0, chart.meant("Was sagt Ersin dazu, wie immer oft?"));
+        assertEquals(1, chart.meant("Und wie  oft\nwar das richtig"));
+        assertEquals(0, chart.meant(null));
+        assertEquals("chart", ToolTopic.of("chart_draw"));
+        assertEquals("desk", ToolTopic.of("desk"));
+    }
+
+    @Test void whatAModelCallsByAnotherNameIsTakenForTheOneThatIsMissing() throws Exception {
+        DeskTool read = new DeskTool("view_read", "Reads a window.", List.of(new DeskTool.Parameter("panel", "The window.", DeskTool.Kind.TEXT, true),
+                new DeskTool.Parameter("rows", "Most rows.", DeskTool.Kind.NUMBER, false)), arguments -> DeskToolResult.text(arguments.toString()));
+        assertEquals("{panel=chart}", text(read.call(Map.of("window", "chart"))));
+        assertEquals("{rows=3, panel=chart}", text(read.call(new java.util.TreeMap<>(Map.of("rows", 3, "window", "chart")))));
+        assertEquals("{panel=chart}", text(read.call(Map.of("panel", "chart"))));
+        // Nothing is missing, so what the tool does not know is only told.
+        assertEquals("{containing=Doji, panel=chart}\n(Nicht beachtet, weil dieses Werkzeug es nicht kennt: containing. Es nimmt: panel, rows.)",
+                text(read.call(new java.util.TreeMap<>(Map.of("panel", "chart", "containing", "Doji")))));
+        assertEquals("Es fehlt panel (The window.). Es nimmt: panel, rows.",
+                assertThrows(IllegalArgumentException.class, () -> read.call(Map.of("rows", 3))).getMessage());
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> read.call(new java.util.TreeMap<>(Map.of("window", "chart", "id", "7")))).getMessage()
+                .contains("Nicht bekannt: id, window."));
+        assertEquals("Es fehlt panel (The window.). Es nimmt: panel, rows.", assertThrows(IllegalArgumentException.class, () -> read.call(null)).getMessage());
+    }
+
+    private static String text(DeskToolResult result) {
+        return ((DeskToolResult.Text) result).text();
+    }
 }

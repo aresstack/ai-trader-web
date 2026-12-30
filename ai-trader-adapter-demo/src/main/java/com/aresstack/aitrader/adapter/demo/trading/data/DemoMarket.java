@@ -151,7 +151,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private final Map<String, DemoSession> sessions = new ConcurrentHashMap<>();
     private volatile boolean down;
 
-    private record Walk(LocalDate until, Map<LocalDate, BigDecimal[]> days) {
+    private record Walk(LocalDate until, LocalDate session, Map<LocalDate, BigDecimal[]> days) {
     }
 
     private record FinishedDays(LocalDate today, Map<LocalDate, Candle> candles) {
@@ -163,7 +163,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
      * to every history alike.
      */
     public interface DayShape {
-        /** Factor on all prices of {@code day}, seen from {@code today}. */
+        /** Factor on all prices of {@code day}, seen from {@code today}, the last day on which the exchange has opened. */
         double factor(LocalDate day, LocalDate today);
 
         /** Traded pieces of a whole day. */
@@ -261,6 +261,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     }
 
     /** The product with exactly this id; a key that merely names its WKN or ISIN is none. */
+    /** Whether an instrument is a product that follows another one; its issuer quotes it, no order of another investor waits there. */
+    public boolean quotedByIssuer(String instrumentId) {
+        return product(instrumentId).isPresent() || List.of(PRODUCT, SECOND_PRODUCT, USD_PRODUCT, TURBO, TWIN_PRODUCT).stream().anyMatch(known -> known.id().equals(instrumentId));
+    }
+
     private Optional<DemoProducts.Product> product(String instrumentId) {
         return products.find(instrumentId).filter(product -> product.instrument().id().equals(instrumentId));
     }
@@ -318,12 +323,26 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now));
     }
 
+    /** Let the invented course of a listing go on after a scripted quote. */
+    public void release(Listing listing) {
+        if (scriptedQuotes.remove(listing.id().value()) == null || down) return;
+        MarketDataSnapshot goesOn = generated(listing, clock.instant());
+        for (QuoteReader reader : quoteReaders) {
+            if (reader.listing().id().equals(listing.id())) reader.onSnapshot().accept(goesOn);
+        }
+    }
+
     /** Script a complete quote and deliver it. */
     public void quote(MarketDataSnapshot snapshot) {
         scriptedQuotes.put(snapshot.listing().id().value(), snapshot);
         for (QuoteReader reader : quoteReaders) {
             if (reader.listing().id().equals(snapshot.listing().id())) reader.onSnapshot().accept(snapshot);
         }
+    }
+
+    /** Whether the quote of a listing was scripted instead of made up. */
+    public boolean scripted(Listing listing) {
+        return scriptedQuotes.containsKey(listing.id().value());
     }
 
     /** Deliver the current quotes and histories again, e.g. after the clock moved. */
@@ -610,6 +629,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         return steps.multiply(step).setScale(step.scale(), RoundingMode.UNNECESSARY);
     }
 
+    /** The distance between two prices next to each other on the grid of the demo venues. */
+    public static BigDecimal step(BigDecimal price) {
+        return step(price.doubleValue());
+    }
+
     private static BigDecimal step(double price) {
         return new BigDecimal(price < 1 ? "0.001" : price < 100 ? "0.01" : "0.05");
     }
@@ -727,7 +751,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         Map<LocalDate, BigDecimal[]> days = days(listing.instrumentId(), today);
         List<Candle> candles = new ArrayList<>();
         if (request.period() == AggregationPeriod.ONE_DAY && request.startDate().isBefore(ANCHOR)) {
-            candles.addAll(earlier(listing.instrumentId(), session, request.startDate(), today));
+            candles.addAll(earlier(listing.instrumentId(), session, request.startDate(), lastSession(now)));
         }
         Duration step = BarSeries.nominal(request.period());
         for (Map.Entry<LocalDate, BigDecimal[]> day : days.entrySet()) {
@@ -796,14 +820,22 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     /** Open, high, low, close per trading day from the anchor up to {@code until}: a seeded walk per instrument. */
     private Map<LocalDate, BigDecimal[]> days(String instrumentId, LocalDate until) {
+        LocalDate session = lastSession(clock.instant());
         Walk known = walks.get(instrumentId);
-        if (known != null && known.until().equals(until)) return known.days();
-        Map<LocalDate, BigDecimal[]> days = walk(instrumentId, until);
-        walks.put(instrumentId, new Walk(until, days));
+        if (known != null && known.until().equals(until) && known.session().equals(session)) return known.days();
+        Map<LocalDate, BigDecimal[]> days = walk(instrumentId, until, session);
+        walks.put(instrumentId, new Walk(until, session, days));
         return days;
     }
 
-    private Map<LocalDate, BigDecimal[]> walk(String instrumentId, LocalDate until) {
+    /** The last day on which the German exchanges have opened. In the early morning that is still the day before. */
+    public static LocalDate lastSession(Instant now) {
+        LocalDate day = weekday(now.atZone(ZONE).toLocalDate());
+        return BERLIN_DAY.at(day, BERLIN_DAY.early()).isAfter(now) ? weekday(day.minusDays(1)) : day;
+    }
+
+    /** @param session what a {@link DayShape} calls today */
+    private Map<LocalDate, BigDecimal[]> walk(String instrumentId, LocalDate until, LocalDate session) {
         Map<LocalDate, BigDecimal[]> days = new LinkedHashMap<>();
         String[] base = base(instrumentId);
         boolean derivative = base[1].equals("0.01") && new BigDecimal(base[0]).compareTo(BigDecimal.TEN) < 0;
@@ -821,7 +853,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             double high = Math.max(open, close) * 1.003;
             double low = Math.min(open, close) * 0.997;
             DayShape shape = shapes.get(instrumentId);
-            double factor = shape == null ? 1 : shape.factor(day, until);
+            double factor = shape == null ? 1 : shape.factor(day, session);
             days.put(day, new BigDecimal[] {scaled(open * factor, scale), scaled(high * factor, scale), scaled(low * factor, scale),
                     scaled(close * factor, scale)});
         }

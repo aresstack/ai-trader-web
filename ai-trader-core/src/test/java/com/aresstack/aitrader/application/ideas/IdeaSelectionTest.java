@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
@@ -157,6 +158,15 @@ class IdeaSelectionTest {
         refused("Schon im Depot", decide(at(100), good, other));
     }
 
+    @Test void aStopTheNextOrdinaryDayWouldReachExcludes() {
+        // An ordinary day of this share goes one percent up and down; the price has come within half a percent of the stop.
+        IdeaSelection.Decision decision = decide(at(100), lead("a", SHARE, 40, PriceLevels.of(100, 99.5, 112)), support("b", SHARE, ReasonOrigin.SECTOR, 10));
+        refused("Zu nah am Stopp", decision);
+        assertEquals("Bis zum Stopp von 99,50 € sind es nur 0,5 %, an einem üblichen Tag bewegt sich der Kurs um 1,0 %", decision.refused().reason());
+
+        assertNotNull(decide(at(100), lead("a", SHARE, 40, PriceLevels.of(100, 98.9, 112)), support("b", SHARE, ReasonOrigin.SECTOR, 10)).idea());
+    }
+
     @Test void aQuarterlyReportWithinTwoTradingDaysExcludes() {
         // Tuesday evening; Thursday is two trading days away, Friday three.
         facts = reports(LocalDate.of(2026, 3, 12));
@@ -244,6 +254,15 @@ class IdeaSelectionTest {
         IdeaSelection.Decision decision = decide(at(100), lead("a", SHARE, 30, GOOD), support("b", SHARE, ReasonOrigin.SECTOR, 15));
 
         assertNull(decision.idea());
+    }
+
+    @Test void whatIsOnShowGivesWayOnlyToSomethingClearlyBetter() {
+        TradeIdea first = decide(at(100), lead("a", SHARE, 30, GOOD), support("b", SHARE, ReasonOrigin.SECTOR, 10)).idea();
+        IdeaEntry shown = IdeaEntry.open(first);
+
+        assertEquals(first.points() + 10, IdeaSelection.Contender.standing(shown).points());
+        IdeaOutcome later = new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, first.levels().entry(), 0, -0.5, null, 5);
+        assertEquals(first.points(), IdeaSelection.Contender.standing(shown.with(later)).points(), "the lead is gone when nobody can follow it any more");
     }
 
     @Test void atMostFiveAndTwoPerBranch() {

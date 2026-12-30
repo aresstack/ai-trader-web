@@ -1,9 +1,12 @@
 package com.aresstack.aitrader.application.world;
 
 import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EconomicFigures;
+import com.aresstack.aitrader.application.events.EconomicTopics;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import com.aresstack.aitrader.domain.world.MarketCentre;
@@ -60,6 +63,20 @@ public final class WorldTools {
     public static void register(DeskToolbox toolbox, WorldSituation situation, WorldCountries countries,
                                 List<MarketCentre> centres, ZoneId zone) {
         WorldTools tools = new WorldTools(situation, countries, centres, zone);
+        toolbox.topic(ToolTopic.of("world", "the world situation: what is in the news country by country, open trading places, lead indexes, "
+                        + "economic releases",
+                "Die Weltlage kennst du auch ohne ihr Fenster: world_overview gibt den Überblick (offene Handelsplätze, "
+                        + "Leitindizes, Länder mit den meisten Meldungen, anstehende Wirtschaftstermine), world_news die Meldungen, "
+                        + "die das Programm schon geladen hat, world_events die Wirtschaftstermine und world_markets die Leitindizes, "
+                        + "jeweils nach Land oder Region (place), Thema (topic) und Zeitraum. Frag bei allem zur Weltlage, zu einem "
+                        + "Land oder zum Tagesgeschehen zuerst dort, erst danach fremde Quellen, und sag erst dann, dass es nichts "
+                        + "gibt, wenn auch dort nichts steht. Nenne Quelle und Uhrzeit dessen, was du berichtest. "
+                        + "Auf der Weltkugel zeigst du wie in jedem Fenster: view_open world, dann view_point auf einen Handelsplatz, "
+                        + "und die Kugel dreht sich dorthin.",
+                "welt", "politik", "politisch", "land", "länder", "region", "krieg", "konflikt", "zoll", "zölle", "sanktion", "wahl",
+                "regierung", "präsident", "notenbank", "fed", "ezb", "inflation", "konjunktur", "lieferkette", "china", "usa", "amerika",
+                "europa", "asien", "japan", "taiwan", "russ", "ukraine", "iran", "israel", "nahost", "opec", "trump", "leitindex", "leitindizes",
+                "börsen offen", "nachricht", "meldung", "schlagzeile", "was ist los", "heute los", "passiert"));
         String place = "Country (German name or ISO code, e.g. Japan, US), region (Asien-Pazifik, Europa, Amerika, "
                 + "Euroraum) or nothing for the whole world.";
         String day = "Day as YYYY-MM-DD or DD.MM.YYYY, or heute, gestern, morgen.";
@@ -279,7 +296,7 @@ public final class WorldTools {
         List<WorldSituation.Release> found = new ArrayList<>();
         for (WorldSituation.Release release : releases.releases()) {
             if (!place.everywhere() && release.countries().stream().noneMatch(place::holds)) continue;
-            if (!matches(wanted, title(release.entry()) + " " + release.entry().subject().country())) continue;
+            if (!matches(wanted, words(release.entry()))) continue;
             found.add(release);
         }
         if (found.isEmpty()) {
@@ -293,9 +310,28 @@ public final class WorldTools {
         return text.toString().stripTrailing();
     }
 
-    private static String title(CalendarEntry entry) {
+    private static String sourceTitle(CalendarEntry entry) {
         return entry.details() instanceof EventDetails.Economic economic && !economic.title().isEmpty()
                 ? economic.title() : entry.kind().label();
+    }
+
+    private static Optional<EconomicTopics.Topic> known(CalendarEntry entry) {
+        return EconomicTopics.standard().of(entry.kind(), sourceTitle(entry), entry.subject().country());
+    }
+
+    /** What the calendar window calls the release and its row; a row the program does not know keeps the source's words. */
+    private static String title(CalendarEntry entry) {
+        String title = sourceTitle(entry);
+        return known(entry).map(topic -> {
+            String row = topic.rowName(title);
+            return row.equals(title) || topic.namedByRow() ? row : topic.name(entry.subject().country()) + ", " + row;
+        }).orElse(title);
+    }
+
+    /** Everything a release is known by: the German name of what is measured, the row and the source's words. */
+    private static String words(CalendarEntry entry) {
+        return title(entry) + " " + known(entry).map(topic -> topic.name(entry.subject().country())).orElse("") + " " + sourceTitle(entry)
+                + " " + entry.subject().country();
     }
 
     private String line(WorldSituation.Release release) {
@@ -306,22 +342,17 @@ public final class WorldTools {
         List<String> names = release.countries().stream().map(countries::name).sorted().toList();
         String where = names.isEmpty() ? (entry.subject().country().isBlank() ? "Land unbekannt" : entry.subject().country())
                 : names.size() > 4 ? entry.subject().country() : String.join(", ", names);
-        StringBuilder line = new StringBuilder(when + " | " + where + " | " + title(entry));
+        String period = EconomicFigures.period(entry.period(), entry.timing().date());
+        StringBuilder line = new StringBuilder(when + " | " + where + " | " + title(entry) + (period.isEmpty() ? "" : " (" + period + ")"));
         if (entry.details() instanceof EventDetails.Economic economic) {
             List<String> values = new ArrayList<>();
-            if (economic.actual() != null) values.add("veröffentlicht " + reading(economic.actual()));
-            if (economic.consensus() != null) values.add("erwartet " + reading(economic.consensus()));
-            if (economic.previous() != null) values.add("zuvor " + reading(economic.previous()));
+            if (economic.actual() != null) values.add("veröffentlicht " + EconomicFigures.value(economic.actual()));
+            if (economic.consensus() != null) values.add("erwartet " + EconomicFigures.value(economic.consensus()));
+            if (economic.previous() != null) values.add("zuvor " + EconomicFigures.value(economic.previous()));
             if (!values.isEmpty()) line.append(" | ").append(String.join(", ", values));
         }
         line.append(" | ").append(entry.status().label()).append(" | Quelle ").append(entry.source().name());
         return line.toString();
-    }
-
-    private static String reading(EventDetails.Reading reading) {
-        return reading.value().stripTrailingZeros().toPlainString().replace('.', ',')
-                + (reading.unit().isEmpty() ? "" : " " + reading.unit())
-                + (reading.period().isEmpty() ? "" : " (" + reading.period() + ")");
     }
 
     // ── Lead indexes ────────────────────────────────────────────

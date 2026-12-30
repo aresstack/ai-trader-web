@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.practice.PracticeBooking;
 import com.aresstack.aitrader.domain.practice.PracticeInstrument;
 import com.aresstack.aitrader.domain.practice.PracticeLedger;
+import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
@@ -39,10 +40,32 @@ final class PracticeUpkeep {
     private static final int LATE_DAYS = 40;
     /** So long an expired product waits for the closing price of its underlying. */
     private static final int WAIT_DAYS = 3;
+    /** After this time the issuer's prices show whether a touched barrier has ended a product. */
+    private static final Duration AFTERMATH = Duration.ofSeconds(45);
+    /** The same at a venue whose quotes arrive late. */
+    private static final Duration LATE_AFTERMATH = Duration.ofMinutes(20);
+    /** An issuer takes a worthless product back for a tenth of a cent. */
+    private static final BigDecimal NOTHING = new BigDecimal("0.005");
+
+    /** A position of one account. */
+    private record Position(AccountId account, String instrumentId) {
+    }
+
+    /**
+     * The underlying has reached a barrier.
+     *
+     * @param seen when it was noticed, which is later than {@code at} when the program was off
+     */
+    private record Touch(BigDecimal price, Instant at, boolean caughtUp, Instant seen) {
+    }
 
     private final PracticeBroker broker;
-    /** Listing of the underlying by product; an empty value was looked for in vain. */
-    private final Map<String, Optional<Listing>> underlyings = new ConcurrentHashMap<>();
+    /** Where the underlying of a product with a barrier is quoted, by product. */
+    private final Map<String, Listing> underlyings = new ConcurrentHashMap<>();
+    /** Barriers that were reached while it is not clear yet whether the product has ended. */
+    private final Map<Position, Touch> touches = new HashMap<>();
+    /** The price of the underlying, by its time, that turned out not to have ended a product. */
+    private final Map<Position, Instant> survived = new HashMap<>();
     private final Map<AccountId, LocalDate> completed = new HashMap<>();
     private Instant often = Instant.EPOCH;
     private Instant seldom = Instant.EPOCH;
@@ -53,7 +76,13 @@ final class PracticeUpkeep {
 
     /** Underlyings whose price has to be followed for a barrier. */
     Collection<Listing> underlyings() {
-        return underlyings.values().stream().flatMap(Optional::stream).toList();
+        return List.copyOf(underlyings.values());
+    }
+
+    /** The market may know more than before: nothing that was looked for in vain rests any longer. */
+    void lookAgain() {
+        often = Instant.EPOCH;
+        seldom = Instant.EPOCH;
     }
 
     /** @return the accounts whose figures changed */
@@ -63,15 +92,16 @@ final class PracticeUpkeep {
         boolean thorough = Duration.between(seldom, now).abs().compareTo(SELDOM) >= 0;
         if (closer) often = now;
         if (thorough) seldom = now;
-        Set<String> products = new java.util.HashSet<>();
+        Set<String> barriers = new java.util.HashSet<>();
+        Set<Position> positions = new java.util.HashSet<>();
         for (AccountId account : broker.accounts()) {
             for (PracticeInstrument held : broker.with(account, PracticeUpkeep::heldInstruments).orElse(List.of())) {
                 try {
-                    PracticeInstrument known = closer ? terms(market, account, held, now) : held;
+                    PracticeInstrument known = closer ? known(market, account, held, now) : held;
                     if (known.terms() == null) continue;
-                    if (known.terms().type().hasBarrier() && known.terms().barrier() != null) {
-                        products.add(known.instrument().id());
-                        if (thorough) underlyings.remove(known.instrument().id(), Optional.empty());
+                    if (watched(known.terms())) {
+                        barriers.add(known.instrument().id());
+                        positions.add(new Position(account, known.instrument().id()));
                         if (knockedOut(market, account, known, now, events)) changed.add(account);
                     }
                     if (closer && expired(market, account, known, now, events)) changed.add(account);
@@ -85,7 +115,9 @@ final class PracticeUpkeep {
                 broker.changed(account, false);
             }
         }
-        underlyings.keySet().retainAll(products);
+        underlyings.keySet().retainAll(barriers);
+        touches.keySet().retainAll(positions);
+        survived.keySet().retainAll(positions);
         return changed;
     }
 
@@ -104,84 +136,124 @@ final class PracticeUpkeep {
 
     // ── Products ────────────────────────────────────────────────
 
-    /** Read the terms of a product once; without them it can neither knock out nor expire. */
-    private PracticeInstrument terms(PracticeMarket market, AccountId account, PracticeInstrument held, Instant now) {
-        String group = market.feeGroup(held.instrument());
-        if (held.terms() != null || !group.equals("WARRANT") && !group.equals("CERTIFICATE")) return held;
-        if (held.termsReadAt() != null && Duration.between(held.termsReadAt(), now).compareTo(SELDOM) < 0) return held;
-        DerivativeTerms terms = null;
-        try {
-            terms = market.terms(held.instrument()).orElse(null);
-        } catch (RuntimeException unreachable) {
-            // Asked again in an hour.
-        }
-        DerivativeTerms found = terms;
-        Optional<PracticeInstrument> updated = broker.with(account, book -> {
-            PracticeInstrument current = book.instrument(held.instrument().id()).orElse(held).withTerms(found, now);
-            book.put(current);
-            return current;
-        });
-        broker.changed(account, false);
-        return updated.orElse(held);
+    private static boolean watched(DerivativeTerms terms) {
+        return terms.type().hasBarrier() && terms.barrier() != null;
     }
 
-    private Optional<Listing> underlying(PracticeMarket market, PracticeInstrument product) {
-        return underlyings.computeIfAbsent(product.instrument().id(), id -> {
-            try {
-                return market.underlying(product.terms());
-            } catch (RuntimeException unreachable) {
-                return Optional.empty();
-            }
-        });
+    /**
+     * Take over what is known about a product by now; without its terms it can neither knock out nor expire. They are
+     * often found out after the purchase only, and the barrier of a product without end is another one every day.
+     */
+    private PracticeInstrument known(PracticeMarket market, AccountId account, PracticeInstrument held, Instant now) {
+        PracticeMarket.Product product;
+        try {
+            product = market.product(held.instrument()).orElse(null);
+        } catch (RuntimeException unreachable) {
+            product = null;
+        }
+        if (product == null) return held;
+        DerivativeTerms terms = product.terms();
+        if (watched(terms)) product.underlying().ifPresent(listing -> underlyings.put(held.instrument().id(), listing));
+        if (terms.equals(held.terms())) return held;
+        PracticeInstrument updated = broker.with(account, book -> {
+            PracticeInstrument current = book.instrument(held.instrument().id()).orElse(held).withTerms(terms, now);
+            book.put(current);
+            return current;
+        }).orElse(held);
+        broker.changed(account, false);
+        return updated;
     }
 
     private boolean knockedOut(PracticeMarket market, AccountId account, PracticeInstrument product, Instant now, List<PracticeEvent> events) {
-        Listing listing = underlying(market, product).orElse(null);
-        if (listing == null) return false;
+        Listing underlying = underlyings.get(product.instrument().id());
+        if (underlying == null) return false;
+        Position position = new Position(account, product.instrument().id());
+        Touch touch = touches.get(position);
+        if (touch == null) touch = touch(market, account, product, underlying, now);
+        if (touch == null) return false;
+        touches.put(position, touch);
+        BigDecimal residual = residual(market, product.terms(), touch.at());
+        Boolean ended = residual.signum() > 0 ? Boolean.TRUE : ended(market, product, touch, now);
+        if (ended == null) return false;
+        touches.remove(position);
+        if (!ended) {
+            survived.put(position, touch.at());
+            watchedUntil(account, product, now);
+            return false;
+        }
+        String note = "Der Basiswert hat die Knock-out-Schwelle " + plain(product.terms().barrier()) + " mit " + plain(touch.price()) + " berührt. "
+                + (residual.signum() > 0 ? "Ausgezahlt wird der Restwert." : "Das Produkt ist wertlos.")
+                + (touch.caughtUp() ? " Nachträglich anhand der Kerzen festgestellt." : "");
+        return end(account, product, PracticeBooking.Kind.KNOCK_OUT, residual, touch.at(), note, events);
+    }
+
+    /** Look for the barrier in the time since the last look; {@code null} when it was not reached. */
+    private Touch touch(PracticeMarket market, AccountId account, PracticeInstrument product, Listing underlying, Instant now) {
         Instant bought = broker.with(account, book -> {
             PracticeLedger.Holding holding = book.ledger().holdings().get(product.instrument().id());
             return holding == null ? null : holding.since();
         }).orElse(null);
-        if (bought == null) return false;
+        if (bought == null) return null;
         Instant from = product.watchedUntil() == null || product.watchedUntil().isBefore(bought) ? bought : product.watchedUntil();
-        TradingCalendar calendar = market.calendar(listing.exchangeId());
-        Instant until = now;
+        TradingCalendar calendar = market.calendar(underlying.exchangeId());
         if (PracticeBroker.unwatched(from, now, calendar)) {
-            PracticeMarket.Candles history = market.candles(listing, from, now).orElse(null);
-            if (history == null) return false;
+            PracticeMarket.Candles history = market.candles(underlying, from, now).orElse(null);
+            if (history == null) return null;
             for (Candle candle : history.candles()) {
                 if (candle.time().isBefore(from)) continue;
                 BigDecimal extreme = product.terms().type().gainsWhenUnderlyingRises() ? candle.low() : candle.high();
-                if (touched(product.terms(), extreme)) return knockOut(account, product, extreme, candle.time(), true, events);
+                if (touched(product.terms(), extreme)) return new Touch(extreme, candle.time(), true, now);
             }
-        } else if (broker.quoted(listing)) {
-            Sourced<BigDecimal> last = PracticeBroker.quote(market, listing).last();
-            boolean usable = last.fresh().isPresent() && last.asOf() != null && !last.asOf().isBefore(bought);
-            if (usable && touched(product.terms(), last.value())) return knockOut(account, product, last.value(), last.asOf(), false, events);
-            // Without a fresh price the time stays unwatched and is caught up from the candles.
-            if (last.fresh().isEmpty() && calendar.inSession(now)) until = from;
         } else {
-            until = from;
+            if (!broker.quoted(underlying)) return null;
+            Sourced<BigDecimal> last = PracticeBroker.quote(market, underlying).last();
+            boolean usable = last.fresh().isPresent() && last.asOf() != null && !last.asOf().isBefore(bought)
+                    && last.asOf().isAfter(survived.getOrDefault(new Position(account, product.instrument().id()), Instant.EPOCH));
+            if (usable && touched(product.terms(), last.value())) return new Touch(last.value(), last.asOf(), false, now);
+            // Without a fresh price the time stays unwatched and is caught up from the candles.
+            if (last.fresh().isEmpty() && calendar.inSession(now)) return null;
         }
-        Instant watched = until;
+        watchedUntil(account, product, now);
+        return null;
+    }
+
+    private void watchedUntil(AccountId account, PracticeInstrument product, Instant now) {
         broker.with(account, book -> {
-            book.instrument(product.instrument().id()).ifPresent(current -> book.put(current.watchedUntil(watched)));
+            book.instrument(product.instrument().id()).ifPresent(current -> book.put(current.watchedUntil(now)));
             return true;
         });
-        return false;
+    }
+
+    /**
+     * Whether a product without a residual value has ended with the touch; {@code null} while that is not clear.
+     * An issuer still pays for one that lives. Then another barrier counts than the one known here, or the prices of
+     * another venue: a total loss that did not happen must not be booked.
+     */
+    private static Boolean ended(PracticeMarket market, PracticeInstrument product, Touch touch, Instant now) {
+        Sourced<BigDecimal> bid = PracticeBroker.quote(market, product.listing()).bid();
+        Duration aftermath = bid.quality() == DataQuality.DELAYED ? LATE_AFTERMATH : AFTERMATH;
+        Instant clear = touch.at().plus(AFTERMATH);
+        boolean later = bid.asOf() != null && !bid.asOf().isBefore(clear);
+        if (later && bid.known().filter(price -> price.compareTo(NOTHING) > 0).isPresent()) return false;
+        // Its own venue must have been open long enough for a new price to arrive.
+        boolean chance = OrderWatch.openBetween(market.calendar(product.listing().exchangeId()), clear, now.minus(aftermath))
+                && !now.isBefore(touch.seen().plus(AFTERMATH));
+        return chance ? Boolean.TRUE : null;
+    }
+
+    /** What is left per piece in euros when the barrier is hit: its distance from the strike, and nothing where both are the same. */
+    private BigDecimal residual(PracticeMarket market, DerivativeTerms terms, Instant at) {
+        BigDecimal promised = terms.minimumAmount() == null ? BigDecimal.ZERO : euros(market, terms.minimumAmount(), at).orElse(BigDecimal.ZERO);
+        if (terms.strike() == null || terms.ratio() == null) return promised;
+        BigDecimal distance = terms.type().gainsWhenUnderlyingRises() ? terms.barrier().subtract(terms.strike()) : terms.strike().subtract(terms.barrier());
+        if (distance.signum() <= 0) return promised;
+        String currency = terms.needsFx() ? terms.underlyingCurrency() : terms.settlementCurrency().isBlank() ? "EUR" : terms.settlementCurrency();
+        return euros(market, new Money(distance.multiply(terms.ratio()), currency), at).orElse(BigDecimal.ZERO).max(promised);
     }
 
     private static boolean touched(DerivativeTerms terms, BigDecimal price) {
         int relation = price.compareTo(terms.barrier());
         return terms.type().gainsWhenUnderlyingRises() ? relation <= 0 : relation >= 0;
-    }
-
-    private boolean knockOut(AccountId account, PracticeInstrument product, BigDecimal price, Instant at, boolean caughtUp, List<PracticeEvent> events) {
-        DerivativeTerms terms = product.terms();
-        BigDecimal residual = terms.minimumAmount() == null ? BigDecimal.ZERO : euros(terms.minimumAmount(), product).orElse(BigDecimal.ZERO);
-        String note = "Der Basiswert hat die Knock-out-Schwelle " + plain(terms.barrier()) + " mit " + plain(price) + " berührt. "
-                + (residual.signum() > 0 ? "Es bleibt der Restwert." : "Das Produkt ist wertlos.") + (caughtUp ? " Nachträglich anhand der Kerzen festgestellt." : "");
-        return end(account, product, PracticeBooking.Kind.KNOCK_OUT, residual, at, note, events);
     }
 
     private boolean expired(PracticeMarket market, AccountId account, PracticeInstrument product, Instant now, List<PracticeEvent> events) {
@@ -190,11 +262,11 @@ final class PracticeUpkeep {
         LocalDate today = broker.today();
         if (last == null || !today.isAfter(last)) return false;
         Instant at = last.atTime(LocalTime.of(20, 0)).atZone(broker.zone()).toInstant();
-        Listing underlying = market.underlying(terms).orElse(null);
+        Listing underlying = market.product(product.instrument()).flatMap(PracticeMarket.Product::underlying).orElse(null);
         if (underlying != null) {
             Optional<BigDecimal> close = market.days(underlying, last.minusDays(7)).flatMap(candles -> closeOn(candles, last, market.calendar(underlying.exchangeId()).zone()));
-            Optional<BigDecimal> payout = close.flatMap(price -> market.payout(terms, price))
-                    .flatMap(amount -> euros(new Money(amount, terms.settlementCurrency().isBlank() ? "EUR" : terms.settlementCurrency()), product));
+            Optional<BigDecimal> payout = close.flatMap(price -> market.payout(terms, price, last))
+                    .flatMap(amount -> euros(market, new Money(amount, terms.settlementCurrency().isBlank() ? "EUR" : terms.settlementCurrency()), at));
             if (payout.isPresent()) {
                 return end(account, product, PracticeBooking.Kind.EXPIRY, payout.get(), at, "Fällig am " + PracticeText.DAY.format(last)
                         + ", Basiswert bei " + plain(close.orElseThrow()) + ".", events);
@@ -202,7 +274,7 @@ final class PracticeUpkeep {
             if (close.isEmpty() && !today.isAfter(last.plusDays(WAIT_DAYS))) return false;
         }
         PracticeInstrument.Price known = product.price();
-        BigDecimal perPiece = known == null ? BigDecimal.ZERO : euros(new Money(known.bid(), product.currency()), product).orElse(BigDecimal.ZERO);
+        BigDecimal perPiece = known == null ? BigDecimal.ZERO : euros(market, new Money(known.bid(), product.currency()), at).orElse(BigDecimal.ZERO);
         return end(account, product, PracticeBooking.Kind.EXPIRY, perPiece, at, "Fällig am " + PracticeText.DAY.format(last)
                 + ". Die Auszahlung ließ sich nicht berechnen, angesetzt ist der letzte Geldkurs.", events);
     }
@@ -214,9 +286,9 @@ final class PracticeUpkeep {
         return true;
     }
 
-    private Optional<BigDecimal> euros(Money amount, PracticeInstrument product) {
+    private Optional<BigDecimal> euros(PracticeMarket market, Money amount, Instant at) {
         if (amount.currency().equals("EUR")) return Optional.of(amount.amount());
-        return broker.pricing().perEuro(amount.currency()).filter(rate -> rate.signum() > 0)
+        return broker.rate(market, amount.currency(), at).filter(rate -> rate.signum() > 0)
                 .map(rate -> amount.amount().divide(rate, MathContext.DECIMAL64));
     }
 

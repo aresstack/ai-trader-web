@@ -220,13 +220,18 @@ public final class VenueOffers {
     }
 
     private VenueOffer row(Instrument instrument, VenueQuote quote, Order order, CostPlanning fees, String currency, Instant now) {
-        VenueSession session = VenueSession.at(instrument, quote.listing(), now);
-        if (session.closed() && quotesLonger(instrument, quote)) session = VenueSession.UNKNOWN;
+        VenueSession session = session(instrument, quote, now);
         Optional<Quote> price = side(quote, order.buy());
         Optional<OrderValue> value = price.map(found -> VenueComparison.value(fees, rates, currency, quote.listing(), order.side(), order.quantity(),
                 found.price(), order.issuer(), order.productGroup(), now));
         return new VenueOffer(quote, direct(quote.listing(), order.issuer()), session, price, value,
                 standing(quote, session, price, order), 0, Optional.empty());
+    }
+
+    /** Whether the venue trades: by its published hours, unless its prices say that it goes on longer. */
+    static VenueSession session(Instrument instrument, VenueQuote quote, Instant now) {
+        VenueSession session = VenueSession.at(instrument, quote.listing(), now);
+        return session.closed() && quotesLonger(instrument, quote) ? VenueSession.UNKNOWN : session;
     }
 
     /**

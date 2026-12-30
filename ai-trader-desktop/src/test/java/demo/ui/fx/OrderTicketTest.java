@@ -91,7 +91,7 @@ class OrderTicketTest {
                 assertEquals("Order – Synthetic AG", view[0].titleProperty().getValue());
                 ((Button) view[0].lookup("#order-ask")).fire();
                 assertEquals("LIMIT", ((ComboBox<?>) view[0].lookup("#order-type")).getValue().toString());
-                assertEquals("10,2", ((TextField) view[0].lookup("#order-limit")).getText());
+                assertEquals("10,20", ((TextField) view[0].lookup("#order-limit")).getText());
                 ((TextField) view[0].lookup("#order-quantity")).setText("20");
                 String estimate = ((Label) view[0].lookup("#order-estimate")).getText();
                 assertTrue(estimate.contains("204,00 EUR"), estimate);

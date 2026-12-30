@@ -36,6 +36,7 @@ import demo.ui.fx.workspace.FxPerspectives;
 import demo.ui.fx.workspace.JsonWorkspaceStore;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -182,10 +183,10 @@ class ScreenerViewTest {
             });
 
             // S6-01: the preset profile shows exactly five filters, the view and the order.
-            String filters = onFx(() -> label("#screener-filters").getText());
+            String filters = onFx(() -> profiles().getTooltip().getText());
             assertTrue(filters.startsWith("Filter (5, gelten gemeinsam): S&P 500 · Kurs über SMA 200 · RSI (14) unter 40 · Tagesverlust über 2 %"), filters);
             assertTrue(filters.contains("Ansicht: Financial") && filters.contains("Sortierung: Earnings Date absteigend"), filters);
-            assertTrue(onFx(() -> label("#screener-mode").getText()).startsWith("Manueller Modus"));
+            assertTrue(onFx(() -> ((Button) stageRoot().lookup("#screener-refresh")).getTooltip().getText()).contains("die kopierte Ergebnistabelle hier einfügen"));
 
             // S6-03: four rows without RSI or SMA columns, in source order.
             onFx(() -> { view[0].importText(FOUR, false); return null; });
@@ -252,13 +253,13 @@ class ScreenerViewTest {
                 return null;
             });
             assertEquals(2, onFx(() -> profiles().getItems().size()));
-            assertTrue(onFx(() -> label("#screener-filters").getText()).contains("RSI (14) unter 30"));
+            assertTrue(onFx(() -> profiles().getTooltip().getText()).contains("RSI (14) unter 30"));
             assertTrue(onFx(() -> table().getItems().isEmpty()), "the new profile has no run yet");
             ScreenerProfile second = onFx(() -> profiles().getValue());
             ScreenerProfile first = screeners.profile(FinvizScreener.PULLBACK_ID).orElseThrow();
             onFx(() -> { profiles().setValue(first); return null; });
             assertEquals(4, onFx(() -> table().getItems().size()));
-            assertTrue(onFx(() -> label("#screener-filters").getText()).contains("RSI (14) unter 40"));
+            assertTrue(onFx(() -> profiles().getTooltip().getText()).contains("RSI (14) unter 40"));
 
             // S6-09: a direct run of the first profile ends after the user switched to the second.
             access[0] = new FinvizAccess("", "synthetic-token");

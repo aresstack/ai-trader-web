@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
 import com.aresstack.aitrader.application.advisors.AdvisorModelException;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
+import com.aresstack.aitrader.application.advisors.AdvisorTools;
 import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.aresstack.aitrader.application.advisors.OutsideWork;
 import com.aresstack.aitrader.adapter.hermes.HermesSpeech;
@@ -35,6 +36,13 @@ public final class Staff {
     private static volatile ModelSettings settings;
     private static volatile OpenAiCompatibleAdvisorModel.Meter meter = (access, model, questionTokens, answerTokens, dollars) -> { };
     private static volatile com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
+    /**
+     * Not for the models inside the application: the tools made for an assistant outside it (speaking as an advisor,
+     * fetching its work, the windows as JSON) and the screenshot, which these models cannot look at.
+     */
+    private static final java.util.Set<String> OUTSIDE_ONLY = java.util.Set.of("advisor_say", "advisor_asked", "work_wait",
+            "work_done", "desk_screenshot", "desk_state");
+    private static final AdvisorTools TOOLS = new AdvisorTools(() -> toolbox, tool -> !OUTSIDE_ONLY.contains(tool.name()));
     // One instance for the whole run, so a window that listens for drafts keeps hearing them after install.
     private static final AdvisorReplies REPLIES = new AdvisorReplies(DESK,
             (request, onText, cancelled) -> model.reply(request, onText, cancelled), Clock.systemDefaultZone(),
@@ -53,7 +61,7 @@ public final class Staff {
         SPEECH.warmUp();
         // The conversations are private and stay on this computer; they come back with the next start.
         DESK.keepIn(new ConversationFiles(home.resolve("assistant").resolve("conversations")));
-        OpenAiCompatibleAdvisorModel answering = new OpenAiCompatibleAdvisorModel(chosen::access, Staff::offered, new AdvisorWorker() {
+        OpenAiCompatibleAdvisorModel answering = new OpenAiCompatibleAdvisorModel(chosen::access, TOOLS::offer, new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
                 return chosen.get().outsideResearch() && DESK.advisor(advisorId)
                         .map(advisor -> advisor.answer() == Advisor.Answer.OUTSIDE).orElse(false);
@@ -87,18 +95,12 @@ public final class Staff {
         toolbox = desk;
     }
 
-    /**
-     * What a model inside the application is offered: everything but the tools made for an assistant outside it
-     * (speaking as an advisor, fetching its work) and the screenshot, which these models cannot look at.
-     */
-    private static java.util.List<com.aresstack.aitrader.application.tools.DeskTool> offered() {
+    /** How to work with the desk's tools, topic by topic, for an assistant outside that has them all at once. */
+    static String guides() {
         com.aresstack.aitrader.application.tools.DeskToolbox desk = toolbox;
-        if (desk == null) return java.util.List.of();
-        return desk.tools().stream().filter(tool -> !OUTSIDE_ONLY.contains(tool.name())).toList();
+        if (desk == null) return "";
+        return String.join("", desk.topics().stream().filter(topic -> !topic.guide().isEmpty()).map(topic -> " " + topic.guide()).toList());
     }
-
-    private static final java.util.Set<String> OUTSIDE_ONLY = java.util.Set.of("advisor_say", "advisor_asked", "work_wait",
-            "work_done", "desk_screenshot");
 
     /** The tasks handed to an assistant outside the application; the desk's tools fetch and answer them. */
     public static OutsideWork outsideWork() {

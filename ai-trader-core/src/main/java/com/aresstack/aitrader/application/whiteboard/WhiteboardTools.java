@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.whiteboard;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,12 @@ public final class WhiteboardTools {
 
     /** @param show brings the whiteboard's window on screen; called before anything is drawn */
     public static void register(DeskToolbox toolbox, Whiteboard board, Runnable show) {
+        toolbox.topic(ToolTopic.of("whiteboard", "draw a diagram, a sketch or a comparison on the whiteboard when a picture says more than words",
+                "Mit whiteboard_draw zeichnest du ein Schaubild auf das Whiteboard, wenn ein Bild mehr sagt als Worte "
+                        + "oder eine Tabelle (Gegenüberstellung, Ablauf, Zusammenhang); sag dann in einem Halbsatz, dass du es "
+                        + "aufzeichnest. Auf dem Whiteboard zeichnet auch der Nutzer; whiteboard_read zeigt dir, was dort steht.",
+                "whiteboard", "tafel", "schaubild", "skizz", "zeichne", "zeichnung", "aufmalen", "male mir", "mal mir", "diagramm", "grafik",
+                "stell dar", "bildlich", "zusammenhang"));
         toolbox.register(new DeskTool("whiteboard_draw",
                         "Draw on the whiteboard, a window the user sees next to the conversation: a diagram, a sketch, a table "
                                 + "turned into a picture, like a slide. The window opens by itself. Give SVG. The sheet is "

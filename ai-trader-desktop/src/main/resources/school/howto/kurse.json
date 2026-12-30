@@ -156,11 +156,13 @@
   {
     "id": "orderbuch-lesen",
     "question": "Wie lese ich die Markttiefe?",
-    "also": ["Orderbuch", "wie viele wollen kaufen", "Kauf- und Verkaufsorders sehen", "Level 2"],
+    "also": ["Orderbuch", "wie viele wollen kaufen", "Kauf- und Verkaufsorders sehen", "Level 2", "große Order sehen", "Limit aus dem Orderbuch"],
     "window": "depth",
-    "answer": "Auf der einen Seite stehen die Kaufwünsche, auf der anderen die Verkaufswünsche, jeweils mit Stückzahl. Der beste Preis steht in der Mitte.\nLiegt dort viel weniger, als du handeln willst, bekommst du einen Teil zu einem schlechteren Kurs.",
+    "answer": "Links stehen die Käufer, rechts die Verkäufer, und in der Mitte ihre besten Preise. Je länger ein Balken, desto mehr Stücke warten dort. Unten steht, was deine Order im Schnitt kosten würde.\nEin Klick auf einen Preis trägt ihn als Limit in die Order ein, gesendet wird dabei nichts. Für Optionsscheine gibt es kein Orderbuch: Dort siehst du, was der Emittent zahlt und verlangt.",
     "steps": [
-      {"say": "Links die Käufer, rechts die Verkäufer, und in der Mitte treffen sie sich.", "do": [{"open": {"window": "depth"}}, {"point": {"window": "depth", "target": "Menge"}}]}
+      {"say": "Links die Käufer, rechts die Verkäufer, und in der Mitte treffen sie sich. Je länger ein Balken, desto mehr Stücke warten dort.", "do": [{"open": {"window": "depth"}}, {"point": {"window": "depth", "target": "Stück"}}]},
+      {"say": "Oben steht die Spanne. So viel verlierst du je Stück, wenn du kaufst und sofort wieder verkaufst.", "do": [{"point": {"window": "depth", "target": "Spanne"}}]},
+      {"say": "Mit einem Klick auf einen Preis steht er als Limit in deiner Order. Gesendet wird dabei nichts.", "do": [{"point": {"window": "depth", "target": "Brief"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -213,9 +215,9 @@
     "question": "Wie blende ich Spalten ein oder aus?",
     "also": ["Spalten ändern", "WKN anzeigen", "mehr Spalten", "Tabelle anpassen", "Hoch und Tief anzeigen"],
     "window": "watchlist",
-    "answer": "In der Watchlist sitzt neben der Auswahl das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
+    "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
     "steps": [
-      {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+      {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"set": {"window": "watchlist", "setting": "Ansicht", "value": "Tabelle"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
     ],
     "lesson": "programm/watchlist"
   },
