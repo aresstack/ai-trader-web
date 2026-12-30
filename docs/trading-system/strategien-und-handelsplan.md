@@ -133,6 +133,39 @@ Regeln, auf die sich andere verlassen:
 - Ein Plan, den ein Berater mit `plan_write` anlegt, erscheint im offenen Fenster, solange der Nutzer dort noch
   nichts eingetragen hat.
 
+### Vom Plan zur Tat
+
+Drei Knöpfe unter der Zusammenfassung. Geht etwas nicht, ist der Knopf grau und sein Tooltip nennt den Grund.
+
+| Knopf | Was er tut |
+|---|---|
+| Alarme | setzt Kursalarme an Einstieg, Stopp und Ziel und speichert den Plan dafür. Steht der Kurs schon am Einstieg, bleibt dieser weg. Ein zweiter Klick nimmt alle weg. |
+| Üben | füllt den Kauf in der Order des Übungskontos aus, mit Stopp und Ziel. Reicht das Übungsgeld nicht, mit weniger Stück. |
+| Order | füllt ihn in der Order für das Depot aus. Gesendet wird nichts, das Senden bleibt gesperrt. |
+
+Steht der Kurs am Einstieg, wird sofort gekauft, mit dem Einstieg als Limit. Liegt der Einstieg tiefer, wartet das Limit
+dort. Liegt er höher, wartet ein Stop-Kauf darauf, dass der Kurs so weit steigt. Ein wartender Kauf gilt eine Woche.
+Für einen Schein stehen überall dessen Kurse, nicht die der Aktie (`PlanOrder`).
+
+**Im Chart** stehen Einstieg, Stopp und Ziel als Linien (`PlanPriceLines`), im Chart der Aktie zum Ziehen. Eine gezogene
+Linie ist eine neue Version des Plans; die Stückzahl wird dabei wieder auf den erlaubten Verlust gerechnet und der Alarm
+geht mit. Ein Stopp über dem Einstieg wird abgelehnt, der Grund steht in der Statuszeile. Im Chart des Scheins stehen die
+Kurse, die er an diesen drei Stellen ungefähr hat, und in einem Chart in anderer Währung die umgerechneten; beide lassen
+sich nicht ziehen. Gezeigt wird je Wert ein Plan: der im Fenster offene, sonst der zuletzt geänderte, dazu jeder mit
+Alarmen.
+
+| Klasse | Aufgabe |
+|---|---|
+| `PlanAlarms` | Alarme eines Plans, Schlüssel `plan:<Plan>:entry`, `stop` und `target`. Sie folgen jeder neuen Version und enden mit dem Plan. |
+| `PlanMoves` | verschiebt einen der drei Preise und speichert die nächste Version |
+| `PlanSizes` | Stückzahl und Kurse des Papiers für einen gespeicherten Plan, ohne offenes Fenster |
+| `PlanOrder` | was gekauft wird: Papier, Stück, Limit oder Stop, gültig bis; `gap` sagt, was noch fehlt |
+| `PlanDeeds` (desktop) | die drei Knöpfe |
+
+`TradingFeature` stellt `PlanAlarms` bereit und meldet die Linien bei den Charts an. Solange die Linie des Plans zu sehen
+ist, zeichnet der Alarm keine zweite. Die Gebühr eines Scheins ist die des Handelsplatzes, an dem der Nutzer ihn kauft
+(`ListingPreference`), im Plan, in der Liste der Scheine und beim Ziehen im Chart dieselbe.
+
 ### Etwas an den Handelsplan übergeben
 
 `TradingActions.plan(context, workspace, PlanRequest)` öffnet das Fenster für einen Wert und bringt eine Idee, ein

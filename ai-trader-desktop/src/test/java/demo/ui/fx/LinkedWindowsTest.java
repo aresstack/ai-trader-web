@@ -153,6 +153,25 @@ class LinkedWindowsTest {
         await("the chart behind it as well, once the user turns to it", () -> BANK.equals(shown(chart)));
     }
 
+    /** A window without a chain, such as the trade plan, is about what the user is at, not about the last line clicked in a list. */
+    @Test void aWindowWithoutAChainFollowsTheUserAsWell() throws Exception {
+        start();
+        pick(CHEMISTRY);
+        String chart = Stagehand.get().open("chart", INDUSTRY);
+        // As from the menu "Fenster öffnen".
+        String plan = desk.run(new WorkspaceCommand.OpenPanel(PanelKind.TRADE_PLAN, WorkspaceState.DEFAULT_GROUP, null, true));
+        await("the plan is about the chart in front", () -> about(plan, INDUSTRY));
+        String rules = desk.run(new WorkspaceCommand.OpenPanel(PanelKind.STRATEGIES, WorkspaceState.DEFAULT_GROUP, null, true));
+        await("the strategies, too", () -> about(rules, INDUSTRY));
+
+        desk.run(WorkspaceCommand.AssignInstrument.of(rules, desk.context().overview().findInstruments(BANK).instruments().getFirst(), null));
+        await("what another window hands to it", () -> about(rules, BANK));
+        desk.run(WorkspaceCommand.AssignInstrument.of(chart, desk.context().overview().findInstruments(CHEMISTRY).instruments().getFirst(), null));
+        await("both follow the chart, although its new security is the last one picked in a list", () -> about(rules, CHEMISTRY) && about(plan, CHEMISTRY));
+        pick(BANK);
+        await("and the list", () -> about(rules, BANK) && about(plan, BANK));
+    }
+
     @Test void anAdvisorReadsAndSetsChainAndInstrument() throws Exception {
         start();
         String linked = of(PanelKind.CHART);
@@ -250,6 +269,11 @@ class LinkedWindowsTest {
 
     private String shown(String panelId) throws Exception {
         return onFx(() -> state().selectionOf(panelId).map(selection -> selection.instrument().name()).orElse(""));
+    }
+
+    /** Whether the title of a window names this security. */
+    private static boolean about(String panelId, String name) {
+        return Stagehand.get().read(panelId, 1, 1, "").lines().findFirst().orElse("").contains("„" + name);
     }
 
     private String venue(String panelId) throws Exception {

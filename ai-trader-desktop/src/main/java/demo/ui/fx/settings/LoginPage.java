@@ -59,9 +59,10 @@ final class LoginPage extends SettingsPage {
                         + "Abstand eine Anfrage mit der angemeldeten Sitzung; die Verbindungsdiagnose protokolliert jede Antwort.")
                 .row("Anfrage alle", keepAliveMinutes, new Label("Minuten"));
 
-        sheet("Browser-Locatoren");
-        locators.addTo(section("Felder der Anmeldeseite").help(
-                "Leere Felder verwenden den angezeigten Standard. Änderungen gelten ab der nächsten Anmeldung."));
+        sheet("Anmeldeseite");
+        locators.addTo(section("Felder der Anmeldeseite").help("Woran das Programm die Felder auf der Seite von comdirect erkennt. "
+                + "Das braucht nur, wer die automatische Anmeldung nach einer Änderung dieser Seite reparieren will. "
+                + "Leere Felder verwenden den angezeigten Standard. Änderungen gelten ab der nächsten Anmeldung."));
         tell();
     }
 
