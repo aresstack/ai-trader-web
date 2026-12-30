@@ -4,19 +4,21 @@ python_run runs one script in CPython 3.14 with numpy, pandas 3, scipy, statsmod
 matplotlib. Write it as in a notebook. It runs closed off: no network (no yfinance, no requests), no files, no pip,
 nothing of accounts and orders; the only way to data is the module desk. A script may calculate for 60 seconds, waiting
 for data not counted, and use 1.5 GB. Nothing is left over from earlier runs, so every script is complete in itself.
-np, pd and desk are already imported.
+np, pd, plt and desk are already imported. In pandas 3 resample takes "ME", "QE" and "YE" (not "M", "Q", "Y"), and
+df["a"][rows] = x changes nothing, df.loc[rows, "a"] = x does.
 
 WHAT THE USER SEES
 The window Forschungslabor opens by itself and shows, in the order in which they appear:
 - the value of the last line, as in a notebook; a DataFrame or Series becomes a table
 - show(value, "title") for further ones, print() for text
 - every matplotlib chart, without plt.show()
-Titles, column names, labels and printed text are for the user: German, in plain words. Do not round or format numbers
-in tables, the window does that. Give shares as percent (12.3 in a column "Rendite %"), not as 0.123. Colours, fonts and
-sizes of charts are set to fit the program's light and dark theme: set none of them. A chart has one message, a title that
-says it, and the unit on the y axis. Never two y axes: set prices of different height to 100 at the start, or draw them
-below each other. Heat maps: imshow with a colour bar, cmap="desk_diverging" with vmin=-x, vmax=x when values go up and
-down around zero. seaborn, plotly and df.style are not there.
+Titles, column names, labels and printed text are for the user: German, in plain words. The window translates the column
+names of desk by itself, but strftime("%a"), day_name() and month_name() speak English: map them. Do not round or format
+numbers in tables, the window does that. Give shares as percent (12.3 in a column "Rendite %"), not as 0.123. Colours,
+fonts and sizes of charts are set to fit the program's light and dark theme: set none of them. A chart has one message,
+a title that says it, and the unit on the y axis. Never two y axes: set prices of different height to 100 at the start,
+or draw them below each other. Heat maps: imshow with a colour bar, cmap="desk_diverging" with vmin=-x, vmax=x when
+values go up and down around zero. seaborn, plotly and df.style are not there.
 You get the same as text, tables with their first and last rows, charts as the numbers of their lines. So what you want
 to talk about must also be a number in a table or a printed line.
 

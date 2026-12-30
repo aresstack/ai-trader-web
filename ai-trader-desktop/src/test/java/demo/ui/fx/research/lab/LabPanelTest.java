@@ -120,6 +120,30 @@ class LabPanelTest {
         assertEquals("# Mit meinen Werten\nsecond()", code());
     }
 
+    /** The summary of a regression is as wide as 80 letters; broken into lines nobody finds a figure's name again. */
+    @Test void textInColumnsKeepsItsLines() throws Exception {
+        String figures = "=".repeat(78) + "\n" + "Dep. Variable:           Demo Bank AG   R-squared:                       0.041\n".repeat(3);
+        calculate("Zusammenhang", "fit()", report(new PythonReport.Text(figures), new PythonReport.Text("Ein Satz, der länger ist als das Fenster breit. ".repeat(6))));
+        await("the result", () -> texts().stream().anyMatch(text -> text.startsWith("Ein Satz")));
+        for (int wide : new int[] {1000, 460, 300}) {
+            onFx(() -> {
+                stage.setWidth(wide);
+                return null;
+            });
+            await("the letters to follow the width " + wide, () -> {
+                Label columns = label("Dep. Variable"), words = label("Ein Satz");
+                double line = new javafx.scene.text.Text("X").getLayoutBounds().getHeight();
+                return columns.getHeight() < 5 * (columns.getFont().getSize() * 1.6 + 2) && !columns.isWrapText() && words.isWrapText()
+                        && words.getHeight() > line && (wide > 500 ? columns.getFont().getSize() == 12 : columns.getFont().getSize() < 12)
+                        && columns.getParent().getParent().getBoundsInParent().getHeight() >= columns.getHeight();
+            });
+        }
+    }
+
+    private Label label(String start) {
+        return panel.node().lookupAll(".lab-text").stream().map(Label.class::cast).filter(one -> one.getText().contains(start)).findFirst().orElseThrow();
+    }
+
     @Test void theSameScriptRunsAgainInItsPlace() throws Exception {
         calculate("Kurse von heute", "prices()", report(table("Gestern")));
         await("the result", () -> texts().contains("Gestern"));

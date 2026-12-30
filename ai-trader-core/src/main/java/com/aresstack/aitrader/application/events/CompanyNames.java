@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.events;
 
+import com.aresstack.aitrader.domain.events.EventSubject;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -26,6 +28,12 @@ public final class CompanyNames {
         String text = String.join(" ", words);
         while (text.endsWith(",") || text.endsWith("-") || text.endsWith("&")) text = text.substring(0, text.length() - 1).strip();
         return text;
+    }
+
+    /** What to call the company of an event: its short name, else its ticker or ISIN. */
+    static String of(EventSubject subject) {
+        String name = shortName(subject.name());
+        return name.isEmpty() ? subject.display() : name;
     }
 
     /** What two spellings of one company have in common, for comparing. */

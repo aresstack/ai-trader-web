@@ -1,5 +1,6 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
@@ -156,6 +157,9 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         typed.setOnFinished(event -> recheck());
         workbench.activePlanProperty().addListener(planChanged);
         context.research().find(TraderProfiles.class).ifPresent(profiles -> subscriptions.add(profiles.onChange(profile -> Platform.runLater(this::read))));
+        // Strategies on patterns look for them like the chart does, so its strictness changes what they find.
+        Runnable following = PatternRules.observe(() -> Platform.runLater(this::recheck));
+        subscriptions.add(following::run);
         subscriptions.add(evidence.observe(() -> Platform.runLater(() -> {
             if (!closed) fill();
         })));

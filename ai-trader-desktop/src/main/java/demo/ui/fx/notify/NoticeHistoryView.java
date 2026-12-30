@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.notify.Notice;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.Ui;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Cursor;
@@ -100,7 +101,7 @@ final class NoticeHistoryView extends BorderPane {
 
     private Node row(NoticeHistory.Entry entry, Runnable open, Consumer<Notice> opened) {
         Notice notice = entry.notice();
-        Label title = new Label(notice.title());
+        Label title = new Label(Ui.unitsKept(notice.title()));
         title.getStyleClass().add("notice-title");
         title.setWrapText(true);
         title.setMinHeight(Region.USE_PREF_SIZE);
@@ -113,7 +114,7 @@ final class NoticeHistoryView extends BorderPane {
         VBox words = new VBox(1, head);
         HBox.setHgrow(words, Priority.ALWAYS);
         if (!notice.text().isEmpty()) {
-            Label text = new Label(notice.text());
+            Label text = new Label(Ui.unitsKept(notice.text()));
             text.getStyleClass().add("notice-text");
             text.setWrapText(true);
             text.setMinHeight(Region.USE_PREF_SIZE);

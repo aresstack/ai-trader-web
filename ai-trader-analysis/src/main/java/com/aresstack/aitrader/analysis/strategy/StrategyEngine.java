@@ -4,6 +4,8 @@ import com.aresstack.aitrader.analysis.indicator.IndicatorEngine;
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.analysis.pattern.DoubleTops;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.analysis.pattern.SwingPoints;
 import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -38,6 +40,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The strategy catalogue and its deterministic evaluation. An evaluation recomputes the rule
@@ -46,15 +49,22 @@ import java.util.function.Consumer;
  * handed out once: observations the caller already knows as confirmed yield none again.
  */
 public final class StrategyEngine implements StrategyAnalysis {
-    private static final Set<String> INTERNAL_KEYS = Set.of("variant", "event", Run.COUNTER, Run.DIRECTION);
+    private static final Set<String> INTERNAL_KEYS = Set.of("variant", "event", Run.COUNTER, Run.DIRECTION, PatternSignals.TOLERANCES);
     private static final Set<String> WITHOUT_BARS = Set.of(StrategyIds.E5_THESIS_AND_DEADLINE, StrategyIds.E6_PRIORITY);
 
     private final IndicatorEngine indicators;
+    private final Supplier<PatternSettings> patterns;
     private final Map<String, StrategyDefinition> definitions = new LinkedHashMap<>();
     private final Map<String, Consumer<Run>> rules = new LinkedHashMap<>();
 
     public StrategyEngine(IndicatorEngine indicators) {
+        this(indicators, PatternRules::inForce);
+    }
+
+    /** @param patterns the tolerances a strategy recognises patterns with as long as it has no strictness of its own */
+    public StrategyEngine(IndicatorEngine indicators, Supplier<PatternSettings> patterns) {
         this.indicators = indicators;
+        this.patterns = patterns;
         StrategyCatalog.definitions().forEach(definition -> definitions.put(definition.id(), definition));
         rules.put(StrategyIds.S1_EVENT_REBOUND, EntryRules::eventRebound);
         rules.put(StrategyIds.S2_TREND_PULLBACK, EntryRules::trendPullback);
@@ -112,11 +122,17 @@ public final class StrategyEngine implements StrategyAnalysis {
             if (parameter.isEmpty()) {
                 findings.add(Finding.blocking(StrategyCodes.PARAMETER_UNKNOWN, definition.name() + " kennt den Parameter „" + key + "“ nicht."));
             } else if (!parameter.get().accepts(value)) {
-                findings.add(Finding.blocking(StrategyCodes.PARAMETER_RANGE, parameter.get().label() + ": " + value
+                findings.add(Finding.blocking(StrategyCodes.PARAMETER_RANGE, !parameter.get().choices().isEmpty()
+                        ? parameter.get().label() + ": Die Auswahl " + value + " gibt es nicht." : parameter.get().label() + ": " + value
                         + " liegt außerhalb von " + parameter.get().minimum() + " bis " + parameter.get().maximum() + "."));
             }
         });
         return findings;
+    }
+
+    @Override public StrategySpec fixed(StrategySpec spec) {
+        StrategyDefinition definition = definitions.get(spec.strategyId());
+        return definition == null ? spec : PatternSignals.fixed(spec, definition, patterns.get());
     }
 
     @Override public StrategyEvaluation evaluate(StrategySpec spec, StrategyContext context) {
@@ -187,7 +203,7 @@ public final class StrategyEngine implements StrategyAnalysis {
 
     /** Run one rule; the caller has validated the spec. */
     Run execute(StrategySpec spec, StrategyContext context, Instant notBefore) {
-        Run run = new Run(spec, definitions.get(spec.strategyId()), context, indicators, notBefore);
+        Run run = new Run(spec, definitions.get(spec.strategyId()), context, indicators, patterns.get(), notBefore);
         rules.get(spec.strategyId()).accept(run);
         return run;
     }

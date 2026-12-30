@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Stable ids of the chart strategies from the catalogue of issue #37. Each exists twice: as an
+ * Stable ids of the chart strategies from the catalogue of issue #37, and after them those on the
+ * patterns of the chart, which that list does not have. Each exists twice: as an
  * entry strategy under the id below and as an exit strategy under {@link #exitOf(String)}, which
  * closes a long position on the rule's opposite signal. Stored in plans, runs and exports, so
  * never rename one.
@@ -28,15 +29,17 @@ public final class CatalogStrategyIds {
     public static final String SUPERTREND = "k20-supertrend";
     public static final String TWO_MA_CROSSOVER = "k22-two-ma-crossover";
     public static final String VOLATILITY_EXPANSION = "k23-volatility-expansion";
+    public static final String CANDLE_PATTERNS = "k24-candle-patterns";
+    public static final String CHART_PATTERNS = "k25-chart-patterns";
 
     private static final List<String> ENTRIES = List.of(BAR_UP_DOWN, BOLLINGER_DIRECTED, CONSECUTIVE_UP_DOWN, INSIDE_BAR, KELTNER_CHANNELS,
             MACD, MOMENTUM, MA_CROSSOVER, OUTSIDE_BAR, PARABOLIC_SAR, PIVOT_EXTENSION, PIVOT_REVERSAL, PRICE_CHANNEL, RSI, STOCHASTIC_SLOW,
-            SUPERTREND, TWO_MA_CROSSOVER, VOLATILITY_EXPANSION);
+            SUPERTREND, TWO_MA_CROSSOVER, VOLATILITY_EXPANSION, CANDLE_PATTERNS, CHART_PATTERNS);
 
     private CatalogStrategyIds() {
     }
 
-    /** The entry strategies, in the order of the issue. */
+    /** The entry strategies, in the order of their numbers. */
     public static List<String> entries() {
         return ENTRIES;
     }
@@ -51,7 +54,7 @@ public final class CatalogStrategyIds {
         return exitId != null && exitId.startsWith("e-") && ENTRIES.contains(exitId.substring(2)) ? Optional.of(exitId.substring(2)) : Optional.empty();
     }
 
-    /** Number of the strategy in the list of issue #37. */
+    /** Number of the strategy: up to 23 the one in the list of issue #37. */
     public static int number(String id) {
         String entry = id.startsWith("e-") ? id.substring(2) : id;
         return Integer.parseInt(entry.substring(1, 3));

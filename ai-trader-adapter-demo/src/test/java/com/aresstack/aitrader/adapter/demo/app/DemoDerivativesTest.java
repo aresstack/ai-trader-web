@@ -236,6 +236,21 @@ class DemoDerivativesTest {
         broker.shutdown();
     }
 
+    @Test void oneWarrantInTheDepotIsAlwaysInItsLastWeeks() {
+        for (String now : List.of("2026-03-10T10:00:00Z", "2026-12-30T10:00:00Z", "2028-08-19T10:00:00Z")) {
+            DemoBroker broker = at(now);
+            DemoPaper paper = (DemoPaper) broker.derivatives().find("DEMO06").orElseThrow();
+            assertEquals(paper.instrument(), instrument(broker, paper.instrument().isin()), "found by its ISIN too");
+            long left = ChronoUnit.DAYS.between(LocalDate.parse(now.substring(0, 10)), paper.terms.valuationDate());
+            assertTrue(left >= 18 && left <= 24, now + ": " + left + " days");
+            assertEquals("Call", paper.sheet().get("Typ"));
+            MarketDataSnapshot quote = broker.marketDataPort().load(listing(broker, paper.instrument()));
+            assertTrue(quote.bid().orElseThrow().price().compareTo(new BigDecimal("0.02")) > 0, now + ": it is still worth something");
+            assertTrue(broker.accountDataPort().portfolio(TradingFixtures.ACCOUNT).positions().stream()
+                    .anyMatch(position -> position.instrumentId().equals(paper.instrument().id())));
+        }
+    }
+
     /** The characters of a WKN repeat after some years; the catalogue goes on nevertheless. */
     @Test void thereAreProductsInLaterYearsToo() {
         for (String year : List.of("2028", "2031", "2036")) {

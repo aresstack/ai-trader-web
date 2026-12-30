@@ -1,5 +1,6 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
@@ -11,6 +12,7 @@ import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
@@ -73,7 +75,10 @@ public final class AlertsFeature {
                 clock, setup.environment().worker());
         supplies.feed(desk);
         // An executed order is worth knowing without having to ask for it; it stands in the list like any other alarm.
-        if (!Files.exists(file)) desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
+        boolean first = !Files.exists(file);
+        if (first) desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
+        DemoAlerts demo = setup.services().find(DemoMarket.class).map(market -> new DemoAlerts(desk, market, clock)).orElse(null);
+        if (first && demo != null) demo.fill(context.connection());
         setup.services().provide(AlertDesk.class, desk);
         center.history().openWith(notice -> place(notice, desk, places));
         AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places,
@@ -85,6 +90,9 @@ public final class AlertsFeature {
         AlertColumn column = new AlertColumn(desk, actions);
         // The offers outlive the program in a test that starts it twice; each has its own column.
         SuppliedColumn.offer(asking -> asking == context ? column : null);
+        AlertMemo memo = new AlertMemo(folder.resolve("window.json"), setup.environment().worker());
+        setup.views().panel(PanelKind.ALERTS, (state, with, workspace) ->
+                new AlertsPanel(desk, actions, supplies, places, center, with, workspace, memo, view -> demo == null ? Optional.empty() : demo.trigger(view), clock));
         AlertWatch watch = new AlertWatch(desk, notices, () -> {
             lines.look();
             column.look();

@@ -1,9 +1,14 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.trading.strategy.ReviewTrade;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyParameter;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import demo.ui.fx.AssembledDesk;
 import demo.ui.fx.Theme;
@@ -12,6 +17,7 @@ import demo.ui.fx.present.Presentable;
 import demo.ui.fx.ui.ChoiceMenu;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
@@ -162,7 +168,7 @@ class StrategiesViewTest {
             String changed = onFx(() -> {
                 TableView<StrategyRow> table = table(view, "#strategies-buy");
                 StrategyRow row = table.getItems().stream().filter(candidate -> !candidate.holding() && !candidate.strategy().parameters().isEmpty()
-                        && candidate.result() != null).findFirst().orElseThrow();
+                        && candidate.strategy().parameters().get(0).choices().isEmpty() && candidate.result() != null).findFirst().orElseThrow();
                 table.getSelectionModel().select(row);
                 ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(1);
                 view.applyCss();
@@ -202,5 +208,66 @@ class StrategiesViewTest {
                 return null;
             });
         });
+    }
+
+    /** Buys on patterns: which one is picked from a list, and it finds what the chart marks, however strict that is. */
+    @Test void buysOnTheChosenPatternAndFollowsTheStrictnessOfTheChart() throws Exception {
+        PatternSettings before = PatternRules.inForce();
+        try {
+            withDesk((fx, desk) -> {
+                PatternRules.use(PatternSettings.of(PatternStrictness.LOOSE));
+                StrategiesView view = opened(fx, Theme.METAL, 1200, 800);
+                int loose = onFx(() -> {
+                    TableView<StrategyRow> table = table(view, "#strategies-buy");
+                    table.getSelectionModel().select(row(table, "Kaufmuster in den Kerzen"));
+                    ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(1);
+                    view.applyCss();
+                    view.layout();
+                    return row(table, "Kaufmuster in den Kerzen").trial().orElseThrow().trades().size();
+                });
+                assertTrue(loose > 5, "purchases: " + loose);
+                PatternRules.use(PatternSettings.of(PatternStrictness.STRICT));
+                awaitTrue(() -> onFx(() -> !busy(view) && row(table(view, "#strategies-buy"), "Kaufmuster in den Kerzen").trial().orElseThrow().trades().size() < loose));
+
+                onFx(() -> {
+                    pick(view, "#strategy-parameter-strictness", "Locker");
+                    pick(view, "#strategy-parameter-buyPattern", "Engulfing (bullisch)");
+                    view.evaluateNow();
+                    return null;
+                });
+                awaitTrue(() -> onFx(() -> !busy(view)));
+                onFx(() -> {
+                    List<ReviewTrade> trades = row(table(view, "#strategies-buy"), "Kaufmuster in den Kerzen").trial().orElseThrow().trades();
+                    assertFalse(trades.isEmpty());
+                    trades.forEach(trade -> assertTrue(trade.buyReason().contains("Engulfing (bullisch)"), trade.buyReason()));
+                    ComboBox<?> shown = (ComboBox<?>) view.lookup("#strategy-parameter-buyPattern");
+                    assertEquals("Engulfing (bullisch)", ((StrategyParameter.Choice) shown.getValue()).label());
+                    view.applyCss();
+                    view.layout();
+                    UiPreview.write(view, "strategies-patterns.png");
+                    UiPreview.write(view.lookup("#strategy-rules").getParent(), "strategies-patterns-rule.png");
+
+                    ((ButtonBase) view.lookup("#strategy-parameters-reset")).fire();
+                    return null;
+                });
+                awaitTrue(() -> onFx(() -> ((StrategyParameter.Choice) ((ComboBox<?>) view.lookup("#strategy-parameter-buyPattern")).getValue()).label().equals("jedem Kaufmuster")));
+                onFx(() -> {
+                    view.close();
+                    return null;
+                });
+            });
+        } finally {
+            PatternRules.use(before);
+        }
+    }
+
+    private static StrategyRow row(TableView<StrategyRow> table, String name) {
+        return table.getItems().stream().filter(candidate -> candidate.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void pick(StrategiesView view, String id, String entry) {
+        ComboBox<StrategyParameter.Choice> box = (ComboBox<StrategyParameter.Choice>) view.lookup(id);
+        box.setValue(box.getItems().stream().filter(choice -> choice.label().equals(entry)).findFirst().orElseThrow());
     }
 }
