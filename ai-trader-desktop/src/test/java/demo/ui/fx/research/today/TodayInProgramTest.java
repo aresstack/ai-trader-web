@@ -51,7 +51,7 @@ class TodayInProgramTest {
 
     @BeforeAll static void open() throws Exception {
         System.setProperty("aitrader.speech", "off");
-        desk = DemoDesk.open(home, AFTERNOON);
+        desk = DemoDesk.start(home, AFTERNOON);
         await("the page is filled", () -> onFx(() -> filled(page())));
     }
 

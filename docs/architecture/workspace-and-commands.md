@@ -883,8 +883,8 @@ Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 
 Commands: `CreatePerspective(name, templateId)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
-`MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
-Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
+`MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Heute,
+Marktüberblick, Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
 Programmfunktionen. Anordnung und erster Wert: `docs/oberflaeche/fensterplaetze.md`.
 
 `WorkspaceState` je Perspektive: `tools: ToolArrangement`, `selections`, `panels`,

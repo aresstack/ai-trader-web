@@ -225,6 +225,22 @@ class TodayOverviewTest {
     }
 
     @Test
+    void aPageThatWasFilledBeforeKeepsItsShapeAndACardWithoutNewsComesWhenItHasSome() throws Exception {
+        store.save(new LinkedHashMap<>(Map.of("a", new TodayStore.Stored(lines("gestern"), DayPhaseTest.berlin("2026-03-03T21:43:00")))));
+        Fake quiet = new Fake("b", 2, 2, false, TodayContent.PENDING);
+        // Nothing that needs the broker was ever shown: such a card tells that it is on its way.
+        Fake depot = new Fake("c", 3, 3, true, TodayContent.PENDING);
+        cards.register(new Fake("a", 1, 1, false, lines("heute"))).register(quiet).register(depot);
+        try (var looking = overview().watch(() -> { })) {
+            until(() -> depot.loads.get() > 0 && quiet.loads.get() > 0);
+            assertEquals(List.of("a", "c"), keys(overview.page()));
+            quiet.content = lines("doch etwas");
+            overview.refresh();
+            until(() -> keys(overview.page()).equals(List.of("a", "b", "c")));
+        }
+    }
+
+    @Test
     void theContentOfTheLastStartStaysUntilTheNewOneIsComplete() throws Exception {
         store.save(new LinkedHashMap<>(Map.of("a", new TodayStore.Stored(lines("DAX", "Dow"), DayPhaseTest.berlin("2026-03-03T21:43:00")))));
         Fake card = new Fake("a", 1, 1, false, lines("DAX").pending(true));

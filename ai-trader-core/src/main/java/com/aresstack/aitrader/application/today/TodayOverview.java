@@ -101,6 +101,8 @@ public final class TodayOverview implements AutoCloseable {
     private final Subscription registrations;
     private TodaySettings settings;
     private ScheduledExecutorService ticker;
+    /** The cards that had something to show at an earlier start. */
+    private final Set<String> left;
     private boolean wasOnline;
     private String shownHead = "";
     /** The cards somebody looks at, by their keys. */
@@ -128,6 +130,7 @@ public final class TodayOverview implements AutoCloseable {
             slot.at = stored.at();
             slots.put(key, slot);
         });
+        left = Set.copyOf(slots.keySet());
         wasOnline = online.getAsBoolean();
         registrations = cards.onChange(this::changed);
     }
@@ -158,8 +161,9 @@ public final class TodayOverview implements AutoCloseable {
                 continue;
             }
             boolean reachable = connected || !card.needsBroker();
-            // Before the first answer the card keeps its place for a while; one that then has nothing to say disappears.
-            boolean waiting = reachable && !watchers.isEmpty() && (slot == null || (slot.at == null || content.pending())
+            // On the first page of all a card keeps its place until its first answer; one that then has nothing to say disappears.
+            // Later the page stands as it was left, and a card that had nothing to say then comes when it has.
+            boolean waiting = first(card) && reachable && !watchers.isEmpty() && (slot == null || (slot.at == null || content.pending())
                     && (slot.emptySince == 0 || now - slot.emptySince < GIVE_UP.toNanos()));
             if (!content.visible() && !waiting) continue;
             boolean old = slot == null || !slot.fresh || !reachable;
@@ -167,6 +171,11 @@ public final class TodayOverview implements AutoCloseable {
                     reachable && (old || content.pending()), old && content.visible(), slot == null ? "" : slot.problem));
         }
         return new Page(moment, TodayHeader.of(moment, sentence), shown, hidden, !settings.order().isEmpty(), connected, newest);
+    }
+
+    /** Whether no card that lives on the same source as this one has ever had anything to show. */
+    private boolean first(TodayCard card) {
+        return cards.all().stream().noneMatch(other -> other.needsBroker() == card.needsBroker() && left.contains(other.key()));
     }
 
     private static String title(TodayCard card, TodayContent content) {
