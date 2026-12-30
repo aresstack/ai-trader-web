@@ -376,8 +376,7 @@ final class JournalView extends BorderPane implements AutoCloseable {
                 + preview.alreadyImported() + " sind schon da") + ". Sie bleiben auf diesem Rechner.");
         answers.getChildren().setAll(JournalUi.link("Übernehmen", () -> context.worker().execute(() -> {
             history().commit(preview);
-            journal.refresh();
-            Platform.runLater(() -> tell("Übernommen. Käufe, die vor dieser Datei liegen, fehlen noch, wenn es welche gibt."));
+            Platform.runLater(() -> tell("Übernommen, auch für die Fenster „Auswertung“ und „Depot“. Käufe, die vor dieser Datei liegen, fehlen noch, wenn es welche gibt."));
         })), JournalUi.link("Verwerfen", () -> tell(null)));
     }
 

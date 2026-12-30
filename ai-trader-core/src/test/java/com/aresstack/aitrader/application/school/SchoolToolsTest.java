@@ -1,8 +1,19 @@
 package com.aresstack.aitrader.application.school;
 
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceStatus;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Expectation;
+import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.SignalDay;
+import com.aresstack.aitrader.domain.evidence.Situation;
+import com.aresstack.aitrader.domain.evidence.Verdict;
 import com.aresstack.aitrader.domain.school.Act;
 import com.aresstack.aitrader.domain.school.Course;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
@@ -32,9 +43,11 @@ class SchoolToolsTest {
             "Öffne die Suche für Optionsscheine.", List.of(new LessonStep.Say("Hier.", List.of(new Act.Open("warrants", null)), "")), warrant.id());
     private final GlossaryTerm omega = new GlossaryTerm("Omega", List.of("Hebel"), "Um wie viel Prozent sich der Schein bewegt.", "Bei Omega 5 sind es 5 Prozent.",
             "", null, List.of("Delta"), warrant.id(), List.of(), null);
+    private final GlossaryTerm hammer = new GlossaryTerm("Hammer", List.of(), "Eine Kerze mit langem Docht nach unten.", "Tief 45, Schluss 49.", "", null, null,
+            List.of("pattern/hammer"), List.of(), "", List.of(), null);
     private final Schooling schooling = new Schooling(new SchoolContent(
             List.of(new Course("chart", "Charts lesen", "Für alle.", List.of(candles.id())), new Course("derivate", "Derivate", "Für alle mit Scheinen.", List.of(warrant.id()))),
-            List.of(candles, warrant), List.of(omega), List.of(howTo), List.of(), Set.of(), List.of()), SchoolMemory.passing(), new TraderProfiles(new TraderProfiles.Store() {
+            List.of(candles, warrant), List.of(omega, hammer), List.of(howTo), List.of(), Set.of(), List.of()), SchoolMemory.passing(), new TraderProfiles(new TraderProfiles.Store() {
         @Override public Optional<TraderProfile> load() {
             return Optional.empty();
         }
@@ -68,9 +81,10 @@ class SchoolToolsTest {
         }
     };
     private final DeskToolbox toolbox = new DeskToolbox();
+    private Evidence evidence = Evidence.none();
 
     SchoolToolsTest() {
-        SchoolTools.register(toolbox, () -> schooling, () -> stage);
+        SchoolTools.register(toolbox, () -> schooling, () -> evidence, () -> stage);
     }
 
     @Test void whoAsksHowToChooseAWarrantIsOfferedTheLesson() throws Exception {
@@ -123,6 +137,53 @@ class SchoolToolsTest {
         String howTo = call("school_howto", Map.of("question", "Wie finde ich einen Optionsschein?", "show", "true"));
         assertTrue(howTo.contains("Öffne die Suche für Optionsscheine."), howTo);
         assertEquals(List.of("howTo optionsschein-finden"), done);
+    }
+
+    @Test void howOftenAPatternWasRightIsSaidWithItsTerm() throws Exception {
+        assertFalse(call("school_term", Map.of("term", "Omega")).contains("Gemessen"));
+        String before = call("school_term", Map.of("term", "Hammer"));
+        assertTrue(before.contains("Gemessen, pattern/hammer: noch keine Zahlen."), before);
+
+        EvidenceSubject subject = new EvidenceSubject("pattern/hammer", EvidenceFamily.CANDLE_PATTERN, "Hammer", Expectation.HIGHER, "Langer Docht nach unten.");
+        evidence = mock(subject, new EvidenceReport(subject, Situation.ANY, 40, LocalDate.of(2017, 3, 1), LocalDate.of(2023, 11, 1), LocalDate.of(2026, 12, 29), 0.7,
+                List.of(new Outcome(10, 214, 180, 1.1, 0.8, 54, 0.6, 52, -0.1, 1.1, 0.5, 70, 0.4, Verdict.NO_DIFFERENCE))));
+        String after = call("school_term", Map.of("term", "Hammer"));
+        assertTrue(after.contains("Gemessen, Hammer: In 214 Fällen nach zehn Handelstagen im Mittel +1,1 % (sonst +0,6 %), in 54 % höher (sonst 52 %). "
+                + "Kein messbarer Vorteil. (alle gemessenen Aktien, 40 Werte, 03/2017 bis 12/2026) [pattern/hammer]"), after);
+        assertTrue(after.contains("evidence_ask"), after);
+    }
+
+    private static Evidence mock(EvidenceSubject subject, EvidenceReport report) {
+        Evidence none = Evidence.none();
+        return new Evidence() {
+            @Override public List<EvidenceSubject> subjects() {
+                return List.of(subject);
+            }
+
+            @Override public Optional<EvidenceReport> report(String subjectId, Situation situation) {
+                return subjectId.equals(subject.id()) && situation.equals(report.situation()) ? Optional.of(report) : Optional.empty();
+            }
+
+            @Override public Situation situation(String isin) {
+                return Situation.ANY;
+            }
+
+            @Override public List<SignalDay> signals(String isin, int tradingDays) {
+                return List.of();
+            }
+
+            @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) {
+                return List.of();
+            }
+
+            @Override public EvidenceStatus status() {
+                return none.status();
+            }
+
+            @Override public Subscription observe(Runnable changed) {
+                return none.observe(changed);
+            }
+        };
     }
 
     private String call(String tool, Map<String, Object> arguments) throws Exception {

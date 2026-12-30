@@ -99,6 +99,14 @@ public final class ImportedPurchases implements DepotCurrency.Purchases {
         return account.replaceAll("[^\\p{L}\\p{N}]", "").toUpperCase(Locale.ROOT);
     }
 
+    /** New trades were imported: read them now, not only after the usual minute. */
+    public void readAgain() {
+        synchronized (this) {
+            asked = null;
+        }
+        refresh();
+    }
+
     private void refresh() {
         synchronized (this) {
             Instant now = clock.instant();
