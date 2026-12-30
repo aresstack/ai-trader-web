@@ -54,6 +54,8 @@ Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und O
 | ai-trader-analysis | Indikatoren (Ta4j gekapselt), Strategien, Muster, Derivatebewertung, Wiederholungslauf, Auswertungen der Marktrecherche |
 | ai-trader-adapter-tbmx | Protokoll des Web-Traders: Suche, Kurse, Historie, Konto, Orders (nur lesend) |
 | ai-trader-adapter-comdirect | Anmeldung und Sitzung, Informer, Datenversorgung des Handelssystems, Leser für Exporte |
+| ai-trader-adapter-browser | Der gewählte Browser (Edge oder Chrome) hinter einem Interface, für Anmeldung, Informer und Python |
+| ai-trader-adapter-python | Python für den Forschungsberater: Pyodide in einer abgeschotteten Seite des Browsers (Lizenzen siehe `ai-trader-adapter-python/UPSTREAM.md`) |
 | ai-trader-adapter-demo | Deterministische synthetische Daten für UI-Entwicklung und Tests |
 | ai-trader-adapter-local | Lokale JSON-Dateien mit Schema-Version: Tarife, Pläne, Historie, Läufe |
 | ai-trader-adapter-finviz | Leser für Finviz-Tabellen (Screener, Gruppen, Insider) und die öffentlichen Kalenderseiten; Screener- und Exportadressen werden nicht automatisch abgerufen |

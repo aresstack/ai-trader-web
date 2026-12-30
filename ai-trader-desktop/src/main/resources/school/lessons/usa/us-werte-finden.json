@@ -1,0 +1,24 @@
+{
+  "id": "usa/us-werte-finden",
+  "title": "Gute US-Werte finden",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["usa/elf-branchen"],
+  "opening": "Es gibt Tausende US-Aktien, und die meisten willst du gar nicht. Drei Filter bringen dich auf eine Liste, die du an einem Abend lesen kannst.",
+  "steps": [
+    {"say": "Fang bei den großen Indizes an. Im S und P fünfhundert stecken fünfhundert Firmen, im Nasdaq hundert sind es hundert, und nur der Dow Jones hält sich mit dreißig zurück.", "do": [{"open": {"window": "indices"}}]},
+    {"say": "Der erste Filter heißt Größe und Handel. Du willst Firmen, in denen jeden Tag viele Millionen Dollar umgesetzt werden, sonst kommst du nicht mehr heraus."},
+    {"ask": "Eine US-Aktie kostet achtzig Cent, und am Tag wechseln zwanzigtausend Stücke den Besitzer. Was ist das Problem?", "choices": ["Ich komme nur schwer und mit großer Spanne wieder heraus", "Sie ist einfach günstig", "Nichts, viele Leute mögen sie"], "right": 0, "because": ["Genau. Bei solchen Werten ist Kaufen leicht und Verkaufen schwer.", "Der Preis je Aktie sagt nichts darüber, ob die Firma günstig ist.", "So viele sind es nicht. 20.000 Stücke zu 80 Cent sind am ganzen Tag nur 16.000 Dollar."]},
+    {"say": "Der zweite Filter ist dein Grund. Such nach etwas, das du verstehst, zum Beispiel stark gefallene Werte in einer Branche, die sich erholt."},
+    {"say": "Der dritte ist der Zeitpunkt. Steht in den nächsten Tagen ein Quartalsbericht an, dann warte lieber bis danach."},
+    {"say": "Dafür gibt es den Screener. Er sucht für dich, und du bekommst eine Liste statt eines Gefühls.", "do": [{"open": {"window": "screener"}}]},
+    {"ask": "Dein Screener liefert achtzig Treffer. Was machst du damit?", "choices": ["Die Regel enger machen, bis zehn übrig sind", "Die obersten fünf nehmen", "Alle achtzig einmal anklicken"], "right": 0, "because": ["Richtig. Zehn kann man an einem Abend anschauen, achtzig nicht.", "Oben steht, wonach sortiert wurde, und nicht das Beste.", "Nach zwanzig entscheidest du nur noch nach Laune."]},
+    {"say": "Achte auch auf den Namen. Manchmal gibt es dieselbe Firma zweimal, als normale Aktie und als Papier für ausländische Anleger, und die Kennnummer verrät es dir."},
+    {"say": "Und nimm am Ende eine Handvoll in die Watchlist und nicht mehr. Der Rest kommt morgen auch noch."},
+    {"task": "Jetzt du: Such drei US-Firmen aus einer Branche, die dich interessiert, und nimm eine davon in deine Watchlist.", "until": {"watched": {}}, "hint": "Öffne den Chart der Firma und klick oben neben dem Namen auf den Stern."}
+  ],
+  "remember": "Groß genug, ein Grund, der richtige Zeitpunkt. Zehn Treffer sind eine Liste, achtzig sind keine.",
+  "next": ["ruecksetzer/warum-faellt-sie", "usa/quartalszahlen"],
+  "terms": ["Screener", "Index", "Liquidität", "Pennystock", "ADR", "Marktkapitalisierung"],
+  "asOf": "2026-12-30"
+}

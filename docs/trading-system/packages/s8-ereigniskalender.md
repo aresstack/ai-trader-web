@@ -12,9 +12,11 @@ ist. Screener, Marktkarte, Aktienüberblick und Handelsplan lesen dieselben Erei
 | Ort | Inhalt |
 |---|---|
 | core `domain/events` | `MarketEvent`, `EventTiming`, `EventSubject`, `EventSource`, `EventDetails`, `EventExposure`, `HoldingPeriod`, `ExDividendEffect`, `MarketSession` |
-| core `application/events` | `EventCalendar`, `CalendarEntry`, `EarningsOutlook`, `EventWatch`, `EventAssessment`, `EventNotice`, `EventTableImport`, Ports `EventCalendarSource`, `EventStore` |
-| adapter-demo | `DemoEventCalendar` (synthetische Termine, nur mit `-Daitrader.events=demo`) |
-| desktop `demo/ui/fx/research/events` | `EventsFeature`, `EventCalendarView`, `EventImportDialog`, `JsonEventStore`, `EventCalendarHome` |
+| core `application/events` (Kalender) | `EventCalendar`, `CalendarEntry`, `EarningsOutlook`, `EventWatch`, `EventAssessment`, `EventNotice`, `EventTableImport`, `CalendarUpkeep`, `ExpiryDays`, Ports `EventCalendarSource`, `EventStore` |
+| core `application/events` (lesbar gemacht) | `CalendarReader`, `CalendarItem`, `CalendarItems`, `CalendarText`, `CalendarSelection`, `EconomicTopics`, `GermanMoment`, `OwnValue`, `CalendarFile` |
+| core `application/events` (Quartalszahlen) | `UpcomingEvents`, `UpcomingEvent`, `EarningsHistory`, `PastReport`, `MarketReactions`, Ports `InstrumentLinks`, `PastFigures` |
+| adapter-demo `demo/app` | `DemoEventCalendar`, `DemoReports`, `DemoEconomy` (erfundene Termine und Zahlen, nur in der Demo) |
+| desktop `demo/ui/fx/research/events` | `EventsFeature`, `EventDesk`, `DateLinks`, `OwnValues`, `EventCalendarView`, `EventImportDialog`, `JsonEventStore`, `EventCalendarHome` |
 
 Das Ereignismodell liegt unter `domain/events` und `application/events` (nicht unter
 `…/research/events`), weil es vor den Anschlussstellen der Marktrecherche zusammengeführt wurde
@@ -64,12 +66,34 @@ und andere Pakete es bereits benutzen.
 ## Für andere Pakete
 
 ```java
-EventCalendar calendar = context.research().find(EventCalendar.class).orElse(null);   // oder EventCalendarHome.get()
+// Was passiert mit diesem Wert in der geplanten Haltedauer? Auch für Scheine: ihr letzter Tag und die Zahlen des Basiswerts.
+UpcomingEvents dates = context.research().findOr(UpcomingEvents.class, UpcomingEvents.none());
+dates.between(instrument, heute, ausstieg);        // nach Tag sortiert, jeder Eintrag mit fertigem Satz (sentence)
+dates.warnings(instrument, heute, ausstieg);       // nur, wovor man gewarnt sein will
+dates.nextReport(instrument);                      // nächster Bericht, dates.reportsKnown(instrument, tag): ist bis dahin überhaupt etwas gelesen?
+dates.market(heute, ausstieg);                     // Notenbanken, wichtige Konjunkturdaten, großer Verfall
+
+// Der Kalender, wie ein Mensch ihn liest: ein Eintrag je Termin, deutsche Zeit, eigene Werte markiert.
+CalendarReader reader = context.research().find(CalendarReader.class).orElseThrow();
+reader.between(montag, sonntag).stream().filter(CalendarSelection.IMPORTANT::shows).map(item -> CalendarText.line(item, heute));
+
+// Die letzten Berichte eines Unternehmens mit der Bewegung danach („bewegt sich im Schnitt um 6 %, zuletzt −9 %“).
+EarningsHistory history = context.research().find(EarningsHistory.class).orElseThrow();
+history.known(subject);  history.request(subject);  history.onChange(subject -> ...);
+
+EventCalendar calendar = context.research().find(EventCalendar.class).orElse(null);
 calendar.record(List.of(MarketEvent.earnings(subject, EventTiming.us(tag, MarketPhase.AFTER_CLOSE).withRawText("Jan 20/a"), EventStatus.UNKNOWN, source)));
 calendar.earnings("SYMBOL");                       // Zustand, nächster Termin, Quelle je Feld, Widerspruch
-calendar.registerGroup("Screener-Treffer", () -> symbole);   // erscheint als Umfang „Liste: …“ im Kalender
 context.research().find(EventWatch.class);         // Haltezeitraum eines Plans beobachten
 ```
+
+`UpcomingEvents`, `CalendarReader` und `EarningsHistory.known` warten nie auf das Netz. Sie antworten mit dem, was
+bekannt ist, und melden über `onChange`, wenn sich die Antwort ändert.
+
+**Wem ein Termin gehört.** `DateLinks` fragt den gemeinsamen Dienst `ProductLinks` nach dem Basiswert eines Scheins und
+ergänzt das US-Kürzel. Kommen mehrere Basiswerte in Frage, zählen alle: Ein Termin zu viel kostet einen Blick, ein
+fehlender kann eine Position kosten. `OwnValues` sammelt Depot, Basiswerte und Merklisten; Listen, die einen Index
+abbilden, zählen nicht als eigene Werte.
 
 Für den Handelsplan: `EventWatch.watch(planId, subject, holding)` liefert die Einschätzung zum
 Planzeitpunkt (unveränderlich, mit Quelle und Kenntniszeit je Ereignis), `current(planId)` die
@@ -102,8 +126,10 @@ Nutzungsbedingungen, die den Abruf ausdrücklich erlauben oder verbieten, waren 
 Es gibt also keine ausdrückliche Erlaubnis. Der Abruf ist deshalb bewusst sparsam gebaut und
 lässt sich mit `-Daitrader.events.finviz=off` abschalten:
 
-- Abgerufen wird nur der Zeitraum, den ein geöffneter Kalender zeigt, höchstens 7 Tage zurück und
-  35 Tage voraus. Ohne geöffneten Kalender gibt es keinen Abruf.
+- Abgerufen werden die Tage um heute (4 zurück, 9 voraus) und, einmal am Tag und ohne Dividenden, die
+  Wochen danach bis 35 Tage voraus. Das geschieht auch ohne geöffneten Kalender (`CalendarUpkeep`),
+  denn eine Order kann nur vor einem Bericht warnen, den schon jemand gelesen hat. Zeigt ein
+  Fenster andere Tage, werden sie sofort gelesen, höchstens 7 Tage zurück.
 - Berichtstermine und Ex-Tage: eine Anfrage je Börsentag und Seite (50 Zeilen je Seite),
   Wirtschaftsdaten: eine Anfrage je Woche. Wochenenden werden nicht abgefragt.
 - Zwischen zwei Anfragen liegen 1,5 Sekunden, je Abruf höchstens 24 Anfragen. Ein längerer
@@ -116,8 +142,8 @@ lässt sich mit `-Daitrader.events.finviz=off` abschalten:
 - Lehnt Finviz ab (HTTP 403 oder 429), ruht der Abruf 30 Minuten. Bricht ein Abruf mittendrin ab, bleibt das
   Gelesene und der Kalender meldet „Abruf unvollständig“. Bei jedem Fehler bleibt der
   letzte gültige Stand stehen und der Kalender nennt den Grund.
-- Die Ansicht ruft beim Öffnen, bei jedem Wechsel des Zeitraums oder der Arten und danach alle 15
-  Minuten ab. Der Knopf zum Neuabruf bleibt, ist aber nicht nötig.
+- `CalendarUpkeep` sieht alle 15 Minuten nach; was wirklich geholt wird, entscheidet jede Quelle nach
+  den Regeln oben. Es läuft immer nur ein Abruf.
 
 Grenzen: nur US-Werte mit US-Ticker (keine ISIN, die Zuordnung zu comdirect-Werten läuft über die
 Verknüpfung des Screeners), Wirtschaftsdaten nur für die USA, die Uhrzeit eines Berichts nur als
