@@ -1,11 +1,8 @@
 package demo.ui.fx.present;
 
-import javafx.geometry.BoundingBox;
-import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.Labeled;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
@@ -219,20 +216,44 @@ final class Look {
     String set(String settingName, String value) {
         for (Presentable.Choice choice : choices) {
             if (!choice.name().equalsIgnoreCase(settingName.strip())) continue;
-            String option = choice.options().stream().filter(candidate -> candidate.equalsIgnoreCase(value.strip())).findFirst()
-                    .or(() -> choice.options().stream().filter(candidate -> value.strip().length() > 1
-                            && candidate.toLowerCase(Locale.ROOT).startsWith(value.strip().toLowerCase(Locale.ROOT))).findFirst())
-                    .orElseThrow(() -> new IllegalArgumentException("„" + choice.name() + "“ kennt „" + value + "“ nicht. Zur Wahl: "
-                            + String.join(", ", choice.options()) + "."));
+            String option = option(choice, value);
             choice.choose().accept(option);
             return choice.name() + " steht jetzt auf „" + option + "“.";
         }
-        Setting setting = reader.setting(settingName).orElseThrow(() -> new IllegalArgumentException(
+        Setting setting = needed(settingName);
+        setting.set(value);
+        return setting.name() + " steht jetzt auf „" + shorten(setting.value(), 160) + "“.";
+    }
+
+    private static String option(Presentable.Choice choice, String value) {
+        return choice.options().stream().filter(candidate -> candidate.equalsIgnoreCase(value.strip())).findFirst()
+                .or(() -> choice.options().stream().filter(candidate -> value.strip().length() > 1
+                        && candidate.toLowerCase(Locale.ROOT).startsWith(value.strip().toLowerCase(Locale.ROOT))).findFirst())
+                .orElseThrow(() -> new IllegalArgumentException("„" + choice.name() + "“ kennt „" + value + "“ nicht. Zur Wahl: "
+                        + String.join(", ", choice.options()) + "."));
+    }
+
+    private Setting needed(String settingName) {
+        return reader.setting(settingName).orElseThrow(() -> new IllegalArgumentException(
                 "Das Fenster hat keine Einstellung „" + settingName + "“. Es gibt: " + String.join(", ",
                         Stream.concat(choices.stream().map(Presentable.Choice::name),
                                 settings().stream().map(Setting::name)).toList()) + "."));
-        setting.set(value);
-        return setting.name() + " steht jetzt auf „" + shorten(setting.value(), 160) + "“.";
+    }
+
+    /**
+     * Whether a setting is there and takes a value, without setting it.
+     *
+     * @param value null for whether the setting is there at all
+     * @throws IllegalArgumentException in words when it is not
+     */
+    void check(String settingName, String value) {
+        Presentable.Choice choice = choices.stream().filter(candidate -> candidate.name().equalsIgnoreCase(settingName.strip())).findFirst().orElse(null);
+        if (choice != null) {
+            if (value != null) option(choice, value);
+            return;
+        }
+        Setting setting = needed(settingName);
+        if (value != null) setting.check(value);
     }
 
     /** What a setting stands on, or null when the window has none of that name. */
@@ -264,56 +285,105 @@ final class Look {
         return choices;
     }
 
-    // ── Pointing ───────────────────────────────────────────────
+    // ── Finding and pointing ───────────────────────────────────
+
+    /** Something the window has. */
+    interface Found {
+        /** Frames it and says what it is. */
+        String show();
+    }
+
+    private record Row(Grid grid, int index) {
+    }
 
     /** Frames what is meant and says what it is; see the description of view_point for what a target can be. */
-    String point(String target, String table, boolean select) {
+    String point(String target, String table) {
+        return find(target, table).show();
+    }
+
+    /** Selects a row, as a click on it would, and says what is in it. */
+    String select(String row, String table) {
+        if (!operable) throw new IllegalArgumentException("In diesem Fenster wählt ein Berater nichts aus.");
+        Row found = needed(row, table);
+        found.grid().select(found.index());
+        return "Ausgewählt: Zeile " + (found.index() + 1) + " in " + found.grid().name() + ": " + String.join(" | ", found.grid().row(found.index()));
+    }
+
+    /** Selects a row and frames it. */
+    String selectAndPoint(String row, String table) {
+        String chosen = select(row, table);
+        Row found = needed(row, table);
+        frame(found.grid(), found.index());
+        return chosen;
+    }
+
+    /** What the selected row of a table says; empty while none is selected. */
+    Optional<String> selected(String table) {
+        return grids(table).stream().filter(grid -> grid.selected() >= 0 && grid.selected() < grid.rows()).findFirst()
+                .map(grid -> String.join(" | ", grid.row(grid.selected())));
+    }
+
+    /**
+     * Looks for a target and leaves the window as it is, so that a tour can be checked before anybody sees it.
+     *
+     * @throws IllegalArgumentException in words when the window has no such thing right now
+     */
+    Found find(String target, String table) {
         String wanted = target.strip();
         List<String> path = List.of(wanted.split(STEP));
-        if (path.size() > 1) return pointIntoMenu(path);
+        if (path.size() > 1) return findOnTheWay(path);
         if (presentable != null) {
             // An id always leads to its item, also to one a long list left out.
             Optional<Presentable.Item> item = presentable.all().stream().filter(candidate -> candidate.id().equalsIgnoreCase(wanted)).findFirst();
-            if (item.isPresent()) return frame(presentable, item.get());
+            if (item.isPresent()) return () -> frame(presentable, item.get());
         }
-        List<Grid> grids = table.isBlank() ? reader.grids() : reader.grid(table).map(List::of).orElse(List.of());
-        Integer number = rowNumber(wanted);
-        if (number != null) {
-            for (Grid grid : grids) {
-                if (number >= 1 && number <= grid.rows()) return frame(grid, number - 1, select);
-            }
-        }
-        // What is called exactly so goes before a row that merely contains the word.
-        if (number == null && !select && table.isBlank()) {
-            Optional<String> named = named(wanted);
+        if (rowNumber(wanted) != null) {
+            Optional<Row> numbered = row(wanted, table);
+            if (numbered.isPresent()) return at(numbered.get());
+        } else {
+            // What is called exactly so goes before a row that merely contains the word.
+            Optional<Found> named = table.isBlank() ? named(wanted) : Optional.empty();
             if (named.isPresent()) return named.get();
+            Optional<Row> row = row(wanted, table);
+            if (row.isPresent()) return at(row.get());
         }
-        if (number == null) {
-            for (Grid grid : grids) {
-                int row = grid.find(wanted, 0);
-                if (row >= 0) return frame(grid, row, select);
-            }
+        return partly(wanted).orElseThrow(() -> new IllegalArgumentException("„" + wanted
+                + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt."));
+    }
+
+    private List<Grid> grids(String table) {
+        return table.isBlank() ? reader.grids() : reader.grid(table).map(List::of).orElse(List.of());
+    }
+
+    /** A row by its number or by words in it. */
+    private Optional<Row> row(String wanted, String table) {
+        Integer number = rowNumber(wanted);
+        for (Grid grid : grids(table)) {
+            int index = number != null ? (number >= 1 && number <= grid.rows() ? number - 1 : -1) : grid.find(wanted, 0);
+            if (index >= 0) return Optional.of(new Row(grid, index));
         }
-        Optional<String> partly = partly(wanted);
-        if (partly.isPresent()) return partly.get();
-        throw new IllegalArgumentException("„" + wanted + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt.");
+        return Optional.empty();
+    }
+
+    private Row needed(String row, String table) {
+        return row(row, table).orElseThrow(() -> new IllegalArgumentException("Eine Zeile „" + row.strip() + "“ finde ich nicht."));
     }
 
     /** A setting, button, tab, column or the window's own button with exactly this name. */
-    private Optional<String> named(String wanted) {
-        return reader.settingNamed(wanted).map(Look::frame)
-                .or(() -> reader.pressNamed(wanted).map(Look::frame))
+    private Optional<Found> named(String wanted) {
+        return reader.settingNamed(wanted).map(this::at)
+                .or(() -> reader.pressNamed(wanted).map(this::at))
                 .or(() -> tab(wanted))
                 .or(() -> column(wanted))
                 .or(() -> choices.stream().filter(choice -> choice.name().equalsIgnoreCase(wanted) && !choice.where().isBlank()).findFirst()
-                        .map(choice -> point(choice.where(), "", false)))
+                        .map(choice -> find(choice.where(), "")))
                 .or(() -> menu.stream().filter(item -> Press.textOf(item).equalsIgnoreCase(wanted)).findFirst()
-                        .map(item -> pointIntoMenu(List.of(OPTIONS, Press.textOf(item)))))
-                .or(() -> frame == null ? Optional.empty() : frame.pressNamed(wanted).map(Look::frame));
+                        .map(item -> findOnTheWay(List.of(OPTIONS, Press.textOf(item)))))
+                .or(() -> frame == null ? Optional.empty() : frame.pressNamed(wanted).map(this::at));
     }
 
-    private Optional<String> partly(String wanted) {
-        Optional<String> found = reader.setting(wanted).map(Look::frame).or(() -> reader.press(wanted).map(Look::frame));
+    private Optional<Found> partly(String wanted) {
+        Optional<Found> found = reader.setting(wanted).map(this::at).or(() -> reader.press(wanted).map(this::at));
         if (found.isPresent()) return found;
         if (presentable != null) {
             String needle = wanted.toLowerCase(Locale.ROOT);
@@ -321,69 +391,80 @@ final class Look {
             if (!items.isEmpty()) {
                 // "Doji" means the Doji before the Doji Star: an item named exactly so goes first.
                 Presentable.Item best = items.stream().filter(candidate -> name(candidate).equals(needle)).findFirst().orElse(items.get(0));
-                return Optional.of(frame(presentable, best) + (items.size() == 1 ? "" : "\nAuf „" + wanted + "“ passen " + items.size()
+                return Optional.of(() -> frame(presentable, best) + (items.size() == 1 ? "" : "\nAuf „" + wanted + "“ passen " + items.size()
                         + "; das ist nur einer davon. view_read mit containing listet alle mit ihren Ids, nimm dann die Id."));
             }
         }
         Optional<Node> word = reader.word(wanted).or(() -> frame == null ? Optional.empty() : frame.word(wanted));
         if (word.isPresent()) {
             Node node = word.get();
-            Spotlight.get().show(node, node::getLayoutBounds, null);
-            return Optional.of("Hervorgehoben: „" + PanelReader.textOf(node) + "“." + explained(PanelReader.helpOf(node)));
+            return Optional.of(() -> {
+                Spotlight.get().show(node, node::getLayoutBounds, null);
+                return "Hervorgehoben: „" + PanelReader.textOf(node) + "“." + explained(PanelReader.helpOf(node));
+            });
         }
-        return frame == null ? Optional.empty() : frame.press(wanted).map(Look::frame);
+        return frame == null ? Optional.empty() : frame.press(wanted).map(this::at);
     }
 
-    private Optional<String> tab(String title) {
+    private Optional<Found> tab(String title) {
         for (Setting setting : reader.settings()) {
             if (!(setting.node() instanceof TabPane tabs) || setting.options().stream().noneMatch(title::equalsIgnoreCase)) continue;
             for (Node header : tabs.lookupAll(".tab")) {
                 if (!PanelReader.textOf(header).equalsIgnoreCase(title)) continue;
-                Spotlight.get().show(header, header::getLayoutBounds, null);
-                return Optional.of("Hervorgehoben: der Reiter „" + title + "“.");
+                return Optional.of(() -> {
+                    Spotlight.get().show(header, header::getLayoutBounds, null);
+                    return "Hervorgehoben: der Reiter „" + title + "“.";
+                });
             }
         }
         return Optional.empty();
     }
 
-    private Optional<String> column(String heading) {
+    private Optional<Found> column(String heading) {
         String wanted = heading.replaceFirst("(?i)^spalte\\s+", "");
         for (Grid grid : reader.grids()) {
             Optional<TableColumnBase<?, ?>> column = grid.column(wanted);
             if (column.isEmpty()) continue;
             if (!grid.shows(column.get())) throw new IllegalArgumentException("Für die Spalte „" + wanted + "“ ist im Fenster gerade kein Platz. "
                     + "Mach es breiter, etwa mit view_window und maximieren; lesen kannst du sie auch so.");
-            Presentable.Spot spot = grid.spot(column.get());
-            Spotlight.get().show(spot.node(), spot.area(), null);
-            return Optional.of("Hervorgehoben: die Spalte „" + wanted + "“ in " + grid.name() + "." + explained(Grid.about(column.get())));
+            return Optional.of(() -> {
+                Presentable.Spot spot = grid.spot(column.get());
+                Spotlight.get().show(spot.node(), spot.area(), null);
+                return "Hervorgehoben: die Spalte „" + wanted + "“ in " + grid.name() + "." + explained(Grid.about(column.get()));
+            });
         }
         return Optional.empty();
     }
 
-    private static String frame(Setting setting) {
+    private Found at(Setting setting) {
         Node node = setting.node();
-        Spotlight.get().show(node, node::getLayoutBounds, null);
-        return "Hervorgehoben: die Einstellung „" + setting.name() + "“ (steht auf „" + shorten(setting.value(), 80) + "“)."
-                + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
+        return () -> {
+            Spotlight.get().show(node, node::getLayoutBounds, null);
+            return "Hervorgehoben: die Einstellung „" + setting.name() + "“ (steht auf „" + shorten(setting.value(), 80) + "“)."
+                    + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
+        };
     }
 
-    private static String frame(Press press) {
+    private Found at(Press press) {
         Node node = press.node();
-        Spotlight.get().show(node, node::getLayoutBounds, null);
-        return "Hervorgehoben: " + (press.kind().equals("Menü") ? "das Menü" : press.kind().equals("Link") ? "der Link" : "der Knopf")
-                + " „" + press.name() + "“" + (press.ready() ? "" : " (gerade ausgegraut)") + "."
-                + explained(press.help().equalsIgnoreCase(press.name()) ? "" : press.help());
+        return () -> {
+            Spotlight.get().show(node, node::getLayoutBounds, null);
+            return "Hervorgehoben: " + (press.kind().equals("Menü") ? "das Menü" : press.kind().equals("Link") ? "der Link" : "der Knopf")
+                    + " „" + press.name() + "“" + (press.ready() ? "" : " (gerade ausgegraut)") + "."
+                    + explained(press.help().equalsIgnoreCase(press.name()) ? "" : press.help());
+        };
     }
 
-    private String frame(Grid grid, int row, boolean select) {
-        if (select) {
-            if (!operable) throw new IllegalArgumentException("In diesem Fenster wählt ein Berater nichts aus.");
-            grid.select(row);
-        }
+    private Found at(Row row) {
+        return () -> {
+            frame(row.grid(), row.index());
+            return "Hervorgehoben: Zeile " + (row.index() + 1) + " in " + row.grid().name() + ": " + String.join(" | ", row.grid().row(row.index()));
+        };
+    }
+
+    private static void frame(Grid grid, int row) {
         Presentable.Spot spot = grid.spot(row);
         Spotlight.get().show(spot.node(), spot.area(), null);
-        return "Hervorgehoben: Zeile " + (row + 1) + " in " + grid.name() + ": " + String.join(" | ", grid.row(row))
-                + (select ? " (ausgewählt)" : "");
     }
 
     private static String frame(Presentable presentable, Presentable.Item item) {
@@ -399,65 +480,74 @@ final class Look {
      * "Optionen > Spalten" opens a menu, "Zeile 2 > Rechtsklick > Im Chart anzeigen" the one of a table row, and
      * "Zeile 2 > Kurs" frames one cell.
      */
-    private String pointIntoMenu(List<String> path) {
-        // One menu at a time: the one opened before closes first.
-        Spotlight.get().clear();
+    private Found findOnTheWay(List<String> path) {
         String first = path.get(0).strip();
         List<String> rest = path.subList(1, path.size());
-        if (rest.size() == 1 && !rest.get(0).strip().equalsIgnoreCase(RIGHT_CLICK)) {
-            Optional<String> cell = cell(first, rest.get(0).strip());
+        boolean rightClick = rest.get(0).strip().equalsIgnoreCase(RIGHT_CLICK);
+        if (rest.size() == 1 && !rightClick) {
+            Optional<Found> cell = cell(first, rest.get(0).strip());
             if (cell.isPresent()) return cell.get();
         }
-        MenuGuide guide = new MenuGuide(() -> Spotlight.get().clear());
-        MenuGuide.Way way;
-        String from;
-        if (rest.get(0).strip().equalsIgnoreCase(RIGHT_CLICK)) {
+        if (rightClick) {
             if (!operable) throw new IllegalArgumentException("In diesem Fenster öffnet ein Berater kein Menü.");
-            Integer number = rowNumber(first);
-            Grid grid = null;
-            int row = -1;
-            for (Grid candidate : reader.grids()) {
-                row = number != null ? (number >= 1 && number <= candidate.rows() ? number - 1 : -1) : candidate.find(first, 0);
-                if (row < 0) continue;
-                grid = candidate;
-                break;
-            }
-            if (grid == null) throw new IllegalArgumentException("Eine Zeile „" + first + "“ finde ich nicht.");
-            // As the mouse would: the row is chosen, then its menu opens.
-            grid.select(row);
-            Presentable.Spot spot = grid.spot(row);
-            Node cell = grid.cell(row);
-            if (cell == null) throw new IllegalArgumentException("Die Zeile ist gerade nicht zu sehen.");
-            way = guide.rightClick(cell, rest.subList(1, rest.size()));
-            Spotlight.get().show(spot.node(), spot.area(), guide::close);
-            from = "Rechtsklick auf Zeile " + (row + 1) + " in " + grid.name();
-        } else {
-            // Of the frame's buttons only this one opens a menu; the others close or minimise the window when pressed.
-            Press press = reader.press(first).filter(Press::opensMenu)
-                    .or(() -> frame == null ? Optional.empty() : frame.pressNamed(first).filter(button -> button.name().equals(OPTIONS)))
-                    .orElseThrow(() -> new IllegalArgumentException("Ein Menü „" + first + "“ finde ich in diesem Fenster nicht."));
-            Node node = press.node();
-            way = guide.open((ButtonBase) node, rest);
-            Spotlight.get().show(node, node::getLayoutBounds, guide::close);
-            from = "das Menü „" + press.name() + "“";
+            Row row = needed(first, "");
+            List<String> entries = rest.subList(1, rest.size());
+            ContextMenu known = row.grid().menu();
+            if (known != null) MenuGuide.check(known.getItems(), entries);
+            return () -> rightClick(row, entries);
         }
-        return "Geöffnet: " + from + (way.shown().isEmpty() ? "" : ", hervorgehoben darin: " + String.join(" › ", way.shown()))
+        // Of the frame's buttons only this one opens a menu; the others close or minimise the window when pressed.
+        Optional<Press> own = reader.press(first).filter(Press::opensMenu);
+        Press press = own.or(() -> frame == null ? Optional.empty() : frame.pressNamed(first).filter(button -> button.name().equals(OPTIONS)))
+                .orElseThrow(() -> new IllegalArgumentException("Ein Menü „" + first + "“ finde ich in diesem Fenster nicht."));
+        List<MenuItem> known = own.isPresent() ? press.items() : menu;
+        if (!known.isEmpty()) MenuGuide.check(known, rest);
+        return () -> openMenu(press, rest);
+    }
+
+    private String rightClick(Row row, List<String> entries) {
+        // One menu at a time: the one opened before closes first.
+        Spotlight.get().clear();
+        // As the mouse would: the row is chosen, then its menu opens.
+        row.grid().select(row.index());
+        Presentable.Spot spot = row.grid().spot(row.index());
+        Node cell = row.grid().cell(row.index());
+        if (cell == null) throw new IllegalArgumentException("Die Zeile ist gerade nicht zu sehen.");
+        MenuGuide guide = new MenuGuide(() -> Spotlight.get().clear());
+        MenuGuide.Way way = guide.rightClick(cell, entries);
+        Spotlight.get().show(spot.node(), spot.area(), guide::close);
+        return opened("Rechtsklick auf Zeile " + (row.index() + 1) + " in " + row.grid().name(), way);
+    }
+
+    private static String openMenu(Press press, List<String> entries) {
+        Spotlight.get().clear();
+        MenuGuide guide = new MenuGuide(() -> Spotlight.get().clear());
+        Node node = press.node();
+        MenuGuide.Way way = guide.open((ButtonBase) node, entries);
+        Spotlight.get().show(node, node::getLayoutBounds, guide::close);
+        return opened("das Menü „" + press.name() + "“", way);
+    }
+
+    private static String opened(String what, MenuGuide.Way way) {
+        return "Geöffnet: " + what + (way.shown().isEmpty() ? "" : ", hervorgehoben darin: " + String.join(" › ", way.shown()))
                 + (way.inside().isEmpty() ? "." : ". Darin steht: " + String.join(", ", way.inside()) + ".")
                 + " Auswählen muss es der Nutzer selbst.";
     }
 
     /** One cell of a table: a row by its number or words, and the heading of a column or the button in the row. */
-    private Optional<String> cell(String row, String heading) {
+    private Optional<Found> cell(String row, String heading) {
         Integer number = rowNumber(row);
         for (Grid grid : reader.grids()) {
             int index = number != null ? (number >= 1 && number <= grid.rows() ? number - 1 : -1) : grid.find(row, 0);
-            if (index < 0) continue;
-            Optional<Presentable.Spot> spot = grid.spot(index, heading);
-            if (spot.isEmpty()) continue;
-            Spotlight.get().show(spot.get().node(), spot.get().area(), null);
-            String text = grid.text(index, heading);
-            return Optional.of("Hervorgehoben: „" + heading + "“ in Zeile " + (index + 1) + (text.isEmpty() ? "" : ": " + text)
-                    + ". Die ganze Zeile: " + String.join(" | ", grid.row(index)));
+            if (index < 0 || !grid.has(heading)) continue;
+            return Optional.of(() -> {
+                Presentable.Spot spot = grid.spot(index, heading).orElseThrow(() -> new IllegalArgumentException("Für die Spalte „" + heading
+                        + "“ ist im Fenster gerade kein Platz."));
+                Spotlight.get().show(spot.node(), spot.area(), null);
+                String text = grid.text(index, heading);
+                return "Hervorgehoben: „" + heading + "“ in Zeile " + (index + 1) + (text.isEmpty() ? "" : ": " + text)
+                        + ". Die ganze Zeile: " + String.join(" | ", grid.row(index));
+            });
         }
         return Optional.empty();
     }

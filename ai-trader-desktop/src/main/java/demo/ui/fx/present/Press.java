@@ -63,10 +63,15 @@ public final class Press {
 
     /** The commands behind a menu, as they stand there now. */
     public List<String> entries() {
-        if (node instanceof MenuButton menu) return entries(menu.getItems());
-        if (node instanceof ValueChip chip) return entries(chip.items());
+        return entries(items());
+    }
+
+    /** What is in the menu behind it as far as that is known before it opens. */
+    List<MenuItem> items() {
+        if (node instanceof MenuButton menu) return menu.getItems();
+        if (node instanceof ValueChip chip) return chip.items();
         List<MenuItem> behind = AdvisorMay.menu(node);
-        return behind == null ? List.of() : entries(behind);
+        return behind == null ? List.of() : behind;
     }
 
     /** Whether an advisor may press it. */

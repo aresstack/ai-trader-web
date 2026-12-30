@@ -190,18 +190,18 @@ class PanelReaderTest {
     }
 
     @Test void pointsAtFieldsButtonsRowsAndCells() throws Exception {
-        assertTrue(onFx(() -> look(true).point("Kursziel", "", false)).startsWith("Hervorgehoben: die Einstellung „Kursziel“"));
+        assertTrue(onFx(() -> look(true).point("Kursziel", "")).startsWith("Hervorgehoben: die Einstellung „Kursziel“"));
         framed(target);
-        assertEquals("Hervorgehoben: der Knopf „Senden“.", onFx(() -> look(true).point("Senden", "", false)));
+        assertEquals("Hervorgehoben: der Knopf „Senden“.", onFx(() -> look(true).point("Senden", "")));
         framed(send);
         assertEquals(List.of(), done, "pointing presses nothing");
-        assertEquals("Hervorgehoben: Zeile 2 in Tabelle: TEST Beta | 3,40", onFx(() -> look(true).point("beta", "", false)));
+        assertEquals("Hervorgehoben: Zeile 2 in Tabelle: TEST Beta | 3,40", onFx(() -> look(true).point("beta", "")));
         Bounds row = framed(table);
-        assertEquals("Hervorgehoben: „Kurs“ in Zeile 2: 3,40. Die ganze Zeile: TEST Beta | 3,40", onFx(() -> look(true).point("Zeile 2 > Kurs", "", false)));
+        assertEquals("Hervorgehoben: „Kurs“ in Zeile 2: 3,40. Die ganze Zeile: TEST Beta | 3,40", onFx(() -> look(true).point("Zeile 2 > Kurs", "")));
         Bounds cell = framed(table);
         assertTrue(cell.getWidth() < row.getWidth() / 2, "one cell, not the row: " + cell + " in " + row);
-        assertTrue(onFx(() -> look(true).point("Zeile 1 > Im Chart ansehen", "", false)).startsWith("Hervorgehoben: „Im Chart ansehen“ in Zeile 1"));
-        assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Hebel", "", false)));
+        assertTrue(onFx(() -> look(true).point("Zeile 1 > Im Chart ansehen", "")).startsWith("Hervorgehoben: „Im Chart ansehen“ in Zeile 1"));
+        assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Hebel", "")));
     }
 
     @Test void rowsScrolledOutAndColumnsWithoutRoomReadAsTheyWouldLook() throws Exception {
@@ -233,7 +233,7 @@ class PanelReaderTest {
         String text = onFx(() -> look(true).describe(3, 150, ""));
         assertTrue(text.contains("Spalten: Name | Beschreibung | Veränderung (gerade kein Platz)"), text);
         assertTrue(text.contains("  150: TEST 150 | Ein langer Text zum Wert Nummer 150 | +1,50 %\n"), text);
-        IllegalArgumentException noRoom = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Veränderung", "", false)));
+        IllegalArgumentException noRoom = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Veränderung", "")));
         assertTrue(noRoom.getMessage().contains("kein Platz"), noRoom.getMessage());
     }
 
@@ -247,7 +247,7 @@ class PanelReaderTest {
 
     @Test void opensAMenuAndChoosesNothing() throws Exception {
         more.getItems().forEach(item -> item.setOnAction(event -> done.add(item.getText())));
-        String said = onFx(() -> look(true).point("Mehr > Drucken", "", false));
+        String said = onFx(() -> look(true).point("Mehr > Drucken", ""));
         assertTrue(said.startsWith("Geöffnet: das Menü „Mehr“, hervorgehoben darin: Drucken …"), said);
         assertTrue(onFx(more::isShowing));
         onFx(() -> {
