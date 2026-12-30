@@ -51,7 +51,7 @@ Nutzer war. Stürzt das Programm mittendrin ab, räumt der nächste Start die Pe
 | `LessonCard`, `LessonBar` | die Karte neben dem gezeigten Ort und die Leiste am unteren Rand des Hauptfensters |
 
 - Gesprochen wird mit der Stimme des Beraters. Ohne Stimme steht der Text nur auf der Karte und wartet die Lesezeit ab.
-- Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach weiteren 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
+- Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
   vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
 - Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.
 - „Fragen“ hält an und öffnet die Berater mit dem Berater der Lektion. Er bekommt Lektion und Schritt mit. Nur diese Frage
