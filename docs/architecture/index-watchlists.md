@@ -23,7 +23,5 @@ Der Marktüberblick ist ohne manuelles Eintippen von Werten nutzbar: DAX, MDAX, 
 
 ## Perspektiven
 
-Gilt nur für neue Profile; gespeicherte Perspektiven bleiben unverändert.
-
-- Marktüberblick: Watchlist (links oben), Indizes (links unten), Nachrichten (rechts unten); Chart und Kurse im Zentrum, beide in Gruppe A.
-- Handelsplatzvergleich (neu): Suche, Order (Handelsplatzwahl) und Nachrichten; Kurse und Chart im Zentrum. Sobald ein eigenes Handelsplatzvergleich-Panel existiert (Ticket #8), ersetzt es hier die Kurse.
+Der „Marktüberblick“ zeigt Watchlist und Indizes links, Nachrichten rechts, Chart, Kurse und Ereigniskalender in der
+Mitte. Alle Vorlagen stehen in `docs/oberflaeche/fensterplaetze.md`.

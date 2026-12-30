@@ -1,0 +1,224 @@
+package com.aresstack.aitrader.domain.product;
+
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.product.ProductSituation.Level;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+/** Puts what is known about a product into plain German. Every window and every advisor uses the same words. */
+public final class ProductText {
+    private static final DecimalFormatSymbols GERMAN = DecimalFormatSymbols.getInstance(Locale.GERMANY);
+    private static final DateTimeFormatter SHORT_DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
+    private static final DateTimeFormatter DAY_AND_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
+    /** Moves smaller than this are none. */
+    private static final double NOTHING = 0.0005;
+    /** Less than this a day is not worth a sentence. */
+    private static final BigDecimal SMALL_CHANGE = new BigDecimal("0.10");
+
+    private ProductText() {
+    }
+
+    /** What the product is in a few words, e.g. "Discount-Call auf Demo Industrie AG"; the name of a security that is no product. */
+    public static String title(ProductLink link) {
+        if (!link.product()) return link.instrument().name();
+        String kind = link.type() == ProductType.UNKNOWN ? product(link).substring(4) : link.type().label();
+        return link.known() ? kind + " auf " + link.subject().name() : kind;
+    }
+
+    /**
+     * What the product is with its terms, e.g. "Discount-Call auf Demo Industrie AG, Basispreis 78,00 €, läuft bis
+     * 19.06.2026"; for tooltips of titles and rows. The name of a security that is no product.
+     */
+    public static String describe(ProductLink link) {
+        if (!link.product()) return link.instrument().name();
+        List<String> parts = new ArrayList<>(List.of(title(link)));
+        link.terms().ifPresent(terms -> {
+            String currency = link.subject().isIndex() ? "PKT" : terms.underlyingCurrency();
+            if (link.type().hasBarrier()) level(parts, "Knock-out bei ", terms.barrier(), currency);
+            else level(parts, "Basispreis ", terms.strike(), currency);
+            level(parts, "Höchstbetrag ab ", terms.cap(), currency);
+            if (!link.type().hasBarrier()) level(parts, "Barriere ", terms.barrier(), currency);
+            if (terms.certificate().factor() != null) parts.add("Faktor " + AlertText.number(terms.certificate().factor()));
+        });
+        link.lastDay().ifPresent(day -> parts.add("läuft bis " + SHORT_DAY.format(day)));
+        if (link.endless()) parts.add("läuft ohne Ende");
+        return String.join(", ", parts);
+    }
+
+    private static void level(List<String> parts, String name, BigDecimal price, String currency) {
+        if (price != null && price.signum() > 0) parts.add(name + AlertText.price(price, currency));
+    }
+
+    /** How much time and movement the product still needs, in one to three short sentences; empty when nothing is known. */
+    public static String sentence(ProductSituation situation) {
+        ProductLink link = situation.link();
+        String share = underlying(link.subject());
+        String product = product(link);
+        LocalDate today = situation.today();
+        if (link.ended(today)) return capital(product) + " ist am " + day(link.lastDay().orElseThrow(), today) + " ausgelaufen.";
+        if (situation.knockedOut()) {
+            return capital(share) + " hat die Barriere bei " + price(situation.barrier().orElseThrow(), situation) + " erreicht, " + product + " ist verfallen.";
+        }
+        List<String> sentences = new ArrayList<>();
+        if (situation.gap().isEmpty()) {
+            if (link.type() == ProductType.FACTOR_LONG || link.type() == ProductType.FACTOR_SHORT) return factor(link, share, product);
+            if (link.endless()) {
+                if (situation.holding().isPresent()) movement(situation, share, product).ifPresent(sentences::add);
+                else leverage(situation, share, product).ifPresent(sentences::add);
+                barrier(situation, share, product).ifPresent(sentences::add);
+            } else {
+                movement(situation, share, product).ifPresent(sentences::add);
+                passingDay(situation).ifPresent(sentences::add);
+                barrier(situation, share, product).ifPresent(sentences::add);
+            }
+        }
+        return sentences.isEmpty() ? remaining(situation, share, product) : String.join(" ", sentences);
+    }
+
+    /** "Aktie bei 150,00 $ am 20. März: Der Schein ist dann etwa 1,85 € wert."; empty when it cannot be told. */
+    public static Optional<String> whatIf(ProductSituation situation, BigDecimal underlying, LocalDate day) {
+        return situation.priceAt(underlying, day).map(price -> capital(underlying(situation.link().subject())).substring(4) + " bei "
+                + AlertText.price(underlying, situation.underlyingCurrency()) + (day.isAfter(situation.today()) ? " am " + day(day, situation.today()) : " heute")
+                + ": " + capital(product(situation.link())) + " ist dann etwa " + piece(price, situation) + " wert.");
+    }
+
+    /** What the underlying has to do until the last day, or now for a product without end. */
+    private static Optional<String> movement(ProductSituation situation, String share, String product) {
+        boolean rising = situation.link().type().gainsWhenUnderlyingRises();
+        String until = situation.lastDay().map(day -> " bis " + day(day, situation.today())).orElse("");
+        boolean held = situation.holding().flatMap(Holding::cost).isPresent();
+        Optional<Level> breakEven = situation.breakEven();
+        if (breakEven.isEmpty()) return hopeless(situation, product);
+        if (breakEven.get().move() == null) return Optional.empty();
+        double move = breakEven.get().move().doubleValue();
+        boolean reached = rising ? move <= NOTHING : move >= -NOTHING;
+        String verb = move > 0 ? "steigen" : "fallen";
+        String size = percent(move);
+        String text;
+        if (!reached) {
+            text = held ? capital(share) + " muss" + until + " noch " + size + " " + verb + ", damit du im Plus bist."
+                    : "Kaufst du jetzt, muss " + share + until + " " + size + " " + verb + ", damit du im Plus bist.";
+        } else if (Math.abs(move) < NOTHING) {
+            text = capital(share) + " darf" + until + " nicht " + (rising ? "fallen" : "steigen") + ", sonst machst du Verlust.";
+        } else {
+            text = (held ? capital(share) + " darf" : "Kaufst du jetzt, darf " + share) + until + (held ? " noch " : " ") + size + " " + verb
+                    + ", ohne dass du Verlust machst.";
+        }
+        return Optional.of(text);
+    }
+
+    /** The product pays less at best than it cost. */
+    private static Optional<String> hopeless(ProductSituation situation, String product) {
+        Optional<BigDecimal> paid = situation.holding().flatMap(Holding::cost);
+        if (paid.isEmpty() || situation.lastDay().isEmpty()) return Optional.empty();
+        return situation.most().filter(most -> most.compareTo(paid.get()) < 0).map(most -> capital(product) + " zahlt am " + day(situation.lastDay().get(), situation.today())
+                + " höchstens " + piece(most, situation) + ", du hast " + piece(paid.get(), situation) + " bezahlt.");
+    }
+
+    private static Optional<String> leverage(ProductSituation situation, String share, String product) {
+        return situation.leverage().filter(times -> times.abs().compareTo(BigDecimal.ONE) >= 0).map(times -> "Steigt " + share + " um 1 %, "
+                + (times.signum() > 0 ? "steigt " : "fällt ") + product + " um etwa " + percent(times.doubleValue() / 100) + ".");
+    }
+
+    private static Optional<String> passingDay(ProductSituation situation) {
+        String quiet = "Jeder Tag ohne Bewegung ";
+        if (situation.holding().isEmpty()) {
+            return situation.lossPerDayShare().map(BigDecimal::doubleValue).filter(share -> Math.abs(share) >= NOTHING)
+                    .map(share -> quiet + (share > 0 ? "kostet" : "bringt") + " etwa " + percent(share) + " vom Wert.");
+        }
+        return situation.lossPerDay().filter(loss -> loss.amount().abs().compareTo(SMALL_CHANGE) >= 0)
+                .map(loss -> quiet + (loss.signum() > 0 ? "kostet dich" : "bringt dir") + " etwa " + about(loss) + ".");
+    }
+
+    private static Optional<String> barrier(ProductSituation situation, String share, String product) {
+        ProductType type = situation.link().type();
+        boolean bonus = type == ProductType.BONUS_CERTIFICATE || type == ProductType.REVERSE_BONUS_CERTIFICATE;
+        if (!type.hasBarrier() && !bonus) return Optional.empty();
+        // Ended before the strike is reached, a product still pays the difference.
+        boolean rest = situation.strike().map(Level::price).filter(strike -> situation.barrier().filter(barrier -> barrier.price().compareTo(strike) != 0).isPresent()).isPresent();
+        String end = bonus ? "entfällt der Bonus." : rest ? "endet " + product + " und zahlt nur noch einen Rest." : "ist " + product + " wertlos.";
+        return situation.barrier().filter(level -> level.move() != null && level.move().signum() != 0).map(level ->
+                (level.move().signum() < 0 ? "Fällt " : "Steigt ") + share + (situation.link().endless() ? "" : " vorher") + " um " + percent(level.move().doubleValue())
+                        + " auf " + price(level, situation) + ", " + end);
+    }
+
+    private static String factor(ProductLink link, String share, String product) {
+        BigDecimal factor = link.terms().map(DerivativeTerms::certificate).map(terms -> terms.factor()).orElse(null);
+        if (factor == null) return "";
+        return "Bewegt sich " + share + " an einem Tag um 1 %, bewegt sich " + product + " um etwa " + percent(factor.doubleValue() / 100) + " in "
+                + (link.type() == ProductType.FACTOR_LONG ? "dieselbe" : "die andere") + " Richtung.";
+    }
+
+    /** Without a valuation: the days left and where the underlying stands. */
+    private static String remaining(ProductSituation situation, String share, String product) {
+        List<String> sentences = new ArrayList<>();
+        situation.daysLeft().ifPresent(days -> sentences.add(capital(product)
+                + (days == 0 ? " läuft heute aus." : days == 1 ? " läuft noch einen Tag." : " läuft noch " + days + " Tage.")));
+        situation.strike().map(Level::move).filter(move -> move != null && Math.abs(move.doubleValue()) >= NOTHING).ifPresent(move ->
+                sentences.add(capital(share) + " steht " + percent(1 / (1 + move.doubleValue()) - 1) + (move.signum() > 0 ? " unter" : " über") + " dem Basispreis."));
+        return String.join(" ", sentences);
+    }
+
+    // ── Words and numbers ───────────────────────────────────────
+
+    /** What moves a product, with its article: "die Aktie", "der Index", "der Fonds" or "der Basiswert". */
+    public static String underlying(Instrument underlying) {
+        if (underlying.isIndex()) return "der Index";
+        String type = underlying.type().strip().toLowerCase(Locale.ROOT);
+        return type.isEmpty() || type.equals("aktie") ? "die Aktie" : type.equals("fonds") || type.equals("etf") ? "der Fonds" : "der Basiswert";
+    }
+
+    /** What the user calls the product, with its article: "der Schein" or "das Zertifikat". */
+    public static String product(ProductLink link) {
+        String type = link.instrument().type().toLowerCase(Locale.ROOT);
+        boolean certificate = switch (link.type()) {
+            case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT, TURBO_LONG, TURBO_SHORT -> false;
+            case UNKNOWN -> type.contains("zertifikat") || type.contains("strukturiert") || type.contains("certificate");
+            default -> true;
+        };
+        return certificate ? "das Zertifikat" : "der Schein";
+    }
+
+    private static String capital(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    private static String day(LocalDate day, LocalDate today) {
+        return (day.getYear() == today.getYear() ? DAY : DAY_AND_YEAR).format(day);
+    }
+
+    private static String price(Level level, ProductSituation situation) {
+        return AlertText.price(level.price(), situation.underlyingCurrency());
+    }
+
+    /** What one piece costs or brings: cents, and three digits for a product that costs less than a euro. */
+    private static String piece(BigDecimal price, ProductSituation situation) {
+        return AlertText.price(price.setScale(price.compareTo(BigDecimal.ONE) < 0 ? 3 : 2, RoundingMode.HALF_UP), situation.currency());
+    }
+
+    /** "4 %", "3,6 %", "0,4 %", "12 %"; without a sign. */
+    private static String percent(double fraction) {
+        double size = Math.abs(fraction) * 100;
+        return new DecimalFormat(size < 9.95 ? "0.#" : "0", GERMAN).format(size) + " %";
+    }
+
+    /** "1,10 €" and, where cents say nothing, "135 €". */
+    private static String about(Money amount) {
+        BigDecimal size = amount.amount().abs();
+        return new DecimalFormat(size.compareTo(BigDecimal.valueOf(100)) < 0 ? "0.00" : "#,##0", GERMAN).format(size) + " " + AlertText.unit(amount.currency());
+    }
+}
