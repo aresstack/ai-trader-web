@@ -1,19 +1,19 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.trading.position.OwnPosition;
 import com.aresstack.aitrader.application.trading.position.PositionNote;
 import com.aresstack.aitrader.application.trading.position.PositionWatch;
 import com.aresstack.aitrader.application.trading.position.PositionWatch.Board;
 import com.aresstack.aitrader.application.trading.position.WatchedPosition;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.export.CsvExportDialog;
 import demo.ui.fx.export.ExportActions;
 import demo.ui.fx.export.PrintPages;
 import demo.ui.fx.export.PrintPreview;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
@@ -58,7 +58,8 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Everything the user holds, in the depot of the bank and in the practice accounts. What cannot wait stands at the top;
  * every position says in one sentence how it stands, and the button beside it does what helps. A click shows more about
- * it: beside the list, in a narrow window in its place. Nothing is sent from here.
+ * it: beside the list, in a narrow window in its place. A double click passes its value on to the windows that go by
+ * lists ({@link ListPick}). Nothing is sent from here.
  */
 public final class PositionsView extends BorderPane implements AutoCloseable {
     private enum Place { ALL, DEPOT, PRACTICE }
@@ -89,12 +90,15 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
     private final ContextMenu menu = new ContextMenu();
     private final Map<String, PositionCard> known = new HashMap<>();
     private final AtomicReference<Board> arrived = new AtomicReference<>();
+    private final ListPick<WatchedPosition> picks;
     private final InSight inSight;
     private final ChangeListener<String> wanted = (observable, before, key) -> wanted();
     private Subscription following = () -> { };
     private Board board;
     private List<WatchedPosition> shown = List.of();
     private WatchedPosition clicked;
+    /** In a narrow window: what the last click opened, until the mouse is pressed anew. */
+    private WatchedPosition opened;
     private String chosen;
     /** In a narrow window: whether one position stands in the place of the list. */
     private boolean inside;
@@ -112,6 +116,9 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
         detail = new PositionDetail(context, deeds, this::toList);
         beside = TradingUi.scroll(detail);
         beside.setFitToHeight(true);
+        beside.addEventFilter(MouseEvent.ANY, this::secondClick);
+        picks = ListPick.tiles(this, workspace, () -> shown, held -> InstrumentTransfer.of(held.position().instrument(), held.position().listing()))
+                .by(held -> held.position().key());
         chosen = memory.text(CHOSEN, "");
         getStyleClass().add("positions-view");
         setId("positions-view");
@@ -214,6 +221,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
             PositionCard card = known.computeIfAbsent(key, fresh -> card());
             // Play money never looks like the real thing; what bears no name lies in the depot.
             card.show(held, today, held.position().practising());
+            picks.tile(card, held);
             order.add(card);
         }
         known.keySet().retainAll(keys);
@@ -271,11 +279,9 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
         card.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress() || onButton(event)) return;
             card.requestFocus();
-            if (event.getClickCount() == 2) deeds.chart(card.held());
-            else {
-                choose(card.held(), true);
-                hand(card.held().position());
-            }
+            if (event.getClickCount() > 1) return;
+            choose(card.held(), true);
+            if (Boolean.TRUE.equals(slim)) opened = card.held();
         });
         card.setOnContextMenuRequested(event -> {
             clicked = card.held();
@@ -294,6 +300,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
                 }
             } else if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
                 choose(card.held(), true);
+                if (event.getCode() == KeyCode.ENTER) picks.pick(card.held());
             } else {
                 return;
             }
@@ -307,9 +314,14 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
         return false;
     }
 
-    /** The windows that go along with the choice, like after a click in the depot. */
-    private void hand(OwnPosition position) {
-        if (workspace != null) workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, position.instrument(), position.listing()));
+    /** The first of two clicks put the position in the place of its card, so the second one arrives here; it means the card, not a button that lies there now. */
+    private void secondClick(MouseEvent event) {
+        boolean pressed = event.getEventType() == MouseEvent.MOUSE_PRESSED, clicked = event.getEventType() == MouseEvent.MOUSE_CLICKED;
+        if (pressed && event.getClickCount() == 1) opened = null;
+        if (opened == null || event.getButton() != MouseButton.PRIMARY || event.getClickCount() < 2
+                || !pressed && !clicked && event.getEventType() != MouseEvent.MOUSE_RELEASED) return;
+        event.consume();
+        if (clicked && event.getClickCount() == 2) picks.pick(opened);
     }
 
     /** @param open whether a narrow window goes on to the position */

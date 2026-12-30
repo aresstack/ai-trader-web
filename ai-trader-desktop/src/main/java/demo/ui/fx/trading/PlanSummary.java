@@ -157,7 +157,7 @@ final class PlanSummary extends StackPane {
         if (!outlook.none()) {
             outlook.chancePerRisk().ifPresent(ratio -> detail("Chance je Euro Risiko", String.format(Locale.GERMANY, "%.2f €", ratio), "Mindestens das Doppelte ist üblich: Dann genügt es, wenn gut jeder dritte Kauf aufgeht."));
             if (!itself) detail("Wenn nichts passiert", TradingText.roundEuro(outlook.still().amount()), "Ergebnis, wenn " + share + " bis zum Ende der Haltedauer dort bleibt, wo sie beim Einstieg steht.".replace("sie", pronoun(share)));
-            detail("Gebühren", TradingText.money(outlook.costs()), outlook.costsAssumed() ? "Kauf und Verkauf zusammen, geschätzt nach dem üblichen Preis deiner Bank." : "Kauf und Verkauf zusammen, nach dem Preisverzeichnis deiner Bank.");
+            detail("Gebühren", TradingText.money(outlook.costs()), outlook.costsAssumed() ? "Kauf und Verkauf zusammen, geschätzt nach dem üblichen Preis deiner Bank." : "Kauf und Verkauf zusammen, nach der Preisliste deiner Bank.");
             if (!itself) {
                 detail("Papier beim Einstieg", TradingText.money(new Money(outlook.buy(), "EUR")), "Was ein Stück kostet, wenn " + share + " am Einstieg steht.");
                 detail("Papier am Stopp", TradingText.money(new Money(outlook.atStop(), "EUR")), "Was ein Stück noch bringt, wenn der Stopp greift.");

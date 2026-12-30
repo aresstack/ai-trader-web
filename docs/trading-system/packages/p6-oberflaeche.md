@@ -14,7 +14,7 @@ Stand: 2026-12-22. Keine Vertragsdatei geändert. Alle Fenster sprechen nur mit 
 | `StrategiesView` | `trading` | Katalog, Testparameter, Prüfung am Instrument im Fokus, Abdeckung |
 | `ProductComparisonView` | `trading` | Finder-Treffer einfrieren, nach Nutzen für den Plan vergleichen, Szenarien, Rechenweg |
 | `EvaluationView` | `trading` | Import mit Vorschau, Handelsideen, Läufe, Vergleichsdepot; echt und simuliert getrennt |
-| `TariffView` | `trading` | eigenen Gebührentarif in einer Tabelle prüfen, korrigieren, bestätigen |
+| `TariffView` | `trading` | einzelne Regeln der Preisliste in einer Tabelle ändern; Einstieg über Einstellungen → Gebühren |
 | `TradingActions`, `TradingWorkbench` | `trading` | Übergaben zwischen den Fenstern: Plan in Arbeit, Finder-Angebot, Wunsch nach einer These |
 | `OrderTicketNote` | `trading` | Tarifgebühr, freie Stücke und Rest für die Ordermaske in Worten |
 | `TradingPanels`, `trading.css` | `trading`, Ressourcen | Anschlussstelle der fünf Fenster und ihr Aussehen |
@@ -30,7 +30,7 @@ erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten
 - Ein neues Fenster übernimmt das Instrument im Fokus bzw. den Plan in Arbeit. Daten laden von
   selbst; Eingaben rechnen nach kurzer Pause neu, es gibt keinen „Laden“- oder „Rechnen“-Knopf.
 - Während eine neue Antwort aussteht, ist das alte Ergebnis ausgeblendet.
-- Unbekannt bleibt unbekannt: unbestätigter Tarif, fehlende Kostenauskunft, veralteter Bestand
+- Unbekannt bleibt unbekannt: eine Gebühr, die die Preisliste nicht nennt, fehlende Kostenauskunft, veralteter Bestand
   stehen in Worten da, nie als 0.
 - Mehr verkaufen als vorhanden wird vor jeder Rechnung abgelehnt („Es fehlen N Stück“).
 - „In die Ordermaske“ füllt nur die Maske. Aus keinem dieser Fenster wird eine Order gesendet,
@@ -40,7 +40,7 @@ erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten
   auslösende Meldung. Weicht dieselbe Sache später ab (Termin verschoben, Abstand um einen
   Prozentpunkt oder mehr anders, neue Insidermeldungen), steht das hervorgehoben mit dem Zeitpunkt
   des Bemerkens darunter. Der ursprüngliche Eintrag wird nie überschrieben.
-- Im Tarif wird „1.000“ als mehrdeutig abgelehnt (tausend oder eins); verlangt wird 1000.
+- Beträge liest das Programm überall gleich: „1.000“ ist tausend, „9,90“ neun Euro neunzig.
 
 ## Demo-Klickpfad
 
@@ -63,7 +63,7 @@ Start mit `--demo` (ganze Anwendung, siehe [../../demo-modus.md](../../demo-modu
 5. Unter „Einstieg dimensionieren“ Kursziel 105, 15 Tage, Risikobudget 500 eintragen, „Als neue
    Planversion festhalten“, Budget 2000: größte Stückzahl zum Brief und „Stressverlust dieser
    Größe“ mit Betrag und Szenario, gemessen am Risikobudget.
-6. „Gebührentarif ansehen und bestätigen“ zeigt im Demo-Modus den synthetischen Tarif (nur lesen).
+6. „Gebühren ansehen“ öffnet die Einstellungen auf der Seite „Gebühren“. Sie zeigt auch im Demo-Modus, was comdirect nimmt.
 7. Fenster schließen und neu öffnen: Plan, Produkt und Eingaben sind wieder da.
 
 ## Tests
@@ -75,7 +75,7 @@ Start mit `--demo` (ganze Anwendung, siehe [../../demo-modus.md](../../demo-modu
 | `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew build` | grün |
 
 `TradePlanFeeCaseTest` fährt den Gebührenfall einmal mit Test-Stellvertreter und einmal mit der
-echten Kostenplanung (`CostModule`, Demo-Tarif). `TariffViewTest` bestätigt eine Vorlage in der
+echten Kostenplanung (`CostModule`, Demo-Tarif). `TariffViewTest` ändert eine Regel der Preisliste in der
 Tabelle und prüft, dass die Kostenplanung danach ohne Neustart damit rechnet.
 `TradingHandOverTest` prüft Ordermasken-Hinweis und die Übergabe einer Meldung an eine neue These.
 `PlanObservationsTest` prüft, dass ein festgehaltener Termin samt Quelle und Datenstand stehen
@@ -87,7 +87,7 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 | Pfad | Stand |
 |---|---|
 | Handelsplan, Ausstiegsvorschau mit Demo-Tarif | nur Fixture (UI-Test mit echter Kostenplanung) |
-| Tarif bestätigen | nur Fixture; mit dem echten Preisverzeichnis unverifiziert |
+| Preisliste ändern | mit der Preisliste von comdirect geprüft |
 | Ordermaske: Tarifgebühr, freie Stücke | nur Fixture |
 | Produktvergleich aus Finder-Treffern | nur Fixture; mit echten Finder-Zeilen unverifiziert |
 | Positionsüberwachung, Strategien | nur Fixture (Demo-Lauf mit den echten Modulen des Planpakets) |

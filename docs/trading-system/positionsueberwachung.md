@@ -12,8 +12,10 @@ Position steht da, was los ist, und daneben der eine Knopf, der hilft. Gesendet 
 | Position | Ergebnis, Ergebnis am Stopp und am Ziel, alle Hinweise, Knöpfe, Kursverlauf mit den Marken, bei einem Schein seine Lage, dazu was dafür und was dagegen spricht. |
 
 Ist das Fenster breit, stehen Liste und Position nebeneinander. In der Seitenspalte steht die Position an der Stelle der
-Liste, ein Pfeil führt zurück. Ein Klick auf eine Karte wählt den Wert auch in den anderen Fenstern, ein Doppelklick öffnet
-seinen Chart. Mit den Pfeiltasten geht es von Karte zu Karte, die Eingabetaste öffnet sie.
+Liste, ein Pfeil führt zurück. Ein Klick auf eine Karte zeigt nur die Position. Ein Doppelklick gibt ihren Wert an alle
+verknüpften Fenster weiter, und ein gepunkteter Rahmen zeigt, welche Position das ist
+([`ListPick`](../oberflaeche/bausteine.md#listen-die-andere-fenster-steuern-listpick)). Mit den Pfeiltasten geht es von Karte
+zu Karte. Die Leertaste wirkt wie ein Klick, die Eingabetaste wie ein Doppelklick.
 
 Dringendes steht oben. Die Reihenfolge ändert sich nur, solange die Maus nicht über der Liste ist, damit niemand
 danebenklickt.

@@ -1,7 +1,10 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.domain.MarketScope;
+
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Every view the workspace can show. A panel of any kind may sit in one of the four tool slots
@@ -135,6 +138,32 @@ public enum PanelKind {
                  FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY, STRATEGIES -> true;
             default -> false;
         };
+    }
+
+    /**
+     * What the list of such a window can be narrowed to: to a place, to a line of business, to both or, like every
+     * window that shows one instrument only, to neither. A choice in one window narrows all windows linked with it as
+     * far as they are named here; the desktop hands it to the window with {@code WorkspacePanel.scopeChanged}.
+     */
+    public Set<MarketScope.Part> narrowedBy() {
+        return switch (this) {
+            case INDICES -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
+            default -> Set.of();
+        };
+    }
+
+    /** Kinds with a list to pick an instrument from: a pick goes where the window's link leads. */
+    public boolean lists() {
+        return switch (this) {
+            case WATCHLIST, PORTFOLIO, ORDERS, SEARCH, INDICES, POSITIONS, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
+                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL -> true;
+            default -> false;
+        };
+    }
+
+    /** Whether the windows of this kind can be linked with others. */
+    public boolean linkable() {
+        return instrumentBound() || lists() || !narrowedBy().isEmpty();
     }
 
     /**

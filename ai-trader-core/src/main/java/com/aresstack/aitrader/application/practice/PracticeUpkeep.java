@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -341,7 +342,7 @@ final class PracticeUpkeep {
         for (PracticeInstrument share : broker.with(account, book -> book.snapshot().instruments().values().stream()
                 .filter(entry -> entry.terms() == null).toList()).orElse(List.of())) {
             String group = market.feeGroup(share.instrument());
-            if (group.equals("WARRANT") || group.equals("CERTIFICATE")) continue;
+            if (ProductType.issued(group)) continue;
             List<PracticeMarket.Dividend> paid;
             try {
                 paid = market.dividends(share.instrument(), share.currency(), after, today);

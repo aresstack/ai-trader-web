@@ -16,6 +16,7 @@ auftaucht. Kommentare, Namen im Code und englische Texte für Entwickler und Mod
 | **Stopp**, **Stopps** (der Kurs, bei dem du aussteigst, und sein Feld) | Stop | Name der Orderart, siehe unten |
 | **Rücktest** (eine Regel an alten Kursen durchrechnen) | Rückrechnung, Backtest | im Lexikon unter „auch“ |
 | **Rücklauf** (der Kurs kommt nach einem Ausbruch noch einmal zum alten Niveau zurück) | Rücktest | |
+| **Preisliste** (was die Bank für eine Order nimmt) | Gebührentarif, Preisverzeichnis | „Preis- und Leistungsverzeichnis“ als Name der Quelle |
 | **Fenster** | Panel | |
 | **Suche** (nach Optionsscheinen und Zertifikaten) | Finder | Suchwort für die Einstellungen |
 | **comdirect** (woher Firmendaten und Suchtreffer kommen) | Informer | „Comdirect Informer“ als Name der Quelle |
