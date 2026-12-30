@@ -237,7 +237,7 @@ final class PracticeBook {
     PracticeOrder place(String requestId, OrderDraft draft, PracticeExit exit, String origin, PracticeInstrument known, BigDecimal market,
                         Instant now, Pricing pricing) {
         PracticeOrder.Terms terms = PracticeOrder.Terms.of(draft);
-        PracticeOrder.Terms selling = exit == null ? null : exit.selling(terms, market);
+        List<PracticeOrder.Terms> afterwards = afterwards(draft, exit, market);
         if (known.instrument().isIndex()) {
             throw new OrderRejectedException("Einen Index kann man nicht handeln. Es gibt ETFs, Optionsscheine und Zertifikate darauf.");
         }
@@ -260,9 +260,30 @@ final class PracticeBook {
                 expiry(terms, now, calendar), List.of(), "");
         orders.put(order.id(), order);
         instruments.putIfAbsent(known.instrument().id(), traded);
-        if (draft.followUp() != null) sleep(order, PracticeOrder.Terms.of(draft.followUp()), now);
-        if (selling != null) sleep(order, selling, now);
+        afterwards.forEach(next -> sleep(order, next, now));
         return order;
+    }
+
+    /**
+     * What is to wait for an order: the one entered to follow it, and the sale at stop or target.
+     *
+     * @throws OrderRejectedException when stop or target does not fit the price of the purchase
+     */
+    static List<PracticeOrder.Terms> afterwards(OrderDraft draft, PracticeExit exit, BigDecimal market) {
+        PracticeOrder.Terms terms = PracticeOrder.Terms.of(draft);
+        List<PracticeOrder.Terms> waiting = new ArrayList<>();
+        if (draft.followUp() != null) {
+            waiting.add(PracticeOrder.Terms.of(draft.followUp()));
+            fitting(terms, waiting.getFirst(), market);
+        }
+        PracticeOrder.Terms selling = exit == null ? null : exit.selling(terms, market);
+        if (selling != null) waiting.add(selling);
+        return waiting;
+    }
+
+    /** A sale that waits for a purchase has to make sense at its price; anything else that waits may stand where it likes. */
+    private static void fitting(PracticeOrder.Terms purchase, PracticeOrder.Terms sale, BigDecimal market) {
+        if (purchase.side() == OrderDraft.Side.BUY && sale.side() == OrderDraft.Side.SELL) PracticeExit.of(sale).around(purchase, market);
     }
 
     /** An order that waits for the execution of another one. */
@@ -292,9 +313,22 @@ final class PracticeBook {
         TradingCalendar calendar = pricing.calendar(next.listing().exchangeId());
         checkValidity(next, now, calendar);
         PracticeOrder changed = order.changed(next, now, change.validUntil() == null ? order.expiresAt() : expiry(next, now, calendar));
+        if (change.limit() != null || change.stop() != null) {
+            Optional.ofNullable(orders.get(order.parentId())).filter(parent -> order.state() == State.DORMANT)
+                    .ifPresent(parent -> fitting(parent.terms(), next, market));
+            followUps(order).forEach(sleeping -> fitting(next, sleeping.terms(), market));
+        }
         if (order.working()) cover(next, changed.conditions(), instruments.get(instrumentOf(order)), market, now, pricing, order.id());
         orders.put(orderId, changed);
+        for (PracticeOrder sleeping : followUps(order)) {
+            // It is about the same pieces, unless the user has given it a number of its own.
+            if (same(sleeping.terms().quantity(), old.quantity())) put(sleeping.pieces(next.quantity(), now));
+        }
         return changed;
+    }
+
+    private static boolean same(BigDecimal left, BigDecimal right) {
+        return left.compareTo(right) == 0;
     }
 
     PracticeOrder cancel(String orderId, Instant now) {
@@ -389,7 +423,8 @@ final class PracticeBook {
         PracticeInstrument instrument = instruments.get(instrumentOf(order)).at(order.terms().listing());
         Optional<Charge> priced = charge(order.terms().pieces(quantity), instrument, price, time, pricing);
         if (priced.isEmpty()) {
-            put(order.waitingFor("Wartet auf den Wechselkurs für " + instrument.currency() + "."));
+            // As if nobody had looked yet: the price that was found is found again once the rate is there.
+            put(orders.get(order.id()).waitingFor("Wartet auf den Wechselkurs für " + instrument.currency() + "."));
             return List.of();
         }
         Charge charge = priced.get();
@@ -413,7 +448,7 @@ final class PracticeBook {
         put(done);
         List<PracticeEvent> events = new ArrayList<>();
         events.add(event(PracticeEvent.Kind.EXECUTED, done, booking));
-        if (next == State.FILLED) events.addAll(wakeFollowUps(done, time, pricing)); else dropFollowUps(done, time, "Die Order davor wurde nicht ganz ausgeführt.");
+        events.addAll(wakeFollowUps(done, quantity, time, pricing));
         return events;
     }
 
@@ -432,9 +467,11 @@ final class PracticeBook {
         return List.of(event(PracticeEvent.Kind.REFUSED, refused, null));
     }
 
-    private List<PracticeEvent> wakeFollowUps(PracticeOrder parent, Instant at, Pricing pricing) {
+    /** @param executed pieces the order before was executed with, which can be fewer than ordered */
+    private List<PracticeEvent> wakeFollowUps(PracticeOrder parent, BigDecimal executed, Instant at, Pricing pricing) {
         List<PracticeEvent> events = new ArrayList<>();
-        for (PracticeOrder dormant : followUps(parent)) {
+        for (PracticeOrder sleeping : followUps(parent)) {
+            PracticeOrder dormant = overWhatIsThere(sleeping, parent, executed, at);
             PracticeOrder.Terms terms = dormant.terms();
             Instant expires = terms.validity() == OrderDraft.Validity.GOOD_TILL_DATE && !pricing.calendar(terms.listing().exchangeId())
                     .sessionEnd(terms.validUntil()).isAfter(at) ? at : expiry(terms, at, pricing.calendar(terms.listing().exchangeId()));
@@ -447,6 +484,15 @@ final class PracticeBook {
             }
         }
         return events;
+    }
+
+    /** A stop over more pieces than there are would be refused and leave those that are there without any. */
+    private PracticeOrder overWhatIsThere(PracticeOrder sleeping, PracticeOrder parent, BigDecimal executed, Instant at) {
+        BigDecimal ordered = sleeping.terms().quantity();
+        BigDecimal pieces = same(ordered, parent.terms().quantity()) ? executed : ordered;
+        BigDecimal free = sleeping.terms().side() == OrderDraft.Side.SELL ? free(instrumentOf(sleeping), "") : pieces;
+        if (free.signum() > 0) pieces = pieces.min(free);
+        return same(pieces, ordered) ? sleeping : sleeping.pieces(pieces, at);
     }
 
     private void dropFollowUps(PracticeOrder parent, Instant at, String reason) {
@@ -466,6 +512,18 @@ final class PracticeBook {
             if (booking.kind().removesPieces()) held = held.subtract(booking.quantity());
         }
         return held;
+    }
+
+    /** What was in the account at the end of a day or came into it later: the securities whose prices tell its value since. */
+    List<PracticeInstrument> heldSince(LocalDate day, ZoneId zone) {
+        Instant end = day.plusDays(1).atStartOfDay(zone).toInstant();
+        Map<String, BigDecimal> held = new LinkedHashMap<>();
+        for (PracticeBooking booking : bookings) {
+            boolean bought = booking.kind() == PracticeBooking.Kind.BUY;
+            if (!bought && (!booking.kind().removesPieces() || !booking.time().isBefore(end))) continue;
+            held.merge(booking.instrumentId(), bought ? booking.quantity() : booking.quantity().negate(), BigDecimal::add);
+        }
+        return held.entrySet().stream().filter(entry -> entry.getValue().signum() > 0).flatMap(entry -> instrument(entry.getKey()).stream()).toList();
     }
 
     boolean dividendBooked(String instrumentId, LocalDate exDay, ZoneId zone) {
@@ -629,7 +687,7 @@ final class PracticeBook {
             PracticeInstrument instrument = instruments.get(holding.instrumentId());
             Optional<BigDecimal> price = instrument == null ? Optional.empty() : close.apply(instrument, day);
             BigDecimal perEuro = instrument == null ? null : instrument.currency().equals("EUR") ? BigDecimal.ONE
-                    : pricing.perEuro(instrument.currency()).orElse(null);
+                    : pricing.perEuro(instrument.currency(), end.minusSeconds(1)).orElse(null);
             if (price.isEmpty() || perEuro == null) return Optional.empty();
             sum = sum.add(euros(holding.quantity().multiply(price.get()).multiply(instrument.factor()), perEuro));
         }
