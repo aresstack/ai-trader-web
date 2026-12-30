@@ -292,6 +292,7 @@ public final class AssistantTool implements AutoCloseable {
         root.setCenter(centre);
 
         input.setPromptText("Nachricht …");
+        input.setAccessibleText("Nachricht an den Berater");
         // Enter while the microphone listens ends the dictation as a second click does; the text is not sent yet.
         input.setOnAction(event -> {
             if (dictating) dictate();

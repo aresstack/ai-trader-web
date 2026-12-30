@@ -1,0 +1,69 @@
+package demo.ui.fx.settings;
+
+import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
+import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.application.defaults.Defaults;
+import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
+import com.aresstack.aitrader.application.shortcut.Shortcuts;
+import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.shell.SearchFieldWidth;
+import demo.ui.fx.sound.SoundDevice;
+import demo.ui.fx.timeframe.TimeframeSettings;
+import demo.ui.fx.ui.TooltipDelay;
+import demo.ui.fx.window.SnapSettings;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The pages of AiTrader's settings in the order of their tabs, and what they read and change. A new page is a
+ * class derived from {@link SettingsPage} and one line in {@link #create()}.
+ */
+public final class SettingsPages {
+    private final BrokerLoginSettings login;
+    private final KeePassLoginVault vault;
+    private final LoginLocatorSettings locators;
+    private Defaults defaults;
+    private IndicatorProfiles profiles;
+    private Shortcuts shortcuts;
+
+    public SettingsPages(BrokerLoginSettings login, KeePassLoginVault vault, LoginLocatorSettings locators) {
+        this.login = login;
+        this.vault = vault;
+        this.locators = locators;
+    }
+
+    /** The venue and chart defaults; without them the chart's venue is shown but not stored. */
+    public SettingsPages defaults(Defaults value) {
+        defaults = value;
+        return this;
+    }
+
+    /** The indicator profiles; without them new charts offer no profile. */
+    public SettingsPages indicatorProfiles(IndicatorProfiles value) {
+        profiles = value;
+        return this;
+    }
+
+    /** The key bindings; without them their page is left out. */
+    public SettingsPages shortcuts(Shortcuts value) {
+        shortcuts = value;
+        return this;
+    }
+
+    /** New pages with the values that hold now. */
+    public List<SettingsPage> create() {
+        List<SettingsPage> pages = new ArrayList<>(List.of(
+                new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get()),
+                new AppearancePage(SnapSettings.get()),
+                new ChartPage(profiles, TimeframeSettings.get()),
+                new VenuePage(defaults),
+                new ResearchPage(login, FinderDefaults.get()),
+                new SoundPage(SoundDevice.get()),
+                new AdvisorsPage()));
+        if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
+        pages.add(new LoginPage(login, vault, locators));
+        return pages;
+    }
+}

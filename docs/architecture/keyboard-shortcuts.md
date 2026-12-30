@@ -16,7 +16,7 @@ Der alte Pro-Trader hatte unter Einstellungen einen Editor „Tastaturbefehle“
 | Port | `application.port.ShortcutStore` | Persistenz der Abweichungen |
 | Desktop | `workspace.JsonShortcutStore` | `~/.ai-trader/shortcuts.json` |
 | Desktop | `shortcut.FxShortcuts` | Accelerators der Hauptszene, Tooltips und Menüanzeige; bindet bei Änderung sofort neu |
-| Desktop | `shortcut.ShortcutSettingsPane` | Reiter „Tastenkombinationen“ in den Einstellungen |
+| Desktop | `settings.ShortcutsPage` | Reiter „Tastenkombinationen“ in den [Einstellungen](settings-window.md) |
 
 ## Befehle und Standardbelegung
 
@@ -40,4 +40,4 @@ Die bisher fest verdrahteten Kombinationen (Strg+K, Strg+F, Strg+T, Strg+W, Strg
 
 ## Bedienung
 
-Einstellungen › Tastenkombinationen: Feld anklicken und Kombination drücken, Entf oder Rücktaste entfernt die Belegung, ↺ stellt den Standard einer Zeile wieder her, „Alle auf Standard zurücksetzen“ alle. Konflikte und unzulässige Kombinationen werden rot markiert und unter der Liste genannt; Speichern ist erst ohne Konflikte möglich. Nach dem Speichern gilt die neue Belegung sofort und nach einem Neustart weiter. Tooltips der Fensterknöpfe, der Platzhalter der globalen Suche und das Hamburger-Menü zeigen die aktuelle Belegung.
+Einstellungen › Tastenkombinationen: Feld anklicken und Kombination drücken, Entf oder Rücktaste entfernt die Belegung, ↺ stellt den Standard einer Zeile wieder her, „Alle auf Standard zurücksetzen“ alle. Konflikte und unzulässige Kombinationen werden rot markiert und unter der Seite genannt; Speichern ist erst ohne Konflikte möglich. Nach dem Speichern gilt die neue Belegung sofort und nach einem Neustart weiter. Tooltips der Fensterknöpfe, der Platzhalter der globalen Suche und das Hamburger-Menü zeigen die aktuelle Belegung.

@@ -27,6 +27,9 @@ import java.util.function.Supplier;
  * <p>Provider independent: the port may read public pages or an authorised customer session.
  */
 public final class SecurityInformation {
+    /** How long single ratings read with a login outrank mere counts read without one. */
+    private static final Duration KEEP_RATINGS = Duration.ofDays(30);
+
     private final SecurityInfoPort port;
     private final SecurityInfoStore store;
     private final Supplier<Duration> maxAge;
@@ -81,12 +84,14 @@ public final class SecurityInformation {
     }
 
     /**
-     * True when there is no snapshot, it is older than the configured maximum age, or it lacks a
-     * customer-only part that the session of a later login can now read; never in manual-only mode.
+     * True when there is no snapshot, it is older than the configured maximum age, a source it lacks
+     * can be read meanwhile, or it lacks a customer-only part that the session of a later login can
+     * now read; never in manual-only mode.
      */
     public boolean fundamentalsStale(String isin) {
         Optional<SecurityFundamentals> latest = fundamentals(isin);
         return stale(latest.map(SecurityFundamentals::collectedAt))
+                || maxAge.get() != null && latest.filter(port::incomplete).isPresent()
                 || latest.filter(snapshot -> snapshot.forecast() == DataAvailability.LOGIN_REQUIRED)
                         .map(SecurityFundamentals::collectedAt).filter(this::beforeCurrentLogin).isPresent();
     }
@@ -94,7 +99,8 @@ public final class SecurityInformation {
     public boolean analystsStale(String isin) {
         Optional<AnalystOpinions> latest = analysts(isin);
         return stale(latest.map(AnalystOpinions::collectedAt))
-                || latest.filter(snapshot -> snapshot.availability() == DataAvailability.LOGIN_REQUIRED)
+                // What was read without a login is less than the broker shows its customers.
+                || latest.filter(snapshot -> snapshot.availability() == DataAvailability.LOGIN_REQUIRED || !snapshot.authenticated())
                         .map(AnalystOpinions::collectedAt).filter(this::beforeCurrentLogin).isPresent();
     }
 
@@ -122,6 +128,12 @@ public final class SecurityInformation {
                 emit(new Event.Failed(isin, "Fundamentaldaten", failureText(snapshot.error())));
                 return fundamentals(isin).orElse(snapshot);
             }
+            if (port.partial(snapshot) && fundamentals(isin).filter(kept -> kept.available() && !port.partial(kept)
+                    && !port.incomplete(kept)).isPresent()) {
+                // One of several sources could not be read: what is stored knows more than this.
+                emit(new Event.Failed(isin, "Fundamentaldaten", failureText(snapshot.error())));
+                return fundamentals(isin).orElse(snapshot);
+            }
             store.appendFundamentals(snapshot);
             emit(new Event.FundamentalsUpdated(snapshot));
             return snapshot;
@@ -144,8 +156,10 @@ public final class SecurityInformation {
                 return analysts(isin).orElse(snapshot);
             }
             if (snapshot.availability() == DataAvailability.LOGIN_REQUIRED
-                    && analysts(isin).filter(AnalystOpinions::available).isPresent()) {
-                // Ratings read earlier stay visible when this login was not accepted.
+                    && analysts(isin).filter(AnalystOpinions::available).isPresent()
+                    || !snapshot.authenticated() && analysts(isin).filter(this::ratedRecently).isPresent()) {
+                // Ratings read earlier stay visible when this login was not accepted, and mere counts
+                // read without a login do not push single ratings with price targets aside.
                 emit(new Event.Failed(isin, "Analystenbewertungen", failureText(snapshot.error())));
                 return analysts(isin).orElse(snapshot);
             }
@@ -158,6 +172,11 @@ public final class SecurityInformation {
         } finally {
             end(isin + ":analysts");
         }
+    }
+
+    private boolean ratedRecently(AnalystOpinions kept) {
+        return kept.available() && kept.authenticated() && !kept.ratings().isEmpty()
+                && kept.collectedAt().plus(KEEP_RATINGS).isAfter(Instant.now());
     }
 
     /** Refresh only when stale; the automatic path views take when a security is selected. */

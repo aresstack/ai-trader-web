@@ -1,0 +1,36 @@
+package com.aresstack.aitrader.domain.ideas;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * A position of the user as the ideas look at it.
+ *
+ * @param security    the share whose price decides; for a derivative its underlying
+ * @param product     name of what is actually held when it is not the share itself; empty for a share
+ * @param quantity    pieces held
+ * @param gainPercent gain or loss of the position itself since the purchase; {@code null} when unknown
+ * @param stop        the stop the user set, in the currency of {@code security}; {@code null} for none
+ * @param target      the target the user set, in the currency of {@code security}; {@code null} for none
+ * @param since       day of the purchase; {@code null} when unknown
+ * @param practice    whether it is held in a practice account
+ * @param depot       name of the account; empty when there is only one
+ */
+public record HeldPosition(IdeaSecurity security, String product, BigDecimal quantity, Double gainPercent, BigDecimal stop,
+                           BigDecimal target, LocalDate since, boolean practice, String depot) {
+    public HeldPosition {
+        Objects.requireNonNull(security, "security");
+        product = product == null ? "" : product.strip();
+        depot = depot == null ? "" : depot.strip();
+    }
+
+    public boolean derivative() {
+        return !product.isEmpty();
+    }
+
+    /** What the user calls it. */
+    public String label() {
+        return product.isEmpty() ? security.name() : product;
+    }
+}

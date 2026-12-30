@@ -51,7 +51,13 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 WorkspaceConfiguration configuration = readPerspective(node);
                 if (configuration != null) result.add(configuration);
             }
-            return new PerspectiveSet(result, root.path("activeId").asText(null));
+            // Files from before the templates were counted have no such list; the set then knows what they had.
+            List<String> introduced = null;
+            if (root.path("introduced").isArray()) {
+                introduced = new ArrayList<>();
+                for (JsonNode template : root.path("introduced")) if (template.isTextual()) introduced.add(template.asText());
+            }
+            return new PerspectiveSet(result, root.path("activeId").asText(null), introduced);
         } catch (IOException failure) {
             throw new IllegalStateException("Perspektiven konnten nicht geladen werden.", failure);
         }
@@ -61,6 +67,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         ObjectNode root = json.createObjectNode();
         root.put("schemaVersion", WorkspaceConfiguration.SCHEMA_VERSION);
         if (set.activeId() != null) root.put("activeId", set.activeId());
+        ArrayNode introduced = root.putArray("introduced");
+        for (String template : set.introduced()) introduced.add(template);
         ArrayNode perspectives = root.putArray("perspectives");
         for (WorkspaceConfiguration configuration : set.perspectives()) perspectives.add(writePerspective(configuration));
         try {

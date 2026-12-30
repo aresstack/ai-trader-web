@@ -18,7 +18,7 @@ import java.util.function.IntFunction;
 
 /**
  * The trading places the globe shows. Session times are the regular hours of the main exchange
- * in local time; half days and one-off closures are not modelled.
+ * in local time. Shortened days are known for Frankfurt and New York; one-off closures are not modelled.
  *
  * <p>Exchange holidays are built in only where they follow fixed rules: Frankfurt, London, Paris,
  * Zurich and New York. For the other places {@link TradingCalendar#holidaysKnown()} is false and
@@ -56,7 +56,7 @@ public final class MarketCentres {
                 centre("johannesburg", "Johannesburg", "JSE", "ZA", MarketRegion.EUROPE_AFRICA, -26.20, 28.05,
                         weekdays("Africa/Johannesburg", 9, 0, 17, 0, null, today), null, null),
                 centre("newyork", "New York", "NYSE · Nasdaq", "US", MarketRegion.AMERICAS, 40.71, -74.01,
-                        weekdays("America/New_York", 9, 30, 16, 0, MarketCentres::newYork, today), null, null),
+                        VenueCalendars.newYork(), null, null),
                 centre("toronto", "Toronto", "TSX", "CA", MarketRegion.AMERICAS, 43.65, -79.38,
                         weekdays("America/Toronto", 9, 30, 16, 0, null, today), null, null),
                 centre("saopaulo", "São Paulo", "B3", "BR", MarketRegion.AMERICAS, -23.55, -46.63,
@@ -80,23 +80,6 @@ public final class MarketCentres {
         }
         return TradingCalendar.weekdays(ZoneId.of(zone), LocalTime.of(openHour, openMinute),
                 LocalTime.of(closeHour, closeMinute), closed);
-    }
-
-    /** NYSE: fixed days move to Friday or Monday when they fall on a weekend, except New Year on a Saturday. */
-    static Set<LocalDate> newYork(int year) {
-        Set<LocalDate> days = new HashSet<>();
-        LocalDate newYear = LocalDate.of(year, 1, 1);
-        if (newYear.getDayOfWeek() != DayOfWeek.SATURDAY) days.add(observed(newYear));
-        days.add(nth(year, 1, DayOfWeek.MONDAY, 3));
-        days.add(nth(year, 2, DayOfWeek.MONDAY, 3));
-        days.add(VenueCalendars.easterSunday(year).minusDays(2));
-        days.add(last(year, 5, DayOfWeek.MONDAY));
-        if (year >= 2022) days.add(observed(LocalDate.of(year, 6, 19)));
-        days.add(observed(LocalDate.of(year, 7, 4)));
-        days.add(nth(year, 9, DayOfWeek.MONDAY, 1));
-        days.add(nth(year, 11, DayOfWeek.THURSDAY, 4));
-        days.add(observed(LocalDate.of(year, 12, 25)));
-        return days;
     }
 
     /** London: bank holidays; days on a weekend are made up on the next free weekdays. */
@@ -125,14 +108,6 @@ public final class MarketCentres {
         return Set.of(LocalDate.of(year, 1, 1), LocalDate.of(year, 1, 2), easter.minusDays(2), easter.plusDays(1),
                 LocalDate.of(year, 5, 1), easter.plusDays(39), easter.plusDays(50), LocalDate.of(year, 8, 1),
                 LocalDate.of(year, 12, 24), LocalDate.of(year, 12, 25), LocalDate.of(year, 12, 26), LocalDate.of(year, 12, 31));
-    }
-
-    private static LocalDate observed(LocalDate day) {
-        return switch (day.getDayOfWeek()) {
-            case SATURDAY -> day.minusDays(1);
-            case SUNDAY -> day.plusDays(1);
-            default -> day;
-        };
     }
 
     /** Adds the day, or when it is a weekend or already taken the next free weekday. */

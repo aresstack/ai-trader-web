@@ -35,7 +35,7 @@ public final class PanelFactory {
         return switch (state.kind()) {
             case CHART -> new ChartPanel(state, context, workspace);
             case NEWS -> new NewsPanel(state, context, workspace);
-            case QUOTE -> new QuotePanel(context);
+            case QUOTE -> new QuotePanel(state, context, workspace);
             case PORTFOLIO -> new PortfolioPanel(context, workspace);
             case WATCHLIST -> new WatchlistPanel(state, context, workspace);
             case SEARCH -> {
@@ -70,7 +70,7 @@ public final class PanelFactory {
                     state, context, workspace);
             case EXCHANGES -> new ExchangesPanel(state, context, workspace);
             case TIME_AND_SALES -> new TimeAndSalesPanel(state, context, workspace);
-            case DEPTH -> new MarketDepthPanel(context);
+            case DEPTH -> new MarketDepthPanel(state, context, workspace);
             case COMPANY -> new CompanyPanel(context);
             case ANALYSTS -> new AnalystPanel(context);
             case FUNDAMENTAL_CHART -> new FundamentalChartPanel(context);

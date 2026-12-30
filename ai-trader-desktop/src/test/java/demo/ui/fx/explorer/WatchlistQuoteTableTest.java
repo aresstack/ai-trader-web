@@ -79,8 +79,26 @@ class WatchlistQuoteTableTest {
                 Optional.of(new BigDecimal("1234567")), now);
     }
 
+    /** The next alarm of a value, as another part of the application would supply it. */
+    private static final class Alarms implements SuppliedColumn {
+        private final Map<String, String> next = new ConcurrentHashMap<>(Map.of("SAP", "120,00"));
+        private volatile Runnable changed = () -> { };
+
+        @Override public QuoteColumn column() { return QuoteColumn.ALERT; }
+        @Override public Object value(WatchlistEntry entry) { return next.get(entry.listing().instrumentId()); }
+        @Override public void show(javafx.scene.control.IndexedCell<?> cell, WatchlistEntry entry, Object value) {
+            cell.setText(value == null ? "" : "bei " + value);
+        }
+        @Override public Subscription onChange(Runnable listener) {
+            changed = listener;
+            return () -> changed = () -> { };
+        }
+    }
+
     @Test void groupsSortLiveAndRestoreTheLayout() throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
+        Alarms alarms = new Alarms();
+        SuppliedColumn.offer(context -> alarms);
         Listing sap = listing("SAP"), sie = listing("SIE"), aapl = listing("AAPL"), msft = listing("MSFT"), bas = listing("BAS");
         MarketDataPort marketData = new MarketDataPort() {
             @Override public MarketDataSnapshot load(Listing value) { return null; }
@@ -200,6 +218,19 @@ class WatchlistQuoteTableTest {
             assertTrue(onFx(() -> explorer.get().options().stream().anyMatch(item -> "Als CSV exportieren …".equals(item.getText()))),
                     "the panel's options menu offers the export");
 
+            // A column switched on in the menu is kept; its width is only kept once the user has set it himself.
+            onFx(() -> { choose(QuoteColumn.VOLUME); choose(QuoteColumn.ALERT); return null; });
+            awaitTrue(() -> !reported.isEmpty() && reported.get(reported.size() - 1).visibleColumns()
+                    .containsAll(List.of(QuoteColumn.VOLUME, QuoteColumn.ALERT)));
+            assertTrue(reported.get(reported.size() - 1).columns().stream()
+                    .allMatch(column -> column.width() == QuoteColumn.parse(column.id()).orElseThrow().defaultWidth()));
+
+            // What another part supplies is shown and follows its changes.
+            awaitTrue(() -> texts().contains("bei 120,00"));
+            alarms.next.put("AAPL", "210,00");
+            alarms.changed.run();
+            awaitTrue(() -> texts().containsAll(List.of("bei 120,00", "bei 210,00")));
+
             // Folding a group is reported as part of this view's layout, also while one of its entries is selected.
             onFx(() -> { table().getRoot().getChildren().get(1).setExpanded(false); return null; });
             awaitTrue(() -> !reported.isEmpty() && reported.get(reported.size() - 1).collapsedGroups().equals(List.of("USA")));
@@ -244,6 +275,17 @@ class WatchlistQuoteTableTest {
             table.getSortOrder().setAll(List.of(column));
             return null;
         });
+    }
+
+    private void choose(QuoteColumn quote) {
+        table().getColumns().stream().filter(column -> column.getUserData() == quote).findFirst()
+                .ifPresent(column -> demo.ui.fx.ui.TableColumns.on(table()).choose(true, column));
+    }
+
+    /** The entries on screen. */
+    private List<String> texts() throws Exception {
+        return onFx(() -> table().lookupAll(".tree-table-cell").stream()
+                .map(cell -> ((javafx.scene.control.Labeled) cell).getText()).filter(java.util.Objects::nonNull).toList());
     }
 
     private TreeTableView<?> table() {
