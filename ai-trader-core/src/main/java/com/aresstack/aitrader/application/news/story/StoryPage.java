@@ -9,6 +9,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,11 +20,14 @@ import java.util.Set;
  * What a news window shows, in the order it is read: stories in sections, each with a caption. "Wichtiges" begins with
  * what came in since the user last looked. "Alles", "Meine Werte" and "Abos" go by day. "Dieser Wert" shows what is
  * about the security itself, then what only mentions it, and below that what else matters, so the window of a security
- * nobody writes about still tells something.
+ * nobody writes about still tells something. A search finds everything: the hits among the news the window shows come
+ * first, the others below them, each the newest first; with a caption for every day most captions would have one hit.
  */
 public record StoryPage(List<Section> sections) {
     /** What else matters stays a glance beside the security the window is about. */
     static final int BESIDES = 25;
+    /** Above the hits of a search outside of what the window shows, with and without any inside. */
+    static final String FURTHER = "Weitere Treffer", ELSEWHERE = "Treffer in allen Nachrichten";
 
     /**
      * @param caption empty where the section needs none
@@ -44,26 +49,56 @@ public record StoryPage(List<Section> sections) {
         sections = sections.stream().filter(section -> !section.stories().isEmpty()).toList();
     }
 
+    /** The page of these stories, found by what is written in them alone. */
     public static StoryPage of(Collection<NewsStory> stories, StoryFilter filter, Focus focus, NewsLook look, NewsInGerman german, Instant now, ZoneId zone) {
-        if (filter.scope() == Scope.THIS && focus.set()) return security(stories, filter, focus, look, german, now, zone);
-        // Without a security in the window there is nothing to narrow to; what matters is the better answer than everything.
-        Scope scope = filter.scope() == Scope.THIS ? Scope.IMPORTANT : filter.scope();
-        List<NewsStory> found = filter.with(scope).apply(stories, focus, german, now, zone);
-        return new StoryPage(scope == Scope.IMPORTANT ? byLook(found, look, now, zone) : byDay(found, now, zone));
+        return of(stories, filter, focus, look, StoryText.written(german), now, zone);
     }
 
-    private static StoryPage security(Collection<NewsStory> stories, StoryFilter filter, Focus focus, NewsLook look, NewsInGerman german, Instant now, ZoneId zone) {
-        List<NewsStory> own = filter.apply(stories, focus, german, now, zone);
-        Set<NewsStory> shown = Set.copyOf(own);
-        List<NewsStory> others = filter.with(Scope.IMPORTANT).apply(stories, focus, german, now, zone).stream()
-                .filter(story -> !shown.contains(story)).limit(BESIDES).toList();
-        String name = focus.label();
-        String to = name.isEmpty() ? "diesem Wert" : name;
+    /** @param said what a story can be found by */
+    public static StoryPage of(Collection<NewsStory> stories, StoryFilter filter, Focus focus, NewsLook look, StoryText said, Instant now, ZoneId zone) {
+        boolean security = filter.scope() == Scope.THIS && focus.set();
+        // Without a security in the window there is nothing to narrow to; what matters is the better answer than everything.
+        Scope scope = filter.scope() == Scope.THIS && !security ? Scope.IMPORTANT : filter.scope();
+        boolean searching = !said.words(filter.text()).none();
+        List<NewsStory> found = filter.with(scope).apply(stories, focus, said, now, zone);
+        List<Section> sections = new ArrayList<>(security ? security(found, focus) : searching ? List.of(new Section(hits(scope), false, false, found))
+                : scope == Scope.IMPORTANT ? byLook(found, look, now, zone) : byDay(found, now, zone));
+        if (searching) {
+            List<NewsStory> others = scope == Scope.ALL ? List.of() : without(found, filter.with(Scope.ALL).apply(stories, focus, said, now, zone));
+            sections.add(new Section(found.isEmpty() ? ELSEWHERE : FURTHER, false, false, others));
+        } else if (security) {
+            List<NewsStory> others = without(found, filter.with(Scope.IMPORTANT).apply(stories, focus, said, now, zone));
+            sections.add(new Section(found.isEmpty() ? "Keine Meldung zu " + called(focus) + ". Sonst wichtig" : "Außerdem wichtig", false, false, true,
+                    others.subList(0, Math.min(BESIDES, others.size()))));
+        }
+        return new StoryPage(sections);
+    }
+
+    /** What the hits among the news of the window are called. */
+    private static String hits(Scope scope) {
+        return switch (scope) {
+            case IMPORTANT -> "Wichtige Treffer";
+            case MINE -> "Treffer zu deinen Werten";
+            case FOLLOWED -> "Treffer in deinen Abos";
+            case ALL, THIS -> "";
+        };
+    }
+
+    private static List<NewsStory> without(List<NewsStory> shown, List<NewsStory> stories) {
+        Set<NewsStory> known = Collections.newSetFromMap(new IdentityHashMap<>());
+        known.addAll(shown);
+        return stories.stream().filter(story -> !known.contains(story)).toList();
+    }
+
+    private static List<Section> security(List<NewsStory> found, Focus focus) {
         // The news of an index are those of its market; they do not mention it.
-        String besides = !focus.country().isEmpty() ? "Aus diesem Markt" : "Erwähnt " + (name.isEmpty() ? "diesen Wert" : name);
-        return new StoryPage(List.of(new Section("Direkt zu " + to, false, false, own.stream().filter(focus::isAbout).toList()),
-                new Section(besides, false, false, own.stream().filter(story -> !focus.isAbout(story)).toList()),
-                new Section(own.isEmpty() ? "Keine Meldung zu " + to + ". Sonst wichtig" : "Außerdem wichtig", false, false, true, others)));
+        String besides = !focus.country().isEmpty() ? "Aus diesem Markt" : "Erwähnt " + (focus.label().isEmpty() ? "diesen Wert" : focus.label());
+        return List.of(new Section("Direkt zu " + called(focus), false, false, found.stream().filter(focus::isAbout).toList()),
+                new Section(besides, false, false, found.stream().filter(story -> !focus.isAbout(story)).toList()));
+    }
+
+    private static String called(Focus focus) {
+        return focus.label().isEmpty() ? "diesem Wert" : focus.label();
     }
 
     private static List<Section> byLook(List<NewsStory> found, NewsLook look, Instant now, ZoneId zone) {
