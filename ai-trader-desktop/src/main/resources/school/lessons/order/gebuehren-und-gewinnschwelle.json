@@ -6,10 +6,11 @@
   "needs": ["order/market-oder-limit"],
   "opening": "Dein Kaufkurs ist nicht deine Null. Bis du bei null bist, muss der Kurs erst einmal ein Stück steigen.",
   "steps": [
-    {"say": "Drei Dinge kosten bei jedem Handel: die Gebühr beim Kauf, die Gebühr beim Verkauf und die Spanne dazwischen. Was deine Bank nimmt, sagt dir dieser Knopf, lange bevor du etwas absendest.", "do": [{"open": {"window": "order", "instrument": "aktie"}}, {"point": {"window": "order", "target": "Kosten"}}]},
+    {"say": "Drei Dinge kosten bei jedem Handel: die Gebühr beim Kauf, die Gebühr beim Verkauf und die Spanne dazwischen. Sobald hier eine Menge steht, liest du darunter, was die Order kostet, lange bevor du etwas absendest.", "do": [{"open": {"window": "order", "instrument": "aktie"}}, {"point": {"window": "order", "target": "Menge"}}]},
     {"say": "Unser Beispiel: Du kaufst für fünfhundert Euro und zahlst zehn Euro für den Kauf und zehn für den Verkauf. Das sind vier Prozent, bevor irgendetwas passiert ist."},
-    {"ask": "Dieselbe Gebühr, aber du kaufst für fünftausend Euro. Wie viel Prozent sind es dann?", "choices": ["0,4 Prozent", "Auch 4 Prozent", "40 Prozent"], "right": 0, "because": ["Genau. Dieselben 20 Euro tun bei 5.000 Euro kaum noch weh.", "Die Gebühr ist fest, der Einsatz ist zehnmal so groß.", "Dann würde sich wirklich niemand mehr bewegen."]},
+    {"ask": "Dieselbe Gebühr, aber du kaufst für fünftausend Euro. Wie viel Prozent sind es dann?", "choices": ["0,4 Prozent", "Auch 4 Prozent", "40 Prozent"], "right": 0, "because": ["Genau. Meistens steigt die Gebühr mit dem Betrag ein wenig, aber viel langsamer als dein Einsatz.", "Die Gebühr ist hier dieselbe, aber der Einsatz ist zehnmal so groß.", "Dann würde sich wirklich niemand mehr bewegen."]},
     {"say": "Deshalb lohnen sich viele kleine Käufe selten. Und wer jede Woche hin und her handelt, arbeitet vor allem für seine Bank."},
+    {"say": "Es gibt Ausnahmen: Bei comdirect kosten Optionsscheine einiger Banken gar keine Gebühr, sobald eine Order tausend Euro groß ist. Welche Banken das sind, steht in den Einstellungen unter Gebühren.", "do": [{"point": {"window": "main", "target": "Menü > Einstellungen"}}]},
     {"say": "Dazu kommt die Spanne. Kaufst du für zehn Euro zehn und bekommst sofort nur zehn Euro, fehlt dir gleich ein Prozent."},
     {"say": "Zusammen ergibt das deine Gewinnschwelle. In unserem ersten Beispiel muss die Aktie also um etwas mehr als fünf Prozent steigen, damit du wirklich bei null bist.", "picture": "gewinnschwelle.svg"},
     {"ask": "Eine Aktie steigt um vier Prozent, deine Gewinnschwelle liegt bei fünf. Was hast du verdient?", "choices": ["Nichts, ich bin noch im Minus", "Vier Prozent", "Vier Prozent minus Steuern"], "right": 0, "because": ["Genau. Der Chart ist grün, dein Konto nicht.", "Vor Gebühren und Spanne, ja. Nach Gebühren und Spanne nicht.", "Steuern zahlst du erst auf einen Gewinn, und den gibt es hier nicht."]},
@@ -19,6 +20,9 @@
   ],
   "remember": "Die Gewinnschwelle ist Kaufkurs plus Gebühren plus Spanne. Je kleiner der Einsatz, desto weiter der Weg dorthin.",
   "next": ["order/im-uebungskonto", "risiko/wie-viel-darf-es-kosten"],
-  "terms": ["Gebühren", "Spanne", "Gewinnschwelle", "Einsatz"],
+  "terms": ["Gebühren", "Spanne", "Gewinnschwelle", "Einsatz", "Handelsaktion"],
+  "sources": [
+    {"title": "comdirect: Optionsscheine und Zertifikate ohne Ordergebühr ab 1.000 Euro", "url": "https://www.comdirect.de/wertpapierhandel/tradingspecials.html"}
+  ],
   "asOf": "2026-12-30"
 }
