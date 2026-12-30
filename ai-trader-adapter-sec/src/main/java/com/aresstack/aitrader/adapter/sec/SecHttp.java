@@ -1,12 +1,16 @@
 package com.aresstack.aitrader.adapter.sec;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.function.Supplier;
+import java.util.zip.GZIPInputStream;
 
 /**
  * The one place where the application talks to the SEC. EDGAR is public; the SEC asks automated
@@ -42,9 +46,22 @@ public final class SecHttp {
         if (wait > 0) Thread.sleep(wait);
         lastRequest = System.currentTimeMillis();
         HttpRequest request = HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(45))
-                .header("User-Agent", userAgent(contact.get())).header("Accept-Encoding", "identity").GET().build();
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        return new Response(response.statusCode(), response.body());
+                .header("User-Agent", userAgent(contact.get())).header("Accept-Encoding", "gzip").GET().build();
+        HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        return new Response(response.statusCode(), text(response));
+    }
+
+    /** The figures of all companies are twenty times as long unpacked, so the SEC is asked for packed answers. */
+    private static String text(HttpResponse<byte[]> response) throws IOException {
+        byte[] body = response.body();
+        if (response.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase).isPresent()) {
+            try (GZIPInputStream unpacked = new GZIPInputStream(new ByteArrayInputStream(body))) {
+                body = unpacked.readAllBytes();
+            }
+        }
+        Charset charset = response.headers().firstValue("Content-Type").map(String::toLowerCase)
+                .filter(type -> type.contains("charset=iso-8859-1")).isPresent() ? StandardCharsets.ISO_8859_1 : StandardCharsets.UTF_8;
+        return new String(body, charset);
     }
 
     /** Whether requests name a contact; without one the SEC hands out filings and figures, but not its lists and documents. */

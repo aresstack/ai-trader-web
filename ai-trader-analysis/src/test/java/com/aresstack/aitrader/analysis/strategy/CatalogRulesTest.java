@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
 import com.aresstack.aitrader.domain.trading.plan.Direction;
 import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyEvaluation;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import org.junit.jupiter.api.Test;
@@ -27,11 +28,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The eighteen chart strategies of the catalogue on synthetic price paths. Every strategy has a
- * path on which its long signal must appear at a known bar, must not be visible one bar earlier, and must be reported as incomplete on too few bars.
- * The mirrored path gives the short signal and, with a position, the exit.
+ * path on which its buy signal must appear at a known bar, must not be visible one bar earlier, and must be reported as incomplete on too few bars.
+ * The mirrored path gives the counter signal: a reason to sell what was bought, never a bet on falling prices.
  */
 class CatalogRulesTest {
-    /** One strategy with a path and the bar that confirms its first long signal. */
+    /** One strategy with a path and the bar that confirms its first buy signal. */
     record Case(String id, String[][] rows, int bar) {
         @Override public String toString() {
             return id;
@@ -109,7 +110,7 @@ class CatalogRulesTest {
         return rows.toArray(String[][]::new);
     }
 
-    /** The same path upside down around 100: every long signal becomes a short signal at the same bar. */
+    /** The same path upside down around 100: every buy signal becomes a counter signal at the same bar. */
     private static String[][] mirror(String[][] rows) {
         String[][] mirrored = new String[rows.length][];
         for (int i = 0; i < rows.length; i++) {
@@ -158,12 +159,12 @@ class CatalogRulesTest {
         throw new AssertionError("Signal outside the path: " + signal);
     }
 
-    private static StrategySpec spec(String id, String direction) {
-        return Scenario.with(Scenario.spec(id), "direction", direction);
-    }
-
     private static List<StrategySignal> scan(Scenario scenario, StrategySpec spec) {
         return Scenario.ENGINE.scan(spec, scenario.at(scenario.end())).signals();
+    }
+
+    private static List<StrategySignal> sells(Scenario scenario, String id) {
+        return StrategyScan.sells(Scenario.ENGINE, Scenario.spec(id), scenario.at(scenario.end())).signals();
     }
 
     // ── Entry: positive, negative, incomplete ───────────────────
@@ -205,16 +206,15 @@ class CatalogRulesTest {
     }
 
     @ParameterizedTest @MethodSource("cases")
-    void aFlatPathAndTheWrongDirectionGiveNoSignal(Case c) {
-        StrategyEvaluation flat = Scenario.on(flat(60)).evaluate(spec(c.id(), "0"));
+    void aFlatPathGivesNoSignalAndABuyIsNoReasonToSell(Case c) {
+        StrategyEvaluation flat = Scenario.on(flat(60)).evaluate(Scenario.spec(c.id()));
         assertTrue(flat.complete());
-        assertTrue(scan(Scenario.on(flat(60)), spec(c.id(), "0")).isEmpty(), "signal on a flat path");
+        assertTrue(scan(Scenario.on(flat(60)), Scenario.spec(c.id())).isEmpty(), "buy signal on a flat path");
+        assertTrue(sells(Scenario.on(flat(60)), c.id()).isEmpty(), "sell signal on a flat path");
 
-        // Asked for short signals only, the long signal of the path is not handed out.
         Scenario scenario = Scenario.on(c.rows());
         int bar = barOf(scan(scenario, Scenario.spec(c.id())).get(0));
-        assertTrue(scan(scenario, spec(c.id(), "-1")).stream().noneMatch(signal -> barOf(signal) == bar));
-        assertTrue(scan(scenario, spec(c.id(), "-1")).stream().allMatch(signal -> signal.direction() == Direction.SHORT));
+        assertTrue(sells(scenario, c.id()).stream().noneMatch(signal -> barOf(signal) == bar));
     }
 
     @ParameterizedTest @MethodSource("cases")
@@ -225,22 +225,40 @@ class CatalogRulesTest {
         assertTrue(evaluation.signals().isEmpty());
     }
 
-    // ── Short side and exit ─────────────────────────────────────
+    // ── Counter signal and exit ─────────────────────────────────
 
     @ParameterizedTest @MethodSource("cases")
-    void theMirroredPathGivesTheShortSignalAtTheSameBar(Case c) {
+    void theMirroredPathGivesTheCounterSignalAtTheSameBarAndItOnlySells(Case c) {
         int bar = barOf(scan(Scenario.on(c.rows()), Scenario.spec(c.id())).get(0));
         Scenario mirrored = Scenario.on(mirror(c.rows()));
-        List<StrategySignal> shorts = scan(mirrored, spec(c.id(), "-1"));
-        assertFalse(shorts.isEmpty());
-        assertEquals(bar, barOf(shorts.get(0)));
-        assertEquals(Direction.SHORT, shorts.get(0).direction());
-        // Both sides at once contain both.
-        assertTrue(scan(mirrored, spec(c.id(), "0")).size() >= shorts.size());
+        List<StrategySignal> sells = sells(mirrored, c.id());
+        assertFalse(sells.isEmpty());
+        assertEquals(bar, barOf(sells.get(0)));
+        sells.forEach(signal -> {
+            assertEquals(StrategySignal.Type.EXIT, signal.type());
+            assertEquals(OrderIntent.PATTERN_EXIT, signal.intent());
+            // It sells what was bought; nothing in the catalogue bets on falling prices.
+            assertEquals(Direction.LONG, signal.direction());
+        });
+        // A buy never appears at the bar of a counter signal, and a spec stored with the old
+        // direction means the same as one without it.
+        List<StrategySignal> buys = scan(mirrored, Scenario.spec(c.id()));
+        buys.forEach(signal -> assertEquals(StrategySignal.Type.ENTRY, signal.type()));
+        for (String stored : List.of("1", "0", "-1")) {
+            List<StrategySignal> before = scan(mirrored, Scenario.with(Scenario.spec(c.id()), "direction", stored));
+            assertEquals(buys.stream().map(StrategySignal::confirmedAt).toList(), before.stream().map(StrategySignal::confirmedAt).toList());
+        }
+    }
+
+    @Test void strategiesWithoutACounterSignalGiveNone() {
+        Scenario scenario = Scenario.on(valley());
+        for (String id : List.of(StrategyIds.S2_TREND_PULLBACK, StrategyIds.S3_BAND_REVERSION, StrategyIds.E4_ATR_TRAIL)) {
+            assertTrue(sells(scenario, id).isEmpty(), id);
+        }
     }
 
     @ParameterizedTest @MethodSource("cases")
-    void theExitClosesALongPositionOnTheOppositeSignal(Case c) {
+    void theExitSellsWhatIsHeldOnTheCounterSignal(Case c) {
         int bar = barOf(scan(Scenario.on(c.rows()), Scenario.spec(c.id())).get(0));
         StrategySpec exit = Scenario.spec(CatalogStrategyIds.exitOf(c.id()));
         Instant entry = closeOf(0);
@@ -256,7 +274,7 @@ class CatalogRulesTest {
         // Exits do not expire, and one position gets one signal.
         assertEquals(List.of(signal), held.evaluate(exit).signals());
 
-        // On the unmirrored path the rule gives a long signal at that bar, which is no reason to sell.
+        // On the unmirrored path the rule gives a buy signal at that bar, which is no reason to sell.
         assertTrue(Scenario.on(c.rows()).position(closeOf(bar - 1), "100", "10").evaluate(exit, closeOf(bar)).signals().isEmpty());
         // Without a position the exit says what is missing.
         StrategyEvaluation without = Scenario.on(c.rows()).evaluate(exit);
@@ -286,14 +304,15 @@ class CatalogRulesTest {
         assertTrue(Scenario.has(Scenario.on(valley()).evaluate(Scenario.with(Scenario.spec(CatalogStrategyIds.MACD), "fast", "40")), StrategyCodes.PARAMETER_RANGE));
     }
 
-    @Test void withAPlanTheThesisSetsTheDirectionAndOneSignalIsEnough() {
+    @Test void withAPlanOneSignalIsEnoughAndAPlanForFallingPricesGetsNone() {
         Scenario scenario = Scenario.on(valley()).plan(StrategyFixtures.plan(closeOf(TURN)));
         StrategySpec spec = Scenario.spec(CatalogStrategyIds.CONSECUTIVE_UP_DOWN);
         List<StrategySignal> signals = scan(scenario, spec);
         assertEquals(1, signals.size());
         assertEquals(TURN + 3, barOf(signals.get(0)));
-        // A short-only strategy contradicts the long thesis of the plan.
-        StrategyEvaluation contradiction = scenario.evaluate(spec(CatalogStrategyIds.CONSECUTIVE_UP_DOWN, "-1"));
+        // A plan that expects falling prices gets no buy from any strategy.
+        StrategyEvaluation contradiction = Scenario.on(valley()).plan(fallingPlan()).evaluate(spec);
+        assertTrue(contradiction.signals().isEmpty());
         assertTrue(Scenario.has(contradiction, StrategyCodes.DIRECTION_UNSUPPORTED));
     }
 
@@ -332,30 +351,29 @@ class CatalogRulesTest {
         assertEquals(closeOf(13), momentum.signals().get(0).confirmedAt());
     }
 
+    private static com.aresstack.aitrader.domain.trading.plan.TradePlan fallingPlan() {
+        com.aresstack.aitrader.domain.trading.plan.Thesis rising = com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.thesis();
+        return StrategyFixtures.plan(closeOf(0), new com.aresstack.aitrader.domain.trading.plan.Thesis(rising.event(),
+                rising.publishedAt(), rising.noticedAt(), rising.source(), rising.overreaction(), rising.persistingAssumption(),
+                rising.invalidation(), rising.counterArguments(), Direction.SHORT, rising.expectedMovePercent(), rising.targetPrice(),
+                rising.deadline(), rising.marketRegime(), rising.maxHoldingDays(), rising.origin()), null, List.of());
+    }
+
     @Test void aRevisedThesisDoesNotRewriteAnEarlierDecision() {
-        com.aresstack.aitrader.domain.trading.plan.Thesis longThesis = com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.thesis();
-        com.aresstack.aitrader.domain.trading.plan.Thesis shortThesis = new com.aresstack.aitrader.domain.trading.plan.Thesis(longThesis.event(),
-                longThesis.publishedAt(), longThesis.noticedAt(), longThesis.source(), longThesis.overreaction(), longThesis.persistingAssumption(),
-                longThesis.invalidation(), longThesis.counterArguments(), Direction.SHORT, longThesis.expectedMovePercent(), longThesis.targetPrice(),
-                longThesis.deadline(), longThesis.marketRegime(), longThesis.maxHoldingDays(), longThesis.origin());
-        com.aresstack.aitrader.domain.trading.plan.TradePlan shortPlan = StrategyFixtures.plan(closeOf(0), shortThesis, null, List.of());
-        StrategySpec both = spec(CatalogStrategyIds.CONSECUTIVE_UP_DOWN, "0");
-        // While the thesis is short, the three falling closes of bars 1 to 3 give the short entry.
-        StrategySignal original = scan(Scenario.on(valley()).plan(shortPlan), both).get(0);
-        assertEquals(3, barOf(original));
-        assertEquals(Direction.SHORT, original.direction());
-
-        // At bar 40 the thesis becomes long. The decision of bar 3 stays what it was, and no long
-        // mark from before the revision takes its place.
-        com.aresstack.aitrader.domain.trading.plan.PlanVersion first = shortPlan.current();
-        com.aresstack.aitrader.domain.trading.plan.TradePlan revised = shortPlan.with(new com.aresstack.aitrader.domain.trading.plan.PlanVersion(2,
-                closeOf(40), "Richtung gedreht", longThesis, first.state(), first.chartDeviation(), first.product(), first.productTerms(),
+        com.aresstack.aitrader.domain.trading.plan.TradePlan falling = fallingPlan();
+        StrategySpec spec = Scenario.spec(CatalogStrategyIds.CONSECUTIVE_UP_DOWN);
+        // At bar 40 the plan turns to rising prices. The buy signal of bar 33 was not given then,
+        // and it is not made up afterwards.
+        com.aresstack.aitrader.domain.trading.plan.PlanVersion first = falling.current();
+        com.aresstack.aitrader.domain.trading.plan.TradePlan revised = falling.with(new com.aresstack.aitrader.domain.trading.plan.PlanVersion(2,
+                closeOf(40), "Richtung gedreht", com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.thesis(), first.state(),
+                first.chartDeviation(), first.product(), first.productTerms(),
                 first.profile(), first.entry(), first.exits(), first.limits(), first.contractVersion()));
-        assertEquals(List.of(original), scan(Scenario.on(valley()).plan(revised), both));
+        assertTrue(scan(Scenario.on(valley()).plan(revised), spec).stream().noneMatch(signal -> barOf(signal) < 40));
 
-        // A plan that was long from the start takes the long signal after the low instead.
-        StrategySignal longEntry = scan(Scenario.on(valley()).plan(StrategyFixtures.plan(closeOf(0))), both).get(0);
-        assertEquals(TURN + 3, barOf(longEntry));
-        assertEquals(Direction.LONG, longEntry.direction());
+        // A plan that expected rising prices from the start takes the signal after the low.
+        StrategySignal entry = scan(Scenario.on(valley()).plan(StrategyFixtures.plan(closeOf(0))), spec).get(0);
+        assertEquals(TURN + 3, barOf(entry));
+        assertEquals(Direction.LONG, entry.direction());
     }
 }

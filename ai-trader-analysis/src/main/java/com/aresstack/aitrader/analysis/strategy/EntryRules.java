@@ -42,7 +42,7 @@ final class EntryRules {
     static void eventRebound(Run run) {
         if (run.context.plan().isEmpty()) {
             run.findings.add(Finding.blocking(StrategyCodes.THESIS_REQUIRED,
-                    "Der Ereignis-Rebound braucht einen Handelsplan mit These."));
+                    "Dafür braucht es einen Handelsplan mit einer Idee zu diesem Wert."));
             return;
         }
         if (!run.longOnly()) return;
