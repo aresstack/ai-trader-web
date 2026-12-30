@@ -1,0 +1,68 @@
+package com.aresstack.aitrader.application.insight;
+
+import com.aresstack.aitrader.application.briefing.BriefingText;
+import com.aresstack.aitrader.domain.insight.Hypothesis;
+import com.aresstack.aitrader.domain.insight.Hypothesis.Direction;
+import com.aresstack.aitrader.domain.insight.Threshold;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+/** What there is to say about a hypothesis in the user's words, the same in the window, in a copied text and for an advisor. */
+public final class HypothesisWords {
+    private HypothesisWords() {
+    }
+
+    public static LocalDate today(Instant now) {
+        return LocalDate.ofInstant(now, HypothesisPage.ZONE);
+    }
+
+    /** What it expects, e.g. "Erwartet werden fallende Kurse". */
+    public static String expected(Hypothesis hypothesis) {
+        return hypothesis.direction() == Direction.OPEN ? "Eine Richtung ist nicht festgelegt" : "Erwartet werden " + hypothesis.direction().label();
+    }
+
+    /** A close with its day, e.g. "83,70 € am 24. Dezember". */
+    public static String price(PriceCourse course, PriceCourse.Point point, LocalDate today) {
+        return BriefingText.price(point.close(), course.currency()) + " am " + BriefingText.day(point.day(), today);
+    }
+
+    /** Whether the price went as expected; empty when nothing was expected. */
+    public static String verdict(PriceCourse course, Direction direction) {
+        if (direction == Direction.OPEN) return "";
+        return course.asExpected(direction).map(expected -> expected ? "wie erwartet" : "anders als erwartet").orElse("unverändert");
+    }
+
+    /** How far the price ran against the expectation in between; empty when it never did, or nothing was expected. */
+    public static String against(PriceCourse course, Direction direction) {
+        double most = course.against(direction);
+        return most <= 0 ? "" : "Zwischendurch bis zu " + BriefingText.percent(most) + (direction == Direction.RISING ? " unter" : " über") + " dem Kurs vom Anfang";
+    }
+
+    /** What would refute it; one that is measured as a sentence instead of the fixed form it is entered in. */
+    public static String wording(Criterion criterion) {
+        Threshold measure = criterion.measure();
+        if (measure == null) return criterion.wording().replaceFirst("[.\\s]+$", "");
+        String name = measure.security().name();
+        if (measure.measure() == Threshold.Measure.PRICE) {
+            return name + " schließt " + (measure.above() ? "über " : "unter ") + (criterion.course() == null ? BriefingText.number(measure.value(), 3) : BriefingText.price(measure.value(), criterion.course().currency()));
+        }
+        BigDecimal value = measure.value();
+        if (value.signum() == 0) return name + " steht im " + (measure.above() ? "Plus" : "Minus");
+        String size = BriefingText.number(value.abs(), 2) + " %";
+        if (measure.above() == value.signum() > 0) return name + (measure.above() ? " steigt" : " fällt") + " um mehr als " + size;
+        return name + " steht weniger als " + size + " im " + (value.signum() > 0 ? "Plus" : "Minus");
+    }
+
+    /** What is known about a criterion by now, e.g. "eingetreten am 16. Dezember bei 82,30 €". */
+    public static String state(Criterion criterion, LocalDate today) {
+        return switch (criterion.state()) {
+            case MET -> "eingetreten am " + BriefingText.day(criterion.met().day(), today) + " bei " + BriefingText.price(criterion.met().close(), criterion.course().currency());
+            case NOT_MET -> "nicht eingetreten, zuletzt " + (criterion.measure().measure() == Threshold.Measure.PRICE
+                    ? BriefingText.price(criterion.course().end().close(), criterion.course().currency()) : BriefingText.signed(criterion.now()));
+            case UNMEASURED -> "noch nicht prüfbar, weil Kurse fehlen";
+            case YOURS -> "selbst zu prüfen";
+        };
+    }
+}
