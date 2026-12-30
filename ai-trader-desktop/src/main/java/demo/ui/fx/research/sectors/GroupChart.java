@@ -1,5 +1,6 @@
 package demo.ui.fx.research.sectors;
 
+import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.research.screener.PercentPlot;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -117,7 +118,7 @@ final class GroupChart extends VBox {
         other.setManaged(other.isVisible());
         reading.setVisible(on);
         reading.setManaged(on);
-        if (on) reading.setText(DAY.format(course.days().get(day)) + ": " + course.name() + " " + Texts.percent(course.values()[day], 1)
-                + (course.compared() ? ", " + course.against() + " " + Texts.percent(course.market()[day], 1) : ""));
+        if (on) reading.setText(DAY.format(course.days().get(day)) + ": " + course.name() + " " + Change.percent(course.values()[day], 1)
+                + (course.compared() ? ", " + course.against() + " " + Change.percent(course.market()[day], 1) : ""));
     }
 }

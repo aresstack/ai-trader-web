@@ -44,7 +44,7 @@ class EvidenceTextTest {
     @Test
     void aBearishSignalIsJudgedByFallingPrices() {
         EvidenceReport report = report(Expectation.LOWER, 0.7, outcome(1, 1214, -0.2, 46, 0.04, 52, Verdict.WORSE));
-        assertEquals("In 1.214 Fällen nach einem Handelstag im Mittel -0,2 % (sonst 0,0 %), in 54 % tiefer (sonst 48 %). "
+        assertEquals("In 1.214 Fällen nach einem Handelstag im Mittel −0,2 % (sonst 0,0 %), in 54 % tiefer (sonst 48 %). "
                 + "Der Kurs lief danach messbar schlechter als üblich.", EvidenceText.sentence(report));
         assertEquals("Nach 1 Tag in 54 % tiefer (sonst 48 %), 1.214 Fälle", EvidenceText.brief(report));
         assertTrue(EvidenceText.keptItsWord(report, report.headline()));
@@ -105,7 +105,7 @@ class EvidenceTextTest {
     void anAdvantageThatATimeValueEatsUpIsSaidSo() {
         Outcome outcome = outcome(10, 900, 0.9, 55, 0.2, 51, Verdict.BETTER).with(new WarrantOutcome(880, -1.2, 41, -4, 38));
         assertTrue(EvidenceText.buyAnswer(report(Expectation.HIGHER, 0.7, outcome))
-                .endsWith(" Für einen Optionsschein reichte das nicht: im Mittel -1 %, 41 % der Käufe endeten mit Gewinn, sonst 38 %."));
+                .endsWith(" Für einen Optionsschein reichte das nicht: im Mittel −1 %, 41 % der Käufe endeten mit Gewinn, sonst 38 %."));
     }
 
     @Test

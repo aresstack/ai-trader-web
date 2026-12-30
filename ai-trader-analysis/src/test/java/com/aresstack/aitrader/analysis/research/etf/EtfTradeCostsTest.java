@@ -120,7 +120,8 @@ class EtfTradeCostsTest {
         EtfTradeCosts costs = new EtfTradeCosts(costs(request -> FeeQuote.unknown("", "Tarif nicht geprüft.")), List::of);
         EtfCostComparison comparison = costs.compare(new EtfTradeCosts.Request(product(WORLD_ACC, "Demo Core MSCI World UCITS ETF USD (Acc)"), TRADEGATE,
                 new BigDecimal("100.00"), new BigDecimal("99.90"), Money.eur("2000"), TARGETS, PriceGrid.uniform("0.01"), "comdirect", "", NOW,
-                Money.eur("0"), Money.eur("12.40"), Money.eur("3.90")));
+                Money.eur("0"), Money.eur("12.40"),
+                new EtfOrderCostPreview.Answer(java.util.Optional.of(Money.eur("3.90")), java.util.Optional.empty(), "", NOW)));
         assertPrice("100.62", comparison.breakEven().bid());
         assertTrue(Finding.contains(comparison.findings(), EtfTradeCosts.PREVIEW_DEVIATION));
         assertTrue(Finding.contains(comparison.breakEven().fee().notes(), Finding.Codes.FEE_ESTIMATED));

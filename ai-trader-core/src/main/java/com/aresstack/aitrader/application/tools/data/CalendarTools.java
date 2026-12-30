@@ -115,7 +115,9 @@ public final class CalendarTools {
                 if (!figures.isEmpty()) lines.add("  " + row.name() + ": " + String.join(", ", figures));
             }
         }
-        if (item.topic() != null) lines.add("  " + (item.topic().what() + " " + item.topic().why()).strip());
+        String story = CalendarText.story(item);
+        if (!story.isEmpty()) lines.add("  " + story);
+        if (item.topic() != null && (story.isEmpty() || item.group() != CalendarItem.Group.POLITICS)) lines.add("  " + (item.topic().what() + " " + item.topic().why()).strip());
         String meaning = CalendarText.meaning(item);
         if (!meaning.isEmpty()) lines.add("  Ergebnis: " + meaning);
         return lines;
@@ -126,6 +128,8 @@ public final class CalendarTools {
         if (!found.known()) return found.problem();
         Instrument instrument = found.instrument();
         UpcomingEvents events = ahead.get();
+        // The former reports of a company tell when the next one is due, as long as no source names its day.
+        if (events.reports(instrument) && events.nextReport(instrument).isEmpty()) events.readHistory(instrument);
         List<String> lines = new ArrayList<>();
         lines.add(securities.title(instrument) + " " + days(from, to, today) + ":");
         List<UpcomingEvent> dates = events.between(instrument, from, to);

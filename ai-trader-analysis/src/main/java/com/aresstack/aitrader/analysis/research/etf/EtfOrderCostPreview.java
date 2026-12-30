@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -20,17 +21,19 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /**
- * Asks the broker's non-binding cost preview what the planned purchase would cost, so the
- * calculated purchase costs can be compared with it. The port only reads costs; nothing here can
- * place an order. A broker without cost preview answers "not available" and is never contacted.
+ * Asks the broker's non-binding cost preview what the planned purchase would cost, so that the
+ * calculated costs can be compared with it, and stand on it where the tariff is not known. The port
+ * only reads costs; nothing here can place an order. A broker without cost preview answers "not
+ * available" and is never contacted.
  */
 public final class EtfOrderCostPreview {
     /**
      * @param purchaseCosts transaction costs the broker named; empty when it named none or none could be asked
+     * @param saleCosts     what it named for a later sale; empty when it said nothing about that
      * @param note          why there is no figure; empty when there is one
      * @param at            when the answer was received
      */
-    public record Answer(Optional<Money> purchaseCosts, String note, Instant at) {
+    public record Answer(Optional<Money> purchaseCosts, Optional<Money> saleCosts, String note, Instant at) {
         public boolean available() {
             return purchaseCosts.isPresent();
         }
@@ -75,7 +78,7 @@ public final class EtfOrderCostPreview {
             CostEstimate estimate = answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
             Optional<CostEstimate.Money> costs = estimate.transactionCosts();
             if (costs.isEmpty()) return none("Die Orderkostenvorschau nennt keine eindeutigen Kaufkosten.");
-            return new Answer(Optional.of(new Money(costs.get().amount(), costs.get().currency())), "", clock.instant());
+            return new Answer(Optional.of(new Money(costs.get().amount(), costs.get().currency())), saleCosts(estimate), "", clock.instant());
         } catch (TimeoutException late) {
             return none("Orderkostenvorschau: keine Antwort innerhalb von " + timeout.toSeconds() + " s.");
         } catch (InterruptedException interrupted) {
@@ -96,8 +99,17 @@ public final class EtfOrderCostPreview {
         }
     }
 
+    /** Costs of selling later, where the broker names all of them in one currency. */
+    private static Optional<Money> saleCosts(CostEstimate estimate) {
+        List<CostEstimate.Item> items = estimate.items(CostEstimate.Phase.EXIT);
+        if (items.isEmpty() || estimate.incomplete(CostEstimate.Phase.EXIT)) return Optional.empty();
+        String currency = items.getFirst().currency();
+        if (currency.isBlank() || items.stream().anyMatch(item -> !item.currency().equalsIgnoreCase(currency))) return Optional.empty();
+        return Optional.of(new Money(items.stream().map(CostEstimate.Item::amount).reduce(BigDecimal.ZERO, BigDecimal::add), currency));
+    }
+
     private Answer none(String note) {
-        return new Answer(Optional.empty(), note, clock.instant());
+        return new Answer(Optional.empty(), Optional.empty(), note, clock.instant());
     }
 
     private static String reason(Throwable failure) {

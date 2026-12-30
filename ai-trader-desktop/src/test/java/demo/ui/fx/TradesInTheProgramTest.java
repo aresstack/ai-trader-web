@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -46,6 +47,11 @@ class TradesInTheProgramTest {
             await("the trades", () -> onFx(() -> rows().size() > 20));
             assertTrue(onFx(() -> text("flow-pieces")).endsWith(" Stück"), () -> text("flow-pieces"));
             assertTrue(onFx(() -> text("trades-count")).contains(" Umsätze, "), () -> text("trades-count"));
+            // An advisor reads the same trades without the window.
+            String told = desk.call("venue_trades", Map.of("security", "Demo Industrie AG"));
+            String all = onFx(() -> text("trades-count")).replace(" Umsätze, ", " Umsätze mit ");
+            assertTrue(told.contains("\nUmsätze bei Demo Xetra.") && told.contains("\nHeute: " + all + " für "), told);
+            assertTrue(told.contains("\nGroß heißt hier: ab ") && told.contains(" waren auffällig groß, "), told);
 
             onFx(() -> {
                 control("trades-filter", MenuButton.class).orElseThrow().getItems().stream().filter(item -> "Ab 100 Stück".equals(item.getText())).findFirst().orElseThrow().fire();
@@ -73,6 +79,8 @@ class TradesInTheProgramTest {
             assertTrue(lines.lines(share, shown).stream().noneMatch(line -> line.line().label().startsWith("Umsatz ")), "the mark leaves with the security");
             await("the way to the share", () -> onFx(() -> way() != null));
             desk.shot("trades-program-warrant.png");
+            String silent = desk.call("venue_trades", Map.of("security", "DEMO01", "venue", "Emittent"));
+            assertTrue(silent.contains("Was der Emittent verkauft, veröffentlicht er nicht.") && silent.endsWith("venue_trades mit security=DEMOA1 (Demo Industrie AG)."), silent);
             onFx(() -> {
                 way().fire();
                 return null;

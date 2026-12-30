@@ -25,7 +25,6 @@ import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
-import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.ui.ToggleIconButton;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.DesktopContext;
@@ -124,7 +123,8 @@ final class ReportPage extends BorderPane implements Presentable {
     private final Label gaps = new Label();
     private final MenuButton write = new MenuButton();
     private final MenuItem fromData = new MenuItem("Aus Daten, kostenlos");
-    private final MenuItem byAdvisors = new MenuItem("Von den Beratern");
+    private final PaidItem byAdvisors = new PaidItem("daily-write-advisors", "Von den Beratern",
+            "Jeder Berater schreibt seinen Teil. Das Sprachmodell bekommt die Namen deiner Werte und ihre Kurse, aber keine Stückzahlen und keine Beträge.");
     private final ProgressBar progress = new ProgressBar(ProgressIndicator.INDETERMINATE_PROGRESS);
     private final Heard heard = new Heard();
     private final Label trouble = new Label();
@@ -239,7 +239,6 @@ final class ReportPage extends BorderPane implements Presentable {
         write.setFocusTraversable(false);
         fromData.setId("daily-write-data");
         fromData.setOnAction(event -> host.write(DailyReports.Words.PROGRAM));
-        byAdvisors.setId("daily-write-advisors");
         byAdvisors.setOnAction(event -> host.write(DailyReports.Words.ADVISORS));
         write.getItems().addAll(fromData, byAdvisors);
         write.setOnShowing(event -> price());
@@ -291,17 +290,12 @@ final class ReportPage extends BorderPane implements Presentable {
         there(trouble, !text.isEmpty());
     }
 
-    /** What the advisors would cost is asked when somebody opens the menu; until the answer is here the last one stands. */
+    /** What the advisors would cost for the report that fits now. */
     private void price() {
         DailyKind kind = room.reports().fitting();
-        context.worker().execute(() -> {
+        byAdvisors.price(context.worker(), () -> {
             BackgroundModel.Quote quote = room.reports().quote(kind);
-            Platform.runLater(() -> {
-                byAdvisors.setText("Von den Beratern" + (quote.possible() ? ", " + quote.words() : ""));
-                byAdvisors.setDisable(!quote.possible());
-                MenuTips.tip(byAdvisors, quote.possible() ? "Jeder Berater schreibt seinen Teil. Das Sprachmodell bekommt die Namen deiner Werte und ihre Kurse, aber keine Stückzahlen und keine Beträge."
-                        : quote.obstacle());
-            });
+            return new PaidItem.Price(quote.words(), quote.obstacle());
         });
     }
 

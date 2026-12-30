@@ -174,7 +174,8 @@ def earnings(name):
     day (of the report), period, eps, eps_forecast, revenue, revenue_forecast, currency, surprise (in percent), verdict
     (besser als erwartet, schlechter als erwartet, wie erwartet or empty), session (the trading day that answered), move
     (of the price on it, in percent), two_days (True: the hour of the report is unknown, the move covers two trading
-    days). attrs: name, isin, next (the day of the next report as text, empty when unknown), note (what is missing).
+    days). attrs: name, isin, next (the day of the next report as text, empty when unknown), next_estimated (True while
+    the company has not announced that day), note (what is missing).
     """
     frame = _frame(_ask("earnings", name=str(name)))
     # Without any reaction the column holds nothing, and nothing has no type.

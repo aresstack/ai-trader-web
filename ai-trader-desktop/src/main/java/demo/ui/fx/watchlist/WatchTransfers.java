@@ -12,6 +12,11 @@ final class WatchTransfers {
         return of(row.entry());
     }
 
+    /** The same for any row of a view; null for the head of a group. */
+    static InstrumentTransfer any(WatchRow row) {
+        return row.isHead() ? null : of(row);
+    }
+
     static InstrumentTransfer of(WatchlistEntry entry) {
         return InstrumentTransfer.of(entry.instrumentName(), entry.listing(), entry.isin(), entry.wkn());
     }

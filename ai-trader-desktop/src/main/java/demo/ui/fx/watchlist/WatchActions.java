@@ -9,12 +9,6 @@ import java.util.Optional;
 
 /** What the views of a watchlist tell their window: they show rows, the window knows what is done with them. */
 interface WatchActions {
-    /** One click: this is the value to look at. */
-    void chosen(WatchRow row);
-
-    /** Two clicks: its chart. */
-    void opened(WatchRow row);
-
     /** A click on the hint of a row: the window it leads to. */
     void follow(WatchRow row, WatchHint hint);
 

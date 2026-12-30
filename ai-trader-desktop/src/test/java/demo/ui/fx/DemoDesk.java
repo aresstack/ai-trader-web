@@ -268,15 +268,15 @@ public final class DemoDesk implements AutoCloseable {
         });
         demo.ui.fx.research.news.MarketIntel.get().uninstall();
         System.setProperties(before);
-        settle();
+        settle(home);
     }
 
     /** Waits until nobody writes to the folder any more: some files are saved in the background, and the test deletes it next. */
-    private void settle() throws InterruptedException {
+    static void settle(Path home) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5_000;
         String last = null;
         while (System.currentTimeMillis() < deadline) {
-            String now = files();
+            String now = files(home);
             if (now != null && now.equals(last)) return;
             last = now;
             Thread.sleep(150);
@@ -284,7 +284,7 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     /** How many files there are and when the last one was written; null while one is being replaced. */
-    private String files() {
+    private static String files(Path home) {
         try (Stream<Path> all = Files.walk(home)) {
             List<Path> files = all.toList();
             long newest = 0;
