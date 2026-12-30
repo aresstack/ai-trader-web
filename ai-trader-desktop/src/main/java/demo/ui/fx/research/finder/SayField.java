@@ -1,5 +1,6 @@
 package demo.ui.fx.research.finder;
 
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.Ui;
 import javafx.application.Platform;
 import javafx.scene.control.TextField;
@@ -46,6 +47,7 @@ final class SayField extends TextField {
         setPrefHeight(Ui.CONTROL_HEIGHT);
         setMaxHeight(Ui.CONTROL_HEIGHT);
         reason.setAutoHide(true);
+        AdvisorMay.refuses(this, this::refusal);
         setOnAction(event -> take());
         focusedProperty().addListener((observable, before, focused) -> {
             // The click that gives the focus sets the caret afterwards.

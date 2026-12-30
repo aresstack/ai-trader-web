@@ -1,7 +1,9 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.news.story.StoryFilter;
 import com.aresstack.aitrader.application.port.WorkspaceStore;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
+import com.aresstack.aitrader.domain.ChartRange;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -58,10 +60,64 @@ class PerspectiveTemplatesTest {
         }
     }
 
-    @Test void marketOverviewShowsWatchlistIndexesNewsChartAndWhatIsDue() {
+    @Test void theTabsFollowTheWorkFromSeeingWhatIsGoingOnToTheDepot() {
+        assertEquals(List.of("Heute", "Marktüberblick", "Weltlage", "Analyse", "Handel planen", "Derivate", "Trading", "Depot"),
+                PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::name).toList());
+    }
+
+    /** Half of what two perspectives show may be the same, like the watchlist and the chart; more would be one too many. */
+    @Test void noTwoPerspectivesShowNearlyTheSame() {
+        List<WorkspaceConfiguration> templates = PerspectiveTemplates.all();
+        for (WorkspaceConfiguration one : templates) {
+            for (WorkspaceConfiguration other : templates) {
+                if (one == other) continue;
+                Set<PanelKind> seen = onScreen(one), common = new HashSet<>(seen);
+                common.retainAll(onScreen(other));
+                assertTrue(common.size() * 2 <= seen.size() + 1, one.name() + " and " + other.name() + " share " + common + " of " + seen);
+            }
+        }
+    }
+
+    @Test void marketOverviewShowsTheIndexesTheMarketAsAMapWhatIsDueAndTheNewsThatMatterToEveryone() {
         WorkspaceConfiguration market = PerspectiveTemplates.byId("market").orElseThrow();
-        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS), openSide(market));
-        assertEquals(List.of(PanelKind.CHART, PanelKind.QUOTE, PanelKind.EVENT_CALENDAR), central(market));
+        assertEquals(Set.of(PanelKind.INDICES, PanelKind.NEWS), openSide(market));
+        assertEquals(List.of(PanelKind.MARKET_MAP, PanelKind.CHART, PanelKind.EVENT_CALENDAR), central(market));
+        PanelConfiguration news = market.panels().stream().filter(panel -> panel.kind() == PanelKind.NEWS).findFirst().orElseThrow();
+        assertEquals(StoryFilter.Scope.IMPORTANT, ((PanelSettings.NewsSettings) news.settings()).scope(), "not those about one share");
+        assertEquals("RIGHT_BOTTOM", news.placement());
+    }
+
+    @Test void analysisHasThePageAboutTheShareUnderItsCourseOfAYear() {
+        WorkspaceConfiguration analysis = PerspectiveTemplates.byId("analysis").orElseThrow();
+        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS), openSide(analysis));
+        assertEquals(List.of(PanelKind.CHART, PanelKind.STOCK_BRIEFING), central(analysis));
+        assertEquals(ChartRange.ONE_YEAR, range(analysis));
+    }
+
+    @Test void planningLeadsFromTheScreenerOverTheStrategiesToThePlan() {
+        WorkspaceConfiguration planning = PerspectiveTemplates.byId(PerspectiveTemplates.PLANNING_ID).orElseThrow();
+        assertEquals("Handel planen", planning.name());
+        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.SCREENER), openSide(planning));
+        assertEquals(List.of(PanelKind.STRATEGIES, PanelKind.CHART, PanelKind.TRADE_PLAN), central(planning));
+        assertEquals(ChartRange.SIX_MONTHS, range(planning), "a trade is planned with more than today in sight");
+    }
+
+    /** Whatever is picked in the watchlist or the screener reaches the strategies and the plan as it does the chart. */
+    @Test void aChoiceInAListReachesEveryWindowOfThePlanning() {
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>(PerspectiveSet.empty());
+        try (Perspectives perspectives = new Perspectives(store(saved))) {
+            perspectives.load(new WorkspaceConfiguration.SelectionReference("DEMO1", "Demo AG", "DEMO1.X"));
+            WorkspaceState state = perspectives.workspace(PerspectiveTemplates.PLANNING_ID).orElseThrow().state();
+            for (PanelKind kind : List.of(PanelKind.STRATEGIES, PanelKind.CHART, PanelKind.TRADE_PLAN)) {
+                assertTrue(state.panelOfKind(kind).orElseThrow().followsFocus(), kind.name());
+            }
+        }
+    }
+
+    @Test void tradingHasTheVenuesAndTheOrderBookBesideTheOrder() {
+        WorkspaceConfiguration trading = PerspectiveTemplates.byId("trading").orElseThrow();
+        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER), openSide(trading));
+        assertEquals(List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.DEPTH), central(trading));
     }
 
     @Test void worldPerspectiveGivesTheGlobeTheWholeCentre() {
@@ -75,13 +131,19 @@ class PerspectiveTemplatesTest {
         assertFalse(PanelKind.WORLD.instrumentBound());
     }
 
-    @Test void oneSecurityComesWithItsVenuesItsTradesAndItsNews() {
+    @Test void aPerspectiveNoLongerOfferedStaysWithWhoHasItAndKnowsItsOrder() {
+        assertTrue(PerspectiveTemplates.all().stream().noneMatch(template -> template.id().equals(PerspectiveTemplates.VENUES_ID)));
         WorkspaceConfiguration single = PerspectiveTemplates.byId(PerspectiveTemplates.VENUES_ID).orElseThrow();
-        assertEquals("Einzelwert", single.name());
-        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), openSide(single));
-        assertEquals(List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.TIME_AND_SALES), central(single));
-        assertTrue(single.panels().stream().filter(PanelConfiguration::inCenter)
-                .allMatch(panel -> WorkspaceState.DEFAULT_GROUP.equals(panel.group())), "all of them show the same security");
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>(new PerspectiveSet(List.of(single), single.id()));
+        try (Perspectives perspectives = new Perspectives(store(saved))) {
+            perspectives.load(new WorkspaceConfiguration.SelectionReference("DEMO1", "Demo AG", "DEMO1.X"));
+            WorkspaceConfiguration kept = perspective(perspectives, single.id());
+            assertEquals("Einzelwert", kept.name());
+            assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), openSide(kept));
+            assertEquals(List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.TIME_AND_SALES), central(kept));
+            perspectives.reset(single.id());
+            assertEquals(List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.TIME_AND_SALES), central(perspective(perspectives, single.id())));
+        }
     }
 
     @Test void theFindersLookForProductsOnWhatTheChartShows() {
@@ -103,7 +165,7 @@ class PerspectiveTemplatesTest {
             }
             // A new perspective opens with it as well.
             String id = perspectives.create("Zweite Analyse", "analysis");
-            assertEquals(List.of(PanelKind.CHART, PanelKind.CHART), central(WorkspaceConfiguration.capture(perspectives.workspace(id).orElseThrow().state())));
+            assertEquals(List.of(PanelKind.CHART, PanelKind.STOCK_BRIEFING), central(WorkspaceConfiguration.capture(perspectives.workspace(id).orElseThrow().state())));
         }
     }
 
@@ -208,7 +270,7 @@ class PerspectiveTemplatesTest {
         WorkspaceStore store = store(saved);
         try (Perspectives fresh = new Perspectives(store)) {
             fresh.load();
-            assertEquals(List.of("today", "market", "analysis", "trading", "portfolio", "venues", "derivatives", "world"), fresh.ids());
+            assertEquals(List.of("today", "market", "world", "analysis", "planning", "derivatives", "trading", "portfolio"), fresh.ids());
             assertEquals(PerspectiveTemplates.TODAY_ID, fresh.activeId(), "a new installation starts with the day on one page");
         }
 
@@ -219,8 +281,8 @@ class PerspectiveTemplatesTest {
         saved.set(new PerspectiveSet(List.of(oldMarket), "market"));
         try (Perspectives existing = new Perspectives(store)) {
             existing.load();
-            assertEquals(List.of("today", "market"), existing.ids(), "none of the first templates is added to a stored set, only what is new since then");
-            assertEquals(PerspectiveTemplates.TODAY_ID, existing.activeId(), "and that is shown once");
+            assertEquals(List.of("today", "market", "planning"), existing.ids(), "none of the first templates is added to a stored set, only what is new since then");
+            assertEquals(PerspectiveTemplates.TODAY_ID, existing.activeId(), "and the first of that is shown once");
             WorkspaceConfiguration loaded = perspective(existing, "market");
             assertEquals("Mein Markt", loaded.name());
             assertEquals(Set.of(PanelKind.WATCHLIST), openSide(loaded));
@@ -235,11 +297,11 @@ class PerspectiveTemplatesTest {
         WorkspaceConfiguration own = PerspectiveTemplates.blank("mine", "Meine");
         WorkspaceConfiguration portfolio = PerspectiveTemplates.byId("portfolio").orElseThrow();
         // This user has had every template but "trading" and "world"; the others were closed on purpose.
-        saved.set(new PerspectiveSet(List.of(own, market, portfolio), "mine", List.of("market", "analysis", "portfolio", "venues", "derivatives",
-                "from-a-newer-version")));
+        saved.set(new PerspectiveSet(List.of(own, market, portfolio), "mine", List.of("market", "analysis", "planning", "portfolio", "venues",
+                "derivatives", "from-a-newer-version")));
         try (Perspectives perspectives = new Perspectives(store)) {
             perspectives.load();
-            assertEquals(List.of("today", "mine", "market", "trading", "portfolio", "world"), perspectives.ids(), "behind the templates that stand before it");
+            assertEquals(List.of("today", "mine", "market", "world", "trading", "portfolio"), perspectives.ids(), "behind the nearest one that comes before it");
             assertFalse(perspectives.activeId().equals("mine"), "what is new is shown once");
             perspectives.close("trading");
             perspectives.activate("mine");
@@ -250,6 +312,26 @@ class PerspectiveTemplatesTest {
             again.load();
             assertEquals("mine", again.activeId(), "from the second start on the last perspective is back");
             assertFalse(again.ids().contains("trading"), "a closed perspective is not brought back");
+        }
+    }
+
+    /** The tabs of a user from before the planning came: it stands beside the analysis, and nothing else moves or changes. */
+    @Test void planningIsAddedBesideTheAnalysisAndTheOtherTabsStayAsTheyAre() {
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>();
+        List<String> order = List.of("today", "market", "analysis", "trading", "portfolio", "venues", "derivatives", "world");
+        List<WorkspaceConfiguration> tabs = order.stream().map(id -> new WorkspaceConfiguration(id, "Mein " + id, PerspectiveTemplates.defaultTools(),
+                PerspectiveTemplates.panels(Set.of(PanelKind.WATCHLIST), List.of(at(PanelKind.QUOTE, 10, 10, 300, 200))), Map.of())).toList();
+        List<String> known = new java.util.ArrayList<>(order);
+        known.add(FormerLayouts.DONE);
+        saved.set(new PerspectiveSet(tabs, "trading", known));
+        try (Perspectives perspectives = new Perspectives(store(saved))) {
+            perspectives.load(StartInstrument.DAX);
+            assertEquals(List.of("today", "market", "analysis", "planning", "trading", "portfolio", "venues", "derivatives", "world"), perspectives.ids());
+            assertEquals("planning", perspectives.activeId(), "what is new is shown once");
+            for (String id : order) {
+                assertEquals("Mein " + id, perspective(perspectives, id).name());
+                assertEquals(List.of(PanelKind.QUOTE), central(perspective(perspectives, id)), id);
+            }
         }
     }
 
@@ -267,6 +349,18 @@ class PerspectiveTemplatesTest {
         PanelConfiguration page = today.panels().stream().filter(PanelConfiguration::inCenter).findFirst().orElseThrow();
         assertEquals(PanelBounds.share(0, 0, 1, 1), page.bounds(), "all of it, but not maximized: a second window shares the room");
         assertNull(page.group(), "the page follows no instrument selection");
+    }
+
+    private static ChartRange range(WorkspaceConfiguration configuration) {
+        return configuration.panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                .map(panel -> ((PanelSettings.ChartSettings) panel.settings()).range()).findFirst().orElseThrow();
+    }
+
+    /** What the user sees at once: the windows of the middle and the open ones at the sides. */
+    private static Set<PanelKind> onScreen(WorkspaceConfiguration configuration) {
+        Set<PanelKind> result = openSide(configuration);
+        result.addAll(central(configuration));
+        return result;
     }
 
     private static WorkspaceConfiguration perspective(Perspectives perspectives, String id) {

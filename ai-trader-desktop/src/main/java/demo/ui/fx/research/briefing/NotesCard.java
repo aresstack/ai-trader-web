@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.briefing.SecurityNote;
 import com.aresstack.aitrader.application.briefing.SecurityNotes;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
 import com.aresstack.aitrader.application.port.Subscription;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
@@ -43,6 +44,7 @@ final class NotesCard extends Card {
         entry.setPromptText("Notiz schreiben");
         entry.setTooltip(tip("Was willst du dir zu diesem Wert merken? Mit der Eingabetaste speichern."));
         entry.setOnAction(event -> write());
+        Confidential.mark(entry, list);
         content(entry, list);
         heard = page.desk().notes().onChange(key -> Platform.runLater(() -> {
             if (briefing != null && briefing.subject().key().equalsIgnoreCase(key)) show(briefing);

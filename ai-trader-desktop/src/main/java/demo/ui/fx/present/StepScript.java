@@ -34,6 +34,8 @@ final class StepScript {
                     + "and the next step waits until it is done. Without any of these it waits until they go on.", DeskTool.Kind.FLAG, false),
             field("tool", "Another of your tools to call in this step, e.g. chart_draw.", false),
             field("arguments", "Its arguments as a JSON object.", false));
+    /** What the other view tools call the same thing; a model that has just used one of them writes it so here as well. */
+    private static final Map<String, String> ALSO = Map.of("panel", "window", "setting", "set", "button", "press", "row", "select", "target", "point");
 
     private StepScript() {
     }
@@ -120,6 +122,9 @@ final class StepScript {
             Map<String, Object> read = new LinkedHashMap<>();
             map.forEach((name, value) -> {
                 if (value != null) read.put(String.valueOf(name), value);
+            });
+            ALSO.forEach((other, name) -> {
+                if (read.containsKey(other) && !read.containsKey(name)) read.put(name, read.remove(other));
             });
             entries.add(read);
         }

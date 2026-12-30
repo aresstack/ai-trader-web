@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.news.ExternalNewsStore;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.application.news.reaction.NewsReactions;
 import com.aresstack.aitrader.application.news.story.HeadlineReader;
 import com.aresstack.aitrader.application.news.story.NewsArchive;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
@@ -24,7 +25,12 @@ import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
+import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
@@ -47,6 +53,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +65,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -80,6 +88,8 @@ final class NewsBench implements AutoCloseable {
     final List<List<PublicNews.Headline>> pages = new CopyOnWriteArrayList<>();
     /** What the feed at an address answers; any other address is refused, only a search always finds something. */
     final Map<String, List<String>> feeds = new ConcurrentHashMap<>();
+    /** What a security costs at a moment, by its ISIN or id; it trades at Tradegate from half past seven until ten in the evening. */
+    final Map<String, Function<Instant, Double>> prices = new ConcurrentHashMap<>();
     volatile String brokerFailure = "", outsideFailure = "", feedFailure = "";
     /** How far the clock of the subscriptions is ahead, since nothing is read twice within a minute. */
     volatile Duration later = Duration.ZERO;
@@ -93,6 +103,7 @@ final class NewsBench implements AutoCloseable {
     private final List<StoriesView> views = new ArrayList<>();
     private final List<Stage> stages = new ArrayList<>();
     private final DesktopContext context;
+    private NewsReactions reactions;
 
     /** @param last when the user last looked at the news; null when never */
     NewsBench(Instant last) throws Exception {
@@ -231,6 +242,31 @@ final class NewsBench implements AutoCloseable {
 
     PublicNews.Headline listed(String id, String title, Duration ago) {
         return new PublicNews.Headline(id, title, now.minus(ago), "https://demo.invalid/inf/news/" + id);
+    }
+
+    /** From here on the windows can ask for the {@link #prices}; to be called before one is opened. */
+    void trade() {
+        reactions = new NewsReactions(new NewsReactions.Prices() {
+            @Override public java.util.Optional<Place> home(String security) {
+                return java.util.Optional.ofNullable(prices.get(security)).map(known ->
+                        new Place(null, new Listing(new ListingId(security + ".TDG"), security, "TDG", "Tradegate", "EUR", BigDecimal.ONE)));
+            }
+
+            @Override public HistoricalDataSnapshot candles(Listing listing, HistoryRequest request) {
+                List<Candle> candles = new ArrayList<>();
+                for (LocalDate day = request.startDate(); !day.isAfter(now.atZone(BERLIN).toLocalDate()); day = day.plusDays(1)) {
+                    if (day.getDayOfWeek().getValue() > 5) continue;
+                    Instant closes = day.atTime(22, 0).atZone(BERLIN).toInstant();
+                    Instant ends = day.atTime(7, 30).atZone(BERLIN).toInstant().plus(request.period().length());
+                    for (; !ends.isAfter(closes) && !ends.isAfter(now); ends = ends.plus(request.period().length())) {
+                        BigDecimal close = BigDecimal.valueOf(prices.get(listing.instrumentId()).apply(ends));
+                        candles.add(new Candle(ends.minus(request.period().length()), close, close, close, close, 1));
+                    }
+                }
+                return new HistoricalDataSnapshot(listing, request.period(), candles, null, null);
+            }
+        }, Clock.fixed(now, BERLIN), BERLIN);
+        services.provide(NewsReactions.class, reactions);
     }
 
     // --- The window ------------------------------------------------------------------------------
@@ -373,6 +409,7 @@ final class NewsBench implements AutoCloseable {
             connection.close();
             return null;
         });
+        if (reactions != null) reactions.close();
         desk.close();
         worker.shutdown();
     }

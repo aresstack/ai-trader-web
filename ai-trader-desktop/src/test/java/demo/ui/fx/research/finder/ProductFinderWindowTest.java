@@ -8,7 +8,6 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
-import demo.ui.fx.informer.DerivativeFinderView;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
@@ -254,7 +253,7 @@ class ProductFinderWindowTest extends FinderProgram {
         String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
         found(panel);
         toggleCriteria();
-        await("the provider's form", () -> onFx(() -> view(panel) == null && desk.stage().getScene().getRoot().lookupAll("*").stream().anyMatch(DerivativeFinderView.class::isInstance)));
+        await("the provider's form", () -> onFx(() -> view(panel) == null && desk.stage().getScene().getRoot().lookupAll("*").stream().anyMatch(CriteriaView.class::isInstance)));
         toggleCriteria();
         assertFalse(found(panel).isEmpty(), "and back");
     }

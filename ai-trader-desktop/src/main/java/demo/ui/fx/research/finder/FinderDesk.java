@@ -16,6 +16,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.finder.FinderOption;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -61,6 +62,7 @@ public final class FinderDesk {
     private final Map<String, String> currencies = new HashMap<>();
     private final Map<String, Errand> errands = new HashMap<>();
     private final Map<String, List<Held>> held = new HashMap<>();
+    private final Map<String, FinderOption> names = new HashMap<>();
     private final Map<Asked, Result> answers = new LinkedHashMap<>(16, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<Asked, Result> eldest) {
             return size() > REMEMBERED;
@@ -253,9 +255,29 @@ public final class FinderDesk {
         choices.put(CRITERIA + window.name(), String.valueOf(shown));
     }
 
+    /** What was set last among all criteria of the provider. */
+    CriteriaMemory memory(FinderKind window) {
+        return new CriteriaMemory(choices, window);
+    }
+
+    /** What the provider calls the share; null as long as nobody has found out. */
+    FinderOption named(FinderKind window, Instrument underlying) {
+        return names.get(window + "/" + key(underlying));
+    }
+
+    /** From now on both windows and every tab know what the provider calls it. */
+    void named(FinderKind window, Instrument underlying, FinderOption name) {
+        names.put(window + "/" + key(underlying), name);
+    }
+
     /** The issuer all searches and suggestions look for; empty for all. */
     String issuer() {
         return products().usualIssuer();
+    }
+
+    /** The same for a form of the provider: his name, or still the provider's own key for him. */
+    String issuerInForms() {
+        return choices.issuer();
     }
 
     void issuer(String name) {

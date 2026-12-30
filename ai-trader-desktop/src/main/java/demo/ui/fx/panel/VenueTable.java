@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import javafx.geometry.Pos;
@@ -97,6 +98,7 @@ final class VenueTable {
                 .explain(fee, "Gebühr dieser Order nach dem Tarif deiner Bank").explain(last, "Kurs des letzten Umsatzes")
                 .explain(bidSize, "Stückzahl zum Geldkurs").explain(askSize, "Stückzahl zum Briefkurs")
                 .install();
+        Confidential.stake(total);
         table.setRowFactory(ignored -> new Row(menu));
         table.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) clicked().ifPresent(onOpened);

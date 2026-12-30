@@ -444,8 +444,9 @@ liefert, und meldet eine abgelaufene Sitzung statt Daten zu erfinden.
 
 Nachtrag 2026-12-19: Finder-Panels führen mehrere Suchen als Reiter („+“), zeigen Kurs und
 Übernahme des Basiswerts (Chart, Watchlist) und speichern Standardkriterien je Finder und
-Typ (`finder-defaults.json`, Einstellungen → Derivate-Finder). Nachweis: `FinderDefaultsTest`,
-`InformerPanelsRenderTest` (`finder-tabs-*.png`).
+Typ (`finder-defaults.json`, Einstellungen → Derivate-Finder). Nachweis: `FinderDefaultsTest`.
+Nachtrag 2026-12-30: Beide Fenster sind neu gebaut, siehe
+[Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
 
 Datenhaltung: je Erhebung ein JSON-Snapshot unter `informer/fundamentals/<ISIN>/` und
 `informer/analysts/<ISIN>/` (Zeitstempel, Quelle, Verfügbarkeit, Sitzung, Originaltexte);

@@ -5,6 +5,7 @@ import demo.ui.fx.setup.BackupDesk;
 import demo.ui.fx.setup.FirstStart;
 import demo.ui.fx.setup.RestorePreview;
 import demo.ui.fx.setup.Restart;
+import demo.ui.fx.ui.Dialogs;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Rectangle2D;
@@ -66,7 +67,7 @@ public final class SetupWindow {
             open.pane.getScene().getWindow().requestFocus();
             return;
         }
-        build(owner, start, finished, PagesDialog.screen(owner)).dialog.show();
+        build(owner, start, finished, Dialogs.screen(owner)).dialog.show();
     }
 
     /** The window, ready to be shown on a screen with this free area. */
