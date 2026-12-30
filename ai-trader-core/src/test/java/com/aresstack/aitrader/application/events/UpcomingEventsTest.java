@@ -1,0 +1,135 @@
+package com.aresstack.aitrader.application.events;
+
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventSource;
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketEvent;
+import com.aresstack.aitrader.domain.events.MarketPhase;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The warning before figures, as an order, a plan or an idea asks for it. Synthetic securities only. */
+class UpcomingEventsTest {
+    private static final Instant NOW = Instant.parse("2027-01-11T10:00:00Z");
+    private static final LocalDate TODAY = LocalDate.of(2027, 1, 11);
+    private static final LocalDate THURSDAY = LocalDate.of(2027, 1, 14);
+    private static final EventSource FINVIZ = EventSource.of("Finviz", NOW);
+    private static final Instrument SHARE = new Instrument("US000DEMO019", "Demo US Corp", "", "USD", "US000DEMO019", "", BigDecimal.ONE, List.of(), "DMU", "Aktie");
+    private static final Instrument WARRANT = new Instrument("DE000DEMO125", "Optionsschein auf Demo US", "", "EUR", "DE000DEMO125", "DEMO12", BigDecimal.ONE, List.of(), "", "Optionsschein");
+
+    private final EventCalendar calendar = new EventCalendar(Clock.fixed(NOW, ZoneId.of("Europe/Berlin")));
+
+    private static final class Links implements InstrumentLinks {
+        private Runnable listener = () -> { };
+        private boolean resolved;
+
+        @Override public Link of(Instrument instrument) {
+            if (instrument != WARRANT) return InstrumentLinks.direct().of(instrument);
+            return resolved ? new Link(Set.of("DMU"), LocalDate.of(2027, 1, 15), true, true) : new Link(Set.of(), null, true, false);
+        }
+
+        @Override public AutoCloseable onChange(Runnable changed) {
+            listener = changed;
+            return () -> listener = () -> { };
+        }
+    }
+
+    private MarketEvent report(LocalDate day, EventStatus status) {
+        return MarketEvent.earnings(EventSubject.company("DMU", "", "Demo US Corp"), EventTiming.us(day, MarketPhase.AFTER_CLOSE), status, FINVIZ);
+    }
+
+    @Test void aReportInsideTheHoldingTimeIsSaidInOneSentence() {
+        calendar.record(List.of(report(THURSDAY, EventStatus.CONFIRMED),
+                MarketEvent.of(EventKind.EX_DIVIDEND, EventSubject.ofSymbol("DMU"), EventTiming.us(THURSDAY.plusDays(5), MarketPhase.UNKNOWN), EventStatus.CONFIRMED, FINVIZ)
+                        .withDetails(new EventDetails.Dividend(new BigDecimal("0.25"), "USD"))));
+        UpcomingEvents events = new CalendarUpcomingEvents(calendar, null, null);
+
+        List<UpcomingEvent> found = events.between(SHARE, TODAY, TODAY.plusDays(14));
+
+        assertEquals(List.of(UpcomingEvent.Type.REPORT, UpcomingEvent.Type.EX_DIVIDEND), found.stream().map(UpcomingEvent::type).toList());
+        assertEquals("Quartalszahlen am Donnerstag, 14. Januar, nach Börsenschluss (ab 22:00 Uhr).", found.getFirst().sentence());
+        assertEquals("Ex-Tag am Dienstag, 19. Januar: 0,25 $ je Aktie. Der Kurs fällt dann meist um diesen Betrag.", found.get(1).sentence());
+        assertEquals(1, events.warnings(SHARE, TODAY, TODAY.plusDays(14)).size());
+        assertTrue(events.between(SHARE, TODAY, TODAY.plusDays(2)).isEmpty());
+        assertEquals(THURSDAY, events.nextReport(SHARE).orElseThrow().day());
+    }
+
+    @Test void aDerivativeWarnsOfTheUnderlyingsReportAndOfItsOwnEnd() {
+        calendar.record(List.of(report(TODAY.plusDays(1), EventStatus.ESTIMATED)));
+        Links links = new Links();
+        CalendarUpcomingEvents events = new CalendarUpcomingEvents(calendar, links, null);
+        AtomicInteger heard = new AtomicInteger();
+        events.onChange(heard::incrementAndGet);
+        assertTrue(events.between(WARRANT, TODAY, TODAY.plusDays(14)).isEmpty(), "nothing is known before the underlying is");
+
+        links.resolved = true;
+        links.listener.run();
+
+        assertEquals(1, heard.get());
+        List<UpcomingEvent> found = events.warnings(WARRANT, TODAY, TODAY.plusDays(14));
+        assertEquals(List.of(UpcomingEvent.Type.REPORT, UpcomingEvent.Type.EXPIRY), found.stream().map(UpcomingEvent::type).toList());
+        assertEquals("Quartalszahlen voraussichtlich morgen, der Tag ist noch nicht bestätigt.", found.getFirst().sentence());
+        assertTrue(found.getFirst().estimated());
+        assertTrue(found.get(1).sentence().startsWith("Der Schein läuft am Freitag, 15. Januar aus."), found.get(1).sentence());
+    }
+
+    @Test void noReportFoundIsNoAllClearWhereNobodyLooked() {
+        UpcomingEvents events = new CalendarUpcomingEvents(calendar, null, null);
+        assertFalse(events.reportsKnown(SHARE, TODAY.plusDays(5)));
+
+        calendar.record(List.of(), List.of(new EventCoverage("Finviz", Set.of(EventKind.EARNINGS_RELEASE), TODAY, TODAY.plusDays(6), NOW)));
+
+        assertTrue(events.reportsKnown(SHARE, TODAY.plusDays(5)));
+        assertFalse(events.reportsKnown(SHARE, TODAY.plusDays(9)));
+        Instrument german = new Instrument("DE000DEMO109", "Demo Software SE", "", "EUR", "DE000DEMO109", "DEMO10", BigDecimal.ONE, List.of());
+        assertFalse(events.reportsKnown(german, TODAY.plusDays(5)), "the lists of US reports say nothing about a German company");
+        calendar.record(List.of(MarketEvent.earnings(EventSubject.company("", "DE000DEMO109", "Demo Software SE"),
+                EventTiming.on(TODAY.plusDays(30), MarketPhase.UNKNOWN, GermanMoment.ZONE), EventStatus.CONFIRMED, EventSource.of("comdirect", NOW))));
+        assertTrue(events.reportsKnown(german, TODAY.plusDays(5)), "the next report is known, so none comes before it");
+    }
+
+    @Test void theMarketsOwnDatesAreFewAndImportant() {
+        calendar.record(List.of(CalendarItemsTest.economic("Inflation Rate YoY", "USA", THURSDAY, LocalTime.of(8, 30), "2.7", "2.6", null),
+                CalendarItemsTest.economic("Redbook YoY", "USA", THURSDAY, LocalTime.of(8, 55), "5.1", null, null),
+                CalendarItemsTest.economic("Fed Interest Rate Decision", "USA", THURSDAY.plusDays(1), LocalTime.of(14, 0), "3.75", null, null)));
+
+        List<UpcomingEvent> found = new CalendarUpcomingEvents(calendar, null, null).market(TODAY, TODAY.plusDays(6));
+
+        assertEquals(List.of("US-Inflation am Donnerstag, 14. Januar, um 14:30 Uhr.", "Zinsentscheid der Fed am Freitag, 15. Januar, um 20:00 Uhr."),
+                found.stream().map(UpcomingEvent::sentence).toList());
+        assertEquals(UpcomingEvent.Type.CENTRAL_BANK, found.get(1).type());
+    }
+
+    @Test void expiryDaysMoveBeforeAHoliday() {
+        var newYork = VenueCalendars.newYork();
+        assertEquals(LocalDate.of(2027, 1, 15), ExpiryDays.day(YearMonth.of(2027, 1), newYork));
+        assertEquals(LocalDate.of(2026, 6, 18), ExpiryDays.day(YearMonth.of(2026, 6), newYork), "19 June is a holiday in New York");
+        assertEquals(LocalDate.of(2026, 6, 19), ExpiryDays.day(YearMonth.of(2026, 6), VenueCalendars.of("ETR")));
+
+        ExpiryDays source = new ExpiryDays(newYork, VenueCalendars.of("ETR"), Clock.fixed(NOW, ZoneId.of("Europe/Berlin")));
+        EventFeed feed = source.load(EventQuery.between(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 3, 31)));
+        assertEquals(List.of("Verfallstag", "Verfallstag", "Großer Verfallstag"),
+                feed.events().stream().map(event -> ((EventDetails.Economic) event.details()).title()).toList());
+        assertEquals(List.of("USA und Deutschland", "USA und Deutschland", "USA und Deutschland"), feed.events().stream().map(event -> event.subject().country()).toList());
+        assertTrue(source.load(EventQuery.day(TODAY)).events().isEmpty());
+    }
+}
