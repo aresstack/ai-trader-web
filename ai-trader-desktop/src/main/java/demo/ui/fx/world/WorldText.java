@@ -1,13 +1,20 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.world.WorldEvents;
+import com.aresstack.aitrader.application.world.WorldMarkets;
+import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -22,30 +29,38 @@ final class WorldText {
     }
 
     /**
-     * How many countries have an index move on the day, e.g. {@code "Kurse · 28 von 33 Leitindizes · Stand Mo. 28.12."}.
+     * How many countries have an index move on the day, e.g. {@code "28 von 33 Leitindizes · Stand Mo. 28.12."}, or why
+     * there is none.
      *
      * @param total   indexes the globe knows
      * @param loading true while the first read is still under way
      */
-    static String markets(com.aresstack.aitrader.application.world.WorldMarkets markets, java.time.LocalDate day,
-                          int total, boolean loading, boolean future) {
-        if (future) return "Kurse · für die Zukunft gibt es keine";
+    static String markets(WorldMarkets markets, LocalDate day, int total, boolean loading, boolean future) {
+        if (future) return "Für die Zukunft gibt es keine Kurse";
         var moves = markets.moves(day);
         if (moves.isEmpty()) {
-            if (loading) return "Kurse · werden geladen" + (markets.asked() > 0 ? ", " + markets.asked() + " von " + total : "");
+            if (loading) return "Leitindizes werden geladen" + (markets.asked() > 0 ? ", " + markets.asked() + " von " + total : "");
             if (markets.byCountry().isEmpty()) {
-                return "Kurse · keine geladen" + (markets.failure().isEmpty() ? " (nicht verbunden?)" : " (" + markets.failure() + ")");
+                return "Keine Kurse der Leitindizes" + (markets.failure().isEmpty() ? "" : ": " + noPrice(markets.failure()));
             }
-            return "Kurse · reichen nicht bis " + DAY.format(day);
+            return "Die Kurse reichen nicht bis " + DAY.format(day);
         }
-        java.time.LocalDate newest = moves.stream().map(com.aresstack.aitrader.application.world.WorldMarkets.Move::session)
-                .max(java.util.Comparator.naturalOrder()).orElse(day);
-        return "Kurse · " + moves.size() + " von " + total + " Leitindizes · Stand " + DAY.format(newest)
-                + (loading ? " · lädt" : "");
+        LocalDate newest = moves.stream().map(WorldMarkets.Move::session).max(Comparator.naturalOrder()).orElse(day);
+        return moves.size() + " von " + total + " Leitindizes · Stand " + DAY.format(newest) + (loading ? " · lädt" : "");
+    }
+
+    /** Why a country's index has no price, in words that need no knowledge of how prices are read. */
+    static String noPrice(String reason) {
+        return reason.isEmpty() || reason.contains("Treffer") || reason.contains("Instrument") ? "comdirect liefert dazu keinen Kurs" : sentence(reason);
+    }
+
+    /** A reason in the middle of a sentence: without its full stop. */
+    static String sentence(String reason) {
+        return reason.strip().replaceFirst("[.!]+$", "");
     }
 
     /** An index move in one line, e.g. {@code "DAX  20.402,10  +1,00 %"}. */
-    static String move(com.aresstack.aitrader.application.world.WorldMarkets.Move move) {
+    static String move(WorldMarkets.Move move) {
         return move.index().name() + "  " + number(move.close()) + "  " + percent(move.percent());
     }
 
@@ -53,7 +68,7 @@ final class WorldText {
     enum DayState { CLOSED, RUNNING, UNKNOWN }
 
     /** Which day the move belongs to and what it is measured against. */
-    static String moveNote(com.aresstack.aitrader.application.world.WorldMarkets.Move move) {
+    static String moveNote(WorldMarkets.Move move) {
         return moveNote(move, DayState.CLOSED);
     }
 
@@ -61,7 +76,7 @@ final class WorldText {
      * Which day the move belongs to and what it is measured against. Only a day that is over has a close; while
      * the exchange trades the figure is the state of the running day.
      */
-    static String moveNote(com.aresstack.aitrader.application.world.WorldMarkets.Move move, DayState state) {
+    static String moveNote(WorldMarkets.Move move, DayState state) {
         String day = switch (state) {
             case CLOSED -> "Schluss " + DAY.format(move.session());
             case RUNNING -> "Stand " + DAY.format(move.session()) + ", Handel läuft";
@@ -75,25 +90,25 @@ final class WorldText {
         return String.format(Locale.GERMANY, "%+.2f %%", percent);
     }
 
-    private static String number(java.math.BigDecimal value) {
+    private static String number(BigDecimal value) {
         return String.format(Locale.GERMANY, "%,.2f", value);
     }
 
     /** An economic release in one line, e.g. {@code "Di. 29.12. 14:30 · Verbrauchervertrauen"}. */
-    static String release(com.aresstack.aitrader.application.events.CalendarEntry entry) {
+    static String release(CalendarEntry entry) {
         String when = DAY.format(entry.timing().date())
                 + (entry.timing().exactTime() == null ? "" : " " + TIME.format(entry.timing().exactTime()));
-        String title = entry.details() instanceof com.aresstack.aitrader.domain.events.EventDetails.Economic economic
+        String title = entry.details() instanceof EventDetails.Economic economic
                 && !economic.title().isEmpty() ? economic.title() : entry.kind().label();
         return when + " · " + title;
     }
 
-    /** How many releases the coming days hold, e.g. {@code "Termine · 5 in 7 Tagen, 2 Länder"}. */
-    static String events(com.aresstack.aitrader.application.world.WorldEvents events, int days, boolean known) {
-        if (!known) return "Termine · kein Kalender";
-        if (events.total() == 0) return "Termine · keine in " + days + " Tagen";
+    /** How many releases the coming days hold, e.g. {@code "5 Termine in 7 Tagen, 2 Länder"}. */
+    static String events(WorldEvents events, int days, boolean known) {
+        if (!known) return "Es ist kein Kalender eingerichtet";
+        if (events.total() == 0) return "Keine Termine in den nächsten " + days + " Tagen";
         int countries = events.byCountry().size();
-        return "Termine · " + events.total() + " in " + days + " Tagen, " + countries + (countries == 1 ? " Land" : " Länder");
+        return events.total() + (events.total() == 1 ? " Termin in " : " Termine in ") + days + " Tagen, " + countries + (countries == 1 ? " Land" : " Länder");
     }
 
     /** The moment the timeline shows, e.g. {@code "Di. 22.12. 15:30 · 6 Tage zurück"}; "jetzt" when it follows the clock. */
@@ -151,16 +166,6 @@ final class WorldText {
     static String region(MarketRegion region, List<MarketCentre> centres, Instant now) {
         long total = centres.stream().filter(centre -> centre.region() == region).count();
         return region.label() + " · " + openIn(region, centres, now) + " von " + total + " offen";
-    }
-
-    /** The same for a narrow window, e.g. {@code "Europa 4/5"}. */
-    static String regionBrief(MarketRegion region, List<MarketCentre> centres, Instant now) {
-        String name = switch (region) {
-            case ASIA_PACIFIC -> "Asien";
-            case EUROPE_AFRICA -> "Europa";
-            case AMERICAS -> "Amerika";
-        };
-        return name + " " + openIn(region, centres, now) + "/" + centres.stream().filter(centre -> centre.region() == region).count();
     }
 
     static long openIn(MarketRegion region, List<MarketCentre> centres, Instant now) {

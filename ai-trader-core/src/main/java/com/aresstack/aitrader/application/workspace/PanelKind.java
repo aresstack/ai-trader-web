@@ -30,6 +30,8 @@ public enum PanelKind {
     EXCHANGES("Börsenplätze", true, PanelGroup.PRICES),
     TIME_AND_SALES("Time & Sales", true, PanelGroup.PRICES),
     DEPTH("Markttiefe", true, PanelGroup.PRICES),
+    /** How much the selected security fluctuates, and how much the market expects it to. */
+    VOLATILITY("Volatilität", true, PanelGroup.PRICES),
     /** Company profile, fundamentals and dividends of the selected security. */
     COMPANY("Unternehmen", true, PanelGroup.ANALYSIS),
     /** Analyst ratings of the selected security. */
@@ -123,9 +125,29 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Kinds that tell about the company or the market behind an instrument. A warrant or a certificate has no news,
+     * ratings or figures of its own, so with one chosen these windows show the share or index behind it. The page of
+     * one stock is not among them: it shows the product and what is behind it by itself.
+     */
+    public boolean aboutUnderlying() {
+        return switch (this) {
+            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Kinds that make sense for a warrant or a certificate as well as for what is behind it, so that the user decides in
+     * each window which of the two it shows, see {@link PanelState#showsUnderlying()}.
+     */
+    public boolean choosesUnderlying() {
+        return this == CHART;
     }
 
     /**

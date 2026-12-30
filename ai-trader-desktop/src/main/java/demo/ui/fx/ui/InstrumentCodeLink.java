@@ -31,6 +31,8 @@ public final class InstrumentCodeLink extends Label {
     /** Fonts whose characters are all equally wide, the nicest first; the last one always exists. */
     private static final String FAMILY = List.of("Consolas", "Menlo", "DejaVu Sans Mono").stream()
             .filter(Font.getFamilies()::contains).findFirst().orElse("Monospaced");
+    /** The style of a code, for one that stands beside this one. */
+    public static final String FONT = "-fx-font-family: \"" + FAMILY + "\";";
 
     private final ContextMenu menu = new ContextMenu();
     private final InstrumentCard card;
@@ -39,7 +41,7 @@ public final class InstrumentCodeLink extends Label {
     /** @param links knows what a warrant or a certificate refers to, for the card */
     public InstrumentCodeLink(Runnable onChoose, ProductLinks links) {
         getStyleClass().add("instrument-code");
-        setStyle("-fx-font-family: \"" + FAMILY + "\";");
+        setStyle(FONT);
         setAlignment(Pos.CENTER_RIGHT);
         setAccessibleRole(AccessibleRole.HYPERLINK);
         setFocusTraversable(true);

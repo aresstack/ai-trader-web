@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.domain.world;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -36,5 +37,20 @@ public record CaseReport(String id, Instant time, String headline, String source
     /** How many sources carried it, at least one. */
     public int carriers() {
         return carriedBy.isEmpty() ? 1 : carriedBy.split(",").length;
+    }
+
+    /**
+     * This report and the same one sent again, by another source or a second time by its own: it stays the report it was
+     * when it first came, carried by all of them, and takes what it did not know itself.
+     */
+    public CaseReport joined(CaseReport again) {
+        Set<String> carriers = new LinkedHashSet<>();
+        for (String all : List.of(carriedBy, again.carriedBy)) for (String one : all.split(",")) if (!one.isBlank()) carriers.add(one.strip());
+        Set<String> instruments = new LinkedHashSet<>(tags);
+        instruments.addAll(again.tags);
+        // An address belongs to its publisher.
+        boolean address = url.isEmpty() && !again.url.isEmpty();
+        return new CaseReport(id, time == null ? again.time : time, headline, address || source.isEmpty() ? again.source : source,
+                address ? again.url : url, String.join(", ", carriers), List.copyOf(instruments), countries.isEmpty() ? again.countries : countries);
     }
 }

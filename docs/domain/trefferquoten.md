@@ -77,7 +77,8 @@ Priorität auf höchstens der Hälfte der Kerne:
 
 Alles liegt in `research/evidence` in einer H2-Datei und ist nach einem Neustart sofort da. Die Signale tragen einen
 Fingerabdruck der Regeln: Ändert sich ein Muster, ein Indikator, eine Strategie oder eine Toleranz, wird alles neu gemessen,
-ohne dass jemand daran denken muss. Bis dahin bleiben die alten Antworten stehen, und `status().message()` sagt es.
+ohne dass jemand daran denken muss. Bis dahin bleiben die alten Antworten stehen; `current()` ist so lange falsch, und
+`status().message()` sagt es dem Leser.
 
 Solange gerechnet wird, steht der Stand unten rechts in der Karte „Trefferquote“, daneben ein Knopf zum Anhalten und
 Fortsetzen (`Evidence.pause()`, `Evidence.resume()`). Angehalten bleibt die Messung bis zum nächsten Start; dann geht sie
@@ -104,7 +105,11 @@ List<SignalDay> found = evidence.signals(Situation.Market.US, 3);
 menu.getItems().add(EvidenceCard.menuItem(context.research(), owner, subjectId, isin));
 EvidenceCard.open(context.research(), button, subjectId, isin);
 
-// Dasselbe für die Muster eines Charts, samt Zeile am Symbol und Grund, wo es nichts zu sagen gibt
+// Neben einer Liste von Signalen statt unter der Maus; ein Klick in die Liste lässt die Karte offen
+EvidenceCard.openBeside(context.research(), list, subjectId, isin);
+
+// Dasselbe für die Muster eines Charts: Zeile am Symbol, Rechtsklick und die Zahlen in der Musterliste, samt Grund, wo es
+// nichts zu sagen gibt
 view.setPatternRecords(new PatternRecords(context.research(), view, () -> instrument));
 
 // Eine beliebige Aktie lesen, auch eine, die nicht gemessen wird; nicht im UI-Thread

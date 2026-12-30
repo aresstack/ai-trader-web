@@ -48,14 +48,15 @@ public final class EvidenceText {
     }
 
     /**
-     * For the box at the mouse, where little has room: "Trefferquote 54 % (sonst 52 %)". Empty as long as nothing can
-     * be said, and for a signal nobody reads as a forecast.
+     * For the box at the mouse, where little has room: "Trefferquote 54% (sonst 52%)", like the "82% Übereinstimmung"
+     * above it without a space before the sign. Empty as long as nothing can be said, and for a signal nobody reads as a
+     * forecast.
      */
     public static String hitRate(EvidenceReport report) {
         Outcome outcome = report.headline();
         Expectation expectation = report.subject().expectation();
         return !outcome.enough() || expectation == Expectation.OPEN ? ""
-                : "Trefferquote " + share(outcome.hits(expectation)) + " (sonst " + share(outcome.usualHits(expectation)) + ")";
+                : "Trefferquote " + Math.round(outcome.hits(expectation)) + "% (sonst " + Math.round(outcome.usualHits(expectation)) + "%)";
     }
 
     /**
@@ -171,6 +172,12 @@ public final class EvidenceText {
     public static String basis(EvidenceReport report) {
         return report.situation().text() + ", " + number(report.securities()) + (report.securities() == 1 ? " Wert, " : " Werte, ")
                 + MONTH.format(report.from()) + " bis " + MONTH.format(report.to());
+    }
+
+    /** The same as a line of its own, so with a capital: "Deutsche Aktien im Aufwärtstrend, 41 Werte, 03/2017 bis 12/2026". */
+    public static String basisLine(EvidenceReport report) {
+        String basis = basis(report);
+        return Character.toUpperCase(basis.charAt(0)) + basis.substring(1);
     }
 
     /** "zehn Handelstagen", as it follows "nach". */

@@ -66,9 +66,10 @@ und einen eigenen `OrderTradingPort`.
 - Vor dem Schalter der Bank steht `BankOrdersOnly`. Eine Order für ein Übungskonto lehnt er ab, bevor er weiterreicht.
 - Übungskonten haben eigene Kennungen (`PracticeAccounts`). `RoutedAccounts` fragt für sie nie die Bank.
 - Wird das Depot gewechselt, während die Rückfrage offen ist, geht die Order nirgendwohin.
-- `TradingGate` und `TbmxReadOnlyGuard` sind unverändert: Auf einer echten Verbindung bleibt die Bank gesperrt.
+- Auf einer echten Verbindung bleibt der Schalter der Bank gesperrt, und die Leitung lässt keine Order durch
+  ([Ordermanagement](../domain/order-management.md)).
 
-Geprüft in `PracticeOrderSafetyTest` und `PracticeSafetyTest`.
+Geprüft in `PracticeOrderSafetyTest`, `PracticeSafetyTest` und `OrderPathsTest`.
 
 ## Welche Scheine angeboten werden
 

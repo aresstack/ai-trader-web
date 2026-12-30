@@ -1,8 +1,13 @@
 package com.aresstack.aitrader.application.today.cards;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.today.DayPhase;
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
+import com.aresstack.aitrader.application.today.TodayMoment;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.AccountPosition;
@@ -15,10 +20,12 @@ import com.aresstack.aitrader.domain.practice.PracticeDay;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,6 +35,7 @@ class DepotCardTest {
     private static final String ALPHA = "XX000000DE01", BETA = "XX000000DE02", CALL = "XX000000DE03", SHARE = "XX000000US01";
     private final TodayMarket market = new TodayMarket("2026-03-04T13:30:00");
     private Map<String, Underlyings.Behind> behind = Map.of();
+    private CurrencyRates rates = CurrencyRates.none();
 
     DepotCardTest() {
         market.add(ALPHA, "Demo Alpha AG Namens-Aktien o.N.", "EUR");
@@ -41,7 +49,8 @@ class DepotCardTest {
     }
 
     private DepotCard card(DepotSource.Depot depot) {
-        return new DepotCard(() -> Optional.ofNullable(depot), market.instruments(), market.quotes(), market.courses(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
+        return new DepotCard(() -> Optional.ofNullable(depot), market.instruments(), market.quotes(), market.courses(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())),
+                rates);
     }
 
     private static DepotSource.Depot depot(List<AccountPosition> positions, BrokerOrder... orders) {
@@ -118,8 +127,41 @@ class DepotCardTest {
         assertTrue(content.lines().size() <= 5);
     }
 
+    /** Dollars for one euro on consecutive days up to the fourth of March. */
+    private static CurrencyRates dollars(double... perEuro) {
+        LocalDate last = LocalDate.of(2026, 3, 4);
+        List<LocalDate> days = IntStream.range(0, perEuro.length).mapToObj(day -> last.minusDays(perEuro.length - 1 - day)).toList();
+        return new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB", days, Map.of("USD", perEuro))),
+                Clock.fixed(TodayMarket.berlin("2026-03-04T13:30:00"), TodayMoment.ZONE), Runnable::run);
+    }
+
     @Test
-    void whatIsQuotedInAnotherCurrencyIsLeftOutOfTodayAndThatIsSaid() {
+    void theDayOfAShareInDollarsAlsoHoldsWhatTheDollarDid() {
+        rates = dollars(1.25, 1.21);
+        TodayLine head = card(depot(List.of(TodayMarket.position(SHARE, 5, 90)))).load(market.moment()).head();
+        // 121 $ are 100 € now, 118 $ were 94.40 € the evening before.
+        assertEquals("500,00 €", head.value());
+        assertEquals("+28,00 € (+5,93 %)", head.change());
+        assertEquals("Gesamt +50,00 € (+11,11 %)", head.note());
+        assertTrue(head.detail().contains("Kurse in US-Dollar sind umgerechnet, auch die Bewegung der Währung zählt mit."), head.detail());
+        assertFalse(head.detail().contains("ohne"), head.detail());
+        // The next morning the day before is told, at the rates of that day and of the one before it.
+        market.now = TodayMarket.berlin("2026-03-05T07:30:00");
+        head = card(depot(List.of(TodayMarket.position(SHARE, 5, 90)))).load(market.moment()).head();
+        assertEquals("gestern", head.lead());
+        assertEquals("+28,00 € (+5,93 %)", head.change());
+    }
+
+    @Test
+    void withTheRateOfOneDayOnlyTheShareAloneMakesTheDay() {
+        rates = dollars(1.25);
+        TodayLine head = card(depot(List.of(TodayMarket.position(ALPHA, 10, 90), TodayMarket.position(SHARE, 5, 90)))).load(market.moment()).head();
+        // 20 € from the one, 5 × 3 $ from the other.
+        assertEquals("+32,00 € (+2,17 %)", head.change());
+    }
+
+    @Test
+    void whatIsQuotedInAnotherCurrencyIsLeftOutOfTodayWithoutARateAndThatIsSaid() {
         TodayContent content = card(depot(List.of(TodayMarket.position(ALPHA, 10, 90), TodayMarket.position(SHARE, 5, 100)))).load(market.moment());
         assertEquals("+20,00 €", content.head().change().substring(0, 8));
         assertTrue(content.head().detail().contains("ohne einen Wert, für den kein Kurs in EUR vorliegt"), content.head().detail());
@@ -166,7 +208,7 @@ class DepotCardTest {
                 new PracticeDay(LocalDate.of(2026, 3, 4), BigDecimal.valueOf(now))));
         DepotSource.Depot depot = new DepotSource.Depot("Spielgeld", "EUR", BigDecimal.valueOf(now), List.of(TodayMarket.position(ALPHA, 10, 90)),
                 List.of(order(BETA, OrderDraft.Side.BUY, 45.0, null)), List.of(new TodayInstruments.Found(market.instrument(ALPHA), market.listings.get(ALPHA))), course);
-        return DepotCard.practice(() -> Optional.of(depot), market.instruments(), market.quotes(), market.courses(), Underlyings.none());
+        return DepotCard.practice(() -> Optional.of(depot), market.instruments(), market.quotes(), market.courses(), Underlyings.none(), rates);
     }
 
     @Test
@@ -202,7 +244,7 @@ class DepotCardTest {
 
     @Test
     void aPracticeAccountNobodyUsesHasNoCard() {
-        TodayContent content = DepotCard.practice(() -> Optional.of(DepotSource.Depot.UNUSED), market.instruments(), market.quotes(), market.courses(), Underlyings.none()).load(market.moment());
+        TodayContent content = DepotCard.practice(() -> Optional.of(DepotSource.Depot.UNUSED), market.instruments(), market.quotes(), market.courses(), Underlyings.none(), rates).load(market.moment());
         assertFalse(content.visible());
         assertFalse(content.pending());
     }

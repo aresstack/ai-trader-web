@@ -90,7 +90,7 @@ in der Entwicklungsumgebung gegen die echten Dienste:
 
 | Ergebnis | Anbieter |
 | --- | --- |
-| geprüft, liefert | US-Finanzministerium, New York Fed, EZB (Leitzinsen), SEC EDGAR (Geschäftszahlen, Quartale, Berichtstage, Verzeichnis der Meldungen), Finviz-Kalender (Konjunkturdaten, Quartalszahlen) |
+| geprüft, liefert | US-Finanzministerium (Renditen, Zinskurve für die Bewertung), New York Fed, EZB (Leitzinsen, Wechselkurse, Zinskurve), SEC EDGAR (Geschäftszahlen, Quartale, Berichtstage, Verzeichnis der Meldungen), Finviz-Kalender (Konjunkturdaten, Quartalszahlen) |
 | nur mit Schlüssel prüfbar | Finnhub, Marketaux, Finviz Elite |
 | nur mit Kontaktangabe prüfbar | SEC: Meldungstexte, Insidergeschäfte, Pressemitteilungen als Feed |
 | aus der Entwicklungsumgebung nicht erreichbar | GDELT, comdirect, Feeds von Federal Reserve, EZB, Bundesbank und Destatis |

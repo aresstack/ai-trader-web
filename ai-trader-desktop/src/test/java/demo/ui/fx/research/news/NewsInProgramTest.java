@@ -1,0 +1,101 @@
+package demo.ui.fx.research.news;
+
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.news.story.NewsStory;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.DemoDesk;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.onFx;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The news in the running program: what other windows open here, and what a change elsewhere brings. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class NewsInProgramTest {
+    @TempDir static Path home;
+    private static DemoDesk desk;
+
+    @BeforeAll static void open() throws Exception {
+        System.setProperty("aitrader.speech", "off");
+        desk = DemoDesk.open(home);
+        desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.NEWS));
+        await("the news are there", () -> !news().board().stories().isEmpty() && !news().board().loading() && news().board().readAt() != null);
+    }
+
+    @AfterAll static void close() throws Exception {
+        if (desk != null) desk.close();
+    }
+
+    private static NewsDesk news() {
+        return desk.services().find(NewsDesk.class).orElseThrow();
+    }
+
+    private static StoriesView view() {
+        return DemoDesk.control("news", StoriesView.class).orElseThrow();
+    }
+
+    /** What the list says above the first story. */
+    private static String heading() throws Exception {
+        return onFx(() -> view().lookupAll(".story-caption").stream().filter(node -> node.isVisible() && node instanceof Label)
+                .min(Comparator.comparingDouble(node -> node.localToScene(0, 0).getY())).map(node -> ((Label) node).getText()).orElse(""));
+    }
+
+    @Test void theListFollowsTheSecurityChosenInAnotherWindow() throws Exception {
+        for (DemoCompanies.Company company : DemoCompanies.all().subList(0, 3)) {
+            Instrument chosen = company.instrument();
+            desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, chosen));
+            await("the news of " + chosen.name() + ", not of the one before", () -> heading().startsWith("Direkt zu ") && chosen.name().startsWith(heading().substring(10)));
+        }
+    }
+
+    @Test void aStoryAnotherWindowNamesIsOpenedAlsoWhileThereIsNoNewsWindow() throws Exception {
+        List<NewsStory> stories = news().board().stories();
+        // Old ones, so they are not open by chance.
+        for (NewsStory story : List.of(stories.getLast(), stories.get(stories.size() - 2))) {
+            for (PanelState panel : List.copyOf(desk.workspace().state().panels())) {
+                if (panel.kind() == PanelKind.NEWS && story == stories.getLast()) desk.run(new WorkspaceCommand.ClosePanel(panel.panelId()));
+            }
+            desk.run(new WorkspaceCommand.OpenNewsArticle(story.lead().id()));
+            await("the story is open", () -> onFx(() -> DemoDesk.control("news", StoriesView.class).flatMap(StoriesView::chosen)
+                    .filter(chosen -> chosen.id().equals(story.id())).isPresent()));
+        }
+    }
+
+    @Test void aSourceTheUserSetsUpElsewhereIsReadWithoutAClickHere() throws Exception {
+        AtomicInteger told = new AtomicInteger();
+        try (var changes = news().onChange(told::incrementAndGet)) {
+            MarketIntel.get().sourcesChanged();
+            await("every source is read again", () -> told.get() > 0 && !news().board().loading());
+        }
+    }
+
+    @Test void theMenuLeadsToTheWindowThatSaysWhichSourceDelivers() throws Exception {
+        onFx(() -> {
+            Menu sources = view().options().stream().filter(Menu.class::isInstance).map(Menu.class::cast).filter(menu -> menu.getText().equals("Quellen")).findFirst().orElseThrow();
+            assertEquals(List.of("Datenquellen öffnen", "Feeds wählen …"), sources.getItems().stream().limit(2).map(MenuItem::getText).toList());
+            sources.getItems().getFirst().fire();
+            return null;
+        });
+        await("the window is open", () -> onFx(() -> desk.workspace().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.DATA_SOURCES)));
+        assertTrue(onFx(() -> DemoDesk.control("news", StoriesView.class).isPresent()), "the news stay where they were");
+    }
+}

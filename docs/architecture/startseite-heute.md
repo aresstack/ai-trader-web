@@ -21,7 +21,7 @@ anstehen und welcher Wert einen zweiten Blick verdient. Jede Zeile führt in das
 | Märkte | Kurse und Tagesverlauf der Indizes, Euro/Dollar, Öl, Gold, Zinsen | immer oben |
 | Heute wichtig | Ereigniskalender: wichtige Termine und die eigener Werte; an ruhigen Tagen auch die nächsten sieben Tage | morgens vorn, sonst in der ersten Reihe |
 | Nachrichten für mich | `CombinedNews`, deutsche Schlagzeilen, eigene Werte zuerst | in der Mitte |
-| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders | während des Handels vorn, abends an zweiter Stelle |
+| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders. Kurse in fremder Währung sind umgerechnet; in „heute“ zählt die Bewegung der Währung mit | während des Handels vorn, abends an zweiter Stelle |
 | Übungskonto | das Übungskonto, sobald es benutzt wurde; nie mit dem Depot verrechnet | hinter dem, was das echte Geld betrifft |
 | Meine Werte in Bewegung | Depot, Übungskonto und Watchlists, mit dem Grund, wenn einer bekannt ist | abends und am Wochenende vorn |
 | Stark gefallen | `PullbackRadar`, höchstens fünf ab 2 % Minus, mit Grund; an einem ruhigen Tag fehlt sie | in der Mitte |

@@ -39,6 +39,8 @@ public record PanelAbout(String sentence, List<String> words) {
             case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spread");
             case TIME_AND_SALES -> about("Jeder einzelne Handel mit Uhrzeit, Kurs und Stückzahl.", "Umsätze", "Ticks", "Trades", "Abschlüsse");
             case DEPTH -> about("Das Orderbuch: wie viele Stück zu welchem Kurs gesucht und angeboten werden.", "Orderbuch", "Level 2", "Geld und Brief");
+            case VOLATILITY -> about("Wie stark der Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer sind.",
+                    "Vola", "Schwankung", "VIX", "VDAX", "Implizite Volatilität", "Risiko");
             case COMPANY -> about("Die Firma hinter der Aktie: Geschäft, Zahlen und Dividenden.",
                     "Firma", "Profil", "Bilanz", "Dividende", "Kennzahlen", "Fundamentaldaten");
             case ANALYSTS -> about("Was Banken und Analysten raten und welche Kursziele sie nennen.", "Kursziel", "Empfehlung", "Rating", "Einstufung");
@@ -62,7 +64,8 @@ public record PanelAbout(String sentence, List<String> words) {
             case QUOTE_SOURCES -> about("Woher ein Kurs kommt, wie alt er ist und wie weit man ihm trauen kann.", "Datenquelle", "Kursqualität", "Verzögerung");
             case STOCK_BRIEFING -> about("Eine Aktie auf einen Blick: Nachrichten, Termine und ihre Branche.", "Überblick", "Steckbrief", "Zusammenfassung");
             case WORLD -> about("Der Globus: wo gerade gehandelt wird und was in der Welt geschieht.", "Globus", "Weltkarte", "Handelszeiten");
-            case INSIGHT -> about("Prüft Vermutungen über den Markt und hält fest, was dabei herauskam.", "Hypothesen", "Berichte", "Forschung");
+            case INSIGHT -> about("Die Berichte der Berater, jeden Tag zum Lesen und Anhören, und deine Vermutungen über den Markt, geprüft an den Daten.",
+                    "Tagesberichte", "Morgenbericht", "Abendbericht", "Wochenbericht", "Vorlesen", "Berichte", "Hypothesen", "Forschung");
             case WHITEBOARD -> about("Eine Tafel, auf der du und die Berater gemeinsam zeichnen.", "Tafel", "Zeichnen", "Skizze");
             case NEWS_SUBSCRIPTIONS -> about("Welche Nachrichten laufend geholt werden und für wen.", "Abo", "RSS", "Feeds");
             case DATA_SOURCES -> about("Welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",

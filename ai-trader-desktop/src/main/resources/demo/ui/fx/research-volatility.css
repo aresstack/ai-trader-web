@@ -1,0 +1,15 @@
+/* Volatilität: classes start with "volatility-". */
+.volatility-content { -fx-padding: 10 12; }
+.volatility-scroll, .volatility-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; -fx-background-insets: 0; }
+.volatility-value { -fx-font-size: 24px; -fx-font-weight: bold; }
+.volatility-headline { -fx-font-size: 13px; }
+.volatility-key { -fx-min-width: 12; -fx-max-width: 12; -fx-min-height: 3; -fx-max-height: 3; -fx-background-radius: 2; }
+.volatility-key.expected { -fx-background-color: -at-accent; }
+.volatility-key.actual { -fx-background-color: -at-text-muted; }
+.volatility-expected-line { -fx-stroke: -at-accent; -fx-stroke-width: 2; -fx-stroke-line-join: round; -fx-stroke-line-cap: round; }
+.volatility-actual-line { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.5; -fx-stroke-line-join: round; -fx-stroke-line-cap: round; }
+.volatility-now { -fx-fill: -at-accent; }
+.volatility-band { -fx-fill: -at-hover; }
+.volatility-grid { -fx-stroke: -at-border; -fx-stroke-width: 1; }
+.volatility-cursor { -fx-stroke: -at-text-faint; -fx-stroke-width: 1; }
+.volatility-told { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border-strong; -fx-background-radius: 3; -fx-border-radius: 3; -fx-padding: 3 6; -fx-font-size: 11px; }

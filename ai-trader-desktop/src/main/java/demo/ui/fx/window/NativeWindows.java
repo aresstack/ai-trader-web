@@ -49,6 +49,11 @@ public final class NativeWindows {
         return support().unavailableReason();
     }
 
+    /** How large the user has Windows draw on the main screen, 1.5 for 150 %; 0 when that is not known here. */
+    public static double mainScreenScale() {
+        return available() ? support().mainScreenScale() : 0;
+    }
+
     /** The identity Windows files the program's task bar button under; changing it loses pinned buttons. */
     public static final String PROCESS_IDENTITY = "aresstack.AiTrader";
 

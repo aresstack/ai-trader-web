@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.briefing;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
@@ -95,12 +96,17 @@ public record OpinionSummary(Targets targets, Advice advice, Call latest, Inside
     }
 
     public static OpinionSummary of(AnalystOpinions opinions, List<InsiderRecord> insiderRecords, LocalDate today) {
+        return of(opinions, insiderRecords, today, CurrencyRates.none());
+    }
+
+    /** @param rates for single calls that name their price targets in several currencies */
+    static OpinionSummary of(AnalystOpinions opinions, List<InsiderRecord> insiderRecords, LocalDate today, CurrencyRates rates) {
         AnalystConsensus consensus = null;
         Call latest = null;
         if (opinions != null) {
             List<AnalystRating> recent = opinions.ratings().stream()
                     .filter(rating -> rating.date() == null || !rating.date().isBefore(today.minusMonths(CALL_MONTHS))).toList();
-            consensus = opinions.provider().orElse(recent.isEmpty() ? null : AnalystConsensus.derive(recent));
+            consensus = opinions.provider().orElseGet(() -> recent.isEmpty() ? null : AnalystConsensus.derive(recent, rates::convert));
             latest = recent.stream().filter(rating -> rating.date() != null).max(Comparator.comparing(AnalystRating::date)).map(OpinionSummary::call).orElse(null);
         }
         return new OpinionSummary(targets(consensus), advice(consensus), latest, insiders(insiderRecords, today));

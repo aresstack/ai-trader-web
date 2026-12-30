@@ -38,10 +38,10 @@ class WorldTextTest {
         assertEquals("Amerika · 3 von 3 offen", WorldText.region(MarketRegion.AMERICAS, CENTRES, AFTERNOON));
     }
 
-    @Test void aNarrowWindowNamesTheRegionsShortly() {
-        assertEquals("Asien 0/7", WorldText.regionBrief(MarketRegion.ASIA_PACIFIC, CENTRES, AFTERNOON));
-        assertEquals("Europa 5/5", WorldText.regionBrief(MarketRegion.EUROPE_AFRICA, CENTRES, AFTERNOON));
-        assertEquals("Amerika 3/3", WorldText.regionBrief(MarketRegion.AMERICAS, CENTRES, AFTERNOON));
+    @Test void theReasonForAMissingPriceIsASentenceWithoutTechnicalWords() {
+        assertEquals("comdirect liefert dazu keinen Kurs", WorldText.noPrice("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar."));
+        assertEquals("comdirect liefert dazu keinen Kurs", WorldText.noPrice("Es gibt Treffer, aber der Broker liefert keine Angaben dazu."));
+        assertEquals("comdirect liefert dazu keinen Kurs", WorldText.noPrice(""));
     }
 
     @Test void theClockShowsTheUsersTime() {

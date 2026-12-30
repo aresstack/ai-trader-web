@@ -439,16 +439,21 @@ public class DockWidget extends Region {
      */
     public void setTitle(String newTitle) {
         this.title = newTitle;
-        if (titleLabel.lead() == null) titleLabel.name().setText(newTitle);
+        if (titleLabel.lead() == null) titleLabel.nameProperty().set(newTitle);
         if (undockedStage != null) {
             undockedStage.setTitle(newTitle);
         }
     }
 
+    /** What opens below the window's name while the mouse rests on it, see {@link demo.ui.fx.ui.WindowTitle#setCard}. */
+    public void setTitleCard(java.util.function.Supplier<? extends Node> card) {
+        titleLabel.setCard(card);
+    }
+
     /** In a window that shows an instrument: what stands before its name in the bar, and that name. */
     public void setTitleLead(Node lead, String name) {
         titleLabel.setLead(lead);
-        titleLabel.name().setText(name);
+        titleLabel.nameProperty().set(name);
     }
 
     public void setStatusText(String text) {
