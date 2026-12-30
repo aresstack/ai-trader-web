@@ -116,12 +116,13 @@ final class TrendReader {
             case FALLING -> trend.support() == null || trend.support() > price ? trend.low() : trend.support();
         };
         if (low >= high) low = Math.max(floor, high - range / 2);
-        double stop = floor - range / 2;
+        // Below every low that has held, and never so near that a usual day reaches it.
+        double stop = Math.min(floor - range / 2, low - range);
         if (stop <= 0 || low <= stop) return null;
         int lowBar = bars.at(trend.lowDay());
         int since = turned(bars, lowBar, to);
         String wait = since > 0 ? "Das Zeichen ist da: am " + PullbackText.day(bars.day(since)) + " schloss der Kurs über dem Hoch des Vortags."
-                : "Auf einen Schluss über " + PullbackText.price(trend.previousHigh(), currency) + " warten, dem Hoch vom " + PullbackText.day(bars.day(to)) + ".";
+                : "Auf einen Schluss über " + PullbackText.price(trend.previousHigh(), currency) + " warten, dem Hoch vom " + PullbackText.day(bars.day(to));
         return new PullbackPlan(low, high, stop, trend.previousHigh(), wait);
     }
 }

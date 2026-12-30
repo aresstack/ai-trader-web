@@ -35,6 +35,11 @@ public record Pullback(PullbackStock stock, PullbackSpan span, PullbackDrop drop
         return adjustment != null && adjustment.explains(drop.percent());
     }
 
+    /** True when the price moves that much every other time anyway; such a fall needs no reason. */
+    public boolean slight() {
+        return span.slight(drop.percent());
+    }
+
     public boolean dismissed() {
         return mark != null && mark.kind() == PullbackMark.Kind.DISMISSED;
     }

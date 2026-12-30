@@ -25,6 +25,10 @@ import java.util.function.Function;
 public record IndexPulse(String isin, String name, LocalDate session, int members, List<MemberMove> moves, List<Section> sections) {
     /** With fewer known moves nothing is said about the index as a whole. */
     private static final double KNOWN_SHARE = 0.6;
+    /** One share alone is no industry. */
+    private static final int LEADER_MEMBERS = 2;
+    private static final int LEADERS = 2;
+    private static final String OTHERS = "Andere";
 
     public record MemberMove(String isin, String name, double percent, BigDecimal price, String currency) {
     }
@@ -81,15 +85,15 @@ public record IndexPulse(String isin, String name, LocalDate session, int member
         Map<String, List<String>> byIndustry = new LinkedHashMap<>();
         for (IndexMember member : composition.members()) {
             String industry = directory.industryOf(member.isin());
-            byIndustry.computeIfAbsent(industry.isBlank() ? "Andere" : industry, key -> new ArrayList<>()).add(member.isin());
+            byIndustry.computeIfAbsent(industry.isBlank() ? OTHERS : industry, key -> new ArrayList<>()).add(member.isin());
         }
-        if (byIndustry.size() == 1 && byIndustry.containsKey("Andere")) return List.of();
+        if (byIndustry.size() == 1 && byIndustry.containsKey(OTHERS)) return List.of();
         List<Section> sections = new ArrayList<>();
         byIndustry.forEach((industry, isins) -> {
             var known = moves.stream().filter(move -> isins.contains(move.isin())).mapToDouble(MemberMove::percent).average();
             sections.add(new Section(industry, isins.size(), known.isPresent() ? known.getAsDouble() : null));
         });
-        sections.sort(Comparator.comparingInt((Section section) -> section.industry().equals("Andere") ? 0 : section.members()).reversed()
+        sections.sort(Comparator.comparingInt((Section section) -> section.industry().equals(OTHERS) ? 0 : section.members()).reversed()
                 .thenComparing(Section::industry));
         return sections;
     }
@@ -121,6 +125,20 @@ public record IndexPulse(String isin, String name, LocalDate session, int member
     /** How broad the move is, e.g. "32 von 40 im Plus"; empty while too little is known. */
     public String breadth() {
         return telling() ? rising() + " von " + moves.size() + " im Plus" : "";
+    }
+
+    /**
+     * The industries that went furthest the way of the index, e.g. "Banken (−0,8 %) und Software (−0,4 %) fallen am
+     * stärksten"; empty while too little is known or when no industry went that way.
+     */
+    public String leaders(double own) {
+        if (!telling() || own == 0) return "";
+        List<Section> leading = sections.stream().filter(section -> section.members() >= LEADER_MEMBERS && !section.industry().equals(OTHERS)
+                        && section.percent() != null && Math.signum(section.percent()) == Math.signum(own))
+                .sorted(Comparator.comparingDouble((Section section) -> Math.abs(section.percent())).reversed()).limit(LEADERS).toList();
+        if (leading.isEmpty()) return "";
+        String names = String.join(" und ", leading.stream().map(section -> section.industry() + " (" + BriefingText.signed(section.percent()) + ")").toList());
+        return names + (own > 0 ? " steigen am stärksten" : " fallen am stärksten");
     }
 
     /** The answer to "Bewegen sich alle oder nur einige?"; empty while too little is known. */

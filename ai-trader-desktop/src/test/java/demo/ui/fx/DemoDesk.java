@@ -101,6 +101,11 @@ public final class DemoDesk implements AutoCloseable {
         return application.context().research();
     }
 
+    /** Does what a click somewhere in the program does, waits for it and names the window it was about. */
+    public String run(com.aresstack.aitrader.application.workspace.WorkspaceCommand command) throws Exception {
+        return application.workspaces().execute(command).get(30, TimeUnit.SECONDS).reference();
+    }
+
     /** Calls one of the desk's tools as a model would. */
     public String call(String tool, Map<String, Object> arguments) throws Exception {
         DeskToolResult result = application.toolbox().find(tool).orElseThrow().handler().call(new HashMap<>(arguments));

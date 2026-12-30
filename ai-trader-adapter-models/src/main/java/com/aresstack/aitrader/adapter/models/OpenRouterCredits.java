@@ -1,14 +1,8 @@
 package com.aresstack.aitrader.adapter.models;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.aresstack.aitrader.adapter.models.OpenRouterAccount.Answer;
 
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Locale;
 
 /**
@@ -54,8 +48,6 @@ public final class OpenRouterCredits {
         }
     }
 
-    private static final Duration PATIENCE = Duration.ofSeconds(15);
-
     private OpenRouterCredits() {
     }
 
@@ -79,33 +71,12 @@ public final class OpenRouterCredits {
      */
     public static Reading read(String baseUrl, String key) {
         if (key == null || key.isBlank()) return Reading.of(State.NO_KEY);
-        try {
-            String base = baseUrl.strip();
-            while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-            HttpRequest request = HttpRequest.newBuilder(URI.create(base + "/credits")).timeout(PATIENCE)
-                    .header("Authorization", "Bearer " + key.strip()).header("Accept", "application/json").GET().build();
-            HttpResponse<String> answer = HttpClient.newBuilder().connectTimeout(PATIENCE).build()
-                    .send(request, HttpResponse.BodyHandlers.ofString());
-            if (answer.statusCode() == 403) return Reading.of(State.NOT_ALLOWED);
-            if (answer.statusCode() == 401) return Reading.of(State.REFUSED);
-            if (answer.statusCode() != 200) return Reading.of(State.UNREACHABLE);
-            JsonElement document = JsonParser.parseString(answer.body());
-            JsonObject data = document.isJsonObject() ? document.getAsJsonObject().getAsJsonObject("data") : null;
-            // Both figures or nothing: half an answer is not a credit.
-            if (data == null || !number(data, "total_credits") || !number(data, "total_usage")) {
-                return Reading.of(State.UNREACHABLE);
-            }
-            return new Reading(State.KNOWN, data.get("total_credits").getAsDouble(), data.get("total_usage").getAsDouble());
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return Reading.of(State.UNREACHABLE);
-        } catch (Exception failure) {
-            return Reading.of(State.UNREACHABLE);
-        }
-    }
-
-    private static boolean number(JsonObject data, String name) {
-        JsonElement value = data.get(name);
-        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
+        Answer answer = OpenRouterAccount.ask(baseUrl, "credits", key);
+        if (answer.status() == 403) return Reading.of(State.NOT_ALLOWED);
+        if (answer.status() == 401) return Reading.of(State.REFUSED);
+        Double bought = answer.number("total_credits");
+        Double used = answer.number("total_usage");
+        // Both figures or nothing: half an answer is not a credit.
+        return bought == null || used == null ? Reading.of(State.UNREACHABLE) : new Reading(State.KNOWN, bought, used);
     }
 }
