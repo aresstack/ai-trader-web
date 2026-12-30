@@ -6,10 +6,12 @@ import com.aresstack.aitrader.domain.pullback.PullbackReview;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.control.ContentDisplay;
-import javafx.scene.control.Label;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.input.MouseButton;
 
 import java.text.Collator;
 import java.time.LocalDate;
@@ -22,15 +24,25 @@ import java.util.function.Function;
 
 /** What became of the falls the user watched or dismissed, each next to what the market did in that time. */
 final class ReviewTable {
+    /** What one can do with a row. */
+    interface Acts {
+        void open(PullbackMark mark);
+
+        ContextMenu menu(PullbackMark mark);
+    }
+
     private static final double ROW = 40, REASON = 220;
 
     private final TableView<PullbackReview> table = new TableView<>();
     private final TableColumns columns;
+    private final Acts acts;
 
-    ReviewTable() {
+    ReviewTable(Acts acts) {
+        this.acts = acts;
         table.setId("pullback-reviews");
         table.getStyleClass().add("pullback-table");
         table.setFixedCellSize(ROW);
+        table.setRowFactory(ignored -> row());
         TableColumn<PullbackReview, PullbackReview> name = column("Name", Comparator.comparing((PullbackReview review) -> review.mark().name(), Collator.getInstance(Locale.GERMAN)), false,
                 (lines, review) -> lines.show(review.mark().name(), review.mark().kind().label() + " am " + PullbackText.date(review.mark().markedDay())), "stock-name", review -> "");
         TableColumn<PullbackReview, PullbackReview> since = column("Seither", Comparator.comparingDouble(PullbackReview::percent).reversed(), true, (lines, review) -> {
@@ -53,6 +65,19 @@ final class ReviewTable {
         PullbackUi.measureAgain(table);
     }
 
+    private TableRow<PullbackReview> row() {
+        TableRow<PullbackReview> row = new TableRow<>();
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && row.getItem() != null) acts.open(row.getItem().mark());
+        });
+        row.setOnContextMenuRequested(event -> {
+            if (row.getItem() == null) return;
+            acts.menu(row.getItem().mark()).show(row, event.getScreenX(), event.getScreenY());
+            event.consume();
+        });
+        return row;
+    }
+
     private TableColumn<PullbackReview, PullbackReview> column(String title, Comparator<PullbackReview> order, boolean right, BiConsumer<TwoLines, PullbackReview> fill, String style,
                                                               Function<PullbackReview, String> tip) {
         TableColumn<PullbackReview, PullbackReview> column = new TableColumn<>(title);
@@ -72,8 +97,7 @@ final class ReviewTable {
                 boolean filled = !empty && review != null;
                 if (filled) fill.accept(lines, review);
                 setGraphic(filled ? lines : null);
-                String text = filled ? tip.apply(review).strip() : "";
-                setTooltip(text.isEmpty() ? null : PullbackUi.tip(text));
+                PullbackUi.tip(this, filled ? tip.apply(review).strip() : "");
             }
 
             @Override protected void layoutChildren() {

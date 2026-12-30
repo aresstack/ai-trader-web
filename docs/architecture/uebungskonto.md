@@ -38,7 +38,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - Gebühren kommen aus dem Gebührentarif (`CostPlanning`). Ist er nicht bestätigt, gilt die einstellbare Gebühr des
   Übungskontos, und die Buchung sagt „angenommen“.
 - Bewertet wird zum Geldkurs, also zu dem, was ein Verkauf jetzt brächte. Fremdwährung wird beim Kauf, beim Verkauf und
-  bei der Bewertung umgerechnet. Was nachgeholt wird, rechnet mit dem Wechselkurs seines Tages.
+  bei der Bewertung umgerechnet. Was nachgeholt wird, rechnet mit dem Wechselkurs seines Tages. Kurse in Pence („GBp“,
+  „GBX“) zählen als Hundertstel eines Pfunds.
 - Dividenden, Fälligkeit eines Scheins und das Auslösen einer Barriere bucht das Konto von selbst.
 
 Die Regeln stehen in `OrderMatching` und gelten auch für die Demo-Depots. Dort gewinnt und verliert man deshalb ebenfalls.

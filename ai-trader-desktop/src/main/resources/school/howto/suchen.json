@@ -37,9 +37,11 @@
     "question": "Wie finde ich einen passenden Optionsschein?",
     "also": ["Call kaufen", "Put suchen", "Schein auswählen", "Derivat finden", "Hebel auf eine Aktie", "Optionsscheinfinder"],
     "window": "warrants",
-    "answer": "Öffne „Optionsscheine“ und gib die Aktie ein.\nNimm eine Restlaufzeit, die mindestens dreimal so lang ist wie deine geplante Haltedauer, und einen Basispreis nah am heutigen Kurs. Das ist eine Faustregel.\nVergleich dann bei den Treffern Spanne und erwartete Schwankung.",
+    "answer": "Öffne „Optionsscheine“. Zur Aktie, die du gerade ansiehst, stehen dort schon die Scheine, die am besten passen.\nSag oben, wohin die Aktie deiner Meinung nach geht und bis wann, oder zieh im kleinen Chart den blauen Punkt dorthin.\nJede Zeile zeigt, was herauskommt: wenn das Ziel erreicht wird, im schlechten Fall und wenn nichts passiert.",
     "steps": [
-      {"say": "Hier suchst du Optionsscheine. Zuerst kommt die Aktie, dann Laufzeit und Basispreis.", "do": [{"open": {"window": "warrants"}}]}
+      {"say": "Hier sagst du, wohin die Aktie deiner Meinung nach geht.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Kursziel"}}]},
+      {"say": "Und hier, bis wann. Die Liste rechnet sofort neu.", "do": [{"point": {"window": "warrants", "target": "Bis wann"}}]},
+      {"say": "Schau immer auf beide Spalten: was du gewinnst, wenn es klappt, und was du verlierst, wenn nicht.", "do": [{"point": {"window": "warrants", "target": "Schlechter Fall"}}]}
     ],
     "lesson": "derivate/optionsschein-auswaehlen"
   },
@@ -48,9 +50,9 @@
     "question": "Welche Laufzeit soll mein Optionsschein haben?",
     "also": ["Restlaufzeit wählen", "wie lange soll der Schein laufen", "Verfallstag", "kurze oder lange Laufzeit"],
     "window": "warrants",
-    "answer": "Als Faustregel dreimal so lang, wie du ihn halten willst. Für zwei Wochen also mindestens sechs Wochen, lieber drei Monate.\nIn den letzten vier Wochen verliert ein Schein am schnellsten an Zeitwert.",
+    "answer": "Als Faustregel dreimal so lang, wie du ihn halten willst. Für zwei Wochen also mindestens sechs Wochen, lieber drei Monate.\nIn den letzten vier Wochen verliert ein Schein am schnellsten an Zeitwert.\nIm Fenster „Optionsscheine“ sagst du nur, bis wann die Aktie am Ziel sein soll. Läuft ein Schein dafür zu kurz, steht ein Ausrufezeichen davor.",
     "steps": [
-      {"say": "Am besten siehst du die Laufzeit gleich bei der Suche mit an.", "do": [{"open": {"window": "warrants"}}]}
+      {"say": "Hier sagst du, bis wann die Aktie am Ziel sein soll. Danach richtet sich die Laufzeit.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Bis wann"}}]}
     ],
     "lesson": "derivate/zeitwert"
   },
@@ -70,9 +72,9 @@
     "question": "Woran erkenne ich einen schlechten Optionsschein?",
     "also": ["Schein zu teuer", "große Spanne", "hohe Volatilität", "Finger weg vom Schein", "guter Optionsschein"],
     "window": "warrants",
-    "answer": "Drei Warnzeichen: Die Spanne ist größer als bei ähnlichen Scheinen, die erwartete Schwankung ist deutlich höher als bei den Nachbarn, oder er läuft keine vier Wochen mehr.\nEin Preis von wenigen Cent ist kein Schnäppchen, sondern eine Wette.",
+    "answer": "Drei Warnzeichen: Die Spanne ist größer als bei ähnlichen Scheinen, die erwartete Schwankung ist deutlich höher als bei den Nachbarn, oder er läuft keine vier Wochen mehr.\nEin Preis von wenigen Cent ist kein Schnäppchen, sondern eine Wette.\nIm Fenster „Optionsscheine“ steht vor einem solchen Schein ein Ausrufezeichen. Klick ihn an, dann steht unten, was nicht stimmt.",
     "steps": [
-      {"say": "Stell ähnliche Scheine nebeneinander, dann fällt der teure sofort auf.", "do": [{"open": {"window": "warrants"}}]}
+      {"say": "Ein Haken vor dem Schein heißt: Alle Faustregeln sind eingehalten. Bei einem Ausrufezeichen steht unten, welche nicht.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Zeile 1"}}]}
     ],
     "lesson": "derivate/spanne-und-emittent"
   },
@@ -92,9 +94,10 @@
     "question": "Wie finde ich ein passendes Zertifikat?",
     "also": ["Zertifikatefinder", "Zertifikat suchen", "Discount-Zertifikat finden", "Bonus-Zertifikat suchen", "Express suchen"],
     "window": "certificates",
-    "answer": "Überleg zuerst, was du erwartest. Steigt es etwas oder geht es seitwärts, passt ein Discount. Glaubst du nur, dass es nicht stark fällt, passt ein Bonus.\nDann wählst du im Fenster „Zertifikate“ den Typ und gibst die Aktie ein.",
+    "answer": "Öffne „Zertifikate“. Zur Aktie, die du gerade ansiehst, steht dort von jeder Art das Beste untereinander, vom Turbo bis zum Kapitalschutz.\nSag oben, was du erwartest. Steigt es etwas oder geht es seitwärts, passt oft ein Discount. Glaubst du nur, dass es nicht stark fällt, passt ein Bonus.\nMit dem Dreieck vor einer Zeile siehst du die übrigen dieser Art.",
     "steps": [
-      {"say": "Fang mit dem Typ an, danach kommt der Basiswert.", "do": [{"open": {"window": "certificates"}}]}
+      {"say": "Sag zuerst, was du erwartest: steigt, fällt oder bleibt gleich.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Ich erwarte"}}]},
+      {"say": "Hier wählst du die Art. Zu jeder steht dabei, wofür sie gut ist.", "do": [{"point": {"window": "certificates", "target": "Produktart"}}]}
     ],
     "lesson": "derivate/zertifikat-finden"
   },
@@ -105,7 +108,7 @@
     "window": "certificates",
     "answer": "Drei Familien. Die eine bildet nur nach, zum Beispiel ein Index-Zertifikat. Die zweite tauscht etwas Gewinn gegen Puffer oder Zins: Discount, Bonus, Express, Aktienanleihe.\nDie dritte hebelt: Knock-out und Faktor.",
     "steps": [
-      {"say": "Hier suchst du dir den Typ aus, nach dem gesucht wird.", "do": [{"open": {"window": "certificates"}}]}
+      {"say": "Hier wählst du die Art. In der Liste steht zu jeder ein Satz, wofür sie gut ist.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Produktart"}}]}
     ],
     "lesson": "derivate/zertifikate-ueberblick"
   },
@@ -114,7 +117,7 @@
     "question": "Wie finde ich einen Knock-out?",
     "also": ["Turbo suchen", "Hebelzertifikat", "Mini Future", "Barriere wählen", "Knock-out auswählen"],
     "window": "certificates",
-    "answer": "Such im Fenster „Zertifikate“ nach Hebel oder Knock-out und wähl eine Schwelle, die weit genug weg liegt.\nFaustregel: mindestens doppelt so weit, wie sich die Aktie in deiner Haltedauer sonst bewegt. Berührt der Kurs die Schwelle, ist fast alles weg.",
+    "answer": "Wähl im Fenster „Zertifikate“ oben bei der Produktart die Knock-outs und nimm eine Schwelle, die weit genug weg liegt.\nFaustregel: mindestens doppelt so weit, wie sich die Aktie in deiner Haltedauer sonst bewegt. Berührt der Kurs die Schwelle, ist fast alles weg.",
     "steps": [
       {"say": "Achte zuerst auf die Schwelle und erst danach auf den Hebel.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Knock-Out"}}]}
     ],

@@ -72,6 +72,8 @@ dates.between(instrument, heute, ausstieg);        // nach Tag sortiert, jeder E
 dates.warnings(instrument, heute, ausstieg);       // nur, wovor man gewarnt sein will
 dates.nextReport(instrument);                      // nächster Bericht, dates.reportsKnown(instrument, tag): ist bis dahin überhaupt etwas gelesen?
 dates.market(heute, ausstieg);                     // Notenbanken, wichtige Konjunkturdaten, großer Verfall
+dates.history(instrument);                         // die letzten Berichte und die übliche Bewegung, bei Scheinen die des Basiswerts
+context.research().find(EventViews.class);         // fertige Warnzeile und Sprung in den Kalender
 
 // Der Kalender, wie ein Mensch ihn liest: ein Eintrag je Termin, deutsche Zeit, eigene Werte markiert.
 CalendarReader reader = context.research().find(CalendarReader.class).orElseThrow();
@@ -92,7 +94,7 @@ bekannt ist, und melden über `onChange`, wenn sich die Antwort ändert.
 
 **Wem ein Termin gehört.** `DateLinks` fragt den gemeinsamen Dienst `ProductLinks` nach dem Basiswert eines Scheins und
 ergänzt das US-Kürzel. Kommen mehrere Basiswerte in Frage, zählen alle: Ein Termin zu viel kostet einen Blick, ein
-fehlender kann eine Position kosten. `OwnValues` sammelt Depot, Basiswerte und Merklisten; Listen, die einen Index
+fehlender kann eine Position kosten. `OwnValues` sammelt Depot, Basiswerte und Watchlists; Listen, die einen Index
 abbilden, zählen nicht als eigene Werte.
 
 Für den Handelsplan: `EventWatch.watch(planId, subject, holding)` liefert die Einschätzung zum
@@ -215,20 +217,11 @@ Country, Event, Previous, Consensus, Actual), die Anhänge `/a` und `/b` sowie B
 
 ## Bedienung
 
-Menü „Panel öffnen“ → „Ereigniskalender“, oder der Reiter „Ereigniskalender“ in der
-Marktübersicht, oder der Abschnitt „Ereignisse“ im Aktienüberblick.
+Was das Fenster zeigt, wie es warnt und wie andere Fenster es öffnen, steht in
+[Ereigniskalender: welche Termine zählen in dieser Woche?](../../oberflaeche/ereigniskalender.md).
 
-- Zeitraum: Heute, Kommende Woche (heute plus sieben Tage), Zeitspanne mit zwei Datumsfeldern.
-- Art: Zahlen, Dividenden, Wirtschaftsdaten.
-- Umfang: Gesamtmarkt, Ausgewählter Wert, „Liste: Offene Positionen“ und weitere gemeldete
-  Listen, „Branche: …“.
-- Wird ein Wert gewählt oder eine Zeile markiert, stehen die Berichtstermine der
-  Branchenkollegen getrennt darunter.
-- Haltezeitraum: Einstieg, Ausstieg frühestens, Ausstieg spätestens im Format
-  `TT.MM.JJJJ HH:mm` in Ortszeit. Ein Tag ohne Uhrzeit gilt als „irgendwann an diesem Tag“.
-  Die Spalte „Haltezeitraum“ zeigt das Ergebnis je Ereignis.
-- Doppelklick auf eine Zeile öffnet den Chart, wenn der Broker den Wert eindeutig findet.
-- Demo: Start mit `-Daitrader.events=demo` oder mit `--demo` zeigt synthetische Termine.
+„Tabelle einfügen …“ im Menü „…“ nimmt eine kopierte Tabelle oder eine CSV-Datei. In der Demo sind alle Termine und Zahlen
+erfunden (`DemoEventCalendar`); sie fragt keine fremde Quelle.
 
 Daten: `~/.ai-trader/research/events/calendar.json`.
 
@@ -243,20 +236,19 @@ AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests 'demo.u
 
 | Test | Nachweis |
 |---|---|
-| T03 | `EventCalendarTest.t03_*` (Ausstieg am Vorabend außerhalb, Ausstieg am Berichtstag vor US-Schluss außerhalb, unklarer Ausstieg am selben Abend möglicherweise, über Nacht innerhalb) und in der Ansicht `EventCalendarViewTest` |
-| T04 | `EventCalendarTest.t04_*` (genau ein Hinweis trotz dreifacher Meldung, ursprüngliche Einschätzung unverändert) und in der Ansicht |
+| T03 | `EventCalendarTest.t03_*` (Ausstieg am Vorabend außerhalb, Ausstieg am Berichtstag vor US-Schluss außerhalb, unklarer Ausstieg am selben Abend möglicherweise, über Nacht innerhalb); die Warnung vor dem Kauf: `UpcomingEventsTest`, im Orderfenster `DatesAheadTest` |
+| T04 | `EventCalendarTest.t04_*` (genau ein Hinweis trotz dreifacher Meldung, ursprüngliche Einschätzung unverändert) |
 | T05 | `EventCalendarTest.t05_*` (zwei Ereignisse, keine doppelte Bereinigung), Import `EventTableImportTest.dividendRowsGiveSeparateExAndPaymentEvents` |
 | T14 | `EventCalendarTest.t14_*` (Ausfall, leere Lieferung, defekter Speicher) und in der Ansicht; ein Fehler in `EventsFeature.install` lässt laut `ResearchAssembly` alle anderen Pakete laufen |
 
 ## Einschränkungen und offene Punkte
 
-- Verkürzte Handelstage und Feiertage sind nicht modelliert; Handelszeiten sind für New York
-  und Xetra hinterlegt, andere Märkte haben nur ganze Tage.
-- „Offene Positionen“ zählt jede Position mit ihrer eigenen Kennung und mit ihrem Basiswert aus
-  `TradingData.underlying` (im Hintergrund aufgelöst, mehrdeutige Basiswerte mit allen Kandidaten).
-  Der Abgleich läuft über ISIN oder Brokerkennung: Ein Termin, den eine Quelle nur mit US-Kürzel
-  liefert, wird einer Position erst zugeordnet, wenn eine Quelle die ISIN dazu kennt. Die
-  Basiswertzuordnung selbst ist live noch unverifiziert (siehe `p2-daten.md`).
+- Feiertage und verkürzte Tage sind für New York und Frankfurt hinterlegt (`ExchangeDay`, im Kopf des Tages), andere Märkte
+  haben nur ganze Tage.
+- „Meine Werte“ zählt jede Position mit ihrer eigenen Kennung und mit ihrem Basiswert (`ProductLinks`, im Hintergrund
+  aufgelöst, mehrdeutige Basiswerte mit allen Kandidaten). Der Abgleich läuft über ISIN oder US-Kürzel: Ein Termin, den eine
+  Quelle nur mit US-Kürzel liefert, wird einem Wert erst zugeordnet, wenn das Kürzel zu seiner ISIN bekannt ist. Mit echten
+  Depotdaten ist die Zuordnung noch nicht geprüft.
 - `ExDividendEffect` ist als Rechnung fertig, hängt aber noch nicht an der Trefferliste des Screeners.
 - Der Screener liest Termine weiter in seinem eigenen Modell (`EarningsInfo`) ein; `ScreenerEvents` überträgt sie beim Übernehmen eines Laufs in das gemeinsame Ereignismodell.
 - Ein Symbol allein kann mehrdeutig sein; der Kalender gleicht über die ISIN ab, sobald eine Quelle sie mitliefert.

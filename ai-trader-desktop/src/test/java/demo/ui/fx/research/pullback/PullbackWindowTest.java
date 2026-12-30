@@ -17,6 +17,7 @@ import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuButton;
@@ -29,6 +30,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Menu;
 import javafx.scene.input.MouseButton;
 import javafx.scene.robot.Robot;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -150,6 +152,24 @@ class PullbackWindowTest {
     /** A click into the row of the table, on the name. */
     private void click(int row) throws Exception {
         click(onFx(() -> table().lookupAll(".table-row-cell").stream().map(TableRow.class::cast).filter(one -> one.getIndex() == row && !one.isEmpty()).findFirst().orElseThrow().localToScreen(40, 20)));
+    }
+
+    /** A right-click on a row, and one of the entries it offers. Returns all of them. */
+    private List<String> rightClick(TableView<?> table, int row, String chosen) throws Exception {
+        move(onFx(() -> table.lookupAll(".table-row-cell").stream().map(TableRow.class::cast).filter(one -> one.getIndex() == row && !one.isEmpty()).findFirst().orElseThrow().localToScreen(40, 20)));
+        onFx(() -> { robot.mousePress(MouseButton.SECONDARY); robot.mouseRelease(MouseButton.SECONDARY); return null; });
+        await("the menu of the row", () -> onFx(() -> menu().isPresent()));
+        return onFx(() -> {
+            ContextMenu menu = menu().orElseThrow();
+            List<String> offers = menu.getItems().stream().map(MenuItem::getText).filter(text -> text != null && !text.isBlank()).toList();
+            menu.getItems().stream().filter(item -> chosen.equals(item.getText())).findFirst().orElseThrow(() -> new AssertionError(chosen + " in " + offers)).fire();
+            menu.hide();
+            return offers;
+        });
+    }
+
+    private static Optional<ContextMenu> menu() {
+        return Window.getWindows().stream().filter(window -> window instanceof ContextMenu && window.isShowing()).map(ContextMenu.class::cast).findFirst();
     }
 
     // ---- what one does
@@ -324,9 +344,10 @@ class PullbackWindowTest {
         awaitDetail(reviews.getFirst().mark().isin(), PullbackSpan.WEEK);
         Thread.sleep(500);
         desk.shot("pullback-window-review.png");
-        // Taken back, the decision is no longer reviewed; the line above goes on speaking about the review and not about the list behind it.
+        // Forgotten, it is no longer reviewed; the line above goes on speaking about the review and not about the list behind it.
         assertEquals(PullbackMark.Kind.DISMISSED, reviews.getFirst().mark().kind(), "what was decided last stands on top");
-        press("pullback-dismiss");
+        List<String> offers = rightClick(control("pullback-reviews", TableView.class).orElseThrow(), 0, "Aus dem Rückblick entfernen");
+        assertTrue(offers.containsAll(List.of("Optionsscheine suchen", "Chart", "Berater fragen")), offers.toString());
         await("only what is watched", () -> onFx(() -> control("pullback-reviews", TableView.class).filter(table -> table.getItems().size() == 1).isPresent()));
         await("and its line", () -> text("pullback-note").matches("Nach 20 Tagen 1 beobachtet: [+−]?\\d+,\\d %"));
         press("pullback-review");

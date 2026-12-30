@@ -192,13 +192,13 @@ final class EventTile extends VBox {
     /** Everything the tile leaves out: the day with its time here and there, whose value it is and how sure the day is. */
     static String tip(CalendarItem item, ItemBrief brief, LocalDate today) {
         StringBuilder text = new StringBuilder(item.title());
-        if (item.group().company()) text.append(": ").append(item.group().label());
+        if (item.group().security()) text.append(": ").append(item.group().label());
         text.append('\n').append(EventPhrases.dayName(item.day(), today));
         if (!item.moment().phrase().isEmpty()) text.append(", ").append(item.moment().phrase());
         if (!item.moment().local().isEmpty()) text.append(" (").append(item.moment().local()).append(')');
         if (item.mine()) text.append('\n').append(first(item.own().text()));
         String note = CalendarText.note(item);
-        if (!note.isEmpty()) text.append('\n').append(first(note));
+        if (!note.isEmpty() && !note.equals(item.group().label())) text.append('\n').append(first(note));
         if (brief.text().startsWith("üblich")) text.append('\n').append(first(brief.text())).append(" nach Zahlen");
         if (brief.reaction().isPresent()) text.append('\n').append("Kurs danach ").append(BriefingText.signed(brief.reaction().getAsDouble()));
         String certainty = CalendarText.certainty(item);
@@ -230,7 +230,7 @@ final class EventTile extends VBox {
             case EX_DIVIDEND, DIVIDEND_PAYMENT, MEETING -> "holder";
             case CENTRAL_BANK -> "bank";
             case ECONOMY, POLITICS -> "economy";
-            case EXPIRY, HOLIDAY -> "exchange";
+            case EXPIRY, HOLIDAY, PRODUCT_END -> "exchange";
         };
     }
 }

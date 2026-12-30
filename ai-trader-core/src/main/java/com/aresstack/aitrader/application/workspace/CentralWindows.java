@@ -37,7 +37,25 @@ final class CentralWindows {
         WorkspaceState next = state;
         for (PanelState panel : state.panels()) {
             if (panel.bounds() != null || panel.minimized() || panel.undocked() || !next.inCenter(panel.panelId())) continue;
+            next = withoutMaximized(next, panel.panelId(), events);
             next = move(next, area.places().open(standing(next), panel.panelId(), panel.kind()), events);
+        }
+        return next;
+    }
+
+    /**
+     * Maximized windows go back to their places: they would lie under the window that comes in, or over a new order.
+     *
+     * @param except the window that comes in, or null
+     */
+    static WorkspaceState withoutMaximized(WorkspaceState state, String except, List<WorkspaceEvent> events) {
+        WorkspaceState next = state;
+        for (PanelState panel : state.panels()) {
+            if (!panel.maximized() || panel.panelId().equals(except) || !state.inCenter(panel.panelId()) || panel.minimized()
+                    || panel.undocked()) continue;
+            PanelState restored = panel.withMaximized(false);
+            next = next.withPanel(restored);
+            events.add(new PanelMoved(next.version(), restored));
         }
         return next;
     }
@@ -64,12 +82,12 @@ final class CentralWindows {
      */
     static WorkspaceState bringBack(WorkspaceState state, String panelId, Area area, List<WorkspaceEvent> events) {
         PanelState panel = state.panel(panelId).orElseThrow();
-        WorkspaceState next = state;
+        WorkspaceState next = withoutMaximized(state, panelId, events);
         if (panel.bounds() != null) {
             PanelBounds before = panel.bounds().in(area.width(), area.height(), area.gap());
-            boolean taken = standing(state).stream().filter(window -> !window.id().equals(panelId))
+            boolean taken = standing(next).stream().filter(window -> !window.id().equals(panelId))
                     .anyMatch(window -> window.place().in(area.width(), area.height(), area.gap()).overlaps(before));
-            if (taken) next = state.withPanel(panel.withBounds(null));
+            if (taken) next = next.withPanel(panel.withBounds(null));
         }
         return placeNew(next, area, events);
     }
@@ -77,14 +95,7 @@ final class CentralWindows {
     /** Put all windows of the area in order; the main one comes first, the others as one reads them. */
     static WorkspaceState arrange(WorkspaceState state, WindowPlaces.Arrangement arrangement, String mainPanelId, Area area,
                                   List<WorkspaceEvent> events) {
-        WorkspaceState next = state;
-        // A maximized window would lie over the new order.
-        for (PanelState panel : state.panels()) {
-            if (!panel.maximized() || !state.inCenter(panel.panelId()) || panel.minimized()) continue;
-            PanelState restored = panel.withMaximized(false);
-            next = next.withPanel(restored);
-            events.add(new PanelMoved(next.version(), restored));
-        }
+        WorkspaceState next = withoutMaximized(state, null, events);
         WindowPlaces places = area.places();
         List<WindowPlaces.Window> windows = new ArrayList<>(places.reading(standing(next)));
         windows.sort(Comparator.comparing((WindowPlaces.Window window) -> !window.id().equals(mainPanelId)));

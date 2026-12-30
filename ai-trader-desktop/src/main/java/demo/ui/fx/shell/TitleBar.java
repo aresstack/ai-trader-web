@@ -15,16 +15,14 @@ import java.util.List;
  * edge the window buttons, the clock, the figures beside it and the search; what is free lies between tabs and
  * search. Clock and window buttons hold on to the right edge, so nothing can push them out of a narrow window.
  *
- * <p>When the window gets narrower, room is given in this order: the free middle; the tabs down to a short name
- * each; a search the user made wider, down to its usual width; the figures, whole and the outermost first; the
- * tabs down to the least they can show; the search down to its least. What the tabs then still lack is cut off.
+ * <p>When the window gets narrower, room is given in this order: the free middle; the place beside the names of the
+ * tabs behind; a search the user made wider, down to its usual width; the figures, whole and the outermost first;
+ * the search down to its least; the longest names of the tabs. What the tabs then still lack is cut off.
  */
 public final class TitleBar extends Region {
     /** The width of the tool rail below: the menu button sits centred over it, the tabs start at its right edge. */
     private static final double RAIL = 34;
     private static final double GAP = 6;
-    /** The width a tab keeps, name and close button, before the search and the figures give room instead. */
-    private static final double TAB_KEEPS = 95;
     /** Free room the program name needs on each side before it is shown. */
     static final double TITLE_CLEARANCE = 40;
 
@@ -73,7 +71,7 @@ public final class TitleBar extends Region {
 
         double start = snapPositionX(RAIL);
         double tabsWant = snapSizeX(tabs.prefWidth(-1));
-        double tabsKeep = Math.min(tabsWant, tabs.getChildren().size() * TAB_KEEPS);
+        double tabsKeep = Math.min(tabsWant, snapSizeX(tabs.readableWidth()));
         facts.fit(right - start - gap - tabsKeep - SearchFieldWidth.DEFAULT_RESTING, gap);
         List<Node> figures = facts.items();
         for (int k = figures.size() - 1; k >= 0; k--) {
@@ -81,7 +79,7 @@ public final class TitleBar extends Region {
         }
 
         double room = right - start - gap;
-        search.allow(widestSearch(room, tabsKeep, tabs.leastWidth()), right - start);
+        search.allow(widestSearch(room, tabsKeep), right - start);
         double searchAt = snapPositionX(right - search.restingWidth());
         place(search, searchAt, right - searchAt);
 
@@ -120,15 +118,13 @@ public final class TitleBar extends Region {
     }
 
     /**
-     * The widest place the search may take in the bar.
+     * The widest place the search may take in the bar: what the names of the tabs leave, and its least in any case.
      *
-     * @param room      what tabs and search have together
-     * @param tabsKeep  what the tabs keep against a search wider than usual
-     * @param tabsLeast what the tabs keep against any search
+     * @param room     what tabs and search have together
+     * @param tabsKeep the width in which all names of the tabs can be read
      */
-    static double widestSearch(double room, double tabsKeep, double tabsLeast) {
-        double besideTabs = Math.max(SearchFieldWidth.DEFAULT_RESTING, room - tabsKeep);
-        return Math.min(besideTabs, Math.max(SearchFieldWidth.LEAST, room - tabsLeast));
+    static double widestSearch(double room, double tabsKeep) {
+        return Math.max(SearchFieldWidth.LEAST, room - tabsKeep);
     }
 
     /**

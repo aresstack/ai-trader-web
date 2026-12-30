@@ -53,10 +53,7 @@ final class PullbackActions {
             if (target.from() == PanelKind.PULLBACKS || subject.isIndex()) return List.of();
             MenuItem why = new MenuItem("Warum gefallen?");
             why.setId("pullback-why");
-            why.setOnAction(event -> {
-                desk.ask(target.instrument());
-                services.find(ActiveDesk.class).ifPresent(front -> front.get().execute(WorkspaceCommand.OpenPanel.of(PanelKind.PULLBACKS)));
-            });
+            why.setOnAction(event -> services.find(ActiveDesk.class).ifPresent(front -> desk.show(front.get(), target.instrument())));
             return List.of(MenuTips.tip(why, "Wie weit die Aktie gefallen ist, der Grund dafür mit Quelle, und was nach ähnlichen Rückgängen meist kam"));
         }));
     }

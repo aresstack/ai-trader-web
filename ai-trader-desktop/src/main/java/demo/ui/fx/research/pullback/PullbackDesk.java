@@ -4,9 +4,12 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
+import demo.ui.fx.workspace.FxWorkspace;
 
 import java.time.Clock;
 import java.util.List;
@@ -16,8 +19,11 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-/** What the window of the radar, its tools and its entry in the menus of other windows share. */
-final class PullbackDesk {
+/**
+ * What the window of the radar, its tools and its entry in the menus of other windows share. Another window leads to the
+ * fall of a share with {@code research().find(PullbackDesk.class)} and {@link #show}.
+ */
+public final class PullbackDesk {
     private static final Map<PullbackUniverse, TraderProfile.Market> MARKETS = Map.of(PullbackUniverse.USA, TraderProfile.Market.USA,
             PullbackUniverse.GERMANY, TraderProfile.Market.GERMANY, PullbackUniverse.EUROPE, TraderProfile.Market.EUROPE);
 
@@ -95,6 +101,12 @@ final class PullbackDesk {
 
     void view(Instrument instrument) {
         viewed = instrument;
+    }
+
+    /** Opens the window with the fall of this security, or of the share behind it. JavaFX thread. */
+    public void show(FxWorkspace workspace, Instrument instrument) {
+        ask(instrument);
+        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.PULLBACKS));
     }
 
     /** Somebody wants to know why this one has fallen. An open window shows it now, one that opens next shows it then. */

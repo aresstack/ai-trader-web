@@ -68,6 +68,10 @@ public interface PullbackRadar {
     /** Remember what the user did with this fall; null forgets it. */
     void mark(Pullback pullback, PullbackMark.Kind kind);
 
+    /** Forget what the user did with a fall, also with one of weeks ago that no list shows any more. */
+    default void forget(PullbackMark mark) {
+    }
+
     /** What became of the falls the user marked, the newest first. Blocking. */
     List<PullbackReview> reviews();
 }

@@ -65,6 +65,7 @@ public final class PullbackFeature {
         // Closed with the other research services when the application ends.
         services.provide(PullbackRadar.class, radar);
         PullbackDesk desk = new PullbackDesk(radar, files, markets, services, clock);
+        services.provide(PullbackDesk.class, desk);
         setup.views().panel(PanelKind.PULLBACKS, (state, shared, workspace) -> new PullbackPanel(desk, state, shared, workspace));
         PullbackActions.register(desk, services);
         PullbackTools.register(setup.tools(), radar, new ShareFinder(context.overview(), services, desk::viewed), desk::open, desk::product);

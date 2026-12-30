@@ -150,6 +150,22 @@ class PracticeBrokerTest {
         assertEquals(1, broker.bookings(account).stream().filter(line -> line.currency().equals("USD")).count());
     }
 
+    /** London quotes in pence; read as pounds, everything would cost a hundred times as much. */
+    @Test void penceAreHundredthsOfAPound() {
+        for (String written : List.of("GBp", "GBX")) {
+            Listing london = new Listing(new ListingId("DEMO-A@LON-" + written), "DEMO-A", "LON-" + written, "Demo London", written, BigDecimal.ONE);
+            // 80 pence are one euro.
+            market.rates.put("GBX", d("80"));
+            market.rates.put("GBP", d("0.80"));
+            market.quote(london, "1590", "1600");
+            BigDecimal before = cash();
+            BrokerOrder bought = broker.place(account, written, OrderDraft.builder(london, BUY, OrderDraft.Type.MARKET, d("10")).build());
+            assertEquals(OrderLifecycleStatus.FILLED, bought.status());
+            // 16,000 pence are 160 pounds or 200 euros, and the fee is 10.
+            same("210", before.subtract(cash()));
+        }
+    }
+
     @Test void whatIsBookedAfterwardsCountsWithTheRateOfItsDay() {
         market.rates.put("USD", d("1.25"));
         market.quote(NEW_YORK, "124", "125");

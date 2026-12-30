@@ -335,6 +335,16 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         });
     }
 
+    @Override public void forget(PullbackMark mark) {
+        later(() -> {
+            List<PullbackMark> kept = marks().stream().filter(each -> !each.about(mark.isin(), mark.fallDay())).toList();
+            if (kept.size() == marks().size()) return;
+            marks = kept;
+            parts.store().saveMarks(marks);
+            refresh(0);
+        });
+    }
+
     private PullbackMark marked(Pullback pullback, PullbackMark.Kind kind) {
         PullbackStock stock = pullback.stock();
         return new PullbackMark(kind, stock.isin(), stock.name(), stock.instrument().id(), stock.listing(), stock.market(), pullback.drop().worstDay(),

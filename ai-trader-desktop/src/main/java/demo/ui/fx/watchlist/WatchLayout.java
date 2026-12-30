@@ -21,6 +21,8 @@ public final class WatchLayout {
     private WatchlistSettings now;
     /** What the workspace knows of this window: the last settings sent to it or received from it. */
     private WatchlistSettings known;
+    /** The order the list on screen brings along; null while the window's own counts. */
+    private UnaryOperator<WatchlistSettings> lent;
     private boolean quiet;
 
     public WatchLayout(WatchlistSettings initial, Consumer<WatchlistSettings> workspace) {
@@ -32,6 +34,25 @@ public final class WatchLayout {
 
     public WatchlistSettings now() {
         return now;
+    }
+
+    /** The settings as the rows stand on screen: the window's own, in the order the list brings along if it does. */
+    public WatchlistSettings shown() {
+        return lent == null ? now : lent.apply(now);
+    }
+
+    /**
+     * Some lists have an order of their own, e.g. the day of the report. It counts as long as such a list is on screen and is
+     * not kept: the next list stands in the order the user has chosen for this window.
+     *
+     * @param order puts the order into the settings; null for the window's own
+     */
+    public void lend(UnaryOperator<WatchlistSettings> order) {
+        lent = order;
+    }
+
+    public boolean lent() {
+        return lent != null;
     }
 
     /** The user has changed something: keep it and tell the workspace at once. */

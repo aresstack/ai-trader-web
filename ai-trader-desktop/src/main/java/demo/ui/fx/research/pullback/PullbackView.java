@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackCase;
 import com.aresstack.aitrader.domain.pullback.PullbackMark;
 import com.aresstack.aitrader.domain.pullback.PullbackReview;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
+import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.panel.InstrumentActions;
@@ -119,7 +120,15 @@ final class PullbackView extends BorderPane implements AutoCloseable {
 
     private final ReasonWords words;
     private final PullbackTable table;
-    private final ReviewTable reviews = new ReviewTable();
+    private final ReviewTable reviews = new ReviewTable(new ReviewTable.Acts() {
+        @Override public void open(PullbackMark mark) {
+            stock(mark).ifPresent(stock -> actions().open(PanelKind.CHART, stock));
+        }
+
+        @Override public ContextMenu menu(PullbackMark mark) {
+            return PullbackView.this.menu(mark);
+        }
+    });
     private final EmptyState empty = new EmptyState(Icons.PULLBACK, "");
     private final StackPane list;
     private final PullbackDetail detail;
@@ -568,6 +577,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         return subject.span() == span ? PullbackRows.find(table.view().getItems(), subject.isin()) : Optional.empty();
     }
 
+    private static Optional<PullbackStock> stock(PullbackMark mark) {
+        return Optional.ofNullable(mark.listing()).map(listing -> new PullbackStock(mark.isin(), mark.name(), instrument(mark), listing, "", mark.market()));
+    }
+
     private static Instrument instrument(PullbackMark mark) {
         return new Instrument(mark.instrumentId(), mark.name(), mark.listing() == null ? "" : mark.listing().venue(), mark.listing() == null ? "" : mark.listing().currency(), mark.isin(), "", null, List.of());
     }
@@ -672,6 +685,24 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         menu.setAutoHide(true);
         menu.setOnHidden(event -> refill());
         return menu;
+    }
+
+    /** At a fall of weeks ago: what every security offers, and the way out of the review. */
+    private ContextMenu menu(PullbackMark mark) {
+        List<MenuItem> items = new ArrayList<>();
+        items.add(PullbackActions.item("Aus dem Rückblick entfernen", () -> {
+            radar.forget(mark);
+            readReviews();
+        }));
+        items.add(new SeparatorMenuItem());
+        items.addAll(stock(mark).map(stock -> actions.items(stock, null, reviews.view())).orElseGet(() -> actions.items(instrument(mark), reviews.view())));
+        ContextMenu shown = new ContextMenu(MenuDividers.tidy(items).toArray(MenuItem[]::new));
+        shown.setAutoHide(true);
+        return shown;
+    }
+
+    private PullbackActions actions() {
+        return actions;
     }
 
     private void show(ContextMenu shown, double x, double y) {

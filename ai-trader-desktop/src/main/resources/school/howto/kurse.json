@@ -193,7 +193,7 @@
     "question": "Wie nehme ich eine Aktie in die Watchlist auf?",
     "also": ["Wert merken", "Aktie beobachten", "Stern", "zur Watchlist hinzufügen", "Aktie aus der Watchlist entfernen"],
     "window": "watchlist",
-    "answer": "Klick im Chart auf den Stern neben dem Namen. Er kommt in die Liste, die du oben in der Watchlist ausgewählt hast.\nNoch ein Klick nimmt den Wert wieder heraus.",
+    "answer": "Klick im Chart auf den Stern neben dem Namen, dann steht der Wert auf deiner ersten Liste. Noch ein Klick nimmt ihn wieder heraus.\nFür eine andere Liste klick mit der rechten Maustaste auf den Wert und setz unter „Watchlist“ den Haken.",
     "steps": [
       {"say": "Hier steht alles, was du beobachtest. Hinein kommt ein Wert mit dem Stern neben seinem Namen.", "do": [{"open": {"window": "watchlist"}}]}
     ],
@@ -218,6 +218,17 @@
     "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
     "steps": [
       {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"set": {"window": "watchlist", "setting": "Ansicht", "value": "Tabelle"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "automatische-listen",
+    "question": "Welche Watchlists füllen sich von selbst?",
+    "also": ["automatische Listen", "Mein Depot in der Watchlist", "zuletzt angesehene Aktien", "Zahlen diese Woche", "Liste ausblenden", "smarte Liste"],
+    "window": "watchlist",
+    "answer": "„Mein Depot“, „Zuletzt angesehen“, „Größte Bewegung“, „Zahlen diese Woche“ und „Ideen und Rücksetzer“. Du findest sie oben in der Auswahl unter deinen eigenen Listen.\nEin Klick auf den Stern vor einem Wert holt ihn auf deine erste Liste. Brauchst du eine der fünf nicht, blendest du sie im Menü mit den drei Punkten aus.",
+    "steps": [
+      {"say": "Hier wählst du die Liste. Die mit den kleinen Bildern füllen sich von selbst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist"}}]}
     ],
     "lesson": "programm/watchlist"
   },
