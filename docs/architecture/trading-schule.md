@@ -1,0 +1,157 @@
+# Trading-Schule
+
+Stand: 2026-12-30. Ein Berater erklärt eine Sache, führt sie in den echten Fenstern vor und lässt den Nutzer sie selbst
+machen. Alles, was gelehrt wird, steht in Dateien; das Programm spielt sie ab und braucht dafür kein Sprachmodell.
+
+## Aufbau
+
+| Teil | Ort | Aufgabe |
+|---|---|---|
+| Fachkern | `domain.school` | Kurs, Lektion mit ihren Schritten, Handgriffe (`Act`), Bedingungen (`Goal`), Begriff, Anleitung, Hilfe je Fenster |
+| Anwendung | `application.school` | Bibliothek mit Suche (`SchoolLibrary`, `SchoolSearch`), Prüfung der Inhalte (`SchoolContentCheck`), Regeln für Vorgelesenes (`SpokenText`) |
+| Desktop | `demo.ui.fx.research.school` | Lader (`SchoolFiles`), Fenster, Ablauf einer Lektion, Hilfe |
+| Inhalte | `ai-trader-desktop/src/main/resources/school/` | Kurse, Lektionen, Lexikon, Anleitungen, Bilder |
+
+Anschlüsse für andere Teile des Programms, beide als Dienst in `context.research()`:
+
+- `SchoolDesk`: die Schule öffnen, eine Lektion starten, einen Begriff oder die Hilfe zu einem Fenster zeigen.
+- `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst ist die Kachel
+  ausgegraut, und eine Lektion überspringt den Schritt.
+
+## Dateiformat
+
+Was hier steht, liest der Lader genau so. Geprüft wird es mit
+
+    bash gradlew :ai-trader-desktop:test --tests demo.ui.fx.research.school.SchoolFilesTest
+
+Die Meldungen nennen Datei, Schritt und was zu ändern ist. Verweise auf Lektionen, Begriffe und Anleitungen, die es noch
+nicht gibt, listet der Test nur auf; sind alle Inhalte geschrieben, wird `COMPLETE` im Test auf `true` gestellt, dann sind
+auch sie ein Fehler.
+
+Unbekannte Felder sind ein Fehler, damit Tippfehler auffallen. Alles UTF-8, unter
+`ai-trader-desktop/src/main/resources/school/`.
+
+### Ordner
+
+    courses.json                      Kurse mit der Reihenfolge ihrer Lektionen
+    windows.json                      Hilfe je Fensterart
+    lessons/<kurs>/<lektion>.json     eine Datei je Lektion; welche es gibt, steht allein in courses.json
+    terms/index.json                  ["derivate.json", "chart.json", …]
+    terms/<thema>.json                Liste von Begriffen
+    howto/index.json, howto/<thema>.json
+    pictures/index.json, pictures/<name>.svg
+    replay/**                         Teil C
+
+Eine Lektion, die in courses.json steht, muss es geben, und umgekehrt. Ein Kurs ohne Lektionen wird nicht angezeigt.
+Dateinamen und Kennungen nur mit a–z, 0–9 und Bindestrich.
+
+### courses.json
+
+    [{"id":"derivate","title":"Optionsscheine, Knock-outs und Zertifikate","for":"Ein Satz, wem das hilft.",
+      "lessons":["derivate/produkt-waehlen","derivate/optionsschein-auswaehlen"]}]
+
+### Lektion
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `id` | ja | `<kurs>/<lektion>`, wie der Pfad |
+| `title` | ja | höchstens 60 Zeichen |
+| `minutes` | ja | 1 bis 10 |
+| `advisor` | nein | `handel` (Vorgabe), `politik` oder `forschung`; `market` aus dem ersten Beispiel wird als `handel` gelesen |
+| `needs` | nein | Lektionen, die man vorher kennen sollte |
+| `opening` | ja | ein Satz, worum es geht; der Berater spricht ihn zuerst |
+| `steps` | ja | siehe unten |
+| `remember` | ja | Merksatz, wird am Ende gesprochen und bleibt stehen |
+| `next` | nein | Lektionen, die danach passen |
+| `terms` | nein | Begriffe, die es im Lexikon gibt (`term` oder `also`) |
+| `sources` | nein | `[{"title":"…","url":"https://…"}]`, für Fakten, die sich ändern (Steuern, Zeiten, Regeln) |
+| `asOf` | ja | `2026-12-30` |
+
+### Schritte
+
+Ein Schritt hat genau eines der Felder `say`, `task`, `ask`, `replay`.
+
+**Sagen und zeigen:** `{"say":"…","do":[…],"picture":"zeitwert.svg"}`; `do` und `picture` sind freiwillig. Die Handgriffe
+laufen nacheinander, während gesprochen wird.
+
+**Selbst machen:** `{"task":"…","until":{…},"hint":"…","show":[…]}`
+- `until` fehlt: der Nutzer bestätigt selbst mit „Weiter“ (für Handgriffe, die das Programm nicht erkennen kann).
+- `hint` ist Pflicht, sobald es `until` gibt.
+- `show` sind die Handgriffe für „Zeig es mir“. Fehlt es, nimmt das Programm den passenden Handgriff zu `until` (Fenster
+  öffnen, Einstellung setzen, Zeile wählen, Indikator einschalten).
+- War die Bedingung schon vorher erfüllt, räumt die Schule das vor der Aufgabe weg (schließt das Fenster, stellt die
+  Einstellung zurück). Darum muss sich der Text nicht kümmern.
+
+**Fragen:** `{"ask":"…","choices":["…","…","…"],"right":0,"because":"…"}`; zwei bis vier Antworten, `right` zählt ab 0.
+`because` ist ein Satz für alle Antworten oder eine Liste mit einer Begründung je Antwort (schöner, wenn die falschen
+Antworten verbreitete Irrtümer sind). Die Reihenfolge der Antworten mischt das Programm.
+
+**Zeitreise:** `{"replay":"<übung>","cases":3,"say":"…"}`; `say` und `cases` sind freiwillig, ohne Angabe sind es drei Fälle.
+Übungen: `fallendes-messer`, `stopp-setzen`, `trend-oder-seitwaerts`, `muster-erkennen`, `ausbruch`, `verkaufen-lernen`.
+
+### Handgriffe (`do`, `show`)
+
+| Handgriff | Felder |
+|---|---|
+| `{"open":{"window":"chart","instrument":"aktie"}}` | `instrument` freiwillig: `aktie`, `us-aktie` oder `index`, nie ein Name. Ohne Angabe zeigt das Fenster das Wertpapier, mit dem der Nutzer zuletzt gearbeitet hat, sonst eine Aktie. Texte deshalb ohne Firmennamen. |
+| `{"close":{"window":"warrants"}}` | |
+| `{"set":{"window":"warrants","setting":"Restlaufzeit","value":"6 Monate"}}` | `setting` wie die sichtbare Beschriftung, `value` ein Eintrag der Liste, ein Text oder `an`/`aus`. Reiter gehen genauso. |
+| `{"point":{"window":"warrants","target":"Restlaufzeit"}}` | Name einer Einstellung, eines Knopfs, einer Spalte oder ein Wort im Fenster; freiwillig `table`, wenn es mehrere Tabellen gibt |
+| `{"select":{"window":"warrants","row":"1"}}` | Zeilennummer ab 1 oder Wörter aus der Zeile; freiwillig `table` |
+| `{"draw":{"window":"chart","what":"unterstuetzung","text":"Hier kamen Käufer"}}` | `what`: `unterstuetzung`, `widerstand`, `trendlinie`, `letzter-kurs` (Linien), `letzte-kerze`, `groesste-kerze`, `hoechster-umsatz` (Rahmen um eine Kerze). Das Programm sucht die Stelle selbst, weil Kurse und Zeiten bei jedem anders sind. `text` freiwillig, höchstens 40 Zeichen. |
+| `{"indicator":{"window":"chart","name":"rsi","show":true}}` | `name`: `sma`, `ema`, `bollinger`, `rsi`, `macd`, `volume`, `atr`, … (Kennungen aus `IndicatorType`); `show` freiwillig, sonst an |
+
+`window` ist die Kennung aus `PanelKind`, klein geschrieben (`warrants`, `event_calendar`). `main` ist das Hauptfenster
+selbst (Suchfeld, Menü, Reiter, Uhr); zeigen lässt sich darin, sobald der Thread „Beratern Werkzeuge“ das auf main hat.
+Alles, was eine Lektion zeichnet, einstellt oder öffnet, räumt die Schule am Ende selbst auf.
+
+### Bedingungen (`until`), genau eine
+
+| Bedingung | Erfüllt, sobald |
+|---|---|
+| `{"opened":{"window":"warrants"}}` | das Fenster zu sehen ist |
+| `{"setting":{"window":"warrants","setting":"Basispreis","value":"am Geld"}}` | die Einstellung so steht; ohne `value`: sobald der Nutzer sie geändert hat |
+| `{"selected":{"window":"warrants","row":"…"}}` | eine Zeile gewählt ist; mit `row`: diese |
+| `{"indicator":{"name":"rsi"}}` | der Indikator im Chart zu sehen ist |
+| `{"drawn":{"tool":"horizontal-line"}}` | der Nutzer etwas in den Chart gezeichnet hat; `tool` freiwillig (`horizontal-line`, `trend-line`, `rectangle`, `arrow`, `fibonacci-retracement`) |
+| `{"watched":{}}` | ein Wert auf eine Watchlist gekommen ist |
+| `{"alarm":{}}` | ein neuer Alarm da ist |
+| `{"practiceOrder":{"side":"kauf","type":"limit"}}` | im Übungskonto eine neue Order liegt; beide Felder freiwillig: `kauf`/`verkauf`, `market`/`limit`/`stop`/`stop-limit`/`trailing` |
+
+### Lexikon
+
+    [{"term":"Omega","also":["Hebel, theoretisch"],"short":"…","example":"…","watch":"…",
+      "show":{"window":"warrants","target":"Omega"},"related":["Delta"],"lesson":"derivate/omega-und-delta"}]
+
+Pflicht sind `term`, `short` und `example`. `short` ist zugleich der Tooltip im Programm: ein bis zwei Sätze, höchstens 220
+Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, wie sie im Programm als Spalte oder Feld steht
+(„Impl. Vola“, „Bid“), sonst findet das Programm die Erklärung dort nicht. Kein Name darf zweimal vorkommen, auch nicht in
+`also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`.
+
+### Anleitungen
+
+    [{"id":"stopp-setzen","question":"Wie setze ich einen Stopp?","also":["Stop-Loss","Verlust begrenzen"],"window":"order",
+      "answer":"Zwei, drei Sätze oder kurze Schritte mit Zeilenumbruch.","steps":[…],"lesson":"order/stop-und-stop-limit"}]
+
+`steps` wie in einer Lektion (nur `say` mit `do`); fehlt es, gibt es kein „Zeig es mir“. `window` und `lesson` freiwillig.
+
+### windows.json
+
+    [{"window":"warrants","purpose":"Ein Satz: Wozu ist das da?","howto":["optionsschein-finden","…","…"],
+      "lesson":"derivate/optionsschein-auswaehlen","terms":["Omega","Restlaufzeit"]}]
+
+`purpose` und mindestens eine Anleitung sind Pflicht, `terms` freiwillig (die wichtigsten Begriffe dieses Fensters).
+
+### Bilder
+
+SVG mit `viewBox`, empfohlen 480 × 270, nur `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`, `text` und `g`.
+Keine Verläufe, Stylesheets oder eingebetteten Bilder. **Linien und Texte ohne Farbangabe** bekommen die Schriftfarbe des
+Farbschemas und stimmen so in Metallic und Dark. Farbe nur, wo sie etwas bedeutet; mittlere Töne, die auf hellem und dunklem
+Grund lesbar sind (`#3f8fd2` Blau, `#d98a2b` Orange, `#2f9e6e` Grün für Gewinn, `#d0524f` Rot für Verlust). Keine Füllung im
+Hintergrund. Schrift mindestens 14.
+
+### Gesprochener Text
+
+`opening`, `say`, `task`, `ask`, `hint` und `remember` liest eine Stimme vor. Der Test meldet Klammern, `%`, `€`, `$` und
+Abkürzungen wie „z. B.“, „ca.“, „bzw.“, „d. h.“ in diesen Feldern. In `short`, `example`, `watch`, `answer`, `choices` und
+`because` sind Zeichen erlaubt.

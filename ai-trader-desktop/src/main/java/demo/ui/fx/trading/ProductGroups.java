@@ -2,40 +2,17 @@ package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
-
-import java.util.Locale;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 /**
- * The product group a tariff rule names ("WARRANT", "CERTIFICATE", "SHARE"), derived from the
- * product's terms or, without terms, from the provider's category text. Empty when neither tells:
- * a tariff that depends on the group then answers "unknown" instead of a guessed fee.
+ * The product group a tariff rule names, for a product with or without terms. The mapping itself
+ * is {@link ProductType#tariffGroupOf(ProductType, String)}; this only picks what is known.
  */
 final class ProductGroups {
-    static final String WARRANT = "WARRANT";
-    static final String CERTIFICATE = "CERTIFICATE";
-    static final String SHARE = "SHARE";
-
     private ProductGroups() {
     }
 
     static String of(DerivativeTerms terms, Instrument instrument) {
-        if (terms != null && terms.type() != null) {
-            return switch (terms.type()) {
-                case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT -> WARRANT;
-                case TURBO_LONG, TURBO_SHORT, OTHER_CERTIFICATE -> CERTIFICATE;
-                case UNDERLYING -> SHARE;
-                case UNKNOWN -> ofText(instrument);
-            };
-        }
-        return ofText(instrument);
-    }
-
-    private static String ofText(Instrument instrument) {
-        if (instrument == null) return "";
-        String type = instrument.type().toLowerCase(Locale.ROOT);
-        if (type.contains("optionsschein") || type.contains("warrant")) return WARRANT;
-        if (type.contains("zertifikat") || type.contains("certificate") || type.contains("knock")) return CERTIFICATE;
-        if (type.contains("aktie") || type.contains("share") || type.contains("stock")) return SHARE;
-        return "";
+        return ProductType.tariffGroupOf(terms == null ? null : terms.type(), instrument == null ? "" : instrument.type());
     }
 }

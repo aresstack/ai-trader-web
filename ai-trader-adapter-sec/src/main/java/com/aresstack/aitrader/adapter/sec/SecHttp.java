@@ -22,6 +22,7 @@ public final class SecHttp {
     public record Response(int status, String body) {
     }
 
+    private static final String PROGRAM = "AiTrader";
     private static final long PAUSE_MILLIS = 250;
     private final Supplier<String> contact;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
@@ -46,8 +47,13 @@ public final class SecHttp {
         return new Response(response.statusCode(), response.body());
     }
 
+    /** Whether requests name a contact; without one the SEC hands out filings and figures, but not its lists and documents. */
+    public boolean hasContact() {
+        return !userAgent(contact.get()).equals(PROGRAM);
+    }
+
     static String userAgent(String contact) {
         String value = contact == null ? "" : contact.replaceAll("[\\r\\n]+", " ").strip();
-        return value.isEmpty() ? "AiTrader" : "AiTrader " + value;
+        return value.isEmpty() ? PROGRAM : PROGRAM + " " + value;
     }
 }

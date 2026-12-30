@@ -191,8 +191,9 @@ class SecReportsTest {
         directory();
         SecReports reports = new SecReports(transport, CLOCK, 365, 40);
         assertTrue(assertThrows(IllegalStateException.class, () -> reports.load("NOPE", Set.of())).getMessage().contains("NOPE"));
+        // Refused with its list, the SEC still answers for a company of the shipped one; refused there too, the reason is named.
         SecReports refused = new SecReports(address -> new SecHttp.Response(403, ""), CLOCK, 365, 40);
-        assertTrue(assertThrows(IllegalStateException.class, () -> refused.load("DEMO", Set.of())).getMessage().contains("Kontaktangabe"));
+        assertTrue(assertThrows(IllegalStateException.class, () -> refused.load("NVDA", Set.of())).getMessage().contains("Kontaktangabe"));
         assertEquals("AiTrader", SecHttp.userAgent(" "));
         assertEquals("AiTrader Test Nutzer test@example.test", SecHttp.userAgent("Test Nutzer\ntest@example.test"));
     }
@@ -235,7 +236,7 @@ class SecReportsTest {
         assertEquals(Instant.parse("2026-03-09T21:05:00Z"), items.get(0).publishedAt());
         assertEquals("DEMO", items.get(0).links().get(0).key());
         assertEquals("Demo Test Corp: Quartalsbericht 10-Q", items.get(1).title());
-        assertThrows(IllegalStateException.class, () -> news.marketNews(CLOCK.instant()));
+        assertTrue(news.marketNews(CLOCK.instant()).isEmpty(), "no announcement is about the market as a whole");
         assertThrows(IllegalStateException.class, () -> news.companyNews("NOPE", CLOCK.instant()));
     }
 }

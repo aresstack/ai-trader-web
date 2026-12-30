@@ -396,7 +396,7 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ ☰ AiTrader  [🔍 Suchen Strg+K]  Marktüberblick × | Analyse × | Trading × | +   _ □ ✕ │
+│ ☰ Marktüberblick × | Analyse × | Trading × | +   AiTrader  [🔍 Suchen Strg+K] 🕐 _ □ ✕ │
 ├──┬──────────────┬──────────────────────────────────────┬──────────────┬──┤
 │★ │ Watchlist  – │ Chart – GERMANY DAX(TR)               │ Order      – │💬│  oben
 │🔍│              │                                       │              │🎫│
@@ -407,8 +407,10 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Titelleiste: Menü, Name, globale Suche, Perspektiven-Tabs mit „+“, Fensterknöpfe. Keine
-  Umschaltbuttons für Seitenbereiche.
+- Titelleiste (`TitleBar`): links Menü und Perspektiven-Tabs mit „+“, rechts globale Suche, Zinsen
+  und Dollarkurs, Uhr, Fensterknöpfe; der Name steht nur bei genug Platz in der Mitte. Keine
+  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand; in schmalen
+  Fenstern geben zuerst die freie Mitte, die Tabs, die Suche und die Kennzahlen Platz ab.
 - Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Panel
   offen; Icons per Drag-and-drop zwischen allen vier Bereichen und auf die Mitte verschiebbar
   (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
@@ -558,8 +560,8 @@ keinen Marker.
 Zeiträume und Farben sind einstellbar (`TimeframePreferences` im Analysemodul: aktive
 Zeiträume und Farbe je Zeitraum, Standard = eingebaute Leiter; `TimeframeSettings` im Desktop
 hält den aktuellen Wert wie der `ThemeManager` einmal für alle Panels und schreibt
-`timeframes.json`). Der Dialog „Zeiträume und Farben“ (Zahnrad im Panel oder Einstellungen →
-Multi-Timeframe) zeigt je Zeitraum Schalter und Farbwähler, längster zuerst, plus „Standard
+`timeframes.json`). Der Dialog „Zeiträume und Farben“ (Zahnrad im Panel) und
+Einstellungen → Chart zeigen je Zeitraum Schalter und Farbwähler, längster zuerst, plus „Standard
 wiederherstellen“; abgeschaltete Zeiträume werden nicht geladen und fehlen in Chart und
 Legende, der Chart zeichnet über `setPalette`. Ein Klick auf einen Legendeneintrag blendet
 die Linie aus und dimmt den Eintrag, der nächste Klick holt beides zurück. Rechts neben der
@@ -622,7 +624,7 @@ die Linkshändereinstellung des Systems gilt also. Modell UI-unabhängig im
 Core: `SnapZone` (relative Position und Größe, `bounds(area, gap)`), `SnapLayout` (Vorlagen
 2 × 2, 2 Spalten, 3 Spalten, 2 × 3, 1 + 2, 3 × 3, 2 Zeilen; `custom(rows, columns)`,
 `zoneAt`). `SnapSettings` (Desktop, `snap-layout.json`) hält Standardraster, eigenes
-Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Fensterraster und
+Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Darstellung und
 ☰ → Panel öffnen → Fensterraster. Die Zonen beziehen sich nur auf die zentrale Fläche;
 Seitenleisten und Statusleiste bleiben unberührt. `DockPane`/`DockWidget` bleiben bestehen;
 der Widget bekommt dafür den Hook `SnapZones` neben `DragDock`.
@@ -842,9 +844,9 @@ erreicht den aktiven Reiter. Neben dem Basiswertfeld stehen der aktuelle Kurs de
 ein Übernehmen-Knopf (Basiswert im Chart anzeigen oder zur Watchlist). Standardkriterien je
 Finder und Zertifikatetyp (`FinderDefaults`, `finder-defaults.json`) werden im Reiter über ⋯
 gespeichert („Aktuelle Kriterien als Standard speichern“, „Standard entfernen“, „Kriterien
-zurücksetzen“), jede neue Suche startet damit; Einstellungen → Derivate-Finder listet sie
+zurücksetzen“), jede neue Suche startet damit; Einstellungen → Informer und Finder listet sie
 und entfernt sie. Vorlage „Derivate“ (Chart, beide Finder, Unternehmen offen). Einstellungen
-→ Informer: automatische Aktualisierung ab n Tagen (0 = manuell).
+→ Informer und Finder: automatische Aktualisierung ab n Tagen (0 = manuell).
 
 **Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,
@@ -889,8 +891,13 @@ Analyse, Trading, Depot; sie sind Startpunkte, keine Programmfunktionen.
 
 ### Globale Suche
 
-`GlobalSearch`: kompakt (180 px), expandiert bei Fokus oder Strg+K, Treffer im Popup,
-Pfeiltasten, Enter = Chart, Umschalt+Enter = Order, Alt+Enter = Watchlist, Escape schließt.
+`GlobalSearch`: rechts in der Titelleiste, kompakt (180 px). Ein Klick hinein oder Strg+K dehnt sie
+über den Platz links von ihr aus (420 px), ein Klick woandershin, ein geöffneter Treffer oder Escape
+macht sie wieder klein; in der Leiste verschiebt sich dabei nichts. Beide Breiten zieht der Nutzer am
+linken Rand, das Ausdehnen lässt sich in den Einstellungen abschalten (`SearchFieldWidth`, gemerkt in
+den Preferences). Den Fokus, den JavaFX beim Start oder nach dem Schließen eines Fensters von selbst
+vergibt, nimmt die Titelleiste und nicht das Suchfeld.
+Treffer im Popup, Pfeiltasten, Enter = Chart, Umschalt+Enter = Order, Alt+Enter = Watchlist.
 Eindeutige Treffer (ein Ergebnis oder exakte WKN/ISIN/Kennung) öffnen den Chart sofort
 („Ergebnis zuerst“).
 
