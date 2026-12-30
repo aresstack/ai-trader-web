@@ -278,6 +278,48 @@ class PlanEditorTest {
         assertEquals(name, plan.current().product().orElseThrow());
     }
 
+    @Test void anotherWindowNamesTheProduct() {
+        editor.begin(basis("100"), USER);
+        editor.offer(offer());
+        InstrumentRef name = new InstrumentRef("T1", "", "", "Turbo 1");
+        PlanProduct turbo = turbo(PlanProduct.Source.KNOWN, name);
+        editor.buy(name, TradingFixtures.turboLong());
+        assertEquals(TraderProfile.Product.KNOCK_OUT, editor.kind());
+        assertEquals(name, editor.named().orElseThrow());
+        assertTrue(editor.product().isEmpty(), "its price is not known yet");
+        assertEquals(name, editor.wish().orElseThrow().kept());
+        editor.offer(offer(turbo(PlanProduct.Source.FOUND, new InstrumentRef("T2", "", "", "Turbo 2"))));
+        assertTrue(editor.product().isEmpty(), "another one does not take its place");
+        editor.offer(offer(turbo));
+        assertEquals(name, editor.product().orElseThrow().product());
+        editor.idea("Aus der Suche");
+        assertEquals(name, editor.save(TradePlan.OpenedFrom.FINDER).current().product().orElseThrow());
+    }
+
+    @Test void aChangeFromElsewhereKeepsWhatTheUserIsDoing() {
+        editor.begin(basis("100"), USER);
+        editor.offer(offer());
+        editor.idea("Erste Fassung");
+        editor.stop(of("95"));
+        TradePlan first = editor.save(TradePlan.OpenedFrom.CHART);
+        editor.target(of("120"));
+        InstrumentRef name = new InstrumentRef("T1", "", "", "Turbo 1");
+        TradePlan second = plans.revise(first.id(), new PlanChange(null, null, null, name, TradingFixtures.turboLong(), null, null, null, null), "Produkt gewählt");
+        editor.follow(second);
+        assertEquals(2, editor.version().orElseThrow().number());
+        assertEquals(of("120"), editor.target(), "typed here and not kept yet");
+        assertEquals(of("95"), editor.stop());
+        assertEquals(name, editor.named().orElseThrow(), "chosen in the other window");
+        assertTrue(editor.changed());
+        TradePlan third = editor.save(TradePlan.OpenedFrom.CHART);
+        assertEquals(of("120"), third.current().levels().orElseThrow().target());
+        assertEquals(name, third.current().product().orElseThrow());
+        TradePlan fourth = plans.revise(third.id(), PlanChange.state(ThesisState.REFUTED), "Prognose gesenkt");
+        editor.follow(fourth);
+        assertFalse(editor.changed());
+        assertEquals(ThesisState.REFUTED, editor.version().orElseThrow().state());
+    }
+
     @Test void whatSpeaksAgainstAPlanIsSaid() {
         editor.begin(basis("100"), USER);
         editor.offer(offer());

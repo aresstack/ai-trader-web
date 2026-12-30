@@ -53,6 +53,9 @@ public final class PlanHints {
         PlanBasis basis = editor.basis();
         String share = ProductText.underlying(basis.share());
         List<Hint> found = new ArrayList<>();
+        if (editor.until().isBefore(basis.today())) {
+            found.add(new Hint("Die Haltedauer ist seit dem " + day(editor.until()) + " vorbei.", "Der Plan hat nicht rechtzeitig funktioniert. Verkaufe, oder gib ihm bewusst mehr Zeit.", true));
+        }
         now(found, prices.get(), basis, share);
         Optional<PlanOutlook> outlook = editor.outlook();
         editor.product().ifPresent(product -> outlook.ifPresent(result -> {
@@ -153,7 +156,7 @@ public final class PlanHints {
 
     private static String euros(Money amount) {
         BigDecimal value = amount.amount();
-        return String.format(Locale.GERMANY, value.stripTrailingZeros().scale() <= 0 || value.abs().compareTo(BigDecimal.valueOf(100)) >= 0 ? "%,.0f €" : "%,.2f €", value);
+        return String.format(Locale.GERMANY, value.stripTrailingZeros().scale() <= 0 || value.abs().compareTo(BigDecimal.TEN) >= 0 ? "%,.0f €" : "%,.2f €", value);
     }
 
     private static String capital(String text) {

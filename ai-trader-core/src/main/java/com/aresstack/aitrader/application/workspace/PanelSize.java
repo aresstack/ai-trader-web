@@ -41,7 +41,8 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case ORDER -> new PanelSize(280, 380, 340, 560, 440, 760);
             case ORDERS, POSITIONS -> open(400, 160, 820, 340);
             case PORTFOLIO -> open(400, 240, 860, 520);
-            case TRADE_PLAN -> open(340, 320, 600, 620);
+            // Four steps with a chart among them; what comes of the plan stands beside them once there is room.
+            case TRADE_PLAN -> open(380, 340, 1240, 820);
             case ALERTS -> open(360, 200, 720, 420);
             case ASSISTANT -> column(300, 300, 480, 600, 960);
             case STOCK_BRIEFING -> open(360, 280, 760, 600);

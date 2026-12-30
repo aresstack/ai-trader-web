@@ -148,7 +148,8 @@ class StrategiesViewTest {
                 ((ButtonBase) view.lookup("#strategy-to-plan")).fire();
                 TradingWorkbench.PlanRequest request = TradingWorkbench.of(fx.context).planRequestProperty().get();
                 assertEquals(TradingTestDesk.UNDERLYING, request.instrument());
-                assertTrue(request.event().startsWith(row.name()), request.event());
+                assertTrue(request.idea().text().startsWith(row.name()), request.idea().text());
+                assertEquals(row.strategy().id(), request.idea().entry().strategyId());
                 view.close();
                 return null;
             });

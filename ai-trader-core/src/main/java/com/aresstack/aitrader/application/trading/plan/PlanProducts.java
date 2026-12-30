@@ -48,8 +48,6 @@ public final class PlanProducts {
     private static final double SURCHARGE = 1.15;
     /** Products known from earlier that are looked at when the search has none. */
     private static final int KNOWN = 8;
-    /** When the search counts in another currency than the plan its prices differ by more than this. */
-    private static final double SAME_PRICE = 0.02;
 
     /**
      * What is looked for.
@@ -73,7 +71,7 @@ public final class PlanProducts {
      *
      * @param products of the wanted kind; the product the plan names first, a calculated one only while there is no real one
      * @param share    the share itself; {@code null} for an index, which nobody can buy
-     * @param message  why there is nothing better, a sentence for the user; empty when there is nothing to say
+     * @param message  what is being looked at, or why there is nothing better, a sentence for the user; may be empty
      */
     public record Offer(List<PlanProduct> products, PlanProduct share, boolean searching, String message) {
         public Offer {
@@ -113,67 +111,58 @@ public final class PlanProducts {
         private final Consumer<Offer> listener;
         private PlanProduct share;
         private PlanProduct kept;
+        /** Why the product the plan names cannot be worked out; empty when it can. */
+        private String unpriced = "";
         private List<PlanProduct> stopgap = List.of();
         private Subscription searching;
-        /** Counts the searches: the first one, and the one in the search's own currency. */
-        private int round;
-        private boolean closed;
+        private volatile boolean closed;
 
         Running(Wish wish, Consumer<Offer> listener) {
             this.wish = wish;
             this.listener = Objects.requireNonNull(listener, "listener");
         }
 
+        /** Quotes are read outside the lock, so that nobody who closes the search has to wait for them. */
         void start() {
+            if (closed) return;
+            PlanProduct itself = share(wish.basis()).orElse(null);
+            boolean derivative = wish.kind().derivative();
+            PlanProduct named = !derivative || wish.kept() == null ? null
+                    : named(wish.basis(), wish.kept(), wish.terms()).filter(product -> product.kind() == wish.kind()).orElse(null);
+            String why = !derivative || wish.kept() == null || named != null ? "" : why(wish);
+            List<PlanProduct> typical = derivative ? typical(wish).map(List::of).orElseGet(List::of) : List.of();
             synchronized (this) {
                 if (closed) return;
-                share = share(wish.basis()).orElse(null);
-                if (!wish.kind().derivative()) {
-                    tell(List.of(), false, share == null ? "Einen Index kann man nicht kaufen, nur Papiere darauf." : "");
-                    return;
-                }
-                kept = wish.kept() == null ? null : named(wish.basis(), wish.kept(), wish.terms()).filter(product -> product.kind() == wish.kind()).orElse(null);
-                stopgap = typical(wish).map(List::of).orElseGet(List::of);
-                tell(stopgap, true, "");
+                share = itself;
+                kept = named;
+                unpriced = why;
+                stopgap = typical;
+                tell(stopgap, derivative, derivative || share != null ? "" : "Einen Index kann man nicht kaufen, nur Papiere darauf.");
             }
-            begin(1, wish.levels().target(), wish.levels().stop());
-        }
-
-        private void begin(int number, BigDecimal target, BigDecimal stop) {
+            if (!derivative) return;
             LocalDate until = wish.basis().until(wish.holdingDays());
-            Expectation expectation = new Expectation(Expectation.View.RISES, target, wish.basis().daysTo(until), wish.limits().stakePerTrade(),
-                    wish.limits().lossPerTrade(), stop);
-            FittingProducts.Request request = FittingProducts.Request.of(wish.basis().share(), expectation).of(families(wish.kind()));
+            Expectation expectation = new Expectation(Expectation.View.RISES, wish.levels().target(), wish.basis().daysTo(until), wish.limits().stakePerTrade(),
+                    wish.limits().lossPerTrade(), wish.levels().stop());
+            Subscription started = search.get().search(FittingProducts.Request.of(wish.basis().share(), expectation).in(wish.basis().currency()).of(families(wish.kind())), this::heard);
             synchronized (this) {
-                if (closed) return;
-                round = number;
-            }
-            Subscription started = search.get().search(request, result -> heard(number, result));
-            synchronized (this) {
-                if (closed || round != number) started.close();
+                if (closed) started.close();
                 else searching = started;
             }
         }
 
-        private void heard(int number, FittingProducts.Result result) {
-            synchronized (this) {
-                if (closed || round != number) return;
-                double other = number == 1 && result.inputs() != null && wish.basis().price() != null
-                        ? result.inputs().underlyingPrice().known().map(price -> price.doubleValue() / wish.basis().price().doubleValue()).orElse(1.0) : 1;
-                if (Math.abs(other - 1) > SAME_PRICE && !result.currency().equalsIgnoreCase(wish.basis().currency())) {
-                    // The search counts in dollars, the plan in euros: it is asked again in its own currency.
-                    round = 2;
-                    if (searching != null) searching.close();
-                    BigDecimal target = times(wish.levels().target(), other), stop = times(wish.levels().stop(), other);
-                    desk.environment().worker().execute(() -> begin(2, target, stop));
-                    return;
-                }
-                List<PlanProduct> found = result.all().stream().flatMap(product -> found(wish, product, result.inputs()).stream()).toList();
-                if (found.isEmpty() && result.finished()) found = known(wish);
-                String message = !result.finished() ? "" : !found.isEmpty() || kept != null ? "" : !result.message().isBlank() ? result.message()
-                        : "Zu diesen Kursen gibt es kein passendes Papier.";
-                tell(found.isEmpty() && kept == null ? stopgap : found, !result.finished(), message);
-            }
+        private void heard(FittingProducts.Result result) {
+            if (closed) return;
+            List<PlanProduct> found = result.all().stream().flatMap(product -> found(wish, product, result.inputs()).stream()).toList();
+            if (found.isEmpty() && result.finished()) found = known(wish);
+            say(result, found);
+        }
+
+        private synchronized void say(FittingProducts.Result result, List<PlanProduct> found) {
+            if (closed) return;
+            // While it searches it says what it is looking at; in the end only what is missing.
+            String message = !result.finished() ? result.message() : !unpriced.isEmpty() ? unpriced : !found.isEmpty() || kept != null ? ""
+                    : !result.message().isBlank() ? result.message() : "Zu diesen Kursen gibt es kein passendes Papier.";
+            tell(found.isEmpty() && kept == null ? stopgap : found, !result.finished(), message);
         }
 
         private void tell(List<PlanProduct> products, boolean more, String message) {
@@ -187,6 +176,13 @@ public final class PlanProducts {
             closed = true;
             if (searching != null) searching.close();
         }
+    }
+
+    /** Why a product the user has named has no figures, a sentence for them. */
+    private static String why(Wish wish) {
+        String name = wish.kept().label();
+        if (wish.terms() != null && !wish.terms().type().gainsWhenUnderlyingRises()) return name + " verdient an fallenden Kursen und passt nicht zu diesem Plan.";
+        return wish.terms() == null ? "Über " + name + " ist zu wenig bekannt, um damit zu rechnen." : "Für " + name + " gibt es gerade keinen Kurs.";
     }
 
     private static ProductFamily[] families(TraderProfile.Product kind) {
@@ -303,7 +299,7 @@ public final class PlanProducts {
         };
     }
 
-    /** The share's price now in the search next to the plan's own: the difference is the currency. */
+    /** The share's price in the search, which may count in another currency, next to the plan's own. */
     private static double perUnit(PlanBasis basis, MarketInputs inputs) {
         double searched = inputs.underlyingPrice().known().map(BigDecimal::doubleValue).orElse(0.0);
         return basis.price() == null || searched <= 0 ? 1 : searched / basis.price().doubleValue();

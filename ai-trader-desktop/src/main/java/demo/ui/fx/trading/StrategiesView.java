@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -470,7 +471,9 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         if (row == null || row.strategy() == null || chosen.isEmpty() || instrument == null) return;
         StrategyDefinition strategy = row.strategy();
         if (plan.isEmpty()) {
-            TradingActions.planFor(context, workspace, instrument, listing, strategy.name() + ": " + strategy.summary(), "Strategie", null);
+            TradingWorkbench.PlanRequest about = TradingWorkbench.PlanRequest.about(instrument, listing);
+            TradingActions.plan(context, workspace, strategy.kind() == StrategyDefinition.Kind.EXIT ? about.leaving(chosen.get())
+                    : about.with(new PlanIdea(PlanIdea.Kind.STRATEGY, strategy.name() + ": " + strategy.summary(), "", null, null, chosen.get(), List.of())));
             return;
         }
         TradePlan current = plan.get();

@@ -112,8 +112,14 @@ class PlanProductsTest {
         return new FittingProduct(ProductFamily.of(terms.type()).orElseThrow(), answer, List.of(), "");
     }
 
+    private static Expectation inDollars(Expectation euros) {
+        BigDecimal rate = new BigDecimal("1.25");
+        return new Expectation(euros.view(), euros.target().multiply(rate), euros.days(), euros.stake(), euros.maxLoss(), euros.stop().multiply(rate));
+    }
+
     private static FittingProducts.Result result(FittingProducts.Request request, FittingProducts.State state, MarketInputs inputs, String currency, FittingProduct... products) {
-        return new FittingProducts.Result(request, state, products.length == 0 ? Map.of() : Map.of(products[0].family(), List.of(products)), null, List.of(), inputs, currency, 1, 1, "",
+        return new FittingProducts.Result(request, state, request.expectation(), products.length == 0 ? Map.of() : Map.of(products[0].family(), List.of(products)), null, List.of(), inputs, currency, 1, 1,
+                "",
                 TradingFixtures.NOW);
     }
 
@@ -178,22 +184,23 @@ class PlanProductsTest {
         assertEquals(new BigDecimal("1.06"), last.products().get(0).ask());
     }
 
-    @Test void aSearchThatCountsInDollarsIsAskedInDollars() {
+    @Test void aSearchThatCountsInDollarsKnowsThatThePlanIsInEuros() {
         MarketInputs dollars = new MarketInputs(Sourced.of(basis.price().multiply(new BigDecimal("1.25")), TradingFixtures.NOW, "", DataQuality.MODEL), null, null,
                 Sourced.of(new BigDecimal("1.25"), TradingFixtures.NOW, "", DataQuality.MODEL), TradingFixtures.NOW);
-        List<Expectation> asked = new ArrayList<>();
+        List<FittingProducts.Request> asked = new ArrayList<>();
         DerivativeTerms euro = TradingFixtures.turboLong();
         DerivativeTerms terms = new DerivativeTerms(euro.product(), ProductType.TURBO_LONG, euro.underlying(), "USD", "EUR", new BigDecimal("112.5"), null, new BigDecimal("112.5"),
                 euro.ratio(), null, null, euro.minimumAmount(), false, false, euro.issuer(), Set.of(), "", TradingFixtures.NOW);
         search = (request, onResult) -> {
-            asked.add(request.expectation());
-            onResult.accept(result(request, FittingProducts.State.DONE, dollars, "USD", fitting(terms, "1.05", "1.06", dollars, request.expectation())));
+            asked.add(request);
+            onResult.accept(result(request, FittingProducts.State.DONE, dollars, "USD", fitting(terms, "1.05", "1.06", dollars, inDollars(request.expectation()))));
             return () -> { };
         };
         Wish wish = wish(TraderProfile.Product.KNOCK_OUT);
         PlanProduct found = find(wish).products().get(0);
-        assertEquals(2, asked.size());
-        assertEquals(wish.levels().target().doubleValue() * 1.25, asked.get(1).target().doubleValue(), 0.02);
+        assertEquals(1, asked.size());
+        assertEquals("EUR", asked.get(0).currency());
+        assertEquals(wish.levels().target(), asked.get(0).expectation().target());
         // The plan stays in euros: at 90 euros the share stands at 112.50 dollars, where this product ends.
         assertEquals(0, found.piece().sale(90, 5), 0.0011, "nothing but the least an issuer pays");
         assertTrue(found.piece().sale(100, 5) > 0);

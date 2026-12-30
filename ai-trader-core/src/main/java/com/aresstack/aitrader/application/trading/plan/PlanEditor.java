@@ -189,6 +189,11 @@ public final class PlanEditor {
         return source;
     }
 
+    /** {@code null} when it does not matter or is not known. */
+    public Instant publishedAt() {
+        return publishedAt;
+    }
+
     public void idea(String text) {
         String clean = text == null ? "" : text;
         if (clean.equals(idea)) return;
@@ -217,6 +222,29 @@ public final class PlanEditor {
             target = prices.target();
             keptPieces = null;
         }
+        touched = true;
+    }
+
+    /** The strategy the idea rests on; empty for none. */
+    public Optional<StrategySpec> entryRule() {
+        return Optional.ofNullable(entryRule);
+    }
+
+    /** @param strategy {@code null} for none */
+    public void entryRule(StrategySpec strategy) {
+        if (Objects.equals(strategy, entryRule)) return;
+        entryRule = strategy;
+        touched = true;
+    }
+
+    /** Strategies that say when to sell. */
+    public List<StrategySpec> exitRules() {
+        return exitRules;
+    }
+
+    public void exitRules(List<StrategySpec> strategies) {
+        if (strategies.equals(exitRules)) return;
+        exitRules = List.copyOf(strategies);
         touched = true;
     }
 
@@ -403,8 +431,27 @@ public final class PlanEditor {
         else touched = true;
     }
 
+    /**
+     * The user wants exactly this one. What it costs follows with the next offer.
+     *
+     * @param terms as they were read; {@code null} when nobody knows them yet
+     */
+    public void buy(InstrumentRef wanted, DerivativeTerms terms) {
+        if (named != null && named.sameInstrument(wanted) && (terms == null || namedTerms != null)) return;
+        PlanProduct priced = product;
+        forgetProduct();
+        name(wanted, terms);
+        if (priced != null && priced.real() && priced.product().sameInstrument(wanted)) product = priced;
+        changedSize();
+    }
+
     public Optional<PlanProduct> product() {
         return Optional.ofNullable(product);
+    }
+
+    /** The product the user has decided on, also while nobody knows its price. */
+    public Optional<InstrumentRef> named() {
+        return Optional.ofNullable(named);
     }
 
     /** Whether the user has decided on the product, now or in a kept version. */
@@ -444,14 +491,21 @@ public final class PlanEditor {
 
     /** Empty when nothing would be lost. */
     public Optional<Entries> entries() {
-        if (!touched || !changed()) return Optional.empty();
-        return Optional.of(new Entries(version == null ? 0 : version.number(), idea, source, publishedAt, holdingDays, entry, stop, target, risk, pieces, kind,
-                named, namedTerms, entryRule, exitRules, reasoning));
+        return touched && changed() ? Optional.of(state()) : Optional.empty();
     }
 
-    /** Go on where the user stopped; ignored when the plan was changed elsewhere since. */
-    public void enter(Entries kept) {
-        if (readOnly() || kept.version() != (version == null ? 0 : version.number())) return;
+    private Entries state() {
+        return new Entries(version == null ? 0 : version.number(), idea, source, publishedAt, holdingDays, entry, stop, target, risk, pieces, kind,
+                named, namedTerms, entryRule, exitRules, reasoning);
+    }
+
+    /**
+     * Go on where the user stopped.
+     *
+     * @return false when the plan was changed elsewhere since, so that nothing was taken
+     */
+    public boolean enter(Entries kept) {
+        if (readOnly() || kept.version() != (version == null ? 0 : version.number())) return false;
         idea = kept.idea();
         source = kept.source();
         publishedAt = kept.publishedAt();
@@ -463,13 +517,43 @@ public final class PlanEditor {
         risk = kept.risk();
         pieces = kept.pieces();
         keptPieces = null;
-        kind = kept.kind();
+        PlanProduct priced = product;
         forgetProduct();
-        if (kept.product() != null) name(kept.product(), kept.terms());
+        kind = kept.kind();
+        if (kept.product() != null) {
+            name(kept.product(), kept.terms());
+            if (priced != null && priced.real() && priced.product().sameInstrument(named)) product = priced;
+        }
         entryRule = kept.entryRule();
         exitRules = kept.exitRules();
         reasoning = kept.reasoning();
         touched = true;
+        return true;
+    }
+
+    /** The plan in work got another version elsewhere: it is shown, and what the user has changed here since stays. */
+    public void follow(TradePlan changed) {
+        if (plan == null || !plan.id().equals(changed.id())) return;
+        boolean mineToo = touched && !readOnly();
+        Entries mine = state();
+        PlanProduct priced = product;
+        show(basis, profile, plan, version);
+        Entries before = state();
+        open(basis, profile, changed);
+        Entries theirs = state();
+        if (priced != null && priced.real() && named != null && priced.product().sameInstrument(named)) product = priced;
+        if (!mineToo || readOnly()) return;
+        boolean other = !Objects.equals(mine.product(), before.product());
+        enter(new Entries(theirs.version(), pick(mine.idea(), before.idea(), theirs.idea()), pick(mine.source(), before.source(), theirs.source()),
+                pick(mine.publishedAt(), before.publishedAt(), theirs.publishedAt()), pick(mine.holdingDays(), before.holdingDays(), theirs.holdingDays()),
+                pick(mine.entry(), before.entry(), theirs.entry()), pick(mine.stop(), before.stop(), theirs.stop()), pick(mine.target(), before.target(), theirs.target()),
+                pick(mine.risk(), before.risk(), theirs.risk()), pick(mine.pieces(), before.pieces(), theirs.pieces()), other ? mine.kind() : pick(mine.kind(), before.kind(), theirs.kind()),
+                other ? mine.product() : theirs.product(), other ? mine.terms() : theirs.terms(), pick(mine.entryRule(), before.entryRule(), theirs.entryRule()),
+                pick(mine.exitRules(), before.exitRules(), theirs.exitRules()), pick(mine.reasoning(), before.reasoning(), theirs.reasoning())));
+    }
+
+    private static <T> T pick(T mine, T before, T theirs) {
+        return Objects.equals(mine, before) ? theirs : mine;
     }
 
     // ---- what comes of it ----

@@ -63,6 +63,28 @@ public final class TradingText {
         return "EUR".equals(code) ? "€" : code;
     }
 
+    /** An amount in euro for running text, without decimals where it has none: "2.000 €", "12,50 €". */
+    static String wholeEuro(Money money) {
+        BigDecimal value = money.amount();
+        return format(value.stripTrailingZeros().scale() <= 0 ? "#,##0" : "#,##0.00", value) + " €";
+    }
+
+    /** A result in whole euros with its sign, below ten euros with cents: "+240 €", "−4,20 €". */
+    static String roundEuro(BigDecimal value) {
+        boolean small = value.abs().compareTo(BigDecimal.TEN) < 0 && value.stripTrailingZeros().scale() > 0;
+        String text = format(small ? "#,##0.00" : "#,##0", value.abs()) + " €";
+        return value.signum() == 0 ? "0 €" : (value.signum() < 0 ? "−" : "+") + text;
+    }
+
+    /** What stands behind a price: "€", "$", else the code; empty for the points of an index. */
+    static String symbol(String code) {
+        return code == null ? "" : switch (code) {
+            case "EUR" -> "€";
+            case "USD" -> "$";
+            default -> code;
+        };
+    }
+
     /** Price per piece: at least two, at most four decimals. */
     public static String price(BigDecimal value) {
         return value == null ? MISSING : format("#,##0.00##", value);
