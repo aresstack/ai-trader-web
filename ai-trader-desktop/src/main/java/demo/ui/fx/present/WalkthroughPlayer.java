@@ -452,6 +452,8 @@ public final class WalkthroughPlayer {
                     return meanwhile == null ? Left.NEXT : left(meanwhile);
                 }
                 if (awaited.gone()) {
+                    // The button they were asked to press, e.g. "Speichern", closes its window itself.
+                    if (step.until().task() && awaited.met()) continue;
                     // They are done with it, one way or another: nothing is left to wait for.
                     saying.stop();
                     skipped.add(at + 1);
