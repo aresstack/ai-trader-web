@@ -96,8 +96,7 @@ public final class SearchedProducts implements IdeaProducts {
             case KNOCK_OUT -> List.of(ProductFamily.KNOCK_OUT);
             default -> CERTIFICATES;
         };
-        return new FittingProducts.Request(instrument(wanted.security()), expectation, families.stream().filter(family -> family.type(view).isPresent()).toList(),
-                null, FittingProducts.Limits.NONE);
+        return FittingProducts.Request.of(instrument(wanted.security()), expectation).in(need.currency()).of(families.toArray(ProductFamily[]::new));
     }
 
     /** The share as the broker's services want it, with everything an idea knows of it. */

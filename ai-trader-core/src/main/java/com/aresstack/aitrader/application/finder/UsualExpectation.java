@@ -47,6 +47,7 @@ public final class UsualExpectation {
         double decade = Math.pow(10, Math.floor(Math.log10(wanted)));
         double step = wanted / decade < 1.5 ? decade : wanted / decade < 3.5 ? 2 * decade : wanted / decade < 7.5 ? 5 * decade : 10 * decade;
         BigDecimal grid = new BigDecimal(step).round(new java.math.MathContext(1));
-        return new BigDecimal(price).divide(grid, 0, java.math.RoundingMode.HALF_UP).multiply(grid).stripTrailingZeros().max(grid);
+        BigDecimal level = new BigDecimal(price).divide(grid, 0, java.math.RoundingMode.HALF_UP).multiply(grid).stripTrailingZeros().max(grid);
+        return level.scale() < 0 ? level.setScale(0) : level;
     }
 }
