@@ -172,8 +172,16 @@ final class ComparisonFeed implements AutoCloseable {
     /** The trading day of the chart's first candle; the close before it is where a whole day is measured from. */
     void firstDay(LocalDate day) {
         if (java.util.Objects.equals(day, firstDay)) return;
+        boolean later = firstDay != null && day != null && day.isAfter(firstDay);
         firstDay = day;
-        if (!entries.isEmpty()) onChange.accept(false);
+        if (entries.isEmpty()) return;
+        if (later) {
+            // A new trading day has begun: daily candles read while the day before ran do not know its close.
+            days.clear();
+            for (Entry entry : entries) ask(entry);
+            askOwn();
+        }
+        onChange.accept(false);
     }
 
     /** What the user compares with. A line that is only recoloured or hidden keeps its prices. */

@@ -435,7 +435,7 @@ final class ExchangesPanel implements WorkspacePanel {
     /** A new, independent chart window of this instrument on the chosen venue; no other window changes. */
     private void openChart(VenueOffer offer) {
         if (instrument != null && workspace != null) {
-            workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, offer.listing()));
+            workspace.execute(WorkspaceCommand.OpenInstrumentPanel.at(PanelKind.CHART, instrument, offer.listing()));
         }
     }
 

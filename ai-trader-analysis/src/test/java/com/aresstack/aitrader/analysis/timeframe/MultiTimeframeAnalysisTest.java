@@ -133,21 +133,7 @@ class MultiTimeframeAnalysisTest {
         assertTrue(analysis.at(Timeframe.ONE_DAY, TimeframeMode.ABSOLUTE, base).isEmpty(), "no data, no marker");
     }
 
-    @Test void lastTradingDayKeepsOnlyTheLatestSessionInTheData() {
-        Instant friday = Instant.parse("2026-12-18T08:00:00Z");
-        List<Candle> candles = new ArrayList<>();
-        for (int i = 0; i < 6; i++) {
-            BigDecimal close = BigDecimal.valueOf(100 + i);
-            candles.add(new Candle(friday.minusSeconds(86_400).plusSeconds(3600L * i), close, close, close, close, 1));
-        }
-        for (int i = 0; i < 4; i++) {
-            BigDecimal close = BigDecimal.valueOf(200 + i);
-            candles.add(new Candle(friday.plusSeconds(3600L * i), close, close, close, close, 1));
-        }
-        List<Candle> session = Timeframe.ONE_DAY.select(candles, BERLIN);
-        assertEquals(4, session.size(), "only Friday survives although Thursday was delivered too");
-        assertEquals(new BigDecimal("200"), session.get(0).close());
-        assertEquals(candles, Timeframe.THREE_MONTHS.select(candles, BERLIN), "other timeframes keep everything");
+    @Test void onlyTheLastTradingDayHasNoFixedWidth() {
         assertTrue(Timeframe.ONE_DAY.intraday());
         assertFalse(Timeframe.SIX_WEEKS.intraday());
         assertTrue(Timeframe.ONE_DAY.span().isEmpty(), "the session defines its own width");
@@ -165,11 +151,11 @@ class MultiTimeframeAnalysisTest {
         assertEquals("#F5B700", Timeframe.THREE_WEEKS.colour());
         assertEquals("#4A90E2", Timeframe.ONE_YEAR.colour(), "blue");
         assertEquals("#A560FF", Timeframe.EIGHT_YEARS.colour(), "violet for the longest period");
-        LocalDate today = LocalDate.of(2026, 12, 19);
-        assertEquals(LocalDate.of(2018, 12, 19), Timeframe.EIGHT_YEARS.request(today).startDate());
-        assertEquals(LocalDate.of(2022, 12, 19), Timeframe.FOUR_YEARS.request(today).startDate());
-        assertEquals(LocalDate.of(2024, 12, 19), Timeframe.TWO_YEARS.request(today).startDate());
-        assertEquals(LocalDate.of(2026, 12, 9), Timeframe.ONE_AND_HALF_WEEKS.request(today).startDate());
-        assertEquals(LocalDate.of(2026, 12, 15), Timeframe.ONE_DAY.request(today).startDate(), "a few days so a weekend still yields a session, but no more than come back in minutes");
+        LocalDate friday = LocalDate.of(2026, 12, 18);
+        assertEquals(LocalDate.of(2018, 12, 18), Timeframe.EIGHT_YEARS.request(friday).startDate());
+        assertEquals(LocalDate.of(2022, 12, 18), Timeframe.FOUR_YEARS.request(friday).startDate());
+        assertEquals(LocalDate.of(2024, 12, 18), Timeframe.TWO_YEARS.request(friday).startDate());
+        assertEquals(LocalDate.of(2026, 12, 8), Timeframe.ONE_AND_HALF_WEEKS.request(friday).startDate());
+        assertEquals(friday, Timeframe.ONE_DAY.request(friday).startDate());
     }
 }

@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.search;
 
+import com.aresstack.aitrader.domain.InstrumentCode;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,6 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * The instruments the application knows by name: large indexes with their members, their usual short names and
@@ -44,6 +48,7 @@ public final class InstrumentDirectory {
 
     private final List<Entry> entries;
     private final Map<String, Entry> byIsin = new HashMap<>();
+    private final Map<String, Optional<String>> signs = new ConcurrentHashMap<>();
 
     private InstrumentDirectory(List<KnownInstrument> instruments) {
         List<Entry> read = new ArrayList<>(instruments.size());
@@ -123,6 +128,16 @@ public final class InstrumentDirectory {
         if (named.isEmpty()) return Optional.empty();
         KnownInstrument best = named.getFirst();
         return named.stream().skip(1).anyMatch(other -> other.rank() >= best.rank()) ? Optional.empty() : Optional.of(best);
+    }
+
+    /**
+     * The first of its names that is short enough for a sign and means nothing else: the index is DAX, its
+     * indication is not.
+     */
+    Optional<String> sign(KnownInstrument instrument) {
+        return signs.computeIfAbsent(instrument.isin(), isin -> Stream.concat(Stream.of(instrument.name()), instrument.others().stream())
+                .filter(name -> name.length() <= InstrumentCode.LENGTH && !name.contains(" "))
+                .filter(name -> named(SearchQuery.of(name)).filter(instrument::equals).isPresent()).findFirst());
     }
 
     /** The known instruments somebody may mean with this text, the most likely first. */

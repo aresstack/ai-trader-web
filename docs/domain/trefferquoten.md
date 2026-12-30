@@ -41,9 +41,11 @@ Muster werden mit denselben Toleranzen gesucht wie im Chart (`PatternRules`, sie
   Phase des Marktes, auch zusammen. `closest(…)` nimmt die engste Lage, die genug Fälle hat.
 - **Zufall.** Aktien bewegen sich gemeinsam, und Haltezeiten überlappen sich. Beides geht in den Fehlerbereich ein, sonst
   sähen 1.000 Fälle aus einer einzigen Woche wie 1.000 unabhängige Beobachtungen aus.
-- **Zweimal geprüft.** Die ersten zwei Drittel der Zeit dienen zum Finden, das letzte zum Prüfen. „Messbar“ heißt ein
-  Unterschied nur, wenn er in beiden auftritt. Weil viele Signale und Lagen versucht werden, liegt die Hürde so hoch, dass in
-  der ganzen Tabelle etwa ein Fehlalarm zu erwarten ist.
+- **Zweimal geprüft.** Die älteren zwei Drittel der Kurse dienen zum Finden, das jüngste Drittel zum Prüfen. „Messbar“ heißt
+  ein Unterschied nur, wenn er in beiden auftritt. Weil viele Signale und Lagen versucht werden, liegt die Hürde so hoch, dass
+  in der ganzen Tabelle etwa ein Fehlalarm zu erwarten ist. Gezählt werden Kurse und nicht Jahre, für jeden Markt für sich:
+  Solange erst wenige Aktien ihre zehn Jahre haben, lägen vor einer Grenze im Kalender kaum Fälle, und jede Aussage
+  verschwände, bis die übrigen nachgekommen sind.
 - **Zu wenige Fälle** gibt es unter 30 oder wenn sie aus zu wenigen getrennten Zeiträumen stammen. Dann steht das da, und
   keine Quote.
 - **Kosten**: 0,7 % für Kauf und Verkauf zusammen, zwei Orders zu je etwa 5.000 € bei comdirect. Ein messbarer Vorteil
@@ -91,6 +93,9 @@ Evidence evidence = context.research().findOr(Evidence.class, Evidence.none());
 
 // "Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle", in der Lage dieser Aktie
 evidence.closest(PatternSubjects.of(match), evidence.situation(isin)).map(EvidenceText::brief);
+
+// Dasselbe für eine Strategie, wie der Nutzer sie eingestellt hat; asSet() sagt, ob sie genau so gemessen wurde
+StrategyRecord.of(strategy, spec).flatMap(signal -> evidence.closest(signal.id(), evidence.situation(isin)));
 
 // Welche Signale gaben Aktien eines Marktes in den letzten drei Tagen?
 List<SignalDay> found = evidence.signals(Situation.Market.US, 3);

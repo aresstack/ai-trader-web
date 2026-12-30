@@ -5,14 +5,13 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 
 /**
- * Header strip shared by tool windows and panel windows: bold title on the left, panel-specific
- * actions in the middle, window controls on the right. Same height and padding everywhere.
+ * Header strip shared by tool windows and panel windows: bold title on the left ({@link WindowTitle}),
+ * panel-specific actions in the middle, window controls on the right. Same height and padding everywhere.
  */
 public class PanelHeader extends HBox {
-    private final Label title = new Label();
+    private final WindowTitle title;
     private final HBox actions = new HBox(Ui.GAP / 2);
     private final HBox panelControls = new HBox(2);
     private final HBox controls = new HBox(2);
@@ -24,9 +23,7 @@ public class PanelHeader extends HBox {
         setMinHeight(Ui.HEADER_HEIGHT);
         setPrefHeight(Ui.HEADER_HEIGHT);
         setMaxHeight(Ui.HEADER_HEIGHT);
-        title.setText(text);
-        title.getStyleClass().add("title");
-        title.setMinWidth(Region.USE_PREF_SIZE);
+        title = new WindowTitle(text);
         actions.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(actions, Priority.ALWAYS);
         controls.setAlignment(Pos.CENTER_RIGHT);
@@ -34,12 +31,18 @@ public class PanelHeader extends HBox {
         getChildren().addAll(title, actions, panelControls, controls);
     }
 
+    /** The window's name, without what stands before it. */
     public Label titleLabel() {
-        return title;
+        return title.name();
     }
 
     public void setTitle(String text) {
-        title.setText(text);
+        title.name().setText(text);
+    }
+
+    /** What stands before the name in a window that shows an instrument, see {@link WindowTitle}. */
+    public void setTitleLead(Node lead) {
+        title.setLead(lead);
     }
 
     /** Left-aligned area next to the title for panel-specific controls. */

@@ -390,7 +390,9 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         Instant time = end != null ? end.at() : direct ? lastTrade(LONG_DAY, now) : now;
         double middle = end != null ? end.price() : product.prices(new double[] {level(product.parts(), time)}, tradingDay(product.parts(), time))[0];
         double half = end != null ? -1 : halfSpread(product, middle, time) * (direct ? 0.75 : 1);
-        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), time));
+        // Nobody deals at night: the last trade is one of the day before, so a chart keeps showing that day.
+        Instant dealt = end != null ? end.at() : lastTrade(LONG_DAY, now);
+        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), dealt));
         Optional<MarketDataSnapshot.Quote> bid = Optional.empty();
         Optional<MarketDataSnapshot.Quote> ask = Optional.empty();
         if (half >= 0) {

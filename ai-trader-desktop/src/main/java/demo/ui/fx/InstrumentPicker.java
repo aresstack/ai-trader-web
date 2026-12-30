@@ -41,12 +41,10 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     private boolean settingSelection;
     private ListingPreference listingPreference = ListingPreference.first();
     private java.util.function.Function<List<Listing>, java.util.Optional<Listing>> venuePreselection;
-    private String preselectedInstrumentId;
 
     /**
-     * Rule for the venue dropdown when an instrument is opened: once the venues are known, the rule
-     * picks one of them and the dropdown shows it. A later manual change of the venue for the same
-     * instrument is never overridden. Null switches the preselection off.
+     * Rule for the venue of an instrument shown at one nobody chose: once the venues are known, the rule picks
+     * one of them and the dropdown shows it. Null switches the preselection off.
      */
     public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
         venuePreselection = rule;
@@ -231,13 +229,14 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     }
 
     /**
-     * Show a known listing as preselection and offer every other venue of the instrument.
+     * Show a known listing and offer every other venue of the instrument.
      *
-     * <p>The preselected listing is reported at once, so quotes need not wait for the venue
-     * lookup. The remaining listings are loaded off the JavaFX thread and added without
-     * changing the selection; answers for an outdated selection are discarded.
+     * <p>The listing is reported at once, so quotes need not wait for the venue lookup. The remaining listings are
+     * loaded off the JavaFX thread and added; answers for an outdated selection are discarded.
+     *
+     * @param chosen the listing stays; otherwise the rule for the venue may take another one
      */
-    public void showListingWithAlternatives(Instrument instrument, Listing preselected) {
+    public void showListingWithAlternatives(Instrument instrument, Listing preselected, boolean chosen) {
         if (preselected == null) {
             showInstrument(instrument);
             return;
@@ -254,9 +253,11 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
             settingSelection = false;
         }
         onListingSelected.accept(preselected);
-        boolean newInstrument = !shown.id().equals(preselectedInstrumentId);
-        preselectedInstrumentId = shown.id();
-        submit(request, () -> venues(shown, preselected), venues -> addAlternatives(venues, newInstrument));
+        submit(request, () -> venues(shown, preselected), venues -> addAlternatives(venues, chosen));
+    }
+
+    public void showListingWithAlternatives(Instrument instrument, Listing preselected) {
+        showListingWithAlternatives(instrument, preselected, false);
     }
 
     /** Like {@link #showListingWithAlternatives(Instrument, Listing)} when only the name is known. */
@@ -287,7 +288,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         return new Venues(source, overview.listings(source));
     }
 
-    private void addAlternatives(Venues venues, boolean newInstrument) {
+    private void addAlternatives(Venues venues, boolean chosen) {
         Listing current = listings.getValue();
         if (current == null) return;
         List<Listing> merged = new java.util.ArrayList<>();
@@ -313,8 +314,8 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
             }
             listings.getItems().setAll(merged);
             listings.setValue(current);
-            // A newly opened instrument: the rule picks the venue, visibly in the dropdown, for this chart only.
-            if (newInstrument && venuePreselection != null) {
+            // Visibly in the dropdown, and for this chart only.
+            if (!chosen && venuePreselection != null) {
                 Listing preferred = venuePreselection.apply(merged).orElse(null);
                 if (preferred != null && !preferred.id().equals(current.id())) {
                     listings.setValue(preferred);
