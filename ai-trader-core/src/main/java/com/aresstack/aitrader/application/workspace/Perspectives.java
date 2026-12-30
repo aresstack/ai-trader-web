@@ -43,6 +43,7 @@ public final class Perspectives implements AutoCloseable {
     /** What a perspective shows in which no instrument was chosen yet; null while none is known. */
     private WorkspaceConfiguration.SelectionReference start;
     private volatile java.util.function.UnaryOperator<PanelSettings.ChartSettings> freshChart = java.util.function.UnaryOperator.identity();
+    private final UndoHistory history = new UndoHistory();
     private ScheduledFuture<?> pendingSave;
     private boolean closed;
 
@@ -141,6 +142,11 @@ public final class Perspectives implements AutoCloseable {
         return Optional.ofNullable(workspaces.get(perspectiveId));
     }
 
+    /** What was closed, removed or put in order last and can be brought back. */
+    public UndoHistory history() {
+        return history;
+    }
+
     public Subscription observe(Consumer<PerspectiveEvent> listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
@@ -148,10 +154,11 @@ public final class Perspectives implements AutoCloseable {
 
     /** Open a new perspective from a template or blank; returns its id. */
     public synchronized String create(String name, String templateId) {
-        String id = uniqueId(name);
+        boolean builtIn = templateId == null || PerspectiveTemplates.byId(templateId).isPresent();
+        // Its id says which template it came from, so that it can go back to that arrangement.
+        String id = uniqueId(builtIn && templateId != null ? templateId : name);
         WorkspaceConfiguration template = templateId == null ? null
                 : PerspectiveTemplates.byId(templateId).or(() -> stored(templateId)).orElse(null);
-        boolean builtIn = templateId == null || PerspectiveTemplates.byId(templateId).isPresent();
         WorkspaceConfiguration configuration = template == null ? PerspectiveTemplates.blank(id, name)
                 : template.withIdAndName(id, name == null || name.isBlank() ? template.name() : name);
         if (builtIn) configuration = withFreshCharts(configuration);
@@ -221,6 +228,83 @@ public final class Perspectives implements AutoCloseable {
             activate(order.get(Math.max(0, Math.min(index, order.size() - 1))));
         }
         scheduleSave();
+    }
+
+    /** Opens a perspective again that was closed, at its former place among the others, and shows it. */
+    void reopen(Workspace workspace, int index) {
+        ConnectionState now;
+        synchronized (this) {
+            now = connection;
+        }
+        // Outside the lock, because whoever changes a workspace holds it and then asks for a save.
+        WorkspaceState state = workspace.update(current -> {
+            if (current.connection() == now) return Workspace.Transition.unchanged(current);
+            WorkspaceState next = current.withConnection(now);
+            return new Workspace.Transition(next, List.of(new WorkspaceEvent.ConnectionChanged(next.version(), now)));
+        });
+        synchronized (this) {
+            WorkspaceConfiguration configuration = capture(state);
+            String id = configuration.id();
+            if (workspaces.containsKey(id)) {
+                // Another one took its id meanwhile, e.g. the same template opened again.
+                id = uniqueId(id);
+                add(configuration.withIdAndName(id, configuration.name()), index, true);
+            } else {
+                insert(id, workspace, index);
+                emit(new PerspectiveEvent.Opened(configuration, index));
+            }
+            activate(id);
+            scheduleSave();
+        }
+    }
+
+    /**
+     * Gives a perspective the arrangement of its template again. A window that belongs to it and is open
+     * stays the same window with its settings, and the perspective keeps showing its instrument.
+     */
+    void reset(String perspectiveId) {
+        Workspace workspace;
+        WorkspaceState current, fresh;
+        Map<String, Selection> selections = new LinkedHashMap<>();
+        synchronized (this) {
+            workspace = require(perspectiveId);
+            current = workspace.state();
+            WorkspaceConfiguration template = PerspectiveTemplates.origin(perspectiveId).orElseThrow(() ->
+                    new IllegalArgumentException("Nur eine mitgelieferte Perspektive hat eine Anordnung, zu der sie zurückkehren kann."));
+            WorkspaceConfiguration.SelectionReference shown = StartInstrument.of(capture(current)).orElse(start);
+            pendingSelections.remove(perspectiveId);
+            List<PanelState> open = new ArrayList<>(current.panels());
+            fresh = built(new WorkspaceConfiguration(perspectiveId, current.name(), template.tools(), withFreshCharts(template).panels(),
+                    shown == null ? Map.of() : Map.of(WorkspaceState.DEFAULT_GROUP, shown, WorkspaceState.FOCUS_GROUP, shown)),
+                    panel -> taken(open, panel));
+            // What is on screen already need not be looked up again.
+            pendingSelections(perspectiveId).forEach((group, reference) -> current.selections().values().stream()
+                    .filter(selection -> selection.instrument().id().equals(reference.instrumentId())).findFirst().ifPresent(selection -> {
+                        selections.put(group, selection);
+                        settlePendingSelection(perspectiveId, group);
+                    }));
+        }
+        List<PanelState> panels = fresh.panels().stream()
+                .map(panel -> current.panel(panel.panelId()).map(open -> panel.withSettings(open.settings())).orElse(panel)).toList();
+        workspace.update(state -> {
+            WorkspaceState next = state.withLayout(fresh.tools(), selections, panels);
+            List<WorkspaceEvent> events = new ArrayList<>();
+            events.add(new WorkspaceEvent.LayoutReplaced(next.version(), next));
+            selections.forEach((group, selection) -> events.add(new WorkspaceEvent.InstrumentSelected(next.version(), group, selection, null)));
+            return new Workspace.Transition(next, events);
+        });
+    }
+
+    /** The open window that serves as this one of the template: of the same kind, a chart also in the same mode. */
+    private static Optional<String> taken(List<PanelState> open, WorkspaceConfiguration.PanelConfiguration panel) {
+        Optional<PanelState> same = open.stream()
+                .filter(candidate -> candidate.kind() == panel.kind() && analysis(candidate.settings()) == analysis(panel.settings())).findFirst();
+        same.ifPresent(open::remove);
+        return same.map(PanelState::panelId);
+    }
+
+    private static boolean analysis(PanelSettings settings) {
+        return settings instanceof PanelSettings.ChartSettings chart && chart.analysis();
     }
 
     public synchronized void activate(String perspectiveId) {
@@ -310,13 +394,24 @@ public final class Perspectives implements AutoCloseable {
 
     private void add(WorkspaceConfiguration stored, int index, boolean announce) {
         WorkspaceConfiguration configuration = StartInstrument.in(stored, start);
+        insert(configuration.id(), new Workspace(built(configuration, panel -> Optional.empty())), index);
+        if (announce) emit(new PerspectiveEvent.Opened(configuration, index));
+    }
+
+    /**
+     * The windows of a stored perspective. What they show is fetched later, see {@link #pendingSelections}.
+     *
+     * @param known the id of the open window that stands for a stored one, if any; the others get new ids
+     */
+    private WorkspaceState built(WorkspaceConfiguration configuration,
+                                 java.util.function.Function<WorkspaceConfiguration.PanelConfiguration, Optional<String>> known) {
         List<PanelState> panels = new ArrayList<>();
         ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
                 configuration.tools().topShares());
         Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>(configuration.selections());
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
             if (emptyChart(configuration, panel)) continue;
-            String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
+            String id = known.apply(panel).orElseGet(() -> panel.kind().id() + "-" + panelIds.incrementAndGet());
             String group = loadedGroup(panel);
             // Panel ids are new on every load: an independent panel's instrument moves to its new key.
             if (group == null && panel.selection() != null) pending.put(PanelState.ownGroup(id), panel.selection());
@@ -329,17 +424,18 @@ public final class Perspectives implements AutoCloseable {
             }
         }
         if (!pending.isEmpty()) pendingSelections.put(configuration.id(), pending);
-        Workspace workspace = new Workspace(new WorkspaceState(configuration.id(), configuration.name(),
-                tools, Map.of(), panels, connection, 0));
+        return new WorkspaceState(configuration.id(), configuration.name(), tools, Map.of(), panels, connection, 0);
+    }
+
+    private void insert(String id, Workspace workspace, int index) {
         List<Map.Entry<String, Workspace>> entries = new ArrayList<>(workspaces.entrySet());
         workspaces.clear();
         for (int i = 0; i < entries.size(); i++) {
-            if (i == index) workspaces.put(configuration.id(), workspace);
+            if (i == index) workspaces.put(id, workspace);
             workspaces.put(entries.get(i).getKey(), entries.get(i).getValue());
         }
-        if (!workspaces.containsKey(configuration.id())) workspaces.put(configuration.id(), workspace);
+        if (!workspaces.containsKey(id)) workspaces.put(id, workspace);
         workspaceSubscriptions.add(workspace.observe(event -> scheduleSave()));
-        if (announce) emit(new PerspectiveEvent.Opened(configuration, index));
     }
 
     private Optional<WorkspaceConfiguration> stored(String id) {

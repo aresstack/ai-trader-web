@@ -111,7 +111,7 @@ public record VolumeCondition(BigDecimal times) implements AlertCondition {
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return instrument.isIndex() ? Optional.of("Ein Index hat kein eigenes Handelsvolumen.") : Optional.empty();
+            return instrument.isIndex() ? Optional.of("ein Index hat kein Volumen") : Optional.empty();
         }
 
         @Override public AlertCondition read(Map<String, String> settings) {

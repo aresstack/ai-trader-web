@@ -57,6 +57,7 @@ public final class PerspectiveTabs extends HBox {
         add.setTooltip(new Tooltip("Neue Perspektive (Strg+T)"));
         add.setFocusTraversable(false);
         add.setOnAction(event -> templateMenu().show(add, Side.BOTTOM, 0, 0));
+        demo.ui.fx.present.AdvisorMay.open(add, () -> templateMenu().getItems());
         getChildren().add(add);
     }
 
@@ -112,7 +113,7 @@ public final class PerspectiveTabs extends HBox {
         MenuItem close = new MenuItem("Schließen");
         close.setDisable(perspectives.tabs().size() <= 1);
         close.setOnAction(event -> perspectives.execute(new WorkspaceCommand.ClosePerspective(tab.id())));
-        return new ContextMenu(rename, duplicate, new SeparatorMenuItem(), close);
+        return new ContextMenu(rename, duplicate, demo.ui.fx.menu.WindowMenu.reset(perspectives, tab.id()), new SeparatorMenuItem(), close);
     }
 
     private ContextMenu templateMenu() {

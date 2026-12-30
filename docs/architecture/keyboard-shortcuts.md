@@ -1,6 +1,6 @@
 # Konfigurierbare Tastenkombinationen
 
-Stand: 2026-12-19. Ticket #22.
+Stand: 2026-12-30. Ticket #22.
 
 ## Vorbild
 
@@ -27,6 +27,9 @@ Der alte Pro-Trader hatte unter Einstellungen einen Editor „Tastaturbefehle“
 | Perspektiven | Neu, Schließen, Nächste, Vorherige, 1. bis 9. aktivieren | Strg+T, Strg+W, Strg+Tab, Strg+Umschalt+Tab, Strg+1 … 9 |
 | Chart | Weiteren Chart öffnen; Chartansicht zurücksetzen (fokussierter, sonst erster sichtbarer Chart) | nicht belegt; Strg+0 |
 | Fenster | Hauptfenster maximieren/wiederherstellen; minimieren | F11; nicht belegt |
+| Fenster | Fenster anordnen: nebeneinander; großes Fenster, übrige daneben; Raster | Strg+Umschalt+1, 2, 3 |
+| Fenster | Anordnung der Perspektive zurücksetzen | nicht belegt |
+| Allgemein | Letztes Schließen oder Löschen rückgängig machen ([Regeln](../oberflaeche/fensterplaetze.md#rückgängig)) | Strg+Z |
 | Allgemein | Einstellungen öffnen; Hilfe zu dem Fenster, in dem man arbeitet (Trading-Schule, „Nachschlagen“) | Strg+, ; F1 |
 
 Die bisher fest verdrahteten Kombinationen (Strg+K, Strg+F, Strg+T, Strg+W, Strg+Tab, Strg+1 … 9) bleiben unverändert Standard.
@@ -35,7 +38,9 @@ Die bisher fest verdrahteten Kombinationen (Strg+K, Strg+F, Strg+T, Strg+W, Strg
 
 - Nur Navigationsbefehle. Nichts, was eine Order vorbereitet, sendet, ändert oder storniert, gehört in den Katalog. „Order öffnen“ zeigt nur die Ordermaske; Senden verlangt weiterhin die eigene Bestätigung.
 - Jede Kombination braucht Strg, Alt oder Meta, oder ist eine Funktionstaste F1–F24. Tippen in Eingabefeldern löst so nichts aus.
-- Strg+A/C/V/X/Y/Z bleiben dem fokussierten Eingabefeld, Alt+F4 dem Betriebssystem.
+- Strg+A/C/V/X/Y lassen sich nicht belegen, sie gehören dem Eingabefeld, Alt+F4 dem Betriebssystem.
+- Strg+Z gehört zuerst dem Feld oder Whiteboard, in dem man arbeitet. Nur wenn dort nichts zurückzunehmen ist, holt
+  es das zuletzt Geschlossene oder Gelöschte zurück.
 - Die Accelerators hängen nur an der Szene des Hauptfensters. Modale Dialoge und andere Fenster lösen sie nicht aus.
 
 ## Bedienung

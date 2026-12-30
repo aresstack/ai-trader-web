@@ -5,7 +5,7 @@
   "advisor": "handel",
   "opening": "Eine Kerze erzählt dir in einem Bild, was an einem Tag passiert ist. Ich zeige dir, wie du sie liest.",
   "steps": [
-    {"say": "Hier ist der Chart einer Aktie. Jede Kerze steht für einen Zeitraum, und welcher das ist, stellst du beim Intervall ein.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Darstellung", "value": "Kerzen"}}, {"point": {"window": "chart", "target": "Intervall"}}]},
+    {"say": "Hier ist der Chart einer Aktie. Jede Kerze steht für einen Zeitraum, und welcher das ist, stellst du beim Intervall ein.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Darstellung", "value": "Kerzen"}}, {"point": {"window": "chart", "target": "Intervall"}}]},
     {"say": "Der dicke Teil ist der Körper, er reicht vom ersten bis zum letzten Kurs. Die dünnen Striche oben und unten sind die Dochte, sie zeigen den höchsten und den tiefsten Kurs."},
     {"say": "Bei Grün lag der Schluss über dem Anfang, bei Rot darunter. Die Farbe sagt also nur, wer an diesem Tag gewonnen hat, nicht, ob die Aktie gut ist."},
     {"ask": "Eine Tageskerze ist grün. Kann die Aktie an diesem Tag trotzdem gegenüber gestern gefallen sein?", "choices": ["Ja, wenn sie am Morgen weit unter dem Schluss von gestern anfing", "Nein, grün heißt im Plus", "Nein, dann wäre sie rot"], "right": 0, "because": ["Genau. Die Farbe vergleicht Anfang und Ende desselben Tages, nicht mit gestern.", "Im Plus gegenüber dem eigenen Anfang. Der Vergleich mit gestern steht auf einem anderen Blatt.", "Rot ist sie nur, wenn der Schluss unter dem Anfang desselben Tages liegt."]},

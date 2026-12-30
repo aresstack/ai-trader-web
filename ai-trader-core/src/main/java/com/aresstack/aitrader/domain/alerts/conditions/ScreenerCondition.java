@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.domain.alerts.conditions;
 
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertCondition;
 import com.aresstack.aitrader.domain.alerts.AlertField;
@@ -12,6 +13,7 @@ import com.aresstack.aitrader.domain.alerts.Situation;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -87,6 +89,14 @@ public record ScreenerCondition(String profile, String name) implements AlertCon
 
         @Override public boolean needsInstrument() {
             return false;
+        }
+
+        @Override public boolean takesInstrument() {
+            return false;
+        }
+
+        @Override public Optional<String> unavailable(Instrument instrument) {
+            return profiles.get().isEmpty() ? Optional.of("keine gespeicherte Suche") : Optional.empty();
         }
 
         @Override public boolean repeats() {

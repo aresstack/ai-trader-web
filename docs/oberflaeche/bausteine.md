@@ -110,6 +110,18 @@ day.clear();                               // nichts bekannt; der Platz in der Z
 Mit `places` füllt ein halber Handelstag die halbe Breite. Die Größe bestimmt der Besitzer (`setPrefSize`), in einer
 Tabelle ist die Spalte schmal und fest. Farben kommen aus dem Theme, ein Wechsel wirkt sofort.
 
+## Tooltips in Menüs: `MenuTips`
+
+JavaFX kennt keine Tooltips an Menüeinträgen. `MenuTips.tip(eintrag, "Ein Satz.")` gibt einem Eintrag einen, egal in welches
+Menü er kommt, und gibt den Eintrag zurück:
+
+```java
+menu.getItems().add(MenuTips.tip(item, "Stellt die Fenster wieder so hin, wie die Perspektive mitgeliefert wurde."));
+```
+
+Er steht neben dem Menü und verdeckt keinen Eintrag. Er geht auch an ausgegrauten Einträgen, dort sagt er, warum es
+gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei
