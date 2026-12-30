@@ -58,6 +58,15 @@ class EvidenceTextTest {
     }
 
     @Test
+    void aDifferenceThatShowsOnlyLaterIsNamedToo() {
+        EvidenceReport report = report(Expectation.HIGHER, 0.7, outcome(5, 640, 0.6, 61, 0.4, 60, Verdict.NO_DIFFERENCE),
+                outcome(10, 640, 1.0, 59, 0.5, 55, Verdict.NO_DIFFERENCE), outcome(20, 630, 2.7, 62, 1.0, 52, Verdict.BETTER));
+        assertEquals("Nicht wegen dieses Signals: Nach zehn Handelstagen waren es im Mittel +1,0 %. Andere Aktien in gleicher Trendlage brachten "
+                + "an denselben Tagen +0,5 %. Der Unterschied kann Zufall sein. Nach 20 Handelstagen war der Unterschied messbar: +2,7 % statt +1,0 %.",
+                EvidenceText.buyAnswer(report));
+    }
+
+    @Test
     void tooFewCasesGiveNoFigureThatCouldBeMistakenForAResult() {
         EvidenceReport few = report(Expectation.HIGHER, 0.7, outcome(10, 12, 4.8, 83, 0.6, 52, Verdict.TOO_FEW));
         assertEquals("Bisher nur 12 Fälle, das sind zu wenige für eine Aussage.", EvidenceText.sentence(few));

@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceResults;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.evidence.EvidenceStore;
+import com.aresstack.aitrader.application.evidence.ShareReading;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
@@ -141,6 +142,8 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     private final Thread director;
 
     private final Map<String, Recent> recent = new ConcurrentHashMap<>();
+    /** Shares whose prices were compared with what is stored since the start. */
+    private final Set<String> seen = ConcurrentHashMap.newKeySet();
     private volatile Answers answers = Answers.NONE;
     private volatile EvidenceStatus status = EvidenceStatus.NOTHING;
     private volatile String trouble = "";
@@ -199,6 +202,11 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             idle = false;
             desk.notifyAll();
         }
+    }
+
+    /** Tells that these shares belong to the markets; whichever has not been looked at since the start is. */
+    public void include(Collection<String> isins) {
+        changed(isins.stream().filter(isin -> !seen.contains(isin)).toList());
     }
 
     /** Tells that shares may have been added or that any prices may have changed. */
@@ -367,6 +375,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     }
 
     private boolean examine(PriceArchive.Listed share, String rules) {
+        seen.add(share.isin());
         Optional<PriceHistory> prices = archive.prices(share);
         if (prices.isEmpty() || prices.get().size() < FEWEST_DAYS) return false;
         if (Long.valueOf(prices.get().stamp()).equals(stamps.get(share.key()))) return false;
@@ -493,6 +502,18 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         for (Recent share : shares) found.addAll(share.since(first));
         found.sort(Comparator.comparing(SignalDay::day).reversed().thenComparing(SignalDay::name).thenComparing(SignalDay::subject));
         return found;
+    }
+
+    /**
+     * What a share gives at the moment, also one that is not among the measured ones. Works through its whole
+     * history, about a tenth of a second.
+     */
+    public ShareReading read(PriceHistory prices, int tradingDays) {
+        if (prices.size() == 0) throw new IllegalArgumentException("no prices");
+        Recent share = Recent.of(catalog.examine(prices));
+        Situation situation = new Situation(share.market(), share.trend(), answers.phases().get(share.market()));
+        int first = share.days()[Math.max(1, Math.min(tradingDays, share.days().length)) - 1];
+        return new ShareReading(share.isin(), share.name(), situation, LocalDate.ofEpochDay(share.days()[0]), share.since(first));
     }
 
     @Override public EvidenceStatus status() {
