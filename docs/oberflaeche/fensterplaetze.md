@@ -72,25 +72,34 @@ nichts mehr zurückzunehmen hat, sagt `false`, dann ist der davor an der Reihe.
 
 ## Die fertigen Perspektiven: `PerspectiveTemplates`
 
-Beim ersten Start sind alle Perspektiven gefüllt und geordnet, vom Notebook (1366×768) bis zum großen Bildschirm.
+Beim ersten Start sind alle Perspektiven gefüllt und geordnet, vom Notebook (1366×768) bis zum großen Bildschirm. Ihre
+Reiter folgen dem Ablauf der Arbeit: sehen, was los ist, einen Wert verstehen, den Handel planen, das Produkt finden,
+handeln, nach dem Depot sehen.
 
 | Perspektive | Links | Mitte | Rechts |
 |---|---|---|---|
 | Heute | | Die Startseite auf der ganzen Fläche, siehe `docs/architecture/startseite-heute.md` | |
-| Marktüberblick | Watchlist, Indizes | Chart, darunter Kurse und Ereigniskalender | Nachrichten |
-| Analyse | Watchlist | Chart, darunter derselbe Wert im Multi-Timeframe | Berater, Analysten |
-| Trading | Watchlist, Depot | Chart, darunter Kurse und Markttiefe | Order |
-| Depot | | Depot, daneben Chart und Nachrichten | |
-| Einzelwert | Watchlist | Chart, darunter alle Börsenplätze und die Umsätze | Nachrichten |
-| Derivate | Watchlist | Chart, darunter Optionsscheine und Zertifikate | |
+| Marktüberblick | Marktübersicht | Marktkarte, darunter Chart und Ereigniskalender | Nachrichten, auf „Wichtiges“ gestellt |
 | Weltlage | Watchlist | Weltkarte | Nachrichten |
+| Analyse | Watchlist | Chart über ein Jahr, darunter der Aktienüberblick | Berater, Nachrichten |
+| Handel planen | Watchlist, Screener | Strategien über dem Chart eines halben Jahres, daneben der Handelsplan | |
+| Derivate | Watchlist | Chart, darunter Optionsscheine und Zertifikate | |
+| Trading | Watchlist, Depot | Chart, darunter Börsenplätze und Markttiefe | Order |
+| Depot | | Depot, daneben Chart und Nachrichten | |
 
-- Eine Vorlage nennt nur Anteile: `template("market", "Marktüberblick", offene Seitenfenster, window(PanelKind.CHART, 0, 0, 1, 0.62), …)`.
-  `PerspectiveTemplatesTest` prüft für jede, dass die Fläche voll ist, nichts übereinander liegt und jedes Fenster auf
-  einem Notebook noch lesbar groß ist.
+- Eine Vorlage nennt nur Anteile: `template("market", "Marktüberblick", offene Seitenfenster, window(PanelKind.CHART, 0, 0.55, 0.45, 0.45), …)`.
+  Ein Seitenfenster an einem anderen Platz oder mit eigenen Einstellungen setzt `docked(…)`.
+  `PerspectiveTemplatesTest` prüft für jede, dass die Fläche voll ist, nichts übereinander liegt, jedes Fenster auf
+  einem Notebook noch lesbar groß ist und keine zwei fast dasselbe zeigen.
+- „Handel planen“ geht von links nach rechts: ein Wert aus Watchlist oder Screener, welche Strategie sich bei ihm bewährt
+  hat, der Plan. Strategien und Handelsplan hängen wie der Chart an der Kette ohne Farbe, eine Wahl erreicht also alle drei.
 - Auch die Seitenspalten sind Anteile des Fensters (`ToolArrangement`, Breite bis 1), bis der Nutzer sie zieht; dann
   gelten seine Pixel. Schmaler als 240 (links) und 300 (rechts) werden sie nicht.
-- „Einzelwert“ hieß früher „Handelsplatzvergleich“; die Kennung `venues` ist geblieben.
+
+**Eine Perspektive aufgeben.** Sie wandert in `PerspectiveTemplates` von `all()` nach `retired()`. Neue Nutzer sehen sie
+nicht mehr, wer sie offen hat, behält sie samt „Anordnung zurücksetzen“. Zurück geht es mit derselben Zeile in die andere
+Richtung. So ist es mit „Einzelwert“ (Kennung `venues`): Der Kurs steht heute in der Titelleiste des Charts, die
+Börsenplätze gehören zu „Trading“, alles Wissenswerte zu einer Aktie zu „Analyse“.
 
 **Der erste Wert.** Eine Perspektive, die noch kein Wertpapier kennt, zeigt das zuletzt betrachtete, beim allerersten
 Start das erste der Watchlist und ohne Watchlist den DAX (`StartInstrument`). Eine neue Perspektive beginnt mit dem
@@ -100,5 +109,5 @@ Wert, den man gerade ansieht.
 nie angefasst wurde, bekommt die neue Anordnung einmal (`FormerLayouts`). Danach fasst das Programm sie nicht mehr an.
 
 **Eine neue Perspektive im Programm.** Sie erscheint einmal bei allen, auch bei denen, die schon eine eigene Anordnung
-haben (`Perspectives.introduce`). Wer sie schließt, sieht sie nicht wieder; das Programm merkt sich, was es schon
-vorgestellt hat.
+haben (`Perspectives.introduce`), gleich hinter der nächsten offenen, die in der Reihe vor ihr steht. Alle anderen bleiben
+dabei, wie und wo sie sind. Wer sie schließt, sieht sie nicht wieder; das Programm merkt sich, was es schon vorgestellt hat.

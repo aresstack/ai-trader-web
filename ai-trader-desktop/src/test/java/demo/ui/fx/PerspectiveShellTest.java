@@ -288,7 +288,7 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            // The market overview starts with the quote and the calendar in the centre (its chart has no instrument
+            // The market overview starts with the map and the calendar in the centre (its chart has no instrument
             // here and is not opened), plus the chart from the search; the news window joins them.
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
@@ -555,14 +555,14 @@ class PerspectiveShellTest {
             // Analysis perspective: two chart windows follow the same selection, the second switched to the analysis mode.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "analysis".equals(fx[0].activeId()));
-            assertEquals(0, onFx(() -> host[0].active().panels().openPanelCount()),
-                    "a template opens no chart without an instrument; the centre stays empty");
+            assertEquals(1, onFx(() -> host[0].active().panels().openPanelCount()),
+                    "a template opens no chart without an instrument; only the page about the share is there");
             fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, false)).get(5, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP,
                     com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings.defaults().withAnalysis(true), false))
                     .get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
             awaitTrue(() -> timeframeSwitches(host[0]).size() == 2
                     && host[0].active().panels().lookupAll(".legend-pill").size() >= 10);
@@ -599,7 +599,7 @@ class PerspectiveShellTest {
             // Venue comparison: both listings live side by side; a double-click opens a new chart on that venue.
             fx[0].execute(WorkspaceCommand.OpenPanel.of(com.aresstack.aitrader.application.workspace.PanelKind.EXCHANGES))
                     .get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             awaitTrue(() -> {
                 TableView<?> venues = (TableView<?>) stage[0].getScene().lookup("#exchange-comparison");
                 return venues != null && venues.getItems().size() == 2
@@ -621,7 +621,7 @@ class PerspectiveShellTest {
                         false, false, false, false, true, false, false, true, false, false, null));
                 return null;
             });
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 5);
             awaitTrue(() -> fx[0].active().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.CHART
                     && !panel.linked() && fx[0].active().state().selectionOf(panel.panelId())
                     .map(selection -> usListing.equals(selection.listing())).orElse(false)));
