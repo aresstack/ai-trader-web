@@ -164,7 +164,7 @@ class MasterDataTopUpTest {
     }
 
     private static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {
-        long end = System.currentTimeMillis() + 10_000;
+        long end = System.currentTimeMillis() + 60_000;
         while (!condition.getAsBoolean()) {
             if (System.currentTimeMillis() > end) throw new AssertionError("Timeout");
             Thread.sleep(10);

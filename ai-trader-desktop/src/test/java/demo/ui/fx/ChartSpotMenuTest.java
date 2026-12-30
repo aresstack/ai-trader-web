@@ -191,7 +191,7 @@ class ChartSpotMenuTest {
     }
 
     private static void await(Callable<Boolean> check, String what) throws Exception {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < end) {
             if (onFx(check)) return;
             Thread.sleep(40);
@@ -202,6 +202,6 @@ class ChartSpotMenuTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

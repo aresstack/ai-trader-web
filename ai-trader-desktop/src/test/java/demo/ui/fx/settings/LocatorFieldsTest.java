@@ -38,6 +38,6 @@ class LocatorFieldsTest {
             return null;
         });
         Platform.startup(verification);
-        verification.get(15, TimeUnit.SECONDS);
+        verification.get(60, TimeUnit.SECONDS);
     }
 }

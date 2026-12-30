@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
@@ -36,7 +37,7 @@ final class DailyPrompt {
     /** The question for this report. The advisors get nothing the user keeps secret. */
     static BackgroundTask task(DailyDraft draft, Instant now, ZoneId zone) {
         List<DailySection> sections = draft.sections();
-        return BackgroundTask.of(PURPOSE, role(draft.kind(), sections), material(draft.kind(), now, zone, sections, draft.shareable())).answer(ANSWER_TOKENS);
+        return BackgroundTask.of(PURPOSE, role(draft.kind(), sections), material(draft, now.atZone(zone), sections)).answer(ANSWER_TOKENS);
     }
 
     /** A question of the usual length, to know roughly what a report costs before the first one is written. */
@@ -84,10 +85,11 @@ final class DailyPrompt {
         };
     }
 
-    private static String material(DailyKind kind, Instant now, ZoneId zone, List<DailySection> sections, List<DailyFact> facts) {
-        StringBuilder text = new StringBuilder("Jetzt ist ").append(NOW.format(now.atZone(zone))).append(".\n\nBausteine:\n");
+    private static String material(DailyDraft draft, ZonedDateTime now, List<DailySection> sections) {
+        StringBuilder text = new StringBuilder("Jetzt ist ").append(NOW.format(now)).append(".\n\nBausteine:\n");
+        List<DailyFact> facts = draft.shareable();
         for (DailySection section : sections) {
-            text.append("\n## ").append(section.mark()).append(" (").append(section.title(kind)).append(")\n");
+            text.append("\n## ").append(section.mark()).append(" (").append(section.title(draft.kind(), now.toLocalDate(), draft.points())).append(")\n");
             for (DailyFact fact : facts) if (fact.section() == section) text.append('[').append(fact.id()).append("] ").append(DailyText.plain(fact.statement())).append('\n');
         }
         return text.toString();

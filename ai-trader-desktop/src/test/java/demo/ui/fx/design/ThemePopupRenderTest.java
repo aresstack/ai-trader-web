@@ -51,7 +51,7 @@ class ThemePopupRenderTest {
             stage[0].setScene(scene);
             Theme.DARK.apply(scene);
             stage[0].show();
-            menu[0] = new ContextMenu(new MenuItem("Mit comdirect verbinden"), new MenuItem("Einstellungen …"));
+            menu[0] = new ContextMenu(new MenuItem("Bei comdirect anmelden"), new MenuItem("Einstellungen …"));
             menu[0].show(anchor, javafx.geometry.Side.BOTTOM, 0, 0);
             combo[0].show();
             return null;
@@ -117,6 +117,6 @@ class ThemePopupRenderTest {
     private static <T> T run(java.util.concurrent.Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

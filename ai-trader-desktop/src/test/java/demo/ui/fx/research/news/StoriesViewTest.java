@@ -3,10 +3,16 @@ package demo.ui.fx.research.news;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
+import com.aresstack.aitrader.domain.MarketScope.Branch;
+import com.aresstack.aitrader.domain.MarketScope.Part;
+import com.aresstack.aitrader.domain.MarketScope.Place;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.research.sectors.Sector;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.present.Grid;
 import demo.ui.fx.present.PanelReader;
@@ -31,6 +37,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -288,8 +295,8 @@ class StoriesViewTest {
         List<NewsSettings> told = new ArrayList<>();
         onFx(() -> {
             one.setOnSettings(told::add);
-            one.set(new NewsSettings(Scope.ALL, NewsPeriod.TODAY, Set.of(), Set.of(), Set.of()));
-            other.set(new NewsSettings(Scope.ALL, NewsPeriod.ALL, Set.of("Agentur"), Set.of(), Set.of()));
+            one.set(new NewsSettings(Scope.ALL).with(NewsPeriod.TODAY));
+            other.set(new NewsSettings(Scope.ALL).withSources(Set.of("Agentur")));
             return null;
         });
         await("both filters", () -> rows(one).size() == 2 && rows(other).size() == 7);
@@ -302,6 +309,129 @@ class StoriesViewTest {
         assertEquals(Scope.MINE, told.getLast().scope());
         assertEquals(NewsPeriod.TODAY, told.getLast().period(), "the rest stays");
         assertEquals(7, rows(other).size());
+    }
+
+    /** Of a place and a security, the one the user chose last is on screen. */
+    @Test void aPlaceTakesTheRoomOfASecurityUntilTheNextOne() throws Exception {
+        MarketScope usa = MarketScope.ALL.withPlace(Place.country("US", "USA"));
+        StoriesView view = bench.open(1300, 700);
+        List<NewsSettings> told = new ArrayList<>();
+        onFx(() -> {
+            view.setOnSettings(told::add);
+            view.show(NewsBench.MOTOREN_SHARE);
+            return null;
+        });
+        await("the news of the share", () -> rows(view).getFirst().equals("[Direkt zu Mustermotoren]"));
+        List<String> own = rows(view);
+        assertEquals(Map.of(Part.PLACE, "", Part.BRANCH, ""), onFx(() -> Map.copyOf(view.gaps())), "the title keeps quiet about a place");
+
+        // Another window is narrowed, and nobody turned to it: the program has just been started.
+        onFx(() -> {
+            view.narrow(usa);
+            return null;
+        });
+        bench.settle();
+        assertEquals(own, rows(view));
+        assertEquals(List.of("Dieser Wert", "Alle Regionen"), menus(view));
+
+        onFx(() -> {
+            view.turn();
+            return null;
+        });
+        await("what there is about the USA", () -> !rows(view).equals(own));
+        assertEquals(List.of(STUDY), rows(view).stream().filter(row -> !row.startsWith("[")).toList());
+        assertEquals(List.of("Wichtiges", "USA"), menus(view));
+        assertEquals(Map.of(), onFx(() -> Map.copyOf(view.gaps())));
+        assertTrue(status(view).startsWith("1 Meldung seit Di "), status(view));
+
+        onFx(() -> {
+            view.back();
+            view.show(NewsBench.PHARMA_SHARE);
+            return null;
+        });
+        await("the next share", () -> rows(view).getFirst().equals("[Direkt zu Sample Pharma]"));
+        assertEquals(List.of("Dieser Wert", "Alle Regionen"), menus(view));
+
+        // The user may go to and fro in the drop-down as well: the place holds for every list, and a list without it is not far.
+        onFx(() -> {
+            choose((MenuButton) view.lookup("#news-scope"), "Alles");
+            return null;
+        });
+        await("everything about the USA", () -> rows(view).equals(List.of("[Gestern]", STUDY)));
+        onFx(() -> {
+            view.narrow(MarketScope.ALL);
+            return null;
+        });
+        await("everything", () -> rows(view).contains(MARKET) && rows(view).contains(PLANT));
+        assertEquals(List.of(Scope.ALL), told.stream().map(NewsSettings::scope).toList(), "a place is no choice in the drop-down");
+    }
+
+    @Test void aRegionChosenHereHoldsForTheWindowsBesideIt() throws Exception {
+        StoriesView view = bench.open(1300, 700);
+        List<MarketScope> told = new ArrayList<>();
+        onFx(() -> {
+            view.setOnMarket(told::add);
+            view.show(NewsBench.PHARMA_SHARE);
+            return null;
+        });
+        await("the news of the share", () -> rows(view).getFirst().equals("[Direkt zu Sample Pharma]"));
+        onFx(() -> {
+            new PanelReader(List.of(view)).setting("Nur bestimmte Regionen").orElseThrow().set("Deutschland");
+            return null;
+        });
+        await("Germany", () -> rows(view).contains(PLANT));
+        assertFalse(rows(view).contains(STUDY));
+        assertEquals(List.of(Place.country("DE", "Deutschland")), told.stream().map(MarketScope::place).toList());
+        assertEquals(List.of("Wichtiges", "Deutschland"), menus(view));
+
+        // "Dieser Wert" is one click away and leaves the other windows alone.
+        onFx(() -> {
+            choose((MenuButton) view.lookup("#news-scope"), "Dieser Wert");
+            return null;
+        });
+        await("the share again", () -> rows(view).getFirst().equals("[Direkt zu Sample Pharma]"));
+        assertEquals(1, told.size());
+
+        // A country that is no region of the news, chosen elsewhere.
+        onFx(() -> {
+            view.narrow(MarketScope.ALL.withPlace(Place.country("JP", "Japan")));
+            view.turn();
+            return null;
+        });
+        await("no story", () -> text(empty(view)).contains("Zu „Japan“ gibt es gerade keine Meldung."));
+        assertContains(text(empty(view)), "Thema verfolgen");
+        assertEquals(List.of("Wichtiges", "Japan"), menus(view));
+        onFx(() -> {
+            choose((MenuButton) view.lookup("#news-scope"), "Meine Werte");
+            return null;
+        });
+        await("the other way out", () -> text(empty(view)).contains("Zu „Japan“ gibt es hier gerade keine Meldung."));
+        press(empty(view), "Filter löschen");
+        await("the user's own shares", () -> rows(view).contains(OUTLOOK));
+        assertEquals(MarketScope.ALL, told.getLast());
+    }
+
+    @Test void aLineOfBusinessNarrowsTheNewsAndASearchFindsTheRestAsWell() throws Exception {
+        StockSectors sectors = new StockSectors();
+        sectors.add(List.of(new StockSectors.Classified(NewsBench.PHARMA, "", Sector.HEALTH, "Pharma")));
+        bench.services.provide(StockSectors.class, sectors);
+        StoriesView view = bench.open(1300, 700);
+        onFx(() -> {
+            view.set(new NewsSettings(Scope.ALL));
+            view.narrow(MarketScope.ALL.withBranch(Branch.of(Sector.HEALTH)));
+            return null;
+        });
+        await("the news of the companies in it", () -> rows(view).equals(List.of("[Gestern]", STUDY)));
+        assertEquals(List.of("Alles", "Alle Regionen"), menus(view));
+        search(view, "s");
+        await("the hits", () -> rows(view).equals(List.of("[Treffer zu „Gesundheit“]", STUDY, "[Weitere Treffer]", MARKET)));
+        search(view, "Raumschiff");
+        await("no hit", () -> text(empty(view)).contains("Zu „Raumschiff“ gibt es keine Meldung."));
+    }
+
+    /** What the two drop-downs say: whose news, and from where. */
+    private static List<String> menus(StoriesView view) throws Exception {
+        return onFx(() -> List.of(((MenuButton) view.lookup("#news-scope")).getText(), ((MenuButton) view.lookup("#news-regions")).getText()));
     }
 
     @Test void anEmptyListSaysWhyAndLeadsOut() throws Exception {
@@ -382,7 +512,7 @@ class StoriesViewTest {
         StoriesView share = bench.open(900, 500), all = bench.open(900, 500);
         onFx(() -> {
             share.show(NewsBench.MOTOREN_SHARE);
-            share.set(new NewsSettings(Scope.THIS, NewsPeriod.ONE_MONTH, Set.of(), Set.of(), Set.of()));
+            share.set(new NewsSettings(Scope.THIS).with(NewsPeriod.ONE_MONTH));
             all.set(new NewsSettings(Scope.ALL));
             return null;
         });
@@ -392,7 +522,7 @@ class StoriesViewTest {
         assertFalse(rows(all).contains(museum), "nobody would see that other news of that day are missing");
 
         onFx(() -> {
-            all.set(new NewsSettings(Scope.ALL, NewsPeriod.ONE_MONTH, Set.of(), Set.of(), Set.of()));
+            all.set(new NewsSettings(Scope.ALL).with(NewsPeriod.ONE_MONTH));
             return null;
         });
         await("the whole month", () -> rows(all).contains(museum) && rows(all).contains(town));
@@ -450,6 +580,26 @@ class StoriesViewTest {
         bench.desk.read();
         await("the article", () -> seen(view, "#news-reader") != null);
         assertContains(text(seen(view, "#news-reader")), "Sample Pharma findet Käufer für Tochterfirma");
+    }
+
+    @Test void anArticleOpenedWhileTheListIsOnItsWayStaysAlsoWithoutARowOfItsOwn() throws Exception {
+        bench.headline("n9", "Sample Pharma findet Käufer für Tochterfirma", Duration.ofMinutes(1), NewsBench.PHARMA);
+        StoriesView view = bench.open(360, 420);
+        onFx(() -> {
+            // A new window is told its security first and then which article it was opened for.
+            view.show(NewsBench.MOTOREN_SHARE);
+            view.open("n9");
+            return null;
+        });
+        bench.settle();
+        assertContains(text(seen(view, "#news-reader")), "Sample Pharma findet Käufer für Tochterfirma");
+
+        // The next security the user turns to has a list of its own.
+        onFx(() -> {
+            view.show(null);
+            return null;
+        });
+        await("the list", () -> seen(view, "#news-reader") == null);
     }
 
     @Test void theWayToThePublisherIsOneClickAway() throws Exception {

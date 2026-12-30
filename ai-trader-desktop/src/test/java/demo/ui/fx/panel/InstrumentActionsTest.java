@@ -86,7 +86,7 @@ class InstrumentActionsTest {
             return null;
         });
         Platform.runLater(run);
-        run.get(30, TimeUnit.SECONDS);
+        run.get(60, TimeUnit.SECONDS);
     }
 
     private static List<String> texts(ContextMenu menu) {

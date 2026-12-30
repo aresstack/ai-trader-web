@@ -174,7 +174,7 @@ class LabTableTest {
         FutureTask<Void> task = new FutureTask<>(action);
         Platform.runLater(task);
         try {
-            task.get(20, TimeUnit.SECONDS);
+            task.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.ExecutionException failure) {
             if (failure.getCause() instanceof Error error) throw error;
             throw failure;

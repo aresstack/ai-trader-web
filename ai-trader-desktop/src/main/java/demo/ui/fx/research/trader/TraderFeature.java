@@ -19,6 +19,6 @@ public final class TraderFeature {
                 new JsonTraderProfileStore(setup.folder("trader").resolve("profile.json")), setup.environment().worker());
         setup.services().provide(TraderProfiles.class, profiles);
         TraderTools.register(setup.tools(), profiles);
-        FeeTools.register(setup.tools(), setup.context().trading().costs(), () -> profiles.current().stakePerTrade(), setup.environment().clock());
+        FeeTools.register(setup.tools(), () -> setup.context().trading().costs(), () -> profiles.current().stakePerTrade(), setup.environment().clock());
     }
 }

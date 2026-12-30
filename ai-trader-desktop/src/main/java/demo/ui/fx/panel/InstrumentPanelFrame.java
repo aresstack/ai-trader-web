@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.product.ProductText;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.research.product.UnderlyingQuestion;
@@ -58,7 +59,7 @@ import java.util.stream.Stream;
 final class InstrumentPanelFrame implements WorkspacePanel {
     static final String SEARCH_HINT = "Wertpapier für dieses Fenster suchen, Enter nimmt den besten Treffer. "
             + "Es lässt sich auch aus Watchlist, Suche, Index oder Depot hierher ziehen.";
-    static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
+    static final String WAITING_HINT = Offline.LATER;
     static final String LOOKING_UP = "Der Basiswert wird nachgeschlagen.";
     private static final double QUESTION_WIDTH = 320;
 
@@ -286,8 +287,10 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     /** A panel that still works without an instrument (news) shows its content instead. */
     private void showEmptyState() {
         boolean asks = shown.open() && !state.kind().choosesUnderlying();
+        var waiting = workspace.pendingSelection(state.selectionGroup());
         // A panel that still shows the last state of the instrument it waits for stays visible.
-        boolean show = asks || shown.waiting() || selection == null && panel.needsInstrument() && !panel.showsLastState();
+        boolean nothing = panel.needsInstrument() ? !panel.showsLastState() : panel.asksForInstrument() && waiting.isPresent();
+        boolean show = asks || shown.waiting() || selection == null && nothing;
         empty.setVisible(show);
         empty.setManaged(show);
         if (!show) return;
@@ -304,7 +307,6 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         hint.setText(WAITING_HINT);
         // Nothing to say: the search in the title waits for a name. Only a window restored before the login
         // tells which instrument it is going to show.
-        var waiting = workspace.pendingSelection(state.selectionGroup());
         heading.setText(waiting.map(reference -> reference.instrumentName()).orElse(""));
         heading.setVisible(waiting.isPresent());
         hint.setVisible(waiting.isPresent());

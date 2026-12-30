@@ -49,6 +49,10 @@ final class ProductComparisonPanel implements WorkspacePanel {
         return false;
     }
 
+    @Override public boolean asksForInstrument() {
+        return true;
+    }
+
     @Override public void refresh() {
         view.refresh();
     }

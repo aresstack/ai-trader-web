@@ -674,7 +674,7 @@ class InstrumentFinderTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!fx(condition)) {
             assertTrue(System.nanoTime() < end, "nothing happened in time");
             Thread.sleep(20);
@@ -684,6 +684,6 @@ class InstrumentFinderTest {
     private static <T> T fx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

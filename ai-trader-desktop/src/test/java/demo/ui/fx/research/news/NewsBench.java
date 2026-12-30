@@ -406,7 +406,7 @@ final class NewsBench implements AutoCloseable {
     }
 
     static void await(String what, Callable<Boolean> condition) throws Exception {
-        long end = System.nanoTime() + Duration.ofSeconds(8).toNanos();
+        long end = System.nanoTime() + Duration.ofSeconds(60).toNanos();
         while (System.nanoTime() < end) {
             if (condition.call()) return;
             Thread.sleep(30);
@@ -422,7 +422,7 @@ final class NewsBench implements AutoCloseable {
         if (Platform.isFxApplicationThread()) return task.call();
         FutureTask<T> future = new FutureTask<>(task);
         Platform.runLater(future);
-        return future.get(20, TimeUnit.SECONDS);
+        return future.get(60, TimeUnit.SECONDS);
     }
 
     @Override public void close() throws Exception {

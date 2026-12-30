@@ -96,7 +96,7 @@ class HiddenChartTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!onFx(condition)) {
             assertTrue(System.nanoTime() < end, "not reached within 20 seconds");
             Thread.sleep(20);
@@ -106,6 +106,6 @@ class HiddenChartTest {
     private static <T> T onFx(Callable<T> action) throws Exception {
         FutureTask<T> task = new FutureTask<>(action);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

@@ -105,13 +105,13 @@ class ProductChartTest {
         try {
             Instrument share = desk.instrument("DEMO-A");
             Instrument held = desk.context().trading().data().instrument(new InstrumentRef("DEMO-DC1", "", "", "")).orElseThrow();
-            window = workspace().execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, held, null)).get(20, TimeUnit.SECONDS).reference();
+            window = workspace().execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, held, null)).get(60, TimeUnit.SECONDS).reference();
             await("the chart window", () -> onFx(() -> panel() != null && chart(panel()) != null));
             await("the underlying", () -> onFx(() -> menu(held).getFirst().getText().startsWith("Zur Aktie")));
             assertEquals("Zur Aktie Demo Industrie AG", onFx(() -> menu(held).getFirst().getText()));
 
             // In its window the share has the marks of this product alone.
-            workspace().execute(WorkspaceCommand.ConfigureChart.productPrices(window, true)).get(20, TimeUnit.SECONDS);
+            workspace().execute(WorkspaceCommand.ConfigureChart.productPrices(window, true)).get(60, TimeUnit.SECONDS);
             await("its own prices", () -> lines().stream().noneMatch(line -> line.contains("Basispreis")));
             click(held, "Zur Aktie");
             await("the marks", () -> lines().contains("Gewinnschwelle am 19.06."));

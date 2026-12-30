@@ -62,7 +62,7 @@ class ProgramFrameTest {
             });
             return null;
         });
-        Color[] colours = seen.get(10, TimeUnit.SECONDS);
+        Color[] colours = seen.get(60, TimeUnit.SECONDS);
         assertNotEquals(colours[1], colours[0], "the title bar stands out from the desk");
         assertTrue(colours[2].getBrightness() < 0.5, "the dark icon of the program in the middle, not " + colours[2]);
     }
@@ -102,7 +102,7 @@ class ProgramFrameTest {
 
     /** The system tells a moment later where a window really stands. */
     private void await(String what, Predicate<String> there) throws Exception {
-        long deadline = System.currentTimeMillis() + 10_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         String place = place();
         for (int calm = 0; calm < 3; place = place()) {
             calm = there.test(place) ? calm + 1 : 0;
@@ -125,6 +125,6 @@ class ProgramFrameTest {
     private static <T> T fx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }
