@@ -7,9 +7,13 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.data.ProductSheet;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
+import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
 import com.aresstack.aitrader.domain.trading.derivative.ProductComparison;
+import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Scenario;
 import com.aresstack.aitrader.domain.trading.derivative.ScenarioResult;
 import com.aresstack.aitrader.domain.trading.derivative.Valuation;
@@ -32,6 +36,47 @@ public interface DerivativeAnalysis {
 
     /** Terms as far as a finder row states them; empty when the row does not identify a product kind. */
     Optional<DerivativeTerms> terms(FinderKind kind, DerivativeHit hit);
+
+    /**
+     * The same for a row of a search that was limited to one kind, which the rows often do not repeat.
+     *
+     * @param searched the kind the search asked for; {@code null} when it was not limited
+     */
+    default Optional<DerivativeTerms> terms(FinderKind kind, DerivativeHit hit, ProductType searched) {
+        return terms(kind, hit);
+    }
+
+    /**
+     * Conclude a missing ratio or nominal from the price, as finder rows of certificates often leave
+     * them out; the concluded term is marked as unverified.
+     *
+     * @param price middle price of one piece in the settlement currency
+     */
+    default DerivativeTerms complete(DerivativeTerms terms, BigDecimal price, MarketInputs inputs) {
+        return terms;
+    }
+
+    /**
+     * What one piece is worth at any price of the underlying on any day, fitted to its quote. Empty
+     * when terms or price do not allow it; {@code findings} then says why.
+     */
+    default Optional<ProductCurve> curve(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, MarketInputs inputs, List<Finding> findings) {
+        return Optional.empty();
+    }
+
+    /**
+     * What a product means for an expectation: gain at the target, outcome when nothing happens or
+     * the price goes the wrong way, break-even, cost of a day and the size of the purchase.
+     */
+    default Optional<ProductAnswer> answer(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, MarketInputs inputs, Expectation expectation,
+                                           List<Finding> findings) {
+        return Optional.empty();
+    }
+
+    /** Answers in the order a reader wants them: fitting products first, the better compromise of gain and risk before the worse. */
+    default List<ProductAnswer> ranked(List<ProductAnswer> answers) {
+        return answers;
+    }
 
     /** Why no verified model can value these terms; empty when one can. */
     List<Finding> modelGaps(DerivativeTerms terms);
