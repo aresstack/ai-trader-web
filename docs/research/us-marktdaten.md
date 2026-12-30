@@ -12,7 +12,7 @@ Anbieter gegen einen anderen getauscht wird. Handelsregeln gehören nicht dazu.
 | `data_sources` | Liste der Quellen mit Bedingungen und ob sie gerade bereit sind | alle |
 | `data_news` | Meldungen zu einem US-Symbol oder zur allgemeinen Lage, je Quelle mit Stand | GDELT, Marketaux, Finnhub |
 | `data_filings` | Pflichtmeldungen des Unternehmens (8-K, 10-Q, 10-K) mit Zeit und Link | SEC EDGAR |
-| `data_company` | Quartalsergebnisse gegen Schätzungen, Analystenempfehlungen, nächster Zahlentermin | Finnhub |
+| `data_company`, `data_analysts` | Geschäftszahlen und Analystenbewertungen jeder Aktie, siehe [Unternehmensdaten](unternehmensdaten.md) | SEC EDGAR, Informer, Finnhub |
 | `data_rates` | Renditen der US-Staatsanleihen je Laufzeit, effektiver Leitzins mit Zielband, SOFR | US-Finanzministerium, New York Fed |
 | `data_article` | Text eines einzelnen Artikels; bei einem SEC-Link der Meldungstext samt Pressemitteilung | Argos, SEC EDGAR |
 

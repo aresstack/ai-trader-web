@@ -51,7 +51,8 @@ public enum QuoteColumn {
     VOLUME("Volumen", "Gehandelte Stückzahl heute", Kind.SIZE, false, 80,
             (entry, snapshot) -> value(snapshot, MarketDataSnapshot::dayVolume)),
     TIME("Zeit", "Zeitpunkt des jüngsten Kurses (Letzter, Geld oder Brief)", Kind.TIME, false, 60, (entry, snapshot) -> time(snapshot)),
-    CURRENCY("Währung", "Handelswährung", Kind.TEXT, false, 60, (entry, snapshot) -> text(entry.listing().currency()));
+    CURRENCY("Währung", "Handelswährung", Kind.TEXT, false, 60, (entry, snapshot) -> text(entry.listing().currency())),
+    ALERT("Alarm", "Nächste Kursmarke mit Alarm", Kind.TEXT, false, 90, (entry, snapshot) -> null);
 
     /** How a frontend should align and format the raw value. */
     public enum Kind { TEXT, PRICE, SIZE, CHANGE, PERCENT, TIME }
@@ -87,6 +88,11 @@ public enum QuoteColumn {
     /** Whether the value changes with market data, as opposed to static master data. */
     public boolean live() {
         return kind != Kind.TEXT;
+    }
+
+    /** Whether the value comes from another part of the application, not from the entry or its price. */
+    public boolean supplied() {
+        return this == ALERT;
     }
 
     /** Stable identifier used in stored layouts. */
