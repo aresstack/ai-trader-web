@@ -56,7 +56,7 @@ public record KnockOutCondition(BigDecimal percent, Barriers barriers) implement
     }
 
     @Override public Map<String, String> settings() {
-        return Map.of("percent", percent.toPlainString());
+        return Map.of("percent", AlertText.plain(percent));
     }
 
     private Optional<Barrier> barrier(Alert alert) {

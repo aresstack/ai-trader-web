@@ -201,8 +201,11 @@ final class EventTile extends VBox {
         if (!note.isEmpty() && !note.equals(item.group().label())) text.append('\n').append(first(note));
         if (brief.text().startsWith("üblich")) text.append('\n').append(first(brief.text())).append(" nach Zahlen");
         if (brief.reaction().isPresent()) text.append('\n').append("Kurs danach ").append(BriefingText.signed(brief.reaction().getAsDouble()));
+        CalendarText.closed(item).forEach(exchange -> text.append('\n').append(exchange));
         String certainty = CalendarText.certainty(item);
         if (!certainty.isEmpty()) text.append('\n').append(certainty);
+        String sources = CalendarText.sources(item);
+        if (!sources.isEmpty()) text.append("\nQuelle: ").append(sources);
         return text.toString();
     }
 
@@ -227,7 +230,7 @@ final class EventTile extends VBox {
     static String family(CalendarItem item) {
         return switch (item.group()) {
             case REPORT -> "report";
-            case EX_DIVIDEND, DIVIDEND_PAYMENT, MEETING -> "holder";
+            case EX_DIVIDEND, DIVIDEND_PAYMENT, MEETING, SPLIT, CAPITAL, LISTING -> "holder";
             case CENTRAL_BANK -> "bank";
             case ECONOMY, POLITICS -> "economy";
             case EXPIRY, HOLIDAY, PRODUCT_END -> "exchange";

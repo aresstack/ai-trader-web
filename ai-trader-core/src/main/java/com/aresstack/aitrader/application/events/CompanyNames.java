@@ -17,6 +17,14 @@ public final class CompanyNames {
             "inhaber", "aktiengesellschaft", "vz", "vzo", "st", "na", "on", "o", "n", "reg", "class", "cl", "a", "b", "c", "common", "stock",
             "shares", "ordinary", "sponsored", "and", "&", "und", "the", "new", "del");
 
+    private static final Set<String> AMERICAN = Set.of("inc", "incorporated", "corp", "corporation");
+    private static final Set<String> EUROPEAN = Set.of("ag", "aktiengesellschaft", "se", "sa", "nv", "ab", "asa", "oyj", "spa", "kgaa", "kg", "gmbh");
+
+    /** Where a company is at home as far as its legal form tells. */
+    enum Home {
+        AMERICA, EUROPE, UNKNOWN
+    }
+
     private CompanyNames() {
     }
 
@@ -34,6 +42,19 @@ public final class CompanyNames {
     static String of(EventSubject subject) {
         String name = shortName(subject.name());
         return name.isEmpty() ? subject.display() : name;
+    }
+
+    /** Merck & Co. Inc. and Merck KGaA have the same short name and nothing else in common; their legal forms tell them apart. */
+    static Home home(String name) {
+        if (name == null) return Home.UNKNOWN;
+        String[] words = name.strip().split("\\s+");
+        for (int index = words.length - 1; index > 0; index--) {
+            String word = plain(words[index]);
+            if (AMERICAN.contains(word)) return Home.AMERICA;
+            if (EUROPEAN.contains(word)) return Home.EUROPE;
+            if (!TAIL.contains(word)) break;
+        }
+        return Home.UNKNOWN;
     }
 
     /** What two spellings of one company have in common, for comparing. */

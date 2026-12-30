@@ -58,6 +58,20 @@ class EventPageTest {
         assertEquals(5, page(WEEK, CalendarSelection.ECONOMY, TUESDAY).days().size());
     }
 
+    @Test void theHeadOfADayNamesTheOtherExchangesThatStayClosedWhateverIsChosen() {
+        EventCalendar calendar = new EventCalendar(Clock.fixed(Instant.parse("2027-01-11T10:00:00Z"), ZoneId.of("Europe/Berlin")));
+        LocalDate monday = LocalDate.of(2027, 1, 18), tuesday = monday.plusDays(1);
+        calendar.record(List.of(CalendarBench.closed("Japan", monday, "Testfeiertag"), CalendarBench.closed("Schweiz", tuesday, ""), CalendarBench.closed("Japan", tuesday, "")));
+        List<CalendarItem> items = new CalendarItems(EconomicTopics.standard(), List.of(), Set.of()).of(calendar.all());
+        EventPage page = EventPage.of(WEEK, CalendarSelection.REPORTS, tuesday, EventPage.span(WEEK, monday), items);
+
+        assertEquals(List.of("Tokio"), page.days().get(0).abroad());
+        assertEquals("Martin-Luther-King-Tag\nGeschlossen: Tokio", WeekBoard.closed(page.days().get(0)));
+        assertEquals("Geschlossen: Tokio, Zürich", WeekBoard.closed(page.days().get(1)));
+        assertEquals("", WeekBoard.closed(page.days().get(2)));
+        assertTrue(page.chosen().isEmpty());
+    }
+
     @Test void thePeriodIsToldInWords() {
         assertEquals("18. – 22. Januar", EventPage.text(WEEK, EventPage.span(WEEK, LocalDate.of(2027, 1, 18)), TUESDAY));
         assertEquals("28. Dezember – 1. Januar", EventPage.text(WEEK, EventPage.span(WEEK, LocalDate.of(2026, 12, 28)), LocalDate.of(2026, 12, 29)));
