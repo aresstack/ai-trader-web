@@ -129,8 +129,8 @@ final class DatePart {
             case CENTRAL_BANK, ECONOMY -> large ? 10 : small ? 0 : 6;
             case POLITICS -> small ? 0 : HEAVY;
             case EXPIRY -> 6;
-            // Holidays come from the exchanges' own calendar, a payment moves no price.
-            case DIVIDEND_PAYMENT, HOLIDAY -> 0;
+            // Holidays come from the exchanges' own calendar, the end of a held warrant from the depot; a payment moves no price.
+            case DIVIDEND_PAYMENT, HOLIDAY, PRODUCT_END -> 0;
         });
     }
 
