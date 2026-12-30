@@ -124,6 +124,15 @@ class FollowedTopicsTest {
         assertEquals("blatt.demo.invalid", chosen());
     }
 
+    @Test void aWebPageIsFollowedThroughItsFeedWhichAlsoGivesTheTopicItsName() throws Exception {
+        press("#news-follow");
+        type("www.blatt.demo.invalid");
+        press(strip(), "#follow-go");
+        rowsCome("[Heute]", "Handelsstreit beigelegt", "Notenbank tagt in Musterstadt", "Hafen wieder offen");
+        assertEquals("Beispielblatt", chosen());
+        assertEquals(BLATT, bench.orders.list().getFirst().address());
+    }
+
     @Test void aProposedFeedIsOneClickAwayAndNotOfferedTwice() throws Exception {
         press("#news-follow");
         onFx(() -> {
