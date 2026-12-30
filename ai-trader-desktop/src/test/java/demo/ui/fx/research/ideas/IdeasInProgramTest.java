@@ -146,6 +146,16 @@ class IdeasInProgramTest {
         });
     }
 
+    /** What the board says about a position now; it looks at the positions again every now and then. */
+    private PositionAdvice now(PositionAdvice before) {
+        return board().positions().stream().filter(advice -> advice.position().label().equals(before.position().label())
+                && advice.position().practice() == before.position().practice()).findFirst().orElseThrow();
+    }
+
+    private static List<IdeaReason> said(PositionAdvice advice) {
+        return Stream.concat(advice.reasons().stream(), advice.objections().stream()).toList();
+    }
+
     private static void labels(Node node, List<Label> all) {
         if (node instanceof Label label && !label.getText().isEmpty()) all.add(label);
         if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) labels(child, all);
@@ -309,20 +319,22 @@ class IdeasInProgramTest {
         choose(new BoardLine.Held(held));
         await("the position is explained", () -> text("idea-name").equals(held.position().label()));
         // Not only its price is looked at: news, figures and what goes on in the world speak about it too.
-        List<IdeaReason> said = Stream.concat(held.reasons().stream(), held.objections().stream()).toList();
-        assertTrue(said.stream().anyMatch(reason -> reason.origin() == ReasonOrigin.NEWS) && said.stream().anyMatch(reason -> reason.origin() == ReasonOrigin.COMPANY), said.toString());
+        await("news and figures about it", () -> said(now(held)).stream().map(IdeaReason::origin).toList().containsAll(List.of(ReasonOrigin.NEWS, ReasonOrigin.COMPANY)));
         Thread.sleep(900);
         program.shot("ideas-held-warrant.png");
-        List<String> beside = onFx(() -> {
-            List<Label> all = new ArrayList<>();
-            labels(control("idea-reasons", Parent.class).orElseThrow(), all);
-            return all.stream().map(label -> label.getText().replace('\u00a0', ' ')).toList();
+        // Whatever comes in while one reads stands there as well, and nothing of it is left out.
+        await("every reason beside it", () -> {
+            List<String> beside = onFx(() -> {
+                List<Label> all = new ArrayList<>();
+                labels(control("idea-reasons", Parent.class).orElseThrow(), all);
+                return all.stream().map(label -> label.getText().replace('\u00a0', ' ')).toList();
+            });
+            return beside.containsAll(said(now(held)).stream().map(reason -> reason.text().replace('\u00a0', ' ')).toList());
         });
-        for (IdeaReason reason : said) assertTrue(beside.contains(reason.text().replace('\u00a0', ' ')), reason + " is missing in " + beside);
         // An advisor asked by the number of the paper speaks of the same position.
         HeldPositions.Paper paper = desk().paper(held.position()).orElseThrow();
         String judged = tool("ideas_explain", Map.of("idea", paper.instrument().wkn()));
-        assertTrue(judged.startsWith("Position " + held.position().label()) && judged.contains(held.title() + "."), judged);
+        assertTrue(judged.startsWith("Position " + held.position().label()) && judged.contains(now(held).title() + "."), judged);
         assertTrue(tool("ideas_explain", Map.of()).startsWith("Im Fenster gewählt: Position " + held.position().label()));
         press("idea-weigh");
         await("keep or sell", () -> !text("idea-speech-pro").isEmpty() && !text("idea-speech-contra").isEmpty());
@@ -337,32 +349,32 @@ class IdeasInProgramTest {
         PositionAdvice calm = new PositionAdvice(held.position(), PositionAdvice.Action.LET_RUN, "Der Aufwärtstrend ist intakt.", held.reasons(), List.of(bad), null, held.price(),
                 held.session(), List.of());
         List<BoardLine> before = onFx(() -> List.copyOf(control("ideas-list", IdeaList.class).orElseThrow().getItems()));
-        onFx(() -> {
-            control("ideas-list", IdeaList.class).orElseThrow().show(List.of(new BoardLine.Held(calm), new BoardLine.Held(held)), Optional.empty());
-            return null;
-        });
-        Thread.sleep(500);
-        program.shot("ideas-held-warning.png");
-        assertTrue(onFx(() -> {
+        await("bad news in the list, not only in the detail", () -> onFx(() -> {
+            IdeaList list = control("ideas-list", IdeaList.class).orElseThrow();
+            // Whatever is worked out meanwhile puts the true lines back.
+            if (!list.getItems().getFirst().equals(new BoardLine.Held(calm))) list.show(List.of(new BoardLine.Held(calm), new BoardLine.Held(held)), Optional.empty());
             List<Label> all = new ArrayList<>();
-            labels(control("ideas-list", IdeaList.class).orElseThrow(), all);
+            labels(list, all);
             return all.stream().anyMatch(label -> label.getText().replace('\u00a0', ' ').equals("Dagegen: " + bad.text()));
-        }), "bad news is not only in the detail");
+        }));
+        program.shot("ideas-held-warning.png");
         assertEquals(List.of(), hiddenTexts());
         onFx(() -> {
             control("ideas-list", IdeaList.class).orElseThrow().show(before, Optional.empty());
             return null;
         });
 
-        // Not interested: gone, and back again.
+        // Not interested: gone, the next best one takes its place, and back again.
         choose(new BoardLine.Buy(board().buy().getFirst()));
         await("the idea again", () -> text("idea-name").equals(best.security().name()));
+        int places = board().buy().size();
         onFx(() -> {
             control("idea-aside", MenuButton.class).orElseThrow().getItems().getFirst().fire();
             return null;
         });
         await("the idea is gone", () -> board().idea(best.id()).isEmpty());
         await("the way back", () -> onFx(() -> control("ideas-back", ButtonBase.class).isPresent()));
+        await("the next best one", () -> board().idea(best.id()).isEmpty() && board().buy().size() == places);
         program.shot("ideas-aside.png");
         press("ideas-back");
         await("the idea is back", () -> board().idea(best.id()).isPresent());

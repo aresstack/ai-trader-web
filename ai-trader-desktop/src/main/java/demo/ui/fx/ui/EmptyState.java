@@ -110,8 +110,11 @@ public final class EmptyState extends VBox {
     @Override protected void layoutChildren() {
         // Without room for everything the symbol goes, never the sentence.
         boolean wanted = !symbol.getChildren().isEmpty();
-        double rest = snappedTopInset() + snappedBottomInset() + sentence.prefHeight(Math.min(340, Math.max(1, getWidth() - 24)))
-                + (action.isManaged() ? action.prefHeight(-1) + getSpacing() : 0);
+        double rest = snappedTopInset() + snappedBottomInset() + sentence.prefHeight(Math.min(340, Math.max(1, getWidth() - 24)));
+        // Below the sentence stand the action and whatever a window adds to it, such as a link to where there is something.
+        for (Node below : getChildren()) {
+            if (below != symbol && below != sentence && below.isManaged()) rest += below.prefHeight(-1) + getSpacing();
+        }
         boolean fits = wanted && getHeight() >= rest + ICON + getSpacing();
         if (symbol.isManaged() != fits) {
             symbol.setManaged(fits);

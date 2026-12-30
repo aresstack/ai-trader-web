@@ -69,8 +69,8 @@ public final class DailyFeature {
                 return room.begun();
             }
 
-            @Override public boolean possible() {
-                return room.possible();
+            @Override public boolean connected() {
+                return room.connected();
             }
 
             @Override public boolean writing() {

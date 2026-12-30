@@ -68,4 +68,12 @@ class WatchSectionTest {
         assertEquals(3, order(rows, WatchOrder.OWN, "   ").size());
         assertEquals(List.of(), WatchSection.of(rows, URGENT, WatchSection.matching("gibt es nicht")), "no empty groups");
     }
+
+    @Test void whatTheUserHasWrittenIsFoundAndHisNearestWishStandsFirst() {
+        List<WatchRow> rows = List.of(Rows.row("Chemie", "", "100", "100"), Rows.noted(Rows.row("Bank", "", "100", "100"), "Erst nach den Zahlen", "80"),
+                Rows.noted(Rows.row("Auto", "", "100", "100"), "", "95"), Rows.noted(Rows.row("Pharma", "", "100", "100"), "Zu teuer", null));
+        assertEquals(List.of("Bank"), order(rows, WatchOrder.OWN, "nach zahlen"));
+        assertEquals(List.of("Pharma"), order(rows, WatchOrder.OWN, "TEUER"));
+        assertEquals(List.of("Auto", "Bank", "Chemie", "Pharma"), order(rows, WatchOrder.WISH, ""), "whoever has none keeps his place below");
+    }
 }

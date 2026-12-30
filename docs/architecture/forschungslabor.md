@@ -57,6 +57,9 @@ Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
 - **Berater** stellen dieselben Fragen mit `python_question`, das kostet kein selbst geschriebenes Skript. Ihre Antwort
   erscheint wie jede andere im Fenster.
 - Hinter jeder Antwort steht ihr Skript. Wer mag, ändert es und rechnet es als eigenes.
+- **„Berater fragen“** im Rechtsklick-Menü eines Ergebnisses gibt es dem Forschungsberater mit: den Satz mit der Antwort, die
+  angeklickte Tabelle oder das angeklickte Diagramm und die Nummer, unter der er das Skript findet (`LabPage.attachment`,
+  `CalculationText.asked`). Das geht auch mit einem Skript, das nicht fertig geworden ist.
 
 ### Eine Frage ergänzen
 

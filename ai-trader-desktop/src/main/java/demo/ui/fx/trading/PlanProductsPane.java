@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.TableColumns;
 import javafx.application.Platform;
@@ -68,6 +69,7 @@ final class PlanProductsPane extends VBox {
     private ScrollBar sideways;
     private final TableView<Line> table = new TableView<>();
     private final TableColumns columns;
+    private final CellTip tips = new CellTip();
     private final ResearchServices services;
     private Consumer<PlanProduct> onChosen = product -> { };
     private boolean filling;
@@ -345,12 +347,12 @@ final class PlanProductsPane extends VBox {
         Row() {
             InstrumentActions.attach(services, menu, () -> Optional.ofNullable(getItem()).filter(line -> line.product().real())
                     .map(line -> new InstrumentActions.Target(ProductLinks.instrument(line.product().product()), null, line.product().ask(), PanelKind.TRADE_PLAN, this)));
+            tips.on(this, () -> getItem() == null ? "" : describe(getItem()));
         }
 
         @Override protected void updateItem(Line line, boolean empty) {
             super.updateItem(line, empty);
             setContextMenu(empty || line == null || !line.product().real() ? null : menu);
-            setTooltip(empty || line == null ? null : PlanPriceField.tip(describe(line)));
         }
     }
 

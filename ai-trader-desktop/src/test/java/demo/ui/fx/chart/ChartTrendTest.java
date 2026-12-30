@@ -34,6 +34,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.stream.Stream;
 
@@ -193,7 +194,9 @@ class ChartTrendTest {
     }
 
     private static Parent window(DemoDesk program, String panel) throws Exception {
-        return onFx(() -> all(program.stage().getScene().getRoot(), PanelHost.class).map(host -> host.widget(panel)).filter(Objects::nonNull).findFirst().orElseThrow());
+        Callable<Optional<Parent>> there = () -> all(program.stage().getScene().getRoot(), PanelHost.class).map(host -> (Parent) host.widget(panel)).filter(Objects::nonNull).findFirst();
+        await("the window", () -> onFx(there).isPresent());
+        return onFx(there).orElseThrow();
     }
 
     private static void pictures(DemoDesk program, String name) throws Exception {
