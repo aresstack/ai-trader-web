@@ -23,7 +23,7 @@ Das Bild stammt aus dem Demo-Modus mit erfundenen Unternehmen und Kursen.
 - **Treffer:** Name mit einem Satz, warum die Aktie gefunden wurde, die Kurslinie der letzten drei Monate, Kurs und
   Veränderung. Weitere Spalten stehen unter ⋯ → Spalten. Ohne Treffer zeigt die Liste, wer am nächsten dran ist.
 - **Rechts der Chart** des gewählten Treffers mit jeder Bedingung und ihrem Wert. Ein erkanntes Muster ist eingezeichnet.
-  Andere Fenster folgen erst, wenn ein Treffer angeklickt wird.
+  Andere Fenster folgen erst bei einem Doppelklick oder Enter.
 - **Eigene Suche:** ＋ und eine Bedingung nach der anderen auswählen: Kurs, Umsatz, Kennzahlen, Branche, Muster und alle
   Indikatoren des Charts. Neben jeder steht, wie viele Aktien sie allein erfüllen. Eine fertige Suche wird mit dem Regler
   angepasst und als eigene gespeichert.
@@ -153,8 +153,8 @@ eine rote Meldung und die Liste bleibt beim letzten gültigen Stand.
   „in n Tagen“ oder „vergangen“, zuletzt die Quelle. „(Jahr unklar)“ heißt: Finviz nennt kein
   Jahr und es lässt sich nicht sicher bestimmen. Ein ⚠ markiert zwei widersprüchliche Angaben;
   der Tooltip zeigt beide.
-- Ein Klick auf einen Treffer setzt das Instrument der verknüpften Fenster (Gruppe A): Chart,
-  Nachrichten und die Finder folgen. Doppelklick öffnet einen eigenen Chart, Rechtsklick bietet
+- Ein Klick auf einen Treffer markiert ihn. Doppelklick oder Enter zeigt ihn in den verknüpften
+  Fenstern: Chart, Nachrichten und die Finder folgen. Ein Rechtsklick bietet
   „Chart öffnen“ und „Nachrichten öffnen“.
 - „Kurs (comdirect)“ zeigt den letzten comdirect-Kurs mit Kurszeit; der Tooltip nennt Handelsplatz
   und Kursqualität. Dafür muss der Broker verbunden sein.

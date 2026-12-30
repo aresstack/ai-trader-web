@@ -79,7 +79,7 @@
     "term": "Verknüpfung",
     "also": ["Kette", "Farbgruppe", "Gruppe", "Unverknüpft", "Eigenes Wertpapier"],
     "short": "Woher ein Fenster sein Wertpapier hat. Die Kette im Titel zeigt es: Ohne Farbe ist es das, mit dem du gerade arbeitest.",
-    "example": "Du klickst in der Watchlist auf eine Aktie, und Chart, Nachrichten und Analysten zeigen sie sofort.",
+    "example": "Du klickst in der Watchlist doppelt auf eine Aktie, und Chart, Nachrichten und Analysten zeigen sie sofort.",
     "watch": "Springt ein Fenster ständig um? Gib ihm über das Kürzel im Titel ein eigenes Wertpapier oder über die Kette eine Farbe.",
     "show": {"window": "chart", "target": "Verknüpfung"},
     "related": ["Fenster", "Perspektive", "Watchlist"],

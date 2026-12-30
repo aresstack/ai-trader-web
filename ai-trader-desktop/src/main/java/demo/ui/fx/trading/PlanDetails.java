@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import demo.ui.fx.settings.FeeSettings;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.ValueChip;
 import demo.ui.fx.workspace.DesktopContext;
@@ -134,7 +135,7 @@ final class PlanDetails extends VBox implements AutoCloseable {
         this.desk = context.trading();
         this.keepOpen = keepOpen;
         async = new Async(context.worker());
-        sale = new ExitPlanView(desk, workbench.exitPlans());
+        sale = new ExitPlanView(desk, workbench.exitPlans(), after -> FeeSettings.open(context.research(), this, after));
         amount = new EntrySizingView(desk, context.research().find(TraderProfiles.class).map(profiles -> profiles.current().stakePerTrade().amount()).orElse(null),
                 workbench.windows());
         observations = new PlanObservationsView(workbench.observations(), context.research(), desk.environment().clock(), context.worker(), desk.data()::instrument);

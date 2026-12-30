@@ -147,7 +147,8 @@ class SharedContractTest {
 
     @Test void everyFeeRequestNamesTheSameTariffGroup() {
         assertEquals("WARRANT", com.aresstack.aitrader.domain.trading.derivative.ProductType.DISCOUNT_CALL.tariffGroup());
-        assertEquals("CERTIFICATE", com.aresstack.aitrader.domain.trading.derivative.ProductType.TURBO_LONG.tariffGroup());
+        assertEquals("KNOCK_OUT", com.aresstack.aitrader.domain.trading.derivative.ProductType.TURBO_LONG.tariffGroup());
+        assertEquals("CERTIFICATE", com.aresstack.aitrader.domain.trading.derivative.ProductType.FACTOR_LONG.tariffGroup());
         assertEquals("", com.aresstack.aitrader.domain.trading.derivative.ProductType.UNKNOWN.tariffGroup());
         assertEquals("WARRANT", com.aresstack.aitrader.domain.trading.derivative.ProductType.tariffGroupOf("Optionsschein"));
         assertEquals("", com.aresstack.aitrader.domain.trading.derivative.ProductType.tariffGroupOf(null));

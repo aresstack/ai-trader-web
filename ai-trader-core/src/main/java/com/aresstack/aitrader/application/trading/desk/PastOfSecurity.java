@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Instrument;
@@ -77,7 +78,7 @@ public record PastOfSecurity(Instrument instrument, Listing listing, LocalDate f
             BigDecimal perEuro = desk.data().fxRate("EUR", currency).known().filter(rate -> rate.signum() > 0).orElse(BigDecimal.ONE);
             price = price.divide(perEuro, 6, java.math.RoundingMode.HALF_UP);
         }
-        return TypicalCosts.review(desk.costs(), listing.exchangeId(), price, stake, now);
+        return TypicalCosts.review(desk.costs(), DirectTrading.names(listing, ""), price, stake, now);
     }
 
     /** Check all buying strategies; blocking, call from a worker. */
