@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.ValueChip;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.css.PseudoClass;
@@ -179,7 +180,8 @@ final class PlanDetails extends VBox implements AutoCloseable {
             chip.setMinWidth(0);
         }
         history.setId("plan-history");
-        history.setFixedCellSize(24);
+        history.fixedCellSizeProperty().bind(ThemeManager.get().row(24));
+        history.fixedCellSizeProperty().addListener((observable, before, height) -> measureHistory());
         history.setCellFactory(view -> new VersionCell());
         history.setOnMouseClicked(event -> {
             PlanVersion version = history.getSelectionModel().getSelectedItem();
@@ -431,11 +433,15 @@ final class PlanDetails extends VBox implements AutoCloseable {
         List<PlanVersion> versions = new ArrayList<>(editor.plan().orElseThrow().versions());
         java.util.Collections.reverse(versions);
         if (!history.getItems().equals(versions)) history.getItems().setAll(versions);
-        double height = Math.min(8, versions.size()) * history.getFixedCellSize() + 4;
+        measureHistory();
+        history.refresh();
+    }
+
+    private void measureHistory() {
+        double height = Math.min(8, history.getItems().size()) * history.getFixedCellSize() + 4;
         history.setPrefHeight(height);
         history.setMinHeight(Math.min(height, 52));
         history.setMaxHeight(height);
-        history.refresh();
     }
 
     private final class VersionCell extends ListCell<PlanVersion> {

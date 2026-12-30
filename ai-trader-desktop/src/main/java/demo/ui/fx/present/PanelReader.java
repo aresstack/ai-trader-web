@@ -236,7 +236,7 @@ public final class PanelReader {
             setting(node);
         } else if (node instanceof MenuButton menu) {
             // A menu that holds a choice is a setting; a menu of commands is a row of buttons.
-            if (menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) setting(menu);
+            if (AdvisorMay.choice(menu) != null || menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) setting(menu);
             else press(menu);
         } else if (node instanceof ValueChip chip) {
             if (!new MenuChoice(chip.items()).isEmpty()) setting(chip);

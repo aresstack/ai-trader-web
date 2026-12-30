@@ -22,6 +22,9 @@ public final class SourceCatalog {
             "Nachrichten aus Nordamerika, Ergebnisse gegen Schätzungen, Empfehlungen der Analysten, Zahlentermine",
             "kostenloser Zugang mit eigenem Schlüssel für die private Nutzung, laut Anbieter 60 Abfragen je Minute; welche Teile er einschließt, zeigt erst der Schlüssel");
 
+    public static final DataSource COMDIRECT_NEWS = new DataSource("comdirect-nachrichten", "comdirect-Nachrichtenseiten", Group.NEWS,
+            "Schlagzeilen zu einer Aktie über Monate zurück und die Rubriken von Top News bis Ad-hoc, ohne Anmeldung",
+            "öffentliche Seiten, sparsam gelesen; nur Überschrift, Zeit und Link");
     public static final DataSource FEEDS = new DataSource("feeds", "Börsen-Feeds", Group.NEWS,
             "Schlagzeilen der Verlage und Behörden, deren Feeds eingeschaltet sind", "kostenlos; nur Überschrift, Kurztext und Link");
     public static final DataSource SUBSCRIPTIONS = new DataSource("abo", "Nachrichten-Abos", Group.NEWS,

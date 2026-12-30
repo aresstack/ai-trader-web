@@ -110,6 +110,7 @@ public final class AiTraderApplication extends Application {
     @Override public void start(Stage stage) {
         // Own icon in every window, and on Windows an own task bar button instead of Java's; both before the first window.
         demo.ui.fx.window.NativeWindows.identifyProcess();
+        demo.ui.fx.theme.ProgramSize.started();
         demo.ui.fx.ui.AppIcon.install();
         // The advisors appear as their portraits; during a call the one on the phone stands there as a live figure.
         demo.ui.fx.assistant.AdvisorFigure.install();
