@@ -1,8 +1,10 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.ProductPrice;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
@@ -30,6 +32,8 @@ public final class IdeaText {
     private static final DateTimeFormatter MONTH_NAME = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY);
     /** The one sentence about what an idea is; the window shows it as the tooltip of its heading. */
     public static final String MEANING = "Vorschläge aus Regeln und gemessenen Kursen, keine Anlageberatung. Die Entscheidung triffst du.";
+    /** How {@link #warrant(TrackRecord)} was reckoned; belongs near that sentence. */
+    public static final String WARRANT = EvidenceText.WARRANT + " Gekauft und verkauft wird in denselben Momenten wie bei der Aktie.";
 
     private IdeaText() {
     }
@@ -173,11 +177,36 @@ public final class IdeaText {
         return rounded == 0 ? "0 %" : (rounded > 0 ? "+" : "−") + number(Math.abs(rounded), 0) + " %";
     }
 
+    /** "teuer bewertet": what a buyer pays compared with the last twelve months. */
+    public static String level(ProductPrice price) {
+        return price.level().label() + " bewertet";
+    }
+
+    /**
+     * "Wird die Aktie ruhiger, sind es am Ziel statt +29 % nur noch +12 %."; empty where that would hardly be noticed. A share
+     * that is quiet already does not calm down any more, there it is the market that expects too much.
+     */
+    public static String calm(ProductPrice price) {
+        return !price.fades() ? "" : (price.excited() ? "Wird die Aktie ruhiger" : "Erwartet der Markt wieder die übliche Schwankung") + ", sind es am Ziel statt "
+                + whole(price.hoped()) + " nur noch " + whole(price.calm()) + ".";
+    }
+
+    /** The figures behind {@link #level(ProductPrice)} and {@link #calm}. */
+    public static String basis(ProductPrice price) {
+        return price.compared().explanation() + (price.fades() ? " Gerechnet ist derselbe Kurs am selben Tag, aber mit " + fluctuation(price.usual()) + " statt "
+                + fluctuation(price.compared().implied()) + " erwarteter Schwankung. " + (price.excited() ? "Nach einem Rückgang geht sie meist zurück, sobald sich der Kurs erholt. " : "")
+                + "Knock-outs hängen davon nicht ab, Discount-Optionsscheine weniger." : "");
+    }
+
+    private static String fluctuation(double fraction) {
+        return number(fraction * 100, 0) + " %";
+    }
+
     /** What the figures of a product rest on, for whoever wants to check them. */
     public static String basis(IdeaProduct product) {
         List<String> parts = new ArrayList<>();
         if (product.volatility() > 0) {
-            parts.add(number(product.volatility() * 100, 0) + " % Schwankung im Jahr" + (product.typical() ? " (die der letzten Monate und ein Aufschlag)" : ""));
+            parts.add(fluctuation(product.volatility()) + " Schwankung im Jahr" + (product.typical() ? " (die der letzten Monate und ein Aufschlag)" : ""));
             parts.add(product.rate() == 0 ? "ohne Zinsen" : number(product.rate() * 100, 1) + " % Zinsen");
         }
         if (product.euros() != null && !"EUR".equals(product.terms().underlyingCurrency())) {
@@ -216,6 +245,12 @@ public final class IdeaText {
         if (record.usual() == null) return text.append('.').toString();
         return text.append(record.followed() ? ", ein Kauf derselben Werte an einem beliebigen Tag brachte " : ", vergleichbare Werte brachten in derselben Zeit ")
                 .append(percent(record.usual())).append(". ").append(verdict(record)).toString();
+    }
+
+    /** "Mit einem Optionsschein im Mittel +3 % (sonst +1 %), in 44 % mit Gewinn (sonst 41 %)."; empty where nothing can be said. */
+    public static String warrant(TrackRecord record) {
+        return record == null ? "" : record.withWarrant().map(warrant -> "Mit einem Optionsschein im Mittel " + whole(warrant.mean()) + " (sonst " + whole(warrant.usualMean()) + "), in "
+                + number(warrant.gains(), 0) + " % mit Gewinn (sonst " + number(warrant.usualGains(), 0) + " %).").orElse("");
     }
 
     /** What the measurement says against an idea; there is always something, because no rule is always right. */
