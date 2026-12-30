@@ -419,8 +419,10 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 
 - Titelleiste (`TitleBar`): links Menü und Perspektiven-Tabs mit „+“, rechts globale Suche, Zinsen
   und Dollarkurs, Uhr, Fensterknöpfe; der Name steht nur bei genug Platz in der Mitte. Keine
-  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand; in schmalen
-  Fenstern geben zuerst die freie Mitte, die Tabs, die Suche und die Kennzahlen Platz ab.
+  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand. Die Namen der
+  Perspektiven bleiben ganz lesbar: Ihr Schließkreuz zeigt nur der aktive Reiter und der unter der Maus,
+  und in schmalen Fenstern geben zuerst die freie Mitte, die Kennzahlen neben der Uhr und das Suchfeld
+  Platz ab. Erst danach werden die längsten Namen gekürzt (`PerspectiveTabs.widths`).
 - Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Panel
   offen; Icons per Drag-and-drop zwischen allen vier Bereichen und auf die Mitte verschiebbar
   (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
