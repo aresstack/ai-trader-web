@@ -355,7 +355,7 @@ class SettingsWindowTest {
         settle();
         Label message = control("settings-message");
         assertTrue(message.isVisible() && message.getText().startsWith("Strg+K ist mehrfach belegt"), message.getText());
-        assertNotEquals(this.<Label>control("settings-tab-general").getTextFill(), message.getTextFill(), "it stands out");
+        assertNotEquals(this.<Labeled>control("settings-tab-general").getTextFill(), message.getTextFill(), "it stands out");
         onFx(() -> {
             UiPreview.write(dialog.getDialogPane(), "settings-problem.png");
             return null;
