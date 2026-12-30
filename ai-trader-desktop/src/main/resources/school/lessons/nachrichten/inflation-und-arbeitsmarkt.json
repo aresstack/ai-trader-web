@@ -1,0 +1,27 @@
+{
+  "id": "nachrichten/inflation-und-arbeitsmarkt",
+  "title": "Inflation und Arbeitsmarkt",
+  "minutes": 4,
+  "advisor": "politik",
+  "needs": ["nachrichten/notenbanken"],
+  "opening": "Zwei Zahlen aus den USA bewegen jeden Monat die Märkte. Sie kommen um halb drei deutscher Zeit, eine Stunde bevor New York öffnet.",
+  "steps": [
+    {"say": "Die erste ist der Verbraucherpreisindex, also die Inflation. Er sagt, wie viel teurer das Leben geworden ist."},
+    {"say": "Die zweite ist der Arbeitsmarktbericht, meistens an einem Freitag am Monatsanfang. Er sagt, wie viele neue Stellen es gibt und wie viele Leute Arbeit suchen."},
+    {"say": "Beide bewegen die Kurse, weil sie der Notenbank die Richtung vorgeben. Hohe Inflation heißt: Die Zinsen bleiben hoch oder steigen."},
+    {"ask": "In den USA entstehen viel mehr neue Jobs als erwartet. Warum fallen die Aktien manchmal trotzdem?", "choices": ["Weil dann die Zinsen nicht so schnell sinken", "Weil die Zahl falsch ist", "Weil niemand den Bericht liest"], "right": 0, "because": ["Genau. Gute Nachrichten für die Wirtschaft sind nicht immer gute für die Kurse.", "Sie wird oft nachträglich korrigiert, der Kurs reagiert aber auf die erste Zahl.", "Den liest an diesem Tag wirklich jeder."]},
+    {"say": "Wichtig ist auch hier der Abstand zur Erwartung. Eine gefallene Inflation, die trotzdem höher ist als gedacht, ist an der Börse eine schlechte Nachricht."},
+    {"ask": "Die Inflation liegt bei zwei Komma neun Prozent, erwartet waren drei Komma eins. Wie reagiert der Markt meistens?", "choices": ["Er freut sich, die Zinsen könnten früher sinken", "Er fällt, die Preise steigen ja noch", "Gar nicht, die Zahl war fast richtig"], "right": 0, "because": ["Richtig. Und oft steigen vor allem die Technologiewerte.", "Sie steigen, aber langsamer als befürchtet, und das zählt.", "Schon zwei Zehntel Unterschied reichen für einen großen Tag."]},
+    {"say": "Ein Wort, das oft vorkommt, ist die Kernrate. Sie lässt Energie und Lebensmittel weg, weil die am stärksten schwanken."},
+    {"say": "Lies diese Zahlen nicht einzeln. Drei Monate in dieselbe Richtung sagen mehr als ein Ausreißer."},
+    {"say": "Und trag die Termine für deine Haltedauer ein. An solchen Tagen darf eine Position etwas kleiner sein.", "do": [{"open": {"window": "event_calendar"}}]},
+    {"task": "Jetzt du: Schau, welche von beiden Zahlen in den nächsten zwei Wochen kommt.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Oben im Ereigniskalender schaltest du die Wirtschaftsdaten ein und wählst die Zeitspanne."}
+  ],
+  "remember": "Inflation und Arbeitsmarkt steuern die Zinsen, und die Zinsen steuern den Markt. Auch hier zählt nur der Unterschied zur Erwartung.",
+  "next": ["nachrichten/zoelle-wahlen-konflikte"],
+  "terms": ["Inflation", "Kernrate", "Arbeitsmarktbericht", "Verbraucherpreise", "Leitzins", "Konjunkturdaten"],
+  "sources": [
+    {"title": "US-Statistikamt: Terminkalender 2027", "url": "https://www.bls.gov/schedule/2027/02_sched_list.htm"}
+  ],
+  "asOf": "2026-12-30"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "risiko/kopf-und-bauch",
+  "title": "Kopf gegen Bauch",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["risiko/handelstagebuch"],
+  "opening": "Die teuersten Fehler sind keine Rechenfehler. Schauen wir uns vier davon an, du kennst sie bestimmt.",
+  "steps": [
+    {"say": "Der erste heißt: Ich verkaufe erst, wenn ich bei null bin. Das Papier weiß aber nicht, was du bezahlt hast, und dein Kaufkurs ist den anderen egal."},
+    {"ask": "Deine Aktie steht zwanzig Prozent im Minus. Welche Frage hilft dir weiter?", "choices": ["Würde ich sie heute kaufen?", "Wann bin ich wieder bei null?", "Was haben die anderen bezahlt?"], "right": 0, "because": ["Genau. Wenn nicht, warum hältst du sie dann?", "Das interessiert nur dich, den Kurs leider nicht.", "Das steht nirgends und hilft dir nicht."]},
+    {"say": "Der zweite Fehler ist der umgekehrte. Gewinner werden schnell verkauft und Verlierer lange behalten, das zeigt eine Untersuchung von zehntausend Depots."},
+    {"say": "Und genau das ist falsch herum, denn die verkauften Gewinner liefen danach im Schnitt besser als die behaltenen Verlierer. Ein Stopp und ein Ziel, beide vorher aufgeschrieben, sind das beste Gegenmittel."},
+    {"say": "Der dritte heißt: Alle verdienen gerade, nur ich nicht. Diese Eile ist fast immer ein Zeichen, dass es schon ziemlich spät ist."},
+    {"say": "Der vierte ist die Wut nach einem Verlust. Der nächste Handel soll das Geld zurückholen, und dafür wird er meistens zu groß."},
+    {"ask": "Du hast heute dreihundert Euro verloren und willst sofort den nächsten Handel aufmachen. Was ist der beste Schritt?", "choices": ["Heute Schluss machen und morgen entscheiden", "Mit doppelter Größe, dann ist es schnell wieder drin", "Mit halber Größe, dann ist es sicher"], "right": 0, "because": ["Ja. Der Markt ist morgen auch noch da, versprochen.", "Das ist die Sorte Handel, über die man später nicht spricht.", "Kleiner ist besser, aber die Wut entscheidet immer noch mit."]},
+    {"say": "Verluste fühlen sich schwerer an als gleich große Gewinne. Das ist kein Charakterfehler, das haben Forscher in neunzehn Ländern gemessen."},
+    {"say": "Und viel Handeln hilft auch nicht. In einer Untersuchung verdienten die fleißigsten Kunden im Jahr elf Prozent, der Markt brachte in derselben Zeit fast achtzehn."},
+    {"say": "Was hilft, ist langweilig: die Regel vorher aufschreiben, die Größe klein halten und nach drei Verlusten für den Tag aufhören."},
+    {"task": "Jetzt du: Schreib eine einzige Regel auf, die dich vor deinem häufigsten Fehler schützt. Und kleb sie an den Bildschirm."},
+    {"replay": "verkaufen-lernen", "say": "Zum Schluss üben wir das, was am schwersten fällt: verkaufen."}
+  ],
+  "remember": "Dein Kaufkurs ist keine Marke, und Eile ist kein Grund. Schreib die Regel auf, solange du ruhig bist.",
+  "next": ["programm/mein-alltag", "pruefen/fallzahl-und-zufall"],
+  "terms": ["Dispositionseffekt", "Verlustaversion", "FOMO", "Stopp", "Positionsgröße"],
+  "sources": [
+    {"title": "Odean: Are Investors Reluctant to Realize Their Losses? (Untersuchung mit 10.000 Depots)", "url": "https://faculty.haas.berkeley.edu/odean/papers/disposition/disposition.html"},
+    {"title": "Barber und Odean: Trading Is Hazardous to Your Wealth (66.465 Haushalte, 1991 bis 1996)", "url": "https://ideas.repec.org/a/bla/jfinan/v55y2000i2p773-806.html"},
+    {"title": "Informationsdienst Wissenschaft: Verluste wiegen schwerer (19 Länder)", "url": "https://idw-online.de/en/news747777"}
+  ],
+  "asOf": "2026-12-30"
+}
