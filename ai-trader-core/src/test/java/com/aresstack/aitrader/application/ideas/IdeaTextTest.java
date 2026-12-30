@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import org.junit.jupiter.api.Test;
@@ -51,5 +52,18 @@ class IdeaTextTest {
         assertEquals("2,4-mal das Risiko", IdeaText.ratio(PriceLevels.of(100, 95, 112)));
         assertEquals("übermorgen", IdeaText.ahead(TO.plusDays(2), TO));
         assertEquals("am 3. April", IdeaText.ahead(LocalDate.of(2026, 4, 3), TO));
+        assertEquals("1 Idee", IdeaText.count(1, "Idee", "Ideen"));
+        assertEquals("1.200 Ideen", IdeaText.count(1200, "Idee", "Ideen"));
+    }
+
+    @Test void whatBecameOfAnIdeaIsSaidWithItsTime() {
+        assertEquals("Ziel erreicht nach 14 Handelstagen", IdeaText.ended(outcome(IdeaOutcome.State.TARGET, 14)));
+        assertEquals("Stopp erreicht nach einem Handelstag", IdeaText.ended(outcome(IdeaOutcome.State.STOP, 1)));
+        assertEquals("läuft seit 5 Handelstagen", IdeaText.ended(outcome(IdeaOutcome.State.OPEN, 5)));
+        assertEquals("gerade erst vorgeschlagen", IdeaText.ended(outcome(IdeaOutcome.State.OPEN, 0)));
+    }
+
+    private static IdeaOutcome outcome(IdeaOutcome.State state, int sessions) {
+        return new IdeaOutcome(state, TO, IdeaFixtures.d(100), 0, -0.5, null, sessions);
     }
 }

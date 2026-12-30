@@ -240,7 +240,12 @@ public final class IdeaText {
     }
 
     private static String cases(int count) {
-        return number(count, 0) + (count == 1 ? " Fall" : " Fälle");
+        return count(count, "Fall", "Fälle");
+    }
+
+    /** "1 Idee", "42 Ideen". */
+    public static String count(int count, String one, String many) {
+        return number(count, 0) + " " + (count == 1 ? one : many);
     }
 
     private static String times(int count) {
@@ -258,6 +263,13 @@ public final class IdeaText {
     public static String outcome(IdeaOutcome outcome, LocalDate today) {
         if (!outcome.closed()) return "läuft, " + percent(outcome.percent());
         return outcome.state().label() + " am " + day(outcome.day(), today) + ", " + percent(outcome.afterCosts()) + " nach Kosten";
+    }
+
+    /** How long an idea ran and how it ended: "Ziel erreicht nach 14 Handelstagen", "läuft seit 5 Handelstagen". */
+    public static String ended(IdeaOutcome outcome) {
+        String days = outcome.sessions() == 1 ? "einem Handelstag" : number(outcome.sessions(), 0) + " Handelstagen";
+        if (outcome.closed()) return outcome.state().label() + " nach " + days;
+        return outcome.sessions() == 0 ? "gerade erst vorgeschlagen" : "läuft seit " + days;
     }
 
     /** The latest day the idea ends by itself, counted in the trading days of its market. */
