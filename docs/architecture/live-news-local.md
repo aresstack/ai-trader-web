@@ -1,5 +1,10 @@
 # First Java live news slice
 
+> History. The window described here was replaced on 30 December 2026 by [Nachrichten](../oberflaeche/nachrichten.md): `NewsDesk` collects all
+> sources, `StoriesView` shows them. Still valid is what this page says about the connection: `NewsPort` stays `SNAPSHOT`, and the snapshot of
+> `newsItems` covers only about the last ten days and carries no category. Older news on one security and the categories come from the public
+> pages of comdirect (`ComdirectNews`).
+
 Status: local implementation. On 16 December 2026 the user confirmed successful interactive Edge login followed by retrieval of 2369 headlines in the JavaFX client. No real headlines or banking payloads are included in this repository.
 
 ## Architecture

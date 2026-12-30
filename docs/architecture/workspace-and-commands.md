@@ -88,7 +88,7 @@ demo.ui.fx
 ├── panel/
 │   ├── WorkspacePanel          Interface: Node content(), PanelKind kind(), optionsMenu(), titleProperty(), close()
 │   ├── ChartPanel              aus HistoricalChartView; reagiert auf Gruppenauswahl
-│   ├── NewsPanel               aus LiveNewsView; Filter nach Instrument der Gruppe
+│   ├── NewsPanel               zeigt StoriesView; „Dieser Wert“ folgt dem Instrument der Gruppe
 │   ├── QuotePanel              Kursübersicht (Last, Bid, Ask, Tagesdaten) für die Gruppe
 │   ├── OrderPanel              aus OrderPreparationView; übernimmt Gruppenauswahl
 │   └── PortfolioPanel          aus PortfolioView
@@ -107,7 +107,7 @@ Bestehende Views bleiben erhalten und werden eingebettet. Was sich an ihnen änd
 | `OrderPreparationView` → `OrderPanel` | Picker entfällt; Kopfzeile zeigt Instrument/Handelsplatz der Gruppe, Handelsplatz bleibt wählbar |
 | `WatchlistView` → `WatchlistExplorer` | Picker und Suchzeile entfallen (Hinzufügen über Suche/Explorer-Kontextmenü); Zeilenauswahl löst `SelectInstrument` aus |
 | `InstrumentSearchView` → `SearchExplorer` | Spalten und Aktionen bleiben; Enter/Doppelklick löst `SelectInstrument` aus, Aktionsspalten rufen Commands |
-| `LiveNewsView` → `NewsPanel` | zusätzlich Filter „nur ausgewähltes Instrument“; benötigt `instrumentIds` in `NewsHeadline` (§10) |
+| `LiveNewsView` → `NewsPanel` | seit 30.12.2026 durch `StoriesView` ersetzt, siehe [Nachrichten](../oberflaeche/nachrichten.md) |
 | `PortfolioView` | unverändert, zweifach verwendbar (Explorer und Panel) |
 | `InstrumentPicker` | bleibt als Komponente für unverknüpfte Panels (Gruppe „keine“) und Dialoge |
 
@@ -199,6 +199,10 @@ führt, behält er das Instrument aus A als eigenes. Vor dem Login wartet jede G
 Nullen und Prüfziffer. Der Platz ist immer 6 Zeichen breit, damit sich dahinter nichts verschiebt. Das ist nur Anzeige: Intern und beim
 Kopieren zählt die volle ISIN. Ruht die Maus auf dem Kürzel, zeigt `InstrumentCard` Name, Art, WKN und ISIN, bei einem Schein auch
 Basiswert, Basispreis und Laufzeit (`ProductText`).
+
+**Schein und Aktie.** Ist ein Schein gewählt, zeigen Fenster über das Unternehmen und der Chart die Aktie dahinter. Das Instrument des
+Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fensters steht, was es zeigt. Siehe
+[Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
 
 Drag & Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`, Instrument bleibt im Prozess, nicht
 aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.

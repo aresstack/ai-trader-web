@@ -27,6 +27,11 @@ public final class LiveNews {
         return List.copyOf(news.loadNews(since));
     }
 
+    /** The headlines on one security, also older ones than the general list holds; empty when the provider keeps no such list. */
+    public List<NewsHeadline> about(String instrumentId) {
+        return List.copyOf(news.about(instrumentId));
+    }
+
     public NewsHistoryMode historyMode() {
         NewsHistoryMode mode = news.historyMode();
         return mode == null ? NewsHistoryMode.SNAPSHOT : mode;

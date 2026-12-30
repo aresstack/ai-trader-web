@@ -1,6 +1,7 @@
 package demo.ui.fx.research.sources;
 
 import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
+import com.aresstack.aitrader.adapter.comdirect.quotes.MorganStanleyIndicationSource;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.application.sources.SourceNeed;
@@ -42,6 +43,9 @@ public final class DataSourcesFeature {
         // The demo and tests without a broker ask nothing outside.
         if (broker == null) return;
         broker(sources, broker, setup.context());
+        // A page of the issuer is about one of its products, so there is nothing to ask before the user looks at one.
+        sources.add(SourceCatalog.MORGAN_STANLEY, () -> MorganStanleyIndicationSource.enabled() ? SourceNeed.NOTHING
+                : new SourceNeed(SourceNeed.Kind.SWITCHED_OFF, "ausgeschaltet"), null);
         ConnectionController session = setup.context().connection();
         if (session != null) {
             session.stateProperty().addListener((property, before, state) -> {

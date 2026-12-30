@@ -1,5 +1,6 @@
 package demo.ui.fx.ui;
 
+import javafx.beans.property.StringProperty;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -31,18 +32,28 @@ public class PanelHeader extends HBox {
         getChildren().addAll(title, actions, panelControls, controls);
     }
 
-    /** The window's name, without what stands before it. */
+    /** The label with the window's name, without what stands before it. */
     public Label titleLabel() {
         return title.name();
     }
 
     public void setTitle(String text) {
-        title.name().setText(text);
+        title.nameProperty().set(text);
+    }
+
+    /** The window's name, for one that changes with what the window shows. */
+    public StringProperty titleProperty() {
+        return title.nameProperty();
     }
 
     /** What stands before the name in a window that shows an instrument, see {@link WindowTitle}. */
     public void setTitleLead(Node lead) {
         title.setLead(lead);
+    }
+
+    /** What opens below the name while the mouse rests on it, see {@link WindowTitle#setCard}. */
+    public void setTitleCard(java.util.function.Supplier<? extends Node> card) {
+        title.setCard(card);
     }
 
     /** Left-aligned area next to the title for panel-specific controls. */

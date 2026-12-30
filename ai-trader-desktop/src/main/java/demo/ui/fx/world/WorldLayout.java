@@ -12,8 +12,9 @@ import java.util.function.Consumer;
  * Places the three parts of the window, the events, the globe and what an event does, for the room there is. A wide
  * window shows them side by side; a narrower one puts the globe above the detail, or below the events when it is low;
  * a very narrow one shows the globe above the events and opens the detail in their place, and when it is low as well
- * one of the three at a time. The parts themselves stay the same nodes, so nothing they show is lost when the window
- * changes its size.
+ * one of the three at a time. The user can give the whole window to the globe; the detail then opens beside or below it
+ * when something is chosen, and closes again. The parts themselves stay the same nodes, so nothing they show is lost
+ * when the window changes its size.
  */
 final class WorldLayout extends Region {
     /** From these widths on there is room for three columns, and for two. */
@@ -65,6 +66,7 @@ final class WorldLayout extends Region {
     private Borders borders = Borders.STANDARD;
     private Arrangement arrangement = Arrangement.COLUMNS;
     private boolean globeWanted = true;
+    private boolean globeAlone;
     private boolean detailOpen;
     private boolean listWanted;
     private Consumer<Arrangement> arranged = value -> {
@@ -115,7 +117,24 @@ final class WorldLayout extends Region {
         requestLayout();
     }
 
-    /** In one column: the detail in place of the events, or the events again. Elsewhere both are there anyway. */
+    /** The globe has the window to itself where the events and the detail would otherwise stand beside it. */
+    void showAlone(boolean wanted) {
+        if (globeAlone == wanted) return;
+        globeAlone = wanted;
+        requestLayout();
+    }
+
+    /** True while the user has given the window to the globe; a window with room for one part only knows no difference. */
+    boolean alone() {
+        return globeAlone && globeWanted && arrangement != Arrangement.ONE_AT_A_TIME;
+    }
+
+    /** True where the detail is there only after something was chosen, so there has to be a way to close it. */
+    boolean closable() {
+        return arrangement.narrow() || alone();
+    }
+
+    /** In one column, and with the globe alone: the detail is there, or not. Elsewhere it always is. */
     void openDetail(boolean open) {
         if (detailOpen == open) return;
         detailOpen = open;
@@ -158,7 +177,9 @@ final class WorldLayout extends Region {
         if (width <= 0 || height <= 0) return;
         Arrangement next = arrangement(width, height, globeWanted);
         double left = snap(clamp(borders.list(), LEAST_LIST, Math.min(MOST_LIST, width * 0.45)));
-        switch (next) {
+        boolean before = alone();
+        if (globeAlone && globeWanted && next != Arrangement.ONE_AT_A_TIME) alone(next, width, height);
+        else switch (next) {
             case COLUMNS -> {
                 double right = snap(clamp(width * borders.detail(), LEAST_DETAIL, width - left - 2 * BAR - LEAST_GLOBE));
                 double middle = width - left - right - 2 * BAR;
@@ -216,13 +237,39 @@ final class WorldLayout extends Region {
                 for (Region part : List.of(list, globe, detail)) if (part != shown) hide(part);
             }
         }
+        boolean other = next != arrangement;
+        arrangement = next;
         first.setCursor(Cursor.H_RESIZE);
-        second.setCursor(next == Arrangement.COLUMNS ? Cursor.H_RESIZE : Cursor.V_RESIZE);
-        if (next != arrangement) {
-            arrangement = next;
-            // Whoever listens changes its controls, which must not happen while they are being placed.
-            Platform.runLater(() -> arranged.accept(next));
+        second.setCursor(upright() ? Cursor.H_RESIZE : Cursor.V_RESIZE);
+        // Whoever listens changes its controls, which must not happen while they are being placed.
+        if (other || before != alone()) Platform.runLater(() -> arranged.accept(next));
+    }
+
+    /** The globe has everything; the detail stands to the right of it, below it in a high window, or in its place in a narrow one. */
+    private void alone(Arrangement next, double width, double height) {
+        hide(list, first);
+        if (!detailOpen) {
+            place(globe, 0, 0, width, height);
+            hide(detail, second);
+        } else if (next == Arrangement.SINGLE) {
+            place(detail, 0, 0, width, height);
+            hide(globe, second);
+        } else if (next == Arrangement.GLOBE_ON_TOP) {
+            double top = snap(clamp(height * borders.top(), LEAST_HEIGHT, height - BAR - LEAST_HEIGHT));
+            place(globe, 0, 0, width, top);
+            place(second, 0, top, width, BAR);
+            place(detail, 0, top + BAR, width, height - top - BAR);
+        } else {
+            double right = snap(clamp(width * borders.detail(), LEAST_DETAIL, width - BAR - LEAST_HEIGHT));
+            place(globe, 0, 0, width - right - BAR, height);
+            place(second, width - right - BAR, 0, BAR, height);
+            place(detail, width - right, 0, right, height);
         }
+    }
+
+    /** The border of the detail runs from top to bottom, between two parts side by side. */
+    private boolean upright() {
+        return arrangement == Arrangement.COLUMNS || arrangement == Arrangement.GLOBE_BELOW && alone();
     }
 
     private void drag(Region bar, MouseEvent event) {
@@ -232,7 +279,7 @@ final class WorldLayout extends Region {
         double height = getHeight();
         if (bar == first) {
             borders = new Borders(clamp(x, LEAST_LIST, Math.min(MOST_LIST, width * 0.45)), borders.detail(), borders.top(), borders.below());
-        } else if (arrangement == Arrangement.COLUMNS) {
+        } else if (upright()) {
             borders = new Borders(borders.list(), clamp((width - x) / width, 0.15, 0.75), borders.top(), borders.below());
         } else if (arrangement == Arrangement.GLOBE_BELOW) {
             borders = new Borders(borders.list(), borders.detail(), borders.top(), clamp((height - y) / height, 0.15, 0.85));

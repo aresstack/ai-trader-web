@@ -1,11 +1,9 @@
 package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
-import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -13,15 +11,18 @@ import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 /**
- * Works out how many pieces a plan allows. The three prices of a plan are always those of the share; for a warrant,
- * knock-out or certificate this translates them into the prices of the product. A calculation, not a promise: a price
- * can jump over the stop.
+ * How many pieces a plan allows, for a product as it stands now. The three prices of a plan are always those of the
+ * share; for a warrant, knock-out or certificate this translates them into the prices of the product. The numbers come
+ * from {@link PlanOutlook}, as those of the window do, so both say the same about the same plan.
  *
  * <p>Every method throws an {@link IllegalStateException} with a German sentence when the number cannot be told.
  */
@@ -44,7 +45,8 @@ public final class PlanSizing {
      */
     public PlanSize share(PlanLevels levels, Listing venue, TraderProfile profile) {
         String currency = levels.currency().isEmpty() ? TraderProfile.CURRENCY : levels.currency();
-        return size(levels, profile, new Piece(levels.entry(), levels.stop(), levels.target(), currency, venue, "", TypicalCosts.SHARE));
+        double euros = rate(currency, TraderProfile.CURRENCY).doubleValue();
+        return size(levels, 0, PlanOutlook.Piece.share(euros), profile, fees(venue, "", TypicalCosts.SHARE), currency, euros);
     }
 
     /**
@@ -61,70 +63,50 @@ public final class PlanSizing {
             throw new IllegalStateException("Das Papier gewinnt, wenn der Kurs fällt. Der Plan setzt auf einen steigenden Kurs.");
         }
         // Strike and barrier are prices in another currency than the plan's when the share is looked at in Germany.
-        BigDecimal rate = situation.link().subject().isIndex() ? BigDecimal.ONE : rate(levels.currency(), terms.underlyingCurrency());
-        BigDecimal entry = levels.entry().multiply(rate);
-        BigDecimal stop = levels.stop().multiply(rate);
-        BigDecimal target = levels.target().multiply(rate);
+        double rate = situation.link().subject().isIndex() ? 1 : rate(levels.currency(), terms.underlyingCurrency()).doubleValue();
+        double euros = rate(situation.currency(), TraderProfile.CURRENCY).doubleValue();
         ProductSituation.Prices prices = situation.prices();
-        BigDecimal spread = prices.bid() == null || prices.ask() == null ? BigDecimal.ZERO : prices.ask().subtract(prices.bid()).max(BigDecimal.ZERO);
-        BigDecimal buy = at(situation, entry, situation.today()).add(spread);
-        // The stop may be reached tomorrow or on the last day; the worse one counts.
-        BigDecimal worst = at(situation, stop, situation.today()).min(at(situation, stop, until));
-        if (worst.compareTo(buy) >= 0) throw new IllegalStateException("Am Stopp verliert das Papier nichts, daraus folgt keine Stückzahl.");
-        return size(levels, profile, new Piece(buy, worst, at(situation, target, until), situation.currency(), venue, terms.issuer(), terms.type().tariffGroup()));
+        double spread = prices.bid() == null || prices.ask() == null ? 0 : Math.max(0, prices.ask().subtract(prices.bid()).doubleValue());
+        PlanOutlook.Piece piece = new PlanOutlook.Piece() {
+            @Override public double buy(double share) {
+                return (at(situation, share * rate, situation.today()) + spread) * euros;
+            }
+
+            @Override public double sale(double share, int day) {
+                return at(situation, share * rate, situation.today().plusDays(day)) * euros;
+            }
+        };
+        int days = (int) Math.max(0, ChronoUnit.DAYS.between(situation.today(), until));
+        return size(levels, days, piece, profile, fees(venue, terms.issuer(), terms.type().tariffGroup()), situation.currency(), euros);
     }
 
-    private static BigDecimal at(ProductSituation situation, BigDecimal share, LocalDate day) {
-        return situation.priceAt(share, day).orElseThrow(() -> new IllegalStateException("Das Papier lässt sich nicht berechnen."));
+    private static double at(ProductSituation situation, double share, LocalDate day) {
+        return situation.priceAt(BigDecimal.valueOf(share), day).orElseThrow(() -> new IllegalStateException("Das Papier lässt sich nicht berechnen.")).doubleValue();
     }
 
-    /** One piece of what is bought, at the three prices of the plan. */
-    private record Piece(BigDecimal buy, BigDecimal stop, BigDecimal target, String currency, Listing venue, String issuer, String group) {
-    }
-
-    private PlanSize size(PlanLevels levels, TraderProfile usual, Piece piece) {
-        BigDecimal euros = rate(piece.currency(), TraderProfile.CURRENCY);
-        if (levels.pieces().isPresent()) return money(levels.pieces().get(), piece, euros, null);
-        TraderProfile profile = levels.maxLoss() == null || !TraderProfile.CURRENCY.equals(levels.maxLoss().currency()) ? usual : usual.withLossPerTrade(levels.maxLoss());
-        PositionSize size = PositionSize.of(profile, piece.buy(), piece.stop(), euros, null);
-        // The fees depend on the volume, so the number is worked out again with the fees of the last one.
-        for (int round = 0; round < 3; round++) {
-            BigDecimal pieces = size.quantity().max(BigDecimal.ONE);
-            PositionSize next = PositionSize.of(profile, piece.buy(), piece.stop(), euros,
-                    fee(piece, OrderDraft.Side.BUY, pieces, piece.buy(), euros).amount().plus(fee(piece, OrderDraft.Side.SELL, pieces, piece.stop(), euros).amount()));
-            boolean settled = next.quantity().compareTo(size.quantity()) == 0;
-            size = next;
-            if (settled) break;
+    private static PlanSize size(PlanLevels levels, int days, PlanOutlook.Piece piece, TraderProfile usual, PlanOutlook.Fees fees, String currency, double euros) {
+        TraderProfile limits = levels.maxLoss() == null || !TraderProfile.CURRENCY.equals(levels.maxLoss().currency()) ? usual : usual.withLossPerTrade(levels.maxLoss());
+        PlanOutlook outlook;
+        try {
+            outlook = PlanOutlook.of(levels, days, piece, limits, levels.pieces().orElse(null), fees);
+        } catch (IllegalArgumentException impossible) {
+            throw new IllegalStateException(impossible.getMessage(), impossible);
         }
-        return money(size.quantity(), piece, euros, size.limit());
+        return new PlanSize(outlook.quantity(), price(outlook.buy(), euros), price(outlook.atStop(), euros), price(outlook.atTarget(), euros), currency,
+                cents(outlook.stake()), cents(outlook.risk()), cents(outlook.chance()), outlook.costsAssumed(), outlook.limit());
     }
 
-    /** What these pieces cost, and what the sale at the stop and at the target means for the user's money. */
-    private PlanSize money(BigDecimal pieces, Piece piece, BigDecimal euros, PositionSize.Limit limit) {
-        Money none = Money.zero(TraderProfile.CURRENCY);
-        if (pieces.signum() == 0) return new PlanSize(pieces, piece.buy(), piece.stop(), piece.target(), piece.currency(), none, none, none, false, limit);
-        TypicalCosts.Fee buying = fee(piece, OrderDraft.Side.BUY, pieces, piece.buy(), euros);
-        TypicalCosts.Fee stopped = fee(piece, OrderDraft.Side.SELL, pieces, piece.stop(), euros);
-        TypicalCosts.Fee reached = fee(piece, OrderDraft.Side.SELL, pieces, piece.target(), euros);
-        return new PlanSize(pieces, piece.buy(), piece.stop(), piece.target(), piece.currency(), new Money(cents(pieces.multiply(piece.buy()).multiply(euros)), TraderProfile.CURRENCY),
-                result(pieces, piece.buy().subtract(piece.stop()), euros).plus(buying.amount()).plus(stopped.amount()),
-                result(pieces, piece.target().subtract(piece.buy()), euros).minus(buying.amount()).minus(reached.amount()),
-                buying.assumed() || stopped.assumed() || reached.assumed(), limit);
+    private static BigDecimal price(BigDecimal inEuro, double euros) {
+        return euros == 1 ? inEuro : inEuro.divide(BigDecimal.valueOf(euros), MathContext.DECIMAL64).setScale(4, RoundingMode.HALF_UP);
     }
 
-    private static Money result(BigDecimal pieces, BigDecimal each, BigDecimal euros) {
-        return new Money(cents(pieces.multiply(each).multiply(euros)), TraderProfile.CURRENCY);
+    private static Money cents(Money amount) {
+        return new Money(amount.amount().setScale(2, RoundingMode.HALF_UP), amount.currency());
     }
 
-    private static BigDecimal cents(BigDecimal amount) {
-        return amount.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private TypicalCosts.Fee fee(Piece piece, OrderDraft.Side side, BigDecimal pieces, BigDecimal price, BigDecimal euros) {
-        Money volume = new Money(pieces.multiply(price).multiply(euros), TraderProfile.CURRENCY);
-        // What is worthless at the stop is not sold any more.
-        if (volume.signum() <= 0) return new TypicalCosts.Fee(Money.zero(TraderProfile.CURRENCY), false);
-        return TypicalCosts.fee(costs, piece.venue() == null ? "" : piece.venue().exchangeId(), piece.issuer(), piece.group(), side, pieces, volume, clock.instant());
+    private PlanOutlook.Fees fees(Listing venue, String issuer, String group) {
+        Instant now = clock.instant();
+        return (side, pieces, volume) -> TypicalCosts.fee(costs, venue == null ? "" : venue.exchangeId(), issuer, group, side, pieces, volume, now);
     }
 
     private BigDecimal rate(String from, String to) {

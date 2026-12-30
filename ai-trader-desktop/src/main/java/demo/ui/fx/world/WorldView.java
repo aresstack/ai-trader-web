@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The events at one moment with everything the window needs to show, choose and filter them. It is worked out on a
@@ -84,9 +85,14 @@ record WorldView(Instant moment, WorldCases.Board board, List<Entry> entries, in
 
     /** How many events touch each country, by ISO code; the euro area counts for its members. Quiet events are left out. */
     Map<String, Integer> byCountry() {
+        return byCountry(entry -> true);
+    }
+
+    /** The same for the events that pass. */
+    Map<String, Integer> byCountry(Predicate<Entry> wanted) {
         Map<String, Integer> counts = new HashMap<>();
         for (Entry entry : entries) {
-            if (entry.worldCase().state(moment) == WorldCase.State.QUIET) continue;
+            if (entry.worldCase().state(moment) == WorldCase.State.QUIET || !wanted.test(entry)) continue;
             for (String code : entry.places()) counts.merge(code, 1, Integer::sum);
         }
         return counts;

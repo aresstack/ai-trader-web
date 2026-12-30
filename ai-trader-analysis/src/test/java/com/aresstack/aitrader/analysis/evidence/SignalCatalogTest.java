@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.evidence;
 
+import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +49,20 @@ class SignalCatalogTest {
         Set<String> ids = catalog.subjects().stream().map(EvidenceSubject::id).collect(Collectors.toSet());
         for (PatternKind kind : PatternKind.values()) {
             assertTrue(ids.contains(EvidenceIds.pattern(kind.id())) || ids.contains(EvidenceIds.pattern(kind.id(), true)), kind.id());
+        }
+    }
+
+    @Test void actingOnAPatternIsAMeasuredSignalOfTheExpectedDirection() {
+        Map<String, Expectation> expected = catalog.subjects().stream().collect(Collectors.toMap(EvidenceSubject::id, EvidenceSubject::expectation));
+        for (PatternKind kind : PatternKind.values()) {
+            for (boolean upwards : new boolean[] {true, false}) {
+                Expectation direction = switch (kind.direction()) {
+                    case BULLISH -> Expectation.HIGHER;
+                    case BEARISH -> Expectation.LOWER;
+                    case NEUTRAL -> kind.category() == PatternCategory.CANDLE ? Expectation.OPEN : upwards ? Expectation.HIGHER : Expectation.LOWER;
+                };
+                assertEquals(direction, expected.get(PatternSubjects.acting(kind, upwards)), kind.id() + (upwards ? " upwards" : " downwards"));
+            }
         }
     }
 

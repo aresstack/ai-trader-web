@@ -109,9 +109,9 @@ final class ExitPlanner {
             missing = split.missing();
             if (missing.signum() > 0) {
                 findings.add(Finding.warning(Finding.Codes.SPLIT_IMPOSSIBLE, split.message()));
-                alternatives.add(alternative("Gesamtverkauf zum Limit " + Text.price(limit), SaleLeg.State.PLANNED,
+                alternatives.add(alternative("Alles auf einmal zu " + Text.price(limit), SaleLeg.State.PLANNED,
                         available, limit, openAfterExecuted, request, currency));
-                alternatives.add(alternative("Position behalten, bewertet zum Stresskurs " + Text.price(request.stressPrice()),
+                alternatives.add(alternative("Alles behalten, im schlechten Fall zu " + Text.price(request.stressPrice()),
                         SaleLeg.State.STRESS, available, request.stressPrice(), openAfterExecuted, request, currency));
             }
         }

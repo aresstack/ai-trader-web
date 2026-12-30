@@ -2,6 +2,8 @@ package com.aresstack.aitrader.application.workspace;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.news.story.StoryFilter;
+import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.port.WatchlistStore;
 import com.aresstack.aitrader.application.port.WorkspaceStore;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
@@ -97,6 +99,16 @@ class WorkspaceCommandBusTest {
         kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
         assertEquals(comparisons, kept.comparisons());
         assertEquals(List.of("DOJI"), kept.patterns());
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying(), "with a warrant chosen a chart begins with the share behind it");
+        assertTrue(bus.execute(ConfigureChart.productPrices(chart, true)).get().ok());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying());
+        bus.execute(new KeepChart(chart, wanted.withPatternLines(20))).get();
+        kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
+        assertEquals(20, kept.patternLines());
+        assertTrue(kept.productPrices(), "ob der Chart den Schein oder die Aktie zeigt, gehört dem Fenster");
+        bus.execute(ConfigureChart.productPrices(chart, false)).get();
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying());
+        assertFalse(bus.workspace().state().panel(quote).orElseThrow().showsUnderlying(), "Kurse gehören zum Schein");
         PanelSettings before = bus.workspace().state().panel(quote).orElseThrow().settings();
         bus.execute(new KeepChart(quote, wanted)).get();
         assertEquals(before, bus.workspace().state().panel(quote).orElseThrow().settings(), "nur ein Chart hat solche Einstellungen");
@@ -191,19 +203,27 @@ class WorkspaceCommandBusTest {
         String first = bus.execute(new OpenPanel(PanelKind.NEWS, "A", null, false)).get().reference();
         String second = bus.execute(new OpenPanel(PanelKind.NEWS, "GELB", null, false)).get().reference();
         assertNotEquals(first, second);
-        bus.execute(new ConfigureNews(first, null, com.aresstack.aitrader.domain.NewsPeriod.TODAY,
-                java.util.Set.of("dpa"), null)).get();
-        bus.execute(new ConfigureNews(second, null, null, null, java.util.Set.of("US", ""))).get();
-        bus.execute(new ConfigureNews(first, false)).get();
-        var one = (PanelSettings.NewsSettings) bus.workspace().state().panel(first).orElseThrow().settings();
-        var two = (PanelSettings.NewsSettings) bus.workspace().state().panel(second).orElseThrow().settings();
-        assertEquals(com.aresstack.aitrader.domain.NewsPeriod.TODAY, one.period());
-        assertEquals(java.util.Set.of("dpa"), one.sources(), "partial updates keep other filters");
-        assertFalse(one.onlySelectedInstrument());
-        assertTrue(one.countries().isEmpty());
-        assertEquals(com.aresstack.aitrader.domain.NewsPeriod.ALL, two.period());
-        assertEquals(java.util.Set.of("US", ""), two.countries());
-        assertTrue(two.onlySelectedInstrument());
+        var filtered = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT, com.aresstack.aitrader.domain.NewsPeriod.TODAY,
+                java.util.Set.of("dpa"), java.util.Set.of("Zinsen"), java.util.Set.of(StoryRegion.USA));
+        bus.execute(new ConfigureNews(first, filtered)).get();
+        assertEquals(filtered, bus.workspace().state().panel(first).orElseThrow().settings());
+        assertEquals(new PanelSettings.NewsSettings(StoryFilter.Scope.THIS), bus.workspace().state().panel(second).orElseThrow().settings());
+    }
+
+    @Test void anArticleBringsTheWindowItIsReadInAlong() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        for (PanelState open : List.copyOf(bus.workspace().state().panels())) bus.execute(new ClosePanel(open.panelId())).get();
+        events.clear();
+        CommandResult opened = bus.execute(new OpenNewsArticle("demo-1")).get();
+        assertEquals(List.of(PanelKind.NEWS), opened.state().panels().stream().map(PanelState::kind).toList());
+        assertInstanceOf(NewsArticleOpened.class, events.getLast(), "told after the window is there, so the window hears it");
+        // Put away at the side, it comes back instead of being opened a second time.
+        bus.execute(new ShowTool(opened.reference(), false)).get();
+        assertFalse(bus.workspace().state().tools().isOpen(opened.reference()));
+        CommandResult again = bus.execute(new OpenNewsArticle("demo-2")).get();
+        assertEquals(opened.reference(), again.reference());
+        assertTrue(again.state().tools().isOpen(opened.reference()));
+        assertEquals(1, again.state().panels().size());
     }
 
     @Test void panelWindowsMoveMaximizeAndFocusThroughCommands() throws Exception {

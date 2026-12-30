@@ -37,7 +37,8 @@ sich?“, welche Branchen ihn ziehen.
   letzte Stand mit einem Warnzeichen stehen.
 - `BriefingFacts.PRICES` sind immer die Kurse der Heimatbörse, auch wenn der Nutzer auf Tradegate schaut. Gezeigt
   werden Spanne, Kursziele und ähnliche Werte in der Währung des Kurses im Kopf, `PageCurrency` rechnet um. Nur die
-  Geschäftszahlen behalten die Währung, in der die Firma berichtet.
+  Geschäftszahlen behalten die Währung, in der die Firma berichtet. Für KGV, KUV und Dividendenrendite rechnet
+  `SharePrices` den Kurs in diese Währung um, frühere Jahre zum Wechselkurs vom Ende des Geschäftsjahrs.
 - Fremdsprachige Überschriften kommen über `NewsInGerman` auf Deutsch, wie im Nachrichtenfenster.
 - „1 Tag“ ist der laufende Handelstag des Handelsplatzes, vor der Eröffnung und am Wochenende der letzte (`DayWindow`,
   wie im Chart).

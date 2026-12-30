@@ -1,6 +1,8 @@
 package demo.ui.fx.workspace;
 
 import com.aresstack.aitrader.application.port.WorkspaceStore;
+import com.aresstack.aitrader.application.news.story.StoryFilter;
+import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PerspectiveSet;
@@ -166,10 +168,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     node.has("patterns") ? List.copyOf(readStrings(node.path("patterns"))) : null,
                     node.path("patternsHidden").asBoolean(false),
                     node.has("patternFilter") ? node.path("patternFilter").asText() : null,
-                    node.path("patternLines").asInt(0));
-            case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
-                    enumValue(NewsPeriod.class, node.path("period").asText("")),
-                    readStrings(node.path("sources")), readStrings(node.path("countries")));
+                    node.path("patternLines").asInt(0), node.path("productPrices").asBoolean(false));
+            case NEWS -> new PanelSettings.NewsSettings(newsScope(node), enumValue(NewsPeriod.class, node.path("period").asText("")),
+                    readStrings(node.path("sources")), readStrings(node.path("themes")), readRegions(node.path("regions")));
             case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
                     enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
                     decimal(node.path("minimumSize")));
@@ -256,6 +257,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         .put("showVolume", chart.showVolume());
                 if (chart.analysis()) node.put("analysis", true);
                 if (chart.contributions()) node.put("contributions", true);
+                if (chart.productPrices()) node.put("productPrices", true);
                 if (chart.patternsHidden()) node.put("patternsHidden", true);
                 if (chart.patternFilter() != null) node.put("patternFilter", chart.patternFilter());
                 if (chart.patternLines() > 0) node.put("patternLines", chart.patternLines());
@@ -285,9 +287,12 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 }
             }
             case PanelSettings.NewsSettings news -> {
-                node.put("onlySelectedInstrument", news.onlySelectedInstrument()).put("period", news.period().name());
+                node.put("scope", news.scope().name()).put("period", news.period().name());
                 if (!news.sources().isEmpty()) writeStrings(node.putArray("sources"), news.sources());
-                if (!news.countries().isEmpty()) writeStrings(node.putArray("countries"), news.countries());
+                if (!news.themes().isEmpty()) writeStrings(node.putArray("themes"), news.themes());
+                if (!news.regions().isEmpty()) {
+                    writeStrings(node.putArray("regions"), news.regions().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()));
+                }
             }
             case PanelSettings.TimeAndSalesSettings timeAndSales -> node.put("window", timeAndSales.window().name())
                     .put("minimumSize", timeAndSales.minimumSize().toPlainString());
@@ -315,6 +320,22 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         java.util.Set<String> values = new java.util.LinkedHashSet<>();
         for (JsonNode item : node) if (item.isTextual()) values.add(item.asText());
         return values;
+    }
+
+    /** Files from before the choice of a scope only know whether the window kept to its security. */
+    private static StoryFilter.Scope newsScope(JsonNode node) {
+        StoryFilter.Scope scope = enumValue(StoryFilter.Scope.class, node.path("scope").asText(""));
+        if (scope != null) return scope;
+        return node.path("onlySelectedInstrument").asBoolean(true) ? StoryFilter.Scope.THIS : StoryFilter.Scope.ALL;
+    }
+
+    private static java.util.Set<StoryRegion> readRegions(JsonNode node) {
+        java.util.Set<StoryRegion> regions = java.util.EnumSet.noneOf(StoryRegion.class);
+        for (String name : readStrings(node)) {
+            StoryRegion region = enumValue(StoryRegion.class, name);
+            if (region != null) regions.add(region);
+        }
+        return regions;
     }
 
     private static void writeStrings(ArrayNode node, java.util.Set<String> values) {

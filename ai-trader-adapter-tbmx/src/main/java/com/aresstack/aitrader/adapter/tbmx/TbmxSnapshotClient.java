@@ -237,7 +237,9 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         close();
     }
 
+    /** The only way out to the bank. The lock is asked here once more, so that no future kind of request can go around it. */
     private void send(WebSocket target, String message) {
+        TbmxReadOnlyGuard.requireReadOnlyMessage(message);
         try {
             synchronized (sendLock) {
                 target.sendText(message, true).get(8, TimeUnit.SECONDS);

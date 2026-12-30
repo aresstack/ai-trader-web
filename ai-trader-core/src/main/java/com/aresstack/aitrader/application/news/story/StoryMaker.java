@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.news.HeadlineLanguage;
 import com.aresstack.aitrader.application.news.NewsMerger;
+import com.aresstack.aitrader.domain.Isin;
 import com.aresstack.aitrader.domain.news.NewsLink;
 import com.aresstack.aitrader.domain.news.NewsScope;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
@@ -29,7 +30,11 @@ import java.util.function.UnaryOperator;
 final class StoryMaker {
     /** A report tagged with more securities than this is an overview; its tags do not say what it is about. */
     private static final int FEW_TAGS = 5;
+    /** Up to so many tags a report whose title names nobody is about each of them. */
+    private static final int SOLE_TAGS = 2;
     private static final int REMEMBERED = 40_000;
+    /** The category of the broker's site its editors choose the headlines of. */
+    private static final String TOP_NEWS = "Top News";
 
     /** The filter's words for what is reported about companies; the themes of the world situation follow them. */
     static final String FIGURES = "Zahlen und Prognosen";
@@ -74,7 +79,7 @@ final class StoryMaker {
         HeadlineTraits translated = german.apply(report.title()).map(title -> traits(title, report)).orElse(null);
         Set<String> companies = new LinkedHashSet<>(traits.companies());
         if (translated != null) companies.addAll(translated.companies());
-        if (companies.isEmpty() && report.instruments().size() <= 2) companies.addAll(tagged(report));
+        if (companies.isEmpty() && report.instruments().size() <= SOLE_TAGS) companies.addAll(tagged(report));
         return new StoryBundler.Item(report, traits, translated, companies);
     }
 
@@ -97,9 +102,14 @@ final class StoryMaker {
         Set<String> companies = new LinkedHashSet<>(lead.companies);
         items.forEach(item -> companies.addAll(item.companies));
         Set<String> instruments = new HashSet<>();
+        Set<String> subjects = new HashSet<>();
         for (StoryBundler.Item item : items) {
             instruments.addAll(item.report.instruments());
+            item.report.links().stream().filter(link -> link.scope() == NewsScope.COMPANY && Isin.valid(link.key())).map(NewsLink::key).forEach(instruments::add);
             if (item.report.instruments().size() <= FEW_TAGS) companies.addAll(tagged(item.report));
+            subjects.addAll(item.companies);
+            // Nothing named and one or two tags: these are what it is about, also where a tag stands for no company, e.g. gold.
+            if (item.traits.companies().isEmpty() && item.report.instruments().size() <= SOLE_TAGS) subjects.addAll(item.report.instruments());
         }
         List<Company> known = companies.stream().map(reader.companies()::find).flatMap(Optional::stream).toList();
 
@@ -123,10 +133,10 @@ final class StoryMaker {
         boolean rumour = items.stream().filter(item -> item == lead || item.topic() == topic).allMatch(item -> item.traits.rumour());
         List<NewsReport> reports = items.stream().map(item -> item.report).toList();
         NewsStory story = new NewsStory(reports.getFirst().id(), reports, lead.report, time(reports), label, rumour, themes, countries, List.copyOf(companies),
-                instruments, 0, List.of());
+                subjects, instruments, 0, List.of());
         StoryWeight.Verdict verdict = StoryWeight.of(new StoryWeight.Facts(aboutCompany ? topic : null, theme,
                 items.stream().anyMatch(item -> item.traits.decided()), items.stream().anyMatch(item -> item.traits.mandatory()),
-                items.stream().allMatch(item -> item.traits.routine() || item.traits.market()), rumour, story.publishers().size(), known, regions,
+                items.stream().allMatch(item -> item.traits.routine() || item.traits.market()), rumour, story.categories().contains(TOP_NEWS), story.publishers().size(), known, regions,
                 companies.stream().map(stakes::get).filter(Objects::nonNull).toList(), moves.apply(story)));
         return story.with(verdict.weight(), verdict.reasons());
     }
@@ -173,5 +183,11 @@ final class StoryMaker {
 
     Companies companies() {
         return reader.companies();
+    }
+
+    /** The ISIN of the security behind an id a source uses; empty when there is none. */
+    String isin(String id) {
+        String isin = id == null ? null : isins.apply(id);
+        return isin == null ? "" : isin;
     }
 }
