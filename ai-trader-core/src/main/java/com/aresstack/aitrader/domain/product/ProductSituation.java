@@ -98,6 +98,11 @@ public final class ProductSituation {
         return gap;
     }
 
+    /** What everything here is worked out with, for a calculation of one's own; empty when it cannot be valued. */
+    public Optional<ProductCurve> curve() {
+        return Optional.ofNullable(curve);
+    }
+
     // ── Now ─────────────────────────────────────────────────────
 
     /** The prices everything is worked out with; each may be missing. */

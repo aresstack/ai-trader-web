@@ -1,6 +1,7 @@
 package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
+import com.aresstack.aitrader.analysis.derivative.DerivativeModule;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
@@ -13,18 +14,26 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
 import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.Holdings;
+import com.aresstack.aitrader.application.product.ProductDirectory;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.product.ProductLookup;
+import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
+import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import demo.ui.fx.BrokerInstruments;
 import demo.ui.fx.informer.CompanyDesk;
@@ -46,6 +55,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /** The program's data services on the demo's invented companies, as a script's questions meet them. */
 final class DemoLab {
@@ -62,6 +72,8 @@ final class DemoLab {
     /** While true, nobody has logged in to the broker. */
     boolean offline;
     private final Path home;
+    private final TradingEnvironment environment;
+    private final DemoBroker broker;
 
     DemoLab(Path home) {
         this(home, CLOCK);
@@ -69,7 +81,8 @@ final class DemoLab {
 
     DemoLab(Path home, Clock clock) {
         this.home = home;
-        DemoBroker broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
+        environment = TradingEnvironment.forTest(TradingMode.DEMO, clock);
+        broker = DemoBroker.create(environment);
         broker.connect();
         HistoricalDataPort history = broker.historicalDataPort();
         InstrumentSearchPort search = broker.instrumentSearchPort();
@@ -102,6 +115,21 @@ final class DemoLab {
         services.provide(DailyHistory.class, prices);
         services.provide(IndexUniverses.class, new IndexUniverses(indexes::catalog, indexes::composition));
         data = new LabData(context, services, CompanyDesk.lookup(context, false), symbol -> Optional.empty(), clock);
+    }
+
+    /** From now on the demo's warrants and certificates are looked up and calculated as in the program. */
+    void calculateProducts() {
+        DerivativeAnalysis analysis = DerivativeModule.create(environment, null);
+        ProductLinks links = new ProductDirectory(new ProductLookup(broker.tradingData(), analysis, ListingPreference.first(), UnaryOperator.identity())::look, new ProductDirectory.Store() {
+            @Override public List<ProductLink> load() {
+                return List.of();
+            }
+
+            @Override public void save(List<ProductLink> all) {
+            }
+        }, Runnable::run, environment.clock(), () -> !offline);
+        services.provide(ProductSituations.class, new ProductSituations(links, Holdings.of(broker.tradingData()), broker.tradingData(), analysis,
+                MarketDataModule.create(environment, broker.tradingData()), ListingPreference.first(), environment));
     }
 
     /** The program without a single window open: what the user looks at is what a test selects. */
