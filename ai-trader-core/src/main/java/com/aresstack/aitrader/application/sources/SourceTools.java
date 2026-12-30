@@ -50,7 +50,7 @@ public final class SourceTools {
             text.append("- ").append(status.source().name()).append(" [").append(status.source().id()).append("]: ").append(status.text());
             if (status.help() != SourceNeed.Kind.NOTHING) text.append(" | Schritt für den Nutzer: ").append(status.help().step());
             String parts = status.parts().stream().filter(part -> part.state() == SourceStatus.State.DELIVERS)
-                    .map(part -> part.name() + " " + part.items() + " (" + time(part.delivered(), zone) + ")").collect(Collectors.joining(", "));
+                    .map(part -> part.text() + " (" + time(part.delivered(), zone) + ")").collect(Collectors.joining(", "));
             if (!parts.isEmpty()) text.append(" | zuletzt: ").append(parts);
             else if (status.delivered() != null) text.append(" | zuletzt geliefert: ").append(time(status.delivered(), zone));
             text.append(" | wofür: ").append(status.source().delivers());

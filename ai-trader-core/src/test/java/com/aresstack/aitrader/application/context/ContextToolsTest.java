@@ -111,7 +111,7 @@ class ContextToolsTest {
         assertTrue(text.contains("2026-12-28 | SOFR [SOFR] | 3.62 %") && text.contains("Bedingungen der Bank gelten."), text);
         assertTrue(call(toolbox, "data_filings", Map.of("symbol", "")).contains("US-Symbol"));
         assertTrue(call(toolbox, "data_filings", Map.of("symbol", "DEMO")).contains("keine Meldungen"));
-        assertTrue(call(toolbox, "data_sources", Map.of()).contains("Bank [bank]: liefert | zuletzt: Zinssätze 1"),
+        assertTrue(call(toolbox, "data_sources", Map.of()).contains("Bank [bank]: liefert | zuletzt: Zinssätze ("),
                 "asking for the rates told the register that the bank delivers: " + call(toolbox, "data_sources", Map.of()));
         assertTrue(call(toolbox, "data_article", Map.of("url", "https://a.example.com/x")).contains("Hinweis: Hinweis"));
         assertEquals("Keine Nachrichtenquelle eingeschaltet.", call(toolbox, "data_news", Map.of()));

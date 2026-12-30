@@ -59,6 +59,11 @@ public record SourceStatus(DataSource source, State state, SourceNeed need, List
             help = help == null ? SourceNeed.Kind.NOTHING : help;
             took = took == null ? Duration.ZERO : took;
         }
+
+        /** Name and how much came, e.g. "Nachrichten 50"; the number is left out where there is only one thing to give. */
+        public String text() {
+            return items > 1 ? name + " " + items : name;
+        }
     }
 
     public SourceStatus {

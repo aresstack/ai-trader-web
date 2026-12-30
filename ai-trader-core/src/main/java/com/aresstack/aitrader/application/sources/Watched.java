@@ -6,20 +6,38 @@ import com.aresstack.aitrader.application.context.InterestRatesPort;
 import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.insider.InsiderTradesPort;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.port.AnalystRatingsPort;
 import com.aresstack.aitrader.application.port.CompanyReportsPort;
+import com.aresstack.aitrader.application.port.HistoricalDataPort;
+import com.aresstack.aitrader.application.port.MarketDataPort;
+import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
+import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
+import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.NewsHistoryMode;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.context.RateQuote;
+import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 
 /**
  * The program's ports to outside data with an ear on them: each works as before and tells the
@@ -36,6 +54,12 @@ public final class Watched {
     public static final String FORECAST = "Bilanzprognose";
     public static final String EVENTS = "Termine";
     public static final String ARTICLES = "Artikel";
+    public static final String QUOTES = "Kurse";
+    public static final String COURSES = "Kursverläufe";
+    public static final String FILINGS = "Pflichtmeldungen";
+    public static final String INSIDERS = "Insidergeschäfte";
+    private static final Duration TELL_AGAIN = Duration.ofSeconds(30);
+    private static final Duration STILL_GOOD = Duration.ofMinutes(10);
 
     private Watched() {
     }
@@ -264,6 +288,138 @@ public final class Watched {
                 return feed;
             }
         };
+    }
+
+    /** A company without reports of its insiders answers properly with nothing. */
+    public static InsiderTradesPort insiders(DataSources sources, String id, InsiderTradesPort port) {
+        return new InsiderTradesPort() {
+            @Override public String provider() {
+                return port.provider();
+            }
+
+            @Override public String label() {
+                return port.label();
+            }
+
+            @Override public String accessNote() {
+                return port.accessNote();
+            }
+
+            @Override public List<InsiderTransaction> load(String symbol, Set<String> knownFilingIds) {
+                return sources.watch(id, INSIDERS, () -> port.load(symbol, knownFilingIds), List::size);
+            }
+        };
+    }
+
+    /**
+     * The broker's quotes. They arrive many times a second, so the register hears of them now and then only. An
+     * error of one listing says little about the broker: it counts while no other listing delivers.
+     */
+    public static MarketDataPort quotes(DataSources sources, String id, MarketDataPort port) {
+        Pulse pulse = new Pulse(sources, id, QUOTES);
+        return new MarketDataPort() {
+            @Override public MarketDataSnapshot load(Listing listing) {
+                return pulse.ask(() -> port.load(listing), snapshot -> 1);
+            }
+
+            @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
+                return port.subscribe(listing, snapshot -> {
+                    pulse.good(1, Duration.ZERO);
+                    onSnapshot.accept(snapshot);
+                }, failure -> {
+                    pulse.bad(failure);
+                    onError.accept(failure);
+                });
+            }
+
+            @Override public Subscription subscribeDepth(Listing listing, int levels, Consumer<MarketDepthUpdate> onUpdate, Consumer<Throwable> onError) {
+                return port.subscribeDepth(listing, levels, onUpdate, onError);
+            }
+        };
+    }
+
+    /** The broker's candles, told like its quotes. */
+    public static HistoricalDataPort courses(DataSources sources, String id, HistoricalDataPort port) {
+        Pulse pulse = new Pulse(sources, id, COURSES);
+        return new HistoricalDataPort() {
+            @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
+                return pulse.ask(() -> port.load(listing, request), snapshot -> snapshot.candles().size());
+            }
+
+            @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,
+                                                    Consumer<Throwable> onError) {
+                return port.subscribe(listing, request, snapshot -> {
+                    if (!snapshot.candles().isEmpty()) pulse.good(snapshot.candles().size(), Duration.ZERO);
+                    onSnapshot.accept(snapshot);
+                }, failure -> {
+                    pulse.bad(failure);
+                    onError.accept(failure);
+                });
+            }
+        };
+    }
+
+    /** The broker's headlines. */
+    public static NewsPort headlines(DataSources sources, String id, NewsPort port) {
+        Pulse pulse = new Pulse(sources, id, NEWS);
+        return new NewsPort() {
+            @Override public List<NewsHeadline> loadNews() {
+                return pulse.ask(port::loadNews, List::size);
+            }
+
+            @Override public List<NewsHeadline> loadNews(Instant since) {
+                return pulse.ask(() -> port.loadNews(since), List::size);
+            }
+
+            @Override public NewsHistoryMode historyMode() {
+                return port.historyMode();
+            }
+        };
+    }
+
+    /** Tells the register of a stream of answers without telling it of each one. */
+    private static final class Pulse {
+        private final DataSources sources;
+        private final String id;
+        private final String part;
+        private final AtomicLong good = new AtomicLong();
+        private final AtomicLong told = new AtomicLong();
+
+        private Pulse(DataSources sources, String id, String part) {
+            this.sources = sources;
+            this.id = id;
+            this.part = part;
+        }
+
+        private <T> T ask(Supplier<T> request, ToIntFunction<T> items) {
+            long start = System.nanoTime();
+            T answer;
+            try {
+                answer = request.get();
+            } catch (RuntimeException failure) {
+                bad(failure);
+                throw failure;
+            }
+            int found = answer == null ? 0 : items.applyAsInt(answer);
+            if (found > 0) good(found, Duration.ofNanos(System.nanoTime() - start));
+            return answer;
+        }
+
+        private void good(int items, Duration took) {
+            long now = System.nanoTime();
+            good.set(now);
+            long before = told.get();
+            if (before != 0 && now - before < TELL_AGAIN.toNanos() || !told.compareAndSet(before, now)) return;
+            sources.answered(id, part, items, took);
+        }
+
+        private void bad(Throwable failure) {
+            long last = good.get();
+            if (last != 0 && System.nanoTime() - last < STILL_GOOD.toNanos()) return;
+            String reason = failure == null || failure.getMessage() == null || failure.getMessage().isBlank() ? "Abruf fehlgeschlagen" : failure.getMessage();
+            told.set(0);
+            sources.failed(id, part, reason, failure instanceof SourceTrouble trouble ? trouble.help() : null, Duration.ZERO);
+        }
     }
 
     public static ArticleReader articles(DataSources sources, String id, ArticleReader port) {

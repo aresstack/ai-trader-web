@@ -5,12 +5,16 @@ import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.sources.SourceStatus.State;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
@@ -19,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -226,9 +232,70 @@ class DataSourcesTest {
         provider.failure = null;
         watched.marketNews(NOW);
         assertEquals(3, log.size(), log.toString());
-        assertTrue(log.get(0).startsWith("INFO Datenquelle Anbieter eins: liefert (Nachrichten 1 in "), log.get(0));
+        assertEquals("INFO Datenquelle Anbieter eins: liefert (Nachrichten)", log.get(0));
         assertEquals("WARNING Datenquelle Anbieter eins: liefert nicht: Eins antwortet mit Status 500", log.get(1));
-        assertTrue(log.get(2).startsWith("INFO Datenquelle Anbieter eins: liefert"), log.get(2));
+        assertEquals("INFO Datenquelle Anbieter eins: liefert (Nachrichten)", log.get(2));
+        sources.answered("eins", "Termine", 12, Duration.ofMillis(1_260));
+        sources.keepOutOfLog();
+        sources.failed("eins", "Termine", "erfunden", null, Duration.ZERO);
+        assertEquals(3, log.size(), "what is the same state is not said again, and invented states not at all");
+    }
+
+    @Test void aProviderWithSeveralAddressesShowsWhichOfThemFails() {
+        sources.add(source("abo", DataSource.Group.NEWS), null, null);
+        sources.parts("abo", List.of(new SourceStatus.Part("Zölle", State.DELIVERS, "", null, 12, NOW, NOW, null),
+                new SourceStatus.Part("Chips", State.FAILED, "Die Adresse antwortet nicht", null, 0, NOW, null, null)));
+        assertEquals("liefert teilweise: Chips: Die Adresse antwortet nicht", sources.of("abo").orElseThrow().text());
+        assertEquals(NOW, sources.of("abo").orElseThrow().delivered());
+        sources.parts("abo", List.of(new SourceStatus.Part("Zölle", State.DELIVERS, "", null, 12, NOW, NOW, null)));
+        assertEquals("liefert", sources.of("abo").orElseThrow().text(), "the cancelled one is gone");
+        sources.forget("abo");
+        assertEquals(State.UNTRIED, sources.of("abo").orElseThrow().state());
+    }
+
+    @Test void aStreamOfQuotesIsToldOnceInAWhileAndOneSilentListingIsNoOutage() {
+        sources.add(source("broker", DataSource.Group.PRICES), null, null);
+        List<Consumer<MarketDataSnapshot>> quotes = new ArrayList<>();
+        List<Consumer<Throwable>> errors = new ArrayList<>();
+        MarketDataPort port = Watched.quotes(sources, "broker", new MarketDataPort() {
+            @Override public MarketDataSnapshot load(Listing listing) {
+                throw new IllegalStateException("kein Kurs");
+            }
+
+            @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
+                quotes.add(onSnapshot);
+                errors.add(onError);
+                return () -> { };
+            }
+        });
+        List<Throwable> seen = new ArrayList<>();
+        AtomicInteger ticks = new AtomicInteger();
+        port.subscribe(null, tick -> ticks.incrementAndGet(), seen::add);
+        errors.get(0).accept(new IllegalStateException("nicht freigeschaltet"));
+        assertEquals("liefert nicht: nicht freigeschaltet", sources.of("broker").orElseThrow().text());
+        AtomicInteger changes = new AtomicInteger();
+        sources.observe(status -> changes.incrementAndGet());
+        for (int i = 0; i < 100; i++) quotes.get(0).accept(null);
+        assertEquals(State.DELIVERS, sources.of("broker").orElseThrow().state());
+        assertEquals(100, ticks.get(), "every quote reaches the window");
+        assertEquals(1, changes.get(), "the register hears of the first");
+        errors.get(0).accept(new IllegalStateException("kein Kurs an diesem Platz"));
+        assertThrows(IllegalStateException.class, () -> port.load(null));
+        assertEquals(State.DELIVERS, sources.of("broker").orElseThrow().state(), "others deliver");
+        assertEquals(2, seen.size());
+    }
+
+    @Test void whyNothingAnsweredIsSaidInWordsAndWithoutTheAddress() {
+        assertEquals("Die SEC ist nicht erreichbar.", Unreached.describe("Die SEC", new IOException("https://x.example/?key=geheim")));
+        assertEquals("GDELT ist nicht erreichbar (keine Antwort in der erlaubten Zeit).",
+                Unreached.describe("GDELT", new IOException(new java.net.http.HttpTimeoutException("request timed out"))));
+        assertEquals("keine Verbindung in der erlaubten Zeit", Unreached.cause(new java.net.http.HttpConnectTimeoutException("x")));
+        java.net.ConnectException unknown = new java.net.ConnectException();
+        unknown.initCause(new java.nio.channels.UnresolvedAddressException());
+        assertEquals("Adresse nicht gefunden, vielleicht besteht keine Internetverbindung", Unreached.cause(unknown));
+        assertEquals("die Verbindung wurde nicht angenommen", Unreached.cause(new java.net.ConnectException("Connection refused")));
+        assertEquals("die Verbindung brach ab", Unreached.cause(new IOException("Connection reset")));
+        assertEquals("die sichere Verbindung kam nicht zustande", Unreached.cause(new javax.net.ssl.SSLHandshakeException("PKIX")));
     }
 
     @Test void theLastDeliveryIsKnownAfterARestart() {

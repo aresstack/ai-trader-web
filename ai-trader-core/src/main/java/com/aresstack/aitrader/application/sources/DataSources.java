@@ -70,6 +70,7 @@ public final class DataSources {
     private final Map<String, Instant> delivered = new LinkedHashMap<>();
     private final List<Consumer<SourceStatus>> listeners = new CopyOnWriteArrayList<>();
     private Instant saved = Instant.EPOCH;
+    private volatile boolean silent;
 
     public DataSources(Clock clock) {
         this.clock = clock == null ? Clock.systemUTC() : clock;
@@ -220,6 +221,42 @@ public final class DataSources {
         tell(now);
     }
 
+    /**
+     * Everything known about a provider that reads several addresses on its own schedule, e.g. the user's
+     * subscriptions: each address is a part. Replaces what was known before, so a cancelled one is gone.
+     */
+    public void parts(String id, List<Part> parts) {
+        SourceStatus now;
+        synchronized (this) {
+            Entry entry = entries.get(id);
+            if (entry == null) return;
+            entry.parts.clear();
+            for (Part part : parts) {
+                entry.parts.put(part.name(), part);
+                if (part.delivered() != null) delivered.merge(id, part.delivered(), (known, other) -> known.isAfter(other) ? known : other);
+            }
+            now = status(entry);
+        }
+        tell(now);
+    }
+
+    /** A provider delivered at some time before this run, as another part of the program remembers. */
+    public synchronized void deliveredBefore(String id, Instant at) {
+        if (at != null) delivered.merge(id, at, (known, other) -> known.isAfter(other) ? known : other);
+    }
+
+    /** What a provider did so far says nothing any more, e.g. after the user changed its selection or its key. */
+    public void forget(String id) {
+        SourceStatus now;
+        synchronized (this) {
+            Entry entry = entries.get(id);
+            if (entry == null || entry.parts.isEmpty()) return;
+            entry.parts.clear();
+            now = status(entry);
+        }
+        tell(now);
+    }
+
     /** The provider cannot be asked because something is missing, or {@link SourceNeed#NOTHING} once it is there. */
     public void waiting(String id, SourceNeed need) {
         SourceStatus now;
@@ -304,8 +341,14 @@ public final class DataSources {
         return all().stream().map(status -> status.source().id()).toList();
     }
 
+    /** Invented states, e.g. of the demo, have no place in the log. */
+    public void keepOutOfLog() {
+        silent = true;
+    }
+
     /** Forgets every provider, e.g. when the program ends its data sources. */
     public synchronized void clear() {
+        silent = false;
         entries.clear();
         delivered.clear();
         history = History.none();
@@ -355,7 +398,7 @@ public final class DataSources {
 
     /** Says a state once, not with every request that confirms it. */
     private void log(SourceStatus status) {
-        if (status.state() == State.ASKING || status.state() == State.UNTRIED) return;
+        if (silent || status.state() == State.ASKING || status.state() == State.UNTRIED) return;
         String text = status.text();
         synchronized (this) {
             Entry entry = entries.get(status.source().id());
@@ -364,7 +407,7 @@ public final class DataSources {
         }
         StringBuilder line = new StringBuilder("Datenquelle ").append(status.source().name()).append(": ").append(text);
         List<String> parts = status.parts().stream().filter(part -> part.state() == State.DELIVERS)
-                .map(part -> part.name() + " " + part.items() + " in " + seconds(part.took()) + " s").toList();
+                .map(part -> part.text() + (part.took().toMillis() < 50 ? "" : " in " + seconds(part.took()) + " s")).toList();
         if (!parts.isEmpty()) line.append(" (").append(String.join(", ", parts)).append(')');
         LOG.log(status.state() == State.FAILED || status.state() == State.PARTLY ? System.Logger.Level.WARNING : System.Logger.Level.INFO, line.toString());
     }
