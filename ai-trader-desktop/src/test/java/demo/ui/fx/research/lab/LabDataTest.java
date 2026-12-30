@@ -208,7 +208,7 @@ class LabDataTest {
             assertFalse(((LocalDateTime) times.get(row)).isAfter((LocalDateTime) times.get(row - 1)), "newest first");
         }
         assertTrue(List.of("Kaufen", "Halten", "Verkaufen").containsAll(first.columns().get("advice")), first.columns().get("advice").toString());
-        assertTrue(first.columns().get("exact").stream().noneMatch(Boolean.TRUE::equals), "the demo names days only");
+        assertTrue(first.columns().get("exact").stream().allMatch(Boolean.TRUE::equals), "every call of the demo names its minute");
         assertTrue((Double) first.columns().get("target").getFirst() > 0);
         assertEquals(first.rows(), ((Map<?, ?>) first.about().get("consensus")).values().stream().mapToInt(Integer.class::cast).sum());
         assertTrue(first.origin().startsWith("Demo Bank AG (" + BANK + "): Einstufungen von Analysten, "), first.origin());
