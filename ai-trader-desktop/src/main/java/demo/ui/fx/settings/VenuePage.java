@@ -54,6 +54,10 @@ final class VenuePage extends SettingsPage {
                 .row("Reihenfolge der Kennungen", chartExchanges);
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         if (defaults == null) return;
         defaults.update(defaults.policy().withPreferredExchange(preferred.getValue())

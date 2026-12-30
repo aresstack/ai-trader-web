@@ -47,7 +47,8 @@ public final class ViewTools {
                 .register(new DeskTool("view_open",
                         "Open a window or bring it to the front, e.g. kind chart with an instrument to show its chart. "
                                 + "Returns the window's id. A chart needs an instrument. With the name of a perspective, "
-                                + "e.g. Depot, it switches to that perspective; the window of the same name has its own id, e.g. portfolio.",
+                                + "e.g. Depot, it switches to that perspective; the window of the same name has its own id, e.g. portfolio. "
+                                + "einstellungen opens the program's settings.",
                         List.of(new DeskTool.Parameter("kind", "Kind of window as view_list names it, e.g. chart, news, "
                                         + "indices, sectors; or the name of a perspective.",
                                         DeskTool.Kind.TEXT, true),
@@ -65,7 +66,9 @@ public final class ViewTools {
                         "What a window shows right now: its settings with their choices, its buttons and menus, its "
                                 + "tables row by row, and what it paints, e.g. the patterns recognised in a chart with "
                                 + "their ids. Read before you talk about a window, so you say what the user sees. "
-                                + "The panel programm is the main window itself: menu, search, side bars, status bar.",
+                                + "The panel programm is the main window itself: menu, search, side bars, status bar. The panel "
+                                + "einstellungen is the program's settings, open or not: what can be set, where, and what it stands on; "
+                                + "containing adds the explanations, e.g. Meldungen or Finnhub.",
                         List.of(panel,
                                 new DeskTool.Parameter("rows", "Most rows per table. Default " + DEFAULT_ROWS + ".", DeskTool.Kind.NUMBER, false),
                                 new DeskTool.Parameter("from", "First row to list, counted from 1. Default 1.", DeskTool.Kind.NUMBER, false),
@@ -149,6 +152,10 @@ public final class ViewTools {
                     + "Abdocken und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
             text.append("Das Hauptfenster selbst (Menü, Suche, Perspektiven, Seitenleisten, Statusleiste) heißt für view_read und view_point ")
                     .append(Stagehand.PROGRAM).append('.');
+            for (GuidedWindow window : hands.guided()) {
+                text.append("\n„").append(window.title()).append("“ heißt ").append(window.name()).append(window.showing() ? " und ist offen" : "")
+                        .append(": view_read sagt, was dort steht, view_point zeigt die Stelle und öffnet es dafür. Eingeben kann dort nur der Nutzer.");
+            }
             return text.toString();
         });
     }
@@ -160,6 +167,11 @@ public final class ViewTools {
     }
 
     private String open(String kind, String instrument) {
+        GuidedWindow beside = hands.guided(kind).orElse(null);
+        if (beside != null) {
+            hands.open(kind, "");
+            return "„" + beside.title() + "“ steht offen neben den anderen Fenstern. view_point zeigt dem Nutzer darin eine Stelle.";
+        }
         PanelKind known = Stagehand.kind(kind).filter(host::offers).orElse(null);
         boolean perspective = hands.perspectives().stream().anyMatch(name -> name.equalsIgnoreCase(kind.strip()));
         if (known == null && !perspective) {
@@ -183,10 +195,13 @@ public final class ViewTools {
     }
 
     private String arrange(String panel, String action) {
-        String id = hands.panelId(panel);
-        String name = hands.title(id);
         String wanted = action.strip().toLowerCase(Locale.ROOT);
-        if (wanted.startsWith("schlie") || wanted.equals("close")) {
+        boolean close = wanted.startsWith("schlie") || wanted.equals("close");
+        GuidedWindow beside = hands.guided(panel).orElse(null);
+        if (beside != null && !close) throw new IllegalArgumentException("„" + beside.title() + "“ kannst du nur öffnen und schließen.");
+        String id = beside != null ? beside.name() : hands.panelId(panel);
+        String name = hands.title(id);
+        if (close) {
             hands.close(id);
             return "Das Fenster „" + name + "“ ist geschlossen.";
         }

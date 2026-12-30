@@ -6,9 +6,12 @@ import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.Expectation;
+import com.aresstack.aitrader.domain.evidence.ExpectedFluctuation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.Situation;
+import com.aresstack.aitrader.domain.evidence.TypicalWarrant;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -103,6 +106,42 @@ class MeasurementTest {
         assertEquals(LocalDate.ofEpochDay(20_099), reports.get(0).to());
     }
 
+    /** The same purchases with a warrant: bought and sold on the same days, priced by what was known when it was bought. */
+    @Test void aWarrantIsReckonedForThePurchasesWithEnoughPricesBeforeThem() {
+        List<ShareSignals> shares = new ArrayList<>();
+        for (int i = 0; i < 6; i++) shares.add(steady(i, 100, 1, Map.of()));
+        shares.add(steady(6, 100, 2, Map.of("a", new int[] {59, 60, 70})));
+        Outcome outcome = overall(new Measurement(shares, 0.7), "a").after(10).orElseThrow();
+        assertEquals(3, outcome.cases());
+        WarrantOutcome warrant = outcome.warrant().orElseThrow();
+        assertEquals(2, warrant.cases(), "the first one has too few prices before it");
+        TypicalWarrant typical = new TypicalWarrant(10);
+        double fluctuation = Math.log(1.02) * Math.sqrt(252), usual = Math.log(1.01) * Math.sqrt(252);
+        assertEquals(typical.result(outcome.mean(), fluctuation, fluctuation), warrant.mean(), 0.05);
+        assertEquals(typical.result(outcome.usualMean(), usual, usual), warrant.usualMean(), 0.05);
+        assertEquals(100, warrant.gains());
+        assertEquals(100, warrant.usualGains());
+    }
+
+    /** A warrant is dear on the day of a crash and cheaper once the share has calmed down. */
+    @Test void afterACrashTheWarrantIsPricedByWhatWasExpectedOnEitherDay() {
+        List<ShareSignals> shares = new ArrayList<>();
+        for (int i = 0; i < 6; i++) shares.add(steady(i, 140, 0.8, Map.of()));
+        ShareSignals fallen = steady(6, 140, 0.8, Map.of("a", new int[] {100}));
+        for (int i = 100; i < fallen.size(); i++) {
+            fallen.close()[i] *= 0.9f;
+            if (i > 100) fallen.open()[i] *= 0.9f;
+        }
+        shares.add(fallen);
+        Outcome outcome = overall(new Measurement(shares, 0.7), "a").after(10).orElseThrow();
+        WarrantOutcome warrant = outcome.warrant().orElseThrow();
+        assertEquals(outcome.usualMean(), outcome.mean(), 0.01, "the share itself does as well as the others");
+        float[] expected = ExpectedFluctuation.of(fallen.close());
+        assertTrue(expected[110] < expected[100]);
+        assertEquals(new TypicalWarrant(10).result(outcome.mean(), expected[100], expected[110]), warrant.mean(), 0.01);
+        assertTrue(warrant.mean() < 0.8 * warrant.usualMean(), warrant.toString());
+    }
+
     // ── Whole markets ───────────────────────────────────────────
 
     /** Prices without memory: nothing may be found, and the stated range must hold what it promises. */
@@ -142,6 +181,9 @@ class MeasurementTest {
         assertTrue(ten.low() < 2 && ten.high() > 2, ten.toString());
         assertTrue(ten.checkAdvantage() > 0.8, ten.toString());
         assertTrue(ten.higher() > ten.usualHigher());
+        WarrantOutcome warrant = ten.warrantIfEnough().orElseThrow();
+        // A warrant multiplies it, but not as often as usual: after a loss it is dear and gets cheaper from then on.
+        assertTrue(warrant.advantage() > 2 * ten.advantage() && warrant.gains() > warrant.usualGains() + 3, ten.advantage() + ", " + warrant);
         assertTrue(report.after(1).orElseThrow().advantage() < 1);
         // Nothing more comes on top after the ten days.
         assertTrue(report.after(20).orElseThrow().low() < 2.1);

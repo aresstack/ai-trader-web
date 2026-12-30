@@ -28,6 +28,32 @@ steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
   der Perspektive gespeichert (`PanelSettings.WatchlistSettings`). Zwei Watchlist-Fenster können verschiedene Listen
   verschieden zeigen. Werte und Gruppen gehören zur Liste und stehen in `watchlists.xml`.
 
+## Der Stern: auf die Liste und wieder herunter
+
+Ein Stern steht neben dem Namen im Chart, vor jeder Zeile einer Liste, die sich selbst füllt, in der Suche und bei den
+Optionsscheinen und Zertifikaten. Er spricht überall von denselben Listen (`StarLists`):
+
+| Lage | Welche Listen zählen | Klick |
+| --- | --- | --- |
+| Eine **Standardliste** ist festgelegt | nur sie, auch wenn sie in keinem Fenster offen ist | legt den Wert darauf oder nimmt ihn herunter |
+| Keine Standardliste, **eine** eigene Liste ist offen | diese eine; dieselbe Liste in zwei Fenstern zählt einmal | ebenso |
+| Keine Standardliste, **mehrere** eigene Listen sind offen | alle offenen | öffnet unter dem Stern ein Menü mit einem Haken je Liste |
+| Keine eigene Liste ist offen | alle eigenen | bei einer direkt, bei mehreren das Menü |
+
+- **Leer, schraffiert, gelb:** Der Wert steht auf keiner, auf einigen oder auf allen Listen, die zählen. Der Tooltip nennt sie
+  beim Namen und sagt auch, auf welchen anderen Listen der Wert steht.
+- Das Menü bleibt offen, solange man Haken setzt: oben die Listen, die zählen, darunter die übrigen. Ein **Rechtsklick** auf
+  den Stern öffnet es immer, auch mit Standardliste.
+- **Standardliste:** Liste wählen, dann im Menü „…“ auf „Als Standard festlegen“. Es gibt höchstens eine, am Anfang keine. „Nicht mehr
+  Standard“ hebt sie auf, eine andere Liste löst sie ab. In der Auswahl trägt sie einen kleinen Stern. Gespeichert wird sie unter
+  `watchlist/standard.json`.
+- **Verschieben:** Rechtsklick auf eine Zeile, „Verschieben nach“, Liste wählen. Alle markierten Zeilen gehen mit einem Klick
+  mit und behalten, seit wann und zu welchem Kurs sie beobachtet werden. Steht ein Wert dort schon, verschwindet er nur hier. `Strg+Z` bringt alles
+  an seinen alten Platz zurück.
+
+Wer selbst einen Wert anbietet, baut keinen eigenen Weg zur Watchlist, siehe
+[Der Stern: `StarButton` und `Stars`](bausteine.md#der-stern-starbutton-und-stars).
+
 ## Listen, die sich selbst füllen
 
 Unter den eigenen Listen stehen in der Auswahl fünf, die niemand pflegen muss. Sie tragen ein kleines Bild, damit man sie
@@ -42,9 +68,7 @@ unterscheiden kann:
 | Ideen und Rücksetzer | Kaufideen, Ideen, denen noch ein Schritt fehlt, und die acht auffälligsten Rücksetzer der Woche | nach dem Rang |
 
 - Sie lassen sich nicht ändern und nicht löschen, im Menü „…“ aber ausblenden und unter „Automatische Listen“ zurückholen.
-- **Der Stern vor einer Zeile** legt den Wert auf die erste eigene Liste, dieselbe, von der auch der Stern im Chart
-  spricht. Ausgefüllt heißt: steht schon dort, ein Klick nimmt ihn wieder heraus. Wo ohnehin nur eigene Werte stehen,
-  gibt es keinen Stern.
+- **Der Stern vor einer Zeile** ist derselbe wie im Chart. Wo ohnehin nur eigene Werte stehen, gibt es keinen Stern.
 - Der Hinweis nennt zuerst den Grund, warum der Wert auf dieser Liste steht („Kaufidee, Ziel +12 %“), außer etwas
   braucht heute dringender Aufmerksamkeit.
 - Eine gewählte Liste beginnt immer mit ihrer ersten Zeile. Ist die Spalte zu schmal für ihren Namen, steht in der Auswahl
@@ -125,6 +149,7 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `WatchPreview`, `WatchFooter`, `WatchBar`, `WatchMenus` | Vorschau, Fußzeile, Leiste, Menüs |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
 | `ListChoice`, `RowStar` | ein Eintrag der Listenauswahl, der Stern vor einer Zeile |
+| `StarLists` (Core), `Stars`, `StarButton` | welche Listen ein Stern meint, was ein Klick tut, der Stern als Knopf |
 
 ## Grenzen
 

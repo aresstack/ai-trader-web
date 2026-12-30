@@ -111,7 +111,7 @@ class BrowserPythonRoomTest {
                 print(round(scipy.stats.norm.cdf(0), 3))
                 """);
         assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
-        assertEquals("True\nTrue\n0.5\n", text(report));
+        assertEquals("True\nTrue\n0,5\n", text(report));
     }
 
     /** Models draw for a wide sheet of paper out of habit, and call for a layout that the page undoes. */
@@ -190,12 +190,51 @@ class BrowserPythonRoomTest {
                 {"Rendite %": 12.3456, "Trades": 14, "Zeitraum": "2024 bis 2026", "Jahr": 2025}
                 """);
         assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
-        assertEquals("Die letzten Tage:\n0.5 [0.25]\n", text(report));
+        assertEquals("Die letzten Tage:\n0,5 [0,25]\n", text(report));
         List<PythonReport.Table> tables = report.parts().stream().filter(PythonReport.Table.class::isInstance).map(PythonReport.Table.class::cast).toList();
         assertEquals(2, tables.get(0).rows().size());
         assertEquals(List.of(List.of("A", 1.5), List.of("C", 2.25), List.of("B", 3.0)), tables.get(1).rows(), "row numbers out of order say nothing");
         assertEquals(List.of("slope", 2.0), tables.get(2).rows().getFirst());
         assertEquals(List.of(List.of("Rendite %", "12,35"), List.of("Trades", "14"), List.of("Zeitraum", "2024 bis 2026"), List.of("Jahr", "2025")), tables.get(3).rows());
+    }
+
+    /** Between words a figure reads as everywhere else in the program; what is no figure stays as it is. */
+    @Test void printedFiguresAreGerman() {
+        PythonReport report = run(room, """
+                print(f"Der Kurs stieg um {3.456:.1f} % auf {1234567.891:,.2f} EUR, das sind {-0.5:+.1f} Punkte.")
+                print("Am 24.12. um 9.30 Uhr, seit dem 01.03.2024, Version 3.14.2, also 12.345 Stück")
+                print({"beta": 1.25})
+                print([0.5, 1.75])
+                """);
+        assertEquals("""
+                Der Kurs stieg um 3,5 % auf 1.234.567,89 EUR, das sind -0,5 Punkte.
+                Am 24.12. um 9.30 Uhr, seit dem 01.03.2024, Version 3.14.2, also 12.345 Stück
+                {'beta': 1.25}
+                [0.5, 1.75]
+                """, text(report));
+    }
+
+    /** What a script asked for and did not get comes last, whatever it shows in between. */
+    @Test void whatIsMissingStandsBelowTheResult() {
+        PythonReport report = run(room, """
+                c = desk.closes(["SAP", "Unbekannt", "Siemens"], days=60)
+                desk.closes(["Unbekannt", "SAP"], days=60)
+                print("Verglichen sind", c.shape[1], "Werte.")
+                show(c.tail(2))
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
+        assertEquals(List.of(new PythonReport.Text("Verglichen sind 2 Werte.\n"), new PythonReport.Text("Ohne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert.\n")),
+                report.parts().stream().filter(PythonReport.Text.class::isInstance).toList());
+        assertInstanceOf(PythonReport.Table.class, report.parts().get(1));
+        assertEquals("fertig\n\nOhne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert.\n", text(run(room, "c = desk.closes(['SAP', 'Unbekannt'])\nprint('fertig')")));
+    }
+
+    @Test void aColumnHasAsManyDecimalsAsItsFiguresNeed() {
+        PythonReport report = run(room, """
+                pd.DataFrame({"Kurs": [101.5, 98.25], "Zusammenhang": [0.0, 0.62], "Dollar je Euro": [0.8512, 0.8547], "Anteil": [0.012, 0.031],
+                              "Umsatz": [1250000.5, 980000.25], "Fälle": [12.0, 30.0]})
+                """);
+        assertEquals(List.of(2, 2, 4, 4, 0, 0), TestRoom.table(report).columns().stream().map(PythonReport.Column::digits).toList());
     }
 
     @Test void aWrongNameIsAnsweredWithTheRightOnes() {
@@ -220,6 +259,7 @@ class BrowserPythonRoomTest {
         PythonReport unknown = run(room, "desk.prices('Unbekannt')");
         assertEquals(PythonReport.End.ERROR, unknown.end());
         assertEquals("Zu „Unbekannt“ gibt es keinen Wert.", unknown.error());
+        assertEquals(List.of(), unknown.place(), "the script is not to blame");
         PythonReport missing = run(room, "import seaborn");
         assertTrue(missing.error().contains("seaborn") && missing.error().contains("matplotlib"), missing.error());
     }
@@ -254,8 +294,7 @@ class BrowserPythonRoomTest {
         assertEquals("Rendite % nach 20 Tagen", purchases.title());
         assertEquals(List.of("count", 2L), purchases.rows().getFirst().subList(0, 2), "two reports of one day are one entry, the youngest is too young");
         assertEquals("SAP und Siemens gegen den DAX", TestRoom.picture(report).title());
-        assertTrue(TestRoom.text(report).contains("Ohne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert."), TestRoom.text(report));
-        assertTrue(TestRoom.text(report).endsWith("3649 True (1, 8)\n"), TestRoom.text(report));
+        assertTrue(TestRoom.text(report).endsWith("3649 True (1, 8)\nOhne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert.\n"), TestRoom.text(report));
     }
 
     /** A notebook's habits: display() for several things, and drawing without importing the library. */

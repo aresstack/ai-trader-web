@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Fit;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Outcome;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
+import com.aresstack.aitrader.domain.trading.derivative.ProductPurchase;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Valuation;
 import com.aresstack.aitrader.domain.trading.derivative.pricing.OptionMath;
@@ -95,6 +96,31 @@ final class ExpectationEngine {
                 perUnit(terms, inputs, greeks.delta()), volatility, curve.volatilityFitted(), Optional.of(greeks), fit, score(position, expectation, inputs), findings));
     }
 
+    /** The purchase of an answer again, with the same pieces, the same fees and the same curve. */
+    Optional<ProductPurchase> purchase(ProductAnswer answer, Money stake, MarketInputs inputs) {
+        DerivativeTerms terms = answer.terms();
+        String currency = answer.invested().currency();
+        BigDecimal most = stake == null || !stake.currency().equalsIgnoreCase(currency) ? answer.quantity()
+                : stake.amount().divide(answer.ask(), 0, RoundingMode.DOWN).max(BigDecimal.ONE);
+        return FittedCurve.of(valuer, terms, answer.bid(), answer.ask(), inputs, new ArrayList<>()).map(curve -> {
+            String venue = fees.usualVenue(terms, inputs, most, most.multiply(answer.ask()), currency);
+            Position position = new Position(terms, venue, inputs, curve, answer.ask(), answer.quantity(), currency, 0);
+            return new ProductPurchase() {
+                @Override public ProductAnswer answer() {
+                    return answer;
+                }
+
+                @Override public ProductCurve curve() {
+                    return curve;
+                }
+
+                @Override public Outcome sell(double underlying, int day, double volatilityShift) {
+                    return position.at(underlying, day, volatilityShift);
+                }
+            };
+        });
+    }
+
     /** One purchase and what selling it on the day brings at any price of the underlying. */
     private final class Position {
         final DerivativeTerms terms;
@@ -141,8 +167,12 @@ final class ExpectationEngine {
         }
 
         Outcome at(double underlying, int when) {
+            return at(underlying, when, 0);
+        }
+
+        Outcome at(double underlying, int when, double volatilityShift) {
             boolean touched = touched(curve, underlying);
-            double price = curve.sale(underlying, when, 0, touched);
+            double price = curve.sale(underlying, when, volatilityShift, touched);
             double result = result(price, curve.settled(when) || touched && terms.type().hasBarrier());
             return new Outcome(BigDecimal.valueOf(underlying).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros(),
                     BigDecimal.valueOf(price).setScale(4, RoundingMode.HALF_UP), money(result, currency),

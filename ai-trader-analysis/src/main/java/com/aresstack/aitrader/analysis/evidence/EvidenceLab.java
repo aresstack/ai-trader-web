@@ -95,6 +95,12 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             }
             return new Answers(results.rules(), reports, results.phases(), results.securities(), results.newestDay(), results.measuredAt());
         }
+
+        /** Whether what a warrant had brought was reckoned as well. */
+        boolean withWarrants() {
+            return reports.values().stream().flatMap(found -> found.values().stream()).flatMap(report -> report.outcomes().stream())
+                    .anyMatch(outcome -> outcome.warrant().isPresent());
+        }
     }
 
     /**
@@ -319,8 +325,8 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             // Everything can be computed again from the prices.
             LOG.log(Level.WARNING, "Die gespeicherte Messung ließ sich nicht lesen und wird neu gerechnet.", failure);
         }
-        // Found by older rules or never put together: then the results have to follow.
-        if (!answers.rules().equals(rules)) outdated();
+        // Found by older rules, never put together, or from the time before the warrants: then the results have to follow.
+        if (!answers.rules().equals(rules) || !answers.withWarrants()) outdated();
         report(0, 0);
         tell();
     }

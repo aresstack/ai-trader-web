@@ -1,6 +1,13 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.adapter.local.watchlist.JsonWatchMemory;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.workspace.ActiveDesk;
+
+import java.util.List;
 
 /**
  * Entry point of the watchlist that thinks along: provides the {@link WatchDesk} all watchlist windows share. Other parts of
@@ -12,6 +19,11 @@ public final class WatchlistFeature {
     }
 
     public static void install(ResearchSetup setup) {
-        setup.services().provide(WatchDesk.class, WatchDesk.of(setup));
+        ResearchServices services = setup.services();
+        services.provide(WatchDesk.class, WatchDesk.of(setup));
+        Stars stars = new Stars(setup.context(), JsonWatchMemory.standard(setup.folder("watchlist").resolve("standard.json")));
+        services.provide(Stars.class, stars);
+        services.find(InstrumentActions.class).ifPresent(actions -> actions.register("watchlist", 400, target -> services.find(ActiveDesk.class)
+                .map(desk -> List.of(stars.entry(desk.get(), InstrumentTransfer.of(target.instrument(), target.listing())))).orElse(List.of())));
     }
 }

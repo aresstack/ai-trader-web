@@ -96,6 +96,23 @@ class OrderTicketFocusTest {
         focus(industry);
         await("another security", () -> INDUSTRY.equals(security()));
         assertFalse(unfinished(), "an order that went out is not begun");
+
+        // Another window comes to the front while the last question is still open.
+        enter("order-quantity", "5");
+        focus(bank);
+        await("the bank again", () -> BANK.equals(security()) && unfinished());
+        onFx(() -> {
+            type().setValue(OrderDraft.Type.MARKET);
+            number("order-quantity").setText("3");
+            return null;
+        });
+        press("order-send");
+        await("the question", () -> onFx(() -> control("order-confirm-send", ButtonBase.class).isPresent()));
+        focus(industry);
+        await("its own entries", () -> INDUSTRY.equals(security()) && "5".equals(entered("order-quantity")) && unfinished());
+        press("order-confirm-send");
+        await("what went out is not offered once more", () -> !unfinished());
+        assertEquals("5", entered("order-quantity"), "the other order is untouched");
     }
 
     @Test void anOrderPreparedElsewhereGoesToItsOwnSecurityAndVenue() throws Exception {

@@ -53,13 +53,16 @@ public final class OwnOrders implements NearOrderCondition.Orders {
      * @param currency the currency the broker states prices in, or empty
      */
     public static List<Happening> executed(OwnOrderFeed.State state, Function<String, String> names, String currency, Instant now) {
-        List<Happening> executed = new ArrayList<>();
+        return executed(state).stream().map(order -> happening(order, names, currency, now)).toList();
+    }
+
+    /** The orders of which more pieces are executed than in the state before. */
+    public static List<BrokerOrder> executed(OwnOrderFeed.State state) {
+        List<BrokerOrder> executed = new ArrayList<>();
         for (OwnOrderBook.Change change : state.changes()) {
             boolean more = change.executed() != null && change.executed().signum() > 0 && (change.added() || change.executionChanged());
             boolean filled = change.status() == OrderLifecycleStatus.FILLED && change.previousStatus() != OrderLifecycleStatus.FILLED;
-            if (!more && !filled) continue;
-            state.orders().stream().filter(order -> order.id().equals(change.orderId())).findFirst()
-                    .ifPresent(order -> executed.add(happening(order, names, currency, now)));
+            if (more || filled) state.orders().stream().filter(order -> order.id().equals(change.orderId())).findFirst().ifPresent(executed::add);
         }
         return executed;
     }

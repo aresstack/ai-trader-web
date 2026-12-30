@@ -46,6 +46,8 @@ public final class ReferenceRates implements InterestRateSource {
     static final Duration REFRESH_AFTER = Duration.ofHours(12);
     /** After a failed refresh, wait this long before the next attempt. */
     static final Duration RETRY_AFTER = Duration.ofMinutes(30);
+    /** The Treasury has no page for a year before the rates of its first working day are out; so many days that takes at most. */
+    private static final int WITHOUT_PAGE = 7;
     /** History kept for replays. */
     static final int HISTORY_YEARS = 3;
     private static final int SCHEMA = 1;
@@ -135,7 +137,15 @@ public final class ReferenceRates implements InterestRateSource {
         List<Reading> treasury = new ArrayList<>();
         for (int year = startDay("USD", today).getYear(); year <= today.getYear(); year++) {
             String address = TREASURY + year + "/all?type=daily_treasury_yield_curve&field_tdr_date_value=" + year + "&page&_format=csv";
-            treasury.add(() -> merge("USD", PublishedRates.treasury(transport.get(URI.create(address)))));
+            boolean justBegun = year == today.getYear() && today.getDayOfYear() <= WITHOUT_PAGE;
+            treasury.add(() -> {
+                try {
+                    return merge("USD", PublishedRates.treasury(transport.get(URI.create(address))));
+                } catch (Unreached.Refused refused) {
+                    if (justBegun && refused.status() == 404) return false;
+                    throw refused;
+                }
+            });
         }
         Outcome fromBank;
         Outcome fromTreasury;

@@ -1,7 +1,8 @@
 """The program's data for a script: prices, key figures, news, patterns, dates. Read only.
 
-Everything comes from what the program itself knows and may show. There is no way from here to an account, an
-order, a password, a file or the network. Times are plain local times of the program, without a time zone.
+Everything comes from what the program itself knows and may show. Of the depot that is which shares are in it. There
+is no way from here to an account, an order, a password, a file or the network. Times are plain local times of the
+program, without a time zone.
 """
 import json
 import time as _time
@@ -11,13 +12,15 @@ import pandas as pd
 import _room
 
 __all__ = ["search", "members", "market", "prices", "closes", "patterns", "track_record", "signals", "fundamentals", "dividends",
-           "analysts", "insiders", "news", "events", "rates", "now", "DataError"]
+           "earnings", "analysts", "insiders", "news", "events", "rates", "now", "DataError"]
 
 # What the running script has asked for already; the next one gets it fresh.
 _kept = {}
 _now = None
 # How long the running script has waited for data.
 _waited = 0.0
+# What the user has to know about the data; it stands below everything the script shows.
+_remarks = []
 
 
 class DataError(Exception):
@@ -28,6 +31,12 @@ def _begin(settings):
     global _now, _waited
     _now, _waited = pd.Timestamp(settings["now"]), 0.0
     _kept.clear()
+    _remarks.clear()
+
+
+def _remark(text):
+    if text not in _remarks:
+        _remarks.append(text)
 
 
 def _ask(source, /, **question):
@@ -71,7 +80,8 @@ def search(text, limit=10):
 
 
 def members(index):
-    """Members of a share index as they are today: name, isin. For example DAX, MDAX, S&P 500, Nasdaq 100, Dow Jones."""
+    """Members of a share index as they are today, e.g. DAX, MDAX, S&P 500, Nasdaq 100, Dow Jones, or the shares in one
+    of the user's watchlists, or in the depot ("Mein Depot"), those behind warrants included: name, isin."""
     return _frame(_ask("members", index=str(index)))
 
 
@@ -97,18 +107,18 @@ def prices(name, days=365, period="1d", start=None):
 def closes(names, days=365, period="1d", start=None):
     """Closing prices of several instruments side by side, one column each, in the currency each trades in.
 
-    Instruments without prices are left out and printed; attrs: currency and missing, both by name.
+    Instruments without prices are left out, which is said below the result; attrs: currency and missing, both by name.
     """
     names = [names] if isinstance(names, str) else [str(name) for name in names]
     answer = _ask("closes", names=names, days=int(days), period=str(period), start=_day(start))
     frame = _frame(answer, "time")
     missing = frame.attrs.get("missing", {})
     for name, reason in list(missing.items())[:5]:
-        print(f"Ohne {name}: {reason}")
+        _remark(f"Ohne {name}: {reason}")
     if len(missing) > 5:
-        print(f"Ohne {len(missing) - 5} weitere, siehe attrs['missing'].")
+        _remark(f"Ohne {len(missing) - 5} weitere, siehe attrs['missing'].")
     if frame.attrs.get("note"):
-        print(frame.attrs["note"])
+        _remark(frame.attrs["note"])
     return frame
 
 
@@ -156,6 +166,19 @@ def fundamentals(name, by="year"):
 def dividends(name):
     """Dividends of a share: period, day, amount, currency, note."""
     return _frame(_ask("dividends", name=str(name)))
+
+
+def earnings(name):
+    """The last reports of a company (at most 8) and what the price made of each, newest first.
+
+    day (of the report), period, eps, eps_forecast, revenue, revenue_forecast, currency, surprise (in percent), verdict
+    (besser als erwartet, schlechter als erwartet, wie erwartet or empty), session (the trading day that answered), move
+    (of the price on it, in percent), two_days (True: the hour of the report is unknown, the move covers two trading
+    days). attrs: name, isin, next (the day of the next report as text, empty when unknown), note (what is missing).
+    """
+    frame = _frame(_ask("earnings", name=str(name)))
+    # Without any reaction the column holds nothing, and nothing has no type.
+    return frame.astype({column: "float64" for column in ("eps", "eps_forecast", "revenue", "revenue_forecast", "surprise", "move")})
 
 
 def analysts(name):

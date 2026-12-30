@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.daily.DailyReports;
 import com.aresstack.aitrader.application.daily.DailySchedule;
 import com.aresstack.aitrader.application.daily.DailySettings;
 import com.aresstack.aitrader.application.daily.DailySources;
+import com.aresstack.aitrader.application.daily.ReportWish;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
@@ -112,7 +113,7 @@ class NewsroomTest implements DailySources, PlainModel {
         // The notice leads to the report, its button reads it aloud.
         told.getFirst().open().run();
         await("the window", () -> opened.get() == 1);
-        assertEquals(new Newsroom.Wanted("2026-03-03-073000-morgen", false), onFx(() -> room.wantedProperty().get()));
+        assertEquals(new ReportWish("2026-03-03-073000-morgen", false, ""), onFx(() -> room.wantedProperty().get()));
         Notice.Action aloud = told.getLast().actions().getFirst();
         assertEquals("Vorlesen", aloud.label());
         aloud.run().run();
@@ -219,6 +220,33 @@ class NewsroomTest implements DailySources, PlainModel {
         now = at(TUESDAY, 13, 0);
         room.prepare();
         settle();
+        assertEquals(1, asked);
+    }
+
+    /** At six in the evening New York has just opened: the report on the day is not worth much before it has closed. */
+    @Test void aReportFromBeforeItsTimeIsWrittenAgainOnceThatTimeHasCome() throws Exception {
+        now = at(TUESDAY, 18, 0);
+        assertTrue(room.prepare());
+        await("the first one", () -> written().equals(List.of(DailyKind.EVENING)));
+        now = at(TUESDAY, 22, 14);
+        assertFalse(room.prepare(), "nothing has changed yet");
+        now = at(TUESDAY, 22, 15);
+        assertTrue(room.prepare());
+        await("the one that knows the close", () -> written().equals(List.of(DailyKind.EVENING, DailyKind.EVENING)));
+        settle();
+        assertFalse(room.prepare());
+        assertEquals(0, asked);
+
+        // What the advisors wrote has cost something, so it is not thrown over by itself.
+        now = at(TUESDAY.plusDays(1), 18, 0);
+        onFx(() -> {
+            room.write(DailyKind.EVENING, DailyReports.Words.ADVISORS);
+            return null;
+        });
+        await("the advisors' one", () -> store.list(DailyReportStore.Query.newest(1)).getFirst().worded());
+        settle();
+        now = at(TUESDAY.plusDays(1), 22, 30);
+        assertFalse(room.prepare());
         assertEquals(1, asked);
     }
 

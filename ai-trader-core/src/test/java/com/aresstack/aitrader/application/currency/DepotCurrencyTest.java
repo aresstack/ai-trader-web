@@ -134,6 +134,43 @@ class DepotCurrencyTest {
         assertTrue(purchases.of(DEPOT, position(US_SHARE, "5", "88", "900")).isEmpty());
     }
 
+    @Test void twoDepotsWithTheSamePiecesAreToldApartByTheirNames() {
+        List<PositionGroup> two = List.of(group("Demo-Depot", US_SHARE, buy("1", LocalDate.of(2026, 5, 11), "4", "480")), group("Demo-Depot 2", US_SHARE, buy("2", LocalDate.of(2026, 6, 8), "4", "400")));
+        ImportedPurchases purchases = new ImportedPurchases(() -> two, Runnable::run, Clock.systemUTC());
+        PositionValuation four = position(US_SHARE, "4", "100", "400");
+
+        assertEquals(List.of(bought(MAY, "4", "480")), purchases.of(DEPOT, four), "the bank writes DEMO-DEPOT");
+        assertEquals(List.of(bought(LocalDate.of(2026, 6, 8), "4", "400")), purchases.of(new AccountId("DEMO-DEPOT-2"), four));
+        assertTrue(purchases.of(new AccountId("OTHER"), four).isEmpty(), "nobody knows whose purchases these are");
+        assertTrue(purchases.of(null, four).isEmpty());
+    }
+
+    @Test void aDepotTheImportNamesIsNotExplainedByAnotherOne() {
+        PositionGroup sold = new PositionGroup("G-SOLD", "DEMO-DEPOT", InstrumentRef.ofWkn(GERMAN_SHARE.wkn(), GERMAN_SHARE.name()), null, List.of(), List.of(), List.of(),
+                BigDecimal.ZERO, Money.zero("EUR"), null, List.of(), List.of());
+        PositionGroup other = group("DEMO-DEPOT-2", US_SHARE, buy("1", LocalDate.of(2026, 5, 11), "4", "480"));
+        PositionGroup unnamed = group("", US_SHARE, buy("2", LocalDate.of(2026, 6, 8), "4", "400"));
+        List<PositionGroup> read = new ArrayList<>(List.of(sold, other));
+        PositionValuation four = position(US_SHARE, "4", "100", "400");
+
+        assertTrue(new ImportedPurchases(() -> read, Runnable::run, Clock.systemUTC()).of(DEPOT, four).isEmpty(), "its own files say nothing of these pieces");
+        read.add(unnamed);
+        assertEquals(List.of(bought(LocalDate.of(2026, 6, 8), "4", "400")), new ImportedPurchases(() -> read, Runnable::run, Clock.systemUTC()).of(DEPOT, four),
+                "a file without a depot may be its own");
+        read.add(group("DEMO-DEPOT", US_SHARE, buy("3", LocalDate.of(2026, 5, 11), "6", "480")));
+        assertEquals(2, new ImportedPurchases(() -> read, Runnable::run, Clock.systemUTC()).of(DEPOT, position(US_SHARE, "10", "88", "900")).size());
+    }
+
+    @Test void severalPurchasesAreNotWeighedInAnotherCurrency() {
+        ImportedTrade dollars = buy("1", MAY, "6", Money.of("480", "USD"));
+        ImportedTrade later = buy("2", LocalDate.of(2026, 6, 8), "4", Money.of("400", "USD"));
+
+        assertTrue(new ImportedPurchases(() -> List.of(group("A", US_SHARE, dollars, later)), Runnable::run, Clock.systemUTC())
+                .of(DEPOT, position(US_SHARE, "10", "88", "900")).isEmpty());
+        assertEquals(List.of(bought(MAY, "6", "480")), new ImportedPurchases(() -> List.of(group("A", US_SHARE, dollars)), Runnable::run, Clock.systemUTC())
+                .of(DEPOT, position(US_SHARE, "6", "80", "500")), "alone it needs no weight");
+    }
+
     @Test void anUnreadableHistoryLeavesThePartOpen() {
         ImportedPurchases purchases = new ImportedPurchases(() -> {
             throw new IllegalStateException("locked");
@@ -142,8 +179,12 @@ class DepotCurrencyTest {
     }
 
     private static ImportedTrade buy(String id, LocalDate day, String quantity, String cost) {
+        return buy(id, day, quantity, Money.eur(cost));
+    }
+
+    private static ImportedTrade buy(String id, LocalDate day, String quantity, Money cost) {
         return new ImportedTrade(id, new ImportSource(ImportSource.Kind.TURNOVER_OVERVIEW, "demo.csv", "demo", "1", "UTF-8", Instant.EPOCH), 1, "", InstrumentRef.of(US_SHARE), OrderDraft.Side.BUY,
-                new BigDecimal(quantity), null, Money.eur(cost), day, null, null, null, null, null, null, "");
+                new BigDecimal(quantity), null, cost, day, null, null, null, null, null, null, "");
     }
 
     private static PositionGroup group(String account, Instrument instrument, ImportedTrade... buys) {
