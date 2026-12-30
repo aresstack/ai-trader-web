@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.IntSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -39,6 +40,8 @@ class OneWordPerThingTest {
             Word.of("\\bRückrechnung(en)?\\b", "Rücktest"),
             Word.of("(?<![-\\w])Stops?(?![-\\w])", "Stopp"),
             Word.of("\\bTrailing Stop\\b|\\bTrailing-Stopp|\\bStopp-(Limit|Order)\\b", "Trailing-Stop, Stop-Limit, Stop-Order"));
+    /** Most texts hold none of them; this finds out fast. */
+    private static final Pattern WORTH_A_LOOK = Pattern.compile("Instrument|Spread|Break|Panel|Finder|Informer|Rückrechnung|Stop");
 
     /**
      * Where a word stands for something else, or where the user may type it: every file with the texts it may hold. A
@@ -88,8 +91,8 @@ class OneWordPerThingTest {
                         String text = literal.group(1) == null ? literal.group(2) : literal.group(1);
                         if (text == null || ENGLISH.matcher(text).find()) continue;
                         texts[0]++;
-                        int line = 1 + (int) source.substring(0, literal.start()).chars().filter(sign -> sign == '\n').count();
-                        check(file, line, text, wrong);
+                        int start = literal.start();
+                        check(file, () -> 1 + (int) source.substring(0, start).chars().filter(sign -> sign == '\n').count(), text, wrong);
                     }
                 });
             }
@@ -107,20 +110,21 @@ class OneWordPerThingTest {
             for (int line = 0; line < lines.size(); line++) {
                 if (NOT_READ.matcher(lines.get(line)).lookingAt()) continue;
                 texts[0]++;
-                check(file, line + 1, lines.get(line), wrong);
+                int number = line + 1;
+                check(file, () -> number, lines.get(line), wrong);
             }
         });
         assertTrue(texts[0] > 3_000, "Read only " + texts[0] + " lines");
         assertEquals(List.of(), wrong, "The words of the program are in docs/oberflaeche/woerter.md");
     }
 
-    private static void check(String file, int line, String text, List<String> wrong) {
-        if (NOT_SHOWN.contains(file)) return;
+    private static void check(String file, IntSupplier line, String text, List<String> wrong) {
+        if (NOT_SHOWN.contains(file) || !WORTH_A_LOOK.matcher(text).find()) return;
         for (Word word : WORDS) {
             Matcher found = word.pattern().matcher(text);
             if (!found.find()) continue;
             if (ALLOWED.getOrDefault(file, Set.of()).stream().anyMatch(fine -> fine.contains(" ") ? text.contains(fine) : text.equals(fine))) continue;
-            wrong.add(file + ":" + line + " says „" + found.group() + "“, everywhere else it is „" + word.instead() + "“: " + text.strip());
+            wrong.add(file + ":" + line.getAsInt() + " says „" + found.group() + "“, everywhere else it is „" + word.instead() + "“: " + text.strip());
         }
     }
 
