@@ -25,7 +25,7 @@ import java.util.Objects;
 public record WatchPoint(Kind kind, String subject, List<String> names, String key, BigDecimal mark, String text,
                          String expected, LocalDate day, LocalTime until) {
     public enum Kind {
-        /** An economic figure comes in as expected. */
+        /** A date of the calendar: a figure comes in as expected, or something is decided that no figure tells. */
         RELEASE,
         /** A company publishes its results. */
         RESULTS,
