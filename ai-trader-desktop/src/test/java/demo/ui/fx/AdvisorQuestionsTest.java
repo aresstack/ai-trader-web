@@ -70,6 +70,7 @@ class AdvisorQuestionsTest {
             Wie oft klappt ein Hammer? → evidence
             Wie zuverlässig ist das Signal? → evidence
             Rechne mir aus, wie oft SAP nach einem Minus von drei Prozent wieder steigt. → python, evidence
+            Wie oft hätte sich so ein Schein gelohnt? → python, product
             Sag mir Bescheid, wenn Siemens unter hundert fällt. → alarm
             Weck mich, wenn die Zahlen kommen. → alarm, earnings
             Erinner mich morgen an die EZB. → alarm
@@ -79,6 +80,10 @@ class AdvisorQuestionsTest {
             Welche Nachrichten gibt es zu Siemens? → world
             Wann entscheidet die EZB? → world
             Welche Branche läuft gerade am besten? → sector
+            Welcher ETF auf Halbleiter ist am günstigsten? → etf
+            Was ist der Unterschied zwischen den beiden ETFs? → etf
+            Ich möchte jeden Monat etwas in einen Fonds stecken, welcher passt? → etf
+            Wie kann ich mein Geld anlegen, ohne ständig hinzuschauen? → etf
             Halt mich über Siemens auf dem Laufenden. → news
             Wer beliefert Apple? → insight
             Kann ich das mit Spielgeld ausprobieren? → practice

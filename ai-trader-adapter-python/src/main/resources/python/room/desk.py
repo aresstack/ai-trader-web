@@ -12,7 +12,7 @@ import pandas as pd
 import _room
 
 __all__ = ["search", "members", "market", "prices", "closes", "patterns", "track_record", "signals", "fundamentals", "dividends",
-           "earnings", "analysts", "insiders", "news", "events", "rates", "now", "DataError"]
+           "earnings", "analysts", "insiders", "product", "news", "events", "rates", "now", "DataError"]
 
 # What the running script has asked for already; the next one gets it fresh.
 _kept = {}
@@ -174,7 +174,8 @@ def earnings(name):
     day (of the report), period, eps, eps_forecast, revenue, revenue_forecast, currency, surprise (in percent), verdict
     (besser als erwartet, schlechter als erwartet, wie erwartet or empty), session (the trading day that answered), move
     (of the price on it, in percent), two_days (True: the hour of the report is unknown, the move covers two trading
-    days). attrs: name, isin, next (the day of the next report as text, empty when unknown), note (what is missing).
+    days). attrs: name, isin, next (the day of the next report as text, empty when unknown), next_estimated (True while
+    the company has not announced that day), note (what is missing).
     """
     frame = _frame(_ask("earnings", name=str(name)))
     # Without any reaction the column holds nothing, and nothing has no type.
@@ -193,6 +194,24 @@ def insiders(name, days=365):
     time (when it became public), day (of the trade), person, role, kind (Kauf, Verkauf, Geplanter Verkauf,
     Optionsausübung, Zuteilung ...), shares, price, value, currency, shares_after. attrs: symbol, since (first report)."""
     return _frame(_ask("insiders", name=str(name), days=int(days)))
+
+
+def product(name, days=None, touched=False):
+    """What the sale of one warrant, knock-out or certificate brings, by WKN or ISIN: one row per price of the share or index
+    behind it (from a fifth to three times the one now), one column per number of calendar days from now, the last day
+    always among them. It is the program's own model, fitted to the prices of now; np.interp reads between the rows.
+
+    days: a list, otherwise 0, 7, 30, 91. touched: as if the barrier had been touched before. None: does not apply.
+    attrs: name, isin, wkn, kind, rises (False: gains when prices fall), underlying (for desk.prices), underlying_name,
+    price (of the underlying now), price_currency, bid, ask, currency, strike, cap, barrier, watched (True: touching the
+    barrier on the way counts), factor (of the daily moves), break_even (price of the underlying from which a purchase now
+    pays on the last day), last_day (as text), days (until then), volatility (the one the price contains, in percent).
+    """
+    if days is not None:
+        days = [int(day) for day in (days if hasattr(days, "__iter__") else [days])]
+    frame = _frame(_ask("product", name=str(name), days=days, touched=bool(touched)), "underlying")
+    frame.columns = [int(day) for day in frame.columns]
+    return frame
 
 
 def news(text="", days=3, limit=300):

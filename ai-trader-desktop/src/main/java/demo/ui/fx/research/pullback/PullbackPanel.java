@@ -17,7 +17,7 @@ final class PullbackPanel implements WorkspacePanel {
     private final PullbackView view;
 
     PullbackPanel(PullbackDesk desk, PanelState state, DesktopContext context, FxWorkspace workspace) {
-        view = new PullbackView(desk, context, workspace, state.panelId());
+        view = new PullbackView(desk, context, workspace);
     }
 
     @Override public Node node() {

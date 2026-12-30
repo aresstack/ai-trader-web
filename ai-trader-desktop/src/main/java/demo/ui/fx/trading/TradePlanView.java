@@ -226,7 +226,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         now.setMinHeight(Ui.CONTROL_HEIGHT);
         Label current = new Label("Kurs jetzt");
         current.getStyleClass().add("muted");
-        FlowPane row = new FlowPane(16, 4, new VBox(1, current, now), entry, stop, target);
+        FlowPane row = new FlowPane(10, 4, new VBox(1, current, now), entry, stop, target);
         row.setAlignment(Pos.CENTER_LEFT);
         VBox priced = new VBox(6, row, chart);
         VBox.setVgrow(chart, Priority.ALWAYS);

@@ -92,7 +92,7 @@ class PlanObservationsTest {
         EventCalendar calendar = new EventCalendar(TradingFixtures.clock());
         EventSubject company = EventSubject.company("DEMOA", null, "Demo Industrie AG");
         LocalDate past = LocalDate.of(2026, 1, 15);
-        calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(past, MarketPhase.AFTER_CLOSE), EventStatus.ESTIMATED,
+        calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(past, MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED,
                 EventSource.of("Demo-Kalender", NOW.minus(Duration.ofDays(60))))));
         com.aresstack.aitrader.application.research.ResearchServices research = new com.aresstack.aitrader.application.research.ResearchServices();
         research.provide(EventCalendar.class, calendar);
@@ -106,6 +106,26 @@ class PlanObservationsTest {
         List<Candidate> followed = sources.candidates(underlying, TradingTestDesk.UNDERLYING, java.util.Set.of(key));
         assertEquals(1, followed.size());
         assertEquals(key, followed.get(0).key());
+    }
+
+    /** The calendar drops a guessed day on which nothing came. A plan that holds it still hears of the real one. */
+    @Test void aGuessedDayThatPassedLeadsToTheRealOne() {
+        EventCalendar calendar = new EventCalendar(TradingFixtures.clock());
+        EventSubject company = EventSubject.company("DEMOA", null, "Demo Industrie AG");
+        String guessed = calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(LocalDate.of(2026, 2, 20), MarketPhase.UNKNOWN), EventStatus.ESTIMATED,
+                EventSource.of("Demo-Kalender", NOW.minus(Duration.ofDays(60)))))).getFirst().eventId();
+        String key = PlanObservationSources.eventKey(calendar.entry(guessed).orElseThrow());
+        com.aresstack.aitrader.application.research.ResearchServices research = new com.aresstack.aitrader.application.research.ResearchServices();
+        research.provide(EventCalendar.class, calendar);
+        PlanObservationSources sources = new PlanObservationSources(research, TradingFixtures.clock());
+        com.aresstack.aitrader.domain.trading.InstrumentRef underlying = com.aresstack.aitrader.domain.trading.InstrumentRef.of(TradingTestDesk.UNDERLYING);
+        assertTrue(sources.candidates(underlying, TradingTestDesk.UNDERLYING, java.util.Set.of(key)).isEmpty());
+
+        calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(LocalDate.of(2026, 3, 19), MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED,
+                EventSource.of("Demo-Kalender", NOW.minus(Duration.ofHours(1))))));
+        Candidate real = sources.candidates(underlying, TradingTestDesk.UNDERLYING, java.util.Set.of(key)).getFirst();
+        assertEquals(key, real.key());
+        assertTrue(real.knownDate().startsWith("19.03.2026"), real.knownDate());
     }
 
     @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")

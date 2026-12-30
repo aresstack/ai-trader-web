@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -80,18 +81,16 @@ final class IdeaActions {
 
     // ---- other windows
 
-    void chart(IdeaSecurity security) {
-        open(security, PanelKind.CHART);
+    /** Hand the share to all windows that go by the list. */
+    void pick(IdeaSecurity security, Chart chart) {
+        if (workspace != null) with(security, found -> workspace.pick(found.instrument(), found.listing(), chart));
     }
 
     /** The search for the products of a kind, on this share. */
     void search(IdeaSecurity security, TraderProfile.Product kind) {
-        open(security, kind == TraderProfile.Product.WARRANT ? PanelKind.WARRANTS : PanelKind.CERTIFICATES);
-    }
-
-    private void open(IdeaSecurity security, PanelKind kind) {
         if (workspace == null) return;
-        with(security, found -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(kind, found.instrument(), found.listing())));
+        PanelKind search = kind == TraderProfile.Product.WARRANT ? PanelKind.WARRANTS : PanelKind.CERTIFICATES;
+        with(security, found -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(search, found.instrument(), found.listing())));
     }
 
     // ---- the order ticket

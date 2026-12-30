@@ -1,5 +1,6 @@
 package demo.ui.fx.ui;
 
+import demo.ui.fx.Theme;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -38,10 +39,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MultiChoiceMenuTest {
     private final List<Set<String>> told = new ArrayList<>();
     private Stage stage;
+    private Theme before;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
             if (stage != null) stage.close();
+            if (before != null) ThemeManager.get().select(before);
         });
     }
 
@@ -122,6 +125,9 @@ class MultiChoiceMenuTest {
             themes.setOnChosen(told::add);
             stage = new Stage();
             Scene scene = new Scene(new StackPane(themes), 600, 500);
+            // The last choice of any other test is remembered on this computer, and with it the ground the entries stand on.
+            before = ThemeManager.get().theme();
+            ThemeManager.get().select(Theme.METAL);
             ThemeManager.get().style(scene);
             stage.setScene(scene);
             stage.show();

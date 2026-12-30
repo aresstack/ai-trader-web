@@ -210,10 +210,11 @@ final class AlertNotices implements AutoCloseable {
         }
         before.forEach(notifications::settle);
         String when = away(all) ? "während du weg warst" : "während der Unterbrechung";
-        List<String> lines = new ArrayList<>(all.stream().limit(NAMED).map(alert -> headline(alert) + ", " + moment(alert.last().time())).toList());
+        List<String> lines = new ArrayList<>(all.stream().limit(NAMED).map(alert -> brief(alert) + ", " + moment(alert.last().time())).toList());
         if (all.size() > NAMED) lines.add("und " + (all.size() - NAMED) + " weitere");
         Runnable list = places.list();
-        tell(MISSED, ids, new Notice(MISSED, Notice.Kind.ALARM, all.size() + " Alarme, " + when, String.join("\n", lines), null, clock.instant(),
+        // Each apart from the next: a line that is too long for the card goes on in the one below it.
+        tell(MISSED, ids, new Notice(MISSED, Notice.Kind.ALARM, all.size() + " Alarme, " + when, String.join("\n\n", lines), null, clock.instant(),
                 list != null ? list : places.of(all.getFirst()))
                 .saying(all.size() + " Alarme haben ausgelöst, " + when + "."));
     }
@@ -334,6 +335,12 @@ final class AlertNotices implements AutoCloseable {
         return alert.name() + (hit.sentence().startsWith(":") ? ": " : " ") + hit.headline();
     }
 
+    /** The same for one line among several: of an executed order which one it was. */
+    private static String brief(Alert alert) {
+        String detail = alert.last().detail();
+        return alert.condition() instanceof OrderCondition && !detail.isEmpty() && !detail.contains("\n") ? detail : headline(alert);
+    }
+
     /** "198,40 €, −3,1 % heute, nach den Zahlen von heute Morgen". */
     private static Optional<String> priceLine(Alert alert, Spot spot, BigDecimal dayChange, AlertReason reason) {
         AlertHit hit = alert.last();
@@ -355,7 +362,7 @@ final class AlertNotices implements AutoCloseable {
 
     private String moment(Instant time) {
         String moment = NoticeTimes.moment(time, clock.instant(), clock.getZone());
-        return Character.isDigit(moment.charAt(0)) && !moment.contains(" ") ? moment + " Uhr" : moment;
+        return moment.matches("\\d\\d:\\d\\d") ? moment + " Uhr" : moment;
     }
 
     // ── Putting it off ─────────────────────────────────────────

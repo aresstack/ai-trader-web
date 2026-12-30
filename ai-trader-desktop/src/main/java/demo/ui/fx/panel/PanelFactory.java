@@ -24,11 +24,17 @@ public final class PanelFactory {
 
     /**
      * Instrument-bound kinds all get the same frame: instrument search, empty state and drop
-     * target come from {@link InstrumentPanelFrame}, not from each panel.
+     * target come from {@link InstrumentPanelFrame}, not from each panel. Windows with a list get theirs from
+     * {@link ListPanelFrame}. The panel sees the workspace from its own window, so that what the user picks in it
+     * goes where the window's chain leads.
      */
     public WorkspacePanel create(PanelState state, FxWorkspace workspace) {
-        WorkspacePanel panel = createContent(state, workspace);
-        return state.kind().instrumentBound() ? new InstrumentPanelFrame(panel, state, context, workspace) : panel;
+        FxWorkspace own = workspace.in(state.panelId());
+        WorkspacePanel content = createContent(state, own);
+        WorkspacePanel panel = state.kind().instrumentBound() ? new InstrumentPanelFrame(content, state, context, own)
+                : state.kind().linkable() ? new ListPanelFrame(content, state, context.overview(), own) : content;
+        own.surround(panel.node());
+        return panel;
     }
 
     private WorkspacePanel createContent(PanelState state, FxWorkspace workspace) {
@@ -63,7 +69,7 @@ public final class PanelFactory {
             }
             case ORDERS -> context.orders() == null
                     ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")
-                    : new OrdersPanel(state, context, workspace);
+                    : new OrdersPanel(context, workspace);
             case TIMEFRAMES -> new TimeframePanel(context);
             case WORLD -> demo.ui.fx.world.WorldFeature.panel(context, workspace)
                     .orElseGet(() -> placeholder("Weltlage", "Die Weltlage ist in dieser Umgebung nicht verfügbar."));
@@ -82,7 +88,7 @@ public final class PanelFactory {
             // The research windows are built from what their features registered.
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
                  STOCK_BRIEFING, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIGHT, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL,
-                 VOLATILITY ->
+                 VOLATILITY, HIT_RATES ->
                     demo.ui.fx.research.ResearchPanels.create(state, context, workspace);
         };
     }

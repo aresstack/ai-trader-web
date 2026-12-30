@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -17,7 +18,7 @@ class TradingPanelKindsTest {
                 PanelKind.STRATEGIES, PanelKind.EVALUATION)) {
             assertFalse(PerspectiveView.icon(kind).isBlank(), kind.name());
             assertNotNull(PerspectiveTemplates.defaultPlacement(kind), kind.name());
-            assertFalse(kind.instrumentBound(), kind.name());
+            assertEquals(kind == PanelKind.STRATEGIES, kind.instrumentBound(), kind.name());
         }
     }
 }

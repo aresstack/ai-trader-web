@@ -34,6 +34,13 @@ public record VenueAnswer(String lead, Optional<VenueOffer> offer, String amount
         return new VenueAnswer(text, Optional.empty(), "", List.of(), "");
     }
 
+    /** All of it, as an advisor says it: "Am günstigsten bei Demo Xetra: 1.998,30 €. 19 Stück zu 104,92 € inklusive 4,90 € Gebühr; …" */
+    public String told() {
+        if (offer.isEmpty()) return lead;
+        return lead + " " + offer.get().listing().venue() + (offer.get().direct() ? " (Direkthandel)" : "") + ": " + amount + ". " + String.join("; ", facts) + "."
+                + (hint.isEmpty() ? "" : " " + hint);
+    }
+
     /**
      * @param chosen the venue the other windows show the security at, or null; the best one is compared with it
      * @param link   the security and what moves it

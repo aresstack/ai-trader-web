@@ -1,5 +1,7 @@
 package demo.ui.fx.research.etf;
 
+import com.aresstack.aitrader.domain.research.etf.EtfProduct.Distribution;
+import com.aresstack.aitrader.domain.research.etf.EtfProduct.Replication;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeStatus;
@@ -15,12 +17,14 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
 
-/** German number and time texts of the ETF screener; an unknown value reads "offen", never zero. */
+/** German number and time texts about ETFs; an unknown value reads "–", never zero. */
 final class EtfText {
-    static final String OPEN = "offen";
+    static final String NONE = "–";
     private static final DecimalFormatSymbols SYMBOLS = DecimalFormatSymbols.getInstance(Locale.GERMANY);
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d.M. HH:mm");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMAN);
+    private static final BigDecimal BILLION = new BigDecimal("1000000000"), MILLION = new BigDecimal("1000000");
 
     private EtfText() {
     }
@@ -39,82 +43,124 @@ final class EtfText {
         }
     }
 
+    private static String format(String pattern, BigDecimal value) {
+        return new DecimalFormat(pattern, SYMBOLS).format(value);
+    }
+
+    // ── What a fund is ──────────────────────────────────────────
+
+    /** Ongoing charges, e.g. "0,20 %", with a third decimal where the fund has one. */
+    static String charges(BigDecimal percent) {
+        return percent == null ? NONE : format("#,##0.00#", percent) + " %";
+    }
+
+    /** The size of a fund the way people say it, e.g. "48,2 Mrd. €" or "920 Mio. €". */
+    static String size(Money size) {
+        if (size == null) return NONE;
+        BigDecimal amount = size.amount();
+        boolean billions = amount.compareTo(BILLION) >= 0;
+        BigDecimal shown = amount.divide(billions ? BILLION : MILLION, 3, RoundingMode.HALF_UP);
+        boolean fine = billions ? shown.compareTo(BigDecimal.valueOf(100)) < 0 : shown.compareTo(BigDecimal.TEN) < 0;
+        return format(fine ? "#,##0.0" : "#,##0", shown) + (billions ? " Mrd. " : " Mio. ") + sign(size.currency());
+    }
+
+    /** Whether it pays out what its shares pay. */
+    static String payout(Distribution distribution) {
+        return switch (distribution) {
+            case DISTRIBUTING -> "ja";
+            case ACCUMULATING -> "nein";
+            case UNKNOWN -> NONE;
+        };
+    }
+
+    static String payoutMeaning(Distribution distribution) {
+        return switch (distribution) {
+            case DISTRIBUTING -> "Ausschüttend: Dividenden landen auf dem Konto.";
+            case ACCUMULATING -> "Thesaurierend: Dividenden bleiben im ETF und lassen seinen Kurs steigen.";
+            case UNKNOWN -> "Nicht bekannt";
+        };
+    }
+
+    /** How the fund follows its index, in a word. */
+    static String replication(Replication replication) {
+        return switch (replication) {
+            case PHYSICAL -> "direkt";
+            case SAMPLING -> "Auswahl";
+            case SYNTHETIC -> "Swap";
+            case UNKNOWN -> NONE;
+        };
+    }
+
+    static String replicationMeaning(Replication replication) {
+        return switch (replication) {
+            case PHYSICAL -> "Der ETF kauft, was im Index steckt.";
+            case SAMPLING -> "Der ETF kauft die wichtigsten Werte des Index, nicht jeden einzelnen (Sampling).";
+            case SYNTHETIC -> "Eine Bank sichert dem ETF die Entwicklung des Index durch ein Tauschgeschäft zu (Swap). Die Aktien des Index hält er nicht unbedingt.";
+            case UNKNOWN -> "Nicht bekannt";
+        };
+    }
+
+    /** How much of a fund something is, e.g. "5,1 %". */
+    static String share(double percent) {
+        return format("#,##0.0", BigDecimal.valueOf(percent)) + " %";
+    }
+
+    static String day(LocalDate day) {
+        return DAY.format(day);
+    }
+
+    // ── What a purchase costs ───────────────────────────────────
+
+    static String sign(String currency) {
+        return switch (currency) {
+            case "EUR" -> "€";
+            case "USD" -> "$";
+            case "GBP" -> "£";
+            default -> currency;
+        };
+    }
+
     /** A price with at least two and at most four decimals. */
     static String price(BigDecimal value) {
-        if (value == null) return "–";
-        return new DecimalFormat("#,##0.00##", SYMBOLS).format(value);
+        return value == null ? NONE : format("#,##0.00##", value);
     }
 
     static String price(Optional<BigDecimal> value) {
-        return value.map(EtfText::price).orElse("–");
+        return value.map(EtfText::price).orElse(NONE);
     }
 
     static String amount(BigDecimal value) {
-        return new DecimalFormat("#,##0.00", SYMBOLS).format(value.setScale(2, RoundingMode.HALF_UP));
+        return format("#,##0.00", value.setScale(2, RoundingMode.HALF_UP));
     }
 
     static String money(Money money) {
-        return amount(money.amount()) + " " + money.currency();
+        return amount(money.amount()) + " " + sign(money.currency());
     }
 
     static String money(Optional<Money> money) {
-        return money.map(EtfText::money).orElse(OPEN);
+        return money.map(EtfText::money).orElse(NONE);
     }
 
     static String quantity(BigDecimal value) {
-        return new DecimalFormat("#,##0.####", SYMBOLS).format(value);
+        return format("#,##0.####", value);
     }
 
-    static String percent(BigDecimal value) {
-        return new DecimalFormat("+#,##0.00;-#,##0.00", SYMBOLS).format(value) + " %";
+    /** A change with its sign and always as many decimals. */
+    static String percent(BigDecimal value, int decimals) {
+        String digits = "#,##0" + (decimals > 0 ? "." + "0".repeat(decimals) : "");
+        return new DecimalFormat("+" + digits + ";−" + digits, SYMBOLS).format(value) + " %";
     }
 
-    /** Total of a fee with its certainty, e.g. "12,40 EUR (geschätzt)". */
+    /** Total of a fee, e.g. "12,40 €", or "ab 12,40 €" where the tariff leaves out what the venue takes. */
     static String fee(FeeQuote quote) {
-        if (quote.status() == FeeStatus.UNKNOWN || quote.total().isEmpty()) return OPEN;
-        return money(quote.total().get()) + (quote.complete() ? "" : " + Fremdkosten offen");
+        if (quote.status() == FeeStatus.UNKNOWN || quote.total().isEmpty()) return NONE;
+        return (quote.complete() ? "" : "ab ") + money(quote.total().get());
     }
 
     static String time(Optional<Instant> at, Instant now) {
-        if (at.isEmpty()) return "–";
+        if (at.isEmpty()) return NONE;
         ZoneId zone = ZoneId.systemDefault();
         LocalDate day = at.get().atZone(zone).toLocalDate();
         return (day.equals(now.atZone(zone).toLocalDate()) ? TIME : DATE_TIME).format(at.get().atZone(zone));
-    }
-
-    static String stamp(Instant at) {
-        return at == null ? "–" : DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").format(at.atZone(ZoneId.systemDefault()));
-    }
-
-    /** A large amount in millions or billions, e.g. "4,25 Mrd. USD". */
-    static String assets(Money volume) {
-        if (volume == null) return OPEN;
-        BigDecimal amount = volume.amount();
-        if (amount.compareTo(new BigDecimal("1000000000")) >= 0) return amount(amount.movePointLeft(9)) + " Mrd. " + volume.currency();
-        if (amount.compareTo(new BigDecimal("1000000")) >= 0) return amount(amount.movePointLeft(6)) + " Mio. " + volume.currency();
-        return money(volume);
-    }
-
-    /** A fund volume as the filter field shows it: millions and the currency, e.g. "500 USD". */
-    static String millions(Money volume) {
-        BigDecimal value = volume.amount().movePointLeft(6).stripTrailingZeros();
-        return value.toPlainString().replace('.', ',') + " " + volume.currency();
-    }
-
-    /**
-     * Read "500" or "500 USD" as a fund volume in millions; without currency the given one applies.
-     * {@code null} when the text is no positive number.
-     */
-    static Money millions(String text, String currency) {
-        if (text == null) return null;
-        String value = text.strip();
-        String unit = currency;
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^(.*?)\\s*([A-Za-z]{3})$").matcher(value);
-        if (matcher.matches()) {
-            value = matcher.group(1);
-            unit = matcher.group(2).toUpperCase(Locale.ROOT);
-        }
-        BigDecimal number = number(value);
-        return number == null || number.signum() <= 0 ? null : new Money(number.movePointRight(6), unit);
     }
 }

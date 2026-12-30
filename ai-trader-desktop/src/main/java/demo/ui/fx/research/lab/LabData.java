@@ -59,6 +59,7 @@ final class LabData implements PythonData {
     private final LabSignals signals;
     private final LabMarkets markets;
     private final LabVoices voices;
+    private final LabProducts products;
     private final Function<String, Optional<SecurityFundamentals>> bySymbol;
 
     /**
@@ -76,6 +77,7 @@ final class LabData implements PythonData {
         signals = new LabSignals(services, names);
         markets = new LabMarkets(services);
         voices = new LabVoices(context, services, names, clock);
+        products = new LabProducts(services, names);
     }
 
     @Override public PythonFrame answer(String source, Map<String, Object> question) {
@@ -93,6 +95,7 @@ final class LabData implements PythonData {
             case "analysts" -> voices.analysts(name);
             case "insiders" -> voices.insiders(name, days);
             case "earnings" -> voices.earnings(name);
+            case "product" -> products.product(name, numbers(question, "days"), Boolean.TRUE.equals(question.get("touched")));
             case "members" -> members(text(question, "index", ""));
             case "market" -> markets.market(text(question, "name", ""));
             case "news" -> news(text(question, "text", ""), days, number(question, "limit", 300));
@@ -375,6 +378,10 @@ final class LabData implements PythonData {
 
     private static int number(Map<String, Object> question, String name, int otherwise) {
         return question.get(name) instanceof Number value ? value.intValue() : otherwise;
+    }
+
+    private static List<Integer> numbers(Map<String, Object> question, String name) {
+        return question.get(name) instanceof List<?> values ? values.stream().filter(Number.class::isInstance).map(value -> ((Number) value).intValue()).toList() : List.of();
     }
 
     private static List<String> list(Map<String, Object> question, String name) {

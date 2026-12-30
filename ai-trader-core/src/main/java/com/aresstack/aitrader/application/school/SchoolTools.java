@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.school;
 
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
+import com.aresstack.aitrader.application.search.Words;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
@@ -222,14 +223,22 @@ public final class SchoolTools {
 
     private String howTo(String question, boolean show) {
         Schooling schooling = school.get();
-        List<HowTo> found = schooling.library().howTo(question).map(List::of).orElseGet(() -> schooling.search().howTos(question));
-        if (found.isEmpty()) return "Dazu gibt es keine Anleitung. Vielleicht passt eine Lektion: school_list mit der Frage als about.";
-        HowTo howTo = found.get(0);
+        Optional<HowTo> known = schooling.library().howTo(question);
+        List<HowTo> found = known.map(List::of).orElseGet(() -> schooling.search().howTos(question));
+        List<String> missing = known.isPresent() || found.isEmpty() ? List.of() : schooling.search().missing(found.getFirst(), question);
+        if (found.isEmpty() || missing.containsAll(Words.telling(question))) {
+            return "Dazu gibt es keine Anleitung. Vielleicht passt eine Lektion: school_list mit der Frage als about. Einen Begriff erklärt school_term.";
+        }
+        HowTo howTo = found.getFirst();
         StringBuilder text = new StringBuilder(howTo.question()).append('\n').append(howTo.answer());
         schooling.library().lesson(howTo.lesson()).ifPresent(lesson -> text.append("\nLektion dazu: ").append(line(schooling, lesson)));
+        if (!missing.isEmpty()) {
+            text.append("\nDas ist die nächstliegende Anleitung; davon steht nichts darin: ").append(String.join(", ", missing))
+                    .append(". Geht es um etwas anderes, sag das, oder nimm eine der anderen.");
+        }
         if (found.size() > 1) {
-            text.append("\nÄhnlich: ").append(best(found.subList(1, found.size()), HOW_TOS).stream().map(other -> other.id() + " (" + other.question() + ")")
-                    .collect(Collectors.joining(", ")));
+            text.append("\nÄhnlich, mit der Id aufzurufen: ").append(best(found.subList(1, found.size()), HOW_TOS).stream()
+                    .map(other -> other.id() + " (" + other.question() + ")").collect(Collectors.joining(", ")));
         }
         if (show && !howTo.steps().isEmpty()) {
             stage().howTo(howTo);

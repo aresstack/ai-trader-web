@@ -104,6 +104,12 @@ public record Situation(Market market, Trend trend, Phase phase) {
         return List.copyOf(new ArrayList<>(steps));
     }
 
+    /** Whether a share that is in the other situation is in this one too: whatever is left open here fits everything. */
+    public boolean covers(Situation other) {
+        return (market == Market.ANY || market == other.market) && (trend == Trend.ANY || trend == other.trend)
+                && (phase == Phase.ANY || phase == other.phase);
+    }
+
     /** E.g. "US-Aktien im Aufwärtstrend bei steigendem Gesamtmarkt". */
     public String text() {
         StringBuilder text = new StringBuilder(market.label());

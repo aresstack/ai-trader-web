@@ -82,6 +82,7 @@ class LabPanelTest {
     private final Calculations calculations = new Calculations(room, new Memory(), DemoLab.CLOCK, () -> PythonLook.DARK.withWidth(width.get()));
     private final Links links = new Links();
     private final Depot depot = new Depot();
+    private final AskLab menu = new AskLab();
     private DemoLab lab;
     private FxWorkspace workspace;
     private LabPanel panel;
@@ -110,7 +111,7 @@ class LabPanelTest {
     }
 
     private LabPanel panel() {
-        return new LabPanel(calculations, width::set, new LabMarkets(lab.services), lab.context, workspace);
+        return new LabPanel(calculations, width::set, new LabMarkets(lab.services), menu, lab.context, workspace);
     }
 
     @AfterEach void close() throws Exception {
@@ -320,6 +321,31 @@ class LabPanelTest {
         assertEquals("", answered("moves"));
     }
 
+    /** "Im Forschungslabor fragen" in the menu of a security, whether the window is open or opens for it. */
+    @Test void whoeverComesWithASecurityFindsTheQuestionsAboutIt() throws Exception {
+        look(BANK);
+        calculate("Kurse von heute", "prices()", report(table("Heute")));
+        await("the result", () -> texts().contains("Heute"));
+        onFx(() -> {
+            menu.ask(workspace, INDUSTRY);
+            return null;
+        });
+        assertTrue(asks());
+        assertEquals("Demo Industrie AG", subject());
+        assertEquals(List.of(""), reasons("setbacks", "moves", "earnings", "market"));
+
+        onFx(() -> {
+            panel.close();
+            menu.ask(workspace, WARRANT);
+            panel = panel();
+            stage.getScene().setRoot(new BorderPane(panel.node()));
+            return null;
+        });
+        await("the kept results are read", () -> onFx(() -> results().getItems().size()) == 1);
+        assertTrue(asks(), "a result from before does not push them away");
+        assertEquals(WARRANT.name(), subject());
+    }
+
     @Test void anAnswerFromBeforeIsThereAtOnceUntilTheNewOneComes() throws Exception {
         look(BANK);
         await("the share in focus", () -> "Demo Bank AG".equals(subject()));
@@ -339,16 +365,33 @@ class LabPanelTest {
     @Test void behindAWarrantTheShareItFollowsCounts() throws Exception {
         look(WARRANT);
         await("the warrant", () -> "Call Demo Industrie".equals(subject()));
-        assertEquals(List.of("Der Basiswert wird noch gesucht."), reasons("setbacks", "earnings"));
+        assertEquals(List.of("Der Basiswert wird noch gesucht."), reasons("setbacks", "earnings", "product"));
         links.found = true;
         links.listeners.forEach(listener -> listener.accept(links.find(WARRANT)));
-        await("the share", () -> INDUSTRY.name().equals(subject()));
-        assertEquals(List.of(""), reasons("setbacks", "earnings"));
+        await("the share, and which warrant", () -> (INDUSTRY.name() + " · DEMOW1").equals(subject()));
+        assertEquals(List.of(""), reasons("setbacks", "earnings", "product"));
         press("lab-ask-moves");
         await("the script", () -> room.ran.size() == 1);
-        assertTrue(room.ran.getFirst().code().contains("\"" + INDUSTRY.isin() + "\""));
+        assertTrue(room.ran.getFirst().code().contains("\nwert = \"" + INDUSTRY.isin() + "\"  # " + INDUSTRY.name() + "\n"));
         room.answers.add(report(table("Weite")));
         await("the answer", () -> texts().contains("Weite"));
+    }
+
+    @Test void oneQuestionIsAboutTheWarrantItself() throws Exception {
+        look(INDUSTRY);
+        await("the share", () -> INDUSTRY.name().equals(subject()));
+        assertEquals(List.of("Das gibt es nur für Optionsscheine, Knock-outs und Zertifikate."), reasons("product"));
+        assertEquals(List.of(""), reasons("setbacks", "earnings", "market"));
+        links.found = true;
+        look(WARRANT);
+        await("the warrant", () -> (INDUSTRY.name() + " · DEMOW1").equals(subject()));
+        press("lab-ask-product");
+        await("the script", () -> room.ran.size() == 1);
+        assertTrue(room.ran.getFirst().code().contains("\nwert = \"DEMOW1\"  # " + INDUSTRY.name() + " · DEMOW1\n"), room.ran.getFirst().code());
+        assertEquals("DE000BASF111", QuestionSubject.productKey(new Instrument("W2", "Call", "", "EUR", "DE000BASF111", "BASF11", BigDecimal.ONE, List.of(), "", "Optionsschein")), "an ISIN is surer than a number");
+        room.answers.add(report(table("Ergebnis")));
+        await("the answer", () -> texts().contains("Ergebnis"));
+        assertEquals("1 · " + INDUSTRY.name() + " · DEMOW1: " + ReadyQuestion.PRODUCT.text(), chosen());
     }
 
     @Test void anIndexReportsNoFigures() throws Exception {

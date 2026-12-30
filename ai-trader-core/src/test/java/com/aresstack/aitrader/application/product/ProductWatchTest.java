@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.product;
 
+import com.aresstack.aitrader.application.events.GuessedReport;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -280,6 +281,21 @@ class ProductWatchTest {
         minutes(20);
         assertEquals("Quartalszahlen am Donnerstag.", hints.getFirst().text(), "nobody knows the usual move");
         assertEquals(List.of("Quartalszahlen morgen: Demo Corp"), titles());
+    }
+
+    @Test void figuresNobodyHasAnnouncedAreToldOnceEvenWhenTheyAreLate() {
+        world.holds("DEMO-W", "300", "1.00");
+        memory.change(state -> state.with(new ProductReminders(0, 0, 0, 7, false)));
+        LocalDate reckoned = LocalDate.of(2026, 3, 12);
+        report = GuessedReport.of(reckoned, reckoned, 6);
+        on(LocalDate.of(2026, 3, 6));
+        assertEquals(List.of("Quartalszahlen voraussichtlich um den 12. März: Demo Corp"), titles());
+        // The day has passed without figures: they can come any day now, and that is no news.
+        for (LocalDate today = reckoned.plusDays(1); today.isBefore(reckoned.plusDays(5)); today = today.plusDays(1)) {
+            report = GuessedReport.of(today, reckoned, 6);
+            on(today);
+        }
+        assertEquals(List.of(), titles());
     }
 
     // ── Quotes ──────────────────────────────────────────────────

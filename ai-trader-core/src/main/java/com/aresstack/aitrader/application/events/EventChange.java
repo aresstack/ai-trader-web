@@ -20,6 +20,8 @@ public record EventChange(String eventId, int revision, Type type, EventKind kin
         ADDED,
         /** The day or the documented time moved. */
         RESCHEDULED,
+        /** The day had only been guessed and is another one. */
+        CORRECTED,
         /** The day stays; market phase or time became known. */
         REFINED
     }

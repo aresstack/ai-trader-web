@@ -42,6 +42,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -242,7 +243,7 @@ class ChartAlertsTest {
         Drawing line = new Drawing("trend", TrendLineTool.ID, List.of(new ChartPoint(times.getFirst(), low), new ChartPoint(times.getLast(), low)), DrawingStyle.DEFAULT,
                 Map.of("extend", "right"));
         HistoricalChartView.sharedDrawingStore().save(DrawingScope.of(venue), List.of(line));
-        AggregationPeriod period = Duration.of(times);
+        AggregationPeriod period = onFx(() -> period(chart));
         onFx(() -> {
             chart.drawings().setDrawings(List.of(line));
             actions().onDrawing(program.stage().getScene().getRoot(), 420, 300, share, venue, line, null, period);
@@ -251,7 +252,8 @@ class ChartAlertsTest {
         AlertInput strip = strip();
         assertEquals("Gezeichnete Linie", onFx(() -> ((MenuButton) strip.lookup("#alert-kind")).getText()));
         assertTrue(onFx(() -> choice(strip, "line").getValue().toString()).startsWith("Trendlinie vom "));
-        await("it is known where the line runs", () -> hint(strip).startsWith("Bei ") && hint(strip).endsWith("noch 3,0 %"));
+        // What the own products on the share are worth then may follow.
+        await("it is known where the line runs", () -> hint(strip).matches("Bei [0-9,]+ €, noch 3,0 %(, .+)?"));
         picture("alert-drawing.png");
         onFx(() -> {
             ((Button) strip.lookup("#alert-set")).fire();
@@ -286,9 +288,9 @@ class ChartAlertsTest {
     }
 
     /** What the chart shows is not said by anybody; the distance of its candles tells. */
-    private static final class Duration {
-        static AggregationPeriod of(List<Instant> times) {
-            return times.getFirst().plusSeconds(20 * 86_400L).isBefore(times.getLast()) ? AggregationPeriod.ONE_DAY : AggregationPeriod.FIVE_MINUTES;
-        }
+    private static AggregationPeriod period(CandleChart chart) {
+        int last = chart.candles().size() - 1;
+        AggregationPeriod period = AggregationPeriod.ofLength(Duration.between(chart.candles().get(last - 1).time(), chart.candles().get(last).time()));
+        return period == null ? AggregationPeriod.FIVE_MINUTES : period;
     }
 }

@@ -6,11 +6,13 @@ import com.aresstack.aitrader.domain.trading.Money;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -30,12 +32,13 @@ public final class TradeText {
         return (LocalDate.ofInstant(time, zone).equals(LocalDate.ofInstant(now, zone)) ? TIME : DAY_TIME).format(time.atZone(zone));
     }
 
-    /** What a sum is about, e.g. "Letzte 5 Minuten", "Heute", "Gestern" or "Freitag, 27.02." */
+    /** What a sum is about, e.g. "Letzte 5 Minuten", "Heute", "Gestern" or "Freitag, 27.02."; "Seit 14:40" where older trades are missing. */
     public static String span(TradeFlow flow, TimeAndSalesWindow window, Instant now, ZoneId zone) {
         return switch (flow.span()) {
             case FIVE_MINUTES, QUARTER -> "Letzte " + flow.span().minutes() + " Minuten";
             case HOUR -> "Letzte Stunde";
             case DAY -> {
+                if (!flow.whole()) yield "Seit " + QuoteText.moment(flow.from(), now, zone);
                 LocalDate day = LocalDate.ofInstant(flow.last(), zone);
                 if (!day.equals(LocalDate.ofInstant(now, zone))) yield day(flow.last(), now, zone);
                 yield window == TimeAndSalesWindow.TEN_MINUTES ? "Letzte 10 Minuten" : window == TimeAndSalesWindow.SIXTY_MINUTES ? "Letzte Stunde" : "Heute";
@@ -89,6 +92,11 @@ public final class TradeText {
                 + QuoteText.money(new Money(row.value().setScale(2, RoundingMode.HALF_UP), currency));
     }
 
+    /** The same with time and side, as one line of an advisor: "11:31:05, Kauf: 500 Stück zu 101,62 €, zusammen 50.810,00 €". */
+    public static String told(TimeAndSalesView.Row row, String currency, Instant now, ZoneId zone) {
+        return time(row.time(), now, zone) + (row.side() == TradeSide.UNKNOWN ? "" : ", " + row.side().label()) + ": " + trade(row, currency);
+    }
+
     /**
      * What the user has chosen, as the choice names it: "Heute", or the trading day that is meant before the opening and on
      * days without trading, such as "Gestern" or "Freitag".
@@ -118,11 +126,27 @@ public final class TradeText {
         String what = shown < all ? QuoteText.pieces(BigDecimal.valueOf(shown)) + " von " + trades(all) + (all == 1 ? "" : "n")
                 : trades(all) + (view.volume().signum() > 0 ? ", " + pieces(view.volume()) : "");
         if (view.lastTrade().filter(last -> last.isBefore(from)).isPresent()) return chosen + (chosen.equals("Heute") ? " noch" : "") + " keine, davor " + what;
-        return view.limitReached() ? "Seit " + QuoteText.moment(view.rows().getLast().time(), now, zone) + ": " + what : what;
+        return view.cutOff() ? "Seit " + QuoteText.moment(view.rows().getLast().time(), now, zone) + ": " + what : what;
     }
 
-    /** That there is nothing to list, even further back than was asked. */
-    public static String nothing(TimeAndSalesWindow window) {
+    /** Why the trades with an issuer or a partner of the bank are not known. */
+    public static String unpublished(boolean product, String venue) {
+        return product ? "Was der Emittent verkauft, veröffentlicht er nicht." : "Geschäfte mit " + venue + " werden nicht veröffentlicht.";
+    }
+
+    /**
+     * Why there is nothing to list, even further back than was asked.
+     *
+     * @param lastTrade when somebody traded here for the last time by the quote of the venue, or null. If that trade should be
+     *                  in the list, nobody reports the trades of this venue.
+     */
+    public static String nothing(TimeAndSalesWindow window, Instant lastTrade, Instant now) {
+        Duration asked = switch (window) {
+            case TEN_MINUTES -> Duration.ofMinutes(10);
+            case SIXTY_MINUTES -> Duration.ofHours(1);
+            case TODAY, SINCE_YESTERDAY -> Duration.ofDays(7);
+        };
+        if (lastTrade != null && lastTrade.isAfter(now.minus(asked))) return "Einzelne Umsätze liefert der Broker für diesen Handelsplatz nicht.";
         return switch (window) {
             case TEN_MINUTES -> "In den letzten 10 Minuten wurde hier nichts gehandelt.";
             case SIXTY_MINUTES -> "In der letzten Stunde wurde hier nichts gehandelt.";
@@ -143,6 +167,18 @@ public final class TradeText {
     /** From when on a trade stands out here: "Groß heißt hier: ab 340 Stück. Üblich sind 67." */
     public static Optional<String> large(TimeAndSalesView view) {
         return view.largeFrom().map(from -> "Groß heißt hier: ab " + QuoteText.pieces(from) + " Stück. Üblich sind " + QuoteText.pieces(view.usual().orElseThrow()) + ".");
+    }
+
+    /** The trades that stand out, together: "9 Umsätze waren auffällig groß, 6 Käufe und 3 Verkäufe: zusammen 5.400 Stück für 548.748 €." */
+    public static String largeOnes(List<TimeAndSalesView.Row> large, String currency) {
+        if (large.isEmpty()) return "Kein Umsatz war auffällig groß.";
+        BigDecimal pieces = large.stream().map(TimeAndSalesView.Row::size).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal value = large.stream().map(TimeAndSalesView.Row::value).reduce(BigDecimal.ZERO, BigDecimal::add);
+        String sum = pieces(pieces) + " für " + worth(value, currency) + ".";
+        long bought = large.stream().filter(row -> row.side() == TradeSide.BUYER).count(), sold = large.stream().filter(row -> row.side() == TradeSide.SELLER).count();
+        if (large.size() == 1) return "1 Umsatz war auffällig groß" + (bought > 0 ? ", ein Kauf" : sold > 0 ? ", ein Verkauf" : "") + ": " + sum;
+        String sides = bought + sold == 0 ? "" : ", " + (bought == 1 ? "1 Kauf" : bought + " Käufe") + " und " + (sold == 1 ? "1 Verkauf" : sold + " Verkäufe");
+        return trades(large.size()) + " waren auffällig groß" + sides + ": zusammen " + sum;
     }
 
     /** What was traded last, as an advisor says it: "Letzte 5 Minuten: 12 Umsätze mit 1.240 Stück für 126.048 €, 62 % davon Käufe, doppelt so viel wie sonst heute." */

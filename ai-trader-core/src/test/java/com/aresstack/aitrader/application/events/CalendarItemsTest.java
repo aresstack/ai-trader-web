@@ -94,6 +94,15 @@ class CalendarItemsTest {
         assertTrue(CalendarText.sources(fed).contains("Finviz"));
     }
 
+    /** Reminders and other windows open a date by its key. */
+    @Test void twoDecisionsOfOneGovernmentOnOneDayCanBeToldApart() {
+        calendar.record(List.of("US-Zölle auf Demomöbel steigen", "Neue Preise für Demomittel gelten").stream()
+                .map(title -> MarketEvent.of(EventKind.POLITICS, EventSubject.country("USA"), EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN),
+                        EventStatus.CONFIRMED, EventSource.of("Demo", NOW)).withDetails(new EventDetails.Economic(title, null, null, null))).toList());
+
+        assertEquals(2, items().stream().map(CalendarItem::key).distinct().count());
+    }
+
     @Test void theSameCompanyFromTwoSourcesAppearsOnceWithItsLargestListing() {
         calendar.record(List.of(report("DMS", "Demo Software SE ADR", 250, DAY, MarketPhase.BEFORE_OPEN),
                 MarketEvent.earnings(EventSubject.company("", "DE000DEMO109", "Demo Software SE"), EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN),
@@ -240,6 +249,22 @@ class CalendarItemsTest {
         assertEquals("Die Quellen sind sich nicht einig: Finviz 18.01.27 nach Handelsschluss, comdirect 14.01.27.", CalendarText.certainty(report));
         assertEquals("Finviz, comdirect", CalendarText.sources(report));
         assertFalse(items.get(1).conflicting());
+    }
+
+    /** The guess brings the expected profit, so it is the entry that tells most; the day is the announced one all the same. */
+    @Test void aGuessedDayBesideAnAnnouncedOneIsNeitherAContradictionNorMakesTheReportAGuess() {
+        MarketEvent guessed = MarketEvent.earnings(EventSubject.company("DMS", "", "Demo Software SE ADR"), EventTiming.us(DAY.plusDays(4), MarketPhase.UNKNOWN),
+                EventStatus.ESTIMATED, FINVIZ).withDetails(new EventDetails.Earnings(new BigDecimal("1.50"), null, null, null, "USD"));
+        calendar.record(List.of(guessed, MarketEvent.earnings(EventSubject.company("", "DE000DEMO109", "Demo Software SE"),
+                EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN), EventStatus.CONFIRMED, COMDIRECT)));
+        CalendarItem report = items().getFirst();
+
+        assertEquals(1, items().size());
+        assertEquals(DAY, report.day());
+        assertEquals(EventStatus.ESTIMATED, report.entry().status());
+        assertFalse(report.estimated() || report.conflicting());
+        assertEquals("", CalendarText.certainty(report));
+        assertEquals("erwartet 1,50 $ je Aktie", ItemBrief.of(report, null).text());
     }
 
     @Test void twoCompaniesThatShareAShortNameStayTwo() {

@@ -75,16 +75,24 @@ public final class EtfCatalog {
      * finds the S&amp;P 500. Funds on an index of just that name come first, then the others, each in the order of the list.
      */
     public List<EtfFund> search(String text) {
-        List<String> words = Arrays.stream((text == null ? "" : text).split("\\s+")).map(EtfCatalog::letters).filter(word -> !word.isEmpty()).toList();
-        if (words.isEmpty()) return List.of();
-        String whole = String.join("", words);
+        String whole = String.join("", words(text));
         List<EtfFund> exact = new ArrayList<>(), others = new ArrayList<>();
         for (EtfFund fund : all()) {
-            String known = letters(fund.name() + "|" + fund.index() + "|" + fund.area().label() + "|" + fund.isin());
-            if (words.stream().allMatch(known::contains)) (letters(fund.index()).equals(whole) || letters(fund.area().label()).equals(whole) ? exact : others).add(fund);
+            if (fits(fund, text)) (letters(fund.index()).equals(whole) || letters(fund.area().label()).equals(whole) ? exact : others).add(fund);
         }
         exact.addAll(others);
         return exact;
+    }
+
+    /** Whether every word stands somewhere in what is known about the fund; never for an empty text. */
+    public static boolean fits(EtfFund fund, String text) {
+        List<String> words = words(text);
+        String known = letters(fund.name() + "|" + fund.index() + "|" + (fund.area() == null ? "" : fund.area().label()) + "|" + fund.isin());
+        return !words.isEmpty() && words.stream().allMatch(known::contains);
+    }
+
+    private static List<String> words(String text) {
+        return Arrays.stream((text == null ? "" : text).split("\\s+")).map(EtfCatalog::letters).filter(word -> !word.isEmpty()).toList();
     }
 
     private static String letters(String text) {

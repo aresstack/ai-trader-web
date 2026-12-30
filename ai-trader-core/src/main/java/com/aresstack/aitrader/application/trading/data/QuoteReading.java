@@ -32,7 +32,7 @@ import java.util.Optional;
 public final class QuoteReading {
     public static final Duration DEFAULT_FRESHNESS = Duration.ofMinutes(5);
     /** How long exchanges hold back the prices they do not hand out in real time. */
-    static final Duration USUAL_DELAY = Duration.ofMinutes(15);
+    public static final Duration USUAL_DELAY = Duration.ofMinutes(15);
     static final String INTERRUPTED = "Kursstrom unterbrochen; letzter bekannter Wert.";
 
     private final String source;

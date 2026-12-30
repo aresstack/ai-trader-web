@@ -33,6 +33,6 @@ public final class StartInstrument {
     static WorkspaceConfiguration in(WorkspaceConfiguration configuration, SelectionReference start) {
         if (start == null || of(configuration).isPresent()) return configuration;
         return new WorkspaceConfiguration(configuration.id(), configuration.name(), configuration.tools(), configuration.panels(),
-                Map.of(WorkspaceState.DEFAULT_GROUP, start));
+                Map.of(WorkspaceState.DEFAULT_GROUP, start), configuration.scopes());
     }
 }

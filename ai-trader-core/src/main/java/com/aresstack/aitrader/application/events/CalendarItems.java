@@ -270,8 +270,8 @@ public final class CalendarItems {
         for (Read row : rows) {
             boolean bare = !(row.entry().details() instanceof EventDetails.Economic economic) || economic.actual() == null && economic.consensus() == null && economic.previous() == null;
             boolean meeting = row.entry().kind() == EventKind.CENTRAL_BANK;
-            // The meeting itself is told by the row with its rate; alone it stays.
-            if (meeting && bare && rows.stream().anyMatch(other -> other != row && other.entry().kind() == EventKind.ECONOMIC_RELEASE
+            // The meeting itself is told by the row with its rate; alone it stays, and so does one that says what is special about it.
+            if (meeting && bare && CalendarText.story(row.entry()).isEmpty() && rows.stream().anyMatch(other -> other != row && other.entry().kind() == EventKind.ECONOMIC_RELEASE
                     && other.topic() == row.topic() && other.topic() != null && other.topic().rank(other.title()) == 0)) continue;
             entries.add(row.entry());
         }

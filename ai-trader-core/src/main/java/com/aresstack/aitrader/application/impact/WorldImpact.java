@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.impact;
 
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.WorldCase;
@@ -64,22 +65,31 @@ public final class WorldImpact {
     private final Supplier<List<Own>> own;
     private final Function<String, Optional<Company>> lookup;
     private final Consumer<Collection<Company>> prices;
+    private final CaseDates dates;
     private final Clock clock;
     private final ZoneId zone;
+
+    /** Without the dates the events are heading for. */
+    public WorldImpact(WorldCases cases, ImpactChain chain, CaseMoves moves, Supplier<List<Own>> own,
+                       Function<String, Optional<Company>> lookup, Consumer<Collection<Company>> prices, Clock clock, ZoneId zone) {
+        this(cases, chain, moves, own, lookup, prices, CaseDates.none(clock), clock, zone);
+    }
 
     /**
      * @param own    the shares in the depot and on the watchlists, those held first
      * @param lookup finds a share outside the list of known companies by ISIN, WKN, symbol or name
      * @param prices sees to it that these shares have recent daily prices; may wait for the broker
+     * @param dates  what the events are heading for
      */
     public WorldImpact(WorldCases cases, ImpactChain chain, CaseMoves moves, Supplier<List<Own>> own,
-                       Function<String, Optional<Company>> lookup, Consumer<Collection<Company>> prices, Clock clock, ZoneId zone) {
+                       Function<String, Optional<Company>> lookup, Consumer<Collection<Company>> prices, CaseDates dates, Clock clock, ZoneId zone) {
         this.cases = cases;
         this.chain = chain;
         this.moves = moves;
         this.own = own;
         this.lookup = lookup;
         this.prices = prices;
+        this.dates = dates;
         this.clock = clock;
         this.zone = zone;
     }
@@ -94,6 +104,11 @@ public final class WorldImpact {
 
     public Companies companies() {
         return chain.companies();
+    }
+
+    /** What the events are heading for: rate decisions, elections, deadlines, the next figures. */
+    public CaseDates dates() {
+        return dates;
     }
 
     public ZoneId zone() {

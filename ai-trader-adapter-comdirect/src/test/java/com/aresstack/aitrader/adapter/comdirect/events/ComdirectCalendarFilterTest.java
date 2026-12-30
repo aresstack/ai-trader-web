@@ -2,11 +2,17 @@ package com.aresstack.aitrader.adapter.comdirect.events;
 
 import com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar.Company;
 import com.aresstack.aitrader.adapter.comdirect.informer.InformerPages;
+import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventSource;
 import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketEvent;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -82,6 +88,7 @@ class ComdirectCalendarFilterTest {
         if (address.contains("WHO=Demo+US")) {
             return page("boersenkalender.html", 0, 1, company("28.01.2027", "2", "DEMO US INC", "Demo US Inc.: Bericht 4. Quartal 2026 (bestätigt)", "USA"),
                     company("28.01.2027", "2", "DEMO US INC", "Demo US Inc.: Hauptversammlung (bestätigt)", "USA"),
+                    company("29.04.2027", "2", "DEMO US INC", "Demo US Inc.: Bericht 1. Quartal 2027 (unbestätigt)", "USA"),
                     company("30.01.2027", "8", "DEMO USEDOM AG", "Demo Usedom AG: Hauptversammlung (bestätigt)"),
                     company("30.01.2027", "9", "DEMO USTER AG", "Demo Uster AG: Hauptversammlung (bestätigt)"));
         }
@@ -119,12 +126,32 @@ class ComdirectCalendarFilterTest {
     }
 
     @Test
-    void withoutANumberTheNameHasToFitAndAmericanReportsAreLeftToTheOtherSource() {
+    void withoutANumberTheNameHasToFit() {
         wanted = List.of(new Company("US0000DEMO27", "", "Demo US Inc", true));
         List<String> dates = lines(calendar().load(MONTH));
 
         assertTrue(dates.contains("2027-01-28 GENERAL_MEETING US0000DEMO27"), dates.toString());
-        assertTrue(dates.stream().noneMatch(line -> line.startsWith("2027-01-30") || line.contains("EARNINGS")), dates.toString());
+        assertTrue(dates.stream().noneMatch(line -> line.startsWith("2027-01-30")), dates.toString());
+    }
+
+    /** The other source knows American companies by their ticker, tells the hour and looks five weeks ahead; this one knows the whole year. */
+    @Test
+    void theReportsOfAnOwnAmericanCompanyMeetThoseOfTheOtherSource() {
+        wanted = List.of(new Company("US0000DEMO27", "", "demu", "Demo US Inc", true));
+        EventCalendar shared = new EventCalendar(clock);
+        EventSource other = EventSource.of("Finviz", now);
+        EventSubject byTicker = EventSubject.company("DEMU", "", "Demo US Inc");
+        shared.record(List.of(MarketEvent.earnings(byTicker, EventTiming.us(LocalDate.of(2027, 1, 28), MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, other)));
+        shared.record(calendar().load(MONTH).events());
+
+        List<CalendarEntry> reports = shared.eventsOf(byTicker).stream().filter(entry -> entry.kind() == EventKind.EARNINGS_RELEASE).toList();
+        assertEquals(List.of(LocalDate.of(2027, 1, 28), LocalDate.of(2027, 4, 29)), reports.stream().map(entry -> entry.timing().date()).toList());
+        CalendarEntry first = reports.getFirst();
+        assertEquals("US0000DEMO27 DEMU", first.subject().isin() + " " + first.subject().symbol());
+        assertEquals(MarketPhase.AFTER_CLOSE, first.timing().phase());
+        assertEquals(List.of("comdirect", "Finviz"), first.sources().stream().map(EventSource::name).toList());
+        assertFalse(first.conflicting());
+        assertEquals(EventStatus.ESTIMATED, reports.get(1).status());
     }
 
     @Test

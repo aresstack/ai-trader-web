@@ -39,7 +39,7 @@ public record AnalystCondition() implements AlertCondition {
         NewOnes ratings = NewOnes.of(now, rating -> rating.source().equals(Happening.ANALYSTS) && rating.about(now.alert().instrument()));
         if (ratings.none()) return Finding.nothing(ratings.memory());
         return Finding.hit(new Finding.Hit(now.price().map(spot -> spot.price()).orElse(null), "neue Analystenbewertung",
-                "hat eine neue Analystenbewertung: " + ratings.newest().title(), ratings.newest().title() + ratings.more(), ratings.newest().time()), ratings.memory());
+                "hat eine neue Analystenbewertung: " + ratings.newest().title(), ratings.newest().title() + ratings.more(), ratings.time()), ratings.memory());
     }
 
     /** "Analystenbewertung" in the list of kinds. */

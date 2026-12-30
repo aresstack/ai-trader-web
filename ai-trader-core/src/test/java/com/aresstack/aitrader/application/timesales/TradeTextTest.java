@@ -71,6 +71,31 @@ class TradeTextTest {
         assertEquals(Optional.empty(), TradeText.large(view(2000, "2026-01-14T09:30:00Z 100 40")), "one trade tells nothing about what is usual");
     }
 
+    @Test void aTradeWithItsTimeAndSideIsOneLineOfAnAdvisor() {
+        List<TimeAndSalesView.Row> rows = view(2000, "2026-01-14T09:29:00Z 101.5 10", "2026-01-14T09:30:00Z 101.6 500", "2026-01-14T09:31:05Z 101.5 40").rows();
+        assertEquals("10:31:05, Verkauf: 40 Stück zu 101,50 €, zusammen 4.060,00 €", TradeText.told(rows.getFirst(), "EUR", NOW, BERLIN));
+        assertEquals("10:30:00, Kauf: 500 Stück zu 101,60 €, zusammen 50.800,00 €", TradeText.told(rows.get(1), "EUR", NOW, BERLIN));
+        assertEquals("10:29:00: 10 Stück zu 101,50 €, zusammen 1.015,00 €", TradeText.told(rows.getLast(), "EUR", NOW, BERLIN), "nobody knows the side of the first one");
+
+        assertEquals("Kein Umsatz war auffällig groß.", TradeText.largeOnes(List.of(), "EUR"));
+        assertEquals("1 Umsatz war auffällig groß, ein Verkauf: 40 Stück für 4.060 €.", TradeText.largeOnes(rows.subList(0, 1), "EUR"));
+        assertEquals("1 Umsatz war auffällig groß: 10 Stück für 1.015 €.", TradeText.largeOnes(rows.subList(2, 3), "EUR"));
+        assertEquals("3 Umsätze waren auffällig groß, 1 Kauf und 1 Verkauf: zusammen 550 Stück für 55.875 €.", TradeText.largeOnes(rows, "EUR"));
+    }
+
+    @Test void anEmptyListSaysWhetherNobodyTradesOrNobodyReports() {
+        assertEquals("In der letzten Woche wurde hier nichts gehandelt.", TradeText.nothing(TimeAndSalesWindow.TODAY, null, NOW));
+        assertEquals("In der letzten Woche wurde hier nichts gehandelt.", TradeText.nothing(TimeAndSalesWindow.TODAY, NOW.minusSeconds(9 * 86_400), NOW));
+        assertEquals("In den letzten 10 Minuten wurde hier nichts gehandelt.", TradeText.nothing(TimeAndSalesWindow.TEN_MINUTES, NOW.minusSeconds(900), NOW));
+        assertEquals("In der letzten Stunde wurde hier nichts gehandelt.", TradeText.nothing(TimeAndSalesWindow.SIXTY_MINUTES, NOW.minusSeconds(4000), NOW));
+        // The quote knows of a trade that the list should hold.
+        assertEquals("Einzelne Umsätze liefert der Broker für diesen Handelsplatz nicht.", TradeText.nothing(TimeAndSalesWindow.SIXTY_MINUTES, NOW.minusSeconds(900), NOW));
+        assertEquals("Einzelne Umsätze liefert der Broker für diesen Handelsplatz nicht.", TradeText.nothing(TimeAndSalesWindow.TODAY, NOW.minusSeconds(86_400), NOW));
+
+        assertEquals("Was der Emittent verkauft, veröffentlicht er nicht.", TradeText.unpublished(true, "Musterbank"));
+        assertEquals("Geschäfte mit Musterbank werden nicht veröffentlicht.", TradeText.unpublished(false, "Musterbank"));
+    }
+
     @Test void theSameNumberIsTheSameFilter() {
         assertEquals(TradeFilter.from(new BigDecimal("1000")), TradeFilter.from(new BigDecimal("1000.00")));
         assertEquals("1000", TradeFilter.from(new BigDecimal("1E+3")).minimum().toPlainString());

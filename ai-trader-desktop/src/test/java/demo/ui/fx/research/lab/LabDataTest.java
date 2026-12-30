@@ -114,6 +114,8 @@ class LabDataTest {
         lab.services.provide(UpcomingEvents.class, new Reports());
         questions.put("earnings", Map.of("name", BANK));
         questions.put("news", Map.of("days", 30));
+        lab.calculateProducts();
+        questions.put("product", Map.of("name", "DEMO01"));
         questions.forEach((source, question) -> lab.data.answer(source, question).columns().keySet().forEach(column ->
                 assertFalse(column.matches("[a-z_]+") && LabWords.heading(column).equals(column), source + ": " + column)));
     }

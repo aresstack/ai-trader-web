@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Applies {@link WindowPlaces} to the windows of one perspective: which of them stand in the central
@@ -30,6 +31,37 @@ final class CentralWindows {
         return state.panels().stream()
                 .filter(panel -> state.inCenter(panel.panelId()) && !panel.minimized() && !panel.undocked() && panel.bounds() != null)
                 .map(panel -> new WindowPlaces.Window(panel.panelId(), panel.kind(), panel.bounds())).toList();
+    }
+
+    /** So many points of a window, in each direction, tell how much of it can be seen. */
+    private static final int POINTS = 5;
+
+    /**
+     * Whether the user sees the window: it is on screen, and those in front of it leave at least half of it free. Of a
+     * window of its own nobody knows what lies in front of it; it counts as seen.
+     */
+    static boolean inSight(WorkspaceState state, PanelState panel, Area area) {
+        if (!state.onScreen(panel)) return false;
+        PanelBounds place = place(state, panel, area);
+        if (place == null) return true;
+        List<PanelState> windows = state.fromBackToFront();
+        List<PanelBounds> inFront = windows.subList(windows.indexOf(panel) + 1, windows.size()).stream().filter(state::onScreen)
+                .map(window -> place(state, window, area)).filter(Objects::nonNull).toList();
+        int free = 0;
+        for (int column = 0; column < POINTS; column++) {
+            for (int row = 0; row < POINTS; row++) {
+                double x = place.x() + place.width() * (column + 0.5) / POINTS, y = place.y() + place.height() * (row + 0.5) / POINTS;
+                if (inFront.stream().noneMatch(window -> x > window.x() && x < window.right() && y > window.y() && y < window.bottom())) free++;
+            }
+        }
+        return 2 * free > POINTS * POINTS;
+    }
+
+    /** Where the window stands in the area right now; null for one that is not in it or has no place yet. */
+    private static PanelBounds place(WorkspaceState state, PanelState panel, Area area) {
+        if (!state.inCenter(panel.panelId()) || panel.undocked()) return null;
+        if (panel.maximized()) return new PanelBounds(0, 0, area.width(), area.height());
+        return panel.bounds() == null ? null : panel.bounds().in(area.width(), area.height(), area.gap());
     }
 
     /** Give every window of the centre that has no place yet one, in the order they were opened. */
