@@ -28,6 +28,9 @@
     "also": ["zoomen", "hineinzoomen", "Chart verschieben", "Mausrad im Chart", "Ansicht zurücksetzen"],
     "window": "chart",
     "answer": "Dreh das Mausrad über der Stelle, die du sehen willst. Mit gedrückter Umschalttaste schiebst du den Chart nach links und rechts.\nZiehen mit der Maus verschiebt ihn in jede Richtung, Strg und 0 bringt alles zurück.",
+    "steps": [
+      {"say": "Alle Griffe mit Maus und Tasten stehen hier noch einmal beisammen.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Chart-Einstellungen > Maus und Tasten"}}]}
+    ],
     "lesson": "chart/zeitebenen"
   },
   {
@@ -77,6 +80,50 @@
     "lesson": "chart/muster"
   },
   {
+    "id": "muster-trefferquote",
+    "question": "Welche Muster haben am häufigsten recht?",
+    "also": ["beste Muster", "Muster mit Vorteil", "Trefferquote der Muster", "lohnt sich ein Kauf nach einem Hammer", "Muster vergleichen"],
+    "window": "chart",
+    "answer": "Klick oben rechts im Chart auf das Symbol „Muster“. Hinter jedem Muster steht, wie oft es recht hatte, und in Klammern daneben, wie oft es an beliebigen Tagen genauso kam.\nFett heißt: Der Unterschied ist mehr als Zufall. Ein Klick auf die Überschrift „Trefferquote“ stellt die besten nach oben, ein Klick auf eine Zahl zeigt alle Einzelheiten. Dieselben Zahlen stehen im Lexikon der Trading-Schule unter „Gemessen“.",
+    "steps": [
+      {"say": "In dieser Liste steht hinter jedem Muster, wie oft es wirklich recht hatte.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Muster"}}]}
+    ],
+    "lesson": "chart/muster"
+  },
+  {
+    "id": "was-ist-das-im-chart",
+    "question": "Was bedeutet dieses Muster oder dieser Indikator?",
+    "also": ["Muster erklären", "Indikator erklären", "Zeichen im Chart", "was ist ein Hammer", "was sagt der RSI"],
+    "window": "chart",
+    "answer": "Klick das Zeichen im Chart mit der rechten Maustaste an und wähl „Was ist das?“. Dann öffnet sich der Eintrag im Lexikon, bei vielen mit der Trefferquote, die das Programm selbst gemessen hat.\nIn den Listen hinter „Muster“ und „Indikatoren“ genügt es, die Maus auf einem Namen ruhen zu lassen.",
+    "steps": [
+      {"say": "Lass die Maus in dieser Liste auf einem Namen ruhen, dann erklärt er sich.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Muster"}}]}
+    ],
+    "lesson": "chart/muster"
+  },
+  {
+    "id": "schein-im-chart",
+    "question": "Warum zeigt der Chart die Aktie und nicht meinen Schein?",
+    "also": ["Kurs des Scheins im Chart", "zwischen Aktie und Schein wechseln", "Knopf mit zwei Pfeilen", "Chart vom Optionsschein"],
+    "window": "chart",
+    "answer": "Weil die Aktie entscheidet, was aus deinem Schein wird. Unterstützungen und Trends siehst du nur bei ihr.\nWillst du den Kurs des Scheins sehen, klick oben im Titel des Charts auf den Knopf mit den zwei Pfeilen. Noch ein Klick, und du bist wieder bei der Aktie.",
+    "steps": [
+      {"say": "Bei einem Schein steht der Knopf mit den zwei Pfeilen gleich hinter diesem Kürzel.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Instrument"}}]}
+    ],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
+    "id": "schein-marken",
+    "question": "Wo sehe ich Basispreis und Schwelle meines Scheins?",
+    "also": ["Basispreis im Chart", "Knock-out-Linie anzeigen", "Gewinnschwelle im Chart", "Linien meines Scheins ausblenden", "Marken im Chart"],
+    "window": "chart",
+    "answer": "Im Chart der Aktie. Für jeden Schein, den du hast oder beobachtest, zeichnet das Programm von selbst Basispreis, Schwelle und Gewinnschwelle ein.\nWird es zu voll, klick mit der rechten Maustaste in den Chart. Unter „Marken im Chart“ nimmst du den Haken bei einem Schein weg.",
+    "steps": [
+      {"say": "Öffne den Chart der Aktie, nicht den des Scheins. Dort stehen die Linien, sobald du einen Schein auf sie hast.", "do": [{"open": {"window": "chart"}}]}
+    ],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
     "id": "eigene-kaeufe-im-chart",
     "question": "Wie sehe ich meine Käufe im Chart?",
     "also": ["Einstandskurs anzeigen", "Orders im Chart", "wo habe ich gekauft", "Ausführungen anzeigen"],
@@ -86,6 +133,28 @@
       {"say": "Drei Schalter in den Einstellungen des Charts zeigen dir deine Orders, deinen Einstand und deine Käufe.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Einstandskurs anzeigen"}}]}
     ],
     "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "id": "plan-im-chart",
+    "question": "Wie verschiebe ich Stopp und Ziel im Chart?",
+    "also": ["Handelsplan im Chart", "Einstieg Stopp und Ziel im Chart", "Linien des Plans", "Stopp ziehen", "Ziel ziehen"],
+    "window": "chart",
+    "answer": "Hast du einen Plan zu einer Aktie, stehen Einstieg, Stopp und Ziel als Linien in ihrem Chart. Zieh eine davon, dann ändert sich der Plan, und die Stückzahl wird neu gerechnet.\nIm Chart eines Scheins stehen die Preise, die er an diesen drei Stellen ungefähr hat. Die kannst du nur ansehen.",
+    "steps": [
+      {"say": "Öffne den Chart der Aktie. Gibt es einen Plan zu ihr, sind seine Linien schon da.", "do": [{"open": {"window": "chart"}}]}
+    ],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "id": "ereignisse-im-chart",
+    "question": "Was bedeuten die runden Marken unten im Chart?",
+    "also": ["Q im Chart", "Buchstaben im Chart", "Ereignisse im Chart", "Quartalszahlen im Chart", "Dividende im Chart", "Punkte unter dem Chart"],
+    "window": "chart",
+    "answer": "Jede Marke ist ein Ereignis: Q sind Quartalszahlen, D eine Dividende, A Analysten, N eine Nachricht und W eine Notenbank oder Wirtschaftsdaten. Mit K und V stehen deine eigenen Käufe und Verkäufe da.\nFahr mit der Maus darüber, dann liest du, was der Kurs daraus gemacht hat. Ein Klick öffnet, was dahintersteckt.",
+    "steps": [
+      {"say": "Mit diesem Knopf suchst du dir aus, welche Ereignisse du sehen willst.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Ereignisse an der Zeitachse"}}]}
+    ],
+    "lesson": "nachrichten/erwartung-zaehlt"
   },
   {
     "id": "kurs-ablesen",
@@ -120,6 +189,28 @@
       {"say": "Links die erwartete Schwankung, rechts die tatsächliche. Ist die erwartete viel höher, sind Optionsscheine teuer.", "do": [{"open": {"window": "volatility"}}, {"point": {"window": "volatility", "target": "Erwartet"}}]}
     ],
     "lesson": "derivate/erwartete-schwankung"
+  },
+  {
+    "id": "scheine-gerade-teuer",
+    "question": "Sind Optionsscheine gerade teuer?",
+    "also": ["guter Zeitpunkt für Optionsscheine", "teure Scheine erkennen", "Schein vor Quartalszahlen", "Schwankung zu hoch", "warum fällt mein Schein, obwohl die Aktie steigt"],
+    "window": "volatility",
+    "answer": "Öffne die Aktie im Fenster „Volatilität“. Ein Satz in der Mitte sagt es dir: teuer, günstig oder wie üblich.\nTeuer heißt: Beruhigt sich der Markt, verliert dein Schein an Wert, auch wenn die Aktie steigt. Vor Quartalszahlen ist das meistens so.",
+    "steps": [
+      {"say": "Dieser Satz vergleicht, womit der Markt gerade rechnet, mit dem vergangenen Jahr.", "do": [{"open": {"window": "volatility", "instrument": "aktie"}}, {"point": {"window": "volatility", "target": "headline"}}]}
+    ],
+    "lesson": "derivate/erwartete-schwankung"
+  },
+  {
+    "id": "uebliche-tagesbewegung",
+    "question": "Wie weit bewegt sich die Aktie an einem normalen Tag?",
+    "also": ["übliche Schwankung am Tag", "Abstand für den Stopp", "wie viel Luft braucht der Stopp", "normale Bewegung", "zu enger Stopp"],
+    "window": "volatility",
+    "answer": "Das Fenster „Volatilität“ nennt es in Prozent und in Geld.\nLeg deinen Stopp weiter weg als diese Bewegung. Sonst wirft dich ein ganz normaler Tag aus der Aktie.",
+    "steps": [
+      {"say": "So weit geht es an einem ganz gewöhnlichen Tag, nach oben oder nach unten.", "do": [{"open": {"window": "volatility", "instrument": "aktie"}}, {"point": {"window": "volatility", "target": "day"}}]}
+    ],
+    "lesson": "risiko/stueckzahl-berechnen"
   },
   {
     "id": "handelsplatz-wechseln",
@@ -222,7 +313,9 @@
     "window": "watchlist",
     "answer": "Klick in der Watchlist in die leere Zeile am Ende, tipp den Namen, die WKN oder die ISIN und drück Enter. Danach kannst du gleich den nächsten Wert eintippen.\nSiehst du den Wert gerade im Chart, klick dort auf den Stern neben dem Namen. Noch ein Klick nimmt ihn wieder heraus.\nSind mehrere Listen offen, zeigt der Klick auf den Stern alle zum Ankreuzen. Ein schraffierter Stern heißt: Der Wert steht nur auf einigen davon.",
     "steps": [
-      {"say": "Hier steht alles, was du beobachtest. In die leere Zeile am Ende tippst du den nächsten Wert.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Wert hinzufügen"}}]}
+      {"say": "Hier steht alles, was du beobachtest. In die leere Zeile am Ende tippst du den nächsten Wert.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Wert hinzufügen"}}]},
+      {"say": "Mit dieser Auswahl wechselst du zwischen deinen Listen.", "do": [{"point": {"window": "watchlist", "target": "Watchlist"}}]},
+      {"say": "Und das ist der Stern im Chart. Ein Klick, und der Wert ist gemerkt.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Stern:"}}]}
     ],
     "lesson": "programm/watchlist"
   },
@@ -308,9 +401,10 @@
     "question": "Wie bekomme ich alle Aktien eines Index in eine Watchlist?",
     "also": ["DAX-Werte als Liste", "Index-Watchlist", "Mitglieder eines Index", "alle 40 Aktien aus dem DAX"],
     "window": "indices",
-    "answer": "Öffne die Marktübersicht und wähl den Index. Der Knopf „Mitglieder als Index-Watchlist anlegen“ macht daraus eine Liste, die sich später abgleichen lässt.",
+    "answer": "Öffne die Marktübersicht und klick den Index an. Der Knopf „Mitglieder als Index-Watchlist anlegen“ macht daraus eine Liste, die sich später abgleichen lässt.",
     "steps": [
-      {"say": "Erst den Index anklicken, dann den Knopf mit der Liste.", "do": [{"open": {"window": "indices"}}, {"select": {"window": "indices", "row": "1", "table": "index-catalog"}}]}
+      {"say": "Klick zuerst den Index an.", "do": [{"open": {"window": "indices"}}, {"select": {"window": "indices", "row": "1", "table": "index-catalog"}}]},
+      {"say": "Und dann diesen Knopf. Alle Aktien des Index stehen danach in einer eigenen Liste.", "do": [{"point": {"window": "indices", "target": "Mitglieder als Index-Watchlist anlegen"}}]}
     ],
     "lesson": "programm/watchlist"
   },
@@ -319,11 +413,11 @@
     "question": "Wie setze ich einen Kursalarm?",
     "also": ["Alarm bei Kurs", "Benachrichtigung bei 40 Euro", "Preisalarm", "sag mir Bescheid, wenn die Aktie fällt", "Alarm anlegen"],
     "window": "alerts",
-    "answer": "Klick mit der rechten Maustaste auf den Wert, in einer Liste oder im Chart, und wähl „Alarm …“. Ein guter Vorschlag steht schon im Feld, und darunter siehst du, wann der Alarm käme.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. War das Programm aus, erfährst du beim nächsten Start, was du verpasst hast.",
+    "answer": "Klick mit der rechten Maustaste auf den Wert, in einer Liste oder im Chart, und wähl „Alarm …“. Ein guter Vorschlag steht schon im Feld, und darunter siehst du, wann der Alarm käme. Bei einem Optionsschein steht auch da, wo die Aktie dann ungefähr stünde.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. War das Programm aus, erfährst du beim nächsten Start, was du verpasst hast.",
     "steps": [
       {"say": "Am schnellsten geht es im Chart. Klick mit rechts genau auf die Höhe, die dich interessiert, und nimm den Alarm bei diesem Kurs.", "do": [{"open": {"window": "chart"}}]},
-      {"say": "In der Watchlist klickst du mit rechts auf die Zeile und wählst Alarm.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Alarm …"}}]},
-      {"say": "Und hier stehen alle deine Alarme, der nächste zuerst.", "do": [{"open": {"window": "alerts"}}]}
+      {"say": "In einer Liste klickst du mit rechts auf die Zeile und wählst Alarm.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Alarm …"}}]},
+      {"say": "Und hier stehen alle deine Alarme, der nächste zuerst. Mit diesem Knopf legst du auch hier einen an.", "do": [{"open": {"window": "alerts"}}, {"point": {"window": "alerts", "target": "Alarm setzen"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   },
@@ -335,18 +429,40 @@
     "answer": "Im Chart ist jeder Kursalarm eine Linie. Zieh sie an eine andere Stelle, oder lösch sie mit einem Rechtsklick.\nAlle zusammen stehen im Fenster „Kursalarme“. Nimm weg, was dich nicht mehr interessiert, denn alte Alarme stumpfen ab.",
     "steps": [
       {"say": "Zieh die Linie des Alarms im Chart dorthin, wo du sie haben willst. Mit einem Rechtsklick auf die Linie löschst du ihn.", "do": [{"open": {"window": "chart"}}]},
-      {"say": "Oder such dir den Alarm hier aus der Liste heraus.", "do": [{"open": {"window": "alerts"}}]}
+      {"say": "Oder klick den Alarm hier in der Liste mit rechts an.", "do": [{"open": {"window": "alerts"}}, {"point": {"window": "alerts", "target": "Zeile 1 > Rechtsklick > Löschen"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   },
   {
     "id": "alarm-arten",
     "question": "Worauf kann ein Alarm noch warten?",
-    "also": ["Alarm bei fünf Prozent", "Alarm bei Nachrichten", "Alarm vor Quartalszahlen", "nachziehender Alarm", "Alarm bei neuem Hoch", "Alarm beim Knock-out"],
+    "also": ["Alarm beim 200-Tage-Schnitt", "Alarm beim RSI", "Alarm bei Nachrichten", "Alarm vor Quartalszahlen", "Alarm auf eine Trendlinie", "Alarm bei neuem Hoch", "Alarm beim Knock-out"],
     "window": "alerts",
-    "answer": "Nicht nur auf einen Kurs. Er meldet sich auch bei einem kräftigen Tag, bei einem neuen Hoch oder Tief, bei auffällig viel Volumen, bei Nachrichten oder kurz vor einem Termin.\nBei einem Knock-out wählst du am besten den Abstand zur Schwelle, dann kommt die Warnung rechtzeitig.",
+    "answer": "Auf fast alles, was du im Chart siehst: den Zweihundert-Tage-Schnitt, den RSI, ein Signal wie das goldene Kreuz oder eine Linie, die du selbst gezeichnet hast. Auch auf ein neues Hoch, auffällig viel Volumen, ein Muster, Nachrichten oder einen Termin.\nFür jeden Knock-out in deinem Depot liegt schon ein Alarm bereit. Er meldet sich, bevor die Schwelle erreicht ist.",
     "steps": [
-      {"say": "Die Art wählst du ganz oben, wenn du einen Alarm anlegst. Hier siehst du danach, worauf jeder einzelne wartet.", "do": [{"open": {"window": "alerts"}}]}
+      {"say": "Klick hier und such dir ganz oben aus, worauf der Alarm warten soll.", "do": [{"open": {"window": "alerts"}}, {"point": {"window": "alerts", "target": "Alarm setzen"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-an-linie",
+    "question": "Wie bekomme ich einen Alarm, wenn der Kurs meine Linie berührt?",
+    "also": ["Alarm auf Trendlinie", "Alarm bei Berührung", "Linie soll klingeln", "Alarm an der Unterstützung", "Alarm im Rechteck"],
+    "window": "chart",
+    "answer": "Zeichne die Linie, klick sie mit der rechten Maustaste an und wähl „Alarm bei Berührung …“. Verschiebst du sie später, wandert der Alarm mit.\nDas geht mit waagerechten und schrägen Linien, mit Kanälen, Rechtecken und Fibonacci-Linien.",
+    "steps": [
+      {"say": "Hier sind die Werkzeuge, mit denen du die Linie zeichnest.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-auf-zuruf",
+    "question": "Kann ein Berater mir einen Alarm setzen?",
+    "also": ["sag Bescheid, wenn", "Alarm per Sprache", "Berater soll mich erinnern", "Alarm diktieren"],
+    "window": "assistant",
+    "answer": "Ja. Schreib oder sag ihm „Gib mir Bescheid, wenn die Aktie unter 40 Euro fällt“, und der Alarm gilt sofort. Er meint die Aktie, die du gerade vor dir hast. Auf der Karte unten rechts nimmst du ihn mit „Rückgängig“ zurück.\nSchlägt er dir von sich aus einen Alarm vor, gilt der erst, wenn du auf „Setzen“ klickst.",
+    "steps": [
+      {"say": "Schreib deinen Wunsch einfach hier hinein.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Nachricht an den Berater"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   },
@@ -362,13 +478,32 @@
     "lesson": "programm/alarm-setzen"
   },
   {
+    "id": "alarm-karte",
+    "question": "Was steht auf der Karte, wenn ein Alarm klingelt?",
+    "also": ["Alarm ausgelöst", "Karte des Alarms", "was tun, wenn der Alarm klingelt", "Alarm hat ausgelöst"],
+    "window": "alerts",
+    "answer": "Du siehst den Kurs, was kurz vorher über die Aktie gemeldet wurde und wie deine eigenen Scheine auf sie seit dem Kauf stehen.\nSchau zuerst, ob der Grund für deinen Kauf noch stimmt. Ist er weg, ist auch der Rabatt keiner.",
+    "steps": [
+      {"say": "Ist die Karte schon weg, liest du sie hinter dieser Glocke noch einmal.", "do": [{"point": {"window": "main", "target": "Meldung"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-nach-dem-kauf",
+    "question": "Was bedeutet „Stopp und Ziel als Alarm?“ nach dem Kauf?",
+    "also": ["Frage nach dem Kauf", "Karte nach dem Kauf", "Alarm am Stopp", "Kauf ohne Stopp"],
+    "window": "alerts",
+    "answer": "Du hast gekauft, aber noch keinen Ausgang festgelegt. Mit „Setzen“ legt das Programm für Stopp und Ziel je einen Alarm an, und im Chart ziehst du die beiden Linien dorthin, wo du sie haben willst. Verkaufst du, verschwinden beide von selbst.\nEin Alarm verkauft nichts, er ruft dich nur. Willst du nicht mehr gefragt werden, schaltest du das in den Einstellungen unter „Meldungen“ ab.",
+    "lesson": "order/ziel-und-stopp-zusammen"
+  },
+  {
     "id": "alarm-ton",
     "question": "Wie stelle ich den Ton der Alarme ein?",
     "also": ["Alarm lauter", "Alarm ohne Ton", "Ruhezeit", "Alarm nachts aus", "Ansage bei Alarm"],
     "window": "alerts",
-    "answer": "Öffne im Menü ☰ die Einstellungen und dort „Meldungen“. Du wählst den Ton, lässt dir Alarme ansagen oder legst eine Ruhezeit fest.",
+    "answer": "Im Fenster „Kursalarme“ steht es unter den drei Punkten: „Ton und Ansage …“. Du wählst den Ton, lässt dir Alarme vorlesen oder legst eine Ruhezeit fest.\nDieselbe Seite findest du in den Einstellungen unter „Meldungen“.",
     "steps": [
-      {"say": "Die Einstellungen findest du hier im Menü.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
+      {"say": "Dieser Eintrag im Menü mit den drei Punkten führt dich hin.", "do": [{"open": {"window": "alerts"}}, {"point": {"window": "alerts", "target": "Optionen > Ton und Ansage …"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   }

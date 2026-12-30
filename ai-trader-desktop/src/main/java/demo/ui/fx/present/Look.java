@@ -1,5 +1,6 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.ui.PanelHeader;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
@@ -518,7 +519,11 @@ final class Look {
                 return "Hervorgehoben: „" + PanelReader.textOf(node) + "“." + explained(PanelReader.helpOf(node));
             });
         }
-        return frame == null ? Optional.empty() : frame.press(wanted).map(this::at);
+        Optional<Found> own = frame == null ? Optional.empty() : frame.press(wanted).map(this::at);
+        return own.or(() -> reader.picture(wanted).map(picture -> () -> {
+            Spotlight.get().show(picture, picture::getLayoutBounds, null);
+            return "Hervorgehoben: „" + picture.getAccessibleText() + "“.";
+        }));
     }
 
     /** What can be chosen in a drop-down or a menu, e.g. "Limit" behind "Ordertyp": the user finds it there. */
@@ -645,7 +650,8 @@ final class Look {
             Row row = needed(first, table);
             List<String> entries = rest.subList(1, rest.size());
             ContextMenu known = row.grid().menu();
-            if (known != null) MenuGuide.check(known.getItems(), entries);
+            // What joins a menu when it opens is found then; until it is open nobody can say that an entry is missing.
+            if (known != null && !InstrumentActions.join(known)) MenuGuide.check(known.getItems(), entries);
             return () -> rightClick(row, entries);
         }
         // Of the frame's buttons only this one opens a menu; the others close or minimise the window when pressed.
