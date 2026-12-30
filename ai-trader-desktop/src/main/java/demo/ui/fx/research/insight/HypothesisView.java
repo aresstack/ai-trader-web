@@ -27,6 +27,7 @@ import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.finder.FinderDesk;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
@@ -170,6 +171,8 @@ final class HypothesisView extends BorderPane implements Presentable {
         empty.setId("hypothesis-empty");
         empty.loading("Hypothesen werden gelesen");
         setCenter(empty);
+        // What the user thinks of the market.
+        Confidential.mark(title, meta, parts);
         working("");
         tools();
     }

@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.timesales.TimeAndSalesView.Row;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
+import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -38,7 +39,7 @@ class TradesInTheProgramTest {
 
     @Test void aTradeStandsInTheChartAndAWarrantLeadsToItsShare() throws Exception {
         try (DemoDesk desk = DemoDesk.open(home)) {
-            desk.application().workspaces().execute(new WorkspaceCommand.ActivatePerspective("venues")).get(10, TimeUnit.SECONDS);
+            desk.application().workspaces().execute(new WorkspaceCommand.CreatePerspective("Einzelwert", PerspectiveTemplates.VENUES_ID)).get(10, TimeUnit.SECONDS);
             FxWorkspace workspace = onFx(() -> desk.application().workspaces().active());
             Instrument share = desk.context().overview().search("Demo Industrie AG").getFirst();
             select(workspace, share, null);

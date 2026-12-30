@@ -56,6 +56,8 @@ final class PriceLineLayer {
     private List<Shown> lines = List.of();
     private final List<Placed> placed = new ArrayList<>();
     private final List<Edge> edges = new ArrayList<>();
+    /** Where the last pass wrote prices of lines on the axis: left, top, right, bottom. */
+    private final List<double[]> prices = new ArrayList<>();
     /** The edge whose lines are listed right now, as long as the mouse stays on the list. */
     private Edge open;
     private Shown pointed;
@@ -93,6 +95,7 @@ final class PriceLineLayer {
     void draw(GraphicsContext graphics, ChartPlot plot, List<double[]> taken, List<Double> axis) {
         placed.clear();
         edges.clear();
+        prices.clear();
         if (lines.isEmpty() || plot.priceBottom() - plot.top() < 3 * TAG_HEIGHT) return;
         List<Shown> shown = lines.stream().filter(line -> dragged == null || !same(line, dragged))
                 .sorted(Comparator.comparing((Shown line) -> line.line().price()).reversed()).toList();
@@ -112,6 +115,7 @@ final class PriceLineLayer {
             if (axis.stream().noneMatch(other -> Math.abs(other - line.y()) < TAG_HEIGHT)) {
                 axisLabel(graphics, plot, line.shown().line().price(), line.y(), colour(line.shown().line().kind(), plot.dark()));
                 axis.add(line.y());
+                prices.add(new double[] {plot.right() + 1, line.y() - 8, plot.right() + CandleChart.RIGHT - 1, line.y() + 8});
             }
         }
         if (!above.isEmpty()) edge(graphics, plot, above, true, boxes);
@@ -473,6 +477,14 @@ final class PriceLineLayer {
         List<Placed> all = new ArrayList<>(open == null ? List.of() : open.rows());
         all.addAll(placed);
         return all.stream().filter(line -> line.tag() != null && line.shown().line().id().equals(id)).map(Placed::tag).findFirst().orElse(null);
+    }
+
+    /** Every tag the picture shows right now, those of an open list and the prices on the axis included: left, top, right, bottom. */
+    List<double[]> tags() {
+        List<double[]> boxes = new ArrayList<>(prices);
+        if (open != null) boxes.add(open.list());
+        for (Placed line : placed) if (line.tag() != null) boxes.add(line.tag());
+        return boxes;
     }
 
     /** The box that counts the lines behind an edge, null without one; for tests. */

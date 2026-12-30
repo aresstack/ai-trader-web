@@ -2,6 +2,7 @@ package demo.ui.fx.research.journal;
 
 import com.aresstack.aitrader.domain.journal.JournalHabit;
 import com.aresstack.aitrader.domain.journal.JournalText;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -27,6 +28,7 @@ final class HabitRows extends VBox {
         this.lesson = lesson;
         setId("journal-habits");
         getStyleClass().add("habits");
+        Confidential.mark(this);
     }
 
     void show(List<JournalHabit> habits) {

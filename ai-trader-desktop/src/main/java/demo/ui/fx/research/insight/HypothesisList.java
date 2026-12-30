@@ -3,6 +3,7 @@ package demo.ui.fx.research.insight;
 import com.aresstack.aitrader.application.insight.HypothesisPage;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import javafx.application.Platform;
@@ -70,6 +71,8 @@ final class HypothesisList extends VBox {
         list.getSelectionModel().selectedItemProperty().addListener((observable, before, row) -> {
             if (!filling && row != null) selected(row);
         });
+        // What the user thinks of the market.
+        Confidential.mark(list);
         VBox.setVgrow(list, Priority.ALWAYS);
         getChildren().addAll(top, list);
     }
