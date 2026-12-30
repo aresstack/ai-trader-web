@@ -19,6 +19,7 @@ import java.util.Optional;
  * @param strategy {@code null} for the line that stands for simply holding
  * @param now      what it says at the moment, short
  * @param tip      the same as a sentence, or why it cannot be checked
+ * @param doubt    why what it says is not worth much at this security; empty when it is, or when nobody knows
  * @param signal   whether it says to act right now
  * @param usable   false while there is nothing to say about it at this security
  * @param result   in percent; {@code null} when it has no past
@@ -27,8 +28,8 @@ import java.util.Optional;
  * @param since    the newest signal of a selling strategy; {@code null} without one
  * @param measured whether a selling strategy can be asked without a position
  */
-record StrategyRow(StrategyDefinition strategy, Optional<StrategyTrial> trial, String now, String tip, boolean signal, boolean usable,
-                   Double result, Double ahead, String won, boolean inPlan, Instant since, boolean measured) {
+record StrategyRow(StrategyDefinition strategy, Optional<StrategyTrial> trial, String now, String tip, String doubt, boolean signal,
+                   boolean usable, Double result, Double ahead, String won, boolean inPlan, Instant since, boolean measured) {
     static final String HOLD_ID = "hold";
 
     /** What earned most comes first, what could not be checked last. */
@@ -42,17 +43,16 @@ record StrategyRow(StrategyDefinition strategy, Optional<StrategyTrial> trial, S
 
     static StrategyRow buy(StrategyDefinition strategy, StrategyReview review, LocalDate today, ZoneId zone) {
         Optional<StrategyTrial> trial = review == null ? Optional.empty() : review.trial(strategy.id());
-        if (trial.isEmpty()) return new StrategyRow(strategy, trial, "", "", false, true, null, null, "", false, null, true);
+        if (trial.isEmpty()) return new StrategyRow(strategy, trial, "", "", "", false, true, null, null, "", false, null, true);
         StrategyTrial made = trial.get();
         boolean measured = made.checked() && review.complete();
-        boolean buys = made.state() == StrategyTrial.State.BUY;
-        return new StrategyRow(strategy, trial, StrategyWords.now(made), StrategyWords.nowSentence(made, today, zone), buys,
-                made.state() != StrategyTrial.State.NOT_CHECKED, measured ? made.result() : null, measured ? made.result() - review.hold() : null,
-                measured ? StrategyWords.won(made) : "", false, made.since(), measured);
+        return new StrategyRow(strategy, trial, StrategyWords.now(made), StrategyWords.nowSentence(made, today, zone), StrategyWords.doubt(made, review),
+                made.state() == StrategyTrial.State.BUY, made.state() != StrategyTrial.State.NOT_CHECKED, measured ? made.result() : null,
+                measured ? made.result() - review.hold() : null, measured ? StrategyWords.won(made) : "", false, made.since(), measured);
     }
 
     static StrategyRow hold(StrategyReview review) {
-        return new StrategyRow(null, Optional.empty(), "", StrategyDetail.HOLD_SUMMARY, false, true, review.hold(), 0.0, "", false, null, true);
+        return new StrategyRow(null, Optional.empty(), "", StrategyDetail.HOLD_SUMMARY, "", false, true, review.hold(), 0.0, "", false, null, true);
     }
 
     static StrategyRow sell(StrategyDefinition strategy, StrategyReview review, Optional<TradePlan> plan, LocalDate today, ZoneId zone) {
@@ -63,9 +63,24 @@ record StrategyRow(StrategyDefinition strategy, Optional<StrategyTrial> trial, S
         String text = now ? "Verkaufssignal" : last.map(signal -> StrategyWords.lastSell(signal, today, zone))
                 .orElse(!measured ? "nach dem Kauf" : review != null && review.complete() ? "kein Signal" : "");
         String tip = now ? "Verkaufssignal bei " + TradingText.price(last.get().referencePrice()) + ". " + String.join(" ", last.get().explanation())
-                : measured ? "" : "Rechnet mit Ihrem Kaufkurs und gilt, sobald sie im Handelsplan steht.";
-        return new StrategyRow(strategy, Optional.empty(), text, tip, now, true, null, null, "", inPlan,
+                : measured ? "" : "Rechnet mit deinem Kaufkurs und gilt, sobald sie im Handelsplan steht.";
+        return new StrategyRow(strategy, Optional.empty(), text, tip, "", now, true, null, null, "", inPlan,
                 last.map(StrategySignal::confirmedAt).orElse(null), measured);
+    }
+
+    /** Whether a buying strategy did better than holding here, often and long enough to count on it. */
+    boolean proven() {
+        return measured && trial.isPresent() && doubt.isEmpty();
+    }
+
+    /** A signal to look at first. */
+    boolean convincing() {
+        return signal && (trial.isEmpty() || proven());
+    }
+
+    /** Too few purchases to make anything of the figures. */
+    boolean rare() {
+        return result != null && trial.isPresent() && !trial.get().enough();
     }
 
     boolean holding() {
