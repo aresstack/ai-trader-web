@@ -18,6 +18,7 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.UnderlyingId;
 import com.aresstack.aitrader.domain.trading.Verification;
 import com.aresstack.aitrader.domain.trading.data.DataPath;
+import com.aresstack.aitrader.domain.trading.data.ProductSheet;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 
@@ -26,6 +27,7 @@ import java.time.LocalTime;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -53,6 +55,7 @@ public final class DemoDataSupply implements AutoCloseable {
     private final FeedTradingData data;
     private final AtomicReference<AccountId> selected = new AtomicReference<>(TradingFixtures.ACCOUNT);
     private final AtomicBoolean connected = new AtomicBoolean(true);
+    private volatile DemoProducts products = DemoProducts.NONE;
 
     private DemoDataSupply(TradingEnvironment environment) {
         market = new DemoMarket(environment.clock());
@@ -68,14 +71,43 @@ public final class DemoDataSupply implements AutoCloseable {
         UnderlyingResolver fallback = new SheetUnderlyings(market, TradingFixtures.SOURCE);
         FeedTradingData[] self = new FeedTradingData[1];
         DataSources sources = new DataSources(TradingFixtures.SOURCE, market, market, market, market, reading, costs, capabilities,
-                product -> DemoProductSheets.read(product, environment.clock(), price(DemoMarket.UNDERLYING, "EUR"),
-                        price(DemoMarket.US_UNDERLYING, "USD")),
-                (product, instrument, sheet) -> known(product).orElseGet(() -> fallback.resolve(product, instrument, sheet)),
+                product -> sheet(product, environment.clock()),
+                (product, instrument, sheet) -> known(product).or(() -> followed(product))
+                        .orElseGet(() -> fallback.resolve(product, instrument, sheet)),
                 new QuotedFxRates(market, market, listing -> self[0].quote(listing), TradingFixtures.SOURCE, DataQuality.FIXTURE),
                 DemoDataSupply::calendar, connected::get, DemoDataSupply::paths, DataQuality.FIXTURE, null);
         data = new FeedTradingData(environment, sources);
         self[0] = data;
         orders.follow(selected.get());
+    }
+
+    /** Add products whose prices follow from the listed instruments, with their data sheets and their underlyings. */
+    public void products(DemoProducts source) {
+        products = source == null ? DemoProducts.NONE : source;
+        market.products(products);
+    }
+
+    private Optional<DemoProducts.Product> product(InstrumentRef reference) {
+        return java.util.stream.Stream.of(reference.instrumentId(), reference.isin(), reference.wkn()).filter(key -> !key.isEmpty())
+                .map(products::find).flatMap(Optional::stream).findFirst();
+    }
+
+    private Optional<ProductSheet> sheet(InstrumentRef reference, java.time.Clock clock) {
+        Optional<DemoProducts.Product> made = product(reference).filter(product -> !product.sheet().isEmpty());
+        if (made.isEmpty()) {
+            return DemoProductSheets.read(reference, clock, price(DemoMarket.UNDERLYING, "EUR"), price(DemoMarket.US_UNDERLYING, "USD"));
+        }
+        return Optional.of(new ProductSheet(reference, made.get().sheet(), DemoProductSheets.SOURCE, "demo://produkt/" + made.get().instrument().wkn(), clock.instant()));
+    }
+
+    /** What a product is made on, under the id every other product on it has. */
+    private Optional<UnderlyingLink> followed(InstrumentRef reference) {
+        return product(reference).flatMap(DemoProducts.Product::underlying).map(underlying -> {
+            InstrumentRef on = InstrumentRef.of(underlying);
+            UnderlyingId id = on.sameInstrument(TradingFixtures.UNDERLYING) ? TradingFixtures.UNDERLYING_ID
+                    : on.sameInstrument(InstrumentRef.of(DemoMarket.US_UNDERLYING)) ? US_UNDERLYING_ID : SheetUnderlyings.idOf(on);
+            return UnderlyingLink.unique(reference, id, on, TradingFixtures.SOURCE);
+        });
     }
 
     public static DemoDataSupply create(TradingEnvironment environment) {
@@ -151,16 +183,16 @@ public final class DemoDataSupply implements AutoCloseable {
     }
 
     /** The underlyings of the fixture products, under the ids the shared fixtures use. */
-    private static java.util.Optional<UnderlyingLink> known(InstrumentRef product) {
+    private static Optional<UnderlyingLink> known(InstrumentRef product) {
         InstrumentRef usUnderlying = InstrumentRef.of(DemoMarket.US_UNDERLYING);
         for (InstrumentRef onDemoUnderlying : List.of(TradingFixtures.PRODUCT, TradingFixtures.SECOND_PRODUCT, TradingFixtures.UNDERLYING,
                 InstrumentRef.of(DemoMarket.TURBO))) {
-            if (product.sameInstrument(onDemoUnderlying)) return java.util.Optional.of(TradingFixtures.link(product));
+            if (product.sameInstrument(onDemoUnderlying)) return Optional.of(TradingFixtures.link(product));
         }
         if (product.sameInstrument(InstrumentRef.of(DemoMarket.USD_PRODUCT)) || product.sameInstrument(usUnderlying)) {
-            return java.util.Optional.of(UnderlyingLink.unique(product, US_UNDERLYING_ID, usUnderlying, TradingFixtures.SOURCE));
+            return Optional.of(UnderlyingLink.unique(product, US_UNDERLYING_ID, usUnderlying, TradingFixtures.SOURCE));
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     private static TradingCalendar calendar(String exchangeId) {

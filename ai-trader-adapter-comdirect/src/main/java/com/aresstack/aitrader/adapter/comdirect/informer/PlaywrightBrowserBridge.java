@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
 import com.aresstack.aitrader.adapter.browser.BrowserChoice;
+import com.aresstack.aitrader.adapter.browser.WebBrowser;
 import com.aresstack.aitrader.adapter.comdirect.CustomerWebSession;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Browser;
@@ -10,11 +11,14 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.Cookie;
+import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.WaitUntilState;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Playwright-driven browser for the Comdirect Informer pages. Same infrastructure as the broker
@@ -24,9 +28,11 @@ import java.util.Map;
  */
 public final class PlaywrightBrowserBridge implements BrowserBridge {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int FRAMES = 6;
 
     private final boolean headless;
     private final CustomerWebSession session;
+    private final Supplier<WebBrowser> chosen;
     private Playwright playwright;
     private Browser browser;
     private BrowserContext context;
@@ -43,8 +49,14 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     /** @param session the broker login's web session, or null for public access only */
     public PlaywrightBrowserBridge(boolean headless, CustomerWebSession session) {
+        this(headless, session, () -> BrowserChoice.get().current());
+    }
+
+    /** @param chosen the browser to start; a test names another one than the user */
+    PlaywrightBrowserBridge(boolean headless, CustomerWebSession session, Supplier<WebBrowser> chosen) {
         this.headless = headless;
         this.session = session;
+        this.chosen = chosen;
     }
 
     public boolean authenticated() {
@@ -55,8 +67,7 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
         if (page != null) return page;
         playwright = Playwright.create(new Playwright.CreateOptions()
                 .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
-        BrowserType.LaunchOptions options = new BrowserType.LaunchOptions().setHeadless(headless);
-        browser = BrowserChoice.get().current().start(playwright, options);
+        browser = chosen.get().start(playwright, new BrowserType.LaunchOptions().setHeadless(headless));
         Browser.NewContextOptions contextOptions = new Browser.NewContextOptions().setLocale("de-DE");
         // Present the same browser as the login did; a headless user agent may not be accepted for the session.
         if (authenticated() && !session.userAgent().isEmpty()) contextOptions.setUserAgent(session.userAgent());
@@ -80,6 +91,38 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
         Page target = page();
         target.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
         dismissConsent(target);
+    }
+
+    @Override public synchronized void settle(Duration most) {
+        Page target = page();
+        long end = System.nanoTime() + most.toNanos();
+        try {
+            target.waitForLoadState(LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(most.toMillis()));
+            int size = -1;
+            // Three equal looks in a row, three quarters of a second: nothing is being filled in any more.
+            for (int equal = 0; equal < 3 && System.nanoTime() < end; ) {
+                target.waitForTimeout(250);
+                Object now = target.evaluate("() => document.body ? document.body.innerText.length : 0");
+                int length = now instanceof Number number ? number.intValue() : 0;
+                equal = length == size ? equal + 1 : 0;
+                size = length;
+            }
+        } catch (PlaywrightException stillLoading) {
+            // What is there after the time is read; a picture that never arrives must not cost the text.
+        }
+    }
+
+    @Override public synchronized List<Frame> frames() {
+        List<Frame> frames = new ArrayList<>();
+        for (com.microsoft.playwright.Frame frame : page().frames()) {
+            if (frame.parentFrame() == null || !frame.url().startsWith("http") || frames.size() == FRAMES) continue;
+            try {
+                frames.add(new Frame(frame.url(), frame.content()));
+            } catch (PlaywrightException gone) {
+                // A frame that is replaced while it is read is not part of the page any more.
+            }
+        }
+        return frames;
     }
 
     @Override public synchronized String evaluate(String expression) {

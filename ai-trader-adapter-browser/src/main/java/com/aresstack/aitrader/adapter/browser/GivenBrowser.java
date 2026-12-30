@@ -12,7 +12,7 @@ import java.util.Optional;
  * A Chromium at a given place, for development on a machine that has neither Edge nor Chrome: start with
  * {@code -Daitrader.browser.path=/path/to/chromium}. The program itself never sets this.
  */
-record GivenBrowser(Path program) implements WebBrowser {
+public record GivenBrowser(Path program) implements WebBrowser {
     static final String PROPERTY = "aitrader.browser.path";
 
     static Optional<WebBrowser> fromProperty() {

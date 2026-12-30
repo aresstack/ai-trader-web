@@ -20,19 +20,8 @@ public class DockPane extends Pane {
         }, widthProperty(), heightProperty()));
     }
 
-    /**
-     * Adds a widget at a cascaded position (offset from existing widgets).
-     */
+    /** Adds a widget in front of the others; its host decides where it stands. */
     public void addWidget(DockWidget widget) {
-        double offsetX = 20 + getChildren().size() * 30;
-        double offsetY = 10 + getChildren().size() * 30;
-        widget.setLayoutX(offsetX);
-        widget.setLayoutY(offsetY);
-        double w = widget.getPrefWidth() > 0 ? widget.getPrefWidth() : 600;
-        double h = widget.getPrefHeight() > 0 ? widget.getPrefHeight() : 450;
-        widget.setPrefWidth(w);
-        widget.setPrefHeight(h);
-        widget.resize(w, h);
         getChildren().add(widget);
         widget.bringToFront();
     }

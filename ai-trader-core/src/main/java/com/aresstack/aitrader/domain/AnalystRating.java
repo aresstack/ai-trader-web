@@ -29,8 +29,10 @@ public record AnalystRating(String house, LocalDate date, Recommendation recomme
             if (lower.contains("verkauf") || lower.contains("sell") || lower.contains("underweight") || lower.contains("underperform")
                     || lower.contains("untergewichten") || lower.contains("reduzieren") || lower.contains("reduce")) return SELL;
             if (lower.contains("kauf") || lower.contains("buy") || lower.contains("overweight") || lower.contains("outperform")
-                    || lower.contains("übergewichten") || lower.contains("akkumulieren") || lower.contains("add")) return BUY;
+                    || lower.contains("übergewichten") || lower.contains("akkumulieren") || lower.contains("accumulate")
+                    || lower.contains("aufstocken") || lower.contains("add")) return BUY;
             if (lower.contains("halt") || lower.contains("hold") || lower.contains("neutral") || lower.contains("equal")
+                    || lower.contains("gleichgewichten")
                     || lower.contains("market-perform") || lower.contains("market perform") || lower.contains("sector perform")) return HOLD;
             return OTHER;
         }

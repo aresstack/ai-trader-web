@@ -9,6 +9,6 @@ dependencies {
 tasks.withType(Test).configureEach {
     // The two classes that start a browser each spend their time waiting for it.
     maxParallelForks = 2
-    // A machine without Edge and Chrome can name another Chromium: AITRADER_BROWSER_PATH=/path/to/chromium.
-    if (System.getenv('AITRADER_BROWSER_PATH')) systemProperty 'aitrader.browser.path', System.getenv('AITRADER_BROWSER_PATH')
+    // A machine without Edge and Chrome can name another Chromium: AITRADER_BROWSER=/path/to/chromium.
+    if (System.getenv('AITRADER_BROWSER')) systemProperty 'aitrader.browser.path', System.getenv('AITRADER_BROWSER')
 }
