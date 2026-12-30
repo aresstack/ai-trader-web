@@ -26,6 +26,11 @@ public record IdeaEntry(TradeIdea idea, IdeaOutcome outcome, Dislike dislike, In
         return new IdeaEntry(idea, next, dislike, dislikedAt);
     }
 
+    /** The same line with the idea as it reads today; for showing it, the book keeps what was written. */
+    public IdeaEntry saying(TradeIdea today) {
+        return new IdeaEntry(today, outcome, dislike, dislikedAt);
+    }
+
     public IdeaEntry aside(Dislike reason, Instant at) {
         return new IdeaEntry(idea, outcome, reason, at);
     }

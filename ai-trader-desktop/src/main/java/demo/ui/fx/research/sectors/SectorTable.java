@@ -9,13 +9,13 @@ import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.research.screener.StockInstruments;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Node;
 import javafx.scene.control.TableColumnBase;
-import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
@@ -47,6 +47,7 @@ final class SectorTable extends TreeTableView<Row> {
     private final TreeItem<Row> root = new TreeItem<>();
     private final Map<String, TreeItem<Row>> items = new HashMap<>();
     private final TableColumns columns;
+    private final CellTip tips = new CellTip();
     private Consumer<Row> onShown = row -> { };
     private Consumer<Row> onMarked = row -> { };
     private Consumer<TreeTableRow<Row>> dress = row -> { };
@@ -65,7 +66,8 @@ final class SectorTable extends TreeTableView<Row> {
 
         TreeTableColumn<Row, Row> name = column("sector-name", "Branche", Comparator.comparing(Row::name, String.CASE_INSENSITIVE_ORDER));
         name.setCellFactory(cells -> {
-            TextCell cell = new TextCell(Row::name, SectorTable::about, null);
+            TextCell cell = new TextCell(Row::name, null);
+            tips.on(cell, () -> cell.getItem() == null ? "" : about(cell.getItem()));
             cell.getStyleClass().add("sector-title");
             return cell;
         });
@@ -75,7 +77,7 @@ final class SectorTable extends TreeTableView<Row> {
         for (Period period : Period.values()) {
             String id = period.name().toLowerCase(java.util.Locale.ROOT);
             TreeTableColumn<Row, Row> change = column("sector-change-" + id, Texts.title(period), Comparator.comparingDouble(row -> known(row.change(period))));
-            change.setCellFactory(cells -> new TextCell(row -> Double.isNaN(row.change(period)) ? "" : Change.percent(row.change(period), 2), row -> "",
+            change.setCellFactory(cells -> new TextCell(row -> Double.isNaN(row.change(period)) ? "" : Change.percent(row.change(period), 2),
                     row -> row.change(period)));
             changes.put(period, change);
             TreeTableColumn<Row, Row> lead = column("sector-lead-" + id, Texts.title(period), Comparator.comparingDouble(row -> known(row.lead(period))));
@@ -83,7 +85,7 @@ final class SectorTable extends TreeTableView<Row> {
             leads.put(period, lead);
         }
         TreeTableColumn<Row, Row> rising = column("sector-rising", "Steigend", Comparator.comparingDouble(row -> row.counted() == 0 ? -1 : (double) row.rising() / row.counted()));
-        rising.setCellFactory(cells -> new TextCell(row -> row.level() == Level.STOCK || row.counted() == 0 ? "" : row.rising() + " von " + row.counted(), row -> "", null));
+        rising.setCellFactory(cells -> new TextCell(row -> row.level() == Level.STOCK || row.counted() == 0 ? "" : row.rising() + " von " + row.counted(), null));
         TreeTableColumn<Row, Row> change = new TreeTableColumn<>("Änderung"), lead = new TreeTableColumn<>("Zum Markt");
         change.setId("sector-change");
         lead.setId("sector-lead");
@@ -335,13 +337,11 @@ final class SectorTable extends TreeTableView<Row> {
 
     private static class TextCell extends TreeTableCell<Row, Row> {
         private final Function<Row, String> text;
-        private final Function<Row, String> tip;
         private final ToDoubleFunction<Row> change;
 
         /** @param change colours the text by the way the price went; null leaves it as it is */
-        TextCell(Function<Row, String> text, Function<Row, String> tip, ToDoubleFunction<Row> change) {
+        TextCell(Function<Row, String> text, ToDoubleFunction<Row> change) {
             this.text = text;
-            this.tip = tip;
             this.change = change;
         }
 
@@ -349,8 +349,6 @@ final class SectorTable extends TreeTableView<Row> {
             super.updateItem(row, empty);
             boolean none = empty || row == null;
             setText(none ? null : text.apply(row));
-            String more = none ? "" : tip.apply(row);
-            setTooltip(more.isBlank() ? null : new Tooltip(more));
             if (change != null) Change.colour(this, none ? Double.NaN : change.applyAsDouble(row), 2);
         }
     }
@@ -360,7 +358,7 @@ final class SectorTable extends TreeTableView<Row> {
         private final Period period;
 
         LeadCell(Period period) {
-            super(row -> row.level() == Level.MARKET || Double.isNaN(row.lead(period)) ? "" : Change.signed(row.lead(period), 1), row -> "", null);
+            super(row -> row.level() == Level.MARKET || Double.isNaN(row.lead(period)) ? "" : Change.signed(row.lead(period), 1), null);
             this.period = period;
             getStyleClass().add("lead");
             widthProperty().addListener((observable, before, width) -> bar());

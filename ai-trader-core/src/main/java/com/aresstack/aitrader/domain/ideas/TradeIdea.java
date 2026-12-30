@@ -114,6 +114,12 @@ public record TradeIdea(String id, IdeaSecurity security, Horizon horizon, Insta
                 sources, newAuthor, score, checks, products);
     }
 
+    /** The same idea with what is said about it today, and the count of points that goes with it. Its marks, its products and the moment it came up stay. */
+    public TradeIdea saying(TradeIdea today) {
+        return new TradeIdea(id, security, horizon, createdAt, session, close, levels, today.summary, today.reasons, today.objections, lapses, today.dates,
+                today.record, today.sources, author, today.score, today.checks, products);
+    }
+
     /** The same idea with one more product. */
     public TradeIdea with(IdeaProduct product) {
         List<IdeaProduct> more = new ArrayList<>(products);

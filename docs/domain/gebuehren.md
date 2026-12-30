@@ -102,6 +102,11 @@ Preisliste zurück.
 - **Produktgruppen:** `WARRANT`, `KNOCK_OUT`, `CERTIFICATE`, `SHARE`, `ETF`. Bei Derivaten nennt sie `ProductType.tariffGroup()`.
 - **Alte Tage in Rücktests:** Die Liste beginnt am 15. Juli 2026. Für Tage davor zählt, was der Handel heute kosten würde.
 - **Mehrere Ausführungen** einer Order am selben Tag kosten einmal.
+- **Knapp unter der Grenze** sagt die Ordermaske „Mit 1.220 Stück ohne Gebühr“ und trägt sie auf einen Klick ein (`CheaperOrder`).
+  Das gilt bis zu einem Zehntel mehr Stück, und nur, wenn Geld oder Bestand dafür reichen. Gerechnet wird mit einem Kurs, der noch
+  einen Cent oder 1 % tiefer liegt, damit die Order auch dann frei bleibt.
+- **Ein Kauf mit einem Limit über dem Kurs** wird zum Kurs ausgeführt. Er ist dann weniger wert und kostet vielleicht doch eine
+  Gebühr. Die Ordermaske nennt diese (`CheaperOrder.charged`).
 - Kurse in anderer Währung: siehe [Wechselkurse](waehrungen.md).
 
 Nicht gerechnet werden: Aufschlag für Orders am Telefon (14,90 €), Ausüben eines Optionsscheins (14,90 €; die Einlösung am
@@ -135,9 +140,11 @@ comdirect wirklich nimmt.
 | `CostPlanning.fee(FeeRequest)` | die Gebühr einer Order; `CostModule` baut den Dienst |
 | `UsualOrder` | die sechs üblichen Orders der Seite und des Beraters |
 | `TypicalCosts` | Gebühr mit Annahme, für Vorausschauen und Rückblicke |
+| `CheaperOrder` | wie viele Stück mehr die Gebühr sparen |
 | `VenueComparison` | was eine Order an jedem Handelsplatz kostet, siehe [Kurse und Börsenplätze](../oberflaeche/kurse-und-boersenplaetze.md) |
 | `FeeSettings.open(…)` | öffnet die Seite aus einem anderen Fenster |
 | `FeeTools` | `trader_fees` |
 
 Tests: `JsonFeeTariffSourceTest`, `FeeToolsTest` (`ai-trader-adapter-local`), `OwnConditionsTest`, `TariffCostPlanningTest`,
-`TypicalCostsTest` (`ai-trader-core`), `ReplayMarketGroupTest` (`ai-trader-analysis`), `FeesPageTest`, `TariffViewTest` (Fenster).
+`TypicalCostsTest`, `CheaperOrderTest` (`ai-trader-core`), `ReplayMarketGroupTest` (`ai-trader-analysis`), `FeesPageTest`,
+`TariffViewTest`, `CheaperOrderInTicketTest` (Fenster).

@@ -1,4 +1,4 @@
-/* Styles of the package demo.ui.fx.watchlist only; every rule starts below .watchlist, .watch-preview, .watch-reasons or .many-values. */
+/* Styles of the package demo.ui.fx.watchlist only; every rule starts below .watchlist, .watch-preview, .watch-reasons, .note-slip or .many-values. */
 
 /* ── Controls ── */
 .watchlist .icon-choice { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-effect: null; -fx-padding: 0; -fx-font-size: 11px; -fx-cursor: hand; }
@@ -45,6 +45,20 @@
 .watch-reasons .reason-sentence { -fx-text-fill: -at-text-muted; }
 .watch-reasons .reason .icon { -fx-stroke: -at-text-muted; }
 .watch-reasons .reason:urgent .icon { -fx-stroke: -at-warn; }
+
+/* What the user has written down himself. */
+.watchlist .watch-note .icon { -fx-stroke: -at-text-faint; }
+.watchlist .own-cell .label { -fx-text-fill: -at-text; }
+.watchlist .own-cell .wish-way, .watchlist .tree-table-row-cell:filled:selected .own-cell .wish-way { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.watchlist .own-cell .wish-way:there, .watchlist .tree-table-row-cell:filled:selected .own-cell .wish-way:there { -fx-text-fill: -at-text; -fx-font-weight: bold; }
+.watchlist .own-cell .pen { visibility: hidden; }
+.watchlist .own-cell:hover .pen { visibility: visible; }
+.watchlist .own-cell .pen .icon { -fx-stroke: -at-text-faint; }
+.watchlist .wish-bell { -fx-cursor: hand; -fx-background-radius: 3; }
+.watchlist .wish-bell .icon { -fx-stroke: -at-text-faint; }
+.watchlist .wish-bell:hover { -fx-background-color: -at-hover; }
+.watchlist .wish-bell:hover .icon { -fx-stroke: -at-icon-active; }
+.watchlist .wish-bell:on .icon { -fx-stroke: -at-accent; -fx-fill: -at-accent-soft; -fx-stroke-width: 2; }
 
 /* A price that has just come, in the lines as in the table. */
 .watchlist .tick-up { -fx-background-color: -at-tick-up; }
@@ -108,6 +122,22 @@
 .watch-preview .quiet { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
 .watch-preview .reason .icon { -fx-stroke: -at-text-muted; }
 .watch-preview .reason:urgent .icon { -fx-stroke: -at-warn; }
+
+/* ── The slip a note is written on ── */
+.note-slip { -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-border-width: 1; -fx-background-radius: 5; -fx-border-radius: 5; -fx-padding: 8 10 10 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 14, 0.05, 0, 3); }
+.note-slip .slip-name, .note-slip .slip-price { -fx-font-weight: bold; -fx-padding: 4 0 0 0; }
+.note-slip .muted { -fx-text-fill: -at-text-muted; }
+.note-slip .text-area, .note-slip .text-field { -fx-highlight-fill: -at-accent; -fx-highlight-text-fill: white; -fx-prompt-text-fill: -at-text-faint; }
+/* The field itself has the edge, not once more what is written in it. */
+.note-slip .text-area { -fx-background-color: -at-field; -fx-background-insets: 0; -fx-background-radius: 3; -fx-border-color: -at-field-border; -fx-border-radius: 3; -fx-border-width: 1; -fx-padding: 0; }
+.note-slip .text-area:focused { -fx-border-color: -at-accent; }
+.note-slip .text-area .scroll-pane, .note-slip .text-area .scroll-pane .viewport { -fx-background-color: transparent; }
+.note-slip .text-area .content { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 3 6; }
+.note-slip .text-field { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-padding: 0 6; }
+.note-slip .button.slip-offer { -fx-background-color: transparent; -fx-border-color: -at-border; -fx-border-radius: 9; -fx-background-radius: 9; -fx-background-insets: 0; -fx-effect: null; -fx-padding: 1 8; -fx-font-size: 11px; -fx-text-fill: -at-text-muted; -fx-cursor: hand; }
+.note-slip .button.slip-offer:hover { -fx-border-color: -at-accent; -fx-text-fill: -at-text; }
+.note-slip .hyperlink { -fx-font-size: 11px; -fx-padding: 0; -fx-border-width: 0; }
 
 /* ── Many values at once ── */
 .many-values .toolbar { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0; }

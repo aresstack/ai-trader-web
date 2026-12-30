@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Typed, persistable settings of one panel. */
 public sealed interface PanelSettings permits PanelSettings.ChartSettings, PanelSettings.NewsSettings,
@@ -419,9 +420,10 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
 
         /**
-         * Known columns once each in stored order; columns added by later versions follow hidden, except the one every
-         * list shows from its version on: it stands where a new layout has it. Something always tells which value a row is
-         * about: without WKN and ISIN the name stays.
+         * Known columns once each in stored order; columns added by later versions follow hidden, except those for what the
+         * user writes himself, which only show once there is something in them, and the one every list shows from its version
+         * on: it stands where a new layout has it. Something always tells which value a row is about: without WKN and ISIN the
+         * name stays.
          */
         private static List<ColumnLayout> normalise(List<ColumnLayout> stored) {
             List<ColumnLayout> result = new ArrayList<>();
@@ -440,7 +442,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             for (QuoteColumn column : QuoteColumn.values()) {
                 if (seen.contains(column)) continue;
                 boolean added = !fresh && column == WITH_THE_VIEWS;
-                boolean visible = fresh && column.defaultVisible() || added;
+                boolean visible = fresh && column.defaultVisible() || added || column.personal();
                 ColumnLayout layout = new ColumnLayout(column.id(), visible, column.defaultWidth());
                 if (added) result.add(placeOf(column, result), layout);
                 else result.add(layout);
@@ -480,9 +482,15 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, value));
         }
 
+        /** The columns that are there whatever the list holds. */
         public List<QuoteColumn> visibleColumns() {
-            return columns.stream().filter(ColumnLayout::visible)
-                    .map(WatchlistSettings::columnOf).filter(QuoteColumn::shown).toList();
+            return visibleColumns(column -> false);
+        }
+
+        /** @param written whether there is anything in a column for what the user writes himself, see {@link QuoteColumn#personal()} */
+        public List<QuoteColumn> visibleColumns(Predicate<QuoteColumn> written) {
+            return columns.stream().filter(ColumnLayout::visible).map(WatchlistSettings::columnOf).filter(QuoteColumn::shown)
+                    .filter(column -> !column.personal() || written.test(column)).toList();
         }
 
         public WatchlistSettings withWatchlist(String value) {

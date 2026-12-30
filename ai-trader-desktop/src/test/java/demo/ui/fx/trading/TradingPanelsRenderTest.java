@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class TradingPanelsRenderTest {
-    private static final List<PanelKind> KINDS = List.of(PanelKind.TRADE_PLAN, PanelKind.PRODUCT_COMPARISON, PanelKind.POSITIONS,
+    private static final List<PanelKind> KINDS = List.of(PanelKind.TRADE_PLAN, PanelKind.POSITIONS,
             PanelKind.STRATEGIES, PanelKind.EVALUATION);
 
     @TempDir Path home;

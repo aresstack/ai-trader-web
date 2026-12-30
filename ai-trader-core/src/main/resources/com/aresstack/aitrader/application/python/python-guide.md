@@ -38,8 +38,8 @@ desk.market(name): the shares of an index or a watchlist side by side, one row e
   is NaN. attrs["labels"]: their German names, for table.rename(columns=...).
 desk.prices(name, days=365, period="1d", start=None): open, high, low, close, volume by time.
   period and how far it reaches back: 1m today, 5m 3 days, 15m and 30m 7 days, 1h 14 days, 1d 10 years (days=3650).
-  Adjusted for splits, not for dividends. attrs: name, isin, venue, currency, index (to compare a share with),
-  last_finished (False: the last candle still moves).
+  Adjusted for splits, not for dividends. attrs: name, isin, venue, currency (empty: points), index (to compare a share
+  with), last_finished (False: the last candle still moves).
 desk.closes(names, days=365, period="1d", start=None): closing prices side by side, one column per name, each in its own
   currency. Whole indexes are fine. Without data: left out, reason in attrs["missing"].
 desk.patterns(name, days=365, period="1d"): chart and candlestick patterns: pattern, direction (bullish, bearish, neutral),
