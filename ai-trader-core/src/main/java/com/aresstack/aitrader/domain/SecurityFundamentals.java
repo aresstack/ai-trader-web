@@ -64,7 +64,7 @@ public record SecurityFundamentals(String isin, String wkn, String name, Instant
         return figures.stream().filter(figure -> figure.label().equals(label) && figure.period().equals(period)).findFirst();
     }
 
-    /** Figures of one label across periods, oldest first as the provider lists them. */
+    /** Figures of one label across periods, in the order the provider lists them. */
     public List<FundamentalFigure> series(String label) {
         return figures.stream().filter(figure -> figure.label().equals(label)).toList();
     }

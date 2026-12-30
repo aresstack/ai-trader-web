@@ -252,14 +252,14 @@ class DemoBrokerTest {
         List<IndexComposition> sectors = new ArrayList<>();
         for (var index : catalog.indexes()) {
             assertTrue(Isin.valid(index.isin()));
-            if (index.isin().equals(DemoIndexes.ALL_ISIN)) continue;
+            if (index.isin().equals(DemoIndexes.ALL_ISIN) || index.isin().equals(DemoIndexes.US_ISIN)) continue;
             assertEquals(1, index.sectors().size());
             IndexComposition members = broker.indexMembersPort().collectMembers(index);
             assertEquals(index.constituentCount(), members.members().size());
             members.members().forEach(member -> inSectors.add(member.isin()));
             sectors.add(members);
         }
-        assertEquals(DemoCompanies.all().size(), inSectors.size(), "every company belongs to exactly one sector index");
+        assertEquals(DemoCompanies.everywhere().size(), inSectors.size(), "every company belongs to exactly one sector index");
         IndexComposition.Change change = broker.indexMembersPort().compare(sectors.get(0), sectors.get(1));
         assertEquals(sectors.get(1).members().size(), change.added().size());
         assertEquals(sectors.get(0).members().size(), change.removed().size());

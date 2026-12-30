@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Toolbar;
@@ -63,7 +64,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         this.context = context;
         this.information = context.securityInfo();
         IconButton refresh = new IconButton(Icons.REFRESH, "Vom Comdirect Informer neu lesen (Kundensitzung nötig)");
-        refresh.setOnAction(event -> refresh());
+        AdvisorMay.press(refresh).setOnAction(event -> refresh());
         source.setOnAction(event -> {
             if (snapshot != null) InformerUi.browse(snapshot.sourceUrl());
         });

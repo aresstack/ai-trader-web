@@ -1,22 +1,15 @@
-package demo.ui.fx.shortcut;
+package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import demo.ui.fx.shortcut.FxKeys;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,31 +18,23 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Settings tab "Tastenkombinationen": one row per command with a field that records the next key
- * press, a button to remove and one to restore the default. Conflicts and unusable combinations
- * are shown while editing; {@link #commit()} saves them only when there are none.
+ * "Tastenkombinationen": one row per command with a field that records the next key press, a button to remove
+ * the binding and one to restore the default. Conflicts and unusable combinations are marked while editing and
+ * keep the settings from being saved.
  */
-public final class ShortcutSettingsPane extends VBox {
+final class ShortcutsPage extends SettingsPage {
+    /** A keyboard with its keys and the space bar. */
+    private static final String KEYBOARD = "M2.5 6.5 H21.5 V17.5 H2.5 Z M6 10 H6.01 M9 10 H9.01 M12 10 H12.01 M15 10 H15.01 M18 10 H18.01 M8 14 H16";
+    /** More problems than these are counted, not listed; the fields show all of them. */
+    private static final int LISTED_PROBLEMS = 3;
+
     private final Shortcuts shortcuts;
     private final Map<String, KeyChord> edited = new LinkedHashMap<>();
     private final Map<String, TextField> fields = new LinkedHashMap<>();
-    private final Label problems = new Label();
 
-    public ShortcutSettingsPane(Shortcuts shortcuts) {
-        super(10);
+    ShortcutsPage(Shortcuts shortcuts) {
+        super("shortcuts", "Tastenkombinationen", KEYBOARD);
         this.shortcuts = shortcuts;
-        setPadding(new Insets(12));
-        getStyleClass().add("shortcut-settings");
-        Label help = new Label("Feld anklicken und die gewünschte Tastenkombination drücken. Entf oder Rücktaste "
-                + "entfernt die Belegung. Kombinationen brauchen Strg, Alt oder eine Funktionstaste, damit Eingaben "
-                + "in Textfeldern nichts auslösen. Orders lassen sich bewusst nicht per Tastenkombination senden.");
-        help.setWrapText(true);
-        help.setMaxWidth(560);
-        help.getStyleClass().add("caption");
-        problems.setWrapText(true);
-        problems.setMaxWidth(560);
-        problems.getStyleClass().add("shortcut-problems");
-        problems.setId("shortcut-problems");
         Button reset = new Button("Alle auf Standard zurücksetzen");
         reset.setId("shortcut-reset-all");
         reset.setOnAction(event -> {
@@ -57,66 +42,45 @@ public final class ShortcutSettingsPane extends VBox {
             edited.putAll(shortcuts.defaults());
             refresh();
         });
-        ScrollPane scroll = new ScrollPane(grid());
-        scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(340);
-        VBox.setVgrow(scroll, Priority.ALWAYS);
-        getChildren().addAll(help, scroll, problems, new HBox(8, reset));
+        section("Belegung").help("Feld anklicken und die gewünschte Tastenkombination drücken. Entf oder Rücktaste entfernt die "
+                + "Belegung. Kombinationen brauchen Strg, Alt oder eine Funktionstaste, damit Eingaben in Textfeldern nichts "
+                + "auslösen. Orders lassen sich bewusst nicht per Tastenkombination senden.").buttons(reset);
+        SettingsSection section = null;
+        String category = null;
+        for (ShortcutAction action : shortcuts.actions()) {
+            if (section == null || !action.category().equals(category)) {
+                category = action.category();
+                section = section(category);
+            }
+            section.line(new Label(action.label()), field(action), clearButton(action), defaultButton(action));
+        }
         edited.putAll(shortcuts.bindings());
         refresh();
     }
 
-    /** The assignment as currently edited: action id to chord, bound actions only. */
-    public Map<String, KeyChord> values() {
-        return Map.copyOf(edited);
+    @Override protected boolean longList() {
+        return true;
     }
 
     /** Problems of the edited assignment; empty when it can be saved. */
-    public List<String> problems() {
+    List<String> problems() {
         return shortcuts.problems(edited);
     }
 
-    /** Save and apply at once; throws with the readable problems if not possible. */
-    public void commit() {
+    /** Saves and applies at once; throws with the readable problems if not possible. */
+    @Override protected void save() {
         shortcuts.apply(edited);
     }
 
-    /** Assign a chord as if it had been pressed in the field of the action; {@code null} removes it. */
-    public void assign(String actionId, KeyChord chord) {
+    /** Assigns a chord as if it had been pressed in the field of the action; {@code null} removes it. */
+    void assign(String actionId, KeyChord chord) {
         if (chord == null) edited.remove(actionId);
         else edited.put(actionId, chord);
         refresh();
     }
 
-    public TextField field(String actionId) {
+    TextField field(String actionId) {
         return fields.get(actionId);
-    }
-
-    private GridPane grid() {
-        GridPane grid = new GridPane();
-        grid.setHgap(8);
-        grid.setVgap(4);
-        ColumnConstraints label = new ColumnConstraints();
-        label.setHgrow(Priority.ALWAYS);
-        grid.getColumnConstraints().addAll(label, new ColumnConstraints(170), new ColumnConstraints(), new ColumnConstraints());
-        Label functionHeader = new Label("Funktion");
-        Label bindingHeader = new Label("Tastaturbefehl");
-        functionHeader.getStyleClass().add("caption");
-        bindingHeader.getStyleClass().add("caption");
-        grid.addRow(0, functionHeader, bindingHeader);
-        int row = 1;
-        String category = null;
-        for (ShortcutAction action : shortcuts.actions()) {
-            if (!action.category().equals(category)) {
-                category = action.category();
-                Label heading = new Label(category);
-                heading.getStyleClass().add("shortcut-category");
-                GridPane.setMargin(heading, new Insets(row == 1 ? 0 : 8, 0, 0, 0));
-                grid.add(heading, 0, row++, 4, 1);
-            }
-            grid.addRow(row++, new Label(action.label()), field(action), clearButton(action), defaultButton(action));
-        }
-        return grid;
     }
 
     private TextField field(ShortcutAction action) {
@@ -124,8 +88,9 @@ public final class ShortcutSettingsPane extends VBox {
         field.setEditable(false);
         field.setId("shortcut-" + action.id().replace('.', '-'));
         field.setPromptText("nicht belegt");
+        field.setPrefWidth(150);
         field.getStyleClass().add("shortcut-field");
-        // Record the press itself; Tab and Shift+Tab keep moving the focus, Escape closes the dialog.
+        // Record the press itself; Tab and Shift+Tab keep moving the focus, Escape closes the window.
         field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             KeyCode code = event.getCode();
             boolean command = event.isControlDown() || event.isAltDown() || event.isMetaDown();
@@ -174,9 +139,7 @@ public final class ShortcutSettingsPane extends VBox {
             if (flagged.contains(id)) field.getStyleClass().add("shortcut-conflict");
         });
         List<String> current = problems();
-        problems.setText(String.join("\n", current));
-        problems.setVisible(!current.isEmpty());
-        problems.setManaged(!current.isEmpty());
-        setAlignment(Pos.TOP_LEFT);
+        String text = String.join("\n", current.subList(0, Math.min(LISTED_PROBLEMS, current.size())));
+        problem(current.size() > LISTED_PROBLEMS ? text + "\nund " + (current.size() - LISTED_PROBLEMS) + " weitere" : text);
     }
 }

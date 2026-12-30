@@ -28,13 +28,14 @@ public final class SecReports implements InsiderTradesPort {
 
     private final SecHttp.Transport transport;
     private final SecDirectory directory;
+    private final SecSymbols symbols;
     private final Clock clock;
     private final int lookbackDays;
     private final int maxFilings;
     private final ObjectMapper json = new ObjectMapper();
 
     public SecReports(SecHttp http) {
-        this(http::get, Clock.systemUTC(), 365, 40);
+        this(http::get, new SecDirectory(http::get, http::hasContact), Clock.systemUTC(), 365, 40);
     }
 
     /**
@@ -42,8 +43,13 @@ public final class SecReports implements InsiderTradesPort {
      * @param maxFilings   at most this many filings are fetched per call, newest first
      */
     public SecReports(SecHttp.Transport transport, Clock clock, int lookbackDays, int maxFilings) {
+        this(transport, new SecDirectory(transport), clock, lookbackDays, maxFilings);
+    }
+
+    private SecReports(SecHttp.Transport transport, SecDirectory directory, Clock clock, int lookbackDays, int maxFilings) {
         this.transport = transport;
-        this.directory = new SecDirectory(transport);
+        this.directory = directory;
+        this.symbols = new SecSymbols(directory);
         this.clock = clock;
         this.lookbackDays = lookbackDays;
         this.maxFilings = maxFilings;
@@ -61,7 +67,12 @@ public final class SecReports implements InsiderTradesPort {
 
     /** The symbol list this source reads, e.g. to find a symbol by company name. */
     public SecSymbols symbols() {
-        return new SecSymbols(directory);
+        return symbols;
+    }
+
+    /** The companies' own figures from their reports, read through the same access and symbol list. */
+    public SecCompanies companies() {
+        return new SecCompanies(transport, directory, symbols, clock);
     }
 
     /** The company name the SEC lists for a ticker symbol; empty when unknown or the list cannot be read. */
@@ -88,10 +99,9 @@ public final class SecReports implements InsiderTradesPort {
     @Override public List<InsiderTransaction> load(String symbol, Set<String> knownFilingIds) {
         SecDirectory.Company company = directory.byTicker(symbol)
                 .orElseThrow(() -> new IllegalStateException("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
-        String cik = "0".repeat(Math.max(0, 10 - company.cik().length())) + company.cik();
         JsonNode recent;
         try {
-            recent = json.readTree(get(transport, URI.create(String.format(SUBMISSIONS, cik))).body())
+            recent = json.readTree(get(transport, URI.create(String.format(SUBMISSIONS, company.paddedCik()))).body())
                     .path("filings").path("recent");
         } catch (IOException unreadable) {
             throw new IllegalStateException("Meldungsverzeichnis der SEC ist nicht lesbar.");
@@ -132,15 +142,23 @@ public final class SecReports implements InsiderTradesPort {
     }
 
     static SecHttp.Response get(SecHttp.Transport transport, URI address) {
-        SecHttp.Response response;
         try {
-            response = transport.get(address);
+            return checked(transport.get(address));
         } catch (IOException failure) {
-            throw new IllegalStateException("Die SEC ist nicht erreichbar.");
+            throw new IllegalStateException(unreachable(failure));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Der Abruf wurde abgebrochen.");
         }
+    }
+
+    /** What kept the request from being answered at all, e.g. no connection or no answer in time. */
+    static String unreachable(IOException failure) {
+        if (failure instanceof java.net.http.HttpTimeoutException) return "Die SEC antwortet nicht rechtzeitig.";
+        return "Die SEC ist nicht erreichbar.";
+    }
+
+    static SecHttp.Response checked(SecHttp.Response response) {
         if (response.status() == 403) {
             throw new IllegalStateException("Die SEC lehnt den Abruf ab. Sie verlangt eine Kontaktangabe im Abruf; bitte unter „SEC-Kontaktangabe“ eintragen.");
         }

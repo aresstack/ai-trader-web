@@ -9,7 +9,9 @@ public enum EventStatus {
     /** The date was moved after it had been known with another date. */
     POSTPONED("verschoben"),
     /** The source does not say how reliable the date is. */
-    UNKNOWN("unbekannt");
+    UNKNOWN("unbekannt"),
+    /** The source listed the date before and does not any more: moved to a day it cannot be recognised on, or cancelled. */
+    WITHDRAWN("nicht mehr genannt");
 
     private final String label;
 
