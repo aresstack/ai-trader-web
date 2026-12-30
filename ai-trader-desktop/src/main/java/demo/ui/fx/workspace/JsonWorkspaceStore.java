@@ -97,7 +97,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
                     readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
                     placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
-                    panel.path("minimized").asBoolean(false), readReference(panel.path("selection"))));
+                    panel.path("minimized").asBoolean(false), readReference(panel.path("selection")), panel.path("layer").asInt(0)));
         }
         // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
         JsonNode legacyOrder = node.path("tools").path("order");
@@ -166,7 +166,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     node.has("patterns") ? List.copyOf(readStrings(node.path("patterns"))) : null,
                     node.path("patternsHidden").asBoolean(false),
                     node.has("patternFilter") ? node.path("patternFilter").asText() : null,
-                    node.path("patternLines").asInt(0));
+                    node.path("patternLines").asInt(0), node.path("productPrices").asBoolean(false));
             case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
                     enumValue(NewsPeriod.class, node.path("period").asText("")),
                     readStrings(node.path("sources")), readStrings(node.path("countries")));
@@ -217,6 +217,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             }
             if (panel.maximized()) written.put("maximized", true);
             if (panel.minimized()) written.put("minimized", true);
+            if (panel.layer() > 0) written.put("layer", panel.layer());
             if (panel.selection() != null) writeReference(written.putObject("selection"), panel.selection());
             writeSettings(written.putObject("settings"), panel.settings());
         }
@@ -255,6 +256,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         .put("showVolume", chart.showVolume());
                 if (chart.analysis()) node.put("analysis", true);
                 if (chart.contributions()) node.put("contributions", true);
+                if (chart.productPrices()) node.put("productPrices", true);
                 if (chart.patternsHidden()) node.put("patternsHidden", true);
                 if (chart.patternFilter() != null) node.put("patternFilter", chart.patternFilter());
                 if (chart.patternLines() > 0) node.put("patternLines", chart.patternLines());

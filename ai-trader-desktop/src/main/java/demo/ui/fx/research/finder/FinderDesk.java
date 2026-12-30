@@ -1,0 +1,279 @@
+package demo.ui.fx.research.finder;
+
+import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.finder.FittingProducts.Limits;
+import com.aresstack.aitrader.application.finder.FittingProducts.Request;
+import com.aresstack.aitrader.application.finder.Opinion;
+import com.aresstack.aitrader.application.finder.Opinion.Level;
+import com.aresstack.aitrader.application.finder.OpinionText;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.finder.ProductFamily;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
+import demo.ui.fx.workspace.ActiveDesk;
+import demo.ui.fx.workspace.DesktopContext;
+import javafx.application.Platform;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * What the windows of the product search share: what the user expects of a share, so that the windows for warrants and
+ * for certificates always speak of the same, the issuer, and what each window looks for. One for the whole program;
+ * used on the FX thread.
+ *
+ * <p>Whoever goes on to the next share takes the sentence along, "rises by 10 % in three months"; a price belongs to
+ * the share it was said for.
+ */
+public final class FinderDesk {
+    private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", CRITERIA = "criteria.";
+
+    private final DesktopContext context;
+    private final FinderChoices choices;
+    private final Clock clock;
+    private final Map<String, Opinion> said = new HashMap<>();
+    /** Currency of the levels somebody else has said for a share, until the search has turned them into its own. */
+    private final Map<String, String> currencies = new HashMap<>();
+    private final Map<String, Errand> errands = new HashMap<>();
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final ShareCloses closes;
+    private Opinion habit;
+
+    /**
+     * What a search that was started elsewhere asks for beyond the expectation.
+     *
+     * @param replaced the product somebody wants to give up; null when it is about none
+     * @param kinds    what its window looks for, until the user chooses something else; null for what he chose last
+     */
+    record Errand(FinderKind window, InstrumentRef replaced, Limits limits, Kinds kinds) {
+        /** "nach 18.09.26, Hebel bis 8": what is left out because of it; empty when nothing is. */
+        String text() {
+            List<String> parts = new ArrayList<>();
+            if (limits.endsAfter() != null) parts.add("nach " + OpinionText.shortDay(limits.endsAfter()));
+            if (limits.highestLeverage() != null) parts.add("Hebel bis " + AlertText.number(BigDecimal.valueOf(limits.highestLeverage())));
+            if (limits.barrierDistance() != null) parts.add("Schwelle ab " + AlertText.percent(limits.barrierDistance() * 100) + " weg");
+            return String.join(", ", parts);
+        }
+    }
+
+    FinderDesk(DesktopContext context, FinderChoices choices, Clock clock) {
+        this.context = context;
+        this.choices = choices;
+        this.clock = clock;
+        closes = new ShareCloses(context, clock);
+        habit = Opinion.usual(View.RISES).withDays(keptDays());
+        context.research().find(TraderProfiles.class).ifPresent(profiles -> profiles.onChange(profile -> later(this::profileChanged)));
+    }
+
+    DesktopContext context() {
+        return context;
+    }
+
+    Clock clock() {
+        return clock;
+    }
+
+    LocalDate today() {
+        return LocalDate.now(clock);
+    }
+
+    FittingProducts products() {
+        return context.research().findOr(FittingProducts.class, FittingProducts.none());
+    }
+
+    ProductLinks links() {
+        return context.research().findOr(ProductLinks.class, ProductLinks.none());
+    }
+
+    /** Past closes for the small chart, read once for every share. */
+    ShareCloses closes() {
+        return closes;
+    }
+
+    /** What a security is about: the share behind a product, otherwise the security itself. */
+    public Instrument underlying(Instrument instrument) {
+        return links().subject(instrument);
+    }
+
+    TraderProfile profile() {
+        return context.research().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
+    }
+
+    // ── What the user expects ───────────────────────────────────
+
+    /** What the user said about this share, otherwise the sentence as it was left for the share before. */
+    Opinion opinion(Instrument underlying) {
+        return said.getOrDefault(key(underlying), habit);
+    }
+
+    void say(Instrument underlying, Opinion opinion) {
+        if (opinion.equals(opinion(underlying))) return;
+        currencies.remove(key(underlying));
+        said.put(key(underlying), opinion);
+        habit = new Opinion(opinion.view(), relative(opinion.target()), opinion.days(), relative(opinion.stop()), null, null);
+        choices.put(TERM, opinion.days() == 0 ? "" : OpinionText.term(opinion.days(), today()));
+        choices.put(HORIZON, profile().horizon().name());
+        tell();
+    }
+
+    /** A price says nothing about the next share, a distance does. */
+    private static Level relative(Level level) {
+        return level == null || level.price() != null ? null : level;
+    }
+
+    /** The time chosen last, unless the user has said something else in "Mein Handel" since then. */
+    private int keptDays() {
+        String term = choices.get(TERM, "");
+        if (term.isEmpty() || !profile().horizon().name().equals(choices.get(HORIZON, ""))) return 0;
+        try {
+            return OpinionText.days(term, today());
+        } catch (IllegalArgumentException past) {
+            return 0;
+        }
+    }
+
+    private void profileChanged() {
+        if (!profile().horizon().name().equals(choices.get(HORIZON, profile().horizon().name()))) {
+            habit = habit.withDays(0);
+            said.replaceAll((share, opinion) -> opinion.withDays(0));
+            choices.put(TERM, "");
+            choices.put(HORIZON, profile().horizon().name());
+        }
+        tell();
+    }
+
+    private static String key(Instrument instrument) {
+        return instrument.isin().isBlank() ? instrument.id() : instrument.isin();
+    }
+
+    // ── Opened from elsewhere ───────────────────────────────────
+
+    /**
+     * Opens the window with this search filled in, e.g. for "Mehr" below a suggestion. Everything can be changed there;
+     * limits stand beside the expectation and can be taken away. Call it on the FX thread.
+     */
+    public void open(Request request) {
+        open(request, null);
+    }
+
+    /** The same for somebody who holds a product and looks for another one instead, e.g. with a later end. */
+    public void open(Request request, InstrumentRef replaced) {
+        Instrument share = request.underlying();
+        FinderKind window = window(request.families());
+        said.put(key(share), request.opinion());
+        currencies.put(key(share), request.currency());
+        errands.put(key(share), new Errand(window, replaced, request.limits(), Kinds.covering(request.families()).orElse(null)));
+        if (request.issuer() != null) products().chooseIssuer(request.issuer());
+        criteria(window, false);
+        tell();
+        context.research().find(ActiveDesk.class).ifPresent(front -> front.get().execute(
+                WorkspaceCommand.OpenInstrumentPanel.of(window == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES, share, null)));
+    }
+
+    /** Where these kinds are at home; for several of both or none what the user trades decides. */
+    private FinderKind window(List<ProductFamily> families) {
+        List<FinderKind> homes = families.stream().flatMap(family -> family.finder().stream()).distinct().toList();
+        if (homes.size() == 1) return homes.getFirst();
+        return switch (profile().preferred()) {
+            case KNOCK_OUT, CERTIFICATE -> FinderKind.CERTIFICATES;
+            default -> FinderKind.WARRANTS;
+        };
+    }
+
+    /** What the search on this share is limited to; null for an ordinary one. */
+    Errand errand(Instrument underlying) {
+        return errands.get(key(underlying));
+    }
+
+    /** From now on everything of that kind is shown again. */
+    void endErrand(Instrument underlying) {
+        if (errands.computeIfPresent(key(underlying), (share, errand) -> new Errand(errand.window(), null, Limits.NONE, errand.kinds())) != null) tell();
+    }
+
+    /** What was said in another currency is known in that of the share by now; the search need not be asked again. */
+    void settle(Instrument underlying, Expectation expectation) {
+        if (currencies.getOrDefault(key(underlying), "").isEmpty()) return;
+        currencies.remove(key(underlying));
+        Opinion opinion = opinion(underlying);
+        said.put(key(underlying), new Opinion(opinion.view(), opinion.target() == null || opinion.target().price() == null ? opinion.target() : Level.at(expectation.target()), opinion.days(),
+                opinion.stop() == null || opinion.stop().price() == null ? opinion.stop() : Level.at(expectation.stop()), opinion.stake(), opinion.maxLoss()));
+    }
+
+    // ── What is looked for ──────────────────────────────────────
+
+    /** What the window looks for on this share: what it was opened for, otherwise what the user chose last. */
+    Kinds kinds(FinderKind window, Instrument underlying) {
+        Errand errand = underlying == null ? null : errand(underlying);
+        return errand != null && errand.kinds() != null && errand.window() == window ? errand.kinds() : Kinds.named(window, choices.get(KINDS + window.name(), ""));
+    }
+
+    void kinds(FinderKind window, Instrument underlying, Kinds kinds) {
+        choices.put(KINDS + window.name(), kinds.id());
+        if (underlying != null) errands.computeIfPresent(key(underlying), (share, errand) -> errand.window() == window ? new Errand(window, errand.replaced(), errand.limits(), null) : errand);
+        tell();
+    }
+
+    /** Whether the window shows every criterion of the provider's finder instead of the search by expectation. */
+    public boolean criteria(FinderKind window) {
+        return Boolean.parseBoolean(choices.get(CRITERIA + window.name(), "false"));
+    }
+
+    public void criteria(FinderKind window, boolean shown) {
+        choices.put(CRITERIA + window.name(), String.valueOf(shown));
+    }
+
+    /** The issuer all searches and suggestions look for; empty for all. */
+    String issuer() {
+        return products().usualIssuer();
+    }
+
+    void issuer(String name) {
+        products().chooseIssuer(name);
+        tell();
+    }
+
+    /** What the window asks for now; the kinds the user prefers come first. */
+    Request request(Instrument underlying, Kinds kinds) {
+        return request(underlying, opinion(underlying), kinds);
+    }
+
+    Request request(Instrument underlying, Opinion opinion, Kinds kinds) {
+        Errand errand = errand(underlying);
+        List<ProductFamily> families = new ArrayList<>(kinds.possible(opinion.view(), underlying.isIndex()));
+        families.sort(Comparator.comparing(family -> family.product() != profile().preferred()));
+        return new Request(underlying, opinion, currencies.getOrDefault(key(underlying), ""), families, issuer(), errand == null ? null : errand.limits());
+    }
+
+    // ── Telling the windows ─────────────────────────────────────
+
+    /** Called on the FX thread whenever something a request consists of has changed. */
+    Subscription onChange(Runnable listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    private void tell() {
+        listeners.forEach(Runnable::run);
+    }
+
+    private static void later(Runnable run) {
+        if (Platform.isFxApplicationThread()) run.run();
+        else Platform.runLater(run);
+    }
+}

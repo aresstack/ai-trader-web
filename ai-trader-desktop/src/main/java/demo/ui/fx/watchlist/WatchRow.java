@@ -35,6 +35,18 @@ public final class WatchRow {
     public record Course(List<Double> places, List<BigDecimal> prices, BigDecimal reference) {
     }
 
+    /**
+     * The star of a row speaks of the list every star of the program speaks of, the user's first one.
+     *
+     * @param list its name
+     * @param on   whether the value stands on it
+     */
+    record Star(String list, boolean on) {
+        String label() {
+            return on ? "Aus „" + list + "“ entfernen" : "Zu „" + list + "“ hinzufügen";
+        }
+    }
+
     /** The head of the entries without a group, once the list has groups at all. */
     public static final String UNGROUPED = "Ohne Gruppe";
     private static final Duration TICK = Duration.millis(700);
@@ -46,6 +58,7 @@ public final class WatchRow {
     private final Map<QuoteColumn, ReadOnlyObjectWrapper<Cell>> cells = new EnumMap<>(QuoteColumn.class);
     private final ReadOnlyObjectWrapper<Watched> value = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Course> course = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<Star> star = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyIntegerWrapper tick = new ReadOnlyIntegerWrapper();
     private final PauseTransition calm = new PauseTransition(TICK);
 
@@ -98,6 +111,15 @@ public final class WatchRow {
     /** The small line; null while its prices are read. */
     ReadOnlyObjectProperty<Course> courseProperty() {
         return course.getReadOnlyProperty();
+    }
+
+    /** Null where a row has no star, because its list is one of the user's own. */
+    ReadOnlyObjectProperty<Star> starProperty() {
+        return star.getReadOnlyProperty();
+    }
+
+    void star(Star next) {
+        star.set(next);
     }
 
     /** 1 or -1 for a moment after the price has risen or fallen, else 0. */

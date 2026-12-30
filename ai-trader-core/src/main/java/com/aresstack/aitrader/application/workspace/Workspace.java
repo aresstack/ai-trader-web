@@ -46,7 +46,8 @@ public final class Workspace {
         Transition applied;
         synchronized (emitLock) {
             synchronized (stateLock) {
-                applied = transition.apply(state);
+                Transition given = transition.apply(state);
+                applied = new Transition(stacked(given), given.events());
                 state = Objects.requireNonNull(applied.next(), "next state");
             }
             for (WorkspaceEvent event : applied.events()) {
@@ -54,5 +55,15 @@ public final class Workspace {
             }
         }
         return applied.next();
+    }
+
+    /** A window that opens or gets the focus lies in front from then on; here, so that no command can forget it. */
+    private static WorkspaceState stacked(Transition given) {
+        WorkspaceState next = given.next();
+        for (WorkspaceEvent event : given.events()) {
+            if (event instanceof WorkspaceEvent.PanelOpened opened) next = next.withInFront(opened.panel().panelId());
+            if (event instanceof WorkspaceEvent.PanelFocused focused) next = next.withInFront(focused.panelId());
+        }
+        return next;
     }
 }

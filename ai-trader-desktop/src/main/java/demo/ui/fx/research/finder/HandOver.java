@@ -1,0 +1,180 @@
+package demo.ui.fx.research.finder;
+
+import com.aresstack.aitrader.application.finder.FittingProduct;
+import com.aresstack.aitrader.domain.InstrumentSearchResult;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.finder.ProductFamily;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.PracticeTicket;
+import demo.ui.fx.research.alerts.AlertActions;
+import demo.ui.fx.research.news.MarketIntelUi;
+import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
+import javafx.scene.Node;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+/**
+ * Takes a product from the list on to where something is done with it: the order window, the practice account, the
+ * watchlist, an alarm, the chart. Nothing here sends an order; checking and sending stay with the user.
+ *
+ * <p>The list knows a product only by its number. Before anything else can be done with it the broker is asked for it.
+ */
+final class HandOver {
+    static final String OFFLINE = "Dafür mit dem Broker verbinden.";
+
+    private final FinderDesk desk;
+    private final DesktopContext context;
+    private final FxWorkspace workspace;
+    private final Consumer<String> say;
+    private final Map<String, Instrument> resolved = new HashMap<>();
+
+    /** @param say shows a sentence when something did not work */
+    HandOver(FinderDesk desk, FxWorkspace workspace, Consumer<String> say) {
+        this.desk = desk;
+        this.context = desk.context();
+        this.workspace = workspace;
+        this.say = say;
+    }
+
+    boolean online() {
+        return context.connection() == null || context.connection().state() == ConnectionController.State.CONNECTED;
+    }
+
+    /** The product as the other windows know it; as long as the broker was not asked, with little more than its number. */
+    Instrument instrument(FittingProduct product, Instrument underlying) {
+        if (product.family() == ProductFamily.SHARE) return underlying;
+        return resolved.getOrDefault(product.product().key(), ProductLinks.instrument(product.product()));
+    }
+
+    /** Finds out early what a later click needs, for the product somebody looks at. */
+    void prepare(FittingProduct product, Instrument underlying) {
+        if (product.family() == ProductFamily.SHARE || !online() || resolved.containsKey(product.product().key())) return;
+        InstrumentRef reference = product.product();
+        context.worker().execute(() -> {
+            try {
+                find(reference).ifPresent(found -> Platform.runLater(() -> resolved.put(reference.key(), found)));
+            } catch (RuntimeException later) {
+                // The click itself asks again and says what went wrong.
+            }
+        });
+        learn(product, underlying);
+    }
+
+    // ── Where it goes ───────────────────────────────────────────
+
+    /** Fills in the order window for the depot that is chosen there. */
+    void order(FittingProduct product, Instrument underlying) {
+        with(product, underlying, (instrument, listing) -> workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).thenAccept(selected -> {
+            if (!selected.ok()) return;
+            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, product.answer().quantity(), product.answer().ask(), null, null));
+        }));
+    }
+
+    boolean practice() {
+        return context.research().find(PracticeDesk.class).isPresent();
+    }
+
+    /** The same in the practice account, with stop and target as prices of the product. */
+    void practise(FittingProduct product, Instrument underlying) {
+        ProductAnswer answer = product.answer();
+        with(product, underlying, (instrument, listing) -> context.research().find(PracticeDesk.class).ifPresent(practice -> practice.prepare(
+                new PracticeTicket(instrument, listing, OrderDraft.Side.BUY, answer.quantity(), answer.ask(), level(answer.badCase().price(), answer.bid(), false), level(answer.atTarget().price(), answer.bid(), true),
+                        "Suche: " + underlying.name()))));
+    }
+
+    /** A price of the product as the order window takes it; null where it would not be a stop or a target at all. */
+    private static BigDecimal level(BigDecimal price, BigDecimal now, boolean above) {
+        if (price == null || price.signum() <= 0 || now != null && (above ? price.compareTo(now) <= 0 : price.compareTo(now) >= 0)) return null;
+        return price.setScale(price.compareTo(BigDecimal.ONE) < 0 ? 3 : 2, RoundingMode.HALF_UP);
+    }
+
+    void watch(FittingProduct product, Instrument underlying) {
+        with(product, underlying, (instrument, listing) -> {
+            if (listing == null) say.accept("Für " + instrument.name() + " ist kein Handelsplatz bekannt.");
+            else workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), listing, instrument.isin(), instrument.wkn()));
+        });
+    }
+
+    boolean alarms() {
+        return context.research().find(AlertActions.class).isPresent();
+    }
+
+    /** An alarm on the product; the strip offers the distance to the barrier for one that has it. */
+    void alarm(FittingProduct product, Instrument underlying, Node owner) {
+        with(product, underlying, (instrument, listing) -> {
+            var at = owner.getScene() == null ? null : owner.localToScreen(0, owner.getLayoutBounds().getHeight() + 2);
+            if (at != null) context.research().find(AlertActions.class).ifPresent(alarms -> alarms.open(owner, at.getX(), at.getY(), instrument, listing, null));
+        });
+    }
+
+    void chart(FittingProduct product, Instrument underlying) {
+        with(product, underlying, (instrument, listing) -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, listing)));
+    }
+
+    void page(FittingProduct product) {
+        MarketIntelUi.browse(product.page());
+    }
+
+    // ── The broker's record of it ───────────────────────────────
+
+    /** Goes on with the product and its venue on the FX thread, or says why it cannot. */
+    private void with(FittingProduct product, Instrument underlying, BiConsumer<Instrument, Listing> next) {
+        learn(product, underlying);
+        if (!online()) {
+            say.accept(OFFLINE);
+            return;
+        }
+        boolean share = product.family() == ProductFamily.SHARE;
+        InstrumentRef reference = product.product();
+        Instrument known = share ? underlying : resolved.get(reference.key());
+        context.worker().execute(() -> {
+            try {
+                Optional<Instrument> found = known != null ? Optional.of(known) : find(reference);
+                if (found.isEmpty()) {
+                    Platform.runLater(() -> say.accept(reference.label() + " ist beim Broker nicht zu finden."));
+                    return;
+                }
+                Instrument instrument = found.get();
+                Listing listing = context.listingPreference().choose(instrument, context.overview().listings(instrument)).orElse(null);
+                Platform.runLater(() -> {
+                    if (!share) resolved.put(reference.key(), instrument);
+                    next.accept(instrument, listing);
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> say.accept(failure.getMessage() == null ? "Der Broker hat nicht geantwortet." : failure.getMessage()));
+            }
+        });
+    }
+
+    private Optional<Instrument> find(InstrumentRef reference) {
+        InstrumentSearchResult result = context.overview().findInstruments(reference.key());
+        List<Instrument> found = result.instruments();
+        return found.stream().filter(each -> !reference.wkn().isBlank() && reference.wkn().equalsIgnoreCase(each.wkn()) || !reference.isin().isBlank() && reference.isin().equalsIgnoreCase(each.isin()))
+                .findFirst().or(() -> found.size() == 1 ? Optional.of(found.getFirst()) : Optional.empty());
+    }
+
+    /** Whoever looks at the product elsewhere then knows its share without looking it up. */
+    private void learn(FittingProduct product, Instrument underlying) {
+        if (product.family() != ProductFamily.SHARE) desk.links().learn(instrument(product, underlying), underlying, product.answer().terms());
+    }
+}

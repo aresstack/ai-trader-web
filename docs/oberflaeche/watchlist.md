@@ -21,11 +21,43 @@ steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
   der Klick auf einen Spaltentitel.
 - **Suche:** `Strg+F` oder einfach tippen. Gesucht wird in Name, WKN, ISIN, Gruppe und Hinweis.
 - **Klick auf den Hinweis:** führt in ein Fenster zu genau diesem Wert. Zeigt schon eins dieser Art den Wert, kommt es
-  nach vorn, sonst öffnet sich ein neues (`HintOpening`).
+  nach vorn, sonst öffnet sich ein neues (`HintOpening`). Ein Hinweis zu einer Handelsidee holt das Ideenfenster nach vorn
+  und wählt dort genau diese Idee.
 - **Entfernen, Liste löschen:** geht über `WorkspaceCommand`, damit bringt `Strg+Z` alles zurück, auch in sein Fenster.
 - Ansicht, Reihenfolge, Spalten, Breiten, eingeklappte Gruppen und die gezeigte Liste gehören zum Fenster und werden mit
   der Perspektive gespeichert (`PanelSettings.WatchlistSettings`). Zwei Watchlist-Fenster können verschiedene Listen
   verschieden zeigen. Werte und Gruppen gehören zur Liste und stehen in `watchlists.xml`.
+
+## Listen, die sich selbst füllen
+
+Unter den eigenen Listen stehen in der Auswahl fünf, die niemand pflegen muss. Sie tragen ein kleines Bild, damit man sie
+unterscheiden kann:
+
+| Liste | Inhalt | Reihenfolge |
+| --- | --- | --- |
+| Mein Depot | was im gerade gewählten Depot liegt, auch im Übungskonto | wie im Fenster gewählt |
+| Zuletzt angesehen | die letzten 25 Werte, die mindestens vier Sekunden im Fokus standen, egal in welchem Fenster | der letzte zuerst |
+| Größte Bewegung | die 20 stärksten Bewegungen über alle eigenen Listen, Index-Listen ausgenommen | nach der Bewegung |
+| Zahlen diese Woche | eigene Werte und Depotwerte, die in sieben Tagen melden, darunter die der letzten vier Tage | nach dem Tag |
+| Ideen und Rücksetzer | Kaufideen, Ideen, denen noch ein Schritt fehlt, und die acht auffälligsten Rücksetzer der Woche | nach dem Rang |
+
+- Sie lassen sich nicht ändern und nicht löschen, im Menü „…“ aber ausblenden und unter „Automatische Listen“ zurückholen.
+- **Der Stern vor einer Zeile** legt den Wert auf die erste eigene Liste, dieselbe, von der auch der Stern im Chart
+  spricht. Ausgefüllt heißt: steht schon dort, ein Klick nimmt ihn wieder heraus. Wo ohnehin nur eigene Werte stehen,
+  gibt es keinen Stern.
+- Der Hinweis nennt zuerst den Grund, warum der Wert auf dieser Liste steht („Kaufidee, Ziel +12 %“), außer etwas
+  braucht heute dringender Aufmerksamkeit.
+- Eine gewählte Liste beginnt immer mit ihrer ersten Zeile. Ist die Spalte zu schmal für ihren Namen, steht in der Auswahl
+  eine kurze Form („Ideen“), der ganze Name kommt als Tooltip.
+- Eine andere Reihenfolge gilt dort nur, solange die Liste zu sehen ist. Die nächste eigene Liste steht wieder so da, wie
+  es für das Fenster gewählt wurde.
+- Gearbeitet wird erst, wenn eine Liste zu sehen ist: Der Rücksetzer-Radar, die Termine aller Werte und die Suche nach
+  Namen zu Depotpositionen (`EntryFinder`) ruhen sonst.
+
+Eine weitere Liste ist eine Klasse, die `application.watchlist.smart.SmartList` umsetzt und sich mit einer Kennung
+`auto:…` bei `SmartLists` anmeldet; `SharedList` nimmt ihr ab, mitzuzählen, wie viele Fenster sie gerade zeigen. Gespeichert
+wird unter `watchlist/` nur, was die Listen sich merken müssen: ausgeblendete Listen (`lists.json`), zuletzt angesehene
+Werte (`recent.json`) und die gefundenen Handelsplätze (`cache/found.json`).
 
 ## Einen Hinweis beisteuern
 
@@ -58,9 +90,13 @@ setup.services().find(WatchHints.class).ifPresent(hints -> hints.register(new Wa
 | `SOON` 30 | in den nächsten Tagen | „Zahlen am Donnerstag“ |
 | `KNOW` 10 | gut zu wissen | „im Depot“ |
 
-Angemeldet sind bisher Termine (`WatchDates`), Meldungen (`WatchNews`), Kursbewegungen, Hoch und Tief, Volumen und
-Muster (`PriceHints`), Kursalarme (`AlarmHints`) und das Depot (`HoldingHints`). Geht eine Quelle kaputt, fehlen nur ihre
-Hinweise.
+Angemeldet sind bisher Termine (`WatchDates`), Meldungen (`WatchNews`), Kursbewegungen, Hoch und Tief, Volumen, Muster
+und Rücksetzer (`PriceHints`), Kursalarme (`AlarmHints`), Handelsideen und der Rat zu gehaltenen Positionen (`IdeaHints`) und
+das Depot (`HoldingHints`). Geht eine Quelle kaputt, fehlen nur ihre Hinweise.
+
+Ein Rat zu einem Optionsschein steht an beiden Zeilen, am Schein („Aussteigen“) und an seiner Aktie („Schein verkaufen“).
+Der Rat gilt für das Depot, das gerade gewählt ist: Wer mit echtem Geld handelt, sieht einen Rat aus dem Übungskonto nur
+als „Übung: …“ und weiter unten.
 
 ## Woher die Zahlen kommen
 
@@ -87,7 +123,8 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `WatchSection` | Abschnitte und Reihenfolge, ohne Oberfläche getestet |
 | `WatchLines`, `WatchTable` | die beiden Ansichten |
 | `WatchPreview`, `WatchFooter`, `WatchBar`, `WatchMenus` | Vorschau, Fußzeile, Leiste, Menüs |
-| `WatchDesk` | was sich alle Watchlist-Fenster teilen |
+| `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
+| `ListChoice`, `RowStar` | ein Eintrag der Listenauswahl, der Stern vor einer Zeile |
 
 ## Grenzen
 

@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
-            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion";
+            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion", REPORT = "Bericht";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -42,6 +42,10 @@ public final class Suggestions {
                     new Suggestion("Einfacher erklären", "Erklär mir das bitte noch einmal einfacher."),
                     new Suggestion("Ein Beispiel", "Gib mir ein Beispiel mit Zahlen dazu."),
                     new Suggestion("Warum ist das wichtig?", "Warum ist das wichtig, und was passiert, wenn ich es nicht beachte?")),
+            REPORT, List.of(
+                    new Suggestion("Einfacher erklären", "Erklär mir diesen Satz aus dem Bericht einfacher: Was heißt das?"),
+                    new Suggestion("Was heißt das für mich?", "Was bedeutet dieser Satz aus dem Bericht für meine Werte?"),
+                    new Suggestion("Was sagtet ihr früher?", "Was habt ihr in euren früheren Berichten dazu gesagt, und was ist eingetreten?")),
             INSTRUMENT, List.of(
                     new Suggestion("Kurz vorstellen", "Stell mir dieses Wertpapier kurz vor: Was ist das, und wie steht es gerade da?"),
                     new Suggestion("Warum bewegt es sich?", "Warum hat sich der Kurs dieses Wertpapiers zuletzt so bewegt?"),
@@ -56,10 +60,15 @@ public final class Suggestions {
             view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
             view(PanelKind.ORDERS, "Orders durchgehen", "Geh mit mir meine offenen Orders durch: Passen Limit, Stopp und Laufzeit noch zum Kurs?"),
             view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
-            view(PanelKind.TODAY, "Tag zusammenfassen", "Fass mir zusammen, was heute für mich wichtig ist."),
+            view(PanelKind.TODAY, "Was ist heute wichtig?", "Was ist heute wichtig für mich?",
+                    "Warum bewegt sich der Markt?", "Warum steigt oder fällt der Markt heute?"),
             view(PanelKind.ALERTS, "Alarme durchgehen", "Geh mit mir meine Alarme durch: Welche sind nah dran, und welche fehlen?"),
             view(PanelKind.PULLBACKS, "Warum gefallen?", "Erklär mir, warum diese Werte gefallen sind und bei welchem sich ein genauer Blick lohnt."),
-            view(PanelKind.IDEAS, "Idee erklären", "Erklär mir die Handelsideen in diesem Fenster und was dagegen spricht."),
+            view(PanelKind.IDEAS, "Was heute kaufen?", "Was könnte ich heute kaufen?",
+                    "Position halten?", "Soll ich meine Position halten?",
+                    "Was spricht dagegen?", "Was spricht gegen diese Idee?"),
+            view(PanelKind.INSIGHT, "Das Wichtigste nennen", "Was ist in eurem neuesten Tagesbericht heute für mich wirklich wichtig?",
+                    "Was ist eingetreten?", "Was habt ihr in euren letzten Tagesberichten vorhergesagt, und was ist davon eingetreten?"),
             view(PanelKind.JOURNAL, "Aus Trades lernen", "Schau dir mein Handelstagebuch an: Was mache ich gut, und was kostet mich Geld?"),
             view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster.",
                     "Wie sicher ist das?", "Wie sicher ist das Ergebnis in diesem Fenster, und was spricht dagegen?",
@@ -80,6 +89,7 @@ public final class Suggestions {
             view(PanelKind.DEPTH, "Markttiefe erklären", "Erklär mir, was die Markttiefe in diesem Fenster gerade zeigt."),
             view(PanelKind.TIME_AND_SALES, "Umsätze erklären", "Erklär mir, was die Umsätze in diesem Fenster gerade zeigen."),
             view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
+            view(PanelKind.DATA_SOURCES, "Was fehlt mir?", "Welche Datenquellen liefern gerade nicht, was entgeht mir dadurch, und was richte ich am besten zuerst ein?"),
             view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
             view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
 

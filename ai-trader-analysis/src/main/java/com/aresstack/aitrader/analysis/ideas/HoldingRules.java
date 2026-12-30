@@ -201,19 +201,20 @@ public final class HoldingRules implements PositionAdvisor {
         /** Time and movement as reasons, for the holder of a warrant. */
         private void time(String subject) {
             if (needs == null) return;
-            String terms = "Bedingungen und Kurs des Papiers, Modellrechnung";
             if (needs.lossPerDay() != null && needs.lossPerDay() < 0) {
-                reasons.add(reason("Die Zeit arbeitet für dich: Steht die Aktie still, gewinnt " + needs.word() + " täglich " + IdeaText.share(-needs.lossPerDay()) + ".",
-                        terms, ReasonOrigin.CHART));
+                reasons.add(paper("Die Zeit arbeitet für dich: Steht die Aktie still, gewinnt " + needs.word() + " täglich " + IdeaText.share(-needs.lossPerDay()) + "."));
             } else if (needs.lossPerDay() != null && needs.lossPerDay() >= 0.3) {
-                objections.add(reason("Jeder Tag, an dem sich die Aktie nicht bewegt, kostet " + IdeaText.share(needs.lossPerDay()) + " des Werts.", terms, ReasonOrigin.CHART));
+                objections.add(paper("Jeder Tag, an dem sich die Aktie nicht bewegt, kostet " + IdeaText.share(needs.lossPerDay()) + " des Werts."));
             }
-            if (needs.breakEven() != null && needs.needed() == 0) {
-                reasons.add(reason(subject + " darf bis zum letzten Tag noch " + IdeaText.share(Math.abs(needs.breakEven())) + (rising ? " fallen" : " steigen")
-                        + ", bevor du Verlust machst.", terms, ReasonOrigin.CHART));
-            } else if (needs.breakEven() != null) {
-                objections.add(reason(subject + " muss bis zum letzten Tag noch " + IdeaText.share(needs.needed()) + (rising ? " steigen" : " fallen")
-                        + ", damit du im Plus bist.", terms, ReasonOrigin.CHART));
+            if (needs.breakEven() == null) return;
+            double room = Math.abs(needs.breakEven());
+            if (needs.needed() > 0) {
+                objections.add(paper(subject + " muss bis zum letzten Tag noch " + IdeaText.share(needs.needed()) + (rising ? " steigen" : " fallen") + ", damit du im Plus bist."));
+            } else if (room < range / price * 100) {
+                // A cushion that one ordinary day uses up is none.
+                objections.add(paper("Schon " + IdeaText.share(room) + (rising ? " Rückgang" : " Anstieg") + " der Aktie, weniger als an einem üblichen Tag, bringt dich ins Minus."));
+            } else {
+                reasons.add(paper(subject + " darf bis zum letzten Tag noch " + IdeaText.share(room) + (rising ? " fallen" : " steigen") + ", bevor du Verlust machst."));
             }
         }
 
@@ -231,6 +232,10 @@ public final class HoldingRules implements PositionAdvisor {
                 objections.add(reason("Der Kurs ist " + (rising ? "unter" : "über") + " seinen Schnitt der letzten 50 Tage von " + IdeaText.price(course.sma50[last], currency)
                         + (rising ? " gefallen." : " gestiegen."), basis, ReasonOrigin.CHART));
             }
+        }
+
+        private IdeaReason paper(String text) {
+            return reason(text, "Bedingungen und Kurs des Papiers, Modellrechnung", ReasonOrigin.PRODUCT);
         }
 
         private IdeaReason reason(String text, String from, ReasonOrigin origin) {

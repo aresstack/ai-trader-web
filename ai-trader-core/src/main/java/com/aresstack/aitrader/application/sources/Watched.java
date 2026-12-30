@@ -393,11 +393,16 @@ public final class Watched {
                 Duration took = Duration.ofNanos(System.nanoTime() - start);
                 if (feed == null) sources.failed(id, EVENTS, "Die Quelle lieferte nichts.", null, took);
                 else if (!feed.problem().isEmpty()) sources.failed(id, EVENTS, "Abruf unvollständig: " + feed.problem(), null, took);
-                // Pages that are still fresh are not read again: an answer without new events.
-                else sources.answered(id, EVENTS, feed.events().size(), took);
+                // A calendar that has nothing to read again asks nobody. After an outage that is no sign that the provider is back.
+                else if (!feed.events().isEmpty() || !failing(sources, id, EVENTS)) sources.answered(id, EVENTS, feed.events().size(), took);
                 return feed;
             }
         };
+    }
+
+    private static boolean failing(DataSources sources, String id, String part) {
+        return sources.of(id).stream().flatMap(status -> status.parts().stream())
+                .anyMatch(known -> known.name().equals(part) && known.state() == SourceStatus.State.FAILED);
     }
 
     /** A company without reports of its insiders answers properly with nothing. */

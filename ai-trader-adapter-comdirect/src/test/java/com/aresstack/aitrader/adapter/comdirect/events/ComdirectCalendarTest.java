@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.events;
 
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerPages;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.domain.events.EventDetails;
@@ -17,8 +18,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,6 +41,10 @@ class ComdirectCalendarTest {
     private final List<Duration> pauses = new ArrayList<>();
     private int status = 200;
     private int companyPages = 1;
+    /** Numbers of companies whose page answers with an error. */
+    private final Set<String> broken = new HashSet<>();
+    /** What stands in the place of the list of German companies; null for the list. */
+    private String instead;
     @TempDir Path folder;
 
     private static String company(String day, String id, String shortName, String text) {
@@ -68,35 +75,37 @@ class ComdirectCalendarTest {
         return html.append("</body></html>").toString();
     }
 
-    private ComdirectCalendar.Response answer(URI address) {
+    private InformerPages.Page answer(URI address) {
         String text = address.toString();
         asked.add(text.substring("https://www.comdirect.de/inf/".length()));
-        if (status != 200) return new ComdirectCalendar.Response(status, "", address);
+        if (status != 200) return new InformerPages.Page(status, "", address);
+        if (broken.stream().anyMatch(id -> text.endsWith("ID_COMPANY=" + id))) return new InformerPages.Page(500, "", address);
         if (text.contains("ID_COMPANY=45652")) {
-            return new ComdirectCalendar.Response(200, "<html></html>", URI.create("https://www.comdirect.de/inf/aktien/deutsche-bank-aktie-DE0005140008"));
+            return new InformerPages.Page(200, "<html></html>", URI.create("https://www.comdirect.de/inf/aktien/deutsche-bank-aktie-DE0005140008"));
         }
         if (text.contains("ID_COMPANY=46555")) {
             // Not forwarded: the page still names the ISIN in its description.
-            return new ComdirectCalendar.Response(200, "<meta name=\"description\" content=\"Südzucker Aktie, WKN: 729700, ISIN: DE0007297004 ►\" />", address);
+            return new InformerPages.Page(200, "<meta name=\"description\" content=\"Südzucker Aktie, WKN: 729700, ISIN: DE0007297004 ►\" />", address);
         }
         if (text.contains("ID_COMPANY=3330339")) {
-            return new ComdirectCalendar.Response(200, "<html></html>", URI.create("https://www.comdirect.de/inf/aktien/the-platform-group-aktie-DE000A2QEFA1"));
+            return new InformerPages.Page(200, "<html></html>", URI.create("https://www.comdirect.de/inf/aktien/the-platform-group-aktie-DE000A2QEFA1"));
         }
-        if (text.contains("ID_COMPANY=")) return new ComdirectCalendar.Response(200, "<html>ohne Kennung</html>", address);
+        if (text.contains("ID_COMPANY=")) return new InformerPages.Page(200, "<html>ohne Kennung</html>", address);
         int offset = text.contains("OFFSET=") ? Integer.parseInt(text.replaceAll(".*OFFSET=", "")) : 0;
         if (text.contains("deutschland.html")) {
+            if (instead != null) return new InformerPages.Page(200, instead, address);
             if (offset == 1) {
-                return new ComdirectCalendar.Response(200, page("deutschland.html", 1, companyPages,
+                return new InformerPages.Page(200, page("deutschland.html", 1, companyPages,
                         company("04.02.2027", "45652", "DEUTSCHE BANK AG", "Deutsche Bank AG: Hauptversammlung (unbestätigt)")), address);
             }
-            return new ComdirectCalendar.Response(200, page("deutschland.html", 0, companyPages,
+            return new InformerPages.Page(200, page("deutschland.html", 0, companyPages,
                     company("29.12.2026", "3330339", "THE PLATFORM GROU...", "The Platform Group SE &amp; Co. KGaA: Außerordentliche Hauptversammlung (bestätigt)"),
                     company("14.01.2027", "46555", "SUEDZUCKER AG", "Südzucker AG: Bericht 3. Quartal 2027 (bestätigt)"),
                     company("28.01.2027", "45652", "DEUTSCHE BANK AG", "Deutsche Bank AG: Bericht Geschäftsjahr 2026 (bestätigt)"),
                     company("28.01.2027", "45652", "DEUTSCHE BANK AG", "Deutsche Bank AG: Dividende (bestätigt)"),
                     company("29.01.2027", "999", "OHNE AG", "Ohne AG: Bericht Geschäftsjahr 2026 (unbestätigt)")), address);
         }
-        return new ComdirectCalendar.Response(200, page("konjunkturtermine.html", 0, 1,
+        return new InformerPages.Page(200, page("konjunkturtermine.html", 0, 1,
                 figure("04.01.2027", "Deutschland: Verbraucherpreisindex Dezember 2026 (bestätigt)"),
                 figure("05.01.2027", "Schweiz: Bruttoinlandsprodukt Q3 2026 (bestätigt)"),
                 figure("05.01.2027", "Paraguay: Verbraucherpreisindex Dezember 2026 (bestätigt)"),
@@ -104,7 +113,7 @@ class ComdirectCalendarTest {
     }
 
     private ComdirectCalendar calendar(boolean includeUs) {
-        return new ComdirectCalendar(this::answer, clock, folder.resolve("comdirect.properties"), pauses::add, includeUs);
+        return new ComdirectCalendar(new InformerPages(this::answer, clock, pauses::add), clock, folder.resolve("comdirect.properties"), includeUs);
     }
 
     @Test
@@ -200,5 +209,55 @@ class ComdirectCalendarTest {
         assertEquals(after, asked.size());
         now = now.plus(Duration.ofMinutes(31));
         assertFalse(calendar.load(MONTH).events().isEmpty());
+    }
+
+    @Test
+    void anotherPageInTheCalendarsPlaceIsAFailureAndNoEmptyCalendar() {
+        instead = "<html><head><title>Wartungsarbeiten</title></head><body>Bitte versuchen Sie es später noch einmal.</body></html>";
+        ComdirectCalendar calendar = calendar(false);
+
+        String said = assertThrows(IllegalStateException.class, () -> calendar.load(MONTH)).getMessage();
+        assertTrue(said.contains("eine andere Seite") && said.contains("Wartungsarbeiten"), said);
+
+        // It counts as not read: the next look asks again.
+        instead = null;
+        assertFalse(calendar.load(MONTH).events().isEmpty());
+    }
+
+    @Test
+    void aCalendarWithoutDatesIsAnAnswer() {
+        instead = "<html><head><title>Termine Deutschland</title></head><body>Keine Börsentermine gefunden. Bitte ändern Sie Ihre Auswahl.</body></html>";
+        EventFeed feed = calendar(false).load(MONTH);
+
+        assertTrue(feed.answered());
+        assertTrue(feed.events().stream().allMatch(event -> event.kind() == EventKind.ECONOMIC_RELEASE), feed.events().toString());
+    }
+
+    @Test
+    void aCompanyWithoutAPageDoesNotKeepTheOthersFromBeingRead() {
+        broken.add("3330339");
+        ComdirectCalendar calendar = calendar(false);
+        EventFeed feed = calendar.load(MONTH);
+
+        assertTrue(feed.answered(), feed.problem());
+        assertEquals(Set.of("DE0007297004", "DE0005140008"), isins(feed));
+
+        // Asked for again on the next day only.
+        broken.clear();
+        now = now.plus(Duration.ofHours(7));
+        assertEquals(Set.of("DE0007297004", "DE0005140008"), isins(calendar.load(MONTH)));
+        now = now.plus(Duration.ofHours(18));
+        assertEquals(Set.of("DE0007297004", "DE0005140008", "DE000A2QEFA1"), isins(calendar.load(MONTH)));
+    }
+
+    @Test
+    void severalCompaniesWithoutAnAnswerInARowEndTheRun() {
+        broken.addAll(Set.of("3330339", "46555", "45652"));
+        assertThrows(IllegalStateException.class, () -> calendar(false).load(MONTH.ofKinds(Set.of(EventKind.EARNINGS_RELEASE))));
+        assertEquals(4, asked.size(), asked.toString());
+    }
+
+    private static Set<String> isins(EventFeed feed) {
+        return feed.events().stream().filter(event -> event.subject().company()).map(event -> event.subject().isin()).collect(Collectors.toSet());
     }
 }

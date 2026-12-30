@@ -26,6 +26,7 @@ import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.nio.file.Files;
@@ -66,7 +67,7 @@ public final class AlertsFeature {
         AlertSupplies supplies = new AlertSupplies(context, setup.services(), clock);
         setup.services().provide(AlertSupplies.class, supplies);
         AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
-                () -> setup.services().find(AlertSearches.class));
+                () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
         Path file = folder.resolve("alerts.json");

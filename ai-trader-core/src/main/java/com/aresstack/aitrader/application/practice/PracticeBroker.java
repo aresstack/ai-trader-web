@@ -73,7 +73,7 @@ import java.util.function.Consumer;
  * <p>Works on one worker thread; the books are guarded by this object's monitor. Reading prices
  * and telling listeners happens outside of it.
  */
-public final class PracticeBroker implements AccountDataPort, OrderTradingPort, AutoCloseable {
+public final class PracticeBroker implements AccountDataPort, OrderTradingPort.PlayMoney, AutoCloseable {
     /** An interruption up to this length is bridged by the next quote. */
     static final Duration UNWATCHED = Duration.ofMinutes(3);
     static final Duration RETRY = Duration.ofMinutes(1);

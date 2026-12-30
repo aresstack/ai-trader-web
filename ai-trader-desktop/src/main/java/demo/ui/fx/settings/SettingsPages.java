@@ -3,6 +3,7 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.daily.DailyPreferences;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
@@ -23,6 +24,7 @@ import demo.ui.fx.window.SnapSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The pages of AiTrader's settings in the order of their tabs, and what they read and change. A new page is a
@@ -43,6 +45,8 @@ public final class SettingsPages {
     private AdvisorChoices advisors;
     private Runnable setUp;
     private ProductMemory products;
+    private DailyPreferences daily;
+    private Supplier<BackgroundModel.Quote> dailyPrice;
 
     /** @param accesses every login and key the program can use */
     public SettingsPages(BrokerLoginSettings login, Accesses accesses, LoginLocatorSettings locators) {
@@ -110,6 +114,17 @@ public final class SettingsPages {
         return this;
     }
 
+    /**
+     * The daily reports; without them their page is left out.
+     *
+     * @param price what one report costs at the most when the advisors write it
+     */
+    public SettingsPages daily(DailyPreferences value, Supplier<BackgroundModel.Quote> price) {
+        daily = value;
+        dailyPrice = price;
+        return this;
+    }
+
     /** @param value goes through the setup once more; without it nothing offers that */
     public SettingsPages setUp(Runnable value) {
         setUp = value;
@@ -141,6 +156,7 @@ public final class SettingsPages {
                 new SoundPage(SoundDevice.get())));
         if (notices != null) pages.add(new NoticesPage(notices, systemNotices, products));
         pages.add(new AdvisorsPage(background, advisors, accesses));
+        if (daily != null) pages.add(new ReportsPage(daily, dailyPrice));
         if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
         pages.add(new AccessPage(accesses));
         pages.add(new LoginPage(login, accesses, locators));
@@ -157,6 +173,7 @@ public final class SettingsPages {
         return SettingsTopic.ALL.stream().filter(topic -> switch (topic.page()) {
             case "trader" -> trader != null;
             case "notices" -> notices != null;
+            case "daily" -> daily != null;
             case "shortcuts" -> shortcuts != null;
             case "backup" -> backups != null;
             default -> true;

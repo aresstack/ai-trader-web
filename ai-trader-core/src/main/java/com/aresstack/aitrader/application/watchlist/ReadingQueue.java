@@ -1,7 +1,5 @@
 package com.aresstack.aitrader.application.watchlist;
 
-import com.aresstack.aitrader.domain.Listing;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -10,36 +8,44 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 
 /**
- * Reads something for many listings without anybody waiting for it: one listing after the other with a short pause, the ones
- * asked for last first, because those are on screen. Nothing is read without a connection; what was asked for then is read as
- * soon as there is one. A listing that failed is left alone for a while.
+ * Asks for something about many values without anybody waiting for it: one after the other with a short pause, the ones wanted
+ * last first, because those are on screen. Nothing is asked without a connection; what was wanted then is asked as soon as
+ * there is one. A value that failed is left alone for a while.
+ *
+ * @param <T> what is asked about, e.g. a listing
  */
-final class ListingQueue implements AutoCloseable {
-    /** Reads one listing and keeps the result; blocking. */
+public final class ReadingQueue<T> implements AutoCloseable {
+    /** Reads what there is about one value and keeps the result; blocking. */
     @FunctionalInterface
-    interface Reader {
-        /** @return false when there is nothing to read for this listing, so it is not asked for again soon */
-        boolean read(Listing listing);
+    public interface Reader<T> {
+        /** @return false when there is nothing to read about it, so it is not asked for again soon */
+        boolean read(T value);
     }
 
     private static final Duration LEFT_ALONE = Duration.ofMinutes(20);
 
-    private final Reader reader;
+    private final Reader<T> reader;
+    private final Function<T, String> key;
     private final Executor worker;
     private final Clock clock;
     private final long pause;
-    private final Map<String, Listing> waiting = new LinkedHashMap<>();
+    private final Map<String, T> waiting = new LinkedHashMap<>();
     private final Map<String, Instant> failed = new HashMap<>();
     private final Runnable drained;
     private boolean online = true;
     private boolean working;
     private boolean closed;
 
-    /** @param drained called on the worker whenever nothing is left to read */
-    ListingQueue(Reader reader, Executor worker, Clock clock, Duration pause, Runnable drained) {
+    /**
+     * @param key     tells the values apart
+     * @param drained called on the worker whenever nothing is left to read
+     */
+    public ReadingQueue(Reader<T> reader, Function<T, String> key, Executor worker, Clock clock, Duration pause, Runnable drained) {
         this.reader = reader;
+        this.key = key;
         this.worker = worker;
         this.clock = clock;
         this.pause = pause.toMillis();
@@ -47,15 +53,15 @@ final class ListingQueue implements AutoCloseable {
     }
 
     /** Read these next, in this order. */
-    void want(Collection<Listing> listings) {
-        if (listings.isEmpty()) return;
+    public void want(Collection<T> values) {
+        if (values.isEmpty()) return;
         synchronized (this) {
             if (closed) return;
             Instant now = clock.instant();
-            Map<String, Listing> next = new LinkedHashMap<>();
-            for (Listing listing : listings) {
-                Instant refused = failed.get(listing.id().value());
-                if (refused == null || Duration.between(refused, now).compareTo(LEFT_ALONE) >= 0) next.put(listing.id().value(), listing);
+            Map<String, T> next = new LinkedHashMap<>();
+            for (T value : values) {
+                Instant refused = failed.get(key.apply(value));
+                if (refused == null || Duration.between(refused, now).compareTo(LEFT_ALONE) >= 0) next.put(key.apply(value), value);
             }
             waiting.forEach(next::putIfAbsent);
             waiting.clear();
@@ -64,13 +70,19 @@ final class ListingQueue implements AutoCloseable {
         start();
     }
 
-    /** Whether the listing is on its way or cannot be read at the moment, so there is no point in asking again. */
-    synchronized boolean pending(Listing listing) {
-        return waiting.containsKey(listing.id().value());
+    /** Whether the value is on its way, so there is no point in asking again. */
+    public synchronized boolean pending(T value) {
+        return waiting.containsKey(key.apply(value));
+    }
+
+    /** Whether nothing came of asking about the value, so it is left alone for a while. */
+    public synchronized boolean refused(T value) {
+        Instant refused = failed.get(key.apply(value));
+        return refused != null && Duration.between(refused, clock.instant()).compareTo(LEFT_ALONE) < 0;
     }
 
     /** With a new connection everything may be asked for again. */
-    void online(boolean connected) {
+    public void online(boolean connected) {
         synchronized (this) {
             if (connected && !online) failed.clear();
             online = connected;
@@ -95,25 +107,25 @@ final class ListingQueue implements AutoCloseable {
 
     private void work() {
         while (true) {
-            Listing listing;
+            T value;
             synchronized (this) {
                 if (closed || !online || waiting.isEmpty()) {
                     working = false;
                     break;
                 }
                 String first = waiting.keySet().iterator().next();
-                listing = waiting.remove(first);
+                value = waiting.remove(first);
             }
             boolean done;
             try {
-                done = reader.read(listing);
+                done = reader.read(value);
             } catch (RuntimeException failure) {
                 done = false;
             }
             synchronized (this) {
-                // A connection that broke in the meantime is no fault of the listing.
-                if (!done && online) failed.put(listing.id().value(), clock.instant());
-                else failed.remove(listing.id().value());
+                // A connection that broke in the meantime is no fault of the value.
+                if (!done && online) failed.put(key.apply(value), clock.instant());
+                else failed.remove(key.apply(value));
             }
             if (!rest()) {
                 synchronized (this) {

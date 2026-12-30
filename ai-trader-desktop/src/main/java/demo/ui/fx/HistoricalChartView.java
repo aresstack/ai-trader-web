@@ -295,7 +295,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
     private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
-    private static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
+    /** What is drawn into the charts; an alarm on a drawn line looks it up there. */
+    public static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
         if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
                 AiTraderApplication.dataDirectory().resolve("drawings.json"));
         return sharedDrawingStore;
@@ -833,10 +834,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         onAskAdvisor = handler;
     }
 
-    /** Who knows how often a pattern was right: a line in the box at its symbol and an entry in its menu. */
+    /** Who knows how often a pattern was right: a line in the box at its symbol, an entry in its menu and the figures in the list. */
     public void setPatternRecords(demo.ui.fx.research.evidence.PatternRecords records) {
         patternRecords = records;
         chart.patternLayer().setRemark(match -> patternRecords == null ? "" : patternRecords.line(match, candlePeriod()));
+        patternPopup.setRecords(records, this::candlePeriod);
     }
 
     /** What opens the settings of the recognition from the list of patterns; without it the list has no button for them. */

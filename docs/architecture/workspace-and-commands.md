@@ -200,6 +200,10 @@ Nullen und Prüfziffer. Der Platz ist immer 6 Zeichen breit, damit sich dahinter
 Kopieren zählt die volle ISIN. Ruht die Maus auf dem Kürzel, zeigt `InstrumentCard` Name, Art, WKN und ISIN, bei einem Schein auch
 Basiswert, Basispreis und Laufzeit (`ProductText`).
 
+**Schein und Aktie.** Ist ein Schein gewählt, zeigen Fenster über das Unternehmen und der Chart die Aktie dahinter. Das Instrument des
+Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fensters steht, was es zeigt. Siehe
+[Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
+
 Drag & Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`, Instrument bleibt im Prozess, nicht
 aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
 
@@ -668,7 +672,7 @@ die, für die die Historie reicht), das letzte Golden oder Death Cross der 50er 
 Linie mit Datum, 52-Wochen-Hoch und -Tief, den Höchstkurs der verfügbaren Historie mit Datum
 (ehrlich als „Hoch seit <Jahr>“ benannt, nie als Allzeithoch), die Entwicklung seit
 Jahresbeginn gegen den letzten Vorjahresschluss (nur wenn die Historie den Jahresanfang
-abdeckt), RSI 14, ATR 14, ADX 14 (über Ta4j), das Volumen des letzten Tages relativ zum
+abdeckt), RSI 14, ATR 14, ADX 14, das Volumen des letzten Tages relativ zum
 20-Tage-Schnitt sowie Unterstützungs- und Widerstandszonen (`PriceZone`: Swing-Hochs und
 -Tiefs mit Fenster ±5 Tage, zu Bändern gebündelt bei ≤ 1,5 % Abstand, ab zwei Berührungen, je
 drei nächste unter und über dem Kurs). Nicht berechenbare Werte fehlen, statt geschätzt zu
@@ -697,8 +701,9 @@ Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht da
 
 ### Technische Indikatoren (`ai-trader-analysis`, Paket `indicator`)
 
-Ta4j 0.18 (für Java 21 gebaut) liefert die Berechnung, bleibt aber vollständig in
-`Ta4jIndicatorEngine` gekapselt: Domäne und Oberfläche sehen nur `IndicatorType`
+Ta4j 0.18 (für Java 21 gebaut) liefert viele der Berechnungen; was die Bibliothek nicht hat, zu
+langsam oder anders als die Erfinder rechnet (RSI, ATR, ADX, Supertrend), steht in `IndicatorMath`.
+Beides bleibt vollständig in `Ta4jIndicatorEngine` gekapselt: Domäne und Oberfläche sehen nur `IndicatorType`
 (SMA, EMA, Bollinger, Supertrend, RSI, MACD, ATR, ADX, OBV mit Platzierung, Parametern,
 Hilfslinien und festem Wertebereich), `IndicatorSpec` (Typ plus Parameter, Umwandlung von und
 nach `PanelSettings.OverlaySpec`), `IndicatorResult`/`IndicatorLine` (Linien als double-Arrays
@@ -909,8 +914,8 @@ Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 
 Commands: `CreatePerspective(name, templateId, apart)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
-`MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
-Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
+`MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Heute,
+Marktüberblick, Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
 Programmfunktionen. Anordnung und erster Wert: `docs/oberflaeche/fensterplaetze.md`.
 
 `WorkspaceState` je Perspektive: `tools: ToolArrangement`, `selections`, `panels`,

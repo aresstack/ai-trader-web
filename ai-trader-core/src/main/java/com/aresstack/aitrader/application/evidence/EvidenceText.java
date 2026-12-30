@@ -173,6 +173,12 @@ public final class EvidenceText {
                 + MONTH.format(report.from()) + " bis " + MONTH.format(report.to());
     }
 
+    /** The same as a line of its own, so with a capital: "Deutsche Aktien im Aufwärtstrend, 41 Werte, 03/2017 bis 12/2026". */
+    public static String basisLine(EvidenceReport report) {
+        String basis = basis(report);
+        return Character.toUpperCase(basis.charAt(0)) + basis.substring(1);
+    }
+
     /** "zehn Handelstagen", as it follows "nach". */
     public static String tradingDays(int days) {
         return (days > 0 && days < WORDS.length ? WORDS[days] : number(days)) + (days == 1 ? " Handelstag" : " Handelstagen");

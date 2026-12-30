@@ -55,14 +55,14 @@ public final class DayLines implements AutoCloseable {
 
     private final Source source;
     private final Clock clock;
-    private final ListingQueue queue;
+    private final ReadingQueue<Listing> queue;
     private final Map<String, Course> courses = new ConcurrentHashMap<>();
     private final List<Consumer<ListingId>> listeners = new CopyOnWriteArrayList<>();
 
     public DayLines(Source source, Clock clock, Executor worker, Duration pause) {
         this.source = source;
         this.clock = clock;
-        queue = new ListingQueue(this::read, worker, clock, pause, () -> { });
+        queue = new ReadingQueue<>(this::read, listing -> listing.id().value(), worker, clock, pause, () -> { });
     }
 
     public Optional<Line> of(Listing listing) {
