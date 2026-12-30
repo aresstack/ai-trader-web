@@ -57,11 +57,19 @@ class StepScriptTest {
     }
 
     @Test
+    void theNamesOfTheOtherViewToolsAreUnderstoodToo() {
+        assertEquals(read(List.of(Map.of("say", "Stell um.", "window", "chart", "set", "Zeitraum", "value", "1 Jahr"), Map.of("say", "Hier.", "point", "Suche"))),
+                read(List.of(Map.of("say", "Stell um.", "panel", "chart", "setting", "Zeitraum", "value", "1 Jahr"), Map.of("say", "Hier.", "target", "Suche"))));
+        assertEquals(read(List.of(Map.of("say", "Such.", "window", "warrants", "press", "Suchen", "select", "2"))),
+                read(List.of(Map.of("say", "Such.", "panel", "warrants", "button", "Suchen", "row", 2))));
+    }
+
+    @Test
     void aMistakeIsExplainedWithItsStep() {
         assertEquals("Schritt 2: say fehlt.", wrong(List.of(Map.of("say", "Eins."), Map.of("window", "chart"))));
         assertEquals("Schritt 1: window fehlt.", wrong(List.of(Map.of("say", "Hier.", "point", "Suche"))));
         assertEquals("Schritt 1: Zu set fehlt value.", wrong(List.of(Map.of("say", "Hier.", "window", "chart", "set", "Zeitraum"))));
-        assertTrue(wrong(List.of(Map.of("say", "Hier.", "target", "Suche"))).startsWith("Schritt 1: Das Feld target gibt es nicht. Es gibt: say, window"));
+        assertTrue(wrong(List.of(Map.of("say", "Hier.", "colour", "rot"))).startsWith("Schritt 1: Das Feld colour gibt es nicht. Es gibt: say, window"));
         assertTrue(wrong("alles klar").startsWith("steps ist keine Liste"));
         assertTrue(wrong(List.of()).startsWith("steps ist leer"));
         assertTrue(wrong(null).startsWith("steps muss eine Liste"));

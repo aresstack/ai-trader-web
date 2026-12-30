@@ -46,6 +46,11 @@ public final class StoryWeight {
     private StoryWeight() {
     }
 
+    /** Whether a story with this label is about something that moves whole markets, e.g. "Zinsen", and not about a company. */
+    public static boolean world(String label) {
+        return THEMES.containsKey(label);
+    }
+
     /** The weight of a theme of the world situation. */
     static int of(String theme) {
         return THEMES.getOrDefault(theme, 2);
@@ -59,7 +64,7 @@ public final class StoryWeight {
      * @param routine   true when every report is an overview, an advertisement or a routine notice
      * @param picked    true when the broker's editors chose it as one of their top news
      * @param companies the companies it concerns as far as the program knows them
-     * @param move      how far the price went since the report, in percent; empty while unknown
+     * @param move      how far the price went on the first trading day after the report, in percent; empty while unknown
      */
     record Facts(Topic topic, String theme, boolean decided, boolean mandatory, boolean routine, boolean rumour, boolean picked, int publishers,
                  Collection<Company> companies, Set<StoryRegion> regions, Collection<Stake> stakes, Optional<Double> move) {
@@ -102,11 +107,17 @@ public final class StoryWeight {
                 reasons.add(stake.label());
             }
         }
-        double move = Math.abs(facts.move().orElse(0.0));
-        if (move >= 2) {
-            weight += move >= 12 ? 4 : move >= 7 ? 3 : move >= 4 ? 2 : 1;
-            reasons.add(String.format(java.util.Locale.GERMANY, "Kurs %+.1f %% seitdem", facts.move().get()).replace('-', '−'));
+        int points = points(facts.move().orElse(0.0));
+        if (points > 0) {
+            weight += points;
+            reasons.add(String.format(java.util.Locale.GERMANY, "Kurs %+.1f %% danach", facts.move().get()).replace('-', '−'));
         }
         return new Verdict(weight, reasons);
+    }
+
+    /** What a move of the price in percent adds; the usual up and down of a day adds nothing. */
+    public static int points(double move) {
+        double far = Math.abs(move);
+        return far >= 12 ? 4 : far >= 7 ? 3 : far >= 4 ? 2 : far >= 2 ? 1 : 0;
     }
 }

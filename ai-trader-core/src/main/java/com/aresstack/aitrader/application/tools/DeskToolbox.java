@@ -5,21 +5,34 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /** The tools the desk currently offers, in the order they were registered, and what each group of them is about. */
 public final class DeskToolbox {
     private final Map<String, DeskTool> tools = new LinkedHashMap<>();
     private final Map<String, ToolTopic> topics = new LinkedHashMap<>();
     private final Discretion discretion = new Discretion();
+    private final IsinByName names = new IsinByName();
 
     /** What no tool of this box says, whoever wrote the tool. */
     public Discretion discretion() {
         return discretion;
     }
 
+    /**
+     * Lets every tool with an argument {@code isin} be called with the name or WKN of the security as well.
+     *
+     * @param finder gives the ISIN of what is named, empty when it is not known; throws an {@link IllegalArgumentException}
+     *               in words for the model when several fit
+     */
+    public DeskToolbox isinByName(UnaryOperator<String> finder) {
+        names.with(finder);
+        return this;
+    }
+
     /** Adds a tool; a second tool of the same name is a programming error. */
     public synchronized DeskToolbox register(DeskTool tool) {
-        if (tools.putIfAbsent(tool.name(), discretion.over(tool)) != null) {
+        if (tools.putIfAbsent(tool.name(), discretion.over(names.over(tool))) != null) {
             throw new IllegalArgumentException("Tool registered twice: " + tool.name());
         }
         return this;

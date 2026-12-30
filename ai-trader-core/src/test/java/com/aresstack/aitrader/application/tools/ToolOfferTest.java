@@ -65,6 +65,17 @@ class ToolOfferTest {
     }
 
     @Test
+    void aWordCountsInsideOthersUnlessItIsShortOrHasToStandAlone() {
+        ToolTopic topic = ToolTopic.of("product", "", "", "muster", "rsi", "=Schein", "wie oft").and(ToolTopic.of("product", "", "", "=Scheine"));
+        assertEquals(1, topic.meant("Ist das ein Umkehrmuster?"));
+        assertEquals(1, topic.meant("Welcher Schein ist besser?"));
+        assertEquals(1, topic.meant("Habe ich Scheine?"));
+        assertEquals(1, topic.meant("RSI?"));
+        assertEquals(0, topic.meant("Wahrscheinlich steht das kursiv da, so scheint es."));
+        assertEquals(1, topic.meant("Wie oft, ungefähr?"));
+    }
+
+    @Test
     void aToolOfAClosedTopicWorksAllTheSameAndOpensIt() throws Exception {
         ToolOffer offer = offer(List.of("world"));
         assertEquals(List.of("view_read", "tools_open", "world_news"), names(offer));

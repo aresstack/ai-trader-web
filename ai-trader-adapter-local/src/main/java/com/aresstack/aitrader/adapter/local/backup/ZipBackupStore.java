@@ -38,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import java.util.prefs.BackingStoreException;
 
 /**
@@ -48,9 +49,14 @@ import java.util.prefs.BackingStoreException;
 public final class ZipBackupStore implements BackupStore {
     static final String DEFAULT_FOLDER = "backup";
     static final String SETTINGS_FILE = "backup.json";
+    private static final String UNFINISHED = ".part";
     private static final Logger LOG = Logger.getLogger(ZipBackupStore.class.getName());
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm");
     private static final DateTimeFormatter SECOND = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss");
+    /** The names states get here. Any other file, such as the one for a move or one the user renamed, is the user's. */
+    private static final Pattern NAMED_HERE = Pattern.compile("AiTrader(-Demo)? \\d{4}-\\d{2}-\\d{2} \\d{2}\\.\\d{2}(\\.\\d{2})?( \\(\\d+\\))?\\.zip");
+    /** An unfinished file of this age belongs to nobody who still writes it. */
+    private static final Duration ABANDONED = Duration.ofDays(1);
 
     private final Path home;
     private final boolean demo;
@@ -139,7 +145,7 @@ public final class ZipBackupStore implements BackupStore {
         }
         List<BackupState> states = new ArrayList<>();
         try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, name() + " *.zip")) {
-            for (Path file : files) state(file).ifPresent(states::add);
+            for (Path file : files) if (NAMED_HERE.matcher(file.getFileName().toString()).matches()) state(file).ifPresent(states::add);
         } catch (IOException | java.nio.file.DirectoryIteratorException unreadable) {
             throw new BackupException("Der Ordner für die Sicherungen lässt sich nicht lesen: " + folder, unreadable);
         }
@@ -196,13 +202,14 @@ public final class ZipBackupStore implements BackupStore {
             if (folder.equals(standardFolder())) Files.createDirectories(folder);
             // A folder of the user's choice that is missing belongs to a drive that is not connected.
             else if (!Files.isDirectory(folder)) throw new BackupException("Der Ordner für die Sicherungen ist nicht erreichbar: " + folder);
-            clearUnfinished(folder);
+            clearUnfinished(folder, now);
             Map<String, String> words = new HashMap<>();
             new EnumMap<>(summaries.isEmpty() ? Map.of(BackupPart.SETTINGS, "") : summaries).forEach((part, text) -> words.put(part.name(), text));
-            Path target = free(folder, now);
-            working = target.resolveSibling(target.getFileName() + ".part");
+            working = working(free(folder, now));
             StateFile.Contents contents = StateFile.write(working, new StateFile.Contents(0, "", now, reason.name(), demo, installation(),
-                    program, words, List.of(), List.of()), home, live, values());
+                    program, words, List.of(), List.of()), home, live, values(), reason == BackupState.Reason.BEFORE_RESTORE);
+            // Another computer that uses the folder may have taken the name meanwhile.
+            Path target = free(folder, now);
             replace(working, target);
             if (!contents.leftOut().isEmpty()) LOG.warning("Not in the state " + target.getFileName() + ": " + contents.leftOut());
             return state(target, contents);
@@ -219,17 +226,25 @@ public final class ZipBackupStore implements BackupStore {
         }
     }
 
-    /** What a computer that was switched off while a state was written left behind. */
-    private void clearUnfinished(Path folder) throws IOException {
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, name() + " *.zip.part")) {
+    /**
+     * What a computer that was switched off while a state was written left behind. A younger file may be in the
+     * making right now, on another computer that uses the same folder.
+     */
+    private void clearUnfinished(Path folder, Instant now) throws IOException {
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, name() + " *" + UNFINISHED)) {
             for (Path file : files) {
                 try {
-                    if (state(file).map(BackupState::own).orElse(true)) Files.deleteIfExists(file);
+                    if (Files.getLastModifiedTime(file).toInstant().isBefore(now.minus(ABANDONED))) Files.deleteIfExists(file);
                 } catch (IOException held) {
                     LOG.log(Level.FINE, "Left behind: " + file, held);
                 }
             }
         }
+    }
+
+    /** A file is written under a name no other computer uses, and gets its own when it is complete. */
+    private static Path working(Path target) {
+        return target.resolveSibling(target.getFileName() + "." + UUID.randomUUID().toString().substring(0, 8) + UNFINISHED);
     }
 
     private Optional<ObjectNode> values() throws IOException {
@@ -264,8 +279,22 @@ public final class ZipBackupStore implements BackupStore {
         }
     }
 
+    @Override public synchronized void copyInto(BackupState state, Path folder) {
+        String name = state.file().getFileName().toString();
+        Path target = folder.resolve(name);
+        try {
+            for (int number = 2; Files.exists(target); number++) {
+                if (Files.mismatch(state.file(), target) < 0) return;
+                target = folder.resolve(name.replaceFirst("\\.zip$", "") + " (" + number + ").zip");
+            }
+        } catch (IOException unreadable) {
+            throw new BackupException("Die Sicherungen im neuen Ordner lassen sich nicht lesen. " + StateFile.reason(unreadable), unreadable);
+        }
+        copy(state, target);
+    }
+
     @Override public synchronized void copy(BackupState state, Path target) {
-        Path working = target.resolveSibling(target.getFileName() + ".part");
+        Path working = working(target);
         try {
             Files.copy(state.file(), working, StandardCopyOption.REPLACE_EXISTING);
             replace(working, target);
@@ -301,7 +330,7 @@ public final class ZipBackupStore implements BackupStore {
      * @param patience how long to wait for the former run of the program to end
      */
     public synchronized Optional<RestoreResult> restorePrepared(Clock clock, Duration patience) {
-        restored = prepared.apply(() -> before(clock.instant()).file(), patience).orElse(null);
+        restored = prepared.apply(() -> before(clock.instant()), patience).orElse(null);
         return restored();
     }
 

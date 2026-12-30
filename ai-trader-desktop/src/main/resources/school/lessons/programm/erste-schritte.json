@@ -7,17 +7,17 @@
   "steps": [
     {"say": "Das hier ist ein Chart, das Herzstück des Programms. Er zeigt dir, wie sich ein Kurs bewegt hat.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}]},
     {"say": "Jede Kerze steht für einen Zeitraum, zum Beispiel für einen Tag oder eine Minute. Die Kerze ganz rechts ist die, die gerade entsteht.", "do": [{"draw": {"window": "chart", "what": "letzte-kerze", "text": "jetzt"}}], "picture": "kerze.svg"},
-    {"say": "Werte, die dich interessieren, sammelst du in der Watchlist. Ein Klick auf eine Zeile, und die Fenster an der Seite ziehen mit.", "do": [{"open": {"window": "watchlist"}}]},
+    {"say": "Werte, die dich interessieren, sammelst du in der Watchlist. Ein Klick auf eine Zeile, und die Fenster an der Seite ziehen mit.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1"}}]},
     {"task": "Jetzt du: Klick in der Watchlist auf irgendeinen Wert.", "until": {"selected": {"window": "watchlist"}}, "hint": "Die Watchlist ist die Liste mit den Namen und Kursen. Ein einfacher Klick auf eine Zeile genügt."},
-    {"say": "Was am Markt insgesamt los ist, steht in der Marktübersicht. Dort siehst du auf einen Blick, ob der Wind von vorn oder von hinten kommt.", "do": [{"open": {"window": "indices"}}]},
-    {"ask": "Du willst wissen, ob heute alles fällt oder nur deine Aktie. Wo schaust du nach?", "choices": ["In der Marktübersicht", "Im Orderfenster", "In der Watchlist"], "right": 0, "because": ["Genau. Fallen die Indizes mit, liegt es am Markt und nicht an deiner Firma.", "Dort gibst du Aufträge auf. Über den Markt sagt es nichts.", "Die zeigt nur, was du selbst hineingelegt hast. Der ganze Markt steht in der Marktübersicht."]},
+    {"say": "Was am Markt insgesamt los ist, steht auf der Seite Heute. Hier siehst du auf einen Blick, ob der Wind von vorn oder von hinten kommt.", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "markets"}}]},
+    {"ask": "Du willst wissen, ob heute alles fällt oder nur deine Aktie. Wo schaust du nach?", "choices": ["Auf der Seite Heute, bei den Märkten", "Im Orderfenster", "In der Watchlist"], "right": 0, "because": ["Genau. Fallen die Indizes mit, liegt es am Markt und nicht an deiner Firma.", "Dort gibst du Aufträge auf. Über den Markt sagt es nichts.", "Die zeigt nur, was du selbst hineingelegt hast. Der ganze Markt steht auf der Seite Heute."]},
     {"say": "Alles andere steckt hinter den drei Strichen oben links. Unter Fenster öffnen sind alle Fenster nach Themen sortiert.", "do": [{"point": {"window": "main", "target": "Menü"}}]},
     {"say": "Oben steht auch das Suchfeld. Name, Kennnummer oder Kürzel eintippen, mehr braucht es nicht.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]},
     {"ask": "Du suchst den Kalender mit den Quartalszahlen und weißt nicht mehr, wo er war. Was hilft dir am schnellsten?", "choices": ["Das Menü oben links, dort stehen alle Fenster nach Themen", "Das Programm neu starten", "Einen neuen Chart öffnen"], "right": 0, "because": ["Richtig. Der Kalender steht in der Gruppe Markt.", "Das macht nur dieselben Fenster wieder auf.", "Der zeigt Kurse. Termine findest du dort nicht."]},
     {"say": "Und wenn du einmal nicht weiterweißt, drück die Taste F eins. Dann bekommst du die Hilfe zu dem Fenster, in dem du gerade bist."}
   ],
-  "remember": "Chart, Watchlist und Marktübersicht reichen für den Anfang. Alles andere steht im Menü oben links, und bei Fragen drückst du F eins.",
+  "remember": "Chart, Watchlist und die Seite Heute reichen für den Anfang. Alles andere steht im Menü oben links, und bei Fragen drückst du F eins.",
   "next": ["programm/wertpapier-suchen", "chart/kerzen"],
-  "terms": ["Kerze", "Watchlist", "Index", "Perspektive"],
+  "terms": ["Kerze", "Watchlist", "Heute", "Index", "Perspektive"],
   "asOf": "2026-12-30"
 }

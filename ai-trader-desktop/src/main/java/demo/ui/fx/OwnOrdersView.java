@@ -136,7 +136,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         cancelAll.managedProperty().bind(cancelAll.visibleProperty());
         cancelAll.setVisible(false);
         cancelAll.setOnAction(event -> cancel(controller.orders().stream().filter(OrderFilter.OPEN::matches).toList()));
-        top.getChildren().addAll(cancelAll, refresh);
+        top.getChildren().add(refresh);
         setTop(top);
         configureTable();
         configureExecutions();
@@ -163,7 +163,13 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         actionStatus.setWrapText(true);
         actionStatus.setVisible(false);
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        setBottom(new VBox(actionStatus, status));
+        // At the lower edge: the row above needs its room for whose orders these are.
+        HBox foot = new HBox(status, cancelAll);
+        foot.setAlignment(Pos.CENTER_LEFT);
+        status.setMaxWidth(Double.MAX_VALUE);
+        status.setMinWidth(0);
+        HBox.setHgrow(status, Priority.ALWAYS);
+        setBottom(new VBox(actionStatus, foot));
         linkNews = links().onChange(link -> javafx.application.Platform.runLater(this::namesArrived));
         controller.orders().addListener(orderListener);
         controller.changesProperty().addListener(changeListener);
@@ -223,7 +229,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         table.getColumns().addAll(instruments.columns());
         table.getColumns().addAll(List.of(side, state, quantity, price, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
         // The same rules as in the depot: what is switched on can be reached, a narrow window is scrolled.
-        columns = instruments.install(TableColumns.of(table, "orders"))
+        columns = instruments.install(TableColumns.of(table, "orders")).fills(state, 260)
                 .numbers(quantity, price, limit, stop, average, executed).offAtFirst(limit, stop, average, executed, modified, id)
                 .explain(price, "Der Preis, zu dem die Order ausgeführt wurde, oder der, auf den sie wartet.")
                 .explain(stop, "Preis, ab dem die Order auslöst.")

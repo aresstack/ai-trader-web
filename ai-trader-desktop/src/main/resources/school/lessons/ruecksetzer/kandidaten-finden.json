@@ -1,0 +1,27 @@
+{
+  "id": "ruecksetzer/kandidaten-finden",
+  "title": "Gefallene Aktien finden und vorsortieren",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["ruecksetzer/warum-faellt-sie"],
+  "opening": "Jeden Tag fallen Hunderte Aktien, und fast alle davon kannst du vergessen. Ich zeige dir, wie du in fünf Minuten die drei findest, die einen Blick wert sind.",
+  "steps": [
+    {"say": "Das Fenster Rücksetzer sucht für dich. Von allein nimmt es den Markt, der gerade zur Uhrzeit passt, am Vormittag Deutschland und am Abend die USA.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Welche Aktien durchsucht werden"}}]},
+    {"say": "Zuerst liest du nicht den Kurs, sondern den Grund. Ohne Grund ist ein Rückgang nur eine rote Zahl.", "do": [{"point": {"window": "pullbacks", "target": "Grund"}}]},
+    {"ask": "Eine Aktie ist mit dem ganzen Markt gefallen, eine zweite allein, nach einer Gewinnwarnung. Welche hat den harmloseren Grund?", "choices": ["Die erste", "Die zweite, da kennt man wenigstens den Grund", "Beide gleich, gefallen ist gefallen"], "right": 0, "because": ["Genau. An der Firma selbst hat sich nichts geändert, und beruhigt sich der Markt, kommt sie oft mit zurück.", "Den kennt man, aber er betrifft den Gewinn der Firma. So etwas braucht meistens Monate.", "Für dein Konto ja, für die Erholung nicht. Es zählt, ob in der Firma etwas kaputtgegangen ist."]},
+    {"say": "Dann kommt der Blick zurück. Hier steht, wie oft die Kurse nach ähnlichen Rückgängen später höher standen, und daneben, wie oft das sonst so war.", "do": [{"point": {"window": "pullbacks", "target": "Danach meist"}}]},
+    {"say": "Nur der Abstand zwischen beiden Zahlen zählt. Siebzig gegen fünfzig wäre viel, einundfünfzig gegen fünfzig wäre gar nichts."},
+    {"ask": "Nach ähnlichen Rückgängen lag der Kurs in sechzig von hundert Fällen höher, an gewöhnlichen Tagen in achtundfünfzig. Was machst du daraus?", "choices": ["Nichts, der Unterschied ist zu klein", "Ein klares Kaufsignal, mehr als die Hälfte", "Ein Verkaufssignal"], "right": 0, "because": ["Richtig. Sechzig klingt gut, aber fast genauso oft geht es auch ohne Rückgang nach oben.", "Mehr als die Hälfte schafft der Markt auch an einem ganz normalen Dienstag.", "Auch das nicht. Die Zahl sagt nur, dass der Rückgang hier nichts Besonderes war."]},
+    {"say": "Unter dem Rückgang steht, ob die Aktie noch fällt, sich fängt oder gedreht hat. Fällt sie noch, ist die beste Order gar keine.", "do": [{"point": {"window": "pullbacks", "target": "Rückgang"}}]},
+    {"say": "Gefällt dir trotzdem eine, steht hier, wo ein Einstieg läge und wo Schluss wäre. Das ist ein Vorschlag, und du darfst anderer Meinung sein.", "do": [{"point": {"window": "pullbacks", "target": "Einstieg"}}]},
+    {"say": "Darunter findest du gleich einen passenden Schein und wie viele Stück davon zu deinem erlaubten Verlust passen.", "do": [{"point": {"window": "pullbacks", "target": "Passender Schein"}}]},
+    {"say": "Nach einem Kurssturz sind Scheine oft teuer, weil alle mit viel Bewegung rechnen. Ist das gerade so, steht es dabei.", "do": [{"point": {"window": "pullbacks", "target": "teuer"}}]},
+    {"say": "Was dich überzeugt, aber noch nicht so weit ist, nimmst du mit Beobachten auf. Den Rest verwirfst du, dann bleibt er weg, bis die Aktie von Neuem fällt.", "do": [{"point": {"window": "pullbacks", "target": "Beobachten"}}]},
+    {"say": "Nach zwanzig Handelstagen zeigt dir der Rückblick, was aus beiden Stapeln geworden ist. So merkst du auch, ob du zu Recht Nein gesagt hast.", "do": [{"point": {"window": "pullbacks", "target": "Rückblick"}}]},
+    {"task": "Jetzt du: Such unter den Rückgängen einer ganzen Woche eine Aktie, deren Grund du in einem Satz erklären kannst.", "until": {"setting": {"window": "pullbacks", "setting": "Über welchen Zeitraum der Rückgang gemessen wird", "value": "1 Woche"}}, "hint": "Über der Liste steht der Zeitraum, am Anfang „heute“. Klick darauf und nimm eine Woche.", "show": [{"point": {"window": "pullbacks", "target": "Über welchen Zeitraum"}}, {"set": {"window": "pullbacks", "setting": "Über welchen Zeitraum der Rückgang gemessen wird", "value": "1 Woche"}}]}
+  ],
+  "remember": "Erst der Grund, dann der Vergleich mit gewöhnlichen Tagen, dann die Wende. Was noch fällt, bekommt einen Alarm und kein Geld.",
+  "next": ["ruecksetzer/messer-oder-erholung", "ruecksetzer/abschlag-und-split"],
+  "terms": ["Rücksetzer-Radar", "Rücksetzer", "Gewinnwarnung", "Vergleichswert", "Fallzahl"],
+  "asOf": "2026-12-30"
+}
