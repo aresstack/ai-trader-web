@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -16,6 +17,11 @@ import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.finder.FinderForm;
+import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.finder.FinderOption;
+import com.aresstack.aitrader.domain.finder.FinderQuery;
+import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsLink;
@@ -251,6 +257,52 @@ class DataSourcesTest {
         assertEquals("liefert", sources.of("abo").orElseThrow().text(), "the cancelled one is gone");
         sources.forget("abo");
         assertEquals(State.UNTRIED, sources.of("abo").orElseThrow().state());
+    }
+
+    @Test void reportsThatBelongTogetherAreOneChangeAndASharedReasonIsSaidOnce() {
+        sources.add(source("feeds", DataSource.Group.NEWS), null, null);
+        List<SourceStatus> changes = new ArrayList<>();
+        sources.observe(changes::add);
+        sources.together("feeds", () -> {
+            sources.failed("feeds", "Alpha", "nicht erreichbar", null, Duration.ZERO);
+            sources.failed("feeds", "Beta", "nicht erreichbar", null, Duration.ZERO);
+            sources.answered("feeds", "Gamma", 7, Duration.ZERO);
+            sources.failed("feeds", "Delta", "verlangt eine Kontaktangabe", SourceNeed.Kind.CONTACT, Duration.ZERO);
+        });
+        assertEquals(1, changes.size(), "one load of several feeds is one change");
+        assertEquals("liefert teilweise: Alpha, Beta: nicht erreichbar; Delta: verlangt eine Kontaktangabe", changes.get(0).text());
+        assertEquals(SourceNeed.Kind.CONTACT, changes.get(0).help());
+        assertEquals(1, log.size(), log.toString());
+        sources.answered("feeds", "Alpha", 3, Duration.ZERO);
+        assertEquals(2, changes.size(), "afterwards every report counts again");
+        assertDoesNotThrow(() -> sources.together("unbekannt", () -> { }));
+    }
+
+    /** A finder reports a failed search in its page, not as an exception; the register hears of it all the same. */
+    @Test void aFailedSearchForWarrantsIsAFailedRequest() {
+        sources.add(source("seiten", DataSource.Group.COMPANY), null, null);
+        String[] error = {null};
+        FinderQuery query = new FinderQuery(FinderKind.WARRANTS, "", Map.of(), 1, "");
+        DerivativeFinderPort finders = Watched.finders(sources, "seiten", new DerivativeFinderPort() {
+            @Override public FinderForm form(FinderKind kind, String productType) {
+                throw new IllegalStateException("comdirect ist nicht erreichbar.");
+            }
+
+            @Override public FinderResultPage search(FinderQuery wanted) {
+                return new FinderResultPage(wanted, List.of(), Map.of(), "", List.of(), 1, 1, null, NOW, "Finder", "", error[0]);
+            }
+
+            @Override public List<FinderOption> underlyings(FinderKind kind, String text) {
+                return List.of();
+            }
+        });
+        assertFalse(finders.search(query).failed());
+        assertEquals(State.EMPTY, sources.of("seiten").orElseThrow().state(), "a search without hits is an answer");
+        error[0] = "Das Finder-Formular wurde auf der Seite nicht gefunden.";
+        assertTrue(finders.search(query).failed());
+        assertEquals("liefert nicht: Das Finder-Formular wurde auf der Seite nicht gefunden.", sources.of("seiten").orElseThrow().text());
+        assertThrows(IllegalStateException.class, () -> finders.form(FinderKind.WARRANTS, ""));
+        assertEquals("liefert nicht: comdirect ist nicht erreichbar.", sources.of("seiten").orElseThrow().text());
     }
 
     @Test void aStreamOfQuotesIsToldOnceInAWhileAndOneSilentListingIsNoOutage() {

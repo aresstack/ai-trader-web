@@ -112,6 +112,21 @@ class FeedNewsTest {
         assertFalse(news.accessNote().contains("nicht lesbar"), "a feed that reads again is no longer listed");
     }
 
+    /** The register of data sources learns after each load what every feed brought, also when none could be read. */
+    @Test void tellsAfterEachLoadHowEveryFeedWent() {
+        List<List<FeedNews.Outcome>> told = new java.util.ArrayList<>();
+        pages.put(rss.marketUrl(), RSS);
+        status.put(atom.marketUrl(), 403);
+        FeedNews news = new FeedNews(() -> List.of(rss, atom), transport, told::add);
+        news.marketNews(NOW);
+        assertEquals(1, told.size());
+        assertEquals(List.of("Alpha Bank 3 ", "Beta Wire 0 Abruf abgelehnt (HTTP 403)"), told.get(0).stream()
+                .map(outcome -> outcome.feed().label() + " " + outcome.items() + " " + outcome.failure()).toList());
+        status.put(rss.marketUrl(), 500);
+        assertThrows(IllegalStateException.class, () -> news.marketNews(NOW));
+        assertEquals("HTTP 500", told.get(1).get(0).failure());
+    }
+
     @Test void failsOnlyWhenNoFeedCouldBeRead() {
         pages.put(rss.marketUrl(), "<html><body>Wartung</body></html>");
         FeedNews news = new FeedNews(() -> List.of(rss, atom), transport);
