@@ -212,6 +212,46 @@ class WatchlistInTheDemoTest {
             assertTrue(card.contains(part), part + " in " + card);
         }
         assertTrue(card.matches("(?s).*Seit \\d+\\. [A-Zä-ü][a-zä-ü]+, [+−][\\d,]+ %.*"), card);
+        aWarrantSaysWhatItStillNeeds();
+    }
+
+    /** The one line about time and movement comes a moment after the card, and leaves with the next share. */
+    private void aWarrantSaysWhatItStillNeeds() throws Exception {
+        WatchModel model = onFx(() -> new WatchModel(desk.context(), WatchDesk.of(desk.context()), List.of(), new WatchModel.Listener() {
+            @Override public void valuesChanged() {
+            }
+
+            @Override public void trouble(String text) {
+            }
+        }));
+        WatchPreview preview = onFx(() -> new WatchPreview(lines(), WatchDesk.of(desk.context()), model, entry -> List.of()));
+        try {
+            onFx(() -> {
+                preview.fill(row("Demo Turbo Long"));
+                return null;
+            });
+            await("what it still needs", () -> said(preview).matches("Die Aktie .*, damit du im Plus bist\\. Fällt die Aktie um [\\d,]+ % auf 90,00 €, ist der Schein wertlos\\."));
+            onFx(() -> {
+                preview.fill(row("Demo Handel AG"));
+                return null;
+            });
+            assertEquals("", said(preview));
+        } finally {
+            onFx(() -> {
+                preview.hide();
+                model.close();
+                return null;
+            });
+        }
+    }
+
+    private WatchRow row(String name) {
+        return lines().getItems().stream().filter(each -> each.toString().equals(name)).findFirst().orElseThrow();
+    }
+
+    private static String said(WatchPreview preview) throws Exception {
+        return onFx(() -> preview.card().getChildrenUnmodifiable().stream().filter(part -> part.isVisible() && part.lookup("#product-sentence") != null)
+                .map(part -> ((Labeled) part.lookup("#product-sentence")).getText().replace('\u00a0', ' ')).findFirst().orElse(""));
     }
 
     /** A lesson or an advisor finds the choices by their names, and the rows survive the change of the view. */

@@ -1,6 +1,7 @@
 package demo.ui.fx.research.today;
 
 import com.aresstack.aitrader.application.today.TodayLine;
+import demo.ui.fx.setup.report.Confidential;
 import javafx.scene.control.Label;
 
 /** The first line of a card about one figure, larger than the others: the value of a depot, and what today brought. */
@@ -15,6 +16,7 @@ final class HeadView extends Lead {
     HeadView(Host host) {
         super(host, "today-head");
         getChildren().addAll(value, note, change, lead);
+        Confidential.mark(this);
     }
 
     @Override void update(TodayLine line) {

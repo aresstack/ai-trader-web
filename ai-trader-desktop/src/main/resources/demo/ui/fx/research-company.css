@@ -1,0 +1,74 @@
+/* "Unternehmen": all about a company in six tabs. Styles of the package demo.ui.fx.research.company only; every rule starts below .company. */
+
+.company .company-foot { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-padding: 1 8 1 14; -fx-min-height: 25; }
+
+/* A tab */
+.company .sheet { -fx-background-color: transparent; -fx-background: -at-bg; -fx-padding: 0; -fx-border-width: 0; -fx-background-insets: 0; }
+.company .sheet > .viewport { -fx-background-color: transparent; }
+.company .tab-top { -fx-padding: 11 14 9 14; }
+.company .tab-page { -fx-padding: 12 14 18 14; }
+.company .tab-chart { -fx-padding: 10 14 14 14; }
+.company .tab-chart .panel-status { -fx-background-color: transparent; -fx-border-color: transparent; }
+.company .part-title { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.company .part-head { -fx-padding: 16 14 4 14; }
+
+/* Lists: the values are read, the lines between them only lead the eye. */
+.company .list-head { -fx-padding: 0 14 0 14; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.company .column-name { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.company .column-name.year { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.company .list-head .clickable:hover .column-name { -fx-text-fill: -at-text; }
+.company .sort-mark { -fx-font-size: 8px; -fx-text-fill: -at-text-muted; }
+.company .missing { -fx-text-fill: -at-text-faint; }
+.company .part { -fx-font-size: 11.5px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+/* The line below a row is painted, no border: a border with margins would push the values out from below their column names. */
+.company .fold-row { -fx-background-color: -at-border, -at-bg; -fx-background-insets: 0 14 0 14, 0 0 1 0; -fx-padding: 0 0 1 0; }
+.company .fold-row > .list-line { -fx-padding: 0 14 0 14; }
+.company .fold-row.heading { -fx-padding: 12 14 4 14; }
+.company .fold-row > .fold-line { -fx-cursor: hand; }
+.company .fold-row > .fold-line:hover { -fx-background-color: -at-hover; }
+.company .fold-list:focused .fold-row:chosen > .fold-line { -fx-background-color: -at-accent-soft; }
+.company .fold-row:open { -fx-background-color: -at-border, -at-surface; }
+.company .fold-row:open > .fold-line .list-name { -fx-font-weight: bold; }
+.company .fold-details { -fx-padding: 6 14 14 14; }
+.company .fold-mark .icon { -fx-stroke: -at-text-muted; }
+.company .fold-row:open > .fold-line > .fold-mark { -fx-rotate: 180; }
+.company .tab-page .fold-row { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.company .tab-page .fold-row > .list-line { -fx-padding: 0; }
+
+/* Years as columns */
+.company .year-columns .bar { -fx-background-color: -at-text-faint; -fx-background-radius: 4 4 0 0; -fx-opacity: 0.65; }
+.company .year-columns .bar.below { -fx-background-radius: 0 0 4 4; }
+.company .year-columns .bar.newest { -fx-background-color: -at-accent; -fx-opacity: 1; }
+.company .year-columns .bar.expected { -fx-background-color: -at-accent-soft; -fx-border-color: -at-accent; -fx-border-style: segments(3, 3); -fx-border-radius: 4 4 0 0; -fx-opacity: 1; }
+.company .year-columns .bar.expected.below { -fx-border-radius: 0 0 4 4; }
+.company .year-columns .area:hover { -fx-background-color: -at-hover; -fx-background-radius: 4; }
+.company .year-columns .ground { -fx-background-color: -at-border-strong; }
+.company .year-columns .column-value { -fx-font-size: 10.5px; }
+
+/* Profile */
+.company .story { -fx-line-spacing: 2; }
+.company .pairs { -fx-hgap: 14; -fx-vgap: 5; }
+.company .website { -fx-padding: 0; -fx-border-width: 0; }
+.company .part-bar .track { -fx-background-color: -at-hover; -fx-background-radius: 3; }
+.company .part-bar .part-share { -fx-background-color: -at-accent; -fx-background-radius: 3; }
+
+/* Analysts. Green and red say here what the bank advises; whether its target was raised or lowered stays without colour. */
+.company .count { -fx-font-weight: bold; }
+.company .verdict.buy .icon { -fx-stroke: -at-up; }
+.company .verdict.hold .icon { -fx-stroke: -at-text-muted; }
+.company .verdict.sell .icon { -fx-stroke: -at-down; }
+.company .target-trend { -fx-font-size: 8px; -fx-text-fill: -at-text-muted; }
+.company .sort-line { -fx-padding: 0 14 5 14; }
+.company .rating-line:narrow .day { -fx-text-fill: -at-text-muted; }
+/* Old, or from a house with hardly any forecasts: one grey for the whole line, dark enough to be read. */
+.company .rating-line.pale > * { -fx-opacity: 0.62; }
+.company .rating-line.pale .label { -fx-font-weight: normal; -fx-text-fill: -at-text; }
+.company .headline-strong { -fx-font-size: 13px; -fx-font-weight: bold; }
+.company .report-loading { -fx-alignment: center-left; }
+.company .report-loading .progress-bar > .track { -fx-background-color: -at-hover; -fx-background-insets: 0; -fx-background-radius: 2; }
+.company .report-loading .progress-bar > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 2; -fx-padding: 2; }
+.company .reading-text .text-area { -fx-background-color: transparent; -fx-background-insets: 0; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-text-fill: -at-text; }
+.company .reading-text .text-area .scroll-pane { -fx-background-color: transparent; -fx-hbar-policy: never; -fx-vbar-policy: never; -fx-padding: 0; -fx-border-width: 0; }
+.company .reading-text .text-area .scroll-pane .viewport { -fx-background-color: transparent; }
+.company .reading-text .text-area .content { -fx-background-color: transparent; -fx-background-insets: 0; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; }
+.company .other-call { -fx-padding: 2 4 2 0; }

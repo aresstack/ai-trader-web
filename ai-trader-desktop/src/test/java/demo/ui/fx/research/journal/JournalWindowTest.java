@@ -55,6 +55,10 @@ class JournalWindowTest {
             }));
             assertTrue(onFx(() -> !view.lookupAll(".habit-row").isEmpty()), "a habit is found");
             await("the chart has its candles", () -> onFx(() -> view.detail().chart().filled()));
+            String journalPanel = desk.workspace().state().panels().stream().filter(one -> one.kind() == PanelKind.JOURNAL).findFirst().orElseThrow().panelId();
+            String read = desk.call("view_read", Map.of("panel", journalPanel));
+            assertTrue(read.contains("trade-0") && read.contains("Kauf von "), read);
+            assertTrue(desk.call("view_point", Map.of("panel", journalPanel, "target", "trade-0")).startsWith("Hervorgehoben: "));
             Thread.sleep(700);
             desk.shot("journal-small");
             onFx(() -> {

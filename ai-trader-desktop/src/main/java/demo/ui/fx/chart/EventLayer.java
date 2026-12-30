@@ -210,6 +210,13 @@ final class EventLayer {
         graphics.setFont(CandleChart.LABEL);
     }
 
+    /** The box beside the mouse while it tells of a purchase or a sale of the user: left, top, right, bottom; else null. */
+    double[] ownBox() {
+        Mark mark = pointed != null ? pointed : presentedMark();
+        boolean own = mark != null && mark.events().stream().anyMatch(shown -> shown.event().kind() == Kind.TRADE);
+        return own && card != null ? card.box() : null;
+    }
+
     /** The lines of the box beside the mouse; empty while there is none. */
     List<String> said() {
         return card == null ? List.of() : card.text();

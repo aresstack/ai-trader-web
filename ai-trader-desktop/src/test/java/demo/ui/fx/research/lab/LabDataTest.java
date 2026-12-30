@@ -7,6 +7,7 @@ import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades;
 import com.aresstack.aitrader.application.briefing.ReportReactions;
+import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
@@ -207,7 +208,7 @@ class LabDataTest {
             assertFalse(((LocalDateTime) times.get(row)).isAfter((LocalDateTime) times.get(row - 1)), "newest first");
         }
         assertTrue(List.of("Kaufen", "Halten", "Verkaufen").containsAll(first.columns().get("advice")), first.columns().get("advice").toString());
-        assertTrue(first.columns().get("exact").stream().noneMatch(Boolean.TRUE::equals), "the demo names days only");
+        assertTrue(first.columns().get("exact").stream().allMatch(Boolean.TRUE::equals), "every call of the demo names its minute");
         assertTrue((Double) first.columns().get("target").getFirst() > 0);
         assertEquals(first.rows(), ((Map<?, ?>) first.about().get("consensus")).values().stream().mapToInt(Integer.class::cast).sum());
         assertTrue(first.origin().startsWith("Demo Bank AG (" + BANK + "): Einstufungen von Analysten, "), first.origin());
@@ -388,6 +389,33 @@ class LabDataTest {
         PythonFrame found = lab.data.answer("search", Map.of("text", "Demo-Index 12"));
         assertEquals(DemoIndexes.ALL_ISIN, found.columns().get("isin").get(0));
         assertEquals("Index", found.columns().get("type").get(0));
+    }
+
+    /** Of most American companies the program knows the symbol and the name only; their share is found at the broker. */
+    @Test void aCompanyKnownByItsSymbolLeadsToItsShare() {
+        List<SecurityLookup.Security> american = List.of(new SecurityLookup.Security("", "", "DBNK", "DEMO BANK SE /ADR/"),
+                new SecurityLookup.Security("", "", "DBNK-PA", "DEMO BANK SE /ADR/"), new SecurityLookup.Security("", "", "DRKT", "Demo Rocket Inc."));
+        List<String> reported = new ArrayList<>();
+        LabData data = new LabData(lab.context, lab.services, new SecurityLookup(List.of(() -> american), null), symbol -> {
+            reported.add(symbol);
+            return Optional.empty();
+        }, DemoLab.CLOCK);
+
+        lab.offline = true;
+        assertThrows(PythonData.Missing.class, () -> data.answer("prices", Map.of("name", "DBNK", "days", 30)));
+        lab.offline = false;
+        assertEquals(BANK, data.answer("prices", Map.of("name", "DBNK", "days", 30)).about().get("isin"), "logged in after the first question");
+        PythonFrame found = data.answer("search", Map.of("text", "DBNK"));
+        assertEquals(List.of(List.of("DEMO BANK SE /ADR/"), List.of(BANK), List.of("DBNK")),
+                List.of(found.columns().get("name"), found.columns().get("isin"), found.columns().get("symbol")));
+
+        String preferred = "Zu DEMO BANK SE /ADR/ (US-Symbol DBNK-PA) ist beim Broker keine Aktie eindeutig zu finden. Mit der ISIN klappt es; "
+                + "desk.search(\"…\") zeigt, was der Broker hat.";
+        assertEquals(preferred, assertThrows(PythonData.Missing.class, () -> data.answer("prices", Map.of("name", "DBNK-PA"))).getMessage());
+        assertThrows(PythonData.Missing.class, () -> data.answer("prices", Map.of("name", "Demo Rocket")));
+        assertEquals("Zu Demo Rocket Inc. (US-Symbol DRKT) gibt es keine Geschäftszahlen.",
+                assertThrows(PythonData.Missing.class, () -> data.answer("fundamentals", Map.of("name", "Demo Rocket"))).getMessage());
+        assertEquals(List.of("DRKT"), reported, "what a company reports is found by its symbol");
     }
 
     @Test void aWholeMarketStandsSideBySideAsTheScreenerSeesIt() {

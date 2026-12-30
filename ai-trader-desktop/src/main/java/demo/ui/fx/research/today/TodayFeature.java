@@ -1,5 +1,6 @@
 package demo.ui.fx.research.today;
 
+import com.aresstack.aitrader.application.depot.DepotDays;
 import com.aresstack.aitrader.adapter.demo.app.DemoTodayMarkets;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.context.MarketContext;
@@ -101,6 +102,9 @@ public final class TodayFeature {
         cards.register(new MarketsCard(DemoMode.active() ? DemoTodayMarkets.entries() : MarketEntry.all(), () -> overview.chosen(MarketsCard.KEY),
                 keys -> overview.choose(MarketsCard.KEY, keys), instruments, quotes, courses, rates(clock), worker, nanos));
         CurrencyRates currencies = services.findOr(CurrencyRates.class, CurrencyRates.none());
+        services.provide(TodayQuotes.class, quotes);
+        services.provide(TodayInstruments.class, instruments);
+        services.provide(DepotDays.class, new DepotDays(instruments, quotes, courses, underlyings, currencies));
         cards.register(new DepotCard(depot, instruments, quotes, courses, underlyings, currencies));
         if (practice instanceof PracticeDepot) cards.register(DepotCard.practice(practice, instruments, quotes, courses, underlyings, currencies));
         services.find(EventCalendar.class).ifPresent(calendar -> {

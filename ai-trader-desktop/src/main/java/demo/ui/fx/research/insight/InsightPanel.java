@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.insight.ReportRef;
 import com.aresstack.aitrader.domain.insight.ReportSection;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
@@ -103,6 +104,8 @@ public final class InsightPanel implements WorkspacePanel {
         this.worker = worker;
         root.getStyleClass().add("insight-panel");
 
+        // What the user thinks of the market.
+        Confidential.mark(hypotheses, reportBox);
         hypotheses.setId("insight-hypotheses");
         hypotheses.setPromptText("Hypothese");
         hypotheses.setConverter(new StringConverter<>() {

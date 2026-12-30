@@ -3,6 +3,7 @@ package demo.ui.fx.panel;
 import com.aresstack.aitrader.application.exchanges.VenueAnswer;
 import com.aresstack.aitrader.application.exchanges.VenueOffer;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Ui;
 import javafx.geometry.Pos;
@@ -54,6 +55,7 @@ final class VenueAnswerCard extends VBox {
         direct.setMinWidth(Region.USE_PREF_SIZE);
         direct.setTooltip(new Tooltip("Du handelst dort direkt mit dem Emittenten oder einem Partner deiner Bank, nicht an einer Börse."));
         amount.setId("venue-answer-amount");
+        Confidential.stake(amount);
         amount.getStyleClass().add("value-large");
         amount.setMinWidth(Region.USE_PREF_SIZE);
         order.setId("venue-answer-order");

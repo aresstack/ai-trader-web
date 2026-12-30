@@ -214,7 +214,9 @@ Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fen
 [Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
 
 Drag & Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`, Instrument bleibt im Prozess, nicht
-aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
+aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Zeilen einer Watchlist lassen sich zu mehreren ziehen und wandern dabei:
+`InstrumentLoad` sagt, von welcher Liste sie kommen. Ein Fenster, das einen Wert zeigt, nimmt nur einen einzelnen an, siehe
+[Mit der Maus ordnen](../oberflaeche/watchlist.md#mit-der-maus-ordnen). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
 
 ## 5. Commands
 
@@ -854,7 +856,7 @@ Sortierschlüssel, Kriterienzeile, Treffer mit Zellen wörtlich, Seitenzahl, Tre
 `DerivativeFinderPort` (`form`, `search`, `underlyings`). Dienste: `SecurityInformation`
 (gespeicherter Snapshot sofort, Aktualisierung manuell oder automatisch ab konfigurierbarem
 Alter, Ereignisse, keine Doppelabrufe) und `DerivativeFinder` (Formulare sechs Stunden im
-Cache, letztes Ergebnis je Finder im Speicher; Suchergebnisse werden nicht archiviert).
+Cache, die letzten 80 Trefferseiten im Speicher; Suchergebnisse werden nicht archiviert).
 
 **Adapter.** `InformerSecurityInfo` liest Übersicht → `ID_NOTATION` → Jahresbilanz →
 Dividenden (→ Bilanzprognose, Analystenbewertung mit Sitzung); jede Jahrestabelle wird zu
@@ -871,34 +873,22 @@ Kriterienzeile; Basiswerte kommen aus dem Autocomplete-Snippet (`Name|ID_NOTATIO
 ISIN). Speicherung: `JsonSecurityInfoStore` unter `informer/fundamentals/<ISIN>/` und
 `informer/analysts/<ISIN>/`, je Erhebung eine Datei, nie überschrieben.
 
-**Desktop.** `PanelKind.COMPANY` („Unternehmen“: Pillen Profil · Bilanz · Dividende ·
-Prognose, Quelle/Stand/Sitzung in der Fußzeile, Aktualisieren-Symbol, Link zur Quelle),
-`PanelKind.ANALYSTS` („Analysten“: Konsens laut comdirect und von AiTrader berechnet, Tabelle
-der Einzelbewertungen, ohne Sitzung Hinweis mit Verbinden-Knopf), beide in Slot rechts unten
-jeder Vorlage und folgen dem Fenster mit dem Fokus; `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
-mehrfach): Toolbar mit Zertifikatetyp-Chip, Basiswertfeld mit Auflösung (ein Treffer wird
-übernommen, mehrere als Menü), Verknüpfungs-Toggle (Auswahl der Gruppe wird als Basiswert
-übernommen, keine automatische Suche), Filterzeile aus dem Anbieterformular, „Mehr Kriterien“
-hinter dem Filtersymbol, Trefferliste mit Anbieterspalten, Sortierung per Spaltenkopf (nur
-Spalten, die der Anbieter sortiert), Seitenwechsel, Kriterienzeile und Quelle; Doppelklick
-oder Kontextmenü lösen den Schein über die Brokersuche auf und öffnen Chart, Watchlist oder
-Orderticket, „Bei comdirect öffnen“ zeigt die Anbieterseite. Ein Finder-Panel
-(`DerivativeFinderView`) hält mehrere Suchen als Reiter (`DerivativeSearchView` je Reiter,
-„+“-Reiter öffnet eine weitere, Reiter heißen nach ihrem Basiswert); die Auswahl der Gruppe
-erreicht den aktiven Reiter. Neben dem Basiswertfeld stehen der aktuelle Kurs des Basiswerts
-(vom Broker, sobald verbunden; sonst die Angabe aus der Kriterienzeile nach einer Suche) und
-ein Übernehmen-Knopf (Basiswert im Chart anzeigen oder zur Watchlist). Standardkriterien je
-Finder und Zertifikatetyp (`FinderDefaults`, `finder-defaults.json`) werden im Reiter über ⋯
-gespeichert („Aktuelle Kriterien als Standard speichern“, „Standard entfernen“, „Kriterien
-zurücksetzen“), jede neue Suche startet damit; Einstellungen → Informer und Finder listet sie
-und entfernt sie. Vorlage „Derivate“ (Chart, beide Finder, Unternehmen offen). Einstellungen
-→ Informer und Finder: automatische Aktualisierung ab n Tagen (0 = manuell).
+**Desktop.** `PanelKind.COMPANY` („Unternehmen“ mit den Reitern Profil · Bilanz · Prognose ·
+Dividende · Analysten · Kennzahlen, siehe [Unternehmen](../oberflaeche/unternehmen.md)) in Slot
+rechts unten jeder Vorlage, folgt dem Fenster mit dem Fokus. `PanelKind.ANALYSTS` und
+`PanelKind.FUNDAMENTAL_CHART` sind nur noch Einträge im Menü, die dieses Fenster im passenden
+Reiter öffnen (`PanelKind.window()`); `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
+mehrfach): Suche nach der eigenen Erwartung und, hinter dem Trichter „Alle Kriterien“, das Formular der Bank mit ihrer
+Trefferliste, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
+Standardkriterien je Finder und Zertifikatetyp: `FinderDefaults`, `finder-defaults.json`. Vorlage „Derivate“ (Chart, beide
+Finder, Unternehmen offen). Einstellungen → Informer und Finder: automatische Aktualisierung ab n Tagen (0 = manuell).
 
 **Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,
-`DerivativeFinderTest`, `JsonSecurityInfoStoreTest`, `InformerPanelsRenderTest`
-(`build/ui-preview/company-*.png`, `analysts-*.png`, `finder-*.png`), `PerspectiveShellTest`
-(Unternehmen und Analysten im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche).
+`DerivativeFinderTest`, `JsonSecurityInfoStoreTest`, `PerspectiveShellTest`
+(Unternehmen im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche),
+`demo.ui.fx.research.company.CompanyWindowTest` (alle Reiter in der Demo bedient),
+`demo.ui.fx.research.finder` (beide Finder in der Demo bedient).
 Live (`AITRADER_LIVE_INFORMER=1`): `InformerSecurityInfoLiveTest` (SAP: Portrait, 23 Kennzahlen
 über fünf Jahre, 22 Dividendenjahre, Prognose LOGIN_REQUIRED, 3,8 s) und
 `InformerDerivativeFinderLiveTest` (Optionsscheinformular 26 Felder, DAX-Calls 607 Treffer
@@ -930,7 +920,7 @@ Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 Commands: `CreatePerspective(name, templateId, apart)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
 `MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Heute,
-Marktüberblick, Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
+Marktüberblick, Weltlage, Analyse, Handel planen, Derivate, Trading, Depot; sie sind Startpunkte, keine
 Programmfunktionen. Anordnung und erster Wert: `docs/oberflaeche/fensterplaetze.md`.
 
 `WorkspaceState` je Perspektive: `tools: ToolArrangement`, `selections`, `panels`,
