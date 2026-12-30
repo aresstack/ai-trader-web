@@ -527,7 +527,7 @@
   {
     "id": "womit-verdiene-ich",
     "question": "Womit verdiene ich Geld, und womit verliere ich es?",
-    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik", "welcher Handelsstil passt zu mir", "lohnt sich Daytrading bei mir", "wie lange soll ich halten"],
+    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik"],
     "window": "journal",
     "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Haltedauer, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
     "steps": [
@@ -535,6 +535,18 @@
       {"say": "Und hier wählst du, wonach.", "do": [{"point": {"window": "journal", "target": "Wonach"}}]}
     ],
     "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "handelsstil-finden",
+    "question": "Welcher Handelsstil passt zu mir?",
+    "also": ["lohnt sich Daytrading bei mir", "wie lange soll ich halten", "Swing-Trading oder Daytrading", "welcher Stil liegt mir", "bin ich ein Daytrader"],
+    "window": "journal",
+    "answer": "Das sagen dir deine eigenen Geschäfte. Im „Handelstagebuch“ vergleicht die „Auswertung“ sie auf Wunsch nach der Haltedauer: am selben Tag, bis eine Woche, bis einen Monat und länger.\nSolange es noch wenige sind, hilft die Rechnung: Je öfter du handelst, desto mehr geht für Spanne und Gebühren weg.",
+    "steps": [
+      {"say": "Dieser Schalter vergleicht deine Geschäfte miteinander.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "an"}}, {"point": {"window": "journal", "target": "Auswertung"}}]},
+      {"say": "Wähl hier die Haltedauer, dann siehst du, womit du verdient hast.", "do": [{"set": {"window": "journal", "setting": "Wonach", "value": "Haltedauer"}}, {"point": {"window": "journal", "target": "Wonach"}}]}
+    ],
+    "lesson": "pruefen/handelsstil"
   },
   {
     "id": "fruehere-kaeufe-einlesen",
