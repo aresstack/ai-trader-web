@@ -415,9 +415,9 @@ public final class AdvisorCall {
     private void answerAloud(Answer open) {
         tell(State.THINKING);
         String whose = desk.advisor(advisorId).map(Advisor::voice).orElse("");
-        AdvisorVoice.Sounding follows = onSound;
-        AdvisorVoice.Speaking answer = follows == null ? voice.speak(whose) : voice.speak(whose, follows);
+        Voicing answer = new Voicing(whose, onSound);
         speaking = answer;
+        replies.readBy(advisorId, answer);
         Answer mine = open == null ? new Answer() : open;
         mine.speaks = answer;
         String hint = aside;
@@ -454,6 +454,7 @@ public final class AdvisorCall {
                 }
             }
         } finally {
+            replies.unread(advisorId, answer);
             speaking = null;
             answering = null;
             try {
@@ -464,12 +465,92 @@ public final class AdvisorCall {
         }
     }
 
+    /**
+     * The voice of one answer. It can fall silent in the middle and go on with what comes next, as when the user skips
+     * a step of something the advisor shows.
+     */
+    private final class Voicing implements AdvisorVoice.Speaking, AdvisorTelling.Reader {
+        private final String whose;
+        private final AdvisorVoice.Sounding follows;
+        private final VoiceProgress progress = new VoiceProgress();
+        private AdvisorVoice.Speaking now;
+        private boolean over;
+
+        Voicing(String whose, AdvisorVoice.Sounding follows) {
+            this.whose = whose;
+            this.follows = follows;
+            // The voice gets ready while the model still thinks.
+            now = begin();
+        }
+
+        private AdvisorVoice.Speaking begin() {
+            return voice.speak(whose, new AdvisorVoice.Sounding() {
+                @Override public void begins(String sentence, AdvisorVoice.Sound sound) {
+                    progress.begins(sentence, sound);
+                    if (follows != null) follows.begins(sentence, sound);
+                }
+
+                @Override public void ends() {
+                    progress.ends();
+                    if (follows != null) follows.ends();
+                }
+            });
+        }
+
+        @Override public void say(String piece) {
+            AdvisorVoice.Speaking speaks;
+            synchronized (this) {
+                if (over) return;
+                if (now == null) now = begin();
+                speaks = now;
+                progress.handed(piece);
+            }
+            speaks.say(piece);
+        }
+
+        @Override public void finish() {
+            AdvisorVoice.Speaking speaks;
+            synchronized (this) {
+                speaks = now;
+            }
+            if (speaks != null) speaks.finish();
+        }
+
+        @Override public void breakOff() {
+            AdvisorVoice.Speaking speaks;
+            synchronized (this) {
+                over = true;
+                speaks = now;
+                progress.reset();
+            }
+            if (speaks != null) speaks.breakOff();
+        }
+
+        @Override public boolean speaking() {
+            return progress.speaking();
+        }
+
+        @Override public void hush() {
+            AdvisorVoice.Speaking speaks;
+            synchronized (this) {
+                speaks = now;
+                now = null;
+                progress.reset();
+            }
+            if (speaks != null) speaks.breakOff();
+        }
+
+        @Override public void again(String text) {
+            AdvisorCall.this.say(answering, this, text.strip() + "\n");
+        }
+    }
+
     /** Hands a piece to the voice; a voice that was cut off meanwhile refuses it, and that is no failure. */
     private void say(Answer mine, AdvisorVoice.Speaking answer, String piece) {
         try {
             answer.say(piece);
         } catch (AdvisorVoiceException silenced) {
-            if (!mine.cut.get() && !over.get()) throw silenced;
+            if ((mine == null || !mine.cut.get()) && !over.get()) throw silenced;
         }
     }
 }

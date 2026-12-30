@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -21,6 +23,8 @@ public final class AdvisorReplies {
     private final Clock clock;
     private final BooleanSupplier tools;
     private final List<BiConsumer<String, String>> drafts = new CopyOnWriteArrayList<>();
+    /** Advisor id to who reads its answers aloud right now. */
+    private final Map<String, AdvisorTelling.Reader> readers = new ConcurrentHashMap<>();
 
     public AdvisorReplies(AdvisorDesk desk, AdvisorModel model, Clock clock) {
         this(desk, model, clock, () -> false);
@@ -63,18 +67,22 @@ public final class AdvisorReplies {
         for (AdvisorMessage message : conversation.subList(from, conversation.size())) {
             turns.add(new AdvisorModel.Turn(message.speaker() == AdvisorMessage.Speaker.USER, message.text()));
         }
-        StringBuilder soFar = new StringBuilder();
+        BooleanSupplier over = cancelled == null ? () -> false : cancelled;
+        long asked = conversation.isEmpty() ? 0 : conversation.get(conversation.size() - 1).number();
+        // A tool that shows something in steps says its sentences into this answer.
+        AdvisorTelling telling = new AdvisorTelling(advisorId, text -> draft(advisorId, text), over,
+                () -> !desk.asked(advisorId, asked).isEmpty(), () -> readers.get(advisorId));
         String text;
+        telling.begin();
         try {
             text = model.reply(new AdvisorModel.Request(advisorId, AdvisorBrief.of(advisor, LocalDate.now(clock), looksUp)
                     + earlier(advisorId, conversation, from, looksUp)
-                    + (aside == null || aside.isBlank() ? "" : "\n" + aside.strip()), turns), piece -> {
-                soFar.append(piece);
-                draft(advisorId, soFar.toString());
-            }, cancelled == null ? () -> false : cancelled);
+                    + (aside == null || aside.isBlank() ? "" : "\n" + aside.strip()), turns), telling::written, over);
+            // The model knows only its own words; what a tool said between them belongs to the answer as well.
+            if (telling.told()) text = telling.text().strip();
             if (text == null || text.isBlank()) {
                 // Called off before the first word, e.g. because the user went on speaking: not the model's failure.
-                text = cancelled != null && cancelled.getAsBoolean() ? "(Unterbrochen, bevor die Antwort begann.)"
+                text = over.getAsBoolean() ? "(Unterbrochen, bevor die Antwort begann.)"
                         : "Das Modell hat nichts geantwortet.";
             }
         } catch (RuntimeException failure) {
@@ -82,8 +90,9 @@ public final class AdvisorReplies {
             String reason = failure.getMessage() == null || failure.getMessage().isBlank()
                     ? "Das Sprachmodell hat nicht geantwortet (" + failure.getClass().getSimpleName() + ")."
                     : failure.getMessage();
-            text = soFar.toString().isBlank() ? reason : soFar.toString().strip() + "\n\n(Abgebrochen: " + reason + ")";
+            text = telling.text().isBlank() ? reason : telling.text().strip() + "\n\n(Abgebrochen: " + reason + ")";
         } finally {
+            telling.end();
             draft(advisorId, "");
         }
         return desk.say(advisorId, text);
@@ -103,6 +112,19 @@ public final class AdvisorReplies {
 
     private void draft(String advisorId, String text) {
         drafts.forEach(listener -> listener.accept(advisorId, text));
+    }
+
+    /**
+     * Says who reads an advisor's answers aloud from now on, so that a tool showing something keeps pace with the
+     * voice. One at a time per advisor; end it with {@link #unread}.
+     */
+    public void readBy(String advisorId, AdvisorTelling.Reader reader) {
+        readers.put(advisorId, reader);
+    }
+
+    /** This reader has stopped; one that took its place meanwhile stays. */
+    public void unread(String advisorId, AdvisorTelling.Reader reader) {
+        readers.remove(advisorId, reader);
     }
 
     /**
