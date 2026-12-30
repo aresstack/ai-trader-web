@@ -352,7 +352,7 @@
    row can have, and with white and black dots in turn they stand out in every theme. Each picture is four times as
    large as it is shown, for screens with a fine resolution. A list with a line below each row moves the lower dots
    above it. */
-.table-row-cell:picked, .tree-table-row-cell:picked, .list-cell:picked, .event-tile:picked {
+.table-row-cell:picked, .tree-table-row-cell:picked, .list-cell:picked, .event-tile:picked, .position-card:picked {
     -fx-background-image: url("lists/dots-across.png"), url("lists/dots-across.png"), url("lists/dots-down.png"), url("lists/dots-down.png");
     -fx-background-size: 48px 1px, 48px 1px, 1px 48px, 1px 48px;
     -fx-background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
