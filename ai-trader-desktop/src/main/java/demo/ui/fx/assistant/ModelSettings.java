@@ -44,6 +44,12 @@ public final class ModelSettings {
         return recommended.stream().filter(offered::contains).toList();
     }
 
+    /**
+     * Whether Claude does the research advisor's work. Named anew when the advisor learned to calculate itself: a choice
+     * made before that would keep it from doing so.
+     */
+    private static final String OUTSIDE = "researchByClaude";
+
     /** What the file holds. */
     public record Choice(String address, String entry, String model, String workModel, boolean outsideResearch) {
         public boolean complete() {
@@ -67,7 +73,7 @@ public final class ModelSettings {
         JsonNode node = document();
         return new Choice(node.path("address").asText(DEFAULT_ADDRESS).strip(),
                 node.path("keePassEntry").asText(DEFAULT_ENTRY).strip(), node.path("model").asText("").strip(),
-                node.path("workModel").asText("").strip(), node.path("outsideResearch").asBoolean(false));
+                node.path("workModel").asText("").strip(), node.path(OUTSIDE).asBoolean(false));
     }
 
     /**
@@ -163,7 +169,7 @@ public final class ModelSettings {
             document.put("address", where).put("keePassEntry", title)
                     .put("model", model == null ? "" : model.strip())
                     .put("workModel", workModel == null ? "" : workModel.strip())
-                    .put("outsideResearch", outsideResearch);
+                    .put(OUTSIDE, outsideResearch).remove("outsideResearch");
             write(document);
         }
     }

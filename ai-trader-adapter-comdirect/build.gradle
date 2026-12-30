@@ -1,7 +1,8 @@
 dependencies {
     api project(':ai-trader-core')
     implementation project(':ai-trader-adapter-tbmx')
-    implementation 'com.microsoft.playwright:playwright:1.62.0'
+    // The browser the user chose, for the login and the Informer pages; brings Playwright.
+    implementation project(':ai-trader-adapter-browser')
     // GraalPy embedded in the JVM runs the Comdirect Informer collectors taken over from the stock project.
     implementation 'org.graalvm.polyglot:polyglot:24.2.1'
     implementation 'org.graalvm.polyglot:python-community:24.2.1'

@@ -37,6 +37,9 @@ class CandlePatternsTest {
         MISSED.put(kind, new Example(trend, candles));
     }
 
+    /** The bare definitions; where a shape has to stand is a matter of its own. */
+    private static final PatternSettings SHAPE = PatternSettings.of(PatternStrictness.LOOSE);
+
     private static final double[] LONG_BLACK = c(100, 100.2, 97.8, 98);
     private static final double[] LONG_WHITE = c(100, 102.2, 99.8, 102);
 
@@ -68,7 +71,7 @@ class CandlePatternsTest {
         missed(INVERTED_HAMMER, DOWN, c(100, 101.5, 99.4, 100.3));
         found(SHOOTING_STAR, UP, c(100, 101.5, 99.95, 100.3));
         missed(SHOOTING_STAR, FLAT, c(100, 101.5, 99.95, 100.3));
-        found(RISING_WINDOW, FLAT, c(102, 103, 101.5, 102.5));
+        found(RISING_WINDOW, FLAT, c(102, 103, 101.8, 102.5));
         missed(RISING_WINDOW, FLAT, c(101, 102, 100.9, 101.8));
         found(FALLING_WINDOW, FLAT, c(98, 98.5, 97, 97.5));
         missed(FALLING_WINDOW, FLAT, c(99.5, 100, 98.9, 99));
@@ -140,7 +143,7 @@ class CandlePatternsTest {
 
     private Set<PatternKind> atLastCandle(PatternSeries series) {
         Set<PatternKind> kinds = EnumSet.noneOf(PatternKind.class);
-        for (PatternMatch match : patterns.detect(series, patterns.kinds(), PatternSettings.defaults())) {
+        for (PatternMatch match : patterns.detect(series, patterns.kinds(), SHAPE)) {
             if (match.endIndex() == series.size() - 1) kinds.add(match.kind());
         }
         return kinds;
@@ -171,13 +174,13 @@ class CandlePatternsTest {
     @Test void aPatternSpansItsCandlesAndIsKnownAtItsLastOne() {
         FOUND.forEach((kind, example) -> {
             PatternSeries series = PatternFixtures.after(example.trend(), example.candles());
-            PatternMatch match = patterns.detect(series, EnumSet.of(kind), PatternSettings.defaults()).stream()
+            PatternMatch match = patterns.detect(series, EnumSet.of(kind), SHAPE).stream()
                     .filter(found -> found.endIndex() == series.size() - 1).findFirst().orElseThrow();
             assertEquals(CandlePatterns.bars(kind), match.endIndex() - match.startIndex() + 1, kind.toString());
             assertEquals(match.endIndex(), match.knownIndex());
             assertEquals(kind.direction(), match.direction());
             // Without its last candle the pattern is not there yet.
-            assertTrue(patterns.detect(series.prefix(series.size() - 1), EnumSet.of(kind), PatternSettings.defaults()).stream()
+            assertTrue(patterns.detect(series.prefix(series.size() - 1), EnumSet.of(kind), SHAPE).stream()
                     .noneMatch(found -> found.endIndex() >= series.size() - 1));
         });
     }
@@ -190,12 +193,12 @@ class CandlePatternsTest {
     @Test void aRunOfLongWhiteCandlesIsThreeWhiteSoldiersOnceNotAtEveryFurtherCandle() {
         PatternSeries series = PatternFixtures.after(FLAT, c(100, 101.6, 99.9, 101.5), c(101, 102.9, 100.9, 102.8), c(102, 104.1, 101.9, 104),
                 c(103.5, 106.1, 103.4, 106), c(105.5, 108.1, 105.4, 108));
-        assertEquals(1, patterns.detect(series, EnumSet.of(THREE_WHITE_SOLDIERS), PatternSettings.defaults()).size());
+        assertEquals(1, patterns.detect(series, EnumSet.of(THREE_WHITE_SOLDIERS), SHAPE).size());
     }
 
     @Test void ordinaryCandlesShowNoPattern() {
         for (Trend trend : Trend.values()) {
-            assertTrue(patterns.detect(PatternFixtures.after(trend), patterns.kinds(), PatternSettings.defaults()).isEmpty(), trend.toString());
+            assertTrue(patterns.detect(PatternFixtures.after(trend), patterns.kinds(), SHAPE).isEmpty(), trend.toString());
         }
     }
 
@@ -209,8 +212,8 @@ class CandlePatternsTest {
 
     @Test void nothingIsReportedBeforeTheAveragesExist() {
         PatternSeries series = PatternFixtures.after(FLAT, c(100, 100.6, 99.4, 100.05));
-        int warmUp = CandlePatterns.warmUp(PatternSettings.defaults());
-        for (PatternMatch match : patterns.detect(series, patterns.kinds(), PatternSettings.defaults())) {
+        int warmUp = CandlePatterns.warmUp(SHAPE);
+        for (PatternMatch match : patterns.detect(series, patterns.kinds(), SHAPE)) {
             assertTrue(match.startIndex() >= warmUp);
         }
     }
@@ -218,11 +221,103 @@ class CandlePatternsTest {
     @Test void aWiderDojiToleranceTurnsASmallBodyIntoADoji() {
         PatternSeries series = PatternFixtures.after(FLAT, c(100, 100.6, 99.4, 100.3));
         assertFalse(atLastCandle(series).contains(DOJI));
-        PatternSettings d = PatternSettings.defaults();
-        PatternSettings wide = new PatternSettings(d.averagePeriod(), d.longBody(), d.shortBody(), 0.3, d.shortShadow(),
-                d.longShadowShare(), d.equalRange(), d.trendPeriod(), d.trendMove(), d.swingStrength(), d.atrPeriod(),
-                d.minHeightAtr(), d.levelTolerance(), d.flatSlope(), d.maxFormationBars(), d.followBars(), d.poleAtr(),
-                d.poleMaxBars(), d.flagRetrace(), d.cupMinBars(), d.handleRetrace(), d.trendStrength());
+        PatternSettings wide = SHAPE.with(PatternTolerance.DOJI_BODY, 0.3);
         assertTrue(patterns.detect(series, EnumSet.of(DOJI), wide).stream().anyMatch(match -> match.endIndex() == series.size() - 1));
+    }
+
+    // ── Where a shape says something: the normal tolerances ─────
+
+    private Set<PatternKind> meant(PatternSeries series) {
+        Set<PatternKind> kinds = EnumSet.noneOf(PatternKind.class);
+        for (PatternMatch match : patterns.detect(series, patterns.kinds(), PatternSettings.defaults())) {
+            if (match.endIndex() == series.size() - 1) kinds.add(match.kind());
+        }
+        return kinds;
+    }
+
+    @Test void theRarePatternsAreFoundWithTheNormalTolerancesToo() {
+        FOUND.forEach((kind, example) -> {
+            if (kind.frequent()) return;
+            Set<PatternKind> kinds = meant(PatternFixtures.after(example.trend(), example.candles()));
+            assertTrue(kinds.contains(kind), kind + " not found, found " + kinds);
+        });
+    }
+
+    @Test void aFrequentCandleCountsOnlyAtTheEndOfAMove() {
+        double[] doji = c(100, 100.6, 99.4, 100.05);
+        assertTrue(atLastCandle(PatternFixtures.after(FLAT, doji)).contains(DOJI));
+        assertFalse(meant(PatternFixtures.after(FLAT, doji)).contains(DOJI), "in the middle of a sideways market");
+        assertTrue(meant(PatternFixtures.after(UP, doji)).contains(DOJI), "after a rise");
+        assertTrue(meant(PatternFixtures.after(DOWN, doji)).contains(DOJI), "after a fall");
+        // Two candles after the high of the rise: not at its end any more.
+        assertFalse(meant(PatternFixtures.after(UP, c(100, 100.2, 98.8, 99), c(99, 99.6, 98.4, 99.05))).contains(DOJI));
+        assertTrue(meant(PatternFixtures.after(DOWN, c(100, 100.3, 98, 100.2))).contains(LONG_LOWER_SHADOW));
+        assertFalse(meant(PatternFixtures.after(FLAT, c(100, 100.3, 98, 100.2))).contains(LONG_LOWER_SHADOW));
+        // A strong candle counts when it takes the price beyond the days before.
+        assertTrue(meant(PatternFixtures.after(FLAT, c(100, 102, 100, 102))).contains(MARUBOZU_WHITE));
+        assertFalse(meant(PatternFixtures.after(DOWN, c(100, 101.5, 100, 101.5))).contains(MARUBOZU_WHITE));
+    }
+
+    @Test void aTinyCandleSaysNothing() {
+        // The shape of a hammer after a fall, but a third as large as the candles before.
+        double[] tiny = c(99.9, 100, 99.5, 99.99);
+        assertTrue(atLastCandle(PatternFixtures.after(DOWN, tiny)).stream().anyMatch(kind -> kind == DRAGONFLY_DOJI || kind == HAMMER));
+        assertTrue(meant(PatternFixtures.after(DOWN, tiny)).isEmpty());
+    }
+
+    @Test void aReversalPatternStandsAtTheEndOfTheMove() {
+        double[] spike = c(100, 100.2, 96, 99.8);
+        double[] hammer = c(99.8, 100.15, 98.6, 100.1);
+        PatternSeries series = PatternFixtures.after(DOWN, spike, hammer);
+        assertTrue(atLastCandle(series).contains(HAMMER));
+        assertFalse(meant(series).contains(HAMMER), "the price was clearly lower a candle ago");
+    }
+
+    @Test void aGapHasToBeVisible() {
+        assertTrue(atLastCandle(PatternFixtures.after(FLAT, c(101.4, 102.4, 101.3, 102))).contains(RISING_WINDOW));
+        assertFalse(meant(PatternFixtures.after(FLAT, c(101.4, 102.4, 101.3, 102))).contains(RISING_WINDOW));
+        assertTrue(meant(PatternFixtures.after(FLAT, c(101.8, 102.8, 101.7, 102.4))).contains(RISING_WINDOW));
+    }
+
+    @Test void aSmallCandleEngulfingASmallerOneIsNoTurn() {
+        PatternSeries series = PatternFixtures.after(DOWN, c(100, 100.4, 99.4, 99.7), c(99.65, 100.6, 99.3, 100.1));
+        assertTrue(atLastCandle(series).contains(ENGULFING_BULLISH));
+        assertFalse(meant(series).contains(ENGULFING_BULLISH));
+    }
+
+    @Test void aSecurityThatHardlyTradesDrawsNoPatterns() {
+        java.util.List<double[]> candles = new java.util.ArrayList<>();
+        double price = 112;
+        for (int k = 0; k < 12; k++) {
+            // Every second candle without a single trade.
+            if (k % 2 == 0) candles.add(c(price, price + 0.1, price - 2.1, price -= 2));
+            else candles.add(c(price, price, price, price));
+        }
+        candles.add(c(price, price + 0.35, price - 1.6, price + 0.3));
+        PatternSeries series = PatternFixtures.series(candles);
+        assertTrue(atLastCandle(series).contains(HAMMER));
+        assertTrue(meant(series).isEmpty(), meant(series).toString());
+    }
+
+    @Test void aCandleOfTwoPriceStepsHasNoForm() {
+        // A warrant at a few cents: every price is a whole cent.
+        double[][] falling = new double[13][];
+        for (int k = 0; k < 12; k++) falling[k] = c(0.30 - 0.01 * k, 0.30 - 0.01 * k, 0.28 - 0.01 * k, 0.29 - 0.01 * k);
+        falling[12] = c(0.18, 0.18, 0.15, 0.18);
+        PatternSeries cents = PatternFixtures.series(List.of(falling));
+        assertTrue(atLastCandle(cents).contains(DRAGONFLY_DOJI));
+        assertTrue(meant(cents).isEmpty(), meant(cents).toString());
+        // The same picture at a price a hundred times as high, where a step is still a cent.
+        double[][] fine = new double[13][];
+        for (int k = 0; k < 13; k++) fine[k] = java.util.Arrays.stream(falling[k]).map(value -> value * 100).toArray();
+        fine[5][1] += 0.01;
+        assertTrue(meant(PatternFixtures.series(List.of(fine))).contains(DRAGONFLY_DOJI));
+    }
+
+    @Test void theLooseTolerancesAddNoConditionOfTheirOwn() {
+        for (PatternTolerance off : List.of(PatternTolerance.LEAST_RANGE, PatternTolerance.QUIET_SHAPES, PatternTolerance.LEAST_GAP,
+                PatternTolerance.ENGULFING_BODY, PatternTolerance.TRADED_SHARE, PatternTolerance.PRICE_STEPS)) {
+            assertEquals(0, off.value(PatternStrictness.LOOSE), off.toString());
+        }
     }
 }

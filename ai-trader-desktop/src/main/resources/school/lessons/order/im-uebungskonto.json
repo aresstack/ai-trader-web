@@ -1,0 +1,24 @@
+{
+  "id": "order/im-uebungskonto",
+  "title": "Ausprobieren, ohne zu bezahlen",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["order/market-oder-limit"],
+  "opening": "Im Übungskonto handelst du mit echten Kursen und erfundenem Geld. Fehler kosten dort nichts, außer etwas Stolz.",
+  "steps": [
+    {"say": "Der Ablauf ist derselbe wie bei einer echten Order. Du suchst den Wert, sagst Kaufen oder Verkaufen, die Stückzahl und den Ordertyp."},
+    {"say": "Der Unterschied steht oben im Fenster, dort siehst du, dass du im Übungskonto bist. Schau da einmal hin, bevor du etwas aufgibst.", "do": [{"open": {"window": "order"}}]},
+    {"say": "Fang mit einer Limit-Order an, etwas unter dem aktuellen Kurs. Dann siehst du sie erst einmal warten, und das ist lehrreicher, als es klingt."},
+    {"ask": "Dein Limit liegt zwei Prozent unter dem Kurs. Was passiert zuerst?", "choices": ["Nichts, die Order wartet", "Sie wird sofort ausgeführt", "Sie wird abgelehnt"], "right": 0, "because": ["Genau. Sie wird erst ausgeführt, wenn jemand zu diesem Preis verkauft.", "Dafür müsste der Kurs schon bei deinem Limit sein.", "Nein, ein Limit unter dem Kurs ist beim Kaufen ganz normal."]},
+    {"say": "Danach legst du Ziel und Stop dazu. Genau das übst du hier, damit es später sitzt, wenn du aufgeregt bist."},
+    {"say": "Führ dein Übungskonto wie ein echtes. Wer dort mit hunderttausend Euro spielt, lernt nur, wie man mit hunderttausend Euro spielt."},
+    {"ask": "Im Übungskonto läuft es glänzend, mit echtem Geld nicht. Woran liegt das meistens?", "choices": ["Mit echtem Geld entscheide ich anders", "Am Programm", "Am Pech"], "right": 0, "because": ["Ja, und zwar bei fast allen. Deshalb zählt die Übung nur, wenn du sie ernst nimmst.", "Die Kurse sind dieselben.", "Manchmal. Aber nicht zehnmal hintereinander."]},
+    {"say": "Rechne auch die Gebühren mit ein. Ein Übungsgewinn ohne Gebühren ist ein Märchen, und die liest man besser vor dem Einschlafen."},
+    {"task": "Jetzt du: Gib im Übungskonto eine Limit-Order auf, etwas unter dem aktuellen Kurs.", "until": {"practiceOrder": {"side": "kauf", "type": "limit"}}, "hint": "Öffne das Orderfenster und achte darauf, dass oben Übungskonto steht. Wähl dann Kauf und den Ordertyp Limit."},
+    {"say": "Wenn sie liegt, schau sie dir in der Orderliste an und lösch sie wieder. Auch das Löschen will geübt sein."}
+  ],
+  "remember": "Üb hier genau das, was du später machst: Größe, Limit, Stop, Gebühren. Sonst übst du ein anderes Spiel.",
+  "next": ["risiko/stueckzahl-berechnen", "programm/mein-alltag"],
+  "terms": ["Übungskonto", "Limit-Order", "Ordergültigkeit", "Teilausführung"],
+  "asOf": "2026-12-30"
+}

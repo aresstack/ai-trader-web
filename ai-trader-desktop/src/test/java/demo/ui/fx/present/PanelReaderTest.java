@@ -219,22 +219,36 @@ class PanelReaderTest {
             });
             TableColumn<Integer, String> longer = new TableColumn<>("Beschreibung");
             longer.setCellValueFactory(row -> new SimpleStringProperty("Ein langer Text zum Wert Nummer " + row.getValue()));
+            // Its cells know the whole row and show a sign only for some of them.
+            TableColumn<Integer, Mark> mark = new TableColumn<>("Signal");
+            mark.setCellValueFactory(row -> new javafx.beans.property.SimpleObjectProperty<>(new Mark(row.getValue())));
+            mark.setCellFactory(unused -> new TableCell<>() {
+                @Override protected void updateItem(Mark item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty || item == null || item.number() % 2 == 0 ? null : "ungerade");
+                }
+            });
             many.getColumns().add(name);
             many.getColumns().add(longer);
             many.getColumns().add(change);
-            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change).install();
+            many.getColumns().add(mark);
+            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change, mark).install();
             for (int i = 1; i <= 200; i++) many.getItems().add(i);
             stage.getScene().setRoot(new StackPane(many));
             stage.setWidth(170);
             stage.setHeight(300);
             return null;
         });
-        await("the column without room is out", () -> onFx(() -> !look(true).reader().grids().get(0).columns().equals(List.of("Name", "Beschreibung", "Veränderung"))));
+        await("the columns without room are out", () -> onFx(() -> !look(true).reader().grids().get(0).columns().equals(List.of("Name", "Beschreibung", "Veränderung", "Signal"))));
         String text = onFx(() -> look(true).describe(3, 150, ""));
-        assertTrue(text.contains("Spalten: Name | Beschreibung | Veränderung (gerade kein Platz)"), text);
-        assertTrue(text.contains("  150: TEST 150 | Ein langer Text zum Wert Nummer 150 | +1,50 %\n"), text);
+        assertTrue(text.contains("Spalten: Name | Beschreibung | Veränderung (gerade kein Platz) | Signal (gerade kein Platz)"), text);
+        assertTrue(text.contains("  150: TEST 150 | Ein langer Text zum Wert Nummer 150 | +1,50 % | \n"), "An empty cell is empty: " + text);
+        assertTrue(text.contains("  151: TEST 151 | Ein langer Text zum Wert Nummer 151 | +1,51 % | ungerade\n"), text);
         IllegalArgumentException noRoom = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Veränderung", "")));
         assertTrue(noRoom.getMessage().contains("kein Platz"), noRoom.getMessage());
+    }
+
+    private record Mark(int number) {
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {

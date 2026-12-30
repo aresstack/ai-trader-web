@@ -266,8 +266,8 @@ public final class IndexAutoUpdate {
     public static String describe(String technical) {
         String text = technical == null ? "" : technical.strip();
         String lower = text.toLowerCase(Locale.ROOT);
-        if (lower.contains("msedge") || lower.contains("executable doesn't exist") || lower.contains("browsertype.launch")) {
-            return "Für das Laden der Comdirect-Daten wird Microsoft Edge benötigt; der Browser konnte nicht gestartet werden.";
+        if (lower.contains("chromium distribution") || lower.contains("executable doesn't exist") || lower.contains("browsertype.launch")) {
+            return "Für das Laden der Comdirect-Daten wird Microsoft Edge oder Google Chrome benötigt; der Browser konnte nicht gestartet werden.";
         }
         if (lower.contains("net::err") || lower.contains("timeout") || lower.contains("timed out")
                 || lower.contains("unknownhost") || lower.contains("connection")) {

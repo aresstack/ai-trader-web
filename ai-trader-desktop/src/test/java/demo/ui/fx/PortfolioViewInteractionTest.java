@@ -81,7 +81,7 @@ class PortfolioViewInteractionTest {
                 stage[0].show();
                 Label status = (Label) view[0].lookup("#portfolio-status");
                 status.textProperty().addListener((observable, oldValue, value) -> {
-                    if (value.startsWith("Daten geladen")) {
+                    if (value.isEmpty() && overview[0].portfolioProperty().get() != null) {
                         AccountId selected = overview[0].selectedProperty().get();
                         if (selected != null && selected.value().endsWith("9876")) switched.countDown();
                         else displayed.countDown();
@@ -97,7 +97,7 @@ class PortfolioViewInteractionTest {
                 Label account = (Label) bar[0].lookup("#status-account");
                 assertEquals("SYNTHETIC_1234", account.getText(), "the icon replaces the caption, the value stays readable");
                 assertNotNull(account.getGraphic(), "account icon");
-                assertEquals("Konto-ID", account.getTooltip().getText(), "the tooltip explains the icon");
+                assertEquals("Depot wechseln", account.getTooltip().getText(), "the tooltip explains the icon");
                 assertEquals("Positionswert", ((Label) bar[0].lookup("#status-position-value")).getTooltip().getText());
                 assertTrue(((Label) bar[0].lookup("#status-cash")).getTooltip().getText().startsWith("Verfügbares Guthaben"));
                 assertTrue(((Label) bar[0].lookup("#status-position-value")).getText().contains("50,00 EUR"));
