@@ -93,6 +93,11 @@ public final class Stagehand {
         return running;
     }
 
+    /** Whether the program has a window of this kind; the main window is always there. */
+    public boolean offers(String kind) {
+        return program(kind) || kind(kind).filter(host::offers).isPresent();
+    }
+
     /** Whether controls may be set, rows selected and buttons pressed in windows of this kind. */
     public static boolean operable(PanelKind kind) {
         return !SHOWN_ONLY.contains(kind);
@@ -462,6 +467,11 @@ public final class Stagehand {
 
     public Optional<String> missing(String window, String target, String table) {
         return reason(() -> lookAt(window).find(target, text(table)));
+    }
+
+    /** Whether a window has a column of this name but is too narrow to show it; {@link #maximise} makes room. */
+    public boolean cramped(String window, String column) {
+        return quietly(() -> Optional.of(lookAt(window).cramped(column))).orElse(false);
     }
 
     /** Why a setting cannot be set to a value right now, in words; empty when it can. A null value asks for the setting alone. */

@@ -454,6 +454,11 @@ final class Look {
         return Optional.empty();
     }
 
+    /** Whether the window has a column of this name and is too narrow to show it. */
+    boolean cramped(String heading) {
+        return reader.grids().stream().anyMatch(grid -> grid.column(heading).filter(column -> !grid.shows(column)).isPresent());
+    }
+
     private Optional<Found> column(String heading) {
         String wanted = heading.replaceFirst("(?i)^spalte\\s+", "");
         for (Grid grid : reader.grids()) {

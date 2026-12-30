@@ -67,6 +67,8 @@ final class LessonStage {
     /** How the windows were set when the lesson first saw them, by their id. */
     private final Map<String, Map<String, String>> before = new LinkedHashMap<>();
     private final Map<Act.Draw, List<String>> drawn = new HashMap<>();
+    /** The user's own windows that fill the desk while something is shown in them. */
+    private final Set<String> widened = new java.util.LinkedHashSet<>();
     /** Puts an indicator back that was shown or hidden in a chart of the user's; on the JavaFX thread. */
     private final List<Runnable> undo = new ArrayList<>();
     private final Instrument worksWith;
@@ -117,6 +119,12 @@ final class LessonStage {
         waitFor(own);
     }
 
+    /** Takes a perspective that is there already and stays when the lesson leaves it: for many lessons in a row. */
+    void enter(String perspective) {
+        own = perspective;
+        comeBack();
+    }
+
     /** The lesson's perspective; null while the steps are shown among the user's own windows. */
     String own() {
         return own;
@@ -147,6 +155,8 @@ final class LessonStage {
             comeBack();
             restore();
             erase();
+            // Not one of this lesson's own.
+            if (home == null) return;
             String back = !now.equals(own) ? now : home;
             if (open(back)) {
                 execute(new WorkspaceCommand.ActivatePerspective(back));
@@ -215,7 +225,20 @@ final class LessonStage {
         }
     }
 
+    /** A narrow window leaves columns out. Before one of them is pointed at, its window fills the desk. */
+    void makeRoom(Act.Point point) {
+        String window = hands.window(point.window()).orElse("");
+        if (window.isEmpty() || !hands.cramped(window, point.target())) return;
+        try {
+            hands.maximise(window, true);
+            if (!separate) widened.add(window);
+        } catch (IllegalArgumentException besideTheDesk) {
+            // A window at the side stays as narrow as the user has made it.
+        }
+    }
+
     private void restore() {
+        for (String window : widened) if (hands.isOpen(window)) hands.maximise(window, false);
         List<String> windows = new ArrayList<>(before.keySet());
         Collections.reverse(windows);
         for (String window : windows) {
@@ -305,7 +328,9 @@ final class LessonStage {
             Move own = Move.point(setting.window(), setting.value());
             if (hands.missing(own).isEmpty()) return own;
         }
-        return place == null ? null : move(place);
+        if (place == null) return null;
+        makeRoom(place);
+        return move(place);
     }
 
     /** What the window shall show, as one would type it into the search; empty for whatever it shows by itself. */
