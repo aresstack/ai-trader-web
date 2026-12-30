@@ -6,6 +6,7 @@ import com.aresstack.aitrader.analysis.research.sectors.SectorTree;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Level;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Row;
 import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.research.screener.StockInstruments;
 import demo.ui.fx.ui.Sparkline;
@@ -22,7 +23,6 @@ import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -48,8 +48,7 @@ final class SectorTable extends TreeTableView<Row> {
     private final Map<String, TreeItem<Row>> items = new HashMap<>();
     private final TableColumns columns;
     private Consumer<Row> onShown = row -> { };
-    private Consumer<Row> onPicked = row -> { };
-    private Consumer<StockFacts> onOpened = stock -> { };
+    private Consumer<Row> onMarked = row -> { };
     private Consumer<TreeTableRow<Row>> dress = row -> { };
     private SectorTree tree;
     private boolean updating;
@@ -127,25 +126,27 @@ final class SectorTable extends TreeTableView<Row> {
                     pseudoClassStateChanged(GROUP, !empty && value != null && (value.level() == Level.SECTOR || value.level() == Level.INDUSTRY));
                 }
             };
-            row.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && row.getItem() != null) row.getItem().stock().ifPresent(onOpened);
-            });
             dress.accept(row);
             return row;
         });
         getSelectionModel().selectedItemProperty().addListener((observable, before, item) -> {
             if (updating || item == null || item.getValue() == null) return;
             onShown.accept(item.getValue());
-            onPicked.accept(item.getValue());
+            onMarked.accept(item.getValue());
         });
         setOnKeyPressed(event -> {
+            // A share is passed on, a sector opens.
             Row row = selected().orElse(null);
-            if (event.getCode() != KeyCode.ENTER || row == null) return;
-            if (row.level() == Level.STOCK) row.stock().ifPresent(onOpened);
-            else if (items.containsKey(row.key())) items.get(row.key()).setExpanded(!items.get(row.key()).isExpanded());
+            if (event.getCode() != KeyCode.ENTER || row == null || row.level() == Level.STOCK || !items.containsKey(row.key())) return;
+            items.get(row.key()).setExpanded(!items.get(row.key()).isExpanded());
             event.consume();
         });
-        InstrumentDrag.source(this, () -> selected().flatMap(Row::stock).map(StockInstruments::dragged));
+        InstrumentDrag.source(this, () -> selected().map(SectorTable::transfer));
+    }
+
+    /** The share of a row, for a drag or the windows that go by the list; null for a sector or the market. */
+    static InstrumentTransfer transfer(Row row) {
+        return row.stock().map(StockInstruments::dragged).orElse(null);
     }
 
     private static final javafx.css.PseudoClass MARKET = javafx.css.PseudoClass.getPseudoClass("market"), GROUP = javafx.css.PseudoClass.getPseudoClass("group");
@@ -159,14 +160,9 @@ final class SectorTable extends TreeTableView<Row> {
         onShown = listener;
     }
 
-    /** The user has selected a row. */
-    void onPicked(Consumer<Row> listener) {
-        onPicked = listener;
-    }
-
-    /** The user wants the large chart of a share. */
-    void onOpened(Consumer<StockFacts> listener) {
-        onOpened = listener;
+    /** The user has marked a row. */
+    void onMarked(Consumer<Row> listener) {
+        onMarked = listener;
     }
 
     /** Called for every new row of the table, e.g. to give it a menu. */

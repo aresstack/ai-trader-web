@@ -4,13 +4,13 @@ import com.aresstack.aitrader.application.product.ProductLines;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductText;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.InstrumentActions.Target;
 import demo.ui.fx.workspace.ActiveDesk;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
@@ -108,11 +108,11 @@ final class ProductActions {
         };
     }
 
-    /** A window with a security of its own changes to the other one; in a list it is chosen like the row that was clicked. */
+    /** A window with a security of its own changes to the other one; in a list it is picked like a row with a double click. */
     private void go(Target target, Instrument other) {
         String window = window(target.owner());
-        execute(window != null ? WorkspaceCommand.AssignInstrument.of(window, other, null)
-                : WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, other));
+        if (window != null) execute(WorkspaceCommand.AssignInstrument.of(window, other, null));
+        else FxWorkspace.around(target.owner()).or(() -> services.find(ActiveDesk.class).map(ActiveDesk::get)).ifPresent(seen -> seen.pick(other, null));
     }
 
     private void execute(WorkspaceCommand command) {

@@ -8,10 +8,12 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.research.etf.EtfArea;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct.Distribution;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.research.etf.EtfDesk.Compared;
 import demo.ui.fx.research.etf.EtfDesk.Comparison;
 import demo.ui.fx.research.etf.EtfDesk.Fund;
@@ -113,7 +115,7 @@ final class EtfView extends BorderPane implements AutoCloseable {
     private final FocusedShare focus;
     private final Subscription requests;
 
-    private final PauseTransition picking = new PauseTransition(Duration.millis(250)), beyond = new PauseTransition(Duration.millis(400));
+    private final PauseTransition beyond = new PauseTransition(Duration.millis(400));
     private final AtomicBoolean telling = new AtomicBoolean();
     private final Runnable heard = this::refreshLater;
     private final ChangeListener<ConnectionController.State> connected = (observable, before, now) -> Platform.runLater(this::reconnected);
@@ -144,7 +146,7 @@ final class EtfView extends BorderPane implements AutoCloseable {
         own = memory.window(panelId);
         getStyleClass().addAll("market-view", "etf-view");
         table = new FundTable(context, lineup);
-        purchase = new PurchaseView(context, desk, this::online);
+        purchase = new PurchaseView(context, workspace, desk, this::online);
 
         List<AreaEntry> entries = AreaEntry.of(desk.areas());
         areas.setId("etf-area");
@@ -209,8 +211,9 @@ final class EtfView extends BorderPane implements AutoCloseable {
             lineup.select(fund.isin());
             compare();
         });
-        table.onPicked(this::picked);
-        table.onOpened(fund -> withInstrument(fund.isin(), instrument -> StockInstruments.chart(instrument.id(), workspace)));
+        table.onMarked(fund -> own.keep(FUND, fund.isin()));
+        table.onOwnChart(fund -> withInstrument(fund.isin(), instrument -> ownChart(instrument, null)));
+        ListPick.in(table, workspace, FundTable::transfer).by(Fund::isin);
         table.onTicked(fund -> tick(fund.isin(), !lineup.ticked(fund.isin())));
         chart.span().setOnChosen(span -> {
             own.put(SPAN, span.name());
@@ -221,9 +224,7 @@ final class EtfView extends BorderPane implements AutoCloseable {
         compare.onCompany(isin -> withInstrument(isin, instrument -> StockInstruments.chart(instrument.id(), workspace)));
         compare.onMenu((isin, node) -> withInstrument(isin, instrument -> menu(instrument, node)));
         compare.append(purchase);
-        purchase.onOpened((instrument, listing) -> {
-            if (workspace != null) workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, listing));
-        });
+        purchase.onOwnChart(this::ownChart);
         purchase.expandedProperty().addListener((observable, before, open) -> {
             own.put(PURCHASE, open ? "open" : null);
             // It folds out below what can be seen: up with it.
@@ -504,14 +505,6 @@ final class EtfView extends BorderPane implements AutoCloseable {
 
     // ── What the user picks ─────────────────────────────────────
 
-    /** The user has selected a fund: it is what all linked windows show from now on. */
-    private void picked(Fund fund) {
-        own.keep(FUND, fund.isin());
-        picking.stop();
-        picking.setOnFinished(event -> withInstrument(fund.isin(), instrument -> StockInstruments.select(instrument.id(), workspace)));
-        picking.playFromStart();
-    }
-
     void tick(String isin, boolean on) {
         if (!lineup.tick(isin, on)) return;
         own.keep(TICKED, lineup.ticked().isEmpty() ? null : String.join(";", lineup.ticked()));
@@ -533,6 +526,13 @@ final class EtfView extends BorderPane implements AutoCloseable {
         });
     }
 
+    /** @param venue null for the usual one */
+    private void ownChart(Instrument instrument, Listing venue) {
+        if (workspace == null) return;
+        workspace.execute(venue == null ? WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, null)
+                : WorkspaceCommand.OpenInstrumentPanel.at(PanelKind.CHART, instrument, venue));
+    }
+
     private void menu(Instrument instrument, Node node) {
         if (context == null || context.research() == null || node.getScene() == null) return;
         var at = node.localToScreen(0, node.getLayoutBounds().getHeight() + 2);
@@ -541,7 +541,7 @@ final class EtfView extends BorderPane implements AutoCloseable {
 
     /** An ETF somebody has picked in another window is shown here among its like; anything else changes nothing. */
     private void follow() {
-        Instrument instrument = (workspace == null ? Optional.<Selection>empty() : workspace.focusSelection()).map(Selection::instrument).orElse(null);
+        Instrument instrument = (workspace == null ? Optional.<Selection>empty() : workspace.shown()).map(Selection::instrument).orElse(null);
         if (instrument == null || instrument.isin().isEmpty() || instrument.isin().equals(lineup.selected())) return;
         work(() -> {
             if (desk.adopt(instrument)) Platform.runLater(() -> {
@@ -729,7 +729,6 @@ final class EtfView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
-        picking.stop();
         beyond.stop();
         desk.forget(heard);
         desk.hide(owner);

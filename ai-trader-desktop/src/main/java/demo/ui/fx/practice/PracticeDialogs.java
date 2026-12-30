@@ -112,7 +112,7 @@ public final class PracticeDialogs {
         if (agreed(dialog)) broker.remove(account);
     }
 
-    /** What an order costs where the tariff has no answer. */
+    /** What an order costs where the price list has no answer. */
     public void fees(AccountId account) {
         PracticeFees now = broker.fees(account);
         TextField base = field("practice-fee-base", Numbers.price(now.fixed()));
@@ -123,7 +123,7 @@ public final class PracticeDialogs {
         Dialog<ButtonType> dialog = dialog("Gebühren je Order", "Übernehmen", complete, base, percent, minimum, maximum);
         GridPane form = form("Grundgebühr in €", base, "Anteil am Kurswert in %", percent, "Mindestens in €", minimum, "Höchstens in €", maximum);
         Label when = new Label("", Icons.of(Icons.INFO, 14));
-        when.setTooltip(new Tooltip("Gilt, solange dein Gebührentarif nicht bestätigt ist."));
+        when.setTooltip(new Tooltip("Gilt nur, wo die Preisliste deiner Bank keine Antwort hat."));
         form.add(when, 2, 0);
         dialog.getDialogPane().setContent(form);
         if (agreed(dialog)) broker.fees(account, read(base, percent, minimum, maximum));

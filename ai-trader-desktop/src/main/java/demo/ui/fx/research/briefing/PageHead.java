@@ -39,6 +39,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -71,6 +72,8 @@ final class PageHead extends Region implements AutoCloseable {
     private Instrument instrument;
     private Listing listing;
     private StockBriefing briefing;
+    /** The running price where the user looks at the security; null until there is one. */
+    private MarketDataSnapshot running;
 
     PageHead(PageActions page) {
         this.page = page;
@@ -108,12 +111,22 @@ final class PageHead extends Region implements AutoCloseable {
 
     private Optional<InstrumentActions.Target> target() {
         if (instrument == null) return Optional.empty();
-        return Optional.of(new InstrumentActions.Target(instrument, listing, briefing == null ? null : briefing.price(), PanelKind.STOCK_BRIEFING, more));
+        return Optional.of(new InstrumentActions.Target(instrument, listing, costs(), PanelKind.STOCK_BRIEFING, more));
+    }
+
+    /**
+     * What this very security costs at its venue, for an order or an alarm. The page tells the story of the share at its
+     * home market: the price of that one is not the price of a product on it, nor of the same share at another exchange.
+     */
+    private BigDecimal costs() {
+        if (running != null && running.last().isPresent()) return running.last().get().price();
+        return briefing != null && briefing.subject().form() != SecurityForm.DERIVATIVE && briefing.subject().atHome() ? briefing.price() : null;
     }
 
     /** The security right after it was chosen, before anything else is known about it. */
     void begin(Instrument next, Listing at) {
         boolean other = instrument == null || !instrument.id().equals(next.id());
+        if (other || !Objects.equals(listing, at)) running = null;
         instrument = next;
         listing = at;
         curve.follow(at);
@@ -164,6 +177,7 @@ final class PageHead extends Region implements AutoCloseable {
 
     /** The price at the user's venue; until it arrives, the last close known on this computer. */
     void price(MarketDataSnapshot own) {
+        running = own;
         boolean live = own != null && own.last().isPresent();
         boolean online = page.desk().context().connection().state() == ConnectionController.State.CONNECTED;
         if (live) {

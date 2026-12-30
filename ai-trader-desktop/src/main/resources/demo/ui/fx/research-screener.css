@@ -35,6 +35,7 @@
 .hit-table .table-row-cell:filled:hover { -fx-background-color: -at-hover; }
 .hit-table .table-row-cell:filled:selected { -fx-background-color: -at-selection; }
 .hit-table .table-row-cell:empty { -fx-border-color: transparent; }
+.hit-table .table-row-cell:picked { -fx-background-position: left top, left bottom 1px, left top, right top; }
 .hit-table .hit-title { -fx-font-weight: bold; }
 .hit-table .table-row-cell:filled:selected .hit-reason { -fx-text-fill: -at-text-muted; }
 .hit-table .table-row-cell:filled:selected .hit-new { -fx-text-fill: -at-accent; }

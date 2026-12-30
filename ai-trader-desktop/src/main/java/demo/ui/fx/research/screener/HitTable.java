@@ -11,6 +11,7 @@ import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
@@ -26,13 +27,8 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -63,9 +59,7 @@ final class HitTable extends TableView<HitTable.Row> {
     private final ObservableList<Row> rows = FXCollections.observableArrayList();
     private final TableColumns columns;
     private Consumer<Row> onShown = row -> { };
-    private Consumer<Row> onPicked = row -> { };
-    private Consumer<Row> onOpened = row -> { };
-    private boolean updating;
+    private Consumer<Row> onOwnChart = row -> { };
 
     HitTable(DesktopContext context) {
         setId("search-hits");
@@ -116,32 +110,26 @@ final class HitTable extends TableView<HitTable.Row> {
 
         setRowFactory(table -> row(context));
         getSelectionModel().selectedItemProperty().addListener((observable, before, row) -> {
-            if (row == null) return;
-            onShown.accept(row);
-            if (!updating) onPicked.accept(row);
+            if (row != null) onShown.accept(row);
         });
-        setOnKeyPressed(event -> {
-            Row row = getSelectionModel().getSelectedItem();
-            if (event.getCode() != KeyCode.ENTER || row == null) return;
-            onOpened.accept(row);
-            event.consume();
-        });
-        InstrumentDrag.source(this, () -> Optional.ofNullable(getSelectionModel().getSelectedItem()).map(row -> StockInstruments.dragged(row.stock())));
+        InstrumentDrag.source(this, () -> Optional.ofNullable(getSelectionModel().getSelectedItem()).map(HitTable::transfer));
+    }
+
+    /** The share of a row, for a drag or the windows that go by the list. */
+    static InstrumentTransfer transfer(Row row) {
+        return StockInstruments.dragged(row.stock());
     }
 
     private TableRow<Row> row(DesktopContext context) {
         TableRow<Row> row = new TableRow<>();
-        row.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && row.getItem() != null) onOpened.accept(row.getItem());
-        });
         ContextMenu menu = new ContextMenu();
         if (context != null && context.research() != null) {
             InstrumentActions.attach(context.research(), menu, () -> Optional.ofNullable(row.getItem())
                     .map(item -> StockInstruments.target(item.stock(), PanelKind.SCREENER, row)));
         }
         // A menu needs an entry to open at all; the common ones are put in when it does.
-        javafx.scene.control.MenuItem chart = new javafx.scene.control.MenuItem("Chart öffnen");
-        chart.setOnAction(event -> Optional.ofNullable(row.getItem()).ifPresent(onOpened));
+        javafx.scene.control.MenuItem chart = new javafx.scene.control.MenuItem("Im neuen Chart zeigen");
+        chart.setOnAction(event -> Optional.ofNullable(row.getItem()).ifPresent(onOwnChart));
         menu.getItems().add(chart);
         row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty()).then((ContextMenu) null).otherwise(menu));
         return row;
@@ -156,35 +144,26 @@ final class HitTable extends TableView<HitTable.Row> {
         onShown = listener;
     }
 
-    /** The user has selected a row. */
-    void onPicked(Consumer<Row> listener) {
-        onPicked = listener;
-    }
-
-    void onOpened(Consumer<Row> listener) {
-        onOpened = listener;
+    /** The user wants another chart, for this share alone. */
+    void onOwnChart(Consumer<Row> listener) {
+        onOwnChart = listener;
     }
 
     /** Shows these rows; the selected share stays selected while it is among them, otherwise the first one is. */
     void show(List<Row> next) {
         Row before = getSelectionModel().getSelectedItem();
-        updating = true;
-        try {
-            boolean same = next.size() == rows.size();
-            for (int i = 0; same && i < next.size(); i++) same = next.get(i).stock().isin().equals(rows.get(i).stock().isin());
-            if (same) {
-                for (int i = 0; i < next.size(); i++) if (!next.get(i).equals(rows.get(i))) rows.set(i, next.get(i));
-            } else {
-                rows.setAll(next);
-            }
-            if (next.isEmpty()) {
-                getSelectionModel().clearSelection();
-                return;
-            }
-            select(before == null ? null : before.stock().isin(), !same);
-        } finally {
-            updating = false;
+        boolean same = next.size() == rows.size();
+        for (int i = 0; same && i < next.size(); i++) same = next.get(i).stock().isin().equals(rows.get(i).stock().isin());
+        if (same) {
+            for (int i = 0; i < next.size(); i++) if (!next.get(i).equals(rows.get(i))) rows.set(i, next.get(i));
+        } else {
+            rows.setAll(next);
         }
+        if (next.isEmpty()) {
+            getSelectionModel().clearSelection();
+            return;
+        }
+        select(before == null ? null : before.stock().isin(), !same);
         columns.refresh();
     }
 

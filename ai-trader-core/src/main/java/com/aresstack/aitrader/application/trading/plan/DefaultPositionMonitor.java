@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.trading.plan;
 import com.aresstack.aitrader.application.events.EventWatch;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
@@ -253,7 +254,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
             String group = tariffGroup(current, product);
             Optional<Money> volume = bid.fresh().flatMap(price -> inDepot(price.multiply(total), listing));
             if (volume.isPresent()) {
-                FeeQuote fee = costs.fee(new FeeRequest("", "", listing.exchangeId(), issuer, group, OrderDraft.Side.SELL,
+                FeeQuote fee = costs.fee(new FeeRequest("", "", DirectTrading.names(listing, issuer), issuer, group, OrderDraft.Side.SELL,
                         OrderDraft.Type.MARKET, total, volume.get(), now, 1));
                 Optional<Money> cost = fee.total().filter(amount -> amount.currency().equals(DEPOT_CURRENCY));
                 if (cost.isPresent()) unrealised = Optional.of(volume.get().minus(cost.get()).minus(stake));
@@ -321,7 +322,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
         try {
             List<FifoLots.Lot> lots = List.of(new FifoLots.Lot("Bestand", null, total, stake.amount()));
             SalePlanRequest request = new SalePlanRequest(listing, issuer, group, lots, List.of(), List.of(), null, bid, null, null,
-                    null, null, listing.exchangeId(), data.priceGrid(listing), now);
+                    null, null, DirectTrading.names(listing, issuer), data.priceGrid(listing), now);
             return Optional.of(costs.breakEven(request, total, stake));
         } catch (RuntimeException unavailable) {
             add(findings, Finding.info(Finding.Codes.NOT_AVAILABLE, "Gewinnschwelle des Restbestands nicht berechenbar: " + unavailable.getMessage()));
@@ -418,10 +419,11 @@ final class DefaultPositionMonitor implements PositionMonitor {
                     .orElseThrow(() -> new IllegalStateException("Der Wechselkurs für " + listing.currency() + " fehlt."));
             List<FifoLots.Lot> lots = List.of(new FifoLots.Lot("Bestand", null, total, stake.amount()));
             InstrumentRef traded = current.product().orElse(null);
-            SalePlanRequest request = new SalePlanRequest(listing, tariffIssuer(current, traded),
+            String issuer = tariffIssuer(current, traded);
+            SalePlanRequest request = new SalePlanRequest(listing, issuer,
                     tariffGroup(current, traded), lots, List.of(),
                     List.of(new SalePlanRequest.Leg(draft.quantity(), draft.draft().limit(), OrderIntent.PARTIAL_PROFIT)), null, bid,
-                    null, null, null, null, listing.exchangeId(), data.priceGrid(listing), now);
+                    null, null, null, null, DirectTrading.names(listing, issuer), data.priceGrid(listing), now);
             SalePlan plan1 = costs.planExit(request);
             plan1.findings().forEach(finding -> add(findings, finding));
             if (!plan1.splitFeasible()) {

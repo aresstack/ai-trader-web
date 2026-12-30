@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.workspace;
 
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.port.WorkspaceStore;
+import com.aresstack.aitrader.domain.MarketScope;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -193,7 +194,7 @@ public final class Perspectives implements AutoCloseable {
             panels.add(panel);
         }
         return new WorkspaceConfiguration(configuration.id(), configuration.name(), configuration.tools(), panels,
-                configuration.selections());
+                configuration.selections(), configuration.scopes());
     }
 
     public synchronized String duplicate(String perspectiveId) {
@@ -391,12 +392,13 @@ public final class Perspectives implements AutoCloseable {
     /**
      * The link of a stored window. Templates and files from before the colours need a translation: their
      * windows of group A follow the focus now, and so does a side window without a mark and one that never
-     * got an instrument.
+     * got an instrument. A window with a list is linked with the others unless it carries the mark.
      */
     static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
         String group = ColourGroup.current(panel.group());
         if (WorkspaceConfiguration.PanelConfiguration.PINNED.equals(group)) return null;
-        if (!panel.kind().instrumentBound()) return group;
+        if (!panel.kind().linkable()) return group;
+        if (!panel.kind().instrumentBound()) return ColourGroup.of(group).isPresent() ? group : WorkspaceState.FOCUS_GROUP;
         if (group == null) return panel.inCenter() && panel.selection() != null ? null : WorkspaceState.FOCUS_GROUP;
         return WorkspaceState.DEFAULT_GROUP.equals(group) ? WorkspaceState.FOCUS_GROUP : group;
     }
@@ -434,6 +436,7 @@ public final class Perspectives implements AutoCloseable {
         boolean layered = configuration.panels().stream().anyMatch(panel -> panel.layer() > 0);
         Map<String, Integer> layers = new LinkedHashMap<>();
         Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>();
+        Map<String, MarketScope> scopes = new LinkedHashMap<>(configuration.scopes());
         configuration.selections().forEach((group, reference) -> pending.put(ColourGroup.current(group), reference));
         java.util.Set<String> filled = java.util.Set.copyOf(pending.keySet());
         boolean led = configuration.panels().stream().anyMatch(panel -> leads(panel, filled));
@@ -452,6 +455,7 @@ public final class Perspectives implements AutoCloseable {
             String id = known.apply(panel).orElseGet(() -> panel.kind().id() + "-" + panelIds.incrementAndGet());
             // A stored window has no id: its own instrument moves to the key of the one it got.
             if (own != null) pending.put(PanelState.ownGroup(id), own);
+            if (panel.scope() != null) scopes.put(PanelState.ownGroup(id), panel.scope());
             panels.add(new PanelState(id, panel.kind(), group, panel.settings(), panel.row(), panel.column(),
                     false, panel.bounds(), panel.maximized(), panel.minimized()));
             if (layered ? panel.layer() > 0 : panel.maximized()) layers.put(id, panel.layer());
@@ -463,7 +467,7 @@ public final class Perspectives implements AutoCloseable {
         }
         if (!pending.isEmpty()) pendingSelections.put(configuration.id(), pending);
         List<String> stack = layers.entrySet().stream().sorted(Map.Entry.comparingByValue()).map(Map.Entry::getKey).toList();
-        return new WorkspaceState(configuration.id(), configuration.name(), tools, Map.of(), panels, stack, connection, 0);
+        return new WorkspaceState(configuration.id(), configuration.name(), tools, Map.of(), scopes, panels, stack, connection, 0);
     }
 
     private void insert(String id, Workspace workspace, int index) {

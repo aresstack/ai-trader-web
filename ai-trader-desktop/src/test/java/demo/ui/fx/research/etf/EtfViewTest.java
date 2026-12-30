@@ -20,6 +20,8 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -189,8 +191,23 @@ class EtfViewTest {
     @Test void pickingAFundLeadsTheLinkedWindowsToIt(@TempDir Path folder) throws Exception {
         EtfView view = view(folder, 1200, 700);
         press(() -> view.table().pick(ALL_WORLD));
-        await("the linked windows", () -> ALL_WORLD.equals(DemoMarkets.picked(workspace)));
         assertEquals(ALL_WORLD, fx(() -> view.lineup().selected()));
+        Thread.sleep(400);
+        assertEquals("", fx(() -> DemoMarkets.picked(workspace)), "a click only marks the fund and shows it beside the list");
+        enter(view);
+        await("the linked windows", () -> ALL_WORLD.equals(DemoMarkets.picked(workspace)));
+        press(() -> view.table().pick(SWAP));
+        Thread.sleep(400);
+        assertEquals(SWAP, fx(() -> view.lineup().selected()), "looking on through the list is not led back to the fund the others show");
+        assertEquals(ALL_WORLD, fx(() -> DemoMarkets.picked(workspace)));
+    }
+
+    /** Passes the marked fund on to the other windows, as a double click does. */
+    private static void enter(EtfView view) throws Exception {
+        fx(() -> {
+            view.table().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
     }
 
     @Test void itShowsAnEtfPickedElsewhereAndStaysWhereItIsForAShare(@TempDir Path folder) throws Exception {

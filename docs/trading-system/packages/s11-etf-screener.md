@@ -24,6 +24,8 @@ Gespeichert wird in `~/.ai-trader/research/etf/etf-screener.json`.
 - „Im Plus ab“ und die Kurse für die gewünschten Gewinne werden Preisschritt für Preisschritt gesucht, die Verkaufsgebühr wird
   an jedem Schritt neu erfragt. Ist das Preisraster eines Handelsplatzes unbekannt, gilt eine Schrittweite von 0,01.
 - Alles rechnet mit `BigDecimal`, die Uhr lässt sich vorgeben.
+- Handelt ein Platz in einer anderen Währung, bleiben die Kurse in ihr, Betrag, Gebühren und Ergebnisse stehen in Euro
+  ([Wechselkurse](../../domain/waehrungen.md)). Der Aufschlag der Bank auf den Wechselkurs ist nicht enthalten.
 
 ## Woher die Gebühren kommen
 
@@ -31,8 +33,10 @@ In dieser Reihenfolge, das erste zählt:
 
 1. die eigene Angabe unter ⋯ → „Kosten und Ziele anpassen …“
 2. eine ETF-Aktion, die für diesen Kauf nachweislich gilt
-3. `CostPlanning.fee` mit der Produktgruppe `ETF`, dem Handelsplatz als `Kennung|Name` und dem Anbieter des Fonds
-4. die unverbindliche Kostenvorschau des Brokers für genau diese Stückzahl zum Briefkurs (`EtfOrderCostPreview`)
+3. die [Preisliste von comdirect](../../domain/gebuehren.md) mit den eigenen Angaben aus den Einstellungen (`CostPlanning.fee` mit der
+   Produktgruppe `ETF`)
+4. wo die Preisliste nichts sagt, die unverbindliche Kostenvorschau des Brokers für genau diese Stückzahl zum Briefkurs
+   (`EtfOrderCostPreview`)
 
 Bleibt danach etwas offen, steht im Fenster, was fehlt, und es werden keine Ergebnisse gezeigt.
 
@@ -79,5 +83,5 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 
 - Adressen und Beschriftungen der comdirect-Seiten sind nur gegen erfundene Seiten getestet, weil comdirect aus der
   Entwicklungsumgebung nicht erreichbar ist. Stimmt etwas nicht, bleiben Angaben leer, alles andere läuft weiter.
-- Echte Sätze für die Produktgruppe `ETF` trägt der Nutzer in seiner Tarifdatei ein. Ohne sie gilt die Kostenvorschau des Brokers.
+- Aktionen mit ihrer Liste der ETFs trägt der Nutzer von Hand ein; eine Quelle dafür gibt es nicht.
 - Kürzt comdirect den Namen eines ETF ab, den die Liste nicht kennt, kann der Index unerkannt bleiben.

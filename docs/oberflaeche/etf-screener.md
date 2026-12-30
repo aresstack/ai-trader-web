@@ -37,7 +37,7 @@ und Breiten.
 | Welche ETFs es gibt, dazu Kosten, Größe, Index, Abbildung | `etf-list.tsv` im Kern: 282 ETFs in 30 Bereichen, öffentliche Angaben der Anbieter mit Datum. Kosten und Größe der verglichenen ETFs liest das Programm von der Fondsseite bei comdirect nach und behält sie sieben Tage. |
 | Kurse, Veränderung, Chart | Tageskurse aus dem gemeinsamen Bestand ([Tageskurse](../architecture/tageskurse.md)), je Bereich eine Gruppe `etf:<BEREICH>`. Zehn Jahre werden nur für die verglichenen ETFs gelesen. |
 | Größte Positionen | `index-positions.tsv` im Kern: die zehn größten Werte je Index mit Gewicht und Stand, aus den Datenblättern der Indexanbieter. |
-| Kaufkosten | Kurse der Sitzung, Gebühren in dieser Reihenfolge: eigene Angabe, geprüfte Aktion, Tarif, unverbindliche Kostenvorschau des Brokers. |
+| Kaufkosten | Kurse der Sitzung, Gebühren in dieser Reihenfolge: eigene Angabe, geprüfte Aktion, [Preisliste von comdirect](../domain/gebuehren.md), unverbindliche Kostenvorschau des Brokers. |
 
 Beträge in fremder Währung rechnet `CurrencyRates` in Euro um. Was niemand weiß, bleibt leer oder ein Strich und zählt bei
 keinem Filter und keinem Bestwert mit.

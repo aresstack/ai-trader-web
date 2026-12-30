@@ -35,10 +35,10 @@ final class PurchaseDialogs {
 
     /** Costs of the user's own, the results he wishes for and his depot model; empty when he changed his mind. */
     static Optional<EtfFiles.Settings> plan(EtfFiles.Settings now) {
-        TextField purchase = field(now.manualPurchaseFee(), "von selbst", "Was ein Kauf kostet, z. B. 9,90. Leer: Tarif, Aktion oder die Kostenvorschau von comdirect");
-        TextField sale = field(now.manualSaleFee(), "von selbst", "Was ein Verkauf kostet, z. B. 9,90. Leer: Tarif oder die Kostenvorschau von comdirect");
+        TextField purchase = field(now.manualPurchaseFee(), "von selbst", "Was ein Kauf kostet, z. B. 9,90. Leer: Preisliste, Aktion oder die Kostenvorschau von comdirect");
+        TextField sale = field(now.manualSaleFee(), "von selbst", "Was ein Verkauf kostet, z. B. 9,90. Leer: Preisliste oder die Kostenvorschau von comdirect");
         TextField targets = field(String.join("; ", now.targets()), "keine", "Für jeden Betrag zeigt die Tabelle, bei welchem Kurs er nach allen Kosten übrig bleibt, z. B. 10; 50");
-        TextField depot = field(now.depotModel(), "ohne", "Der Name des Depotmodells, wenn der Tarif oder eine Aktion davon abhängt");
+        TextField depot = field(now.depotModel(), "ohne", "Der Name des Depotmodells, wenn die Preisliste oder eine Aktion davon abhängt");
         Label problem = problem();
         Dialog<ButtonType> dialog = dialog("Kosten und Ziele", problem, new Object[][] {
                 {"Kaufkosten in €", purchase}, {"Verkaufskosten in €", sale}, {"Gewinnziele in €", targets}, {"Depotmodell", depot}});

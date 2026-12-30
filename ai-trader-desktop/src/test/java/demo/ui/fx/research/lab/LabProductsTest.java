@@ -62,7 +62,7 @@ class LabProductsTest {
         List<?> prices = call.columns().get("underlying");
         assertEquals(prices.stream().sorted().toList(), prices);
         assertTrue((Double) prices.getFirst() < now * 0.21 && (Double) prices.getLast() > now * 2.99);
-        assertTrue(call.origin().startsWith("Discount-Call auf Demo Industrie AG, Basispreis 78,00 €, Höchstbetrag ab 110,00 €, läuft bis 19.06.2026 (DEMO01): Kurse von 04.03.2026 "), call.origin());
+        assertTrue(call.origin().startsWith("Discount-Call auf Demo Industrie AG, Basispreis 78,00 €, Höchstbetrag ab 110,00 €, läuft bis 19.06.2026 (DEMO01): Kurs vom 04.03.2026, "), call.origin());
     }
 
     @Test void aKnockOutEndsAtItsBarrier() {

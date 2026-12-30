@@ -5,6 +5,7 @@ import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.research.etf.EtfFund;
 import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.etf.EtfDesk.Fund;
 import demo.ui.fx.research.screener.Change;
@@ -59,8 +60,8 @@ final class FundTable extends TableView<Fund> {
     private final Set<NameCell> names = Collections.newSetFromMap(new WeakHashMap<>());
     private final TableColumns columns;
     private Consumer<Fund> onShown = fund -> { };
-    private Consumer<Fund> onPicked = fund -> { };
-    private Consumer<Fund> onOpened = fund -> { };
+    private Consumer<Fund> onMarked = fund -> { };
+    private Consumer<Fund> onOwnChart = fund -> { };
     private Consumer<Fund> onTicked = fund -> { };
     private boolean updating;
 
@@ -111,24 +112,24 @@ final class FundTable extends TableView<Fund> {
         getSelectionModel().selectedItemProperty().addListener((observable, before, fund) -> {
             if (fund == null) return;
             onShown.accept(fund);
-            if (!updating) onPicked.accept(fund);
+            if (!updating) onMarked.accept(fund);
         });
         setOnKeyPressed(event -> {
             Fund fund = getSelectionModel().getSelectedItem();
-            if (fund == null || event.getCode() != KeyCode.ENTER && event.getCode() != KeyCode.SPACE) return;
-            if (event.getCode() == KeyCode.ENTER) onOpened.accept(fund);
-            else onTicked.accept(fund);
+            if (fund == null || event.getCode() != KeyCode.SPACE) return;
+            onTicked.accept(fund);
             event.consume();
         });
-        InstrumentDrag.source(this, () -> Optional.ofNullable(getSelectionModel().getSelectedItem()).filter(Fund::priced)
-                .map(fund -> StockInstruments.dragged(fund.facts())));
+        InstrumentDrag.source(this, () -> Optional.ofNullable(getSelectionModel().getSelectedItem()).map(FundTable::transfer));
+    }
+
+    /** The fund of a row, for a drag or the windows that go by the list; without prices only its ISIN is known. */
+    static InstrumentTransfer transfer(Fund fund) {
+        return fund.priced() ? StockInstruments.dragged(fund.facts()) : InstrumentTransfer.byId(fund.isin(), fund.about().shortName());
     }
 
     private TableRow<Fund> row(DesktopContext context) {
         TableRow<Fund> row = new TableRow<>();
-        row.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && row.getItem() != null) onOpened.accept(row.getItem());
-        });
         // A menu needs an entry to open at all; what it offers depends on the fund.
         ContextMenu menu = new ContextMenu(new MenuItem("…"));
         menu.addEventHandler(WindowEvent.WINDOW_SHOWING, event -> menu.getItems().setAll(row.getItem() == null ? List.of() : actions(row.getItem())));
@@ -141,8 +142,8 @@ final class FundTable extends TableView<Fund> {
     }
 
     private List<MenuItem> actions(Fund fund) {
-        MenuItem chart = new MenuItem("Chart öffnen");
-        chart.setOnAction(event -> onOpened.accept(fund));
+        MenuItem chart = new MenuItem("Im neuen Chart zeigen");
+        chart.setOnAction(event -> onOwnChart.accept(fund));
         boolean ticked = lineup.ticked(fund.isin());
         MenuItem compare = new MenuItem(ticked ? "Nicht mehr vergleichen" : "Vergleichen");
         compare.setDisable(!ticked && lineup.full());
@@ -159,13 +160,14 @@ final class FundTable extends TableView<Fund> {
         onShown = listener;
     }
 
-    /** The user has selected a fund. */
-    void onPicked(Consumer<Fund> listener) {
-        onPicked = listener;
+    /** The user has marked a fund. */
+    void onMarked(Consumer<Fund> listener) {
+        onMarked = listener;
     }
 
-    void onOpened(Consumer<Fund> listener) {
-        onOpened = listener;
+    /** The user wants another chart, for this fund alone. */
+    void onOwnChart(Consumer<Fund> listener) {
+        onOwnChart = listener;
     }
 
     /** The user wants to compare the fund, or not any more. */

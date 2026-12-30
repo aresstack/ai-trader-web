@@ -49,7 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class WindowPicturesTest {
     private static final PersonalData DATA = new PersonalData(new PersonalData.Known(List.of("7000123456"),
-            List.of(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR")), "", "", "", List.of(new BigDecimal("1750"))));
+            List.of(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR"), new Instrument("DEMO-B", "Call Demo Chemie 145 September 2027", "", "EUR")),
+            "", "", "", List.of(new BigDecimal("1750"))));
     private Stage stage;
 
     @BeforeAll static void startToolkit() {
@@ -132,6 +133,19 @@ class WindowPicturesTest {
         assertEquals(Why.PRIVATE, cover(picture, thought), "what the user thinks of it");
         // The part below a heading is judged by itself.
         assertNull(cover(picture, more.getContent()));
+    }
+
+    /** Shown again when the user wants securities to be seen, unlike amounts and notes. */
+    @Test void inTheWindowsAboutMoneyANameWithFiguresIsNoAmountAndANoteNoName() throws Exception {
+        TableView<String[]> orders = table(List.of("Auftrag"), new String[] {"Call Demo Chemie 145 September 2027"}, new String[] {"Call Demo Chemie 145 September 2027: 12"},
+                new String[] {"Call Demo Chemie 150 September 2027"});
+        TextField name = new TextField("Demo Industrie AG"), thought = new TextField("Demo Industrie AG war billig");
+        VBox window = new VBox(6, orders, name, thought);
+        window.getProperties().put(PanelKind.class, PanelKind.ORDERS);
+        WindowPicture picture = picture(() -> window);
+        assertEquals(List.of(Why.SECURITY, Why.MONEY, Why.MONEY), cells(orders).stream().map(cell -> cover(picture, cell.lookup(".text"))).toList());
+        assertEquals(Why.SECURITY, cover(picture, name));
+        assertEquals(Why.PRIVATE, cover(picture, thought));
     }
 
     @Test void aNameTheWindowHasShortenedIsRecognised() throws Exception {
@@ -224,6 +238,14 @@ class WindowPicturesTest {
         });
         assertTrue(!picture.covers().isEmpty(), "its beginning looks out at the left");
         for (Cover cover : picture.covers()) assertTrue(cover.area().getMaxX() <= 120, cover.toString());
+    }
+
+    @Test void noticesLieOnEverything() throws Exception {
+        Label behind = new Label("Depot 7000123456"), words = new Label("Alles gut");
+        VBox notice = new VBox(words);
+        notice.getStyleClass().add("notice-card");
+        notice.setPrefSize(300, 100);
+        assertEquals(List.of(), List.copyOf(picture(() -> new Pane(behind, notice)).covers()));
     }
 
     @Test void inTheFileNothingIsLeftBelowACover() throws Exception {

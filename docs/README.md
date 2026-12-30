@@ -93,6 +93,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Echtzeitkurse und Marktdaten](domain/market-data.md)
 - [Handelsplatzvergleich (Alle Börsenplätze)](domain/exchange-comparison.md)
 - [Wechselkurse: woher sie kommen, Regeln, Kursgewinn und Währungsbewegung](domain/waehrungen.md)
+- [Gebühren: was eine Order kostet, die Preisliste von comdirect, Beispiele, was der Nutzer ändern kann](domain/gebuehren.md)
 - [Markttiefe und Marktorderbuch](domain/order-book.md)
 - [Ordermanagement: Aufgeben, Ändern, Stornieren](domain/order-management.md)
 - [Orderformen und Handelsplatz-Fähigkeiten](domain/order-forms.md)

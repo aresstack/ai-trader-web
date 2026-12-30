@@ -8,7 +8,9 @@ import com.aresstack.aitrader.domain.research.etf.EtfCostComparison;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.etf.EtfDesk.Fund;
 import demo.ui.fx.toolwindow.Icons;
@@ -18,6 +20,7 @@ import demo.ui.fx.ui.OnScreen;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
@@ -39,7 +42,6 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -83,15 +85,18 @@ final class PurchaseView extends TitledPane implements AutoCloseable {
     private final Timeline again = new Timeline(new KeyFrame(AGAIN, event -> {
         if (OnScreen.seen(this)) read();
     }));
-    private BiConsumer<Instrument, Listing> onOpened = (instrument, listing) -> { };
+    private BiConsumer<Instrument, Listing> onOwnChart = (instrument, listing) -> { };
     private Fund fund;
     private EtfProduct product;
     private Variant best;
     private volatile long version;
     private volatile boolean closed;
 
-    /** @param online whether the broker can be asked right now */
-    PurchaseView(DesktopContext context, EtfDesk desk, BooleanSupplier online) {
+    /**
+     * @param workspace gets the venue a double click picks; null for a view shown by itself
+     * @param online    whether the broker can be asked right now
+     */
+    PurchaseView(DesktopContext context, FxWorkspace workspace, EtfDesk desk, BooleanSupplier online) {
         this.context = context;
         this.desk = desk;
         this.online = online;
@@ -129,6 +134,7 @@ final class PurchaseView extends TitledPane implements AutoCloseable {
         table.setPlaceholder(empty);
         table.setFixedCellSize(ROW);
         table.setRowFactory(view -> row());
+        ListPick.in(table, workspace, row -> instrument().map(instrument -> InstrumentTransfer.of(instrument, row.listing())).orElse(null));
         height();
 
         IconButton more = new IconButton(Icons.MORE, "Eigene Kosten, Gewinnziele und ETF-Aktionen");
@@ -162,9 +168,13 @@ final class PurchaseView extends TitledPane implements AutoCloseable {
         show(null);
     }
 
-    /** The user wants the chart of the fund at a venue. */
-    void onOpened(BiConsumer<Instrument, Listing> listener) {
-        onOpened = listener;
+    /** The user wants another chart, for the fund at this venue alone. */
+    void onOwnChart(BiConsumer<Instrument, Listing> listener) {
+        onOwnChart = listener;
+    }
+
+    private Optional<Instrument> instrument() {
+        return Optional.ofNullable(product).flatMap(EtfProduct::instrument);
     }
 
     TableView<Variant> table() {
@@ -320,19 +330,12 @@ final class PurchaseView extends TitledPane implements AutoCloseable {
                 pseudoClassStateChanged(BEST, !none && item != null && best != null && item.listing().id().equals(best.listing().id()));
             }
         };
-        row.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && row.getItem() != null && product != null) {
-                product.instrument().ifPresent(instrument -> onOpened.accept(instrument, row.getItem().listing()));
-            }
-        });
         ContextMenu menu = new ContextMenu(new MenuItem("…"));
-        MenuItem chart = new MenuItem("Chart öffnen");
-        chart.setOnAction(event -> {
-            if (row.getItem() != null && product != null) product.instrument().ifPresent(instrument -> onOpened.accept(instrument, row.getItem().listing()));
-        });
+        MenuItem chart = new MenuItem("Im neuen Chart zeigen");
+        chart.setOnAction(event -> Optional.ofNullable(row.getItem()).ifPresent(item -> instrument().ifPresent(instrument -> onOwnChart.accept(instrument, item.listing()))));
         menu.addEventHandler(WindowEvent.WINDOW_SHOWING, event -> menu.getItems().setAll(chart));
         if (context != null && context.research() != null) {
-            InstrumentActions.attach(context.research(), menu, () -> Optional.ofNullable(row.getItem()).filter(item -> product != null).flatMap(item -> product.instrument()
+            InstrumentActions.attach(context.research(), menu, () -> Optional.ofNullable(row.getItem()).flatMap(item -> instrument()
                     .map(instrument -> new InstrumentActions.Target(instrument, item.listing(), item.ask().orElse(null), PanelKind.ETF_SCREENER, row))));
         }
         row.contextMenuProperty().bind(Bindings.when(row.emptyProperty()).then((ContextMenu) null).otherwise(menu));
@@ -433,7 +436,7 @@ final class PurchaseView extends TitledPane implements AutoCloseable {
 
     private static String notes(FeeQuote fee) {
         List<String> notes = new ArrayList<>(fee.notes().stream().map(Finding::message).toList());
-        if (fee.total().isPresent() && !fee.complete()) notes.add("Dazu kann kommen, was der Handelsplatz nimmt; der Tarif nennt es nicht.");
+        if (fee.total().isPresent() && !fee.complete()) notes.add("Dazu kann kommen, was der Handelsplatz nimmt; die Preisliste nennt es nicht.");
         return String.join("\n", notes);
     }
 

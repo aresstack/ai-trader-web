@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.research.etf;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.currency.CurrencyNotes;
@@ -165,7 +166,7 @@ public final class EtfTradeCosts {
                         .minus(purchaseCosts.get()).minus(saleFeeNow.total().get()));
             }
             if (purchase.promotion().applies() && !sale.promotion().applies() && request.manualSaleFee() == null) {
-                findings.add(Finding.info(PROMOTION_PURCHASE_ONLY, "Die Aktion gilt für den Kauf; der Verkauf ist nach dem regulären Tarif gerechnet."));
+                findings.add(Finding.info(PROMOTION_PURCHASE_ONLY, "Die Aktion gilt für den Kauf; der Verkauf ist nach der normalen Preisliste gerechnet."));
             }
         }
 
@@ -222,7 +223,7 @@ public final class EtfTradeCosts {
             return new Priced(new FeeQuote(FeeStatus.ESTIMATED, Optional.of(fee), thirdParty, "", "ETF_SPECIAL:" + special.id(),
                     List.of(Finding.info(Finding.Codes.FEE_ESTIMATED, special.label() + " angewendet."))), promotion);
         }
-        FeeQuote quote = costs.fee(new FeeRequest(request.broker(), request.depotModel(), venueNames(request.listing()), request.product().provider(),
+        FeeQuote quote = costs.fee(new FeeRequest(request.broker(), request.depotModel(), DirectTrading.names(request.listing(), ""), request.product().provider(),
                 PRODUCT_GROUP, side, OrderDraft.Type.LIMIT, quantity, volume, request.at(), 1));
         if (quote.status() != FeeStatus.UNKNOWN) return new Priced(quote, promotion);
         return new Priced(preview(request, side).map(named -> previewed(request, side, named)).orElse(quote), promotion);
@@ -317,13 +318,5 @@ public final class EtfTradeCosts {
 
     private static String cents(Money money) {
         return money.amount().setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " " + money.currency();
-    }
-
-    /** Exchange code and venue name as alternatives, so a tariff rule may name either. */
-    static String venueNames(Listing listing) {
-        String code = listing.exchangeId() == null ? "" : listing.exchangeId().strip();
-        String name = listing.venue() == null ? "" : listing.venue().strip();
-        if (name.isEmpty() || name.equalsIgnoreCase(code)) return code;
-        return code.isEmpty() ? name : code + "|" + name;
     }
 }

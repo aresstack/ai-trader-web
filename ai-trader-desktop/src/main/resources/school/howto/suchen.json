@@ -389,7 +389,7 @@
     "question": "Wie tief fällt eine Aktie, bevor sie dreht?",
     "also": ["wie weit bewegt sich der Kurs in einem Monat", "was geschah nach den Quartalszahlen", "laufen meine Werte im Gleichschritt", "wann bewegt sich der Kurs am meisten", "fertige Fragen"],
     "window": "lab",
-    "answer": "Klick im „Forschungslabor“ auf diese Frage. Das Programm rechnet sie für die Aktie, die du gerade ansiehst, und antwortet in ein paar Sätzen, mit Bild und Tabelle.\nDort stehen noch mehr fertige Fragen, etwa wie weit sie sich in einem Monat bewegt oder ob deine Werte alle gleich laufen.",
+    "answer": "Klick die Aktie mit der rechten Maustaste an, wähl „Im Forschungslabor fragen“ und dann diese Frage. Das Programm antwortet in ein paar Sätzen, mit Bild und Tabelle.\nDort stehen noch mehr fertige Fragen, etwa wie weit sie sich in einem Monat bewegt oder ob deine Werte alle gleich laufen.",
     "steps": [
       {"say": "Das Plus führt immer zu den fertigen Fragen. Klick auf eine, die Antwort kommt nach ein paar Sekunden.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Neue Auswertung"}}]}
     ],
@@ -400,9 +400,9 @@
     "question": "Wie oft hätte sich so ein Schein gelohnt?",
     "also": ["wie wahrscheinlich ist ein Gewinn mit dem Optionsschein", "Chance eines Optionsscheins", "wie oft ist alles weg", "wie oft wird ein Knock-out ausgeknockt"],
     "window": "lab",
-    "answer": "Sieh dir den Schein an und klick im „Forschungslabor“ auf diese Frage. Die Aktie bewegt sich in der Rechnung wie in jedem gleich langen Zeitraum der letzten zehn Jahre, und das Programm zählt, wie oft der Schein im Plus gelandet wäre.\nEs sagt dir auch, wie oft alles weg gewesen wäre und wie die Aktie allein abgeschnitten hätte.",
+    "answer": "Klick den Schein mit der rechten Maustaste an, wähl „Im Forschungslabor fragen“ und dann diese Frage. Die Aktie bewegt sich in der Rechnung wie in jedem gleich langen Zeitraum der letzten zehn Jahre, und das Programm zählt, wie oft der Schein im Plus gelandet wäre.\nEs sagt dir auch, wie oft alles weg gewesen wäre.",
     "steps": [
-      {"say": "Die Frage ist grau, solange du eine Aktie ansiehst. Bei einem Schein steht seine Nummer oben hinter dem Namen.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Wie oft hätte sich"}}]}
+      {"say": "Bei einer Aktie ist die Frage grau. Bei einem Schein steht seine Nummer oben hinter dem Namen.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Wie oft hätte sich"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },
