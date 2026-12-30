@@ -93,23 +93,49 @@ class ReadyQuestionsTest {
     /** A bond-like share: no question may take a quiet price for an error or for a crash. */
     @Test void aQuietShareIsMeasuredByItsOwnMoves() {
         String slump = answer(ReadyQuestion.SLUMP, "Ruhig AG");
-        assertTrue(slump.contains("Mehr als 5 % Minus an einem Tag gab es in dieser Zeit nie."), slump);
+        assertTrue(slump.contains("Für einen Tag mit mehr als 5 % Minus gibt es in dieser Zeit kein Beispiel. Deshalb zählen hier schon Tage mit mehr als "), slump);
         assertFalse(slump.contains("mehr als 5 % Minus stand"), slump);
         String setbacks = answer(ReadyQuestion.SETBACKS, "Ruhig AG");
         assertTrue(Pattern.compile("um mindestens [2-8] %").matcher(setbacks).find(), setbacks);
         PythonReport still = ask(ReadyQuestion.SLUMP, "Starr AG");
         assertEquals("Starr AG ist in dieser Zeit fast nie an einem Tag um mehr als 1 % gefallen. Daraus lässt sich nichts ablesen.", still.error());
+        for (ReadyQuestion question : List.of(ReadyQuestion.MOVES, ReadyQuestion.VOLATILITY)) {
+            assertEquals("Der Kurs von Fest AG hat sich in dieser Zeit so gut wie nicht bewegt.", ask(question, "Fest AG").error());
+        }
     }
 
     @Test void aShareThatFallsRightNowIsToldSo() {
         String text = answer(ReadyQuestion.SETBACKS, "Sturz AG");
-        assertTrue(text.contains("Zurzeit läuft so ein Rückgang: Seit dem "), text);
+        assertTrue(Pattern.compile("Zurzeit läuft so ein Rückgang: Seit dem [\\d.]+ ging es bis zu \\d+ % abwärts, jetzt sind es \\d+ %\\.").matcher(text).find(), text);
         text = answer(ReadyQuestion.VOLATILITY, "Sturz AG");
         assertTrue(text.startsWith("Sturz AG schwankt zurzeit viel stärker als üblich"), text);
         text = answer(ReadyQuestion.MOVES, "Sturz AG");
         assertTrue(text.contains("-mal so stark wie im Schnitt dieser Jahre. Die Spannen können also weiter ausfallen"), text);
         text = answer(ReadyQuestion.MARKET, "Sturz AG");
         assertTrue(text.startsWith("Dass Sturz AG im letzten Monat um ") && text.contains("kam vor allem von der Aktie selbst"), text);
+    }
+
+    /** Bad days come in clusters. Only the first one counts as a case, yet the last one was the last. */
+    @Test void theDaysOfACrashAreOneCase() {
+        String text = answer(ReadyQuestion.SLUMP, "Sturz AG");
+        String yesterday = DateTimeFormatter.ofPattern("dd.MM.yyyy").format(sessions(2).getFirst());
+        assertTrue(text.contains("Zuletzt gab es so einen Tag am " + yesterday + " mit -6,0 %. Seitdem ging es 2,0 % aufwärts."), text);
+        List<String> counted = found("in \\d+ von (\\d+) Fällen höher.*?(?s:.*)aus (\\d+) Tagen werden so (\\d+) Fälle\\. Beim letzten sind die 20 Handelstage noch nicht vorbei\\.", text);
+        int known = Integer.parseInt(counted.get(0)), days = Integer.parseInt(counted.get(1)), cases = Integer.parseInt(counted.get(2));
+        assertTrue(cases == known + 1 && days == cases + 6, counted + ": seven days of the crash are one case, and nobody knows yet how it ends");
+    }
+
+    /** Ways of known turning points: how deep it went, and what is said about today, can be counted by hand. */
+    @Test void aSetbackIsHeldAgainstTheEarlierOnes() {
+        String text = answer(ReadyQuestion.SETBACKS, "Zacken AG");
+        assertTrue(text.startsWith("Fällt Zacken AG um mindestens 12 %, ist üblicherweise nach 14 % Schluss. Vier von fünf Rückgängen endeten, bevor 14 % verloren waren."), text);
+        assertTrue(text.contains("Bis zum Tief dauerte es üblicherweise 8 Wochen."), text);
+        assertTrue(text.contains("Seit dem " + DateTimeFormatter.ofPattern("dd.MM.yyyy").format(sessions(41).getFirst()) + " ging es 15 % abwärts, und tiefer als jetzt stand der Kurs seitdem nicht. "
+                + "Von 10 früheren ging nur einer noch tiefer, bis 32 %.\n\nGezählt sind 10 Rückgänge "), text);
+        text = answer(ReadyQuestion.SETBACKS, "Treppe AG");
+        String top = DateTimeFormatter.ofPattern("dd.MM.yyyy").format(sessions(40 * 22 + 1).getFirst());
+        assertTrue(text.contains("Zurzeit läuft kein solcher Rückgang. Gegenüber dem höchsten Stand dieser Jahre vom " + top + " liegt der Kurs 73 % tiefer.\n\n"), text);
+        assertTrue(text.contains("Das alte Hoch hat der Kurs nach mehr als der Hälfte der Fälle bis heute nicht wieder erreicht."), text);
     }
 
     @Test void theShareIsComparedWithItsOwnIndex() {
@@ -142,10 +168,30 @@ class ReadyQuestionsTest {
         assertEquals("In „Zwei neue“ stehen keine zwei Werte mit Kursen aus einem halben Jahr.", report.error());
     }
 
-    /** An index counts in points, and a big one is told in thousands. */
+    /** An index counts in points, whole ones when they are thousands, and is spoken of with its article. */
     @Test void anIndexIsNotMeasuredInMoney() {
-        String text = answer(ReadyQuestion.MOVES, "MDAX");
-        assertTrue(Pattern.compile("Vom Kurs jetzt \\([\\d.]+,\\d\\d Punkte\\)").matcher(text).find(), text);
+        PythonReport report = ask(ReadyQuestion.MOVES, "MDAX");
+        String text = text(report), points = "\\d{2,3}\\.\\d{3}";
+        assertTrue(Pattern.compile("^Nach einem Monat stand der MDAX in .*? Vom Kurs jetzt \\(" + points + " Punkte\\) aus sind das " + points + " bis " + points + " Punkte\\.").matcher(text).find(), text);
+        assertTrue(TestRoom.table(report).columns().stream().map(PythonReport.Column::name).toList().containsAll(List.of("Punkte von", "Punkte bis")));
+        assertTrue(answer(ReadyQuestion.SETBACKS, "MDAX").startsWith("Fällt der MDAX um mindestens "));
+        assertTrue(answer(ReadyQuestion.SLUMP, "MDAX").contains(" Minus stand der MDAX in "));
+        assertTrue(answer(ReadyQuestion.VOLATILITY, "MDAX").startsWith("Der MDAX schwankt zurzeit "));
+        assertTrue(answer(ReadyQuestion.HOURS, "MDAX").startsWith("Am meisten bewegt sich der MDAX in der Stunde ab 09:00 Uhr"));
+        text = answer(ReadyQuestion.PRODUCT, "MDAX");
+        assertTrue(Pattern.compile("Dafür muss der MDAX bis dahin mindestens um 6,0 % steigen, auf " + points + " Punkte\\.").matcher(text).find(), text);
+        assertTrue(text.contains("Mit einem ETF auf den MDAX hätte es sich in "), text);
+        assertFalse(text.contains("Umgerechnet"), text);
+    }
+
+    /** What happens to an exchange rate happens in its last decimals, and hardly ever by a tenth. */
+    @Test void anExchangeRateKeepsItsDecimals() {
+        PythonReport report = ask(ReadyQuestion.MOVES, "EUR/USD");
+        String text = text(report);
+        assertTrue(Pattern.compile("Vom Kurs jetzt \\([01],\\d{4} USD\\) aus sind das [01],\\d{4} bis [01],\\d{4} USD\\.").matcher(text).find(), text);
+        assertTrue(text.contains(" stand der Kurs nie mindestens 10 % höher und ") && !text.contains(" in 0 "), text);
+        List<PythonReport.Column> columns = TestRoom.table(report).columns();
+        assertEquals(List.of(0, 2, 2, 2, 4, 4), columns.stream().map(PythonReport.Column::digits).toList(), columns.toString());
     }
 
     // ── Warrants and certificates ──────────────────────────────
@@ -268,15 +314,24 @@ class ReadyQuestionsTest {
     private record Share(String currency, String index, double start, double move, double beta, int sessions) {
     }
 
-    private static final Map<String, Share> SHARES = Map.of(
-            "MDAX", new Share("", "", 25_000, 0, 1, 2600),
-            "S&P 500", new Share("", "", 6_000, 0, 1, 2600),
-            "Muster AG", new Share("EUR", "MDAX", 80, 0.009, 1.3, 2600),
-            "American Inc", new Share("USD", "", 200, 0.012, 0.8, 2600),
-            "Ruhig AG", new Share("EUR", "MDAX", 50, 0.005, 0.1, 2600),
-            "Starr AG", new Share("EUR", "MDAX", 50, 0.001, 0, 2600),
-            "Sturz AG", new Share("EUR", "MDAX", 40, 0.012, 1, 2600),
-            "Neuling AG", new Share("EUR", "MDAX", 20, 0.02, 1, 40));
+    private static final Map<String, Share> SHARES = Map.ofEntries(
+            Map.entry("MDAX", new Share("", "", 25_000, 0, 1, 2600)),
+            Map.entry("S&P 500", new Share("", "", 6_000, 0, 1, 2600)),
+            Map.entry("Muster AG", new Share("EUR", "MDAX", 80, 0.009, 1.3, 2600)),
+            Map.entry("American Inc", new Share("USD", "", 200, 0.012, 0.8, 2600)),
+            Map.entry("Ruhig AG", new Share("EUR", "MDAX", 50, 0.005, 0.1, 2600)),
+            Map.entry("Starr AG", new Share("EUR", "MDAX", 50, 0.001, 0, 2600)),
+            Map.entry("Fest AG", new Share("EUR", "MDAX", 50, 0, 0, 2600)),
+            Map.entry("Sturz AG", new Share("EUR", "MDAX", 40, 0.012, 1, 2600)),
+            Map.entry("EUR/USD", new Share("USD", "", 1.06, 0.003, 0, 2600)),
+            Map.entry("Zacken AG", new Share("EUR", "MDAX", 100, 0, 0, 2600)),
+            Map.entry("Treppe AG", new Share("EUR", "MDAX", 200, 0, 0, 2600)),
+            Map.entry("Neuling AG", new Share("EUR", "MDAX", 20, 0.02, 1, 40)));
+
+    /** Where the price turned, every 40 sessions; the last one is today's. */
+    private static final Map<String, List<Integer>> WAYS = Map.of(
+            "Zacken AG", List.of(100, 87, 110, 95, 120, 104, 130, 112, 140, 121, 150, 130, 160, 138, 170, 147, 180, 156, 190, 130, 200, 170),
+            "Treppe AG", List.of(200, 170, 185, 150, 165, 130, 145, 115, 130, 100, 112, 88, 99, 78, 88, 68, 77, 60, 68, 52, 60, 47, 54));
 
     private static PythonFrame data(String source, Map<String, Object> question) {
         String name = String.valueOf(question.get("name"));
@@ -341,7 +396,7 @@ class ReadyQuestionsTest {
         about.put("underlying", underlying);
         about.put("underlying_name", underlying);
         about.put("price", now);
-        about.put("price_currency", "EUR");
+        about.put("price_currency", share(underlying).currency());
         about.put("currency", "EUR");
         about.put("bid", price);
         about.put("ask", price);
@@ -383,6 +438,15 @@ class ReadyQuestionsTest {
         Map<LocalDate, Double> closing = new LinkedHashMap<>();
         double price = share.start();
         List<LocalDate> all = sessions(2600);
+        List<Integer> way = WAYS.get(name);
+        if (way != null) {
+            all = sessions((way.size() - 1) * 40 + 1);
+            for (int at = 0; at < all.size(); at++) {
+                int from = way.get(at / 40), to = way.get(Math.min(at / 40 + 1, way.size() - 1));
+                closing.put(all.get(at), from + (to - from) * (at % 40) / 40.0);
+            }
+            return closing;
+        }
         for (int at = 0; at < all.size(); at++) {
             double gain = share.beta() * (0.0003 + 0.009 * market.nextGaussian()) + share.move() * own.nextGaussian();
             if (share.move() > 0.005 && at % 190 == 100) gain = -0.07;
