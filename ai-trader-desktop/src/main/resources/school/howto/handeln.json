@@ -213,9 +213,9 @@
     "question": "Wie plane ich einen Teilverkauf?",
     "also": ["Hälfte verkaufen", "Teilgewinn", "gestaffelt aussteigen", "Rest laufen lassen"],
     "window": "trade_plan",
-    "answer": "Trag im Handelsplan ein, wie viele Stück zu welchem Kurs weggehen sollen. Mit „Weiteren Verkauf planen“ kommt die nächste Stufe dazu.\nBedenk, dass jede Stufe wieder eine Gebühr kostet.",
+    "answer": "Speicher zuerst den Handelsplan. Dann klappst du darin „Verkauf in Teilen“ auf und trägst ein, wie viele Stück zu welchem Kurs weggehen sollen. Mit dem Plus kommt die nächste Stufe dazu.\nBedenk, dass jede Stufe wieder eine Gebühr kostet.",
     "steps": [
-      {"say": "Hier planst du den ersten Verkauf.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Weiteren Verkauf planen"}}]}
+      {"say": "Unter „Verkauf in Teilen“ planst du jede Stufe einzeln. Aufklappen kannst du das, sobald der Plan gespeichert ist.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Verkauf in Teilen"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -226,7 +226,7 @@
     "window": "trade_plan",
     "answer": "Schreib es vor dem Kauf auf, als Kurs oder als Ereignis: „Falsch, wenn sie unter vierzig schließt.“\nHinterher findet man immer einen Grund, noch einen Tag zu warten.",
     "steps": [
-      {"say": "Dieses Feld im Handelsplan ist das wichtigste von allen.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Widerlegt, wenn"}}]}
+      {"say": "Unter „Begründung“ steht im Handelsplan das wichtigste Feld von allen: woran du merkst, dass die Idee falsch war.", "do": [{"open": {"window": "trade_plan"}}, {"set": {"window": "trade_plan", "setting": "Begründung", "value": "an"}}, {"point": {"window": "trade_plan", "target": "Widerlegt, wenn"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },

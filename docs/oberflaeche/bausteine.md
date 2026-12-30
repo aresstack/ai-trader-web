@@ -34,6 +34,7 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `items()` | dieselben Einträge für einen eigenen Knopf „Spalten“ |
 | `choose(ja/nein, spalten)` | der Nutzer hat Spalten über einen Befehl des Fensters gewählt; wird gemerkt wie ein Haken im Menü |
 | `show(spalte, ja/nein)` | die Anwendung schaltet eine Spalte selbst, z. B. je nach Art der Treffer |
+| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein |
 | `wanted()` | alle gewünschten Spalten, auch die, für die gerade kein Platz ist (für die Berater) |
 | `refresh()` | nach Änderungen, die die Tabelle nicht selbst meldet |
 | `reload()` | die Einstellungen des Fensters kamen von außen (ein Berater, eine andere Ansicht) |
@@ -262,3 +263,35 @@ In allen Menüs heißt ein eckiges Kästchen „mehrere möglich“ und ein rund
 ```java
 var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowing().add("Zinsen", "Zinsen").add("Chips", "Chips");
 ```
+
+## Ruhe, wenn niemand hinsieht: `OnScreen`
+
+Eine Ansicht im Hintergrund gehört nicht zum Fenster: `PerspectiveHost` hebt sie auf und setzt sie beim Umschalten unverändert
+wieder ein, so lange ist `getScene()` dort null. Nicht gewählte Reiter und zugeklappte Teile bleiben im Fenster und sind nur
+verdeckt. Was dort von selbst zeichnet oder sich bewegt, kostet mit jedem Bild Zeit, und die fehlt dem Fenster, das der Nutzer
+gerade bedient. Deshalb gilt: Wer selbst zeichnet, blinkt oder regelmäßig nachfragt, tut das nur, solange er zu sehen ist.
+
+```java
+OnScreen.follow(this, seen -> { if (seen) pulse.play(); else pulse.stop(); });   // meldet Kommen und Gehen
+if (OnScreen.seen(this)) pulse.play();                                           // der Stand jetzt
+```
+
+Daten dürfen weiter ankommen, nur das Bild wartet. Ein Diagramm, das über `chart.FramePaint` zeichnet, braucht nichts weiter:
+Verdeckt zeichnet es gar nicht, und sobald es zu sehen ist, einmal mit dem neuesten Stand.
+
+## Farbe, die mit dem Kurs wechselt: `StyleSwitch`
+
+Jede Änderung an `getStyleClass()` lässt JavaFX alle Regeln für den Knoten und alles darin neu suchen, auch wenn am Ende dieselbe
+Farbe herauskommt. Erst wegnehmen, dann wieder setzen heißt: zweimal bei jedem Kurs.
+
+```java
+StyleSwitch.move(change, percent);                            // grün über null, rot darunter, bei null keine Farbe
+StyleSwitch.choose(row, "urgent", "urgent", "calm", "done");  // eine aus einer Gruppe, null für keine davon
+StyleSwitch.set(row, "chosen", chosen);                       // eine für sich, an oder aus
+```
+
+Alle drei fassen den Knoten nur an, wenn sich wirklich etwas ändert, und dann ein einziges Mal.
+
+Aus demselben Grund bekommt kein Fenster einen Schatten über `-fx-effect`: Damit wird bei jedem neuen Kurs das ganze Fenster
+gezeichnet und weichgerechnet. Der Schatten von `.tool-window` und `.panel-frame` besteht aus weichen Rändern im Hintergrund. Für
+kleine Karten, die nur kurz erscheinen, ist `-fx-effect` in Ordnung.
