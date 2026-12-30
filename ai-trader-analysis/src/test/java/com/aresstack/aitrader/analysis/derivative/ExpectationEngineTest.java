@@ -240,7 +240,11 @@ class ExpectationEngineTest {
     }
 
     @Test void aVenueIsChosenWhereTheTariffKnowsOne() {
-        DerivativeAnalysis partner = DerivativeModule.create(TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock()), new FixtureCosts(TradingFixtures.tariff()));
+        // Without the trade with a bank, whose fee is the same whoever issued the product.
+        FeeTariff all = TradingFixtures.tariff();
+        FeeTariff exchanges = new FeeTariff(all.version(), all.zone(),
+                all.rules().stream().filter(rule -> !rule.venue().equals(TradingFixtures.DIRECT_VENUE)).toList(), all.source(), all.verified());
+        DerivativeAnalysis partner = DerivativeModule.create(TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock()), new FixtureCosts(exchanges));
         DerivativeTerms call = terms(ProductType.CLASSIC_CALL);
         double value = value(call);
         ProductAnswer answer = partner.answer(call, bid(value), ask(value), inputs(), RISE, new ArrayList<>()).orElseThrow();
