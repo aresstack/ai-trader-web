@@ -22,7 +22,7 @@ class OwnDataTest {
         assertPart(BackupPart.ALERTS, "research/alerts/alerts.json");
         assertPart(BackupPart.PRACTICE, "research/practice/konto-1.json", "research/practice/accounts/konto-1.json");
         assertPart(BackupPart.JOURNAL, "research/journal/2026.json");
-        assertPart(BackupPart.IDEAS, "research/ideas/ideas.json", "research/insight/analysis.mv.db", "research/briefing/notes.json");
+        assertPart(BackupPart.IDEAS, "research/ideas/ideas.json", "research/insight/analysis.mv.db", "research/lab/12.json", "research/briefing/notes.json");
         assertPart(BackupPart.TRADING, "trading/fees/tariff.json", "trading/desktop/plans.json");
         assertPart(BackupPart.CONVERSATIONS, "assistant/conversations/nora.jsonl");
         assertPart(BackupPart.SCHOOL, "research/school/progress.json");

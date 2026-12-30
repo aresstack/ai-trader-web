@@ -1,0 +1,25 @@
+{
+  "id": "unternehmen/firmen-vergleichen",
+  "title": "Zwei Firmen fair vergleichen",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["unternehmen/kgv"],
+  "opening": "Zwei Firmen, eine Entscheidung. Wir vergleichen so, dass nicht die mit dem schöneren Namen gewinnt.",
+  "steps": [
+    {"say": "Vergleich nur, was zusammengehört: dieselbe Branche und denselben Zeitraum. Ein Supermarkt gegen eine Softwarefirma ist kein Vergleich, sondern ein Witz."},
+    {"say": "Dann stellst du beiden dieselben fünf Fragen. Wie schnell wächst sie, was bleibt hängen, wie viele Schulden hat sie, was kostet sie, und wohin läuft der Kurs?"},
+    {"say": "Ein Beispiel: Firma Nord wächst um fünfzehn Prozent im Jahr und kostet dreißig Jahresgewinne. Firma Süd wächst um fünf Prozent und kostet zwölf."},
+    {"ask": "Welche der beiden ist die bessere Aktie?", "choices": ["Das hängt davon ab, was ich vorhabe", "Nord, sie wächst schneller", "Süd, sie ist billiger"], "right": 0, "because": ["Genau. Für ein paar Jahre Wachstum eher Nord, für Ruhe und Dividende eher Süd.", "Dafür bezahlst du auch zweieinhalbmal so viel. Bleibt das Wachstum aus, fällt sie tiefer.", "Billig hat fast immer einen Grund. Den willst du kennen, bevor du kaufst."]},
+    {"say": "Hinter einem großen Preisunterschied steckt fast immer etwas. Such den Grund zuerst und freu dich danach."},
+    {"say": "Achte auf das Geschäftsjahr. Bei manchen Firmen endet es im September, dann vergleichst du sonst Weihnachten mit Sommerferien."},
+    {"say": "Und achte auf die Währung. Bei Beträgen stört sie, bei Verhältnissen wie der Marge oder dem KGV kürzt sie sich heraus."},
+    {"ask": "Firma A macht zehn Milliarden Dollar Umsatz, Firma B neun Milliarden Euro. Welche Zahl kannst du ohne Umrechnen vergleichen?", "choices": ["Die Marge", "Den Umsatz", "Gar keine"], "right": 0, "because": ["Richtig. Prozente haben keine Währung.", "Erst nach dem Umrechnen. Dollar und Euro sind nicht gleich viel wert.", "Doch, alles, was ein Verhältnis ist, zum Beispiel Marge oder KGV."]},
+    {"say": "Die Entwicklung siehst du im Kennzahlen-Chart am besten. Öffne ihn einfach zweimal, für jede Firma einen, und stell sie nebeneinander.", "do": [{"open": {"window": "fundamental_chart", "instrument": "aktie"}}]},
+    {"say": "Schau am Ende, wie sich beide Kurse im letzten Jahr geschlagen haben. Läuft eine Firma dauerhaft schlechter als ihre Branche, ist das auch eine Kennzahl."},
+    {"task": "Jetzt du: Nimm zwei Firmen aus derselben Branche und vergleich Umsatz und KGV. Welche ist teurer, und fällt dir ein Grund dafür ein?", "until": {"opened": {"window": "fundamental_chart"}}, "hint": "Im Fenster wählst du oben unter Kennzahlen aus, was gezeigt wird. Mit der Lupe wechselst du das Wertpapier."}
+  ],
+  "remember": "Gleiche Branche, gleicher Zeitraum, fünf Fragen. Und jeder Preisunterschied hat einen Grund, den du kennen willst.",
+  "next": ["unternehmen/falle-erkennen"],
+  "terms": ["Branche", "KGV", "Marge", "Geschäftsjahr", "Marktkapitalisierung"],
+  "asOf": "2026-12-30"
+}

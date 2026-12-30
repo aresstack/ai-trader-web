@@ -1,0 +1,24 @@
+{
+  "id": "programm/fenster-anordnen",
+  "title": "Dein Schreibtisch: Fenster anordnen",
+  "minutes": 4,
+  "advisor": "handel",
+  "opening": "Du kannst zwei Fenster nebeneinanderstellen oder zwanzig. Zwei sind meistens besser, und ich zeige dir, wie du sie festhältst.",
+  "steps": [
+    {"say": "Fenster ziehst du an der Titelleiste dorthin, wo du sie haben willst. An den Rändern machst du sie größer oder kleiner."},
+    {"say": "Links und rechts gibt es schmale Leisten mit Zeichen. Ein Klick klappt das Fenster dahinter auf, ein zweiter wieder zu."},
+    {"say": "Manche Fenster willst du immer griffbereit haben. Über ihr Menü mit den drei Punkten kannst du sie dort anheften."},
+    {"say": "Ganz oben siehst du Reiter, die heißen Perspektiven. Jede ist eine eigene Anordnung von Fenstern, und du wechselst mit einem Klick.", "do": [{"point": {"window": "main", "target": "Neue Perspektive"}}]},
+    {"ask": "Du willst abends Charts sehen und am Wochenende Unternehmenszahlen. Was ist am einfachsten?", "choices": ["Zwei Perspektiven, eine für abends und eine fürs Wochenende", "Jedes Mal alles neu öffnen", "Alle Fenster gleichzeitig offen lassen"], "right": 0, "because": ["Genau. Jede merkt sich ihre Fenster selbst.", "Das machst du drei Abende lang und dann nie wieder.", "Dann suchst du mehr, als du liest."]},
+    {"say": "Klick mit der rechten Maustaste auf einen Reiter, dann kannst du ihn umbenennen, verdoppeln oder schließen. Das Pluszeichen legt einen neuen an."},
+    {"say": "Jetzt der beste Trick. Fenster lassen sich verknüpfen, dann zeigen sie immer denselben Wert."},
+    {"say": "Leg dafür Chart, Kurse und Nachrichten in dieselbe Gruppe. Ein Klick in der Watchlist, und alle drei springen zum selben Wert."},
+    {"ask": "Du klickst in der Watchlist auf eine Aktie, aber dein Chart bleibt beim alten Wert. Woran liegt das meistens?", "choices": ["Der Chart ist nicht mit der Watchlist verknüpft", "Der Chart ist kaputt", "Es dauert nur einen Moment"], "right": 0, "because": ["Richtig. Stell in beiden Fenstern dieselbe Gruppe ein.", "Selten. Meistens hat er einfach sein eigenes Wertpapier behalten.", "Ein Moment reicht, danach ist es wirklich die Verknüpfung."]},
+    {"say": "Beim nächsten Start steht alles wieder so da, wie du es verlassen hast. Speichern musst du nichts."},
+    {"task": "Jetzt du: Leg einen neuen Reiter an und stell zwei Fenster nebeneinander, die du oft zusammen brauchst."}
+  ],
+  "remember": "Perspektiven sind deine Schreibtische, Gruppen halten die Fenster zusammen. Gespeichert wird von allein.",
+  "next": ["programm/berater"],
+  "terms": ["Perspektive", "Verknüpfung", "Watchlist"],
+  "asOf": "2026-12-30"
+}

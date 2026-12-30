@@ -68,8 +68,8 @@ public record Advisor(String id, String name, String title, String field, Answer
                                         "ab und zu eine trockene Bemerkung, nie auf Kosten des Nutzers"),
                                 "de_DE-thorsten-high")),
                 new Advisor(RESEARCH, "Forschung", "Forschungsberater",
-                        "Forscht und entwickelt mit dir: baut dieses Programm weiter. Eigene Auswertungen in Python "
-                                + "kommen noch.", Answer.OUTSIDE,
+                        "Fragen, die sich ausrechnen lassen: rechnet in Python auf Kursen, Geschäftszahlen und Nachrichten "
+                                + "und prüft, ob an einer Idee etwas dran ist.", Answer.OUTSIDE,
                         new AdvisorCharacter(AdvisorCharacter.Gender.FEMALE,
                                 "Du kommst aus der Forschung und baust am liebsten selbst, was du untersuchst.",
                                 "neugierig, genau, begeisterungsfähig; du trennst sauber, was belegt ist und was du "

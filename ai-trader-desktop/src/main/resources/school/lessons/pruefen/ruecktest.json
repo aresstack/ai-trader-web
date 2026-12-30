@@ -1,0 +1,29 @@
+{
+  "id": "pruefen/ruecktest",
+  "title": "Was ein Rücktest kann und was nicht",
+  "minutes": 5,
+  "advisor": "forschung",
+  "opening": "Im Rückblick ist jede Handelsregel ein Genie. Wir finden heraus, wann du ihr trotzdem glauben darfst.",
+  "steps": [
+    {"say": "Ein Rücktest spielt eine Regel an alten Kursen durch. Er beantwortet die Frage: Was wäre gewesen, wenn ich das immer so gemacht hätte?"},
+    {"say": "Vor allem zum Aussortieren ist das großartig. Was schon früher nichts gebracht hat, musst du mit echtem Geld nicht mehr ausprobieren."},
+    {"say": "Eine Vorhersage ist er aber nicht. Und es gibt vier Fehler, mit denen fast jeder Rücktest zu schön aussieht."},
+    {"say": "Der erste heißt Überanpassung. Wer lange genug an den Einstellungen dreht, findet immer eine Regel, die im letzten Jahr perfekt gewesen wäre."},
+    {"ask": "Jemand zeigt dir eine Regel mit sieben Einstellungen, die in zwei Jahren aus tausend Euro zehntausend gemacht hätte. Was fragst du zuerst?", "choices": ["Wie lief sie in Jahren, mit denen sie nicht gebaut wurde?", "Wo kann ich sie kaufen?", "Geht das auch mit Hebel?"], "right": 0, "because": ["Genau. Nur dort zeigt sich, ob sie etwas kann oder bloß auswendig gelernt hat.", "Genau darauf hofft er.", "Erst prüfen, dann vergrößern. Sonst vergrößerst du nur den Fehler."]},
+    {"say": "Der zweite Fehler sind die Überlebenden. Wer nur Aktien testet, die es heute noch gibt, übersieht alle, die unterwegs verschwunden sind."},
+    {"say": "Das schmeichelt besonders den Regeln, die gefallene Aktien kaufen. Die schlimmsten Fälle fehlen dann nämlich."},
+    {"say": "Der dritte ist der Blick in die Zukunft. Eine Regel darf an jedem Tag nur wissen, was man an diesem Tag wirklich wissen konnte."},
+    {"ask": "Eine Regel kauft immer zum tiefsten Kurs des Tages. Was ist daran faul?", "choices": ["Den tiefsten Kurs kennt man erst am Abend", "Nichts, so soll man es ja machen", "Man sollte lieber zum Höchstkurs kaufen"], "right": 0, "because": ["Richtig. Mittags weiß niemand, ob es noch tiefer geht.", "Schön wäre es. Den Tiefstkurs erkennst du aber immer erst hinterher.", "Das schaffen manche von uns ganz ohne Regel."]},
+    {"say": "Der vierte sind vergessene Kosten. Gebühr und Spanne fallen bei jedem Geschäft an, und eine Regel, die oft handelt, zahlt auch oft."},
+    {"say": "In der Auswertung stehen deine echten Geschäfte und die Rückrechnungen getrennt. So verwechselt niemand Wunsch und Wirklichkeit.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Rückrechnung und Simulation"}}]},
+    {"task": "Jetzt du: Öffne die Auswertung und finde die beiden Seiten, auf denen echte Geschäfte und Rückrechnungen stehen.", "until": {"opened": {"window": "evaluation"}}, "hint": "Die Auswertung steht im Menü unter Panel öffnen in der Gruppe Handel und Depot."}
+  ],
+  "remember": "Ein Rücktest zeigt, was gewesen wäre, und nicht, was kommt. Frag nach fremden Jahren, nach den Verschwundenen und nach den Kosten.",
+  "next": ["pruefen/fallzahl-und-zufall", "pruefen/kosten"],
+  "terms": ["Rücktest", "Überanpassung", "Überlebensfehler", "Blick in die Zukunft", "Strategie"],
+  "sources": [
+    {"title": "OANDA: Backtesting im Trading", "url": "https://www.oanda.com/eu-de/blog/backtesting-trading"},
+    {"title": "Vontobel: Backtesting Done Right", "url": "https://am.vontobel.com/de/insights/backtesting-done-right?lang=de"}
+  ],
+  "asOf": "2026-12-30"
+}
