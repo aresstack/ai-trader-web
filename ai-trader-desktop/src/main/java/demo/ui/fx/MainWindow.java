@@ -12,13 +12,12 @@ import demo.ui.fx.menu.FxHamburgerMenu;
 import demo.ui.fx.shell.GlobalSearch;
 import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.shell.PerspectiveTabs;
+import demo.ui.fx.shell.TitleBar;
 import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.window.WindowPlacement;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.geometry.Side;
 import javafx.scene.Cursor;
@@ -26,20 +25,17 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
 /**
- * Undecorated main window: compact title bar (menu, name, global search, perspective tabs,
- * window controls), the perspective host in the centre and the account status bar below.
+ * Undecorated main window: compact title bar (menu, perspective tabs, name, global search, figures,
+ * clock, window controls), the perspective host in the centre and the account status bar below.
  */
 public class MainWindow {
     private static final double RESIZE_MARGIN = 6;
@@ -129,24 +125,12 @@ public class MainWindow {
         });
     }
 
-    private HBox createTitleBar(Stage stage, Scene scene) {
+    private TitleBar createTitleBar(Stage stage, Scene scene) {
         Button menu = iconButton(Icons.MENU, 16, "Menü");
         ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings, shortcuts);
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
-        // The menu button sits centred over the left tool rail (34 wide, bar padding 6, button 30,
-        // spacing 6), so the search starts flush with the rail's right edge.
-        HBox.setMargin(menu, new Insets(0, -4, 0, -4));
-        // The program name is only a backdrop: centred in the bar, taking no room and no clicks.
-        Label title = new Label("AiTrader");
-        title.getStyleClass().addAll("app-title", "app-title-backdrop");
-        title.setManaged(false);
-        title.setMouseTransparent(true);
         search = new GlobalSearch(context, perspectives);
         search.showShortcut(shortcuts.display(DeskShortcuts.SEARCH));
-        PerspectiveTabs tabs = new PerspectiveTabs(perspectives);
-        HBox.setMargin(tabs, new Insets(0, 0, 0, 12));
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
         Button minimize = windowButton(Icons.MINIMIZE, "Minimieren");
         minimize.setTooltip(shortcuts.tooltip(DeskShortcuts.WINDOW_MINIMIZE, "Minimieren"));
         minimize.setOnAction(event -> stage.setIconified(true));
@@ -159,48 +143,12 @@ public class MainWindow {
             host.close();
             stage.close();
         });
-        demo.ui.fx.header.FxClockLabel clock = new demo.ui.fx.header.FxClockLabel();
-        // Interest rates and the dollar sit left of the clock. Search, clock and window buttons never give them
-        // room; the tabs do, down to a short name each, and below that the figures leave whole, outermost first.
         demo.ui.fx.header.FxMarketFacts facts = new demo.ui.fx.header.FxMarketFacts(
                 () -> demo.ui.fx.research.news.MarketIntel.get().context(), context.overview(), context.connection(), context.worker());
-        HBox bar = new HBox(6) {
-            @Override protected void layoutChildren() {
-                double others = prefWidth(-1) - tabs.prefWidth(-1) - facts.shownWidth(getSpacing());
-                double tabsKeep = Math.min(tabs.prefWidth(-1), tabs.getChildren().size() * TAB_KEEPS);
-                facts.fit(getWidth() - others - tabsKeep, getSpacing());
-                super.layoutChildren();
-                title.autosize();
-                double width = title.getWidth();
-                double x = Math.round((getWidth() - width) / 2);
-                title.relocate(x, Math.round((getHeight() - title.getHeight()) / 2));
-                // The name shows whole or not at all: it goes as soon as the tabs (with their plus button)
-                // or the figures and the clock come within the clearance, never half covered.
-                title.setVisible(titleFits(x, width, tabs.getBoundsInParent().getMaxX(),
-                        spacer.getBoundsInParent().getMaxX()));
-            }
-        };
-        bar.getChildren().addAll(title, menu, search, tabs, spacer);
-        bar.getChildren().addAll(facts.items());
-        bar.getChildren().addAll(clock, minimize, maximize, close);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.getStyleClass().add("title-bar");
+        TitleBar bar = new TitleBar(menu, new PerspectiveTabs(perspectives), search, facts,
+                new demo.ui.fx.header.FxClockLabel(), minimize, maximize, close);
         installDrag(bar, stage);
         return bar;
-    }
-
-    /** The width a tab keeps, name and close button, before the figures beside the clock leave instead. */
-    static final double TAB_KEEPS = 95;
-
-    /** Free room the program name needs on each side before it is shown in the title bar. */
-    static final double TITLE_CLEARANCE = 40;
-
-    /**
-     * Whether the centred program name has room: {@code leftEnd} is where the tabs end and
-     * {@code rightStart} where the controls on the right begin, both in the bar's coordinates.
-     */
-    static boolean titleFits(double x, double width, double leftEnd, double rightStart) {
-        return leftEnd + TITLE_CLEARANCE <= x && x + width + TITLE_CLEARANCE <= rightStart;
     }
 
     private static Button iconButton(String icon, double size, String tooltip) {
@@ -220,7 +168,7 @@ public class MainWindow {
 
     private boolean nativeDrag;
 
-    private void installDrag(HBox bar, Stage stage) {
+    private void installDrag(Region bar, Stage stage) {
         bar.setOnMousePressed(e -> {
             nativeDrag = false;
             if (isOnBar(e)) {
@@ -260,7 +208,7 @@ public class MainWindow {
         if (target instanceof Node node) {
             while (node != null) {
                 if (node instanceof javafx.scene.control.ButtonBase || node instanceof javafx.scene.control.TextField
-                        || node.getStyleClass().contains("perspective-tab")) return false;
+                        || node instanceof GlobalSearch || node.getStyleClass().contains("perspective-tab")) return false;
                 node = node.getParent();
             }
         }

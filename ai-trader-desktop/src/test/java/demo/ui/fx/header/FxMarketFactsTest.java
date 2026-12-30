@@ -79,7 +79,7 @@ class FxMarketFactsTest {
             assertTrue(us.explanation().contains("Hinweis der New York Fed"), us.explanation());
             assertEquals("2,00 %", euro.text());
             assertEquals("– $", pair.text(), "no broker session, so no exchange rate and no invented one");
-            double all = facts[0].shownWidth(6);
+            double all = items.stream().mapToDouble(item -> item.prefWidth(-1) + 6).sum();
             facts[0].fit(all, 6);
             assertTrue(us.isManaged() && euro.isManaged() && pair.isManaged());
             snapshot(bar[0], "title-bar-market-facts");

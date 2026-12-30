@@ -3,6 +3,7 @@ package demo.ui.fx.shell;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.collections.ListChangeListener;
+import javafx.geometry.Pos;
 import javafx.scene.layout.StackPane;
 
 import java.util.LinkedHashMap;
@@ -23,6 +24,10 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
         this.context = context;
         this.perspectives = perspectives;
         getStyleClass().add("perspective-host");
+        // A window too narrow for the panels cuts them off at the right and nothing else: with their least width
+        // as its own, this pane would make title bar and status bar as wide and push the window buttons out.
+        setMinWidth(0);
+        setAlignment(Pos.TOP_LEFT);
         perspectives.activeIdProperty().addListener((observable, oldValue, value) -> show(value));
         perspectives.tabs().addListener((ListChangeListener<FxPerspectives.Tab>) change -> dropClosed());
         show(perspectives.activeId());

@@ -59,8 +59,9 @@
     -fx-padding: 2 8 2 8;
     -fx-spacing: 6;
 }
+/* The wider border takes its room from the padding, so the text does not move. */
 .global-search:contains-focus {
-    -fx-background-color: -at-surface; -fx-border-color: -at-accent; -fx-border-width: 1.5;
+    -fx-background-color: -at-surface; -fx-border-color: -at-accent; -fx-border-width: 1.5; -fx-padding: 1.5 7.5 1.5 7.5;
     -fx-effect: dropshadow(gaussian, rgba(41, 121, 255, 0.2), 4, 0, 0, 0);
 }
 .global-search .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-prompt-text-fill: -at-text-faint; }
