@@ -9,6 +9,8 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
+import javafx.stage.PopupWindow;
+import javafx.stage.Window;
 import javafx.util.Duration;
 
 /**
@@ -39,6 +41,7 @@ final class TermCard {
         more.setOnAction(event -> {
             String term = Terms.termOf(field).orElse("");
             hide();
+            leaveList();
             if (Terms.more() != null) Terms.more().accept(term);
         });
         popup.getContent().add(card);
@@ -93,10 +96,24 @@ final class TermCard {
         Node node = field;
         String explanation = node == null || node.getScene() == null || node.getScene().getWindow() == null ? null : Terms.explanation(node).orElse(null);
         if (explanation == null) return;
+        Node list = Terms.listOf(node).orElse(null);
+        // Beside the list lies something the user has opened from it: that is what they read.
+        if (list != null && Window.getWindows().stream().anyMatch(window -> window instanceof PopupWindow other && other != popup
+                && other.getOwnerWindow() == node.getScene().getWindow())) return;
         name.setText(Terms.termOf(node).orElse(""));
         text.setText(explanation);
         more.setVisible(Terms.more() != null);
-        CardPlace.show(popup, node);
+        if (list == null) CardPlace.show(popup, node);
+        else CardPlace.beside(popup, node, list);
+    }
+
+    /** A list that opened over a window goes when the user turns to the whole entry, or it would lie on top of it. */
+    private void leaveList() {
+        Window window = field.getScene() == null ? null : field.getScene().getWindow();
+        while (window instanceof PopupWindow list) {
+            window = list.getOwnerWindow();
+            list.hide();
+        }
     }
 
     /** The card on screen, or null; for tests. */

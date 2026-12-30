@@ -42,9 +42,9 @@ public final class SchoolHelp {
     static Optional<PanelKind> window(Scene scene, FxPerspectives perspectives, PerspectiveHost host) {
         for (PanelState panel : perspectives.active().state().panels()) {
             Optional<WorkspacePanel> shown = host.active().registry().existing(panel.panelId());
-            if (shown.isPresent() && within(scene.getFocusOwner(), shown.get().node())) return Optional.of(panel.kind());
+            if (shown.isPresent() && within(scene.getFocusOwner(), shown.get().node())) return Optional.of(panel.entry());
         }
-        return AdvisorComposer.get().lastView().map(AdvisorComposer.View::kind);
+        return AdvisorComposer.get().lastView().map(view -> perspectives.active().state().panel(view.panelId()).map(PanelState::entry).orElse(view.kind()));
     }
 
     private static boolean within(Node node, Node whole) {

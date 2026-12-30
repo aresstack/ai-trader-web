@@ -154,6 +154,8 @@ final class Bench {
         BigDecimal previousClose;
         BigDecimal dayVolume;
         MarketDataSnapshot.Quote newest;
+        /** What a venue says the moment somebody listens; null while it waits for the next price. */
+        MarketDataSnapshot.Quote first;
         LocalTime opens = LocalTime.of(9, 0), closes = LocalTime.of(17, 30);
 
         @Override public Subscription quotes(Listing listing, Consumer<MarketDataSnapshot> onQuote, Consumer<Throwable> onError) {
@@ -162,6 +164,7 @@ final class Bench {
             String key = listing.id().value();
             open.put(key, onQuote);
             errors.put(key, onError);
+            if (first != null) quote(listing, first.price().doubleValue(), first.time());
             return () -> open.remove(key, onQuote);
         }
 

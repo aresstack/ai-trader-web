@@ -19,10 +19,25 @@ final class CardPlace {
         if (place == null) return;
         if (!card.isShowing()) card.show(anchor, place.getMinX(), place.getMaxY() + GAP);
         // Only now does the card know its size.
-        Rectangle2D screen = Screen.getScreensForRectangle(place.getMinX(), place.getMinY(), 1, 1).stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
+        Rectangle2D screen = screen(place);
         double x = Math.max(screen.getMinX() + EDGE, Math.min(place.getMinX(), screen.getMaxX() - card.getWidth() - EDGE));
         boolean below = place.getMaxY() + GAP + card.getHeight() <= screen.getMaxY() - EDGE;
         card.setX(x);
         card.setY(below ? place.getMaxY() + GAP : place.getMinY() - GAP - card.getHeight());
+    }
+
+    /** Opens the card for one entry on the right of its list, or on the left where the screen ends there; level with the entry. */
+    static void beside(Popup card, Node entry, Node list) {
+        Bounds place = entry.localToScreen(entry.getLayoutBounds()), whole = list.localToScreen(list.getLayoutBounds());
+        if (place == null || whole == null) return;
+        if (!card.isShowing()) card.show(entry, whole.getMaxX() + GAP, place.getMinY());
+        Rectangle2D screen = screen(place);
+        boolean right = whole.getMaxX() + GAP + card.getWidth() <= screen.getMaxX() - EDGE;
+        card.setX(right ? whole.getMaxX() + GAP : Math.max(screen.getMinX() + EDGE, whole.getMinX() - GAP - card.getWidth()));
+        card.setY(Math.max(screen.getMinY() + EDGE, Math.min(place.getMinY(), screen.getMaxY() - card.getHeight() - EDGE)));
+    }
+
+    private static Rectangle2D screen(Bounds place) {
+        return Screen.getScreensForRectangle(place.getMinX(), place.getMinY(), 1, 1).stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
     }
 }

@@ -109,7 +109,7 @@ class DepotToolsTest {
             @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot, Consumer<Throwable> onError) { throw new UnsupportedOperationException(); }
         }, List::of);
         DeskToolbox toolbox = new DeskToolbox();
-        new DepotTools(() -> depot, market, ListingPreference.exchange("ETR"), instrument -> Optional.empty(), Executors.newVirtualThreadPerTaskExecutor(),
+        new DepotTools(() -> depot, market, ListingPreference.exchange("ETR"), instrument -> Optional.empty(), (depot, situations, patience) -> "", Executors.newVirtualThreadPerTaskExecutor(),
                 Clock.fixed(NOW, BERLIN), BERLIN).waiting(Duration.ofMillis(500)).register(toolbox);
         try {
             return ((DeskToolResult.Text) toolbox.find("depot_read").orElseThrow().handler().call(part.isEmpty() ? Map.of() : Map.of("part", part))).text();

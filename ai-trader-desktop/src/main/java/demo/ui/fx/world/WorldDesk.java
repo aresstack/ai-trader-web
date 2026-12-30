@@ -1,6 +1,7 @@
 package demo.ui.fx.world;
 
 import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.CountryIndustries.Firm;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.world.WorldMarketSource;
@@ -32,6 +33,7 @@ final class WorldDesk {
     private final OwnShares own;
     private final WorldMemory memory;
     private final WorldMarketSource markets;
+    private final IndustryBook industries;
     private final Function<String, Optional<Instrument>> broker;
     private final Runnable openWindow;
     private final Executor worker;
@@ -43,15 +45,17 @@ final class WorldDesk {
 
     /**
      * @param markets    the closes of the lead indexes
+     * @param industries the large companies of the countries
      * @param broker     the broker's instrument for an ISIN; may wait
      * @param openWindow opens the world window, or brings it to the front; called on the interface thread
      */
-    WorldDesk(WorldImpact impact, OwnShares own, WorldMemory memory, WorldMarketSource markets, Function<String, Optional<Instrument>> broker,
-              Runnable openWindow, Executor worker) {
+    WorldDesk(WorldImpact impact, OwnShares own, WorldMemory memory, WorldMarketSource markets, IndustryBook industries,
+              Function<String, Optional<Instrument>> broker, Runnable openWindow, Executor worker) {
         this.impact = impact;
         this.own = own;
         this.memory = memory;
         this.markets = markets;
+        this.industries = industries;
         this.broker = broker;
         this.openWindow = openWindow;
         this.worker = worker;
@@ -71,6 +75,10 @@ final class WorldDesk {
 
     WorldMarketSource markets() {
         return markets;
+    }
+
+    IndustryBook industries() {
+        return industries;
     }
 
     // ── From a share to its instrument ──────────────────────────
@@ -107,6 +115,20 @@ final class WorldDesk {
                 // Without the broker the share keeps its ISIN; the chart says itself when it has no prices.
             }
             Platform.runLater(() -> found.accept(instrument(company)));
+        });
+    }
+
+    /** Hands over the share of a company known by its name only, or nothing when the broker has none, on the interface thread. */
+    void find(Firm firm, Consumer<Optional<Instrument>> found) {
+        worker.execute(() -> {
+            Optional<Instrument> share = Optional.empty();
+            try {
+                share = industries.byName(firm);
+            } catch (RuntimeException unreachable) {
+                // The same as not found: the line of the company says so, and another click asks again.
+            }
+            Optional<Instrument> answer = share;
+            Platform.runLater(() -> found.accept(answer));
         });
     }
 

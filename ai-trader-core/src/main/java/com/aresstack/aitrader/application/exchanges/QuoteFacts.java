@@ -130,13 +130,15 @@ public record QuoteFacts(Listing listing, Optional<BigDecimal> price, boolean tr
         return late.isEmpty() || since.isEmpty() ? late + since : late + " · " + since;
     }
 
-    private static String made(ZonedDateTime time, LocalDate today) {
+    /** When a price was made, behind the word "Kurs": "von 12:34:05", "von gestern, 17:35", "vom 13.01., 17:35". */
+    static String made(ZonedDateTime time, LocalDate today) {
         long days = ChronoUnit.DAYS.between(time.toLocalDate(), today);
         return days <= 0 ? "von " + SECONDS.format(time) : days >= 7 ? "vom " + DAY_TIME.format(time)
                 : "von " + (days == 1 ? "gestern" : time.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.GERMAN)) + ", " + MINUTES.format(time);
     }
 
-    private static boolean live(String quality) {
+    /** Whether a venue's prices come at once, by what the provider calls them. */
+    static boolean live(String quality) {
         String text = quality == null ? "" : quality.toLowerCase(Locale.ROOT);
         return text.contains("real") || text.equals("rt") || text.equals("live") || text.contains("echtzeit");
     }
