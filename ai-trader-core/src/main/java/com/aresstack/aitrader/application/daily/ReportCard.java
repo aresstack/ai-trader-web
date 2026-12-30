@@ -40,8 +40,8 @@ public final class ReportCard implements TodayCard {
         /** The reports; may wait for their archive to open. */
         DailyReports reports();
 
-        /** Whether the report of the moment could be written now: the exchanges trade that day, and the broker answers. */
-        boolean possible();
+        /** Whether the broker answers; without its prices no report is written. */
+        boolean connected();
 
         /** Whether one is being written right now. */
         boolean writing();
@@ -75,7 +75,7 @@ public final class ReportCard implements TodayCard {
     @Override public TodayContent load(TodayMoment moment) {
         DailyReports reports = room.reports();
         DailyReport now = reports.current().orElse(null);
-        if (now == null && !room.possible()) return TodayContent.NOTHING;
+        if (now == null && !room.connected()) return TodayContent.NOTHING;
         List<TodayLine> lines = now != null ? lines(now, moment) : reports.newest().map(earlier -> points(earlier, moment)).orElse(List.of());
         return TodayContent.of(lines.stream().limit(MOST).toList()).titled(reports.fitting().noun()).head(listen(now, moment)).pending(room.writing());
     }
@@ -85,7 +85,7 @@ public final class ReportCard implements TodayCard {
         if (report == null) return line.note("mit den Daten von jetzt").detail("Den Bericht für diese Tageszeit gibt es noch nicht. Der Klick schreibt ihn, kostenlos, und liest ihn gleich vor.");
         int minutes = room.minutes(report);
         return line.note("Stand " + TodayText.moment(report.createdAt(), moment.today())).change(minutes == 1 ? "1 Minute" : minutes + " Minuten", TodayLine.Trend.NONE)
-                .detail(report.parts().stream().map(part -> part.section().title(report.kind())).collect(Collectors.joining("\n")));
+                .detail(report.parts().stream().map(part -> report.title(part.section())).collect(Collectors.joining("\n")));
     }
 
     private static List<TodayLine> lines(DailyReport report, TodayMoment moment) {

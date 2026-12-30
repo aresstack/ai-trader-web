@@ -47,7 +47,7 @@ record ReportScript(List<Line> lines) {
         for (DailyPart part : report.parts()) {
             String voice = voice(part.section());
             if (lines.isEmpty()) lines.add(new Line(null, -1, SpokenGerman.of(opening(report)), voice, List.of()));
-            lines.add(new Line(part.section(), -1, SpokenGerman.of(part.section().title(report.kind()) + "."), voice, List.of()));
+            lines.add(new Line(part.section(), -1, SpokenGerman.of(report.title(part.section()) + "."), voice, List.of()));
             for (int at = 0; at < part.sentences().size(); at++) {
                 DailySentence sentence = part.sentences().get(at);
                 List<DailyFact> shown = sentence.facts().stream().flatMap(id -> report.fact(id).stream()).filter(fact -> fact.place() != null).toList();

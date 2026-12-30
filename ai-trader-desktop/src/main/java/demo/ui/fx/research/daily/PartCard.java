@@ -1,7 +1,6 @@
 package demo.ui.fx.research.daily;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
-import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import demo.ui.fx.assistant.AdvisorPortrait;
 import demo.ui.fx.setup.report.Confidential;
@@ -22,14 +21,14 @@ final class PartCard extends VBox {
     private final ReportText text;
 
     /** @param evidence null when the text says it all */
-    PartCard(DailyKind kind, DailySection section, ReportText text, EvidenceRows evidence) {
+    PartCard(String heading, DailySection section, ReportText text, EvidenceRows evidence) {
         this.section = section;
         this.text = text;
         getStyleClass().add("part");
         setId("daily-part-" + section.name().toLowerCase(Locale.ROOT));
         setMinWidth(0);
         Advisor advisor = Advisor.staff().stream().filter(each -> each.id().equals(section.advisor())).findFirst().orElseThrow();
-        title = new Label(section.title(kind));
+        title = new Label(heading);
         title.getStyleClass().add("part-title");
         title.setWrapText(true);
         title.setMinWidth(0);
