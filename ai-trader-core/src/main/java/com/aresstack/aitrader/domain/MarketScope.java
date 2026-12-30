@@ -15,7 +15,7 @@ import java.util.stream.Stream;
  * never goes by it.
  *
  * @param place  a country, a region or an index; null for the whole world
- * @param branch a sector or one industry of it; null for all of them
+ * @param branch a sector or industries of it; null for all of them
  */
 public record MarketScope(Place place, Branch branch) {
     /** The two sides of a scope; a window says which of them its list can be narrowed to. */
@@ -70,29 +70,36 @@ public record MarketScope(Place place, Branch branch) {
     }
 
     /**
-     * Which line of business.
+     * Which line of business: a whole sector, one industry of it, or several under a word everybody knows, such as
+     * "Autos" for those who make them, supply parts and sell them.
      *
-     * @param industry one industry of the sector by the name the application uses everywhere, e.g. "Halbleiter";
-     *                 empty for the whole sector
+     * @param name       as the user reads it: "Technologie", "Halbleiter", "Autos"
+     * @param sector     the sector it is or belongs to; null for one that reaches over several
+     * @param industries its industries by the names the application uses everywhere, those of
+     *                   {@code CompanyDirectory}; empty for the whole sector
      */
-    public record Branch(Sector sector, String industry) {
+    public record Branch(String name, Sector sector, Set<String> industries) {
         public Branch {
-            Objects.requireNonNull(sector, "sector");
-            industry = industry == null || industry.strip().equalsIgnoreCase(sector.label()) ? "" : industry.strip();
+            name = Objects.requireNonNull(name, "name").strip();
+            if (name.isEmpty()) throw new IllegalArgumentException("Eine Branche braucht einen Namen.");
+            industries = industries.stream().map(String::strip).filter(industry -> !industry.isEmpty()).collect(Collectors.toUnmodifiableSet());
+            if (sector == null && industries.isEmpty()) throw new IllegalArgumentException(name + " braucht einen Sektor oder einzelne Branchen.");
         }
 
         public static Branch of(Sector sector) {
-            return new Branch(sector, "");
+            return new Branch(sector.label(), sector, Set.of());
         }
 
-        /** As the user reads it: "Halbleiter", or "Technologie" for the whole sector. */
-        public String name() {
-            return industry.isEmpty() ? sector.label() : industry;
+        /** @param industry one industry of the sector; the whole sector without one, also when it only repeats its name */
+        public static Branch of(Sector sector, String industry) {
+            boolean whole = industry == null || industry.isBlank() || industry.strip().equalsIgnoreCase(sector.label());
+            return whole ? of(sector) : new Branch(industry, sector, Set.of(industry));
         }
 
         /** Whether a company of this sector and industry belongs to it. */
         public boolean holds(Sector itsSector, String itsIndustry) {
-            return industry.isEmpty() ? sector == itsSector : industry.equalsIgnoreCase(itsIndustry);
+            if (industries.isEmpty()) return sector == itsSector;
+            return itsIndustry != null && industries.stream().anyMatch(itsIndustry.strip()::equalsIgnoreCase);
         }
     }
 

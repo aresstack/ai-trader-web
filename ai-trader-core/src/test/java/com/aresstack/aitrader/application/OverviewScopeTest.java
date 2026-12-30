@@ -61,7 +61,7 @@ class OverviewScopeTest {
         assertEquals("Asien", chemicals.place().name());
         assertTrue(chemicals.place().countries().containsAll(Set.of("JP", "CN", "KR", "AU")));
         assertFalse(chemicals.place().holds("US"));
-        assertEquals(new Branch(Sector.MATERIALS, "Chemie"), chemicals.branch());
+        assertEquals(Branch.of(Sector.MATERIALS, "Chemie"), chemicals.branch());
         assertEquals(MarketScope.ALL, OverviewScope.of(Filter.ALL.withText("dax")));
     }
 
@@ -77,9 +77,9 @@ class OverviewScopeTest {
                 "Halbleiter", "Hardware", "Immobilien", "Industrie", "Internet", "IT-Services", "Kommunikation", "Software")) {
             Branch branch = OverviewScope.of(Filter.ALL.withSector(name)).branch();
             assertNotNull(branch, name);
-            assertTrue(branch.industry().isEmpty() || industries.contains(branch.industry()), name + ": " + branch);
-            if (!branch.industry().isEmpty()) {
-                String isin = CompanyDirectory.bundled().members(branch.industry()).stream()
+            assertTrue(industries.containsAll(branch.industries()), name + ": " + branch);
+            for (String industry : branch.industries()) {
+                String isin = CompanyDirectory.bundled().members(industry).stream()
                         .filter(each -> new StockSectors().find(each).filter(share -> share.sector() == branch.sector()).isPresent()).findFirst().orElse(null);
                 assertNotNull(isin, name + " has companies in " + branch);
             }
@@ -153,7 +153,18 @@ class OverviewScopeTest {
         assertEquals(List.of("Halbleiter", "Software"), MARKET.bySector(technology).stream().map(MarketMap.Group::name).toList());
         assertEquals(6, MARKET.companies(technology).size());
         assertEquals(Branch.of(Sector.TECHNOLOGY), OverviewScope.of(technology).branch());
-        assertEquals(Filter.ALL.withSector("Halbleiter"), WORDS.show(technology, new Branch(Sector.TECHNOLOGY, "Halbleiter")));
+        assertEquals(Filter.ALL.withSector("Halbleiter"), WORDS.show(technology, Branch.of(Sector.TECHNOLOGY, "Halbleiter")));
+    }
+
+    @Test void severalIndustriesAreTheSectorsThatHaveThem() {
+        Branch digital = new Branch("Digitales", null, Set.of("Software", "Halbleiter", "Pharma"));
+        Filter filter = WORDS.show(Filter.ALL, digital);
+        assertEquals(List.of("DAXsubsector Semiconductors", "Dow Jones U.S. Software Index"), names(filter));
+        assertEquals(digital, OverviewScope.of(filter).branch(), "the word the user knows stays");
+        Branch cars = new Branch("Autos", Sector.DISCRETIONARY, Set.of("Autohersteller", "Autozulieferer", "Autohandel"));
+        assertEquals(List.of("Automobile"), ComdirectSectors.names(cars));
+        assertEquals(List.of("Automobile"), ComdirectSectors.names(Branch.of(Sector.DISCRETIONARY, "Autozulieferer")));
+        assertEquals(List.of("Energie"), ComdirectSectors.names(Branch.of(Sector.UTILITIES)));
     }
 
     @Test void placeAndSectorHoldTogether() {
@@ -177,7 +188,7 @@ class OverviewScopeTest {
 
     @Test void whatTheOverviewDoesNotKnowLeavesEverythingInAndIsSaid() {
         Place kenya = Place.country("KE", "Kenia");
-        Branch pharma = new Branch(Sector.HEALTH, "Pharma");
+        Branch pharma = Branch.of(Sector.HEALTH, "Pharma");
         Place other = Place.index("XC0000000099", "Anderer Index", Set.of("DE"));
         assertEquals(Filter.ALL, WORDS.show(Filter.ALL.withCountry("Japan"), kenya));
         assertEquals(Filter.ALL, WORDS.show(Filter.ALL.withSector("Chemie"), pharma));

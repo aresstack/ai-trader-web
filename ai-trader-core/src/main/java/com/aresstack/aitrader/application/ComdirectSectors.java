@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -29,30 +30,27 @@ import static com.aresstack.aitrader.domain.research.sectors.Sector.UTILITIES;
  */
 final class ComdirectSectors {
     private static final Map<String, Branch> BRANCHES = new LinkedHashMap<>();
-    /** What Comdirect lists under the name of something else. */
-    private static final Map<Branch, String> ALSO = Map.of(
-            new Branch(DISCRETIONARY, "Autozulieferer"), "Automobile",
-            new Branch(COMMUNICATION, "Telekommunikation"), "Kommunikation",
-            Branch.of(UTILITIES), "Energie");
+    /** Industries, and a whole sector, that Comdirect lists under the name of something else. */
+    private static final Map<String, String> ALSO = Map.of("Autozulieferer", "Automobile", "Telekommunikation", "Kommunikation", UTILITIES.label(), "Energie");
 
     static {
-        BRANCHES.put("Automobile", new Branch(DISCRETIONARY, "Autohersteller"));
-        BRANCHES.put("Banken", new Branch(FINANCIALS, "Banken"));
-        BRANCHES.put("Biotechnologie", new Branch(HEALTH, "Biotechnologie"));
-        BRANCHES.put("Chemie", new Branch(MATERIALS, "Chemie"));
-        BRANCHES.put("Einzelhandel", new Branch(DISCRETIONARY, "Einzelhandel"));
+        BRANCHES.put("Automobile", Branch.of(DISCRETIONARY, "Autohersteller"));
+        BRANCHES.put("Banken", Branch.of(FINANCIALS, "Banken"));
+        BRANCHES.put("Biotechnologie", Branch.of(HEALTH, "Biotechnologie"));
+        BRANCHES.put("Chemie", Branch.of(MATERIALS, "Chemie"));
+        BRANCHES.put("Einzelhandel", Branch.of(DISCRETIONARY, "Einzelhandel"));
         BRANCHES.put("Energie", Branch.of(ENERGY));
-        BRANCHES.put("Essen & Trinken", new Branch(STAPLES, "Lebensmittel"));
-        BRANCHES.put("Freizeit", new Branch(DISCRETIONARY, "Reisen und Freizeit"));
+        BRANCHES.put("Essen & Trinken", Branch.of(STAPLES, "Lebensmittel"));
+        BRANCHES.put("Freizeit", Branch.of(DISCRETIONARY, "Reisen und Freizeit"));
         BRANCHES.put("Gesundheit", Branch.of(HEALTH));
-        BRANCHES.put("Halbleiter", new Branch(TECHNOLOGY, "Halbleiter"));
-        BRANCHES.put("Hardware", new Branch(TECHNOLOGY, "Computer und Geräte"));
+        BRANCHES.put("Halbleiter", Branch.of(TECHNOLOGY, "Halbleiter"));
+        BRANCHES.put("Hardware", Branch.of(TECHNOLOGY, "Computer und Geräte"));
         BRANCHES.put("Immobilien", Branch.of(REAL_ESTATE));
         BRANCHES.put("Industrie", Branch.of(INDUSTRIALS));
-        BRANCHES.put("Internet", new Branch(COMMUNICATION, "Internet"));
-        BRANCHES.put("IT-Services", new Branch(TECHNOLOGY, "IT-Dienstleister"));
+        BRANCHES.put("Internet", Branch.of(COMMUNICATION, "Internet"));
+        BRANCHES.put("IT-Services", Branch.of(TECHNOLOGY, "IT-Dienstleister"));
         BRANCHES.put("Kommunikation", Branch.of(COMMUNICATION));
-        BRANCHES.put("Software", new Branch(TECHNOLOGY, "Software"));
+        BRANCHES.put("Software", Branch.of(TECHNOLOGY, "Software"));
     }
 
     private ComdirectSectors() {
@@ -69,17 +67,20 @@ final class ComdirectSectors {
      */
     static List<String> names(Branch branch) {
         if (branch == null) return List.of();
+        boolean whole = branch.industries().isEmpty();
         List<String> names = new ArrayList<>();
         BRANCHES.forEach((name, own) -> {
-            if (branch.industry().isEmpty() ? own.sector() == branch.sector() : own.equals(branch)) names.add(name);
+            boolean part = whole ? own.sector() == branch.sector() : !own.industries().isEmpty() && branch.industries().containsAll(own.industries());
+            if (part) names.add(name);
         });
-        if (names.isEmpty() && ALSO.containsKey(branch)) names.add(ALSO.get(branch));
+        if (names.isEmpty()) (whole ? Set.of(branch.name()) : branch.industries()).stream().map(ALSO::get).filter(Objects::nonNull).distinct().sorted().forEach(names::add);
         return List.copyOf(names);
     }
 
     /** The one sector of Comdirect that means exactly this. */
     static Optional<String> name(Branch branch) {
-        return BRANCHES.entrySet().stream().filter(entry -> entry.getValue().equals(branch)).map(Map.Entry::getKey).findFirst();
+        return BRANCHES.entrySet().stream().filter(entry -> entry.getValue().industries().equals(branch.industries())
+                && (!branch.industries().isEmpty() || entry.getValue().sector() == branch.sector())).map(Map.Entry::getKey).findFirst();
     }
 
     static boolean belongs(Collection<String> sectors, Branch branch) {

@@ -136,9 +136,11 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
     private static MarketScope readScope(JsonNode node) {
         JsonNode place = node.path("place"), branch = node.path("branch");
         Sector sector = enumValue(Sector.class, branch.path("sector").asText(""));
+        java.util.Set<String> industries = readStrings(branch.path("industries"));
         return new MarketScope(place.path("name").asText("").isBlank() ? null
                 : new MarketScope.Place(place.path("name").asText(), readStrings(place.path("countries")), place.path("index").asText("")),
-                sector == null ? null : new MarketScope.Branch(sector, branch.path("industry").asText("")));
+                branch.path("name").asText("").isBlank() || sector == null && industries.isEmpty() ? null
+                : new MarketScope.Branch(branch.path("name").asText(), sector, industries));
     }
 
     private static void writeScope(ObjectNode written, MarketScope scope) {
@@ -148,8 +150,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             if (scope.place().isIndex()) place.put("index", scope.place().index());
         }
         if (scope.branch() != null) {
-            ObjectNode branch = written.putObject("branch").put("sector", scope.branch().sector().name());
-            if (!scope.branch().industry().isEmpty()) branch.put("industry", scope.branch().industry());
+            ObjectNode branch = written.putObject("branch").put("name", scope.branch().name());
+            if (scope.branch().sector() != null) branch.put("sector", scope.branch().sector().name());
+            if (!scope.branch().industries().isEmpty()) writeStrings(branch.putArray("industries"), scope.branch().industries());
         }
     }
 

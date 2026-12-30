@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MarketScopeTest {
     private static final Place JAPAN = Place.country("jp", "Japan");
     private static final Place ASIA = Place.region("Asien", List.of("JP", "CN", "IN"));
-    private static final Branch CHIPS = new Branch(Sector.TECHNOLOGY, "Halbleiter");
+    private static final Branch CHIPS = Branch.of(Sector.TECHNOLOGY, "Halbleiter");
 
     @Test void placeAndLineOfBusinessAreIndependentOfEachOther() {
         MarketScope both = MarketScope.ALL.withPlace(JAPAN).withBranch(CHIPS);
@@ -63,7 +63,21 @@ class MarketScopeTest {
         assertTrue(CHIPS.holds(Sector.TECHNOLOGY, "halbleiter"));
         assertFalse(CHIPS.holds(Sector.TECHNOLOGY, "Software"));
         assertFalse(CHIPS.holds(Sector.TECHNOLOGY, null));
-        assertEquals(technology, new Branch(Sector.TECHNOLOGY, "Technologie"), "an industry with the sector's name is the sector");
+        assertEquals(technology, Branch.of(Sector.TECHNOLOGY, "Technologie"), "an industry with the sector's name is the sector");
+    }
+
+    @Test void severalIndustriesGoUnderOneWord() {
+        Branch cars = new Branch("Autos", Sector.DISCRETIONARY, Set.of("Autohersteller", "Autozulieferer", "Autohandel"));
+        assertEquals("Autos", cars.name());
+        assertTrue(cars.holds(Sector.DISCRETIONARY, "Autozulieferer"));
+        assertFalse(cars.holds(Sector.DISCRETIONARY, "Einzelhandel"));
+        // One that reaches over several sectors belongs to none of them.
+        Branch digital = new Branch("Digitales", null, Set.of("Software", "Internet"));
+        assertTrue(digital.holds(Sector.TECHNOLOGY, "Software"));
+        assertTrue(digital.holds(Sector.COMMUNICATION, "Internet"));
+        assertFalse(digital.holds(null, null));
+        assertThrows(IllegalArgumentException.class, () -> new Branch("Nichts", null, Set.of(" ")));
+        assertThrows(IllegalArgumentException.class, () -> new Branch(" ", Sector.TECHNOLOGY, Set.of()));
     }
 
     @Test void aPlaceNeedsAName() {

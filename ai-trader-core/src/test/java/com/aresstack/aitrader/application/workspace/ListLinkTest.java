@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ListLinkTest {
     private static final Place JAPAN = Place.country("JP", "Japan");
     private static final Place INDIA = Place.country("IN", "Indien");
-    private static final Branch CHIPS = new Branch(Sector.TECHNOLOGY, "Halbleiter");
+    private static final Branch CHIPS = Branch.of(Sector.TECHNOLOGY, "Halbleiter");
 
     private final Instrument sap = new Instrument("DE0007164600", "SAP SE", "", "", "", "716460", null, List.of("ETR"), "SAP", "Aktie");
     private final Instrument eon = new Instrument("DE000ENAG999", "E.ON SE", "", "", "", "ENAG99", null, List.of("ETR"), "EOAN", "Aktie");
@@ -137,16 +137,29 @@ class ListLinkTest {
     }
 
     @Test void aPickInAColouredListReachesThisColourOnly() {
-        String list = window(PanelKind.WATCHLIST), plain = linkedChart(), yellow = linkedChart();
-        pick(list, sap);
+        String list = window(PanelKind.WATCHLIST), other = anotherWatchlist(), plain = linkedChart(), yellow = linkedChart();
         link(yellow, YELLOW);
         link(list, YELLOW);
+        pick(other, sap);
 
         pick(list, eon);
 
         assertEquals("EOAN", shown(yellow));
         assertEquals("SAP", shown(plain));
         assertEquals("SAP", picked(), "the order ticket does not change behind the user's back");
+    }
+
+    @Test void theOthersFollowAColouredChartWithTheFocusAlsoWhenAListChangesIt() {
+        String list = window(PanelKind.WATCHLIST), plain = linkedChart(), yellow = linkedChart();
+        pick(list, sap);
+        link(yellow, YELLOW);
+        link(list, YELLOW);
+        run(new FocusPanel(yellow));
+
+        pick(list, eon);
+
+        assertEquals("EOAN", shown(yellow));
+        assertEquals("EOAN", shown(plain));
     }
 
     @Test void everyListHasItsOwnColour() {
@@ -187,9 +200,9 @@ class ListLinkTest {
 
     @Test void aTabOfAWindowPicksForItsWindow() {
         String overview = window(PanelKind.INDICES), plain = linkedChart(), yellow = linkedChart();
-        pick(window(PanelKind.WATCHLIST), bmw);
         link(overview, YELLOW);
         link(yellow, YELLOW);
+        pick(window(PanelKind.WATCHLIST), bmw);
         pick(overview + ":screener", sap);
         assertEquals("SAP", shown(yellow));
         assertEquals("BMW", shown(plain));
@@ -385,6 +398,8 @@ class ListLinkTest {
                 new PanelConfiguration(PanelKind.ORDERS, "A", null, 1, 0),
                 new PanelConfiguration(PanelKind.WHITEBOARD, null, null, 2, 0)), Map.of())), "alt"));
         start();
+        // A template that came with an update is the one to look at in this start.
+        run(new ActivatePerspective("alt"));
         assertTrue(panel(window(PanelKind.WATCHLIST)).followsFocus());
         assertTrue(panel(window(PanelKind.ORDERS)).followsFocus());
         assertFalse(panel(window(PanelKind.WHITEBOARD)).linked());
