@@ -45,6 +45,7 @@ public final class DataTools {
         var services = context.research();
         ZoneId zone = ZoneId.systemDefault();
         var securities = new NamedSecurities(context.overview(), services.findOr(SecurityLookup.class, new SecurityLookup(List.of(), null)));
+        toolbox.isinByName(securities::isinOf);
         Supplier<ProductLinks> links = () -> services.findOr(ProductLinks.class, ProductLinks.none());
         Supplier<CurrencyRates> rates = () -> services.findOr(CurrencyRates.class, CurrencyRates.none());
         Function<Instrument, Optional<ProductSituation>> products = instrument -> services.find(ProductSituations.class).map(situations -> situations.now(instrument));

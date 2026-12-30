@@ -1,9 +1,11 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.window.DockWidget;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
 import javafx.event.EventHandler;
+import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -15,13 +17,15 @@ import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
  * The frame an advisor draws around what it is talking about, the same in every window: one at a time, it
  * follows its target while the window scrolls or moves, and it goes when the advisor points at something else
- * or the user presses a mouse button anywhere in that window. While a tour runs, the frame stays when the user
- * clicks: they may be doing what the tour asked for.
+ * or the user presses a mouse button anywhere in that window. While another window lies over the target, the frame
+ * is not to be seen either. While a tour runs, the frame stays when the user clicks: they may be doing what the
+ * tour asked for.
  */
 public final class Spotlight {
     private static final Spotlight INSTANCE = new Spotlight();
@@ -158,26 +162,53 @@ public final class Spotlight {
             frame.setVisible(false);
             return;
         }
-        // Only what is on screen is framed: a table wider than its window ends where the window does.
+        // Only what is on screen is framed: a table wider than its window ends where the window does, and what lies
+        // behind another window has no frame until it is in front again.
         Bounds seen = target.localToScene(local);
         for (Parent parent = target.getParent(); parent != null && parent != layer; parent = parent.getParent()) {
             if (!(parent instanceof Region region)) continue;
             Bounds box = region.localToScene(region.getLayoutBounds());
-            double left = Math.max(seen.getMinX(), box.getMinX());
-            double top = Math.max(seen.getMinY(), box.getMinY());
-            double right = Math.min(seen.getMaxX(), box.getMaxX());
-            double bottom = Math.min(seen.getMaxY(), box.getMaxY());
-            if (right - left < 4 || bottom - top < 4) {
+            seen = part(Math.max(seen.getMinX(), box.getMinX()), Math.max(seen.getMinY(), box.getMinY()),
+                    Math.min(seen.getMaxX(), box.getMaxX()), Math.min(seen.getMaxY(), box.getMaxY()));
+            if (seen != null && region instanceof DockWidget window) seen = uncovered(seen, window);
+            if (seen == null) {
                 frame.setVisible(false);
                 return;
             }
-            seen = new javafx.geometry.BoundingBox(left, top, right - left, bottom - top);
         }
         Bounds here = layer.sceneToLocal(seen);
         frame.resizeRelocate(here.getMinX() - 3, here.getMinY() - 3, here.getWidth() + 6, here.getHeight() + 6);
         var children = layer.getChildren();
         if (children.get(children.size() - 1) != frame) frame.toFront();
         frame.setVisible(true);
+    }
+
+    /** An area of the scene; null when it is too small to be seen. */
+    private static Bounds part(double left, double top, double right, double bottom) {
+        return right - left < 4 || bottom - top < 4 ? null : new BoundingBox(left, top, right - left, bottom - top);
+    }
+
+    /** What the windows lying above this one leave of an area in it; null when they hide it. */
+    private static Bounds uncovered(Bounds seen, DockWidget window) {
+        List<Node> stacked = window.getParent().getChildrenUnmodifiable();
+        for (Node above : stacked.subList(stacked.indexOf(window) + 1, stacked.size())) {
+            if (!(above instanceof DockWidget) || !above.isVisible()) continue;
+            Bounds box = above.localToScene(above.getLayoutBounds());
+            if (!box.intersects(seen)) continue;
+            boolean across = box.getMinX() <= seen.getMinX() && box.getMaxX() >= seen.getMaxX();
+            boolean down = box.getMinY() <= seen.getMinY() && box.getMaxY() >= seen.getMaxY();
+            if (across && down) return null;
+            // One that takes a whole side away leaves the rest; one that only lies on a corner leaves the frame as it is.
+            if (across) {
+                seen = box.getMinY() <= seen.getMinY() ? part(seen.getMinX(), box.getMaxY(), seen.getMaxX(), seen.getMaxY())
+                        : part(seen.getMinX(), seen.getMinY(), seen.getMaxX(), box.getMinY());
+            } else if (down) {
+                seen = box.getMinX() <= seen.getMinX() ? part(box.getMaxX(), seen.getMinY(), seen.getMaxX(), seen.getMaxY())
+                        : part(seen.getMinX(), seen.getMinY(), box.getMinX(), seen.getMaxY());
+            }
+            if (seen == null) return null;
+        }
+        return seen;
     }
 
     private static boolean shown(Node node) {

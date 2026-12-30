@@ -113,7 +113,7 @@ final class TourWindows {
             menu = Stagehand.menuOpen();
             Stagehand.pause(SEEN);
         }
-        hands.set(id, set.setting(), set.value());
+        hands.set(id, set.setting(), set.value(), seen);
         // An open menu would cover what has just changed.
         if (menu) hands.unpoint();
         if (!id.equals(Stagehand.PROGRAM)) hands.settle(id);

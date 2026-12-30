@@ -1,5 +1,7 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.window.DockPane;
+import demo.ui.fx.window.DockWidget;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Bounds;
@@ -216,11 +218,82 @@ class PanelReaderTest {
         assertEquals(List.of(), done, "pointing presses nothing");
         assertEquals("Hervorgehoben: Zeile 2 in Tabelle: TEST Beta | 3,40", onFx(() -> look(true).point("beta", "")));
         Bounds row = framed(table);
+        Bounds headings = onFx(() -> {
+            Node header = table.lookup(".column-header-background");
+            return header.localToScene(header.getLayoutBounds());
+        });
+        assertTrue(row.getMinY() > headings.getMaxY(), "the row, not the headings above it: " + row + " under " + headings);
         assertEquals("Hervorgehoben: „Kurs“ in Zeile 2: 3,40. Die ganze Zeile: TEST Beta | 3,40", onFx(() -> look(true).point("Zeile 2 > Kurs", "")));
         Bounds cell = framed(table);
         assertTrue(cell.getWidth() < row.getWidth() / 2, "one cell, not the row: " + cell + " in " + row);
         assertTrue(onFx(() -> look(true).point("Zeile 1 > Im Chart ansehen", "")).startsWith("Hervorgehoben: „Im Chart ansehen“ in Zeile 1"));
         assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Hebel", "")));
+    }
+
+    @Test void whatIsOnlyAChoiceIsShownWhereItIsChosen() throws Exception {
+        String said = onFx(() -> look(true).point("Put", ""));
+        assertTrue(said.startsWith("Hervorgehoben: die Einstellung „Art“") && said.endsWith("Dort steht „Put“ zur Wahl."), said);
+        framed(kind);
+        // A name the window does not have: the ones much like it are offered at once.
+        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Höchstes Kursziel", "")));
+        assertEquals("„Höchstes Kursziel“ finde ich in diesem Fenster nicht. Ähnlich heißen: Kursziel, Kurs. view_read zeigt, was es gibt.", unknown.getMessage());
+    }
+
+    @Test void theAnswerSaysWhatBecameOfAnEntry() throws Exception {
+        onFx(() -> {
+            target.setText("70");
+            AdvisorMay.refuses(target, () -> target.getText().startsWith("7") ? "" : "Das ist zu weit weg.");
+            return null;
+        });
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).became("Kursziel", "900", "70", look(true).set("Kursziel", "900"))));
+        assertEquals("„Kursziel“ nimmt „900“ nicht an: Das ist zu weit weg. Es steht wieder auf „70“.", refused.getMessage());
+        assertEquals("70", onFx(target::getText));
+        // The window may show more than was typed into it.
+        String said = onFx(() -> look(true).set("Kursziel", "75"));
+        onFx(() -> {
+            target.setText("75 € (+7 %)");
+            return null;
+        });
+        assertEquals("Kursziel steht jetzt auf „75 € (+7 %)“.", onFx(() -> look(true).became("Kursziel", "75", "70", said)));
+        // Most windows only mark what they do not take.
+        onFx(() -> {
+            AdvisorMay.refuses(target, null);
+            target.getStyleClass().add("invalid");
+            return null;
+        });
+        refused = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).became("Kursziel", "viel", "", "")));
+        assertEquals("„Kursziel“ nimmt „viel“ nicht an. Es steht wieder auf „leer“.", refused.getMessage());
+        assertEquals("Art steht jetzt auf „Put“.", onFx(() -> look(true).became("Art", "Put", "Call", look(true).set("Art", "Put"))));
+    }
+
+    @Test void whatLiesBehindAnotherWindowHasNoFrame() throws Exception {
+        Label sought = new Label("Kursziel 70 €");
+        DockPane desk = onFx(() -> {
+            DockPane all = new DockPane();
+            DockWidget front = new DockWidget("Vorn", new Label("TEST"));
+            all.getChildren().setAll(new DockWidget("Hinten", new StackPane(sought)), front);
+            stage.getScene().setRoot(new StackPane(all));
+            all.getChildren().get(0).resizeRelocate(10, 10, 400, 300);
+            front.resizeRelocate(420, 10, 200, 300);
+            Spotlight.get().show(sought, sought::getLayoutBounds, null);
+            return all;
+        });
+        Bounds whole = framed(sought);
+        onFx(() -> {
+            Node behind = desk.getChildren().get(0), front = desk.getChildren().get(1);
+            front.resizeRelocate(0, 0, 500, 400);
+            Spotlight.get().place();
+            assertNull(Spotlight.get().bounds(), "hidden by the window above it");
+            behind.toFront();
+            Spotlight.get().place();
+            assertEquals(whole, Spotlight.get().bounds(), "there again as soon as it can be seen");
+            front.toFront();
+            Bounds text = sought.localToScene(sought.getLayoutBounds());
+            front.resizeRelocate(text.getCenterX(), 0, 400, 400);
+            Spotlight.get().place();
+            assertEquals(whole.getWidth() / 2, Spotlight.get().bounds().getWidth(), 6, "only the half that can be seen");
+            return null;
+        });
     }
 
     @Test void rowsScrolledOutAndColumnsWithoutRoomReadAsTheyWouldLook() throws Exception {
