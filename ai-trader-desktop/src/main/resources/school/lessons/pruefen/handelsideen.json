@@ -1,0 +1,23 @@
+{
+  "id": "pruefen/handelsideen",
+  "title": "Eine Handelsidee richtig lesen",
+  "minutes": 4,
+  "advisor": "handel",
+  "opening": "Das Programm macht dir Vorschläge, und manche davon werden falsch sein. Ich zeige dir, wie du die guten herausliest.",
+  "steps": [
+    {"say": "Eine brauchbare Idee nennt fünf Dinge: den Grund, den Einstieg, den Stopp, das Ziel und wie lange sie gilt. Fehlt eines davon, ist es keine Idee, sondern eine Meinung.", "do": [{"open": {"window": "ideas"}}]},
+    {"say": "Lies zuerst, was dagegen spricht. Dieser Teil steht mit Absicht da, und er ist der nützlichste."},
+    {"ask": "Die Idee gefällt dir, aber übermorgen kommen die Quartalszahlen. Was machst du?", "choices": ["Abwarten oder deutlich kleiner einsteigen", "Schnell noch vorher kaufen", "Den Termin ignorieren"], "right": 0, "because": ["Genau. Sonst wettest du nicht auf die Idee, sondern auf eine einzige Nacht.", "Dann entscheidet ein Bericht, den noch niemand kennt.", "Der Kurs ignoriert ihn garantiert nicht."]},
+    {"say": "Dann kommt die Trefferquote. Schau auf die Zahl der Fälle dahinter und darauf, was ein Kauf an irgendeinem anderen Tag gebracht hätte."},
+    {"say": "Danach vergleichst du Chance und Risiko. Bis zum Stopp vier Prozent und bis zum Ziel acht, das ist das Doppelte, und darunter lohnt sich die Mühe selten."},
+    {"ask": "Eine Idee geht nur in vier von zehn Fällen auf, gewinnt dann aber dreimal so viel, wie sie sonst verliert. Taugt sie etwas?", "choices": ["Ja, unterm Strich bleibt etwas übrig", "Nein, sie liegt meistens falsch", "Nur mit Hebel"], "right": 0, "because": ["Richtig. Vier Gewinne mal drei sind zwölf, dagegen stehen sechs Verluste.", "Wie oft reicht nicht. Es zählt auch, wie viel.", "Mit Hebel wird aus einer schlechten Idee keine gute, sie wird nur schneller schlecht."]},
+    {"say": "Nimm nicht jede Idee. Zwei, die zu deinem Plan passen, sind besser als zehn, die nur schön klingen."},
+    {"say": "Und dann bestimmst du selbst, wie viel du einsetzt. Die Stückzahl ergibt sich aus dem Stopp und aus dem Betrag, den du verlieren darfst."},
+    {"say": "Am Ende schreibst du auf, was daraus geworden ist, auch bei den Ideen, die du liegen gelassen hast. Dabei hilft dir das Ideenbuch, es verfolgt jede Idee bis zum Schluss."},
+    {"task": "Jetzt du: Such dir eine Idee aus und sag laut in einem Satz, was gegen sie spricht. Fällt dir nichts ein, kennst du sie noch nicht gut genug.", "until": {"opened": {"window": "ideas"}}, "hint": "Die Handelsideen stehen im Menü unter Panel öffnen in der Gruppe Handel und Depot."}
+  ],
+  "remember": "Erst das Gegenargument, dann die Trefferquote mit der Zahl der Fälle, dann Chance gegen Risiko. Und die Stückzahl bestimmst immer du.",
+  "next": ["risiko/stueckzahl-berechnen", "risiko/handelstagebuch"],
+  "terms": ["Handelsidee", "Chance-Risiko-Verhältnis", "Trefferquote", "Fallzahl", "Haltedauer", "Ideenbuch"],
+  "asOf": "2026-12-30"
+}

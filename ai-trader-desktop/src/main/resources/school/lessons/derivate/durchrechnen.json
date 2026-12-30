@@ -1,0 +1,25 @@
+{
+  "id": "derivate/durchrechnen",
+  "title": "Rechne es durch, bevor du kaufst",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["derivate/optionsschein-auswaehlen"],
+  "opening": "Bevor du einen Schein kaufst, rechnen wir ihn einmal durch. Das dauert zwei Minuten und spart oft viel Geld.",
+  "steps": [
+    {"say": "Unser Beispiel: Die Aktie steht bei hundert Euro, und du erwartest hundertzehn in einem Monat. Der Call mit Basispreis hundert läuft sechs Monate und kostet neunundachtzig Cent."},
+    {"say": "Der gute Fall: Die Aktie steht in einem Monat bei hundertzehn. Dann ist der Schein etwa einen Euro sechsundvierzig wert, das sind vierundsechzig Prozent Gewinn."},
+    {"say": "Der langweilige Fall: Die Aktie bleibt bei hundert. Dann sind es noch einundachtzig Cent, das Warten hat dich neun Prozent gekostet."},
+    {"say": "Der schlechte Fall: Die Aktie fällt auf neunzig. Dann bleiben sechsunddreißig Cent, also sechzig Prozent Verlust bei zehn Prozent in der Aktie."},
+    {"ask": "Gewinn vierundsechzig, Verlust sechzig Prozent. Was muss stimmen, damit sich das auf Dauer lohnt?", "choices": ["Der gute Fall muss öfter eintreten als der schlechte", "Der Hebel muss noch höher sein", "Nichts, vierundsechzig ist ja mehr als sechzig"], "right": 0, "because": ["Genau. Nach Spanne, Gebühren und Zeitwert sogar ein gutes Stück öfter.", "Dann werden beide Zahlen größer, und an der Rechnung ändert sich nichts.", "Knapp, und der Rest geht für Spanne, Gebühren und die langweiligen Monate drauf."]},
+    {"say": "Jetzt die Gewinnschwelle: Wo muss die Aktie am letzten Tag stehen, damit du ohne Verlust herauskommst? Beim Call ist das der Basispreis plus der Preis des Rechts."},
+    {"say": "Zehn Scheine kosten acht Euro neunzig, also liegt sie bei hundertacht Euro neunzig. Die Aktie muss bis dahin fast neun Prozent steigen, nur damit du nichts verlierst."},
+    {"ask": "Ein Call hat den Basispreis fünfzig, das Verhältnis ist eins zu eins, und er kostet vier Euro. Wo liegt die Gewinnschwelle am letzten Tag?", "choices": ["Bei 54 Euro", "Bei 50 Euro", "Bei 46 Euro"], "right": 0, "because": ["Richtig, Basispreis plus Kaufpreis.", "Da ist er nur gerade nicht mehr wertlos. Deine vier Euro fehlen noch.", "Das wäre die Rechnung für einen Put."]},
+    {"say": "Verkaufst du vorher, ist die Schwelle näher, denn dann bekommst du noch Zeitwert zurück. Spanne und Gebühren kommen in jedem Fall dazu."},
+    {"say": "Das alles rechnet der Produktvergleich für dich, auch für mehrere Papiere nebeneinander.", "do": [{"open": {"window": "product_comparison"}}]},
+    {"task": "Jetzt du: Nimm deinen Lieblingsschein und schreib drei Zahlen auf. Gewinn beim Kursziel, Verlust bei Stillstand, Verlust beim Rückschlag."}
+  ],
+  "remember": "Rechne drei Fälle: Ziel erreicht, nichts passiert, Rückschlag. Tut der dritte weh, nimm weniger Stück.",
+  "next": ["derivate/knock-out-auswaehlen", "risiko/chance-zu-risiko"],
+  "terms": ["Gewinnschwelle", "Szenario", "Zeitwert", "Gebühren"],
+  "asOf": "2026-12-30"
+}

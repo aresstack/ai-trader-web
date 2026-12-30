@@ -1,0 +1,22 @@
+{
+  "id": "programm/watchlist",
+  "title": "Eine Watchlist, die du wirklich liest",
+  "minutes": 3,
+  "advisor": "handel",
+  "opening": "Eine Watchlist mit hundert Werten ist keine Liste, sondern ein Friedhof. Wir bauen eine, die dir jeden Tag etwas sagt.",
+  "steps": [
+    {"say": "Hier steht alles, was du beobachtest, mit Kurs und Veränderung. Ein Doppelklick auf eine Zeile öffnet den Chart dazu.", "do": [{"open": {"window": "watchlist"}}]},
+    {"say": "Hinein kommt ein Wert mit dem Stern neben seinem Namen, zum Beispiel oben im Chart. Ein zweiter Klick nimmt ihn wieder heraus."},
+    {"task": "Jetzt du: Nimm einen Wert in deine Watchlist auf.", "until": {"watched": {}}, "hint": "Öffne einen Chart und klick oben neben dem Namen auf den Stern."},
+    {"say": "Welche Spalten du siehst, bestimmst du selbst. Kurs und Veränderung reichen für den Alltag, Tageshoch und Tagestief für alle, die mehr wissen wollen.", "do": [{"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]},
+    {"say": "Führ lieber drei kurze Listen als eine lange. Zum Beispiel: was ich habe, was ich kaufen würde, und was ich nur beobachte."},
+    {"ask": "Du hast zwölf Werte auf der Liste und zu sieben davon keine Meinung mehr. Was ist der nächste Schritt?", "choices": ["Sie herausnehmen", "Sie stehen lassen, man weiß ja nie", "Eine zweite Liste für vergessene Werte"], "right": 0, "because": ["Richtig. Beobachten ohne Grund kostet nur Aufmerksamkeit.", "Man weiß wirklich nie. Deshalb steht dann in einem Jahr alles darauf.", "Dann hast du zwei Friedhöfe."]},
+    {"say": "Sortier die Liste nach der Veränderung, dann stehen die größten Bewegungen oben. Ein Klick auf die Überschrift der Spalte genügt."},
+    {"say": "Und das Wichtigste: Eine Watchlist ist eine Frage, keine Kaufliste. Jeder Wert darauf wartet auf ein Ereignis, das du schon kennst."},
+    {"ask": "Eine Aktie steht drei Monate auf deiner Liste, und nie passiert, worauf du wartest. Was heißt das?", "choices": ["Vielleicht war die Idee nicht gut", "Sie ist langweilig, also kaufe ich jetzt", "Die Liste funktioniert nicht"], "right": 0, "because": ["Genau, und das ist auch ein Ergebnis. Nimm sie heraus und schreib in einem Satz auf, warum.", "Ungeduld ist kein Grund.", "Doch, sie hat dir gerade etwas gesagt."]}
+  ],
+  "remember": "Kurze Listen, jeder Wert mit einem Grund, und nach drei Monaten wird aufgeräumt. Der Stern im Chart ist der schnellste Weg hinein.",
+  "next": ["programm/fenster-anordnen", "programm/alarm-setzen"],
+  "terms": ["Watchlist", "Veränderung", "Handelsplatz"],
+  "asOf": "2026-12-30"
+}

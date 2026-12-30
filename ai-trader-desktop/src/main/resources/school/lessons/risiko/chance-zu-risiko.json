@@ -1,0 +1,23 @@
+{
+  "id": "risiko/chance-zu-risiko",
+  "title": "Chance gegen Risiko",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["risiko/stueckzahl-berechnen"],
+  "opening": "Wer für jeden riskierten Euro drei gewinnen kann, darf oft danebenliegen. Wir rechnen aus, wie oft.",
+  "steps": [
+    {"say": "Unser Beispiel: Einstieg bei vierzig Euro, Stopp bei achtunddreißig, Ziel bei sechsundvierzig. Du riskierst zwei Euro für sechs, also drei zu eins."},
+    {"say": "Bei drei zu eins genügt es, wenn jeder vierte Handel klappt. Bei zwei zu eins ist es jeder dritte und bei eins zu eins die Hälfte."},
+    {"ask": "Du hast zehn Trades gemacht, sieben haben verloren. Drei haben gewonnen, jeder dreimal so viel, wie du riskiert hast, wie stehst du da?", "choices": ["Leicht im Plus", "Klar im Minus, ich lag ja meistens falsch", "Genau bei null"], "right": 0, "because": ["Genau. Neunmal gewonnen, siebenmal verloren, das sind zwei Einheiten mehr.", "Die Zahl der Treffer sagt allein gar nichts.", "Bei einem Treffer auf vier wärst du bei null. Hier waren es drei auf zehn."]},
+    {"say": "Das Ziel muss aber erreichbar sein. Ein Ziel, das doppelt so weit weg liegt wie der nächste Widerstand, macht nur auf dem Papier ein gutes Verhältnis."},
+    {"say": "Rechne auch umgekehrt. Ist bis zum nächsten Widerstand weniger Platz als bis zum Stopp, dann lass diesen Handel einfach aus."},
+    {"ask": "Der Stopp liegt drei Euro entfernt, der nächste Widerstand zwei. Was machst du?", "choices": ["Nichts, der Handel lohnt sich nicht", "Das Ziel einfach höher ansetzen", "Den Stopp näher heranziehen"], "right": 0, "because": ["Richtig. Du riskierst mehr, als du nach dem Chart gewinnen kannst.", "Dann rechnest du dir die Welt schön.", "Nur wenn dein Grund dort widerlegt wäre. Sonst fliegst du beim ersten Zucken raus."]},
+    {"say": "Beide Zahlen gehören zusammen: das Verhältnis und die Trefferquote. Wer nur eine davon nennt, will dir vielleicht etwas verkaufen."},
+    {"say": "Und denk an die Kosten. Bei kleinen Positionen fressen Gebühren und Spanne schnell die Hälfte der Chance."},
+    {"task": "Jetzt du: Zeichne eine waagerechte Linie für dein Ziel und eine für deinen Stopp. Ist oben mindestens doppelt so viel Platz wie unten?", "until": {"drawn": {"tool": "horizontal-line"}}, "hint": "Der Stift oben rechts im Chart öffnet die Zeichenwerkzeuge. Nimm die horizontale Linie, einmal am Widerstand und einmal unter der Unterstützung."}
+  ],
+  "remember": "Drei zu eins heißt: Jeder vierte Treffer genügt. Aber nur, wenn das Ziel wirklich erreichbar ist.",
+  "next": ["risiko/minus-fuenfzig", "pruefen/fallzahl-und-zufall"],
+  "terms": ["Chance-Risiko-Verhältnis", "Trefferquote", "Kursziel", "Erwartungswert", "Widerstand"],
+  "asOf": "2026-12-30"
+}
