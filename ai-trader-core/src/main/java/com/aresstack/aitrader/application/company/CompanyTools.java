@@ -14,10 +14,12 @@ import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.Trend;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -356,7 +358,8 @@ public final class CompanyTools {
                 snapshot.provider().ifPresent(consensus -> text.append("Urteil laut Quelle: ").append(consensus(consensus)).append('\n'));
                 snapshot.derived().ifPresent(consensus -> text.append("Aus den Einzelbewertungen berechnet: ").append(consensus(consensus)).append('\n'));
                 ratings(text, snapshot);
-                if (snapshot.ratings().isEmpty()) sections(text, snapshot.sections());
+                sections(text, snapshot.ratings().isEmpty() ? snapshot.sections()
+                        : snapshot.sections().stream().filter(section -> section.title().equals(AnalystOpinions.REASONS)).toList());
             }
         }
         String symbol = symbol(security);
@@ -382,16 +385,63 @@ public final class CompanyTools {
         return String.join("; ", parts);
     }
 
-    private static void ratings(StringBuilder text, AnalystOpinions snapshot) {
+    private void ratings(StringBuilder text, AnalystOpinions snapshot) {
         if (snapshot.ratings().isEmpty()) return;
+        lately(text, snapshot);
         text.append("Einzelne Bewertungen: Tag | Haus | Urteil | Kursziel\n");
         for (AnalystRating rating : snapshot.ratings().stream().limit(RATINGS).toList()) {
-            text.append("  ").append(rating.date() == null ? "–" : DAY.format(rating.date())).append(" | ").append(rating.house()).append(" | ")
-                    .append(rating.rawRecommendation().isEmpty() ? rating.recommendation().name() : rating.rawRecommendation())
-                    .append(rating.targetPrice() == null ? " | –" : " | " + number(rating.targetPrice()) + " " + rating.currency())
-                    .append(rating.note().isEmpty() ? "" : " | " + rating.note()).append('\n');
+            text.append("  ").append(rating.date() == null ? "–" : DAY.format(rating.date())).append(rating.time() == null ? "" : " " + rating.time())
+                    .append(" | ").append(rating.house()).append(" | ").append(advice(rating)).append(" | ").append(target(rating));
+            // The headline repeats what stands in front of it, unless something could not be read from it.
+            boolean said = rating.recommendation() != AnalystRating.Recommendation.OTHER && rating.targetPrice() != null && rating.ratingTrend() != Trend.UNKNOWN;
+            text.append(rating.note().isEmpty() || said ? "" : " | " + rating.note()).append('\n');
         }
         if (snapshot.ratings().size() > RATINGS) text.append("  (").append(snapshot.ratings().size() - RATINGS).append(" ältere nicht gezeigt)\n");
+    }
+
+    /** "Overweight (Kaufen), herabgestuft von Kaufen": the house's own word, what it means and what it was. */
+    private static String advice(AnalystRating rating) {
+        String word = rating.rawRecommendation();
+        String meaning = rating.recommendation().label();
+        String advice = word.isEmpty() ? meaning : meaning.isEmpty() || word.equalsIgnoreCase(meaning) ? word : word + " (" + meaning + ")";
+        if (advice.isEmpty()) return "–";
+        String from = rating.previous() == null || rating.previous() == rating.recommendation() || rating.previous().label().isEmpty() ? "" : " von " + rating.previous().label();
+        return advice + switch (rating.ratingTrend()) {
+            case UP -> ", hochgestuft" + from;
+            case DOWN -> ", herabgestuft" + from;
+            case SAME -> ", belassen";
+            case NEW -> ", neu aufgenommen";
+            case UNKNOWN -> "";
+        };
+    }
+
+    private static String target(AnalystRating rating) {
+        String from = rating.previousTarget() == null || rating.targetTrend() == Trend.SAME ? "" : " von " + number(rating.previousTarget());
+        String way = switch (rating.targetTrend()) {
+            case UP -> "angehoben" + from;
+            case DOWN -> "gesenkt" + from;
+            case SAME -> "unverändert";
+            case NEW, UNKNOWN -> "";
+        };
+        if (rating.targetPrice() == null) return way.isEmpty() ? "–" : "Ziel " + way + ", Betrag nicht genannt";
+        return number(rating.targetPrice()) + (rating.currency().isEmpty() ? "" : " " + rating.currency()) + (way.isEmpty() ? "" : ", " + way);
+    }
+
+    /** Which way the houses went lately says more than the bare count, which holds calls of many months. */
+    private void lately(StringBuilder text, AnalystOpinions snapshot) {
+        LocalDate from = LocalDate.ofInstant(snapshot.collectedAt(), zone).minusMonths(3);
+        List<AnalystRating> recent = snapshot.ratings().stream().filter(rating -> rating.date() != null && !rating.date().isBefore(from)).toList();
+        List<String> parts = new ArrayList<>();
+        count(parts, recent, AnalystRating::ratingTrend, Trend.UP, "hochgestuft");
+        count(parts, recent, AnalystRating::ratingTrend, Trend.DOWN, "herabgestuft");
+        count(parts, recent, AnalystRating::targetTrend, Trend.UP, "Kursziel angehoben");
+        count(parts, recent, AnalystRating::targetTrend, Trend.DOWN, "Kursziel gesenkt");
+        if (!parts.isEmpty()) text.append("In den letzten 3 Monaten (").append(recent.size()).append(" Bewertungen): ").append(String.join(", ", parts)).append('\n');
+    }
+
+    private static void count(List<String> parts, List<AnalystRating> ratings, Function<AnalystRating, Trend> which, Trend wanted, String words) {
+        long count = ratings.stream().filter(rating -> which.apply(rating) == wanted).count();
+        if (count > 0) parts.add(count + " mal " + words);
     }
 
     // ── Reading ────────────────────────────────────────────────
