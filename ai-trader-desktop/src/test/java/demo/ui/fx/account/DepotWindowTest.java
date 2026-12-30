@@ -67,6 +67,10 @@ class DepotWindowTest {
             });
             Thread.sleep(1500);
             desk.shot("depot-bank");
+            onFx(() -> {
+                ThemeManager.get().select(Theme.METAL);
+                return null;
+            });
             String told = desk.call("depot_read", Map.of("part", "positions"));
             assertTrue(told.contains("Heute: -") && told.contains("um 5 %") && told.contains("Nach Basiswert: Demo Industrie AG 37 %"), told);
             onFx(() -> {

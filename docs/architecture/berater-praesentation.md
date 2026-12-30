@@ -261,6 +261,7 @@ Was die malenden Fenster nennen und zeigen:
 | Branchen (`SectorsPanel`) | Verlauf der ausgewählten Branche neben dem Markt | Rahmen um den Verlauf |
 | Kennzahlen-Chart (`FundamentalChartView.presentation`) | Geschäftsjahre mit ihren Werten | Rahmen um die Spalte des Jahres |
 | Multi-Timeframe (`MultiTimeframeView.presentation`) | Zeiträume mit ihrer Veränderung | Linie des Zeitraums kräftiger, Rahmen um seinen Eintrag in der Legende |
+| Handelstagebuch (`TradeChart.presentation`) | Käufe und Verkäufe des gezeigten Trades mit Tag und Kurs, Stopp, Ziel | Rahmen um die Marke im Chart oder das Schild der Linie |
 | Weltlage (`GlobeView.presentation`) | Handelsplätze mit ihrer Sitzung | dreht zum Ort, öffnet die Karte des Landes und rahmt sie; danach gilt wieder die vorige Auswahl |
 
 Offen:
