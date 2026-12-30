@@ -94,6 +94,29 @@ class SchoolQuestionsTest {
             Welcher Handelsstil passt zu mir? → handelsstil-finden
             Lohnt sich Daytrading? → handelsstil-finden
             Wie melde ich einen Fehler? → fehler-melden
+            Wie schalte ich den Alarmton aus? → alarm-ton
+            Wie mache ich einen Handelsplan? → handelsplan-anlegen
+            Was passiert, wenn mein Schein ausläuft? → schein-laeuft-aus
+            Wo sehe ich meine Verluste? → echtes-ergebnis
+            Wie setze ich Kursziel und Stopp auf einmal? → ziel-und-stopp
+            Welche Aktie soll ich kaufen? → was-koennte-ich-kaufen
+            Sind die Vorschläge gut? → ideen-bilanz
+            Wie bekomme ich eine Nachricht, wenn der Kurs fällt? → alarm-setzen
+            Wo ist die Suche? → alles-suchen
+            Wie finde ich die WKN von einer Aktie? → isin-herausfinden
+            Wie bekomme ich eine Liste nach Excel? → tabelle-speichern
+            Wie nehme ich eine Order zurück? → order-streichen
+            Bin ich zu stark in einer Branche? → zu-viel-auf-einmal
+            Wie erfahre ich Neues zu einer Aktie? → thema-verfolgen
+            Wie hole ich ein Fenster wieder nach vorne? → fenster-weg
+            Wie schalte ich zwischen den Perspektiven um? → perspektive-anlegen
+            Welcher Berater ist für Politik da? → berater-wechseln
+            Wie teste ich eine Idee an alten Daten? → idee-nachrechnen
+            Wie viel Geld soll ich in eine Aktie stecken? → stueckzahl-berechnen
+            Wie schließe ich ein Fenster? → fenster-schliessen
+            Wie mache ich ein Fenster zu? → fenster-schliessen
+            Wie finde ich Aktien mit hoher Dividende? → dividende-suchen
+            Welche Aktien zahlen viel Dividende? → dividende-suchen
             """;
 
     @Test void whatTheUserAsksFindsItsInstruction() {

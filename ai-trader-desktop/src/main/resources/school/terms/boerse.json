@@ -442,7 +442,7 @@
   {
     "term": "Heimatbörse",
     "short": "Die Börse, an der eine Aktie zu Hause ist und am meisten gehandelt wird. Für US-Aktien ist das New York oder die Nasdaq.",
-    "example": "Eine US-Aktie wird in New York 5 Millionen Mal am Tag gehandelt und in Deutschland 3.000 Mal.",
+    "example": "Von einer US-Aktie wechseln in New York an einem Tag 5 Millionen Stück den Besitzer, in Deutschland 3.000.",
     "watch": "Die beste Spanne gibt es, solange die Heimatbörse offen ist. Für US-Aktien heißt das bei uns ab 15:30 Uhr.",
     "related": ["Handelsplatz", "Handelszeiten", "ADR"],
     "lesson": "order/handelsplatz"

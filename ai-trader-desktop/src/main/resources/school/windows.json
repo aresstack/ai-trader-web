@@ -219,7 +219,7 @@
   {
     "window": "screener",
     "purpose": "Durchsucht einen ganzen Markt nach Aktien, die zu deinen Bedingungen passen.",
-    "howto": ["gefallene-aktien-finden", "us-aktien-finden", "eigene-suche"],
+    "howto": ["gefallene-aktien-finden", "us-aktien-finden", "dividende-suchen", "eigene-suche"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Screener", "Aktienuniversum", "Rücksetzer", "RSI"]
   },

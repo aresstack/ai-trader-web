@@ -389,7 +389,7 @@
     "term": "Signal",
     "also": ["Kaufsignal", "Verkaufssignal", "Signale", "Signalintervall", "Handelssignal"],
     "short": "Der Moment, in dem die Bedingungen einer Regel erfüllt sind.",
-    "example": "Der Kurs schließt zum ersten Mal wieder im Bollinger-Band: Für die Regel „Rückkehr ins Band“ ist das ein Kauf.",
+    "example": "Der Kurs schließt zum ersten Mal wieder im Bollinger-Band: Für die Regel „Zurück in die übliche Spanne“ ist das ein Kauf.",
     "watch": "Es zählt der Schlusskurs einer Kerze und nicht der Moment dazwischen. Und es ist ein Hinweis und keine Order.",
     "show": {"window": "strategies", "target": "Signal"},
     "related": ["Strategie", "Bestätigung", "Trefferquote"],

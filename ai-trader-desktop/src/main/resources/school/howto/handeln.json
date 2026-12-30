@@ -101,7 +101,7 @@
   {
     "id": "zu-viel-auf-einmal",
     "question": "Ist mein Depot zu einseitig?",
-    "also": ["Klumpenrisiko", "alles in Technologie", "Streuung", "Diversifikation", "wie viele Aktien"],
+    "also": ["Klumpenrisiko", "alles in Technologie", "zu stark in einer Branche", "Streuung", "Diversifikation", "wie viele Aktien"],
     "window": "portfolio",
     "answer": "Das Depot sagt dir unter den Beträgen selbst, wenn zu viel an einer Sache hängt. Der Knopf „Aufteilung“ zeigt es genauer, nach Basiswert, Art, Branche und Währung.\nFrag dich trotzdem bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
     "steps": [
@@ -169,7 +169,7 @@
   {
     "id": "ziel-und-stopp",
     "question": "Wie setze ich Ziel und Stopp zusammen?",
-    "also": ["OCO", "Take Profit", "Gewinnziel und Verlustbremse", "eine Order löscht die andere", "One cancels other"],
+    "also": ["OCO", "Take Profit", "Kursziel und Stopp auf einmal", "Gewinnziel und Verlustbremse", "eine Order löscht die andere", "One cancels other"],
     "window": "order",
     "answer": "Leg beim Kauf im Übungskonto Ziel und Stopp gleich mit fest. Wird das eine ausgeführt, streicht das Programm das andere.\nFür einen Verkauf gibt es denselben Weg als Ordertyp „OCO“.",
     "steps": [
@@ -243,7 +243,7 @@
   {
     "id": "order-streichen",
     "question": "Wie ändere oder streiche ich eine Order?",
-    "also": ["Order stornieren", "Order löschen", "Limit ändern", "Stopp verschieben", "Order anpassen", "alle Orders streichen"],
+    "also": ["Order stornieren", "Order löschen", "Order zurücknehmen", "Limit ändern", "Stopp verschieben", "Order anpassen", "alle Orders streichen"],
     "window": "orders",
     "answer": "Klick die Order in der Liste mit rechts an. Im Chart kannst du die Linie einer Übungsorder auch einfach mit der Maus verschieben. Ist sie schon ausgeführt, geht beides nicht mehr.\nIm Übungskonto markierst du mehrere auf einmal und streichst sie zusammen. Beim echten Depot fragt das Programm bei jeder einzeln.",
     "steps": [
@@ -265,7 +265,7 @@
   {
     "id": "handelsplan-anlegen",
     "question": "Wie schreibe ich einen Plan für einen Kauf?",
-    "also": ["Handelsplan anlegen", "These festhalten", "vor dem Kauf aufschreiben", "Tradeplan", "Idee festhalten"],
+    "also": ["Handelsplan anlegen", "Handelsplan machen", "These festhalten", "vor dem Kauf aufschreiben", "Tradeplan", "Idee festhalten"],
     "window": "trade_plan",
     "answer": "Öffne „Handelsplan“. Einstieg, Stopp, Ziel und Stückzahl schlägt dir das Programm schon vor, du schreibst nur noch in einem Satz dazu, warum du kaufst.\nÄnder, was dir nicht passt, und klick auf „Speichern“. Passt der Grund nicht in einen Satz, ist die Idee noch nicht fertig.\nIn der Perspektive „Handel planen“ liegen Watchlist, Chart, Strategien und Plan schon nebeneinander.",
     "steps": [
@@ -301,7 +301,7 @@
   {
     "id": "stueckzahl-berechnen",
     "question": "Wie viele Stück soll ich kaufen?",
-    "also": ["Positionsgröße", "Stückzahl ausrechnen", "wie viel Geld einsetzen", "Risiko je Handel"],
+    "also": ["Positionsgröße", "Stückzahl ausrechnen", "wie viel Geld einsetzen", "wie viel Geld in eine Aktie stecken", "Risiko je Handel"],
     "window": "trade_plan",
     "answer": "Teil den Betrag, den du verlieren darfst, durch den Abstand zwischen Kaufkurs und Stopp. Bei hundert Euro und zwei Euro Abstand sind es fünfzig Stück.\nIm „Handelsplan“ steht die Zahl schon da, Gebühren eingerechnet. Nur mal eben nachrechnen kannst du auch in der Trading-Schule unter „Nachschlagen“.",
     "steps": [
@@ -412,7 +412,7 @@
   {
     "id": "echtes-ergebnis",
     "question": "Wie viel habe ich wirklich verdient?",
-    "also": ["Gewinn nach Gebühren", "Bilanz meiner Käufe", "echte Geschäfte auswerten", "Ergebnis im Jahr"],
+    "also": ["Gewinn nach Gebühren", "Bilanz meiner Käufe", "meine Verluste", "echte Geschäfte auswerten", "Ergebnis im Jahr"],
     "window": "evaluation",
     "answer": "Speicher bei comdirect die Umsätze als CSV-Datei und lies sie im Fenster „Auswertung“ ein. Die Datei bleibt auf deinem Rechner.\nDanach steht jeder Handel mit seinem Ergebnis da, Gebühren eingerechnet, auch im Handelstagebuch.",
     "steps": [
@@ -445,7 +445,7 @@
   {
     "id": "was-koennte-ich-kaufen",
     "question": "Was könnte ich gerade kaufen?",
-    "also": ["Handelsidee", "Kaufempfehlung", "Aktientipp", "Vorschlag für heute", "was lohnt sich"],
+    "also": ["Handelsidee", "welche Aktie soll ich kaufen", "Kaufempfehlung", "Aktientipp", "Vorschlag für heute", "was lohnt sich"],
     "window": "ideas",
     "answer": "Öffne „Handelsideen“. Dort stehen wenige Vorschläge, jeder mit Grund, Stopp, Ziel und dem, was dagegen spricht.\nSteht dort nichts, ist das auch eine Antwort: Heute drängt sich nichts auf.",
     "steps": [
@@ -469,7 +469,7 @@
   {
     "id": "ideen-bilanz",
     "question": "Wie gut waren die alten Ideen?",
-    "also": ["Trefferquote der Vorschläge", "Bilanz", "hat sich das gelohnt", "Ideenbuch", "welche Signale taugen etwas"],
+    "also": ["Trefferquote der Vorschläge", "sind die Vorschläge gut", "Bilanz", "hat sich das gelohnt", "Ideenbuch", "welche Signale taugen etwas"],
     "window": "ideas",
     "answer": "Jede Idee wird bis zum Ende verfolgt, auch die schlechten. Unter „Bilanz“ steht für jede Art von Idee, was sie im Mittel gebracht hat.\nHat eine Art Geld verloren und war schlechter als der Markt, zählt sie nach fünfzehn abgeschlossenen Ideen nur noch halb und nach dreißig gar nicht mehr.",
     "steps": [
