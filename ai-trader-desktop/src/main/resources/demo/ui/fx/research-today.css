@@ -1,1 +1,68 @@
 /* Styles of the package demo.ui.fx.research.today only; every rule starts below .today. */
+.today { -fx-background-color: -at-bg; }
+.today .today-board { -fx-background-color: transparent; }
+.today .label { -fx-text-fill: -at-text; }
+.today .price-up { -fx-text-fill: -at-up; }
+.today .price-down { -fx-text-fill: -at-down; }
+.today .move-marker { -fx-background-color: -at-accent; -fx-background-radius: 1.5; }
+
+/* The head: the day, what the exchanges do, the markets in one sentence. */
+.today-header .date { -fx-font-size: 19px; -fx-font-weight: bold; }
+.today-header .market { -fx-font-size: 14px; -fx-text-fill: -at-text-muted; }
+.today-header .session { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; -fx-padding: 3 9 3 7; -fx-background-color: -at-surface;
+    -fx-border-color: -at-border; -fx-border-radius: 11; -fx-background-radius: 11; }
+.today-header .stand { -fx-text-fill: -at-text-muted; }
+.today-header .problem { -fx-text-fill: -at-warn; }
+.today-header .sign-in { -fx-padding: 3 14; -fx-background-color: -at-accent; -fx-background-radius: 4; -fx-border-color: transparent; -fx-text-fill: white; -fx-cursor: hand; }
+.today-header .sign-in:hover { -fx-opacity: 0.88; }
+.today .progress-indicator { -fx-progress-color: -at-text-faint; }
+
+/* The very first start. */
+.today-welcome .invitation { -fx-background-color: -at-surface; -fx-background-radius: 6; -fx-border-color: -at-border; -fx-border-radius: 6; -fx-padding: 0 18; -fx-cursor: hand; }
+.today-welcome .invitation:hover, .today-welcome .invitation:focused { -fx-border-color: -at-accent; -fx-background-color: -at-accent-soft, -at-surface; }
+.today-welcome .invitation .title { -fx-font-size: 15px; -fx-font-weight: bold; }
+.today-welcome .invitation .gain { -fx-text-fill: -at-text-muted; }
+.today-welcome .invitation .icon { -fx-stroke: -at-accent; }
+
+/* Cards. */
+.today-card { -fx-background-color: -at-surface; -fx-background-radius: 5; -fx-border-color: -at-border; -fx-border-radius: 5; }
+.today-card:named { -fx-border-color: -at-accent; }
+.today-card:moving { -fx-opacity: 0.6; -fx-border-color: -at-accent; }
+.today-card > .card-title { -fx-font-size: 12.5px; -fx-font-weight: bold; }
+.today-card > .card-title:leads:hover, .today-card > .card-title:leads:focused { -fx-text-fill: -at-accent; }
+.today-card > .since { -fx-font-size: 11px; -fx-text-fill: -at-text-faint; }
+.today-card > .card-more { -fx-opacity: 0; }
+.today-card:hover > .card-more, .today-card > .card-more:focused, .today-card > .card-more:showing { -fx-opacity: 1; }
+.today-card .nothing { -fx-text-fill: -at-text-muted; }
+.today-card .bone { -fx-background-color: -at-active; -fx-background-radius: 3; }
+
+/* What leads somewhere answers to the mouse. */
+.today-lead { -fx-background-color: transparent; -fx-background-radius: 4; -fx-background-insets: 0 4; }
+.today-market { -fx-background-insets: 0 1; }
+.today-lead:leads:hover, .today-lead:named { -fx-background-color: -at-hover; }
+.today-lead:focused { -fx-border-color: -at-accent; -fx-border-radius: 4; -fx-border-insets: 0 4; }
+
+/* Lines. */
+.today-line > .lead { -fx-text-fill: -at-text-muted; }
+.today-line > .text { -fx-font-size: 12.5px; }
+.today-line > .note { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.today-line > .value { -fx-font-size: 12.5px; }
+.today-line > .change { -fx-font-size: 12.5px; -fx-font-weight: bold; }
+.today-line > .change.plain { -fx-font-weight: normal; }
+.today-line > .own-mark { -fx-background-color: -at-accent; -fx-background-radius: 1.5; }
+.today-line.past > .label { -fx-opacity: 0.55; }
+.today-head > .value { -fx-font-size: 20px; -fx-font-weight: bold; }
+.today-head > .change { -fx-font-size: 14px; -fx-font-weight: bold; }
+.today-head > .note, .today-head > .lead { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.today.roomy .today-line > .text, .today.roomy .today-line > .value, .today.roomy .today-line > .change { -fx-font-size: 13.5px; }
+.today.roomy .today-line > .note { -fx-font-size: 12px; }
+
+.today-lead > .sparkline.unmeasured .line { -fx-stroke: -at-text-muted; }
+.today-lead > .sparkline.unmeasured .area { -fx-fill: transparent; }
+.today-lead > .sparkline.unmeasured .end { -fx-fill: -at-text-muted; }
+
+/* Markets. */
+.today-market > .name { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; }
+.today-market > .change { -fx-font-size: 12.5px; -fx-font-weight: bold; }
+.today-market > .price { -fx-font-size: 14px; -fx-font-weight: bold; }
+.today-market > .note { -fx-font-size: 11px; -fx-text-fill: -at-text-faint; }

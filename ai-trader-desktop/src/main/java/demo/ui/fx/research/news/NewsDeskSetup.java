@@ -61,6 +61,8 @@ final class NewsDeskSetup {
                 if (now == ConnectionController.State.CONNECTED) desk.read();
             });
         }
+        // A key or a feed the user sets up elsewhere brings its headlines without a click here.
+        MarketIntel.get().onSourcesChanged(desk::read);
         if (setup.context().watchlists() != null) setup.context().watchlists().observe(lists -> desk.arrangeSoon());
         return desk.start();
     }

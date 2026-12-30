@@ -54,6 +54,7 @@ final class NewsPanel implements WorkspacePanel {
         view.setOnSecurity(this::follow);
         view.setOnAsk(this::askAdvisor);
         view.setOnThesis(this::thesis);
+        view.setOnSources(() -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.DATA_SOURCES)));
         apply(state);
     }
 

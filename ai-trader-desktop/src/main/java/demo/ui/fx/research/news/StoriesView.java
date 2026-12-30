@@ -155,6 +155,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private Consumer<NewsSettings> onSettings = settings -> { };
     private Consumer<NewsStory> onAsk = story -> { };
     private Consumer<NewsStory> onThesis = story -> { };
+    private Runnable onSources;
 
     private NewsSettings settings = new NewsSettings(Scope.THIS);
     private Instrument instrument;
@@ -323,6 +324,11 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         onThesis = handler;
         thesis.setVisible(true);
         thesis.setManaged(true);
+    }
+
+    /** Opens the window that says which source delivers and what helps with one that does not. */
+    public void setOnSources(Runnable handler) {
+        onSources = handler;
     }
 
     /** The story the user has chosen, or the one that is open. */
@@ -613,6 +619,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     /** Shows a story the user wants to see; it is not new any more. */
     private void read(NewsStory story) {
+        // Whoever opened one meanwhile does not want the one another window asked for any more.
+        wanted = "";
         reader.show(story);
         Set<String> ids = new LinkedHashSet<>(Set.of(story.id()));
         story.reports().forEach(report -> ids.add(report.id()));
@@ -921,16 +929,12 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         CombinedNews combined = intel.news();
         SymbolMatch symbol = instrument == null ? SymbolMatch.none("") : context.research().find(SymbolLookup.class).map(lookup -> lookup.symbolOf(instrument)).orElse(SymbolMatch.none(""));
         String label = combined.importLabel();
-        MenuItem feeds = new MenuItem("Nachrichtenquellen …");
+        MenuItem delivering = new MenuItem("Datenquellen öffnen");
+        delivering.setDisable(onSources == null);
+        delivering.setOnAction(event -> onSources.run());
+        MenuItem feeds = new MenuItem("Feeds wählen …");
         feeds.setDisable(intel.feeds() == null);
-        feeds.setOnAction(event -> {
-            if (MarketIntelUi.askFeeds(ExportActions.window(this))) readAgain(combined);
-        });
-        MenuItem contact = new MenuItem("SEC-Kontaktangabe …");
-        contact.setOnAction(event -> demo.ui.fx.setup.access.Accesses.running().ifPresent(accesses -> {
-            accesses.open(ExportActions.window(this), demo.ui.fx.research.sources.SourceCatalog.SEC.id());
-            readAgain(combined);
-        }));
+        feeds.setOnAction(event -> MarketIntelUi.askFeeds(ExportActions.window(this)));
         MenuItem market = new MenuItem(label + "-Marktnachrichten aus der Zwischenablage einfügen");
         market.setOnAction(event -> paste(combined, null));
         MenuItem company = new MenuItem(label + "-Nachrichten zu " + (symbol.known() ? symbol.symbol() : "diesem Wert") + " aus der Zwischenablage einfügen");
@@ -945,7 +949,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         assign.setOnAction(event -> {
             if (MarketIntelUi.askSymbol(ExportActions.window(this), instrument, symbol)) readAgain(combined);
         });
-        return new Menu("Quellen", null, feeds, contact, new SeparatorMenuItem(), market, company, page, assign);
+        return new Menu("Quellen", null, delivering, feeds, new SeparatorMenuItem(), market, company, page, assign);
     }
 
     private void readAgain(CombinedNews combined) {

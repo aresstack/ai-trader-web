@@ -110,7 +110,20 @@ class SignalSourceTest {
         Candidate idea = find(new Measured().signal("Schwankt stark", Verdict.BETTER, 3.0, 0.5, 2.4).signal("Verlässlich", Verdict.BETTER, 1.6, 0.5, 0.2)).getFirst();
         assertEquals(2, idea.reasons().size());
         assertTrue(idea.reasons().getFirst().text().contains("„Verlässlich“"), idea.reasons().toString());
+        assertEquals("Dazu kommt das Signal „Schwankt stark“, danach blieben im Mittel +2,5 %.", idea.reasons().getLast().text());
         assertEquals("Verlässlich", idea.record().rule());
+    }
+
+    @Test void manySignalsOfTheSameDaysAreOneMoreReason() {
+        Candidate idea = find(new Measured().signal("Eins", Verdict.BETTER, 3.0, 0.5, 0.2).signal("Zwei", Verdict.BETTER, 2.9, 0.5, 0.3).signal("Drei", Verdict.BETTER, 2.8, 0.5, 0.4)
+                .signal("Vier", Verdict.BETTER, 2.7, 0.5, 0.5).signal("Fünf", Verdict.BETTER, 2.6, 0.5, 0.6).signal("Sechs", Verdict.BETTER, 2.5, 0.5, 0.7)
+                .signal("Schlecht", Verdict.WORSE, -1.2, 0.6, 0.6).signal("Schlechter", Verdict.WORSE, -2.2, 0.6, 0.6).signal("Auch schlecht", Verdict.WORSE, -1.1, 0.6, 0.6)).getFirst();
+        assertEquals(2, idea.reasons().size(), idea.reasons().toString());
+        assertEquals("Dazu kommen 5 weitere Signale dieser Tage, nach denen es meist besser lief als sonst: „Zwei“ (+2,4 %), „Drei“ (+2,3 %), „Vier“ (+2,2 %) und 2 weitere.",
+                idea.reasons().getLast().text());
+        assertTrue(idea.objections().getFirst().text().startsWith("Signal „Schlechter“ vom 9. März"), idea.objections().toString());
+        assertEquals("Dazu kommen 2 weitere Signale dieser Tage, nach denen es meist schlechter lief als sonst: „Schlecht“ (−1,7 %), „Auch schlecht“ (−1,6 %).",
+                idea.objections().getLast().text());
     }
 
     @Test void aSignalWithoutADifferenceSaysNothing() {

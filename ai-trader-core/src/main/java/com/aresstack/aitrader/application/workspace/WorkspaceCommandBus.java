@@ -231,7 +231,12 @@ public final class WorkspaceCommandBus implements CommandBus {
             case Undo ignored -> perspectives.history().undo().map(step -> CommandResult.ok(workspace().state()))
                     .orElseGet(() -> CommandResult.failed(workspace().state(), "Es gibt nichts mehr, was sich rückgängig machen lässt."));
             case PrepareOrder prepare -> prepareOrder(workspace(), prepare);
-            case OpenNewsArticle open -> emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
+            case OpenNewsArticle open -> {
+                // An article needs the window it is read in: one that is put away comes back, and without any there is a new one.
+                CommandResult window = openPanel(workspace(), OpenPanel.of(PanelKind.NEWS));
+                emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
+                yield window;
+            }
             case Connect ignored -> { connection.connect(); yield CommandResult.ok(workspace().state()); }
             case Disconnect ignored -> { connection.disconnect(); yield CommandResult.ok(workspace().state()); }
         };

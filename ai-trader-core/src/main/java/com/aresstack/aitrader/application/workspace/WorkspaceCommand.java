@@ -383,6 +383,7 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Shows a report for reading in the news window, which is opened or brought to the front for it. */
     record OpenNewsArticle(String articleId) implements WorkspaceCommand { }
 
     record Connect() implements WorkspaceCommand { }

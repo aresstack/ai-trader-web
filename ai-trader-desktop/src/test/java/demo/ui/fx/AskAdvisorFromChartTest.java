@@ -71,6 +71,8 @@ class AskAdvisorFromChartTest {
         });
         try {
             await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));
+            // From the start page to where the windows are.
+            application.workspaces().execute(new com.aresstack.aitrader.application.workspace.WorkspaceCommand.ActivatePerspective("market")).get(10, TimeUnit.SECONDS);
             DeskToolbox tools = application.toolbox();
             String chartId = call(tools, "view_open", Map.of("kind", "chart", "instrument", "Demo Bank")).split(" ")[1];
             call(tools, "view_set", Map.of("panel", chartId, "setting", "Zeitraum", "value", "1 Jahr"));

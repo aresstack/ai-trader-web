@@ -23,7 +23,7 @@ public final class SourceCatalog {
             "Schlagzeilen zu einer Aktie über Monate zurück und die Rubriken von Top News bis Ad-hoc, ohne Anmeldung",
             "öffentliche Seiten, sparsam gelesen; nur Überschrift, Zeit und Link");
     public static final DataSource FEEDS = new DataSource("feeds", "Börsen-Feeds", Group.NEWS,
-            "Schlagzeilen der Verlage und Behörden, die unter „Nachrichtenquellen“ eingeschaltet sind", "kostenlos; nur Überschrift, Kurztext und Link");
+            "Schlagzeilen der Verlage und Behörden, deren Feeds eingeschaltet sind", "kostenlos; nur Überschrift, Kurztext und Link");
     public static final DataSource SUBSCRIPTIONS = new DataSource("abo", "Nachrichten-Abos", Group.NEWS,
             "Feeds und Suchen, die du oder ein Berater abonniert hat, auch zum Weltgeschehen ohne Finanzbezug; news_subscriptions nennt sie",
             "je Abo die Bedingungen seines Anbieters; gelesen höchstens alle 30 Minuten");

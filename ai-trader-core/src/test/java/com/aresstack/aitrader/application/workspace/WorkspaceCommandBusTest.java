@@ -200,6 +200,22 @@ class WorkspaceCommandBusTest {
         assertEquals(new PanelSettings.NewsSettings(StoryFilter.Scope.THIS), bus.workspace().state().panel(second).orElseThrow().settings());
     }
 
+    @Test void anArticleBringsTheWindowItIsReadInAlong() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        for (PanelState open : List.copyOf(bus.workspace().state().panels())) bus.execute(new ClosePanel(open.panelId())).get();
+        events.clear();
+        CommandResult opened = bus.execute(new OpenNewsArticle("demo-1")).get();
+        assertEquals(List.of(PanelKind.NEWS), opened.state().panels().stream().map(PanelState::kind).toList());
+        assertInstanceOf(NewsArticleOpened.class, events.getLast(), "told after the window is there, so the window hears it");
+        // Put away at the side, it comes back instead of being opened a second time.
+        bus.execute(new ShowTool(opened.reference(), false)).get();
+        assertFalse(bus.workspace().state().tools().isOpen(opened.reference()));
+        CommandResult again = bus.execute(new OpenNewsArticle("demo-2")).get();
+        assertEquals(opened.reference(), again.reference());
+        assertTrue(again.state().tools().isOpen(opened.reference()));
+        assertEquals(1, again.state().panels().size());
+    }
+
     @Test void panelWindowsMoveMaximizeAndFocusThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         // A kind the market overview does not place itself (its chart and quote start at fixed places).
@@ -408,6 +424,8 @@ class WorkspaceCommandBusTest {
 
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
+        assertTrue(bus.execute(new ActivatePerspective("market")).get().ok());
+        perspectives.active().observe(events::add);
         WorkspaceState state = bus.workspace().state();
         assertTrue(state.isToolOpen(PanelKind.WATCHLIST), "market template opens the watchlist");
         assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.SEARCH, true)).get().ok());
@@ -489,7 +507,8 @@ class WorkspaceCommandBusTest {
         WorkspaceConfiguration stored = PerspectiveTemplates.byId("analysis").orElseThrow();
         stored = new WorkspaceConfiguration(stored.id(), stored.name(), stored.tools(), stored.panels(),
                 Map.of("A", new WorkspaceConfiguration.SelectionReference("SAP", "SAP SE", "SAP.FRA")));
-        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis"));
+        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis",
+                PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::id).toList()));
         WorkspaceCommandBus bus = bus(Runnable::run);
         assertEquals("analysis", perspectives.activeId(), "last active perspective restored");
         bus.restoreAllSelections();
