@@ -99,8 +99,11 @@ class AlertNoticesTest {
     /** What is found out about an alarm once its card is up, and who does it. */
     private Consumer<AlertNotices.Card> found = card -> { };
     private Executor worker = Runnable::run;
+    /** Whoever is asked for more fails. */
+    private boolean broken;
     private final AlertNotices.Background background = new AlertNotices.Background() {
         @Override public AlertReason reason(Alert alert) {
+            if (broken) throw new IllegalStateException("Quelle kaputt");
             return reason;
         }
 
@@ -142,7 +145,13 @@ class AlertNoticesTest {
         }, market, clock, Runnable::run);
         notices = new AlertNotices(desk, notifications, (notice, stays) -> mentioned.add(notice), new AlertNotices.Places() {
             @Override public Runnable of(Alert alert) {
+                if (broken) throw new IllegalStateException("Fenster kaputt");
                 return () -> opened.add(alert.name());
+            }
+
+            @Override public Optional<Notice.Action> next(Alert alert) {
+                if (broken) throw new IllegalStateException("Übungskonto kaputt");
+                return Optional.empty();
             }
 
             @Override public Runnable list() {
@@ -194,6 +203,16 @@ class AlertNoticesTest {
         price(DEMO, "98.20");
         assertEquals("98,20 €, −1,8 % heute\n\n06:35 gemeldet: Demo Industrie senkt die Prognose", told.getFirst().text());
         assertEquals("Demo Industrie ist unter 98,50 Euro gefallen, minus 1,8 Prozent, dazu gibt es eine Meldung.", told.getFirst().spoken());
+    }
+
+    @Test void theCardComesWhateverGoesWrongElsewhere() {
+        below(DEMO, "98.50");
+        price(DEMO, "99.80");
+        broken = true;
+        price(DEMO, "98.20");
+        assertEquals(List.of("Demo Industrie AG unter 98,50 €"), told.stream().map(Notice::title).toList());
+        assertEquals("98,20 €, −1,8 % heute", told.getFirst().text());
+        assertEquals(List.of("Später"), told.getFirst().actions().stream().map(Notice.Action::label).toList());
     }
 
     @Test void whatIsFoundOutMeanwhileComesOntoTheSameCard() {

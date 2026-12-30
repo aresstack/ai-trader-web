@@ -151,8 +151,10 @@ sonst höchstens alle fünf Sekunden, damit unter der Maus nichts wegspringt.
 
 - **Das Symbol** links sagt den Zustand und schaltet ihn um: ausgelöst → gesehen, beobachtet → aus, erledigt oder aus → an.
   Ein Vorschlag wird mit ✓ und ✕ in seiner Zeile beantwortet. Diese Knöpfe darf kein Berater drücken.
-- **Schmal** steht der Alarm unter dem Namen, sobald für die Spalte „Alarm“ kein Platz mehr ist. Breit hat er eine eigene
-  Spalte, dazu kommen Kurs und die kleine Kurslinie (`AlertCourse`) der letzten 60 Tage mit der Marke darin.
+- **Schmal** steht der Alarm unter dem Namen, sobald für die Spalte „Alarm“ kein Platz mehr ist. Er nimmt dann die ganze Breite
+  der Zeile, und der Stand rückt nach oben neben den Namen. Ein zu langer Name wird gekürzt wie in der Watchlist (`ShortName`).
+  Breit hat der Alarm eine eigene Spalte, dazu kommen Kurs und die kleine Kurslinie (`AlertCourse`) der letzten 60 Tage mit
+  der Marke darin.
 - **Die Auswahl** über der Liste zeigt alle, nur überwachte, nur ausgelöste oder nur die des Werts im Fokus; ein Schein
   zählt dabei für seinen Basiswert. Sie bleibt über den Neustart (`alerts/window.json`).
 - **Eine angeklickte Zeile** nimmt den Wert in den Fokus, ein Doppelklick oder „Zeigen“ führt dorthin, wo der Alarm
@@ -219,7 +221,8 @@ Geprüft mit `AlertToolsTest` im laufenden Programm und `AlertSettingsTest`.
 ## Regeln der Überwachung
 
 - **Nur der Wechsel zählt.** Ein Alarm löst aus, wenn der Kurs die Marke von der anderen Seite erreicht oder
-  überspringt. Steht er beim Setzen schon jenseits, muss er erst zurück.
+  überspringt. Steht er beim Setzen schon jenseits, muss er erst zurück. Als Anfang zählt der Kurs, der dort beim Setzen
+  bekannt ist, auch wenn der Handelsplatz erst danach gefunden wird.
 - **Jedes Mal** heißt: nach dem Auslösen muss der Kurs die Marke um 0,2 % verlassen, ehe sie wieder zählt.
 - **Ein Abo je Handelsplatz**, egal wie viele Alarme darauf liegen (`AlertFeed`).
 - **Nichts geht verloren.** Jeder Alarm weiß, bis wann er beobachtet wurde. Fehlen mehr als zwei Minuten
@@ -284,7 +287,8 @@ Demo Chemie AG: −9,1 %
 Call 70,00 €: 0,148 €, −83 %
 ```
 
-Die Karte steht sofort da. Was erst gelesen werden muss, sucht `AlertBackground` danach und trägt es mit `amend` nach.
+Die Karte steht sofort da. Was erst gelesen werden muss, sucht `AlertBackground` danach und trägt es mit `amend` nach. Was
+andere Teile des Programms wissen, ergänzt die Karte nur: Geht dort etwas schief, kommt sie trotzdem.
 
 - **Der Grund** (`AlertReason`): „nach den Zahlen von heute Morgen“ steht neben dem Kurs, wenn es im Ereigniskalender steht.
   Darunter kommt die wichtigste Nachricht über den Wert selbst seit dem letzten Börsenschluss (`NewsDesk`). Dass sie der
@@ -294,7 +298,8 @@ Die Karte steht sofort da. Was erst gelesen werden muss, sucht `AlertBackground`
   fragt nicht jeder Alarm die Quellen und das Sprachmodell.
 - **Die eigenen Positionen** (`OwnPositions`): die Aktie selbst und jeder Schein darauf, im Depot der Bank und im
   Übungskonto. Scheine folgen ihrer Aktie erst einen Moment später, deshalb werden ihre Kurse nach zwei Sekunden gelesen.
-- **Beim Alarm auf einen Schein** steht unter seinem Kurs, was die Aktie dahinter macht.
+- **Beim Alarm auf einen Schein** steht unter seinem Kurs, was die Aktie dahinter macht. Kommt ein Knock-out näher, steht dort
+  die Aktie mit der Schwelle, und darunter, was der eigene Schein gerade bringt.
 - Verpasste Alarme bekommen nichts davon: Was damals galt, weiß niemand mehr, und was jetzt gilt, passt nicht dazu.
 
 Im ganzen Programm prüfen das `AlertsInTheProgramTest` und `AlertCardTest`, die Karten einzeln `NoticeCenterTest` und
