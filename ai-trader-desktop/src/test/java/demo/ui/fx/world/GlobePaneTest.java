@@ -134,6 +134,9 @@ class GlobePaneTest {
                 @Override public void mapped(Mode mode) {
                     heard.add("mode " + mode);
                 }
+
+                @Override public void learnt() {
+                }
             });
             pane.show(MARKS);
             Scene scene = new Scene(pane, width, height);
@@ -189,8 +192,8 @@ class GlobePaneTest {
         String meaning = onFx(() -> pane.globe().legendMeaning());
         assertTrue(meaning.contains("−2 %") && meaning.contains("+2 %") && meaning.contains("Schluss des Handelstags davor"), meaning);
         String status = status();
-        assertTrue(status.contains("Kurse · 33 von 33 Leitindizes · Stand Mo. 28.12."), status);
-        assertTrue(status.contains("Termine · 3 in 7 Tagen, 2 Länder"), status);
+        assertTrue(status.contains("33 von 33 Leitindizes · Stand Mo. 28.12."), status);
+        assertTrue(status.contains("3 Termine in 7 Tagen, 2 Länder"), status);
         onFx(() -> {
             pane.visit("DE");
             return null;
@@ -252,8 +255,8 @@ class GlobePaneTest {
             return null;
         });
         settle();
-        assertTrue(status().contains("Kurse · für die Zukunft gibt es keine"), status());
-        assertTrue(status().contains("Termine · 2 in 7 Tagen, 2 Länder"), status());
+        assertTrue(status().contains("Für die Zukunft gibt es keine Kurse"), status());
+        assertTrue(status().contains("2 Termine in 7 Tagen, 2 Länder"), status());
     }
 
     /** The scale takes the mouse for its tooltip, but the globe still follows the hand there. */
@@ -386,7 +389,7 @@ class GlobePaneTest {
                 List<Label> waiting = waiting();
                 assertEquals(1, waiting.size(), "lines with a loading sign");
                 assertTrue(waiting.get(0).getGraphic().getBoundsInParent().getWidth() > 6, "the sign has a size");
-                return List.copyOf(((VBox) card).getChildren());
+                return List.copyOf(cardRows().getChildren());
             });
             double angle = onFx(() -> sign(waiting().get(0)).getRotate());
             Thread.sleep(200);
@@ -402,13 +405,39 @@ class GlobePaneTest {
                 assertFalse(texts.stream().anyMatch(text -> text.contains("geladen")), texts.toString());
                 assertTrue(waiting().isEmpty(), "no loading sign is left when all is read");
                 // The rows that stayed are the same nodes: the index line was rewritten where it stood.
-                List<Node> after = ((VBox) pane.lookup(".globe-card")).getChildren();
-                for (int row = 0; row < 3; row++) assertSame(rows.get(row), after.get(row), "row " + row + " was rebuilt");
+                List<Node> after = cardRows().getChildren();
+                for (int row = 0; row < 2; row++) assertSame(rows.get(row), after.get(row), "row " + row + " was rebuilt");
                 return null;
             });
         } finally {
             release.countDown();
         }
+    }
+
+    /** A mode that cannot be chosen says why, and which index has no price is told for the very country. */
+    @Test void aGreyModeSaysWhyAndEachCountryItsOwnReason() throws Exception {
+        open((index, sessions) -> {
+            throw new IllegalStateException(index.countryCode().equals("CN") ? "Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar."
+                    : "Die gespeicherten Kurse stehen noch nicht bereit.");
+        }, Mode.MARKETS, 900, 600);
+        settle();
+        onFx(() -> {
+            assertTrue(pane.modeButton(Mode.MARKETS).isDisabled());
+            assertEquals("Kurse: Keine Kurse der Leitindizes: Die gespeicherten Kurse stehen noch nicht bereit", pane.reason(Mode.MARKETS));
+            assertFalse(pane.modeButton(Mode.EVENTS).isDisabled());
+            pane.visit("CN");
+            return null;
+        });
+        settle();
+        List<String> china = onFx(() -> texts("globe-card"));
+        assertTrue(china.contains("kein Kurs: comdirect liefert dazu keinen Kurs"), china.toString());
+        onFx(() -> {
+            pane.visit("DE");
+            return null;
+        });
+        settle();
+        List<String> germany = onFx(() -> texts("globe-card"));
+        assertTrue(germany.contains("kein Kurs: Die gespeicherten Kurse stehen noch nicht bereit"), germany.toString());
     }
 
     /** As the desk shows it: in a window whose title bar carries the map modes, wide and narrow. */
@@ -443,12 +472,16 @@ class GlobePaneTest {
     // ── Help ────────────────────────────────────────────────────
 
     private String status() throws Exception {
-        return onFx(() -> String.join("\n", pane.status()));
+        return onFx(() -> pane.status().stream().map(line -> line.text() + " " + line.more()).collect(java.util.stream.Collectors.joining("\n")));
     }
 
     private List<String> texts(String styleClass) {
         return pane.lookup("." + styleClass).lookupAll(".label").stream()
                 .map(node -> ((Label) node).getText()).filter(text -> text != null && !text.isEmpty()).toList();
+    }
+
+    private VBox cardRows() {
+        return (VBox) ((javafx.scene.control.ScrollPane) pane.lookup(".globe-card-body")).getContent();
     }
 
     /** The lines of the card that carry the turning loading sign. */
@@ -470,7 +503,7 @@ class GlobePaneTest {
         for (int quiet = 0, round = 0; quiet < 3 && round < 60; round++) {
             Thread.sleep(60);
             for (int thread = 0; thread < 2; thread++) worker.submit(() -> { }).get(30, TimeUnit.SECONDS);
-            quiet = onFx(() -> pane.globe().mapCurrent() && pane.status().stream().noneMatch(line -> line.contains("lädt") || line.contains("geladen"))) ? quiet + 1 : 0;
+            quiet = onFx(() -> pane.globe().mapCurrent() && pane.status().stream().map(WorldStatus.Line::text).noneMatch(line -> line.contains("lädt") || line.contains("geladen"))) ? quiet + 1 : 0;
         }
     }
 

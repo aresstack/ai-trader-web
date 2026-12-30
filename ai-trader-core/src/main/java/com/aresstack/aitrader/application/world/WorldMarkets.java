@@ -6,7 +6,9 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +24,10 @@ import java.util.function.Consumer;
  * @param asked     indexes asked for so far
  * @param failed    indexes the source failed on; an index it simply does not know is not a failure
  * @param failure   the first failure in the source's words; empty when none failed
+ * @param missing   ISO code to why the country's index has no closes: the source's words when it failed, empty when the
+ *                  source answered that it has none
  */
-public record WorldMarkets(Map<String, Series> byCountry, int asked, int failed, String failure) {
+public record WorldMarkets(Map<String, Series> byCountry, int asked, int failed, String failure, Map<String, String> missing) {
     /** A close older than this many days before the day asked for says nothing about that day. */
     static final int STALE_DAYS = 6;
 
@@ -59,12 +63,13 @@ public record WorldMarkets(Map<String, Series> byCountry, int asked, int failed,
 
     public WorldMarkets {
         Map<String, Series> copy = new LinkedHashMap<>(byCountry);
-        byCountry = java.util.Collections.unmodifiableMap(copy);
+        byCountry = Collections.unmodifiableMap(copy);
         failure = failure == null ? "" : failure;
+        missing = Map.copyOf(missing);
     }
 
     public static WorldMarkets none() {
-        return new WorldMarkets(Map.of(), 0, 0, "");
+        return new WorldMarkets(Map.of(), 0, 0, "", Map.of());
     }
 
     /**
@@ -76,6 +81,7 @@ public record WorldMarkets(Map<String, Series> byCountry, int asked, int failed,
     public static WorldMarkets read(List<LeadIndex> indexes, WorldMarketSource source, int sessions,
                                     Consumer<WorldMarkets> progress) {
         Map<String, Series> byCountry = new LinkedHashMap<>();
+        Map<String, String> missing = new HashMap<>();
         int asked = 0;
         int failed = 0;
         String failure = "";
@@ -84,19 +90,19 @@ public record WorldMarkets(Map<String, Series> byCountry, int asked, int failed,
             asked++;
             try {
                 source.closes(index, sessions).filter(series -> !series.closes().isEmpty())
-                        .ifPresent(series -> byCountry.put(index.countryCode(), series));
+                        .ifPresentOrElse(series -> byCountry.put(index.countryCode(), series), () -> missing.put(index.countryCode(), ""));
             } catch (RuntimeException unreadable) {
                 failed++;
-                if (failure.isEmpty()) {
-                    failure = unreadable.getMessage() == null || unreadable.getMessage().isBlank()
-                            ? unreadable.getClass().getSimpleName() : unreadable.getMessage();
-                }
+                String reason = unreadable.getMessage() == null || unreadable.getMessage().isBlank()
+                        ? unreadable.getClass().getSimpleName() : unreadable.getMessage();
+                missing.put(index.countryCode(), reason);
+                if (failure.isEmpty()) failure = reason;
             }
             if (progress != null && asked % 4 == 0 && asked < indexes.size()) {
-                progress.accept(new WorldMarkets(byCountry, asked, failed, failure));
+                progress.accept(new WorldMarkets(byCountry, asked, failed, failure, missing));
             }
         }
-        return new WorldMarkets(byCountry, asked, failed, failure);
+        return new WorldMarkets(byCountry, asked, failed, failure, missing);
     }
 
     /**

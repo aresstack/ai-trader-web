@@ -47,7 +47,7 @@ final class ShareView extends BorderPane {
 
     private final Label name = new Label();
     private final Label about = new Label();
-    private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück zu den Vorgängen");
+    private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück");
     private final ListView<Place> places = new ListView<>();
     private final EmptyState empty = new EmptyState(Icons.GLOBE, "");
     private Company company;
@@ -90,9 +90,10 @@ final class ShareView extends BorderPane {
         setCenter(places);
     }
 
-    void showBack(boolean wanted) {
+    void showBack(boolean wanted, String where) {
         back.setVisible(wanted);
         back.setManaged(wanted);
+        back.setTooltipText(where);
     }
 
     /**

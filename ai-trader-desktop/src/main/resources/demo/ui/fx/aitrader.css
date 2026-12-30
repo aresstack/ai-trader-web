@@ -444,6 +444,8 @@
 .world-mode:focused { -fx-border-color: -at-border-strong; }
 .world-mode:disabled { -fx-opacity: 1; -fx-cursor: default; }
 .world-mode:disabled .icon { -fx-opacity: 0.2; }
+/* Turns around the sign of a map mode whose data are being read. */
+.world-mode-reading { -fx-min-width: 18; -fx-min-height: 18; -fx-pref-width: 18; -fx-pref-height: 18; -fx-max-width: 18; -fx-max-height: 18; -fx-progress-color: -at-text-faint; }
 .tool-window.drop-target { -fx-border-color: -at-accent; -fx-border-width: 2; }
 .status-dot { -fx-min-width: 8; -fx-min-height: 8; -fx-max-width: 8; -fx-max-height: 8; -fx-background-radius: 4; -fx-background-color: -at-up; }
 .status-dot.offline { -fx-background-color: -at-text-faint; }

@@ -24,6 +24,15 @@ public interface WorkspacePanel extends AutoCloseable {
         return null;
     }
 
+    /**
+     * What opens below the window's name in its title bar while the mouse rests there: for what one wants to know now
+     * and then and need not see all the time. Asked each time it opens; null for nothing. An advisor reaches the same
+     * by other ways, so it holds nothing that cannot be found elsewhere in the window or in its tools.
+     */
+    default Node titleCard() {
+        return null;
+    }
+
     default List<MenuItem> options() {
         return List.of();
     }

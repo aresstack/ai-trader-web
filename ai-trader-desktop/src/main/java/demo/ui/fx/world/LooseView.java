@@ -18,7 +18,7 @@ import java.util.List;
 
 /** The reports that belong to no event, day by day. */
 final class LooseView extends BorderPane {
-    private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück zu den Vorgängen");
+    private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück");
     private final Label course = new Label();
     private final ReportsView reports;
 
@@ -41,9 +41,10 @@ final class LooseView extends BorderPane {
         setCenter(reports);
     }
 
-    void showBack(boolean wanted) {
+    void showBack(boolean wanted, String where) {
         back.setVisible(wanted);
         back.setManaged(wanted);
+        back.setTooltipText(where);
     }
 
     /** @param place the chosen country or region; empty for the whole world */
