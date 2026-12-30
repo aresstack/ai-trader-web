@@ -65,7 +65,8 @@ public final class PullbackText {
 
     /** "Di 29.12." */
     public static String day(LocalDate day) {
-        return day == null ? "" : DAY.format(day).replace(".,", ",");
+        // "Di. 29.12." reads like two sentences.
+        return day == null ? "" : DAY.format(day).replaceFirst("\\.", "");
     }
 
     /** "29.12.2026" */
@@ -119,6 +120,23 @@ public final class PullbackText {
     public static String outcome(SimilarCases.Outcome outcome) {
         return "in " + share(outcome.higher()) + " höher (sonst " + share(outcome.usualHigher()) + "), im Mittel " + percent(outcome.mean())
                 + " (sonst " + percent(outcome.usualMean()) + ")";
+    }
+
+    /**
+     * "Die Hälfte dieser Fälle hatte den Rückgang nach 34 Handelstagen aufgeholt. Ein Schein sollte deshalb noch
+     * mindestens 5 Monate laufen." Empty with too few cases.
+     *
+     * @param product what the user trades, as the subject of a sentence, e.g. "Ein Optionsschein"; empty for shares
+     */
+    public static String recovery(SimilarCases cases, String product) {
+        if (cases == null || cases.recovery() == null || !cases.recovery().enough()) return "";
+        SimilarCases.Recovery recovery = cases.recovery();
+        if (recovery.sessions() <= 0) {
+            return "Nur " + share(recovery.share()) + " dieser Fälle hatten den Rückgang binnen eines Jahres aufgeholt.";
+        }
+        String text = "Die Hälfte dieser Fälle hatte den Rückgang nach " + recovery.sessions() + (recovery.sessions() == 1 ? " Handelstag" : " Handelstagen") + " aufgeholt.";
+        if (product == null || product.isBlank()) return text;
+        return text + " " + product + " sollte deshalb noch mindestens " + recovery.months().orElse(2) + " Monate laufen.";
     }
 
     /** One line for the list: "62 % höher nach 20 Tagen", or that there are too few cases. */

@@ -3,6 +3,7 @@ package demo.ui.fx.research.etf;
 import com.aresstack.aitrader.adapter.finviz.etf.FinvizEtfTable;
 import com.aresstack.aitrader.analysis.research.etf.EtfScreener;
 import com.aresstack.aitrader.analysis.research.etf.EtfVariants;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -42,7 +43,8 @@ public final class EtfFeature {
         };
         EtfWorkbench bench = new EtfWorkbench(new EtfFiles(setup.folder("etf")), search, context.overview()::listings,
                 context.overview()::marketData, context.orderCapabilities(), context.trading().costs(), new FinvizEtfTable(),
-                setup.environment().clock(), () -> context.trading().data().brokerCosts(), web(setup));
+                setup.environment().clock(), () -> context.trading().data().brokerCosts(), web(setup),
+                setup.services().findOr(CurrencyRates.class, CurrencyRates.none()));
         // Other features and a later assistant reach the screener and the cost comparison by their class.
         setup.services().provide(EtfScreener.class, bench.screener());
         setup.services().provide(EtfVariants.class, bench.variants());

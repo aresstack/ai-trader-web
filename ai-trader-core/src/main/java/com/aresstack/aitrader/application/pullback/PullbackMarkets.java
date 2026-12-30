@@ -24,8 +24,11 @@ public interface PullbackMarkets {
     /** The index a market is measured by. */
     record Benchmark(String isin, String name, HomeMarket market) { }
 
-    /** The stocks of a universe, each once; empty while they are not known. */
+    /** The stocks of a universe, each once; empty while they are not known. Blocking. */
     List<Member> members(PullbackUniverse universe);
+
+    /** The groups the collector of daily prices keeps the stocks of a universe under, the most important first; empty for the user's own. */
+    List<String> groups(PullbackUniverse universe);
 
     /** The sector of a stock; empty when none is known. */
     String sector(String isin);

@@ -26,8 +26,6 @@ import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
-import com.aresstack.aitrader.domain.trading.InstrumentRef;
-import com.aresstack.aitrader.domain.trading.data.ProductSheet;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -56,6 +54,7 @@ public final class DemoBroker implements BrokerSessionPort {
     private final DemoAppMarket market;
     private final DemoNews news;
     private final DemoSecurityInfo securityInfo;
+    private final DemoDerivatives derivatives;
     private final DemoDerivativeFinder finders;
     private final DemoIndexes indexes;
     private final DemoOrderCapabilities capabilities;
@@ -70,7 +69,9 @@ public final class DemoBroker implements BrokerSessionPort {
         market = new DemoAppMarket(supply.market(), environment.clock());
         news = new DemoNews(environment.clock());
         securityInfo = new DemoSecurityInfo(environment.clock(), this::lastPrice);
-        finders = new DemoDerivativeFinder(environment.clock(), this::sheetFields, this::bidAsk);
+        derivatives = new DemoDerivatives(supply.market(), environment.clock());
+        supply.products(derivatives);
+        finders = new DemoDerivativeFinder(environment.clock(), derivatives);
         indexes = new DemoIndexes(environment.clock());
         capabilities = new DemoOrderCapabilities(Map.of("XETRA", DemoOrderCapabilities.EXCHANGE,
                 TradingFixtures.VENUE, DemoOrderCapabilities.REGIONAL, DemoMarket.DELAYED_VENUE, DemoOrderCapabilities.REGIONAL,
@@ -157,6 +158,8 @@ public final class DemoBroker implements BrokerSessionPort {
     /** The controls of the demo: script quotes, fills, an outage. */
     public DemoDataSupply supply() { return supply; }
     public DemoAppMarket market() { return market; }
+    /** The invented warrants and certificates, e.g. to pick one as an example. */
+    public DemoDerivatives derivatives() { return derivatives; }
     public AccountDataPort accountDataPort() { return supply.account(); }
     public InstrumentSearchPort instrumentSearchPort() { return market; }
     public ListingPort listingPort() { return market; }
@@ -184,27 +187,5 @@ public final class DemoBroker implements BrokerSessionPort {
         if (instrument == null || instrument.exchangeIds().isEmpty()) return null;
         MarketDataSnapshot snapshot = supply.market().load(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst()));
         return snapshot.last().map(MarketDataSnapshot.Quote::price).orElse(null);
-    }
-
-    private Map<String, String> sheetFields(Instrument product) {
-        try {
-            return supply.data().productSheet(InstrumentRef.of(product)).map(ProductSheet::fields).orElse(Map.of());
-        } catch (RuntimeException down) {
-            return Map.of();
-        }
-    }
-
-    private String[] bidAsk(Instrument product) {
-        try {
-            MarketDataSnapshot snapshot = supply.market().load(DemoMarket.listing(product, product.exchangeIds().getFirst()));
-            return new String[] {snapshot.bid().map(quote -> text(quote.price())).orElse(null),
-                    snapshot.ask().map(quote -> text(quote.price())).orElse(null)};
-        } catch (RuntimeException down) {
-            return null;
-        }
-    }
-
-    private static String text(BigDecimal price) {
-        return price.toPlainString().replace('.', ',');
     }
 }

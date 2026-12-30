@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.demo.trading.strategy.StrategyFixtures;
 import com.aresstack.aitrader.analysis.derivative.DerivativeModule;
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
 import com.aresstack.aitrader.analysis.strategy.StrategyModule;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostModule;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
@@ -73,7 +74,7 @@ class CatalogStrategiesReplayTest {
 
     private Evaluation evaluation(CostPlanning fees) {
         return new ReplayEvaluation(environment, RunStore.inMemory(), market, fees, DerivativeModule.create(environment, fees),
-                strategies, TradePlans.unavailable("test"), TradeHistory.unavailable("test"));
+                strategies, TradePlans.unavailable("test"), TradeHistory.unavailable("test"), CurrencyRates.none());
     }
 
     /** The demo discount call, valued long after the run, so the demo tariff knows its issuer and group. */

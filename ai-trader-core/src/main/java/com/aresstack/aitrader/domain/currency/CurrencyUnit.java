@@ -3,6 +3,7 @@ package com.aresstack.aitrader.domain.currency;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The unit a price is written in: a currency and how many of the units make one of it. London quotes
@@ -21,6 +22,8 @@ public record CurrencyUnit(String currency, int perUnit) {
             Map.entry("ILa", new CurrencyUnit("ILS", 100)), Map.entry("€", new CurrencyUnit("EUR", 1)),
             Map.entry("$", new CurrencyUnit("USD", 1)), Map.entry("US$", new CurrencyUnit("USD", 1)),
             Map.entry("£", new CurrencyUnit("GBP", 1)));
+    /** What sources write in the place of a currency for index points and for prices in percent. */
+    private static final Set<String> NO_CURRENCY = Set.of("PKT", "PTS", "XXP", "XXX", "PCT", "PRZ");
 
     /** Reads a code or sign as sources write it; empty when it names no currency, e.g. index points. */
     public static Optional<CurrencyUnit> of(String written) {
@@ -29,7 +32,7 @@ public record CurrencyUnit(String currency, int perUnit) {
         CurrencyUnit known = WRITTEN.get(text);
         if (known != null) return Optional.of(known);
         String code = text.toUpperCase(Locale.ROOT);
-        return code.matches("[A-Z]{3}") ? Optional.of(new CurrencyUnit(code, 1)) : Optional.empty();
+        return code.matches("[A-Z]{3}") && !NO_CURRENCY.contains(code) ? Optional.of(new CurrencyUnit(code, 1)) : Optional.empty();
     }
 
     /** The code amounts of this unit carry, e.g. "GBX" for pence. */
