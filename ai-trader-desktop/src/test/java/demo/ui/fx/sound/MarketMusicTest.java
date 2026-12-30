@@ -82,14 +82,15 @@ class MarketMusicTest {
         assertFalse(music.follows(chart));
     }
 
-    @Test void theRunningPriceBecomesNotesOverAHeldChord() {
+    @Test void theRunningPriceBecomesShortNotesAndNothingLiesUnderThem() {
         music.follow(chart);
         music.price(chart, 26400);
         second();
         assertEquals(1, opened);
-        assertTrue(sent.contains("program 0 4") && sent.contains("program 1 48") && sent.contains("program 2 46"));
+        assertTrue(sent.contains("program 0 4") && sent.contains("program 2 46"));
         assertTrue(sent.contains("on 0 72"), "the first price is the centre: " + sent);
-        assertEquals(5, count("on 1 "), "the chord of the neutral scale");
+        assertTrue(sent.contains("off 0 72"), "a note of the melody is short, it is not held until the next");
+        assertEquals(0, count("on 1 ") + count("on 3 ") + count("program 1 ") + count("program 3 "), "no chord and no bass in the background");
 
         music.price(chart, 26400.4);
         second();
@@ -161,7 +162,7 @@ class MarketMusicTest {
 
         Runnable spoken = voices.beginSpeaking();
         music.beat();
-        assertTrue(sent.contains("control 0 7 60") && sent.contains("control 1 7 60"), sent.toString());
+        assertTrue(sent.contains("control 0 7 60") && sent.contains("control 2 7 54"), sent.toString());
         assertEquals(MarketMusic.State.QUIETER, music.state());
         Runnable heard = voices.beginListening();
         music.beat();
@@ -173,7 +174,7 @@ class MarketMusicTest {
         assertFalse(voices.speaking() || voices.listening(), "an end counts only once");
         music.beat();
         // Full loudness again, on every track down to the last.
-        assertTrue(sent.subList(sent.lastIndexOf("control 0 7 0"), sent.size()).contains("control 3 7 84"));
+        assertTrue(sent.subList(sent.lastIndexOf("control 0 7 0"), sent.size()).contains("control 4 7 84"));
         assertEquals("control 8 7 108", sent.getLast());
     }
 
@@ -217,7 +218,7 @@ class MarketMusicTest {
         assertTrue(told.containsAll(List.of(MarketMusic.State.WAITING, MarketMusic.State.PLAYING, MarketMusic.State.SOUNDS_OFF)));
     }
 
-    @Test void aNewCandleLetsTheNoteGoAndMarksItQuietly() {
+    @Test void aNewCandleIsMarkedQuietlyAndStrikesNoMelodyNote() {
         music.follow(chart);
         music.price(chart, 26400);
         second();
@@ -226,7 +227,7 @@ class MarketMusicTest {
         music.price(chart, 26401);
         sent.clear();
         second();
-        assertEquals(List.of("off 0 72", "on 2 60", "on 2 67"), sent.subList(0, 3));
+        assertEquals(List.of("on 2 60", "on 2 67"), sent.subList(0, 2), "the melody's note has long ended by itself");
         assertEquals(0, count("on 0 "), "the change of candle strikes no melody note");
         second();
         assertTrue(sent.contains("off 2 60") && sent.contains("off 2 67"), "the mark ends by itself");
@@ -255,33 +256,8 @@ class MarketMusicTest {
         return candles;
     }
 
-    private int lastExpression() {
-        return Integer.parseInt(sent.stream().filter(line -> line.startsWith("control 1 11 ")).reduce((a, b) -> b).orElseThrow().substring(13));
-    }
-
-    @Test void theBackgroundIsSilentOnAStillMarketAndSwellsWithTheFluctuation() {
-        List<com.aresstack.aitrader.domain.Candle> still = candles(0.00005);
-        music.follow(chart);
-        music.candles(chart, still, still.size(), java.time.Duration.ofMinutes(1));
-        music.price(chart, still.getLast().close().doubleValue());
-        for (int i = 0; i < 20; i++) second();
-        assertEquals(0, lastExpression(), "a still market has no background");
-        assertEquals(0, count("on 3 "), "and no bass");
-
-        List<com.aresstack.aitrader.domain.Candle> restless = candles(0.001);
-        music.candles(chart, restless, restless.size(), java.time.Duration.ofMinutes(1));
-        for (int i = 0; i < 20; i++) {
-            music.price(chart, restless.getLast().close().doubleValue() + i % 2);
-            second();
-        }
-        assertTrue(lastExpression() > 50, "a restless market is heard in the strings: " + lastExpression());
-        assertTrue(count("on 3 36") >= 3, "and the bass sounds every four seconds: " + count("on 3 36"));
-        assertTrue(count("on 1 36") >= 4, "the strings are bowed anew every four seconds");
-    }
-
     @Test void eachPartCanBeLeftOut() {
         List<com.aresstack.aitrader.domain.Candle> restless = candles(0.001);
-        music.hear(MarketMusic.Part.BACKGROUND, false);
         music.hear(MarketMusic.Part.CANDLE, false);
         music.follow(chart);
         music.candles(chart, restless, restless.size(), java.time.Duration.ofMinutes(1));
@@ -293,19 +269,15 @@ class MarketMusicTest {
             second();
         }
         assertTrue(count("on 0 ") > 3, "the melody plays");
-        assertEquals(0, count("on 1 "), "no strings");
-        assertEquals(0, count("on 3 "), "no bass");
         assertEquals(0, count("on 2 "), "no harp for a new candle");
 
         music.hear(MarketMusic.Part.MELODY, false);
-        music.hear(MarketMusic.Part.BACKGROUND, true);
         sent.clear();
         for (int i = 0; i < 6; i++) {
             music.price(chart, 26900 + 40 * i);
             second();
         }
         assertEquals(0, count("on 0 "), "no melody");
-        assertTrue(count("on 1 ") > 0, "the background alone");
     }
 
     @Test void theLoudnessIsHeardAtOnce() {
@@ -326,13 +298,14 @@ class MarketMusicTest {
         assertTrue(sent.contains("control 0 7 0"), sent.toString());
     }
 
-    @Test void aMarketThatSendsNothingFadesOut() {
+    @Test void aMarketThatSendsNothingIsSilent() {
         music.follow(chart);
         music.price(chart, 26400);
         second();
+        sent.clear();
         for (int i = 0; i < 40; i++) second();
-        assertTrue(sent.contains("off 0 72"), "the held note is let go");
-        assertEquals("control 1 11 0", sent.stream().filter(line -> line.startsWith("control 1 11 ")).reduce((a, b) -> b).orElseThrow());
+        assertEquals(0, count("on "), "nothing sounds while no price comes: " + sent);
+        assertEquals(MarketMusic.State.WAITING, music.state());
     }
 
     @Test void withoutASoundOutputTheMusicSaysWhyAndStops() {

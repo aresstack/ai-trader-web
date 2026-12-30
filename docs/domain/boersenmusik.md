@@ -28,7 +28,7 @@ hinzusehen. Alles wird lokal aus festen Regeln berechnet: kein Modell, keine Anf
 | Neue Kerze | Der gehaltene Ton endet, ein leiser Harfenton markiert die Kerze. Die Melodie setzt in der mittleren Lage auf demselben Notennamen neu an und erklingt erst wieder mit dem nächsten echten Schritt. |
 | Übliche Spanne der letzten 20 Kerzen | Maßstab: ein Fünftel davon ist ein Schritt. Er gilt für die ganze Kerze. Ohne Kerzen sind es 0,02 % des Kurses. |
 | Trend (Mustererkennung, `AUTO_TREND`) | Tonart: Aufwärtstrend Dur, Abwärtstrend Moll, sonst eine Tonleiter ohne Terz. Sie folgt dem Markt, nie der eigenen Position. |
-| Unruhe der letzten 20 Kurse | Lautstärke des gehaltenen Streicherakkords (MIDI-Expression) und etwas mehr Anschlag der Melodie. |
+| Unruhe der letzten 20 Kurse | Etwas mehr Anschlag der Melodie. |
 | 15 Sekunden kein Kurs | Die Musik blendet aus. |
 
 Gespielt wird ein Kurs pro Sekunde, der jeweils neueste. Die Kerze der Musik ist die des Charts, mindestens
@@ -45,7 +45,7 @@ Kerzen erkennt; keine Regel sieht in die Zukunft.
 
 ## Den Klang ändern
 
-Alles, was Geschmack ist, steht in `SoundProfile.calm()`: Tonleitern, Akkorde, Instrumente, Lautstärken, die
+Alles, was Geschmack ist, steht in `SoundProfile.calm()`: Tonleitern, Instrumente, Lautstärken, die
 Hysterese und wie viele Schritte eine Kerzenspanne umfasst. Die Regeln bleiben davon unberührt.
 
 ## Klangbank
@@ -105,20 +105,18 @@ Uhr, der seinen Zustand ebenfalls über den Neustart behält (`sound.on`).
 
 ### Was man hört, und was es bedeutet (Stand 29.12.2026, ersetzt ältere Angaben oben)
 
-Drei Bestandteile, einzeln wählbar per Rechtsklick auf die Note ("Was zu hören ist"), gemerkt über den
+Zwei Bestandteile, einzeln wählbar per Rechtsklick auf die Note ("Was zu hören ist"), gemerkt über den
 Neustart (`music.part.*`). Voreinstellung: nur die Melodie.
 
 - **Melodie** (E-Piano, seit dem Orchester das Instrument nach dem langfristigen Verlauf): Der Kurs steigt und fällt. Ein Ton nur, wenn der Kurs eine Stufe weiter ist.
-- **Hintergrund** (Streicher und Bass): die Schwankung des Marktes. Die Lautstärke der Streicher folgt ihr bis
-  hinunter auf null, alle vier Sekunden setzen die Streicher neu an, und der Bass klingt dazu, solange sich
-  der Markt bewegt, umso kräftiger, je mehr. Ein stiller Markt hat keinen Hintergrund.
 - **Neue Kerze** (Harfe): ein leiser Zweiklang, wenn eine Kerze beginnt.
 
-Die Schwankung (`MarketUnrest`) kommt allein aus den Kursen, ohne Volumen: Streuung der Renditen der letzten
-15 Kerzen samt laufendem Kurs, auf eine Minute gebracht und am Kurs selbst gemessen. 0,12 % je Minute gilt als
-volle Unruhe, unter 15 % davon ist der Markt still. Das ist das Maß der ersten Hörproben. Vorher maß das
-Programm die Unruhe an der zuletzt üblichen Kerzenspanne; dieses Maß gleicht sich selbst aus, der Hintergrund
-stand deshalb als gleichbleibender Ton.
+**Kein Dauerton (Angelo, 30.12.2026).** Unter der Musik liegt nichts. Der frühere Hintergrund aus Streichern
+und Bass ist entfernt, samt Menüeintrag und gemerkter Wahl: Er schlug alle vier Sekunden denselben Akkord an und
+war damit ein Dauerton mit kurzen Lücken. Auch die Melodie hält keinen Ton mehr bis zum nächsten, ein Ton klingt
+0,3 Sekunden (gedrängter Markt 0,1, Ausbruch 0,6). `MarketMusicOrchestraTest.nothingEverLiesOrIsStruckAgainAndAgain`
+spielt zehn Minuten eines bewegten Marktes und schlägt fehl, wenn ein Ton länger als zwei Sekunden liegt, eine
+Spur mehr als 40 % der Zeit klingt, weniger als 35 % Stille bleibt oder zwölf Sekunden ohne Pause vergehen.
 
 Hörprobe aus dem Programm selbst: `AITRADER_LISTEN=<Ordner> ./gradlew :ai-trader-desktop:test --tests
 'demo.ui.fx.sound.MarketMusicListeningTest'` schreibt WAV-Dateien mit nachgestellten ruhigen und bewegten Kursen.
@@ -144,7 +142,7 @@ Reihenfolge: das Ereignis, die Antwort der Indikatoren, der Schluss.
 Dazu als Ereignisse der Flöte: Kurs und Momentum laufen auseinander (zwei Stimmen in Gegenbewegung), und der
 Durchschnitt aus 50 Tagen kreuzt den aus 200 (drei Töne in seine Richtung).
 
-Jede Spur ist einzeln wählbar, Rechtsklick auf die Note, unter den drei bisherigen Bestandteilen, gemerkt über
+Jede Spur ist einzeln wählbar, Rechtsklick auf die Note, unter den bisherigen Bestandteilen, gemerkt über
 den Neustart (`music.voice.<Name>`). Voreinstellung: alle an. Der Tooltip der Note sagt, worauf das Stück
 gerade steht: Instrument und Grund, die Zeitebenen, wo der Kurs steht. Im Protokoll steht jeder Satz
 (`Market music: level reached`).
