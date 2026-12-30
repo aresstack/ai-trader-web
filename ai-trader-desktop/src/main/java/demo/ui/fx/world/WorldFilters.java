@@ -1,0 +1,330 @@
+package demo.ui.fx.world;
+
+import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.WorldImpact.Own;
+import com.aresstack.aitrader.application.world.WorldCountries;
+import com.aresstack.aitrader.domain.world.MarketRegion;
+import com.aresstack.aitrader.domain.world.WorldCase;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.FitRow;
+import demo.ui.fx.ui.SearchField;
+import demo.ui.fx.ui.Ui;
+import demo.ui.fx.ui.ValueChip;
+import javafx.geometry.Pos;
+import javafx.geometry.Side;
+import javafx.scene.Node;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+
+/**
+ * The row above the events: what they are about, where, and whom they concern. Works like the filters of the news
+ * window; every choice says how many events it holds, and one that holds none is grey.
+ */
+final class WorldFilters extends FitRow {
+    /** More countries than this make the menu longer than the screen; the others are a click on the globe away. */
+    private static final int MOST_COUNTRIES = 24;
+
+    private final WorldCountries countries;
+    private final List<String> themes;
+    private final ZoneId zone;
+    private final Runnable changed;
+    private final ValueChip theme = new ValueChip("Worum es geht");
+    private final ValueChip place = new ValueChip("Region oder Land. Ein Klick auf die Weltkugel wählt ebenfalls ein Land.");
+    private final ValueChip subject = new ValueChip("Wen die Vorgänge betreffen: alle, deine Werte oder einen einzelnen Wert");
+    private final SearchField search = new SearchField("Filtern …", Icons.FILTER);
+    private final Label state = new Label();
+    private final ProgressIndicator reading = new ProgressIndicator();
+    private final Tooltip stateTip = new Tooltip();
+    private WorldFilter filter = WorldFilter.ALL;
+    private WorldSubject.Kind kind = WorldSubject.Kind.ALL;
+    private Company share;
+    private Company focus;
+    private WorldView view = WorldView.none();
+    private List<Own> own = List.of();
+    private boolean quiet;
+
+    /** @param changed the user has chosen something else */
+    WorldFilters(WorldCountries countries, List<String> themes, ZoneId zone, Runnable changed) {
+        super(Ui.GAP);
+        this.countries = countries;
+        this.themes = List.copyOf(themes);
+        this.zone = zone;
+        this.changed = changed;
+        getStyleClass().add("toolbar");
+        for (ValueChip chip : List.of(theme, place, subject)) chip.setMenuSide(Side.BOTTOM);
+        theme.setId("world-theme");
+        place.setId("world-place");
+        subject.setId("world-subject");
+        search.setId("world-search");
+        search.textField().setAccessibleText("Vorgänge filtern");
+        theme.setItems(this::themeItems);
+        place.setItems(this::placeItems);
+        subject.setItems(this::subjectItems);
+        search.textProperty().addListener((observable, before, text) -> {
+            filter = filter.withText(text);
+            if (!quiet) changed.run();
+        });
+        state.getStyleClass().add("panel-status");
+        state.setId("world-state");
+        stateTip.setWrapText(true);
+        stateTip.setMaxWidth(460);
+        state.setTooltip(stateTip);
+        reading.setMinSize(12, 12);
+        reading.setPrefSize(12, 12);
+        reading.setMaxSize(12, 12);
+        reading.setVisible(false);
+        reading.setManaged(false);
+        Tooltip.install(reading, new Tooltip("Meldungen werden gelesen"));
+        HBox status = new HBox(5, reading, state);
+        status.setAlignment(Pos.CENTER_RIGHT);
+        // In a narrow window the row gives up what is least used; nothing is cut off.
+        Node statusSlot = givesWay(status, Ui.GAP);
+        Node themeSlot = givesWay(theme, Ui.GAP);
+        Node placeSlot = givesWay(place, Ui.GAP);
+        shrinks(search);
+        HBox.setHgrow(search, Priority.ALWAYS);
+        getChildren().addAll(themeSlot, placeSlot, subject, search, statusSlot);
+        name();
+    }
+
+    // ── The choice ──────────────────────────────────────────────
+
+    WorldFilter filter() {
+        return filter;
+    }
+
+    WorldSubject.Kind kind() {
+        return kind;
+    }
+
+    /** The share the list is about: the one chosen here, or the one in focus; null for none. */
+    Company company() {
+        return switch (kind) {
+            case SHARE -> share;
+            case FOCUS -> focus;
+            default -> null;
+        };
+    }
+
+    /** Sets everything without telling the window. */
+    void set(Set<String> wantedThemes, String wantedPlace, WorldSubject.Kind wantedKind, Company wantedShare) {
+        Set<String> known = new LinkedHashSet<>(wantedThemes);
+        known.retainAll(themes);
+        WorldCountries.Place found = countries.place(wantedPlace);
+        filter = filter.withThemes(known).withPlace(found.everywhere() || !found.known() ? "" : found.label(), found.known() ? found.codes() : Set.of());
+        kind = wantedKind == WorldSubject.Kind.SHARE && wantedShare == null ? WorldSubject.Kind.ALL : wantedKind;
+        share = wantedShare;
+        name();
+    }
+
+    /** Narrows to one country; null for the whole world. */
+    void place(String code) {
+        filter = code == null ? filter.withPlace("", Set.of()) : filter.withPlace(countries.name(code), Set.of(code));
+        name();
+    }
+
+    void about(WorldSubject.Kind wanted, Company company) {
+        kind = wanted;
+        if (company != null) share = company;
+        name();
+    }
+
+    /** Shows everything again, for everybody. */
+    void reset() {
+        filter = WorldFilter.ALL;
+        kind = WorldSubject.Kind.ALL;
+        quiet = true;
+        search.setText("");
+        quiet = false;
+        name();
+    }
+
+    Company focus() {
+        return focus;
+    }
+
+    /** The share in focus in the other windows; null for none. */
+    void focus(Company company) {
+        focus = company;
+        name();
+    }
+
+    // ── What there is to choose from ────────────────────────────
+
+    void show(WorldView shown, List<Own> shares) {
+        view = shown;
+        own = List.copyOf(shares);
+    }
+
+    /**
+     * @param readAt when the news sources were last read; null before the first time
+     * @param lines  what they delivered, one line per source
+     */
+    void state(boolean busy, Instant readAt, List<String> lines) {
+        if (reading.isVisible() != busy) {
+            reading.setVisible(busy);
+            reading.setManaged(busy);
+        }
+        String text = readAt == null ? "" : "Stand " + CaseText.time(readAt, zone);
+        if (!text.equals(state.getText())) state.setText(text);
+        String tip = String.join("\n", lines);
+        if (!tip.equals(stateTip.getText())) stateTip.setText(tip);
+    }
+
+    private void name() {
+        theme.setValue("Thema: " + (filter.themes().isEmpty() ? "Alle" : filter.themes().size() == 1 ? filter.themes().iterator().next()
+                : filter.themes().size() + " gewählt"));
+        place.setValue("Region: " + (filter.place().isEmpty() ? "Alle" : filter.place()));
+        Company company = company();
+        subject.setValue("Betrifft: " + switch (kind) {
+            case ALL -> "Alle";
+            case OWN -> "Deine Werte";
+            case FOCUS -> company == null ? "Wert im Fokus" : company.name() + " (im Fokus)";
+            case SHARE -> company == null ? "Alle" : company.name();
+        });
+    }
+
+    private void choose(Runnable change) {
+        change.run();
+        name();
+        changed.run();
+    }
+
+    private long count(Predicate<WorldView.Entry> wanted) {
+        return view.entries().stream().filter(entry -> entry.worldCase().state(view.moment()) != WorldCase.State.QUIET).filter(wanted).count();
+    }
+
+    private List<MenuItem> themeItems() {
+        List<MenuItem> items = new ArrayList<>();
+        MenuItem all = new MenuItem("Alle");
+        all.setDisable(filter.themes().isEmpty());
+        all.setOnAction(event -> choose(() -> filter = filter.withThemes(Set.of())));
+        items.add(all);
+        items.add(new SeparatorMenuItem());
+        for (String name : themes) {
+            long count = count(entry -> entry.worldCase().theme().equals(name));
+            CheckMenuItem item = new CheckMenuItem(name + " (" + count + ")");
+            boolean chosen = filter.themes().contains(name);
+            item.setSelected(chosen);
+            item.setDisable(count == 0 && !chosen);
+            item.setOnAction(event -> choose(() -> {
+                Set<String> next = new LinkedHashSet<>(filter.themes());
+                if (!next.remove(name)) next.add(name);
+                filter = filter.withThemes(next);
+            }));
+            items.add(item);
+        }
+        return items;
+    }
+
+    private List<MenuItem> placeItems() {
+        List<MenuItem> items = new ArrayList<>();
+        items.add(place("Alle", "", Set.of(), false));
+        items.add(new SeparatorMenuItem());
+        for (MarketRegion region : MarketRegion.values()) {
+            Set<String> codes = countries.place(region.name()).codes();
+            long count = count(entry -> entry.worldCase().countries().stream().anyMatch(codes::contains) || entry.concerns(codes));
+            items.add(place(region.label() + " (" + count + ")", region.label(), codes, count == 0));
+        }
+        items.add(new SeparatorMenuItem());
+        Map<String, Integer> events = view.byCountry();
+        List<String> codes = new ArrayList<>(events.keySet().stream().filter(code -> countries.country(code).isPresent())
+                .sorted(Comparator.comparing((String code) -> events.get(code)).reversed().thenComparing(countries::name)).limit(MOST_COUNTRIES).toList());
+        if (filter.codes().size() == 1 && !codes.contains(filter.codes().iterator().next())) codes.add(0, filter.codes().iterator().next());
+        for (String code : codes) items.add(place(countries.name(code) + " (" + events.getOrDefault(code, 0) + ")", countries.name(code), Set.of(code), false));
+        return items;
+    }
+
+    private MenuItem place(String text, String name, Set<String> codes, boolean none) {
+        RadioMenuItem item = new RadioMenuItem(text);
+        boolean chosen = filter.place().equals(name);
+        item.setSelected(chosen);
+        item.setDisable(none && !chosen);
+        item.setOnAction(event -> choose(() -> filter = filter.withPlace(name, codes)));
+        return item;
+    }
+
+    private List<MenuItem> subjectItems() {
+        List<MenuItem> items = new ArrayList<>();
+        items.add(subject("Alle Vorgänge (" + count(entry -> true) + ")", WorldSubject.Kind.ALL, null, false));
+        items.add(own.isEmpty() ? subject("Deine Werte (Watchlist und Depot sind leer)", WorldSubject.Kind.OWN, null, true)
+                : subject("Deine Werte (" + count(entry -> !entry.own().isEmpty()) + ")", WorldSubject.Kind.OWN, null, false));
+        items.add(focus == null ? subject("Wert im Fokus (keine Aktie gewählt)", WorldSubject.Kind.FOCUS, null, true)
+                : subject("Wert im Fokus: " + focus.name(), WorldSubject.Kind.FOCUS, null, false));
+        if (share != null && own.stream().noneMatch(mine -> mine.company().isin().equals(share.isin()))) {
+            items.add(subject(share.name(), WorldSubject.Kind.SHARE, share, false));
+        }
+        if (own.isEmpty()) return items;
+        Map<String, Integer> events = new HashMap<>();
+        for (WorldView.Entry entry : view.entries()) {
+            if (entry.worldCase().state(view.moment()) == WorldCase.State.QUIET) continue;
+            entry.own().forEach(step -> events.merge(step.company().isin(), 1, Integer::sum));
+        }
+        Menu mine = new Menu("Einer deiner Werte");
+        own.stream().map(Own::company).sorted(Comparator.comparing((Company company) -> events.getOrDefault(company.isin(), 0)).reversed()
+                .thenComparing(Company::name)).forEach(company -> mine.getItems().add(subject(company.name() + " (" + events.getOrDefault(company.isin(), 0) + ")",
+                WorldSubject.Kind.SHARE, company, false)));
+        items.add(new SeparatorMenuItem());
+        items.add(mine);
+        return items;
+    }
+
+    private MenuItem subject(String text, WorldSubject.Kind wanted, Company company, boolean none) {
+        RadioMenuItem item = new RadioMenuItem(text);
+        item.setMnemonicParsing(false);
+        boolean chosen = kind == wanted && (company == null || share != null && company.isin().equals(share.isin()));
+        item.setSelected(chosen);
+        item.setDisable(none && !chosen);
+        item.setOnAction(event -> choose(() -> {
+            kind = wanted;
+            if (company != null) share = company;
+        }));
+        return item;
+    }
+
+    // ── For tests ───────────────────────────────────────────────
+
+    ValueChip themeChip() {
+        return theme;
+    }
+
+    ValueChip placeChip() {
+        return place;
+    }
+
+    ValueChip subjectChip() {
+        return subject;
+    }
+
+    SearchField search() {
+        return search;
+    }
+
+    String stateText() {
+        return state.getText();
+    }
+
+    static Collection<String> texts(ValueChip chip) {
+        return chip.items().stream().filter(item -> item.getText() != null).map(MenuItem::getText).toList();
+    }
+}

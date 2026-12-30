@@ -16,7 +16,6 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
@@ -88,10 +87,8 @@ final class ReasonPane extends BorderPane {
                 + (subject.certainty() == null ? "" : ", " + subject.certainty().label()));
         effect.setTooltip(subject.effect() == null ? null : tip(CaseReasons.meaning(subject.effect())
                 + (subject.certainty() == null ? "" : "\n" + CaseReasons.meaning(subject.certainty()))));
-        for (Region part : List.of(effect)) {
-            part.setVisible(subject.effect() != null);
-            part.setManaged(subject.effect() != null);
-        }
+        effect.setVisible(subject.effect() != null);
+        effect.setManaged(subject.effect() != null);
         for (IconButton button : List.of(chart, more)) {
             button.setVisible(subject.company() != null);
             button.setManaged(subject.company() != null);

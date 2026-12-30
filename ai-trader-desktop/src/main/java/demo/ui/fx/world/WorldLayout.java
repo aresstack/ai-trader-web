@@ -46,7 +46,7 @@ final class WorldLayout extends Region {
      * @param below  part of the height the globe takes below the events
      */
     record Borders(double list, double detail, double top, double below) {
-        static final Borders STANDARD = new Borders(310, 0.38, 0.42, 0.4);
+        static final Borders STANDARD = new Borders(310, 0.42, 0.42, 0.4);
     }
 
     private final Region list;

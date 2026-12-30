@@ -80,10 +80,6 @@ final class ImpactTable {
         view.setTreeColumn(name);
 
         view.setRowFactory(table -> new Line());
-        view.setSortPolicy(table -> {
-            arrange();
-            return true;
-        });
         columns = TableColumns.of(view, "world-impact").fills(name, 170).always(effect, since)
                 .optional(price, today, priced, certainty, versus).numbers(price, today, since, versus)
                 .explain(effect, "Was der Vorgang für das Geschäft bedeutet. Das sagt noch nicht, wohin der Kurs geht.")
@@ -92,6 +88,11 @@ final class ImpactTable {
                 .explain(priced, "Hat der Kurs auf den Vorgang schon reagiert? Verglichen wird mit dem Markt, der Branche und den üblichen Schwankungen der Aktie.")
                 .explain(versus, "Um wie viele Prozentpunkte die Aktie seitdem besser oder schlechter lief als der Durchschnitt ihrer Branche")
                 .explain(certainty, "Wie sicher der Zusammenhang ist: belegt, wahrscheinlich oder Vermutung").install();
+        // Setting the policy sorts at once, so it comes after everything the sorting needs.
+        view.setSortPolicy(table -> {
+            arrange();
+            return true;
+        });
 
         view.getSelectionModel().selectedItemProperty().addListener((observable, before, item) -> {
             if (quiet || item == null || item.getValue() == null) return;

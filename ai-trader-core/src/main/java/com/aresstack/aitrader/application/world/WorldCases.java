@@ -101,6 +101,20 @@ public final class WorldCases {
         return board;
     }
 
+    /**
+     * The events as the last run of the program left them, so there is something to see while the sources are read for
+     * the first time; {@code readAt} is null then. Afterwards the same as {@link #last()}. Reads a file: call from a worker.
+     */
+    public Board remembered() {
+        synchronized (reading) {
+            if (board.readAt() != null) return board;
+            if (kept == null) kept = loadKept();
+            Instant now = situation.clock().instant();
+            List<CaseReport> before = kept.stream().filter(report -> !old(report, now)).toList();
+            return new Board(sorted(bundler.earlier(before), now), List.of(), List.of(), null);
+        }
+    }
+
     /** The events as of now. Reads the news sources when their last answer is a few minutes old; call from a worker. */
     public Board read() {
         WorldSituation.News news = situation.news();

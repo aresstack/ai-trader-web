@@ -8,17 +8,12 @@
     -fx-border-width: 1;
     -fx-background-radius: 6;
     -fx-border-radius: 6;
-    -fx-padding: 10 12 10 12;
-}
-.globe-title {
-    -fx-text-fill: #6cc4e6;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
+    -fx-padding: 7 6 6 6;
 }
 .globe-clock {
     -fx-text-fill: #e3e7ed;
     -fx-font-size: 13px;
-    -fx-padding: 0 0 4 0;
+    -fx-padding: 0 6 3 6;
 }
 .globe-region {
     -fx-background-color: transparent;
@@ -61,20 +56,14 @@
     -fx-border-radius: 4;
 }
 .globe-hint { -fx-text-fill: #5f6b79; -fx-font-size: 11px; }
-.globe-news-line {
-    -fx-text-fill: #e0a070;
-    -fx-font-size: 12px;
-    -fx-padding: 6 6 0 6;
-}
 .globe-card-heading {
     -fx-text-fill: #e0a070;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-padding: 8 0 0 0;
 }
-.globe-card-headline { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }
 
-/* The bar below the globe: map mode and the one clock of the stage. */
+/* The bar below the globe: the one clock of the window. */
 .world-bar {
     -fx-background-color: #0c1016;
     -fx-border-color: rgba(108, 196, 230, 0.25) transparent transparent transparent;
@@ -86,7 +75,7 @@
 .world-legend.moves { -fx-background-color: linear-gradient(to right, #d64c46, #5c6c7a, #26a66c); }
 .world-legend.heat { -fx-background-color: linear-gradient(to right, #2a4a63, #d66c2a); }
 
-/* How many headlines a country has, on the country itself. */
+/* How many running events a country is part of, on the country itself. */
 .globe-badge {
     -fx-text-fill: #1a1208;
     -fx-font-size: 10px;
@@ -102,3 +91,81 @@
     -fx-font-size: 13px;
     -fx-effect: dropshadow(three-pass-box, rgba(4, 8, 12, 0.95), 3, 0.85, 0, 0);
 }
+
+/* ── Around the globe: the program's own colours, so events and shares look like every other window ── */
+.world-border { -fx-background-color: -at-border; -fx-background-insets: 0 2 0 2; }
+.world-border:hover { -fx-background-color: -at-accent; }
+.world-list, .world-detail, .case-view { -fx-background-color: -at-surface; }
+
+.list-view.world-cases, .list-view.world-reports, .list-view.world-places {
+    -fx-background-color: -at-surface; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0;
+}
+.world-cases .list-cell, .world-reports .list-cell, .world-places .list-cell {
+    -fx-cell-size: -1; -fx-background-color: -at-surface; -fx-background-insets: 0;
+    -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0;
+}
+.world-cases .list-cell { -fx-padding: 7 10 7 9; }
+.world-places .list-cell { -fx-padding: 7 12 7 12; }
+.world-reports .list-cell { -fx-padding: 5 12 5 12; }
+.world-cases .list-cell:empty, .world-reports .list-cell:empty, .world-places .list-cell:empty { -fx-border-color: transparent; -fx-background-color: transparent; }
+.world-cases .list-cell:filled:hover, .world-reports .list-cell:filled:hover, .world-places .list-cell:filled:hover { -fx-background-color: -at-hover; }
+.world-cases .list-cell:filled:selected, .world-cases:focused .list-cell:filled:selected {
+    -fx-background-color: -at-accent, -at-selection; -fx-background-insets: 0, 0 0 0 3;
+}
+.world-reports .list-cell:filled:selected, .world-places .list-cell:filled:selected { -fx-background-color: -at-selection; }
+.world-cases .list-cell.apart .case-title { -fx-font-style: italic; }
+
+.case-title { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-font-weight: bold; }
+.case-line { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.case-line.fresh { -fx-text-fill: -at-warn; }
+.case-chip {
+    -fx-text-fill: -at-text; -fx-font-size: 10.5px; -fx-padding: 0 6 0 6;
+    -fx-background-color: -at-accent-soft; -fx-background-radius: 7;
+}
+
+/* The page of an event. */
+.case-head { -fx-padding: 9 12 7 12; }
+.case-heading { -fx-text-fill: -at-text; -fx-font-size: 15px; -fx-font-weight: bold; }
+.case-caption { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.country-chip {
+    -fx-background-color: transparent; -fx-border-color: -at-border-strong; -fx-border-radius: 8; -fx-background-radius: 8;
+    -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-padding: 1 7 1 7; -fx-cursor: hand;
+}
+.country-chip.acting { -fx-text-fill: -at-text; -fx-background-color: -at-accent-soft; }
+.country-chip:hover { -fx-background-color: -at-hover; }
+.course-strip { -fx-background-color: transparent; }
+.course-bar { -fx-background-color: -at-text-faint; }
+.course-strip:hover .course-bar { -fx-background-color: -at-text-muted; }
+.case-split { -fx-background-color: transparent; -fx-padding: 0; }
+.case-tabs { -fx-background-color: transparent; }
+
+/* The table of the shares an event reaches. */
+.impact-note .tree-table-cell { -fx-text-fill: -at-text-muted; }
+
+/* Why: one step of the chain below the other, held together by a line at the left. */
+.reason-pane { -fx-background-color: -at-surface; }
+.reason-pane .scroll-pane, .reason-pane .scroll-pane > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.reason-head { -fx-padding: 8 10 4 12; }
+.reason-steps { -fx-padding: 2 12 10 14; }
+.reason-step {
+    -fx-border-color: transparent transparent transparent -at-border-strong; -fx-border-width: 0 0 0 2; -fx-padding: 0 0 11 10;
+}
+.reason-step.last { -fx-padding: 0 0 2 10; }
+.reason-kind { -fx-text-fill: -at-text-muted; -fx-font-size: 10.5px; }
+.reason-certainty { -fx-font-size: 10.5px; -fx-padding: 0 6 0 6; -fx-background-radius: 7; -fx-text-fill: -at-text-muted; -fx-background-color: -at-surface-raised; }
+.reason-certainty.proven { -fx-text-fill: -at-text; -fx-background-color: -at-accent-soft; }
+.reason-certainty.guess { -fx-font-style: italic; }
+.reason-title { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-font-weight: bold; }
+.reason-text { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-padding: 1 0 0 0; }
+.reason-source, .hyperlink.reason-source { -fx-text-fill: -at-text-muted; -fx-font-size: 10.5px; -fx-padding: 0; -fx-border-width: 0; -fx-underline: false; }
+.hyperlink.reason-source { -fx-text-fill: -at-accent; }
+.hyperlink.reason-source:hover { -fx-underline: true; }
+
+/* Reports by day. */
+.report-day { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 0 0 0; }
+.report-headline { -fx-text-fill: -at-text; -fx-font-size: 12px; }
+.report-origin { -fx-text-fill: -at-text-muted; -fx-font-size: 10.5px; }
+
+/* The countries of one share, with how much of its sales each of them brings. */
+.place-track { -fx-background-color: -at-surface-raised; -fx-background-radius: 3; }
+.place-bar { -fx-background-color: -at-accent; -fx-background-radius: 3; }

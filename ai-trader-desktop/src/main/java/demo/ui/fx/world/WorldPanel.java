@@ -1,576 +1,718 @@
 package demo.ui.fx.world;
 
-import com.aresstack.aitrader.application.events.CalendarEntry;
-import com.aresstack.aitrader.application.events.EventCalendar;
-import com.aresstack.aitrader.application.events.EventQuery;
-import com.aresstack.aitrader.application.news.CombinedNews;
-import com.aresstack.aitrader.application.news.NewsSourceState;
-import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.impact.CaseImpact;
+import com.aresstack.aitrader.application.impact.CaseMoves;
+import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.ImpactChain;
+import com.aresstack.aitrader.application.impact.WorldImpact;
+import com.aresstack.aitrader.application.impact.WorldImpact.Own;
+import com.aresstack.aitrader.application.impact.WorldImpact.Since;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.HistoryKeeper;
+import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
-import com.aresstack.aitrader.application.world.LeadIndexes;
-import com.aresstack.aitrader.application.world.MarketCentres;
-import com.aresstack.aitrader.application.world.WorldEvents;
-import com.aresstack.aitrader.application.world.WorldMarketSource;
-import com.aresstack.aitrader.application.world.WorldMarkets;
-import com.aresstack.aitrader.application.world.WorldNews;
-import com.aresstack.aitrader.domain.NewsHeadline;
-import com.aresstack.aitrader.domain.events.EventKind;
-import com.aresstack.aitrader.domain.world.LeadIndex;
-import com.aresstack.aitrader.domain.world.MarketCentre;
+import com.aresstack.aitrader.application.world.WorldCases;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.world.CaseDirection;
+import com.aresstack.aitrader.domain.world.CaseReport;
+import com.aresstack.aitrader.domain.world.MarketRegion;
+import com.aresstack.aitrader.domain.world.WorldCase;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.panel.WorkspacePanel;
-import demo.ui.fx.present.AdvisorMay;
-import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableSet;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
+import javafx.scene.Scene;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
-import javafx.scene.control.Slider;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.control.Tooltip;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Window;
 import javafx.util.Duration;
-import javafx.util.StringConverter;
 
-import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Function;
-import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
- * The globe as a workspace panel; it shows the world, not one instrument. Below the globe sits the one clock of
- * the stage: the map mode chooses what the countries are coloured by, the timeline which moment is shown. Day and
- * night, the trading places, the indexes, the news and the releases all follow that moment.
+ * What happens in the world and which shares it reaches: the running events on the left, the globe that shows where, and
+ * the chosen event with the user's shares, the industries and the reasons. A click on a country narrows the events to
+ * it; asked for one share, the list holds what reaches this share.
+ *
+ * <p>Everything slow happens elsewhere, and what is on the screen stays there until something newer is known.
  */
 public final class WorldPanel implements WorkspacePanel {
-    /** How far back the news on the globe reaches from the moment shown. */
-    static final int NEWS_DAYS = 3;
-    /** How far ahead of the moment shown releases are counted. */
-    static final int EVENT_DAYS = 7;
-    /** How far the timeline reaches back and ahead, in days. */
-    static final int DAYS_BACK = 30;
-    static final int DAYS_AHEAD = 14;
-    /** Trading days asked of the price source: the days back, with room for holidays. */
-    private static final int SESSIONS = 30;
-    private static final ZoneId MARKET_DAY = ZoneId.of("Europe/Berlin");
+    private static final Logger LOG = Logger.getLogger(WorldPanel.class.getName());
+    /** Reactions kept for moments that were looked at, so going back to one is immediate. */
+    private static final int KEPT_REACTIONS = 8;
+    /** Shares named in the reports whose prices are read from the broker when they are not stored. */
+    private static final int READ_NAMED = 12;
+    private static final String LINE = "timeline";
 
-    /** What the countries are coloured by. */
-    enum MapMode {
-        MARKETS("Kurse", "Leitindex je Land, Veränderung zum Vortag", Icons.LINE_CHART),
-        NEWS("Meldungen", "Wie viel über ein Land gemeldet wird", Icons.ALERT),
-        EVENTS("Termine", "Wirtschaftsdaten der nächsten Tage", Icons.CALENDAR);
-
-        private final String label;
-        private final String hint;
-        private final String icon;
-
-        MapMode(String label, String hint, String icon) {
-            this.label = label;
-            this.hint = hint;
-            this.icon = icon;
-        }
-    }
-
+    private final WorldDesk desk;
+    private final WorldImpact impact;
+    private final FxWorkspace workspace;
+    private final ResearchServices services;
+    private final Executor worker;
+    private final ExecutorService newsReader = reader("world-news");
+    private final ExecutorService priceReader = reader("world-prices");
+    private final ZoneId zone;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.WORLD.label());
     private final BorderPane root = new BorderPane();
-    private final GlobeView globe;
-    private final Executor worker;
-    private final Function<Instant, List<NewsHeadline>> brokerNews;
-    private final Supplier<CombinedNews> moreNews;
-    private final Supplier<Optional<EventCalendar>> calendars;
-    private final Clock clock;
-    private final HeadlinePlaces places = HeadlinePlaces.bundled();
-    private final List<LeadIndex> indexes = LeadIndexes.bundled();
-    private final WorldMarketSource marketSource;
-    private final AtomicBoolean loadingNews = new AtomicBoolean();
-    private final AtomicBoolean loadingMarkets = new AtomicBoolean();
+    private final WorldFilters filters;
+    private final CaseList list;
+    private final GlobePane globe;
+    private final ShareActions shares;
+    private final CaseView caseView;
+    private final ShareView shareView;
+    private final LooseView looseView;
+    private final EmptyState nothing = new EmptyState(Icons.GLOBE, "");
+    private final WorldLayout layout;
+    private final CheckMenuItem globeItem = new CheckMenuItem("Weltkugel zeigen");
     private final Timeline newsTimer;
-    private final Timeline marketTimer;
-    private final PauseTransition settle = new PauseTransition(Duration.millis(160));
-    /** One square button per map mode, for the middle of the window's title bar; exactly one is down. */
-    private final HBox modes = new HBox(2);
-    private final Map<MapMode, ToggleButton> modeButtons = new EnumMap<>(MapMode.class);
-    private final Map<MapMode, RadioMenuItem> modeItems = new EnumMap<>(MapMode.class);
-    private MapMode mode = MapMode.MARKETS;
-    private final Slider timeline = new Slider(-DAYS_BACK, DAYS_AHEAD, 0);
-    private final Button nowButton = new Button("Jetzt");
-    private final ObservableSet<MapMode> available = FXCollections.observableSet(EnumSet.noneOf(MapMode.class));
-    /** The moment the timeline was set to; null while the stage follows the running clock. */
-    private Instant fixed;
-    /** When the calendar's sources were last asked for a day's releases, so moving the timeline does not hammer them. */
-    private final Map<LocalDate, Instant> eventsAsked = new ConcurrentHashMap<>();
-    private final AtomicBoolean loadingEvents = new AtomicBoolean();
+    private final PauseTransition ownChanged = new PauseTransition(Duration.millis(400));
+    private final PauseTransition pricesChanged = new PauseTransition(Duration.seconds(3));
+    private final List<Subscription> subscriptions = new ArrayList<>();
+    private final AtomicBoolean reading = new AtomicBoolean();
+    private ObservableValue<Boolean> onScreen;
+    private boolean closed;
 
-    /** While the indexes are read one after the other, the globe is brought up to date at most this often. */
-    private static final long STEP_PAUSE_NANOS = 1_500_000_000L;
-    private volatile long stepShown;
-    private final List<MarketCentre> centres = MarketCentres.major();
-    private volatile boolean closed;
-    private volatile List<NewsHeadline> headlines = List.of();
-    private volatile String newsProblem = "";
-    private volatile WorldMarkets markets = WorldMarkets.none();
-    private volatile boolean marketsRead;
-    /** False until the headlines have been read for the first time, whatever came of it. */
-    private volatile boolean newsRead;
-    private boolean modeChosen;
-    private int generation;
+    /** The events as last read; the archive's until the sources have answered. */
+    private WorldCases.Board board = WorldCases.Board.none();
+    private WorldView view = WorldView.none();
+    private WorldSubject subject = WorldSubject.EVERYBODY;
+    private boolean readOnce;
+    private int viewTurn, subjectTurn, impactTurn;
+    private volatile int priceTurn;
+    /** What the user chose last; the chosen line is another one while the filters hide it. */
+    private String wish;
+    private String chosen = "";
+    private String shownPlace = "";
+    /** Whom the list is about, or will be as soon as the worker has the answer. */
+    private Asked asked = new Asked(WorldSubject.Kind.ALL, null);
+    private String focused = "";
+    /** Directions the user has asked "what if" for, by the event's id. */
+    private final Map<String, CaseDirection> assumed = new HashMap<>();
+    private CaseImpact supposed;
+    /** What prices are compared with, by the moment's id: at now, and while the timeline stands in the past. */
+    private String sinceWish, pastWish = LINE;
+    private String askedPrices = "";
+    private boolean loadingPrices;
+    /** Moments whose prices are still the newest; the others are shown until they have been read again. */
+    private final Set<Instant> current = new HashSet<>();
+    private final Map<Instant, CaseMoves.Reaction> reactions = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Instant, CaseMoves.Reaction> eldest) {
+            return size() > KEPT_REACTIONS;
+        }
+    };
 
-    public WorldPanel(DesktopContext context) {
-        this(context.worker(), DemoMode.active() ? DemoMode.clock() : Clock.systemUTC(),
-                DemoMode.active() ? new com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets(DemoMode.clock())
-                        : new HistoryWorldMarkets(() -> context.research().find(DailyHistory.class)),
-                since -> context.news() == null ? List.of() : context.news().load(since),
-                () -> MarketIntel.get().news(), () -> context.research().find(EventCalendar.class));
+    private record Asked(WorldSubject.Kind kind, Company company) {
     }
 
-    /**
-     * @param brokerNews the broker's headlines since a moment; may throw while there is no connection
-     * @param moreNews   the additional news sources, null inside while none are installed
-     */
-    WorldPanel(Executor worker, Clock clock, WorldMarketSource marketSource, Function<Instant, List<NewsHeadline>> brokerNews,
-               Supplier<CombinedNews> moreNews, Supplier<Optional<EventCalendar>> calendars) {
+    WorldPanel(WorldDesk desk, DesktopContext context, FxWorkspace workspace) {
+        this(desk, context, context.research(), workspace, context.worker());
+    }
+
+    /** @param context null in a test without the rest of the program; then a share has no menu beyond this window */
+    WorldPanel(WorldDesk desk, DesktopContext context, ResearchServices services, FxWorkspace workspace, Executor worker) {
+        this.desk = desk;
+        this.impact = desk.impact();
+        this.services = services;
+        this.workspace = workspace;
         this.worker = worker;
-        this.clock = clock;
-        this.marketSource = marketSource;
-        this.brokerNews = brokerNews;
-        this.moreNews = moreNews;
-        this.calendars = calendars;
-        globe = new GlobeView(centres, this::shown, worker);
-        root.setCenter(globe);
-        root.setBottom(buildBar());
+        zone = impact.zone();
+        WorldMemory.State memory = desk.memory().state();
+        wish = memory.event();
+        sinceWish = memory.since();
+        shares = new ShareActions(desk, context, workspace);
+
+        WorldCases cases = impact.cases();
+        filters = new WorldFilters(cases.countries(), cases.topics().themes(), zone, this::filtered);
+        list = new CaseList(this::chosen, this::opened);
+        globe = new GlobePane(cases.situation(), desk.markets(), zone, worker, memory.map(), new GlobePane.Listener() {
+            @Override public void country(String code) {
+                filters.place(code);
+                filtered();
+            }
+
+            @Override public void moment() {
+                if (globe.time().live()) pastWish = LINE;
+                recompute();
+            }
+
+            @Override public void mapped(GlobePane.Mode mode) {
+                desk.memory().change(state -> state.withMap(mode));
+            }
+        });
+        ContextMenu shareMenu = new ContextMenu();
+        caseView = new CaseView(impact.companies(), zone, shareMenu, new CaseActions());
+        shares.attach(shareMenu, () -> caseView.table().company(), caseView.table().node());
+        shareView = new ShareView(this::country, shares::chart, shares::menu, this::back);
+        looseView = new LooseView(this::back);
+        StackPane detail = new StackPane(nothing, caseView, shareView, looseView);
+        detail.setMinSize(0, 0);
+        detail.getStyleClass().add("world-detail");
+        for (Node page : detail.getChildren()) page.setVisible(false);
+
+        layout = new WorldLayout(list, globe, detail);
+        layout.setBorders(memory.borders());
+        layout.showGlobe(memory.globe());
+        layout.onMoved(borders -> desk.memory().change(state -> state.withBorders(borders)));
+        layout.onArranged(this::arranged);
+        arranged(layout.arrangement());
+        root.setTop(filters);
+        root.setCenter(layout);
+        root.getStyleClass().add("world-panel");
         root.getStylesheets().add(WorldPanel.class.getResource("/demo/ui/fx/world.css").toExternalForm());
-        settle.setOnFinished(event -> show());
-        // The additional sources are read again every ten minutes at the earliest; asking more often changes nothing.
-        newsTimer = new Timeline(new KeyFrame(Duration.minutes(10), event -> loadNews()));
+
+        globeItem.setSelected(memory.globe());
+        globeItem.selectedProperty().addListener((observable, before, wanted) -> {
+            layout.showGlobe(wanted);
+            // Without the globe there is no line to come back to now with.
+            if (!wanted) globe.time().showDay(0);
+            desk.memory().change(state -> state.withGlobe(wanted));
+        });
+
+        // Whoever opened the window for a share sees that share; otherwise it stands as it was left.
+        Optional<Company> wanted = desk.asked();
+        filters.set(memory.themes(), memory.place(), memory.subject(), null);
+        shownPlace = filters.filter().place();
+        if (wanted.isPresent()) {
+            about(wanted.get());
+        } else if (memory.subject() == WorldSubject.Kind.SHARE && !memory.share().isEmpty()) {
+            impact.companies().find(memory.share()).or(() -> desk.own().list().stream().map(Own::company)
+                    .filter(company -> company.isin().equals(memory.share())).findFirst()).ifPresent(company -> filters.about(WorldSubject.Kind.SHARE, company));
+        }
+        subscriptions.add(desk.onAsk(this::ask));
+
+        ownChanged.setOnFinished(event -> recompute());
+        subscriptions.add(desk.own().onChange(() -> Platform.runLater(ownChanged::playFromStart)));
+        pricesChanged.setOnFinished(event -> {
+            current.clear();
+            askedPrices = "";
+            showDetail();
+        });
+        followPrices();
+        if (workspace != null) subscriptions.add(workspace.onEvent(event -> focus()));
+        focus();
+
+        // The sources are read again every ten minutes at the earliest; asking more often changes nothing.
+        newsTimer = new Timeline(new KeyFrame(Duration.minutes(10), event -> read()));
         newsTimer.setCycleCount(Animation.INDEFINITE);
         newsTimer.play();
-        // The price history answers from what it kept for twenty minutes; five keeps the globe close behind it.
-        marketTimer = new Timeline(new KeyFrame(Duration.minutes(5), event -> loadMarkets()));
-        marketTimer.setCycleCount(Animation.INDEFINITE);
-        marketTimer.play();
-        showMoment();
-        show();
-        loadNews();
-        loadMarkets();
+        list.empty().loading("Meldungen werden gelesen");
+        board = cases.last();
+        if (board.readAt() == null) remember();
+        else recompute();
+        read();
     }
 
-    // ── The bar below the globe ─────────────────────────────────
-
-    private Node buildBar() {
-        ToggleGroup group = new ToggleGroup();
-        ToggleGroup menuGroup = new ToggleGroup();
-        for (MapMode value : MapMode.values()) {
-            ToggleButton button = new ToggleButton();
-            button.setGraphic(Icons.of(value.icon, 13));
-            button.getStyleClass().setAll("world-mode");
-            button.setAccessibleText(value.label);
-            button.setTooltip(new Tooltip(value.label + ": " + value.hint));
-            button.setToggleGroup(group);
-            button.setSelected(value == mode);
-            // A mode without data cannot be chosen: it would show a plain map and look like a fault.
-            button.disableProperty().bind(Bindings.createBooleanBinding(() -> !available.contains(value), available));
-            // A click on the mode that is shown leaves it shown; one of them is always down.
-            button.setOnAction(event -> {
-                if (value == mode) button.setSelected(true);
-                else choose(value);
-            });
-            modeButtons.put(value, button);
-            modes.getChildren().add(button);
-            // The same choice in the window's menu, for a window too narrow to show the buttons well.
-            RadioMenuItem item = new RadioMenuItem("Karte: " + value.label);
-            item.setToggleGroup(menuGroup);
-            item.setSelected(value == mode);
-            item.disableProperty().bind(button.disableProperty());
-            item.setOnAction(event -> {
-                if (value == mode) item.setSelected(true);
-                else choose(value);
-            });
-            modeItems.put(value, item);
-        }
-        modes.setAlignment(Pos.CENTER);
-        modes.getStyleClass().add("world-modes");
-
-        timeline.setFocusTraversable(false);
-        timeline.setMajorTickUnit(7);
-        timeline.setMinorTickCount(6);
-        timeline.setShowTickMarks(true);
-        timeline.setShowTickLabels(true);
-        timeline.setBlockIncrement(1);
-        timeline.setLabelFormatter(new StringConverter<>() {
-            private final DateTimeFormatter day = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
-
-            @Override public String toString(Double days) {
-                return Math.abs(days) < 0.5 ? "jetzt" : day.format(LocalDate.now(clock.withZone(ZoneId.systemDefault())).plusDays(Math.round(days)));
-            }
-
-            @Override public Double fromString(String text) {
-                return 0.0;
-            }
+    private static ExecutorService reader(String name) {
+        return Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, name);
+            thread.setDaemon(true);
+            return thread;
         });
-        timeline.setTooltip(new Tooltip("Zeitpunkt, den die Weltlage zeigt: " + DAYS_BACK + " Tage zurück bis " + DAYS_AHEAD + " Tage voraus"));
-        timeline.setAccessibleText("Zeitpunkt in Tagen ab heute");
-        timeline.valueProperty().addListener((observable, before, after) -> {
-            // Away from now the stage holds one moment; it does not creep on with the clock.
-            fixed = live() ? null : clock.instant().plusSeconds(Math.round(timeline.getValue() * 86_400));
-            // Day and night and the trading places follow at once; colours and lists once the hand rests.
-            showMoment();
-            nowButton.setDisable(live());
-            globe.refresh();
-            settle.playFromStart();
-        });
-        HBox.setHgrow(timeline, Priority.ALWAYS);
-        timeline.setMaxWidth(Double.MAX_VALUE);
-
-        Button back = step("◀", "Einen Tag zurück", -1);
-        Button ahead = step("▶", "Einen Tag voraus", 1);
-        nowButton.setFocusTraversable(false);
-        nowButton.setDisable(true);
-        nowButton.setTooltip(new Tooltip("Zurück zur laufenden Uhr"));
-        AdvisorMay.press(nowButton).setOnAction(event -> timeline.setValue(0));
-
-        HBox bar = new HBox(8, back, timeline, ahead, nowButton);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.getStyleClass().add("world-bar");
-        return bar;
     }
 
-    private Button step(String text, String hint, int days) {
-        Button button = new Button(text);
-        button.setFocusTraversable(false);
-        button.setTooltip(new Tooltip(hint));
-        AdvisorMay.press(button).setOnAction(event -> timeline.setValue(Math.max(-DAYS_BACK, Math.min(DAYS_AHEAD, Math.round(timeline.getValue()) + days))));
-        return button;
-    }
+    // ── Reading ─────────────────────────────────────────────────
 
-    // ── The moment shown ────────────────────────────────────────
-
-    /** True while the stage follows the running clock. */
-    private boolean live() {
-        return Math.abs(timeline.getValue()) < 1.0 / 48;
-    }
-
-    /**
-     * Ask the calendar's sources for the releases of the days shown, on a thread of its own and at most every
-     * fifteen minutes per day: without this the globe would only know what the calendar window happened to load.
-     */
-    private void loadEvents(LocalDate day) {
-        Optional<EventCalendar> calendar = calendars.get();
-        if (closed || calendar.isEmpty() || !calendar.get().hasSources()) return;
-        Instant now = clock.instant();
-        Instant asked = eventsAsked.get(day);
-        if (asked != null && java.time.Duration.between(asked, now).toMinutes() < 15) return;
-        if (!loadingEvents.compareAndSet(false, true)) return;
-        eventsAsked.put(day, now);
-        Thread thread = new Thread(() -> {
-            try {
-                calendar.get().refresh(EventQuery.between(day, day.plusDays(EVENT_DAYS)).ofKinds(Set.of(EventKind.ECONOMIC_RELEASE)));
-            } catch (RuntimeException unreachable) {
-                // The globe shows what the calendar holds; the calendar window reports failing sources.
-            } finally {
-                loadingEvents.set(false);
-                Platform.runLater(this::show);
-            }
-        }, "world-events");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    /**
-     * Away from now the moment shown stands on the globe itself, so it cannot be overlooked that this is not
-     * the live view; at now there is nothing to say.
-     */
-    private void showMoment() {
-        globe.showMoment(live() ? "" : WorldText.shown(shown(), clock.instant(), ZoneId.systemDefault(), false));
-    }
-
-    /** The moment the whole stage shows. */
-    private Instant shown() {
-        return fixed == null ? clock.instant() : fixed;
-    }
-
-    // ── Loading ─────────────────────────────────────────────────
-
-    /**
-     * Reads the headlines of the broker and of the additional sources. The additional sources need no broker
-     * connection; without one the broker's part is simply missing.
-     */
-    private void loadNews() {
-        CombinedNews combined = moreNews.get();
-        if (closed || !loadingNews.compareAndSet(false, true)) return;
+    /** The events of the last run stand there while the sources are read for the first time. */
+    private void remember() {
         worker.execute(() -> {
-            try {
-                Instant since = clock.instant().minus(java.time.Duration.ofDays(DAYS_BACK + NEWS_DAYS));
-                List<NewsHeadline> broker = List.of();
-                String problem = "";
-                try {
-                    broker = brokerNews.apply(since);
-                } catch (RuntimeException unreachable) {
-                    problem = "Broker-Nachrichten nicht erreichbar";
-                }
-                List<NewsHeadline> all = new ArrayList<>();
-                if (combined == null) {
-                    all.addAll(broker);
-                } else {
-                    CombinedNews.Result result = combined.combine(broker,
-                            problem.isEmpty() ? NewsSourceState.ok(clock.instant()) : NewsSourceState.off(""), null);
-                    all.addAll(result.headlines());
-                    long failing = result.sources().stream()
-                            .filter(source -> source.state().status() == NewsSourceState.Status.FAILED).count();
-                    if (failing > 0) {
-                        problem = (problem.isEmpty() ? "" : problem + ", ") + failing
-                                + (failing == 1 ? " Zusatzquelle" : " Zusatzquellen") + " nicht erreichbar";
-                    }
-                }
-                headlines = List.copyOf(all);
-                newsProblem = problem;
-                Platform.runLater(this::show);
-            } catch (RuntimeException unreadable) {
-                // The globe keeps what it showed; the news window reports failing sources.
-            } finally {
-                loadingNews.set(false);
-                if (!newsRead) {
-                    newsRead = true;
-                    Platform.runLater(this::show);
-                }
-            }
+            WorldCases.Board before = impact.cases().remembered();
+            if (before.cases().isEmpty()) return;
+            Platform.runLater(() -> {
+                if (closed || board.readAt() != null) return;
+                board = before;
+                recompute();
+            });
         });
     }
 
-    /** Reads the indexes' closes on a thread of its own: the first read asks the broker for every index. */
-    private void loadMarkets() {
-        if (closed || !loadingMarkets.compareAndSet(false, true)) return;
-        Thread thread = new Thread(() -> {
+    /** Reads the news sources; what is shown stays until they have answered. */
+    private void read() {
+        if (closed || !reading.compareAndSet(false, true)) return;
+        state();
+        newsReader.execute(() -> {
+            WorldCases.Board read = null;
             try {
-                WorldMarkets read = WorldMarkets.read(indexes, marketSource, SESSIONS, step -> {
-                    // A later read must not blank what an earlier one filled: steps only add.
-                    if (step.byCountry().size() > markets.byCountry().size()) {
-                        markets = step;
-                        // The indexes arrive one by one. Showing each would paint the map and rebuild the
-                        // overlays some thirty times within seconds; the globe fills in at a calm pace instead.
-                        long now = System.nanoTime();
-                        if (now - stepShown >= STEP_PAUSE_NANOS) {
-                            stepShown = now;
-                            Platform.runLater(this::show);
-                        }
-                    }
-                });
-                if (!read.byCountry().isEmpty() || markets.byCountry().isEmpty()) markets = read;
-            } finally {
-                marketsRead = true;
-                loadingMarkets.set(false);
-                Platform.runLater(this::show);
+                read = impact.cases().read();
+            } catch (RuntimeException failure) {
+                LOG.log(Level.WARNING, "Die Vorgänge der Weltlage konnten nicht gelesen werden.", failure);
             }
-        }, "world-markets");
-        thread.setDaemon(true);
-        thread.start();
+            WorldCases.Board next = read;
+            reading.set(false);
+            Platform.runLater(() -> {
+                if (closed) return;
+                readOnce = true;
+                if (next != null) board = next;
+                state();
+                recompute();
+            });
+        });
+    }
+
+    /** Whether the sources are being read, and what they delivered. */
+    private void state() {
+        List<String> lines = new ArrayList<>(board.sources());
+        lines.addAll(globe.status());
+        filters.state(reading.get(), board.readAt(), lines);
+    }
+
+    /** The timeline stands before now. */
+    private boolean past() {
+        return !globe.time().live() && !globe.time().future();
+    }
+
+    /** Works out the events of the moment shown, with what they do to every share. */
+    private void recompute() {
+        if (closed) return;
+        int turn = ++viewTurn;
+        subjectTurn++;
+        // Nothing is known about events to come; ahead of now the running ones stay.
+        boolean past = past();
+        Instant moment = past ? globe.time().moment() : impact.clock().instant();
+        WorldCases.Board now = board;
+        Asked about = new Asked(filters.kind(), filters.company());
+        worker.execute(() -> {
+            WorldView next;
+            WorldSubject found;
+            List<Own> own;
+            try {
+                own = impact.own();
+                next = WorldView.of(impact, past ? impact.cases().at(moment) : now, moment);
+                found = subject(about, next);
+            } catch (RuntimeException failure) {
+                LOG.log(Level.WARNING, "Die Wirkung der Vorgänge konnte nicht berechnet werden.", failure);
+                return;
+            }
+            Platform.runLater(() -> {
+                if (closed || turn != viewTurn) return;
+                view = next;
+                filters.show(next, own);
+                supposed = null;
+                // The share asked for may have changed while this was worked out.
+                if (about.equals(new Asked(filters.kind(), filters.company()))) {
+                    asked = about;
+                    subject = found;
+                    show();
+                } else {
+                    resubject();
+                }
+            });
+        });
+    }
+
+    /** Works out anew what reaches the share the list is about. */
+    private void resubject() {
+        int turn = ++subjectTurn;
+        WorldView now = view;
+        Asked about = new Asked(filters.kind(), filters.company());
+        asked = about;
+        if (about.company() == null) {
+            subject = subject(about, now);
+            show();
+            return;
+        }
+        worker.execute(() -> {
+            WorldSubject found = subject(about, now);
+            Platform.runLater(() -> {
+                if (closed || turn != subjectTurn) return;
+                subject = found;
+                show();
+            });
+        });
+    }
+
+    private WorldSubject subject(Asked about, WorldView now) {
+        if (about.kind() == WorldSubject.Kind.ALL) return WorldSubject.EVERYBODY;
+        if (about.kind() == WorldSubject.Kind.OWN) return WorldSubject.MINE;
+        if (about.company() == null) return new WorldSubject(about.kind(), null, Map.of(), List.of());
+        List<WorldCase> running = now.entries().stream().map(WorldView.Entry::worldCase)
+                .filter(worldCase -> worldCase.state(now.moment()) != WorldCase.State.QUIET).toList();
+        Map<String, CaseImpact.CompanyStep> steps = new LinkedHashMap<>();
+        for (ImpactChain.CompanyCase found : impact.chain().cases(about.company(), running)) steps.put(found.worldCase().id(), found.step());
+        return new WorldSubject(about.kind(), about.company(), steps, impact.chain().exposures(about.company().isin()));
+    }
+
+    // ── What the user chooses ───────────────────────────────────
+
+    /** Another filter, or another share. */
+    private void filtered() {
+        WorldFilter filter = filters.filter();
+        Company company = filters.company();
+        desk.memory().change(state -> state.withFilter(filter.themes(), filter.place(), filters.kind(),
+                filters.kind() == WorldSubject.Kind.SHARE && company != null ? company.isin() : ""));
+        if (!filter.place().equals(shownPlace)) {
+            shownPlace = filter.place();
+            if (filter.codes().size() == 1) globe.visit(filter.codes().iterator().next());
+            else {
+                globe.globe().select(null);
+                for (MarketRegion region : MarketRegion.values()) if (region.label().equals(filter.place())) globe.globe().flyToRegion(region);
+            }
+        }
+        if (asked.equals(new Asked(filters.kind(), company))) show();
+        else resubject();
+    }
+
+    /** "Weltlage zur Aktie", from wherever in the program. */
+    private void ask(Company company) {
+        about(company);
+        layout.openDetail(false);
+        resubject();
+    }
+
+    private void about(Company company) {
+        filters.reset();
+        filters.about(WorldSubject.Kind.SHARE, company);
+        shownPlace = "";
+        wish = CaseRow.Share.KEY;
+        desk.memory().change(state -> state.withFilter(Set.of(), "", WorldSubject.Kind.SHARE, company.isin()).withEvent(CaseRow.Share.KEY));
+    }
+
+    /** The share the user works with in the other windows; for a warrant the one behind it. */
+    private void focus() {
+        Instrument instrument = workspace == null ? null : workspace.focusSelection().map(Selection::instrument).orElse(null);
+        String id = instrument == null ? "" : instrument.id();
+        if (id.equals(focused) && (filters.focus() != null || id.isEmpty())) return;
+        focused = id;
+        filters.focus(desk.own().share(instrument).orElse(null));
+        if (filters.kind() == WorldSubject.Kind.FOCUS && !asked.equals(new Asked(WorldSubject.Kind.FOCUS, filters.focus()))) resubject();
+    }
+
+    private void country(String code) {
+        filters.place(code);
+        filtered();
+    }
+
+    /** Another line of the list, by mouse, keyboard or an advisor: its page and its countries. */
+    private void chosen(CaseRow row) {
+        chosen = row.key();
+        wish = chosen;
+        desk.memory().change(state -> state.withEvent(chosen));
+        fly(row);
+        showDetail();
+    }
+
+    /** A click on a line opens its page also where the page stands in place of the list. */
+    private void opened(CaseRow row) {
+        layout.openDetail(true);
+    }
+
+    private void back() {
+        layout.openDetail(false);
+    }
+
+    /** Turns the globe to where it happens: the partner country says more than the one that is in half of all events. */
+    private void fly(CaseRow row) {
+        String code = switch (row) {
+            case CaseRow.Event event -> {
+                WorldCase worldCase = event.entry().worldCase();
+                yield !worldCase.partner().isEmpty() ? worldCase.partner() : worldCase.actors().isEmpty() ? "" : worldCase.actors().get(0);
+            }
+            case CaseRow.Share share -> subject.exposures().isEmpty() ? share.company().home() : subject.exposures().get(0).country();
+            case CaseRow.Loose loose -> "";
+        };
+        if (!code.isEmpty()) globe.globe().flyToCountry(code);
+    }
+
+    /** What the user does on the page of an event. */
+    private final class CaseActions implements CaseView.Actions {
+        @Override public void country(String code) {
+            globe.visit(code);
+        }
+
+        @Override public void assume(CaseDirection direction) {
+            if (caseView.state() == null) return;
+            assumed.put(caseView.state().impact().worldCase().id(), direction);
+            showDetail();
+        }
+
+        @Override public void since(Since moment) {
+            if (past()) {
+                pastWish = moment.id();
+            } else {
+                sinceWish = moment.id();
+                desk.memory().change(state -> state.withSince(moment.id()));
+            }
+            showDetail();
+        }
+
+        @Override public void chart(Company share) {
+            shares.chart(share);
+        }
+
+        @Override public void menu(Company share, Node at) {
+            shares.menu(share, at);
+        }
+
+        @Override public void looked(Company share) {
+            desk.prepare(share);
+        }
+
+        @Override public void back() {
+            WorldPanel.this.back();
+        }
     }
 
     // ── Showing ─────────────────────────────────────────────────
 
-    /** For tests: the moment as days from now, as the timeline holds it. */
-    void showDay(double days) {
-        timeline.setValue(days);
-    }
-
-    void choose(MapMode value) {
-        setMode(value);
-        modeChosen = true;
-        show();
-    }
-
-    private void setMode(MapMode value) {
-        mode = value;
-        modeButtons.get(value).setSelected(true);
-        modeItems.get(value).setSelected(true);
-    }
-
-    /** Lay everything known about the moment shown over the globe. */
+    /** Brings list, page and map up to date with what is known and chosen. */
     private void show() {
-        if (closed) return;
-        int current = ++generation;
-        boolean live = live();
-        Instant moment = shown();
-        Instant now = clock.instant();
-        boolean future = moment.isAfter(now.plusSeconds(3600));
-        LocalDate day = moment.atZone(MARKET_DAY).toLocalDate();
-        List<NewsHeadline> all = headlines;
-        WorldMarkets prices = markets;
-        boolean loading = loadingMarkets.get() || !marketsRead;
-        String problem = newsProblem;
-        Optional<EventCalendar> calendar = calendars.get();
-        loadEvents(day);
+        List<CaseRow> rows = rows();
+        if (rows.isEmpty()) explain();
+        list.show(rows);
+        if (!rows.isEmpty()) {
+            if (rows.stream().anyMatch(row -> row.key().equals(wish))) chosen = wish;
+            else if (rows.stream().noneMatch(row -> row.key().equals(chosen))) chosen = first(rows);
+        } else if (readOnce) {
+            chosen = "";
+        }
+        if (list.selected() == null || !list.selected().key().equals(chosen)) {
+            list.select(chosen);
+            list.reveal();
+        }
+        showDetail();
+        state();
+    }
+
+    private List<CaseRow> rows() {
+        WorldFilter filter = filters.filter();
+        List<CaseRow> rows = new ArrayList<>();
+        if (subject.single()) {
+            // For one share the surest comes first, not the most reported.
+            List<CaseRow> events = new ArrayList<>();
+            subject.steps().forEach((id, step) -> view.find(id).filter(filter::takes)
+                    .ifPresent(entry -> events.add(new CaseRow.Event(entry, step, view.moment(), zone))));
+            rows.add(new CaseRow.Share(subject.company(), subject.exposures().size(), events.size()));
+            rows.addAll(events);
+            return rows;
+        }
+        for (WorldView.Entry entry : view.entries()) {
+            if (filter.takes(entry) && subject.takes(entry)) rows.add(new CaseRow.Event(entry, null, view.moment(), zone));
+        }
+        if (subject.kind() == WorldSubject.Kind.ALL) {
+            List<CaseReport> loose = view.board().others().stream().filter(filter::takes).toList();
+            if (!loose.isEmpty()) rows.add(new CaseRow.Loose(loose, filter.place()));
+        }
+        return rows;
+    }
+
+    /** What to look at first: the share asked for, else the event most reported among those that reach the user's shares. */
+    private static String first(List<CaseRow> rows) {
+        return rows.stream().filter(row -> row instanceof CaseRow.Event event && !event.entry().own().isEmpty()).findFirst()
+                .filter(row -> !(rows.get(0) instanceof CaseRow.Share)).orElse(rows.get(0)).key();
+    }
+
+    /** Why the list is empty, and the way out. */
+    private void explain() {
+        EmptyState empty = list.empty();
+        WorldFilter filter = filters.filter();
+        if (view.entries().isEmpty() && view.board().others().isEmpty()) {
+            if (!readOnce) empty.loading("Meldungen werden gelesen");
+            else empty.show(Icons.NEWS, "Gerade ist keine Nachrichtenquelle erreichbar.").reason(String.join("\n", board.sources())).action("Noch einmal", this::read);
+            return;
+        }
+        boolean onlyPlace = filter.themes().isEmpty() && filter.text().isEmpty() && !filter.place().isEmpty();
+        String text = subject.kind() == WorldSubject.Kind.OWN && filter.everything() ? "Gerade trifft kein Vorgang deine Werte."
+                : subject.kind() == WorldSubject.Kind.ALL && onlyPlace ? "Gerade läuft hier nichts: " + filter.place() + "." : "Kein Vorgang passt zu den Filtern.";
+        empty.show(Icons.FILTER, text).action("Alle Vorgänge zeigen", () -> {
+            filters.reset();
+            filtered();
+        });
+    }
+
+    private void showDetail() {
+        CaseRow row = list.selected();
+        switch (row) {
+            case CaseRow.Event event -> event(event);
+            case CaseRow.Loose loose -> looseView.show(loose.reports(), loose.place(), view.moment(), zone);
+            case CaseRow.Share share -> shareView.show(share.company(), impact.own(share.company().isin()).map(Own::where).orElse(""),
+                    subject.exposures(), reaching(), impact.companies().industries(), impact.cases().countries());
+            case null -> nothing.show(Icons.GLOBE, readOnce ? "Kein Vorgang gewählt." : "");
+        }
+        for (Node page : List.of(nothing, caseView, shareView, looseView)) {
+            page.setVisible(page == switch (row) {
+                case CaseRow.Event event -> caseView;
+                case CaseRow.Loose loose -> looseView;
+                case CaseRow.Share share -> shareView;
+                case null -> readOnce ? nothing : null;
+            });
+        }
+        if (row == null) layout.openDetail(false);
+        globe.show(CaseMarks.of(view, row, subject));
+    }
+
+    /** How many of the events that reach the share run in each country. */
+    private Map<String, Integer> reaching() {
+        Map<String, Integer> counts = new HashMap<>();
+        for (String id : subject.steps().keySet()) {
+            view.find(id).ifPresent(entry -> HeadlinePlaces.spread(entry.worldCase().countries()).forEach(code -> counts.merge(code, 1, Integer::sum)));
+        }
+        return counts;
+    }
+
+    private void event(CaseRow.Event event) {
+        WorldCase worldCase = event.entry().worldCase();
+        CaseImpact shown = event.entry().impact();
+        CaseDirection direction = assumed.get(worldCase.id());
+        if (direction != null && direction != shown.assumed()) {
+            if (supposed != null && supposed.worldCase().equals(worldCase) && supposed.assumed() == direction) shown = supposed;
+            else suppose(worldCase, direction);
+        }
+        List<Since> moments = moments(worldCase);
+        String wanted = past() ? pastWish : sinceWish;
+        Since since = moments.stream().filter(moment -> moment.id().equals(wanted)).findFirst().orElse(moments.get(0));
+        prices(shown, since, event.step());
+        caseView.show(new CaseView.State(shown, moments, since, reactions.get(since.time()), loadingPrices, view.ownShares(), event.step(), view.moment()));
+    }
+
+    /** Looking back, "since then" is the first thing one wants to compare with. */
+    private List<Since> moments(WorldCase worldCase) {
+        List<Since> moments = new ArrayList<>(impact.moments(worldCase));
+        if (past()) {
+            moments.add(0, new Since(LINE, "Zeitleiste (" + CaseText.day(view.moment(), zone) + ")", view.moment()));
+        }
+        return moments;
+    }
+
+    /** "What if": the impact for the other direction. */
+    private void suppose(WorldCase worldCase, CaseDirection direction) {
+        int turn = ++impactTurn;
         worker.execute(() -> {
-            WorldNews news = future ? WorldNews.none()
-                    : WorldNews.of(all, places, moment.minus(java.time.Duration.ofDays(NEWS_DAYS)), live ? null : moment);
-            WorldEvents events = WorldEvents.none();
-            try {
-                List<CalendarEntry> entries = calendar.map(value -> value.entries(EventQuery.between(day, day.plusDays(EVENT_DAYS))))
-                        .orElse(List.of());
-                events = WorldEvents.of(entries, places, day, day.plusDays(EVENT_DAYS));
-            } catch (RuntimeException unreadable) {
-                // Without releases the two other modes still show what they have.
-            }
-            WorldEvents releases = events;
+            CaseImpact other = impact.impact(worldCase, direction);
             Platform.runLater(() -> {
-                if (closed || current != generation) return;
-                apply(news, releases, prices, day, future, loading, problem, calendar.isPresent());
+                if (closed || turn != impactTurn) return;
+                supposed = other;
+                showDetail();
             });
         });
     }
 
-    private void apply(WorldNews news, WorldEvents events, WorldMarkets prices, LocalDate day, boolean future,
-                       boolean loading, String problem, boolean calendarKnown) {
-        boolean anyMove = !future && !prices.moves(day).isEmpty();
-        Set<MapMode> now = EnumSet.noneOf(MapMode.class);
-        if (anyMove) now.add(MapMode.MARKETS);
-        if (news.placed() > 0) now.add(MapMode.NEWS);
-        if (!events.byCountry().isEmpty()) now.add(MapMode.EVENTS);
-        available.retainAll(now);
-        available.addAll(now);
-        // Until the user chooses, the stage shows the first kind of data that is there.
-        if (!modeChosen && !loading && !available.contains(mode) && !available.isEmpty()) {
-            setMode(available.iterator().next());
+    /** Reads what the prices did since then: first from what is stored, then fresh ones for the shares that matter here. */
+    private void prices(CaseImpact shown, Since since, CaseImpact.CompanyStep about) {
+        String wanted = shown.worldCase().id() + "|" + since.time() + "|" + (about == null ? "" : about.company().isin());
+        if (wanted.equals(askedPrices)) return;
+        askedPrices = wanted;
+        loadingPrices = true;
+        int turn = ++priceTurn;
+        boolean stored = current.contains(since.time());
+        Map<String, Company> some = new LinkedHashMap<>();
+        if (about != null) some.put(about.company().isin(), about.company());
+        shown.own().forEach(step -> some.putIfAbsent(step.company().isin(), step.company()));
+        shown.companies().stream().filter(step -> step.named() > 0).limit(READ_NAMED).forEach(step -> some.putIfAbsent(step.company().isin(), step.company()));
+        try {
+            priceReader.execute(() -> {
+                try {
+                    if (turn != priceTurn) return;
+                    if (!stored) {
+                        CaseMoves.Reaction first = impact.reaction(since.time());
+                        Platform.runLater(() -> put(turn, since, first, true));
+                    }
+                    if (turn != priceTurn) return;
+                    CaseMoves.Reaction fresh = impact.reaction(since.time(), some.values());
+                    Platform.runLater(() -> put(turn, since, fresh, false));
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Kurse zu einem Vorgang konnten nicht gelesen werden.", failure);
+                    Platform.runLater(() -> put(turn, since, null, false));
+                }
+            });
+        } catch (RejectedExecutionException closing) {
+            // The window is being closed.
         }
-        MapMode mode = this.mode;
-        globe.showStatus(WorldText.markets(prices, day, indexes.size(), loading, future) + "\n"
-                + (future ? "Meldungen · für die Zukunft gibt es keine" : WorldText.news(news, NEWS_DAYS, problem)) + "\n"
-                + WorldText.events(events, EVENT_DAYS, calendarKnown));
-        globe.showFacts(code -> facts(code, prices, events, day, future));
-        globe.showNoNews(!newsRead ? "Meldungen werden geladen …"
-                : problem.isEmpty() ? "" : "Keine Meldungen zu diesem Land (" + problem + ").");
-        globe.showNews(news);
-        int mostNews = news.most();
-        int mostEvents = events.most();
-        WorldTexture.Palette palette = WorldTexture.Palette.dark();
-        globe.showColours(switch (mode) {
-            case MARKETS -> code -> future ? null : prices.move(code, day).map(move -> WorldTexture.moved(move.percent())).orElse(null);
-            case NEWS -> code -> WorldTexture.heated(palette, WorldText.heat(news.count(code), mostNews));
-            case EVENTS -> code -> WorldTexture.heated(palette, WorldText.heat(events.count(code), mostEvents));
-        });
-        legend(mode, mostNews, mostEvents);
-        globe.refresh();
     }
 
-    /** The scale at the bottom right of the globe; its tooltip says what the colours mean in this mode. */
-    private void legend(MapMode mode, int mostNews, int mostEvents) {
-        switch (mode) {
-            case MARKETS -> globe.showLegend("moves", String.format(Locale.GERMANY,
-                    "Kurse: Veränderung des Leitindex eines Landes gegenüber dem Schluss des Handelstags davor. "
-                            + "Volles Rot ab −%1$.0f %%, volles Grün ab +%1$.0f %%, dazwischen entsprechend blasser, "
-                            + "grau bei weniger als 0,05 %%. Länder ohne Leitindex oder ohne Kurs bleiben ungefärbt.",
-                    WorldTexture.FULL_MOVE));
-            case NEWS -> globe.showLegend("heat", "Meldungen: wie viele Meldungen der letzten " + NEWS_DAYS
-                    + " Tage ein Land nennen. Voll gefärbt ist das Land mit den meisten"
-                    + (mostNews > 0 ? " (derzeit " + mostNews + ")" : "") + ", die übrigen im Verhältnis dazu; "
-                    + "ein Land ohne Meldung bleibt ungefärbt.");
-            case EVENTS -> globe.showLegend("heat", "Termine: wie viele Wirtschaftstermine ein Land in den nächsten "
-                    + EVENT_DAYS + " Tagen hat. Voll gefärbt ist das Land mit den meisten"
-                    + (mostEvents > 0 ? " (derzeit " + mostEvents + ")" : "") + ", die übrigen im Verhältnis dazu; "
-                    + "ein Land ohne Termin bleibt ungefärbt.");
+    private void put(int turn, Since since, CaseMoves.Reaction reaction, boolean more) {
+        if (closed) return;
+        if (reaction != null) {
+            reactions.put(since.time(), reaction);
+            current.add(since.time());
         }
+        if (turn != priceTurn) return;
+        loadingPrices = more;
+        showDetail();
+    }
+
+    // ── The window ──────────────────────────────────────────────
+
+    /** New days of the whole market arrive while this window is on the screen. */
+    private void followPrices() {
+        HistoryKeeper keeper = services == null ? null : services.find(HistoryKeeper.class).orElse(null);
+        if (keeper == null) return;
+        String owner = "world-" + System.identityHashCode(this);
+        Runnable silence = keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void updated(HistoryKeeper.Update update) {
+                Platform.runLater(() -> {
+                    // At most every few seconds, however many shares arrive.
+                    if (!closed && pricesChanged.getStatus() != Animation.Status.RUNNING) pricesChanged.playFromStart();
+                });
+            }
+        });
+        subscriptions.add(silence::run);
+        String market = DemoMode.active() ? IndexUniverses.DEMO_US : "sp500";
+        onScreen = root.sceneProperty().flatMap(Scene::windowProperty).flatMap(Window::showingProperty).orElse(false);
+        ChangeListener<Boolean> follow = (observable, before, visible) -> {
+            if (visible) keeper.show(owner, market);
+            else keeper.hide(owner);
+        };
+        onScreen.addListener(follow);
+        subscriptions.add(() -> {
+            onScreen.removeListener(follow);
+            keeper.hide(owner);
+        });
+    }
+
+    private void arranged(WorldLayout.Arrangement arrangement) {
+        boolean single = arrangement == WorldLayout.Arrangement.SINGLE;
+        caseView.showBack(single);
+        shareView.showBack(single);
+        looseView.showBack(single);
+        if (!globe.isVisible() && !globe.time().live()) globe.time().showDay(0);
     }
 
     /** The choice of the map mode, for the middle of the window's title bar. */
     @Override public Node headerCentre() {
-        return modes;
+        return globe.modes();
     }
 
-    /** The same choice in the window's menu. */
     @Override public List<MenuItem> options() {
-        return List.copyOf(modeItems.values());
-    }
-
-    /** For tests: the map mode shown, and its button in the title bar. */
-    MapMode mode() {
-        return mode;
-    }
-
-    ToggleButton modeButton(MapMode value) {
-        return modeButtons.get(value);
-    }
-
-    /** What the card of a country says about its index and its coming releases. */
-    private List<GlobeView.CardSection> facts(String code, WorldMarkets prices, WorldEvents events, LocalDate day, boolean future) {
-        List<GlobeView.CardSection> sections = new ArrayList<>();
-        Optional<LeadIndex> index = indexes.stream().filter(candidate -> candidate.countryCode().equals(code)).findFirst();
-        if (index.isPresent() && !future) {
-            GlobeView.CardRow row = prices.move(code, day)
-                    .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move, dayState(code, move))))
-                    .orElseGet(() -> new GlobeView.CardRow(index.get().name(), noPrice(prices)));
-            sections.add(new GlobeView.CardSection("Leitindex", List.of(row)));
-        }
-        List<CalendarEntry> releases = events.of(code);
-        if (!releases.isEmpty()) {
-            List<GlobeView.CardRow> rows = new ArrayList<>();
-            for (CalendarEntry entry : releases.subList(0, Math.min(4, releases.size()))) {
-                rows.add(new GlobeView.CardRow(WorldText.release(entry), ""));
-            }
-            if (releases.size() > 4) rows.add(new GlobeView.CardRow("und " + (releases.size() - 4) + " weitere", ""));
-            sections.add(new GlobeView.CardSection(releases.size() == 1 ? "1 Termin" : releases.size() + " Termine", rows));
-        }
-        return sections;
-    }
-
-    /**
-     * What stands in place of an index figure: that it is on its way while the indexes are still read, why
-     * there is none when reading failed, and only otherwise that there is none.
-     */
-    private String noPrice(WorldMarkets prices) {
-        if (loadingMarkets.get() || !marketsRead) return "Kurs wird geladen …";
-        return prices.failure().isEmpty() ? "kein Kurs" : "kein Kurs: " + prices.failure();
-    }
-
-    /**
-     * Whether the day an index move belongs to is over. The newest day of the history is the running one while
-     * the country's exchange trades; its figure is then a state, not a close.
-     */
-    private WorldText.DayState dayState(String code, WorldMarkets.Move move) {
-        Instant moment = shown();
-        // Looking back, the history holds the close of the day shown, whatever the hour.
-        if (!live()) return WorldText.DayState.CLOSED;
-        List<MarketCentre> here = centres.stream().filter(centre -> centre.countryCode().equals(code)).toList();
-        if (here.isEmpty()) {
-            return move.session().isBefore(moment.atZone(MARKET_DAY).toLocalDate()) ? WorldText.DayState.CLOSED : WorldText.DayState.UNKNOWN;
-        }
-        for (MarketCentre centre : here) {
-            boolean today = move.session().equals(moment.atZone(centre.calendar().zone()).toLocalDate());
-            if (today && centre.sessionAt(moment).phase() != MarketCentre.Phase.CLOSED) return WorldText.DayState.RUNNING;
-        }
-        return WorldText.DayState.CLOSED;
+        List<MenuItem> items = new ArrayList<>();
+        items.add(globeItem);
+        items.addAll(globe.modeItems());
+        items.add(new SeparatorMenuItem());
+        items.add(caseView.table().columns());
+        return items;
     }
 
     @Override public Node node() {
@@ -582,7 +724,7 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     @Override public demo.ui.fx.present.Presentable presentable() {
-        return globe.presentation();
+        return globe.globe().presentation();
     }
 
     @Override public boolean needsInstrument() {
@@ -591,8 +733,7 @@ public final class WorldPanel implements WorkspacePanel {
 
     @Override public void refresh() {
         globe.refresh();
-        loadNews();
-        loadMarkets();
+        read();
     }
 
     @Override public void apply(PanelState state) {
@@ -604,8 +745,41 @@ public final class WorldPanel implements WorkspacePanel {
     @Override public void close() {
         closed = true;
         newsTimer.stop();
-        marketTimer.stop();
-        settle.stop();
+        ownChanged.stop();
+        pricesChanged.stop();
+        subscriptions.forEach(Subscription::close);
         globe.close();
+        newsReader.shutdownNow();
+        priceReader.shutdownNow();
+    }
+
+    // ── For tests ───────────────────────────────────────────────
+
+    WorldFilters filters() {
+        return filters;
+    }
+
+    CaseList list() {
+        return list;
+    }
+
+    GlobePane globe() {
+        return globe;
+    }
+
+    CaseView caseView() {
+        return caseView;
+    }
+
+    ShareView shareView() {
+        return shareView;
+    }
+
+    LooseView looseView() {
+        return looseView;
+    }
+
+    WorldLayout layout() {
+        return layout;
     }
 }

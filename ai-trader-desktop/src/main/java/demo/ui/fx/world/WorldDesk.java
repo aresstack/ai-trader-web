@@ -1,0 +1,135 @@
+package demo.ui.fx.world;
+
+import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.WorldImpact;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.world.WorldMarketSource;
+import com.aresstack.aitrader.domain.Instrument;
+import javafx.application.Platform;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * What the world windows share, and the way into them from the rest of the program: the events with the shares they
+ * reach, what the user has set, the broker's instrument for a share, and "Weltlage zur Aktie".
+ */
+final class WorldDesk {
+    /** A share the broker did not find is looked for again after this time. */
+    private static final long ANOTHER_TRY = Duration.ofMinutes(3).toNanos();
+    /** A window that opens later than this after a question was opened for something else. */
+    private static final long OPENING = Duration.ofSeconds(20).toNanos();
+
+    private final WorldImpact impact;
+    private final OwnShares own;
+    private final WorldMemory memory;
+    private final WorldMarketSource markets;
+    private final Function<String, Optional<Instrument>> broker;
+    private final Runnable openWindow;
+    private final Executor worker;
+    private final Map<String, Instrument> instruments = new ConcurrentHashMap<>();
+    private final Map<String, Long> looked = new ConcurrentHashMap<>();
+    private final List<Consumer<Company>> listeners = new CopyOnWriteArrayList<>();
+    private Company asked;
+    private long askedAt;
+
+    /**
+     * @param markets    the closes of the lead indexes
+     * @param broker     the broker's instrument for an ISIN; may wait
+     * @param openWindow opens the world window, or brings it to the front; called on the interface thread
+     */
+    WorldDesk(WorldImpact impact, OwnShares own, WorldMemory memory, WorldMarketSource markets, Function<String, Optional<Instrument>> broker,
+              Runnable openWindow, Executor worker) {
+        this.impact = impact;
+        this.own = own;
+        this.memory = memory;
+        this.markets = markets;
+        this.broker = broker;
+        this.openWindow = openWindow;
+        this.worker = worker;
+    }
+
+    WorldImpact impact() {
+        return impact;
+    }
+
+    OwnShares own() {
+        return own;
+    }
+
+    WorldMemory memory() {
+        return memory;
+    }
+
+    WorldMarketSource markets() {
+        return markets;
+    }
+
+    // ── From a share to its instrument ──────────────────────────
+
+    /**
+     * The instrument of a share, at once: the broker's when it was looked up already, else one with the ISIN as its id,
+     * which is what the broker calls most securities.
+     */
+    Instrument instrument(Company company) {
+        Instrument known = instruments.get(company.isin());
+        return known != null ? known : new Instrument(company.isin(), company.name(), "", "", company.isin(), "", BigDecimal.ONE, List.of(), "", "Aktie");
+    }
+
+    /** Looks the instrument up in good time, so a click on the chart need not wait for it. */
+    void prepare(Company company) {
+        find(company, instrument -> {
+        });
+    }
+
+    /** Hands over the instrument on the interface thread, when need be after the broker was asked. */
+    void find(Company company, Consumer<Instrument> found) {
+        String isin = company.isin();
+        Long before = looked.get(isin);
+        long now = System.nanoTime();
+        if (instruments.containsKey(isin) || before != null && now - before < ANOTHER_TRY) {
+            found.accept(instrument(company));
+            return;
+        }
+        looked.put(isin, now);
+        worker.execute(() -> {
+            try {
+                broker.apply(isin).ifPresent(instrument -> instruments.put(isin, instrument));
+            } catch (RuntimeException unreachable) {
+                // Without the broker the share keeps its ISIN; the chart says itself when it has no prices.
+            }
+            Platform.runLater(() -> found.accept(instrument(company)));
+        });
+    }
+
+    // ── "Weltlage zur Aktie" ────────────────────────────────────
+
+    /** Opens the window with the events that reach this share; call on the interface thread. */
+    void ask(Company company) {
+        asked = company;
+        askedAt = System.nanoTime();
+        openWindow.run();
+        listeners.forEach(listener -> listener.accept(company));
+    }
+
+    /** What the user has just asked for; the window that opens because of it begins with that. */
+    Optional<Company> asked() {
+        Company company = System.nanoTime() - askedAt < OPENING ? asked : null;
+        asked = null;
+        return Optional.ofNullable(company);
+    }
+
+    /** Told on the interface thread when the user wants to see the world for a share. */
+    Subscription onAsk(Consumer<Company> listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+}

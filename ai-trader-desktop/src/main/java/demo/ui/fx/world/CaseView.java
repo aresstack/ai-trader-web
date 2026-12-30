@@ -69,9 +69,13 @@ final class CaseView extends BorderPane {
      * @param reaction  the prices since the chosen moment; null until they are read
      * @param loading   true while prices are being read
      * @param ownShares how many shares the user holds or watches
-     * @param focus     ISIN of the share the list is about; empty for none
+     * @param about     how the event reaches the one share the list is about; null for none
      */
-    record State(CaseImpact impact, List<Since> moments, Since since, CaseMoves.Reaction reaction, boolean loading, int ownShares, String focus, Instant now) {
+    record State(CaseImpact impact, List<Since> moments, Since since, CaseMoves.Reaction reaction, boolean loading, int ownShares,
+                 CaseImpact.CompanyStep about, Instant now) {
+        private String share() {
+            return about == null ? "" : about.company().isin();
+        }
     }
 
     private final Actions actions;
@@ -239,10 +243,9 @@ final class CaseView extends BorderPane {
         loading.setVisible(next.loading());
         loading.setManaged(next.loading());
         if (other || !before.impact().countries().equals(next.impact().countries())) countries(next.impact().countries());
-        table.show(ImpactRow.of(next.impact(), next.reaction(), next.ownShares()), "Seit " + CaseText.day(next.since().time(), zone));
-        if (other || !next.focus().equals(before.focus())) {
-            table.select((next.focus().isEmpty() ? ImpactRow.first(table.rows()) : ImpactRow.findCompany(table.rows(), next.focus())
-                    .or(() -> ImpactRow.first(table.rows()))).map(ImpactRow::key).orElse(""));
+        table.show(ImpactRow.of(next.impact(), next.reaction(), next.ownShares(), next.about()), "Seit " + CaseText.day(next.since().time(), zone));
+        if (other || !next.share().equals(before.share())) {
+            table.select(ImpactRow.findCompany(table.rows(), next.share()).or(() -> ImpactRow.first(table.rows())).map(ImpactRow::key).orElse(""));
         }
         explain(table.selected().orElse(null));
         reportsTab.setText("Meldungen (" + worldCase.reports().size() + ")");

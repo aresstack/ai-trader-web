@@ -7,7 +7,6 @@ import com.aresstack.aitrader.domain.world.MarketRegion;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -143,9 +142,14 @@ final class WorldText {
         return Math.min(1.0, 0.3 + 0.7 * Math.sqrt(count / (double) most));
     }
 
-    /** Date and time at the user's place plus UTC, e.g. {@code "Di. 22.12.2026 · 15:30 · 14:30 UTC"}. */
+    /** Date and time at the user's place, e.g. {@code "Di. 22.12.2026 · 15:30"}. */
     static String clock(Instant now, ZoneId zone) {
-        return CLOCK.format(now.atZone(zone)) + " · " + TIME.format(now.atZone(ZoneOffset.UTC)) + " UTC";
+        return CLOCK.format(now.atZone(zone));
+    }
+
+    /** "1 laufender Vorgang", "3 laufende Vorgänge". */
+    static String events(int count) {
+        return count == 0 ? "Kein laufender Vorgang" : count == 1 ? "1 laufender Vorgang" : count + " laufende Vorgänge";
     }
 
     /** What the exchange does right now and when that changes, in the exchange's local time. */
@@ -174,6 +178,16 @@ final class WorldText {
     static String region(MarketRegion region, List<MarketCentre> centres, Instant now) {
         long total = centres.stream().filter(centre -> centre.region() == region).count();
         return region.label() + " · " + openIn(region, centres, now) + " von " + total + " offen";
+    }
+
+    /** The same for a narrow window, e.g. {@code "Europa 4/5"}. */
+    static String regionBrief(MarketRegion region, List<MarketCentre> centres, Instant now) {
+        String name = switch (region) {
+            case ASIA_PACIFIC -> "Asien";
+            case EUROPE_AFRICA -> "Europa";
+            case AMERICAS -> "Amerika";
+        };
+        return name + " " + openIn(region, centres, now) + "/" + centres.stream().filter(centre -> centre.region() == region).count();
     }
 
     static long openIn(MarketRegion region, List<MarketCentre> centres, Instant now) {

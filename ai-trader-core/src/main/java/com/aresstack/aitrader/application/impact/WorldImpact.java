@@ -184,8 +184,9 @@ public final class WorldImpact {
         if (peak != null && (begun == null || !peak.equals(begun.atZone(zone).toLocalDate()))) {
             found.put("peak", new Since("peak", "meiste Meldungen (" + DAY.format(peak) + ")", peak.atStartOfDay(zone).toInstant()));
         }
-        found.put("week", new Since("week", "1 Woche", now.minus(Duration.ofDays(7))));
-        found.put("month", new Since("month", "1 Monat", now.minus(Duration.ofDays(30))));
+        // Whole days, so the same question has the same answer all day long: from the close of the day seven days ago.
+        found.put("week", new Since("week", "1 Woche", today.minusDays(6).atStartOfDay(zone).toInstant()));
+        found.put("month", new Since("month", "1 Monat", today.minusDays(29).atStartOfDay(zone).toInstant()));
         return new ArrayList<>(found.values());
     }
 

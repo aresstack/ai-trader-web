@@ -33,7 +33,7 @@ record ImpactRow(Kind kind, String key, String name, Effect effect, Certainty ce
                  CaseMoves.Move move, CaseMoves.Average average, List<ImpactRow> children) {
     enum Kind { GROUP, INDUSTRY, COMPANY, NOTE }
 
-    static final String OWN = "own", NAMED = "named", AMERICAN = "us", EUROPEAN = "eu";
+    static final String CHOSEN = "chosen", OWN = "own", NAMED = "named", AMERICAN = "us", EUROPEAN = "eu";
     /** Of the shares the reports name; more than these are passing mentions. */
     private static final int MOST_NAMED = 12;
 
@@ -42,9 +42,13 @@ record ImpactRow(Kind kind, String key, String name, Effect effect, Certainty ce
      *
      * @param reaction  the moves since the chosen moment; null until they are read
      * @param ownShares how many shares the user holds or watches
+     * @param about     the one share the list of events is about; null for none
      */
-    static List<ImpactRow> of(CaseImpact impact, CaseMoves.Reaction reaction, int ownShares) {
+    static List<ImpactRow> of(CaseImpact impact, CaseMoves.Reaction reaction, int ownShares, CompanyStep about) {
         List<ImpactRow> groups = new ArrayList<>();
+        if (about != null && impact.own().stream().noneMatch(step -> step.company().isin().equals(about.company().isin()))) {
+            groups.add(group(CHOSEN, "Gewählter Wert", List.of(company(CHOSEN, about, reaction))));
+        }
         List<ImpactRow> own = impact.own().stream().map(step -> company(OWN, step, reaction)).toList();
         groups.add(group(OWN, "Deine Werte", own.isEmpty() ? List.of(note(OWN, ownShares == 0 ? "Watchlist und Depot sind noch leer"
                 : ownShares == 1 ? "Dein Wert ist nicht betroffen" : "Keiner deiner " + ownShares + " Werte ist betroffen")) : own));
@@ -54,7 +58,7 @@ record ImpactRow(Kind kind, String key, String name, Effect effect, Certainty ce
         List<ImpactRow> american = industries(AMERICAN, impact, reaction, Company::american);
         if (!american.isEmpty()) groups.add(group(AMERICAN, "US-Branchen", american));
         List<ImpactRow> european = industries(EUROPEAN, impact, reaction, company -> !company.american());
-        if (!european.isEmpty()) groups.add(group(EUROPEAN, "Branchen in Deutschland und Europa", european));
+        if (!european.isEmpty()) groups.add(group(EUROPEAN, "Branchen in Europa", european));
         return List.copyOf(groups);
     }
 
