@@ -68,6 +68,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final Map<com.aresstack.aitrader.analysis.reference.AnalysisLayer, ToggleButton> layerPills =
             new EnumMap<>(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class);
     private final javafx.scene.layout.FlowPane figures = new javafx.scene.layout.FlowPane(10, 2);
+    /** Above the lines: the switch back to the chart, if there is one, and the figures. */
+    private final HBox head = new HBox(figures);
     private final com.aresstack.aitrader.analysis.reference.ReferenceAnalysis reference =
             new com.aresstack.aitrader.analysis.reference.ReferenceAnalysis();
     private com.aresstack.aitrader.analysis.reference.ReferenceLevels levels;
@@ -104,11 +106,11 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.setPalette(timeframe -> preferences.colour(timeframe));
         setCenter(chart);
         figures.setId("timeframe-figures");
-        figures.getStyleClass().add("figure-strip");
         figures.setPadding(new Insets(3, 10, 2, 10));
-        figures.setVisible(false);
-        figures.setManaged(false);
-        setTop(figures);
+        HBox.setHgrow(figures, Priority.ALWAYS);
+        head.getStyleClass().add("figure-strip");
+        showFigures(false);
+        setTop(head);
         setBottom(footer());
         setMinWidth(0);
         setMinHeight(0);
@@ -138,9 +140,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             toggle.setSelected(next.layer(layer));
             toggle.getGraphic().setOpacity(next.layer(layer) ? 1 : 0.35);
         });
-        boolean strip = next.layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES) && levels != null;
-        figures.setVisible(strip);
-        figures.setManaged(strip);
+        showFigures(next.layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES) && levels != null);
         if (enabledChanged && reloadIfNeeded && listing != null) show(instrument, listing);
         else chart.refresh();
     }
@@ -166,12 +166,40 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         });
     }
 
+    /**
+     * Puts the switch back to the chart above the lines, where its counterpart stands in the chart.
+     *
+     * @param x how far from the left edge that is
+     */
+    public void setViewSwitch(javafx.scene.control.ToggleButton toggle, javafx.beans.value.ObservableNumberValue x) {
+        Region before = new Region();
+        before.minWidthProperty().bind(x);
+        // As high as the chart's row of tools, also beside figures in several lines, so that nothing moves with a click.
+        HBox row = new HBox(before, toggle);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(6, 0, 2, 0));
+        row.setMinSize(Region.USE_PREF_SIZE, 36);
+        row.setMaxHeight(36);
+        figures.setMinHeight(36);
+        figures.setAlignment(Pos.CENTER_LEFT);
+        head.getChildren().add(0, row);
+        head.setAlignment(Pos.TOP_LEFT);
+        showFigures(figures.isManaged());
+    }
+
+    private void showFigures(boolean on) {
+        figures.setVisible(on);
+        figures.setManaged(on);
+        boolean any = on || head.getChildren().size() > 1;
+        head.setVisible(any);
+        head.setManaged(any);
+    }
+
     /** The strip above the chart: the figures the market quotes, each with its source span in the tooltip. */
     private void renderFigures() {
         figures.getChildren().clear();
         boolean strip = levels != null && preferences.layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES);
-        figures.setVisible(strip);
-        figures.setManaged(strip);
+        showFigures(strip);
         if (!strip) return;
         java.text.DecimalFormat price = new java.text.DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols.getInstance(Locale.GERMANY));
         levels.average(50).ifPresent(value -> figure("SMA 50", price.format(value), trendClass(levels.current(), value)));
