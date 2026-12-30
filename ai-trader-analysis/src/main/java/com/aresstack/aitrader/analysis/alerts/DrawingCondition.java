@@ -151,6 +151,11 @@ public record DrawingCondition(String line, Side side, boolean daily, DrawnLines
             return CHART;
         }
 
+        /** A line is drawn into one chart. */
+        @Override public boolean takesList() {
+            return false;
+        }
+
         /** Without a chart there is no line to choose; whoever knows one names it. */
         @Override public List<AlertField> fields() {
             return List.of(AlertField.text("line", "Linie", ""), side());

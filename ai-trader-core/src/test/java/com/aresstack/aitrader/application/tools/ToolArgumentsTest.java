@@ -41,6 +41,20 @@ class ToolArgumentsTest {
         assertEquals(LocalDate.of(2026, 1, 5), day("05.01."));
         assertTrue(assertThrows(IllegalArgumentException.class, () -> day("bald")).getMessage().contains("bald"));
         assertThrows(IllegalArgumentException.class, () -> day("2026-13-01"));
+        for (String none : List.of("31.2.", "31.11.2026", "29.2.2027")) assertThrows(IllegalArgumentException.class, () -> day(none), none);
+    }
+
+    @Test
+    void aDayWithoutItsYearIsTheOneThatIsMeant() {
+        LocalDate december = LocalDate.of(2026, 12, 30);
+        ToolArguments given = ToolArguments.of(Map.of("near", "5.1.", "past", "28.12.", "friday", "Freitag", "today", "heute"));
+        assertEquals(LocalDate.of(2027, 1, 5), given.day("near", december).orElseThrow());
+        assertEquals(LocalDate.of(2026, 12, 28), given.day("past", december).orElseThrow());
+        assertEquals(LocalDate.of(2027, 12, 28), given.dayFrom("past", december, december).orElseThrow(), "what is still to come does not lie behind");
+        LocalDate first = LocalDate.of(2027, 1, 4);
+        assertEquals(LocalDate.of(2027, 1, 8), given.dayFrom("friday", december, first).orElseThrow(), "from Monday to Friday is one week, not the Friday before");
+        assertEquals(december, given.dayFrom("today", december, first).orElseThrow());
+        assertEquals(Optional.empty(), given.dayFrom("missing", december, first));
     }
 
     @Test

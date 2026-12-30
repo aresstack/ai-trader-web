@@ -156,6 +156,15 @@ class OverviewScopeTest {
         assertEquals(Filter.ALL.withSector("Halbleiter"), WORDS.show(technology, Branch.of(Sector.TECHNOLOGY, "Halbleiter")));
     }
 
+    @Test void aListThatGoesByWholeSectorsKnowsThemAsWell() {
+        MarketIndex technology = index("XX0000DEMOT1", "Demo Technologie", sector("Technologie"));
+        MarketMap demo = MarketMap.of(new IndexCatalog(AT, "Demo", "", List.of(technology, CHEMICALS)), isin -> Optional.empty());
+        Branch branch = OverviewScope.of(Filter.ALL.withSector("Technologie")).branch();
+        assertEquals(Branch.of(Sector.TECHNOLOGY), branch);
+        assertEquals(Map.of(), new OverviewScope(demo).gaps(new MarketScope(null, branch)));
+        assertEquals(List.of(technology.name()), demo.indexes(new OverviewScope(demo).show(Filter.ALL, branch)).stream().map(entry -> entry.index().name()).toList());
+    }
+
     @Test void severalIndustriesAreTheSectorsThatHaveThem() {
         Branch digital = new Branch("Digitales", null, Set.of("Software", "Halbleiter", "Pharma"));
         Filter filter = WORDS.show(Filter.ALL, digital);

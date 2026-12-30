@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.impact.IndustryGroups;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.impact.WorldImpact.Own;
 import com.aresstack.aitrader.application.impact.WorldImpact.Since;
+import com.aresstack.aitrader.application.impact.WorldScope;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -24,6 +25,7 @@ import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.CaseReport;
 import com.aresstack.aitrader.domain.world.MarketRegion;
@@ -43,6 +45,7 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.ObservableMap;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.CheckMenuItem;
@@ -113,6 +116,7 @@ public final class WorldPanel implements WorkspacePanel {
     private final BorderPane root = new BorderPane();
     private final NewsTicker ticker;
     private final WorldFilters filters;
+    private final LinkedScope linked;
     private final CaseList list;
     private final GlobePane globe;
     private final ShareActions shares;
@@ -145,7 +149,8 @@ public final class WorldPanel implements WorkspacePanel {
     private String chosen = "";
     /** The report behind each headline at the top, by the event's id and its own. */
     private Map<String, CaseReport> reports = Map.of();
-    private String shownPlace = "";
+    /** What the globe was turned to last because the events were narrowed to it. */
+    private WorldFilter shownPlace = WorldFilter.ALL;
     /** What the globe says about industries; null until the companies of the countries have been read. */
     private IndustryMap industries;
     private boolean readingMoves;
@@ -191,6 +196,7 @@ public final class WorldPanel implements WorkspacePanel {
 
         WorldCases cases = impact.cases();
         filters = new WorldFilters(cases.countries(), cases.topics().themes(), zone, this::filtered);
+        linked = new LinkedScope(workspace, filters, new WorldScope(cases.countries()), this::scopeChanged);
         list = new CaseList(this::chosen, this::opened);
         globe = new GlobePane(cases.situation(), desk.markets(), zone, worker, memory.map(), new GlobePane.Listener() {
             @Override public void country(String code) {
@@ -221,6 +227,7 @@ public final class WorldPanel implements WorkspacePanel {
         ContextMenu shareMenu = new ContextMenu();
         caseView = new CaseView(impact.companies(), zone, german, shareMenu, new CaseActions());
         shares.attach(shareMenu, () -> caseView.table().company(), caseView.table().node());
+        shares.list(caseView.table());
         shareView = new ShareView(this::country, shares::chart, shares::menu, this::back);
         looseView = new LooseView(german, this::back);
         StackPane detail = new StackPane(nothing, caseView, shareView, looseView);
@@ -262,9 +269,7 @@ public final class WorldPanel implements WorkspacePanel {
 
         // Whoever opened the window for a share sees that share; otherwise it stands as it was left.
         Optional<Company> wanted = desk.asked();
-        filters.set(memory.themes(), memory.place(), memory.subject(), null);
-        filters.industry(IndustryGroups.bundled().named(memory.industry()).orElse(null));
-        if (!filters.filter().place().isEmpty()) turnToPlace();
+        filters.set(memory.themes(), memory.subject(), null);
         if (wanted.isPresent()) {
             about(wanted.get());
         } else if (memory.subject() == WorldSubject.Kind.SHARE && !memory.share().isEmpty()) {
@@ -329,7 +334,7 @@ public final class WorldPanel implements WorkspacePanel {
                 if (closed) return;
                 industries = new IndustryMap(world, desk.industries()::reachable, () -> impact.clock().instant().atZone(zone).toLocalDate());
                 industries.own(own);
-                industries.choose(filters.filter().industry() == null ? null : filters.filter().industry().choice());
+                industries.choose(filters.filter().choice());
                 filters.know(world);
                 globe.show(industries);
                 if (filters.filter().industry() != null) show();
@@ -507,21 +512,32 @@ public final class WorldPanel implements WorkspacePanel {
     /** @param events the events are what the user wants to see now, also where there is room for one part only */
     private void filtered(boolean events) {
         if (events && layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME) list(true);
+        linked.chosen();
         WorldFilter filter = filters.filter();
         Company company = filters.company();
-        IndustryChoice industry = filter.industry() == null ? null : filter.industry().choice();
-        desk.memory().change(state -> state.withFilter(filter.themes(), filter.place(), industry == null ? "" : industry.label(), filters.kind(),
-                filters.kind() == WorldSubject.Kind.SHARE && company != null ? company.isin() : ""));
-        if (!filter.place().equals(shownPlace)) turnToPlace();
+        desk.memory().change(state -> state.withFilter(filter.themes(), filters.kind(), filters.asked() == null ? "" : filters.asked().isin()));
+        if (!filter.samePlace(shownPlace)) turnToPlace();
         mapIndustry();
         if (asked.equals(new Asked(filters.kind(), company))) show();
         else resubject();
     }
 
+    /**
+     * What the windows linked with this one are narrowed to now. It comes for the user's own choice as well, which is on the
+     * screen by then.
+     */
+    @Override public void scopeChanged(MarketScope scope) {
+        if (!closed && linked.heard(scope)) filtered(false);
+    }
+
+    @Override public ObservableMap<MarketScope.Part, String> outOfScope() {
+        return linked.gaps();
+    }
+
     /** The globe turns to what the events are narrowed to and marks it; for the whole world it stays where it is. */
     private void turnToPlace() {
         WorldFilter filter = filters.filter();
-        shownPlace = filter.place();
+        shownPlace = filter;
         GlobeView view = globe.globe();
         Optional<MarketRegion> region = Arrays.stream(MarketRegion.values()).filter(candidate -> candidate.label().equals(filter.place())).findFirst();
         if (filter.place().isEmpty() || region.isPresent()) {
@@ -537,7 +553,7 @@ public final class WorldPanel implements WorkspacePanel {
 
     /** The globe shows the industry that is chosen. */
     private void mapIndustry() {
-        IndustryChoice industry = filters.filter().industry() == null ? null : filters.filter().industry().choice();
+        IndustryChoice industry = filters.filter().choice();
         if (industries == null || Objects.equals(industry, industries.choice().orElse(null))) return;
         industries.choose(industry);
         // Whoever chooses an industry wants to see where it is at home; without one the map stays as it is.
@@ -560,10 +576,15 @@ public final class WorldPanel implements WorkspacePanel {
         turned = false;
         filters.reset();
         filters.about(WorldSubject.Kind.SHARE, company);
+        linked.showAll(company);
         mapIndustry();
-        shownPlace = "";
+        // The country looked at before has nothing to do with the share.
+        globe.globe().select(null);
+        globe.globe().mark(Set.of());
+        globe.globe().pin(List.of());
+        shownPlace = WorldFilter.ALL;
         wish = CaseRow.Share.KEY;
-        desk.memory().change(state -> state.withFilter(Set.of(), "", "", WorldSubject.Kind.SHARE, company.isin()).withEvent(CaseRow.Share.KEY));
+        desk.memory().change(state -> state.withFilter(Set.of(), WorldSubject.Kind.SHARE, company.isin()).withEvent(CaseRow.Share.KEY));
     }
 
     /** The share the user works with in the other windows; for a warrant the one behind it. */
@@ -631,6 +652,7 @@ public final class WorldPanel implements WorkspacePanel {
     private void choose(String id) {
         if (rows().stream().noneMatch(row -> row.key().equals(id))) {
             filters.reset();
+            linked.everything();
             filtered(false);
         }
         list.select(id);
@@ -970,6 +992,7 @@ public final class WorldPanel implements WorkspacePanel {
                 : subject.kind() == WorldSubject.Kind.ALL && onlyPlace ? "Gerade läuft hier nichts: " + filter.place() + "." : "Kein Vorgang passt zu den Filtern.";
         empty.show(Icons.FILTER, text).action("Alle Vorgänge zeigen", () -> {
             filters.reset();
+            linked.everything();
             filtered();
         });
     }

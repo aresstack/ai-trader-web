@@ -70,14 +70,23 @@ public final class BankPositions implements PositionSource {
     }
 
     @Override public List<OwnPosition> read() {
+        return read(any -> true);
+    }
+
+    @Override public List<OwnPosition> read(Predicate<InstrumentRef> wanted) {
         AccountState account = data.account();
         if (!known(account)) return List.of();
         List<OwnPosition> all = new ArrayList<>();
         for (AccountPosition position : account.positions()) {
             boolean held = position.instrumentId() != null && !position.instrumentId().isBlank() && position.quantity() != null && position.quantity().signum() > 0;
-            if (held) all.add(position(account, position));
+            if (held && wanted.test(reference(position.instrumentId()))) all.add(position(account, position));
         }
         return all;
+    }
+
+    /** All that a depot says about what lies in it. */
+    private static InstrumentRef reference(String id) {
+        return new InstrumentRef(id, "", Isin.valid(id) ? id : "", "");
     }
 
     @Override public boolean known() {
@@ -118,7 +127,7 @@ public final class BankPositions implements PositionSource {
         Instant now = clock.instant();
         Paper known = papers.get(id);
         if (known != null && known.until().isAfter(now)) return known;
-        InstrumentRef reference = new InstrumentRef(id, "", Isin.valid(id) ? id : "", "");
+        InstrumentRef reference = reference(id);
         Optional<Instrument> found = data.instrument(reference);
         List<Listing> listings = found.map(InstrumentRef::of).map(data::listings).orElse(List.of());
         // What was known before is better than nothing while the bank does not answer.

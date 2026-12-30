@@ -557,7 +557,7 @@ public final class PlanTools {
     }
 
     private LocalDate until(Instrument share, PlanVersion before, ToolArguments given) {
-        Optional<LocalDate> named = given.day("until", today());
+        Optional<LocalDate> named = given.dayFrom("until", today(), today());
         if (named.isPresent()) {
             if (!named.get().isAfter(today())) throw new IllegalArgumentException("Der letzte Tag muss in der Zukunft liegen.");
             return named.get();
