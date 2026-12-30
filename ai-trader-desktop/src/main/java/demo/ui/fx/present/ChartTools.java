@@ -64,7 +64,7 @@ final class ChartTools {
     static void register(DeskToolbox toolbox, Stagehand windows) {
         ChartTools tools = new ChartTools(windows);
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the chart window as view_list and view_open give "
-                + "it, e.g. chart-3; chart is enough while only one chart is open.", DeskTool.Kind.TEXT, true);
+                + "it, e.g. chart-3; chart means the one in front.", DeskTool.Kind.TEXT, true);
         toolbox.register(new DeskTool("chart_read",
                         "What you can work with in a chart: its interval and the span of its candles, its indicators and "
                                 + "which further ones there are, its drawings with their ids and who made them, the drawing "

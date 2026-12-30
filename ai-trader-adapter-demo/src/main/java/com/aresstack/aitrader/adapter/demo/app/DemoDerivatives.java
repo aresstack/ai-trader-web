@@ -552,6 +552,11 @@ public final class DemoDerivatives implements DemoProducts {
         return market.level(base.parts, clock.instant());
     }
 
+    /** Bid and ask of a product around its middle price, as its venues show them now. */
+    java.math.BigDecimal[] bidAsk(DemoPaper paper, double middle) {
+        return DemoMarket.bidAsk(middle, market.halfSpread(paper, middle, clock.instant()));
+    }
+
     /** The trading day that price belongs to: in the morning here it is still yesterday in New York. */
     LocalDate day(Base base) {
         return market.tradingDay(base.parts, clock.instant());

@@ -1,9 +1,11 @@
 package com.aresstack.aitrader.application.shortcut;
 
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WindowPlaces.Arrangement;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -26,6 +28,10 @@ public final class DeskShortcuts {
     public static final String CHART_RESET = "chart.reset";
     public static final String WINDOW_MAXIMIZE = "window.maximize";
     public static final String WINDOW_MINIMIZE = "window.minimize";
+    public static final String WINDOWS_PREFIX = "windows.";
+    /** Gives the perspective on screen the arrangement it came with. */
+    public static final String WINDOWS_RESET = "windows.reset";
+    public static final String UNDO = "app.undo";
     public static final String SETTINGS = "app.settings";
     public static final String HELP = "app.help";
     public static final int PERSPECTIVE_SLOTS = 9;
@@ -44,6 +50,11 @@ public final class DeskShortcuts {
 
     public static String perspective(int number) {
         return PERSPECTIVE_PREFIX + number;
+    }
+
+    /** Puts all windows of the middle in this order. */
+    public static String arrange(Arrangement arrangement) {
+        return WINDOWS_PREFIX + arrangement.name().toLowerCase(Locale.ROOT);
     }
 
     public static List<ShortcutAction> catalog() {
@@ -71,8 +82,14 @@ public final class DeskShortcuts {
         }
         actions.add(new ShortcutAction(CHART_NEW, "Weiteren Chart öffnen", "Chart", null));
         actions.add(new ShortcutAction(CHART_RESET, "Chartansicht zurücksetzen", "Chart", KeyChord.ctrl("0")));
+        for (Arrangement arrangement : Arrangement.values()) {
+            actions.add(new ShortcutAction(arrange(arrangement), "Fenster anordnen: " + arrangement.label(), "Fenster",
+                    KeyChord.ctrlShift(String.valueOf(arrangement.ordinal() + 1))));
+        }
+        actions.add(new ShortcutAction(WINDOWS_RESET, "Anordnung der Perspektive zurücksetzen", "Fenster", null));
         actions.add(new ShortcutAction(WINDOW_MAXIMIZE, "Hauptfenster maximieren / wiederherstellen", "Fenster", KeyChord.plain("F11")));
         actions.add(new ShortcutAction(WINDOW_MINIMIZE, "Hauptfenster minimieren", "Fenster", null));
+        actions.add(new ShortcutAction(UNDO, "Schließen oder Löschen rückgängig machen", "Allgemein", KeyChord.ctrl("Z")));
         actions.add(new ShortcutAction(SETTINGS, "Einstellungen öffnen", "Allgemein", KeyChord.ctrl("Comma")));
         actions.add(new ShortcutAction(HELP, "Hilfe zu diesem Fenster", "Allgemein", KeyChord.plain("F1")));
         return List.copyOf(actions);

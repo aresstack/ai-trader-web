@@ -8,7 +8,14 @@ Stand: 2026-12-30. Gilt für die Fenster in der Mitte einer Perspektive. Die Sei
   teilt sich in zwei. Hat auch dafür keines genug Raum, rücken alle zusammen. Erst wenn selbst das nicht reicht,
   deckt das neue Fenster ein anderes genau zu, oder mehrere Nachbarn zusammen, wenn eines zu klein ist. Halb verdeckt
   ist nie eines, und die verdeckten bleiben über die Leiste unten erreichbar.
-- Schließt man ein Fenster, füllen die Nachbarn die Lücke.
+- Die Fläche ist immer gefüllt. Schließt man ein Fenster, füllen die Nachbarn die Lücke. Ein kleines Fenster wie „Kurse“
+  wird dabei größer, als es müsste, und gibt diesen Platz als Erstes wieder her, wenn das nächste Fenster aufgeht.
+- ☰ → „Fenster öffnen“ und ein Rechtsklick auf die freie Fläche zeigen dieselbe Liste. Zeigt man auf einen Eintrag,
+  steht daneben in einem Satz, wozu das Fenster da ist.
+- ☰ → „Fenster anordnen“ stellt alle Fenster der Mitte nebeneinander, das aktive groß mit den übrigen daneben oder in ein
+  Raster (Strg+Umschalt+1, 2, 3). „Anordnung zurücksetzen“ stellt eine mitgelieferte Perspektive wieder so hin wie beim
+  ersten Start; das geht auch mit einem Rechtsklick auf ihren Reiter. Fenster derselben Art behalten dabei ihre
+  Einstellungen und ihr Wertpapier.
 - Wird das Hauptfenster kleiner oder größer, wachsen und schrumpfen alle Fenster mit. Nichts ragt über den Rand, und
   beim Vergrößern steht alles wieder wie vorher.
 - Ein Fenster, das der Nutzer selbst verschoben oder gezogen hat, rührt die Automatik nicht mehr an. Es schrumpft nur
@@ -39,6 +46,22 @@ Vergrößern und Verkleinern nie, deshalb geht dabei nichts verloren.
   meldet ihm nur ihre Fläche (`PlaceWindows`).
 - Ein Berater oder eine andere Stelle, die ein Fenster verschiebt, nennt die Fläche mit:
   `new PanelBounds(x, y, breite, höhe, flächeBreite, flächeHöhe)`.
+
+## Rückgängig
+
+Nach dem Schließen eines Fensters oder einer Perspektive, nach dem Löschen aus der Watchlist oder einer ganzen Liste und
+nach dem Anordnen steht unten in der Mitte acht Sekunden lang ein Hinweis: „Kurse „DEMO AG“ geschlossen · Rückgängig“.
+Strg+Z und ☰ → „Rückgängig“ gehen auch später noch, Schritt für Schritt bis zu 30 Schritte zurück, bis das Programm beendet
+wird.
+
+- Zurück kommt das Fenster mit seinen Einstellungen, seinem Wertpapier und an seinem Platz. Steht dort inzwischen ein
+  anderes, sucht es sich einen neuen. Werte einer Watchlist kommen an ihre alte Stelle in der Liste.
+- Mehrere Werte, die kurz nacheinander aus einer Liste verschwinden, sind ein Schritt.
+- Eine Order ist nie dabei: Der Weg zurück gilt nur für die Anordnung und die Watchlists.
+
+`WayBack` merkt sich vor einem Befehl, wie es war, und legt danach einen Schritt in `UndoHistory`. Ein neuer Befehl, der sich
+zurücknehmen lassen soll, bekommt dort einen Zweig, mehr nicht: Hinweis, Menü und Taste kommen von selbst. Ein Schritt, der
+nichts mehr zurückzunehmen hat, sagt `false`, dann ist der davor an der Reihe.
 
 ## Die fertigen Perspektiven: `PerspectiveTemplates`
 

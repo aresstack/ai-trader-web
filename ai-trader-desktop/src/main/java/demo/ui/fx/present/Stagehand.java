@@ -29,6 +29,7 @@ import javafx.scene.control.MenuItem;
 import javafx.stage.Window;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,7 +46,7 @@ import java.util.concurrent.TimeoutException;
  * Does with the windows what the user would do: opens one, reads and sets what it shows, points at something in it.
  * An advisor works through it with its tools ({@link ViewTools}), a lesson or any other code calls it directly.
  *
- * <p>A window is meant by its id or, while only one of its kind is open, by the kind, e.g. {@code chart}. The main
+ * <p>A window is meant by its id or by its kind, e.g. {@code chart}; of several of that kind it is the one in front. The main
  * window itself is {@link #PROGRAM}. Settings, buttons and targets are called as the user reads them, see
  * {@link PanelReader}. What does not work is said in an {@link IllegalArgumentException} in words for the user.</p>
  *
@@ -187,10 +188,13 @@ public final class Stagehand {
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             Optional<PanelKind> known = kind(wanted);
-            return state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.kind() == known.get())
-                    .filter(panel -> onScreen(state, panel)).map(PanelState::panelId)
-                    .max(java.util.Comparator.comparingInt(this::height));
+            return inFront(state, state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.kind() == known.get()).toList());
         });
+    }
+
+    /** Which of these windows lies in front of the others; empty when none is on screen. On the JavaFX thread. */
+    private Optional<String> inFront(WorkspaceState state, List<PanelState> windows) {
+        return windows.stream().filter(panel -> onScreen(state, panel)).map(PanelState::panelId).max(Comparator.comparingInt(this::height));
     }
 
     /** Whether a window with this id is there, also one that is put away. */
@@ -524,7 +528,7 @@ public final class Stagehand {
         return Optional.empty();
     }
 
-    /** The id of the window meant: its id, or its kind while only one window of that kind is open. */
+    /** The id of the window meant: its id, or its kind; of several of that kind the one in front is meant. */
     String panelId(String text) {
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
@@ -533,8 +537,11 @@ public final class Stagehand {
             Optional<PanelKind> kind = kind(wanted);
             List<PanelState> ofKind = kind.isEmpty() ? List.of() : state.panels().stream().filter(panel -> panel.kind() == kind.get()).toList();
             if (ofKind.size() == 1) return ofKind.get(0).panelId();
+            Optional<String> front = inFront(state, ofKind);
+            if (front.isPresent()) return front.get();
             String open = String.join(", ", state.panels().stream().map(panel -> panel.panelId() + " (" + panel.kind().label() + ")").toList());
-            if (ofKind.size() > 1) throw new IllegalArgumentException("Es sind mehrere Fenster „" + kind.get().label() + "“ offen. Nimm die Id: " + open + ".");
+            if (ofKind.size() > 1) throw new IllegalArgumentException("Es sind mehrere Fenster „" + kind.get().label()
+                    + "“ offen und keines davon zu sehen. Nimm die Id: " + open + ".");
             throw new IllegalArgumentException("Kein offenes Fenster heißt „" + wanted + "“. Offen sind: " + (open.isEmpty() ? "keine" : open)
                     + ". view_open öffnet eines.");
         });
