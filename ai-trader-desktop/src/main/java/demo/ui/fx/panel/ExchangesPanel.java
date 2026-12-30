@@ -95,6 +95,7 @@ final class ExchangesPanel implements WorkspacePanel {
     private final CheckMenuItem onlyCurrent = new CheckMenuItem("Nur Plätze mit aktuellem Kurs");
     private final EmptyState empty = new EmptyState(Icons.EXCHANGE, "Noch kein Wert gewählt.");
     private final VenueAnswerCard card;
+    private final IndexProducts products;
     private final VenueTable table;
     private final Label status = new Label();
     private final Timeline ages = new Timeline(new KeyFrame(AGES, event -> lookAgain()));
@@ -132,7 +133,8 @@ final class ExchangesPanel implements WorkspacePanel {
         question = new OrderQuestion(context, choices, "venue", "Für wie viel die Handelsplätze verglichen werden",
                 () -> result == null ? null : result.answer().order().quantity(),
                 side -> board == null ? Optional.empty() : offers.piece(board, side).map(Money::amount), this::amountChanged);
-        card = new VenueAnswerCard(this::takeBest, this::orderBest, this::showFees, question.controls());
+        card = new VenueAnswerCard(this::takeBest, this::orderBest, question.controls());
+        products = new IndexProducts(context, workspace);
         onlyCurrent.setOnAction(event -> choices.change(values -> values.withCurrentOnly(onlyCurrent.isSelected())));
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
@@ -354,12 +356,20 @@ final class ExchangesPanel implements WorkspacePanel {
     private void show(Result found) {
         result = found;
         ListingId best = found.words().offer().map(offer -> offer.listing().id()).orElse(null);
-        card.show(found.words(), best != null && best.equals(groupListing), found.answer().feesMissing());
+        card.show(found.words(), best != null && best.equals(groupListing), way(found));
         table.show(found.answer(), table.clicked().isPresent() ? null : groupListing);
         if (table.node().getItems().isEmpty() && !found.answer().rows().isEmpty()) {
             empty.show(Icons.FILTER, "Gerade hat kein Handelsplatz einen aktuellen Kurs.").action("Alle zeigen", () -> choices.change(values -> values.withCurrentOnly(false)));
         }
         showStatus();
+    }
+
+    /** What helps where the answer lacks something: the products on an index, or the bank's fees while none is known. */
+    private VenueAnswerCard.Way way(Result found) {
+        Instrument about = found.answer().instrument();
+        if (about.isIndex()) return new VenueAnswerCard.Way(products.name(), "Produkte auf diesen Index suchen", () -> products.open(about, null));
+        return found.words().offer().isEmpty() || !found.answer().feesMissing() ? null : new VenueAnswerCard.Way("Gebühren deiner Bank",
+                "Die Preisliste, mit der gerechnet wird. Dort kannst du auch eine Regel für diese Order ergänzen.", this::showFees);
     }
 
     /** Below the table stands only what the user would miss: which rate was used, what is hidden, what is wrong. */

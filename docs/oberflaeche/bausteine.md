@@ -34,7 +34,7 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `items()` | dieselben Einträge für einen eigenen Knopf „Spalten“ |
 | `choose(ja/nein, spalten)` | der Nutzer hat Spalten über einen Befehl des Fensters gewählt; wird gemerkt wie ein Haken im Menü |
 | `show(spalte, ja/nein)` | die Anwendung schaltet eine Spalte selbst, z. B. je nach Art der Treffer |
-| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein |
+| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein; mit `scrolls()` rollt die Tabelle zu ihr |
 | `wanted()` | alle gewünschten Spalten, auch die, für die gerade kein Platz ist (für die Berater) |
 | `refresh()` | nach Änderungen, die die Tabelle nicht selbst meldet |
 | `reload()` | die Einstellungen des Fensters kamen von außen (ein Berater, eine andere Ansicht) |
@@ -95,7 +95,9 @@ empty.show(Icons.PLUG, "Keine Verbindung.").reason("Die Sitzung ist um 22:00 Uhr
 
 - Der Satz spricht den Nutzer in seinen Worten an: keine Technik, keine Punkte am Ende einer Aufzählung von
   Fehlern. Ein längerer Grund gehört in `reason` und erscheint als Tooltip.
-- In einem niedrigen Fenster verschwindet zuerst das Symbol, Satz und Knopf bleiben.
+- Ein Knopf sagt ein oder zwei Wörter. Ein Weg woandershin, der mehr braucht („Umsätze von Demo Industrie zeigen“), steht als
+  Link darunter: `empty.getChildren().add(link)`.
+- In einem niedrigen Fenster verschwindet zuerst das Symbol. Der Satz und was darunter steht bleiben.
 - Ein leeres Fenster ist die Ausnahme. Beim Nachladen bleibt der alte Inhalt stehen.
 
 ## Titelleiste eines Fensters: `PanelHeader`

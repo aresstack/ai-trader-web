@@ -24,8 +24,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -52,7 +54,28 @@ public final class SignalSource implements IdeaSource {
         }
     }
 
+    /**
+     * What a measurement has to say to the ideas, to tell whether another one says anything new.
+     *
+     * @param cases   behind all signals together
+     * @param signals those of the last closes
+     */
+    public record Reading(long cases, Set<SignalDay> signals) {
+        public static Reading of(Evidence measured) {
+            Set<SignalDay> signals = new LinkedHashSet<>();
+            for (Situation.Market market : Situation.Market.values()) if (market != Situation.Market.ANY) signals.addAll(measured.signals(market, FRESH));
+            return new Reading(measured.subjects().stream().flatMap(subject -> measured.report(subject.id(), Situation.ANY).stream())
+                    .mapToLong(report -> report.headline().cases()).sum(), signals);
+        }
+
+        /** Whether the next one has other signals, or rests on half as many cases again. Fewer only move a rate a little and can wait. */
+        public boolean outdatedBy(Reading next) {
+            return !signals.equals(next.signals) || next.cases >= cases + Math.max(1, cases / 2);
+        }
+    }
+
     private final Supplier<Evidence> evidence;
+    private volatile long cases;
 
     /** @param evidence asked anew for every run; {@link Evidence#none()} where nothing is measured */
     public SignalSource(Supplier<Evidence> evidence) {
@@ -71,16 +94,19 @@ public final class SignalSource implements IdeaSource {
         return "Chartmuster, Kerzen, Indikatoren und Strategien, nach denen Aktien früher messbar besser liefen als vergleichbare andere.";
     }
 
+    @Override public long basis() {
+        return cases;
+    }
+
     @Override public Search begin(IdeaRun run) {
         Evidence measured = evidence.get();
         if (!measured.subjects().isEmpty() && !measured.status().hasResults()) {
             run.note().accept("Muster und Signale werden noch an früheren Kursen gemessen, sie fehlen dieses Mal.");
         }
+        Reading reading = Reading.of(measured);
+        cases = reading.cases();
         Map<String, List<SignalDay>> signals = new HashMap<>();
-        for (Situation.Market market : Situation.Market.values()) {
-            if (market == Situation.Market.ANY) continue;
-            for (SignalDay signal : measured.signals(market, FRESH)) signals.computeIfAbsent(signal.isin(), key -> new ArrayList<>()).add(signal);
-        }
+        for (SignalDay signal : reading.signals()) signals.computeIfAbsent(signal.isin(), key -> new ArrayList<>()).add(signal);
         List<Candidate> found = new ArrayList<>();
         return new Search() {
             @Override public void look(IdeaStock stock) {

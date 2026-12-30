@@ -1,6 +1,7 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaResults;
+import com.aresstack.aitrader.application.ideas.IdeaSelection;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.IdeaTools;
 import com.aresstack.aitrader.application.ideas.depots.AdvisorDepot;
@@ -144,6 +145,8 @@ sealed interface BoardLine {
     }
 
     String BUY = "Kaufen", HELD = "Halten oder Verkaufen", WATCH = "Beobachten";
+    /** So many names stand in a tooltip. */
+    int OTHERS = 5;
 
     /**
      * The whole list in its fixed order.
@@ -154,7 +157,7 @@ sealed interface BoardLine {
      */
     static List<BoardLine> of(IdeaBoard board, String meaning, IdeaEntry aside, String noDepot) {
         List<BoardLine> lines = new ArrayList<>();
-        lines.add(new Heading(BUY, meaning));
+        lines.add(new Heading(BUY, meaning + others(board)));
         board.buy().forEach(entry -> lines.add(new Buy(entry)));
         if (board.buy().isEmpty()) lines.add(new Nothing("Heute drängt sich nichts auf.", refusals(board)));
         if (aside != null && board.idea(aside.idea().id()).isEmpty()) lines.add(new PutAside(aside));
@@ -206,6 +209,20 @@ sealed interface BoardLine {
     }
 
     DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY);
+
+    /** The good ideas there was no place for, and how to see them. */
+    private static String others(IdeaBoard board) {
+        List<String> names = new ArrayList<>(board.refused().stream().filter(refused -> refused.rule().equals(IdeaSelection.OUTDONE)).map(refused -> refused.security().name()).toList());
+        if (names.isEmpty()) return "";
+        if (names.size() > OTHERS) {
+            int more = names.size() - OTHERS + 1;
+            names.subList(OTHERS - 1, names.size()).clear();
+            names.add(more + " weitere");
+        }
+        String last = names.removeLast();
+        return "\n\nGut genug " + (names.isEmpty() ? "wäre auch " : "wären auch " + String.join(", ", names) + " und ") + last
+                + ". Blendest du hier eine Idee aus, rückt eine davon nach.";
+    }
 
     /** Which rules kept the candidates out, for a day without an idea. */
     private static String refusals(IdeaBoard board) {

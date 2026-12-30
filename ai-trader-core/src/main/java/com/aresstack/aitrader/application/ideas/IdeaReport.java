@@ -78,14 +78,18 @@ final class IdeaReport {
         lines.add(board.watch().isEmpty() ? "BEOBACHTEN: nichts." : "BEOBACHTEN, noch keine Idee:");
         for (WatchIdea watch : board.watch()) lines.add("- " + brief(watch));
         List<RefusedIdea> refused = board.refused().stream().filter(one -> board.watch().stream().noneMatch(watch -> watch.security().same(one.security()))).toList();
-        if (!refused.isEmpty()) {
-            lines.add("");
-            lines.add("AUFGEFALLEN, ABER AUSGESCHLOSSEN: " + String.join("; ", refused.stream().limit(REFUSED).map(IdeaReport::brief).toList())
-                    + (refused.size() > REFUSED ? "; dazu " + (refused.size() - REFUSED) + " weitere" : "") + ".");
-        }
+        refused("GUT GENUG, ABER FÜR ANDERE SPRICHT MEHR", refused.stream().filter(one -> one.rule().equals(IdeaSelection.OUTDONE)).toList(), lines);
+        refused("AUFGEFALLEN, ABER AUSGESCHLOSSEN", refused.stream().filter(one -> !one.rule().equals(IdeaSelection.OUTDONE)).toList(), lines);
         lines.add("");
         lines.add("ideas_explain nennt zu jeder Zeile alle Gründe, Einwände und Zahlen, auch zu einer Aktie, die hier fehlt.");
         return String.join("\n", lines);
+    }
+
+    private static void refused(String title, List<RefusedIdea> some, List<String> lines) {
+        if (some.isEmpty()) return;
+        lines.add("");
+        lines.add(title + ": " + String.join("; ", some.stream().limit(REFUSED).map(IdeaReport::brief).toList())
+                + (some.size() > REFUSED ? "; dazu " + (some.size() - REFUSED) + " weitere" : "") + ".");
     }
 
     private static void more(List<String> lines, int count, String one, String many) {
@@ -114,15 +118,28 @@ final class IdeaReport {
     }
 
     private static String brief(RefusedIdea refused) {
-        return refused.security().name() + " (" + refused.rule() + (told(refused) ? ": " + refused.reason() : "") + ")";
+        return refused.security().name() + " (" + (refused.rule().equals(IdeaSelection.OUTDONE) ? refused.reason() : ruled(refused)) + ")";
+    }
+
+    private static String ruled(RefusedIdea refused) {
+        return refused.rule() + (told(refused) ? ": " + refused.reason() : "");
     }
 
     // ---- everything about one of them
 
     /** An idea as it was written down, what became of it so far, and how it came to its place. */
     String full(IdeaEntry entry) {
+        return full(entry, standing(entry.outcome()));
+    }
+
+    /** One that passed every test and found no place among the best; it is neither proposed nor in the book. */
+    String full(TradeIdea idea, RefusedIdea refused) {
+        return full(IdeaEntry.open(idea), "Wird nicht vorgeschlagen und steht nicht im Ideenbuch. " + ruled(refused));
+    }
+
+    private String full(IdeaEntry entry, String standing) {
         TradeIdea idea = entry.idea();
-        List<String> lines = new ArrayList<>(List.of(grounds(entry, true)));
+        List<String> lines = new ArrayList<>(List.of(grounds(entry, standing, true)));
         if (!idea.score().isEmpty()) {
             lines.add("Rang: " + String.join("; ", idea.score().stream().map(IdeaReport::points).toList()) + ". Zusammen " + idea.points() + " Punkte, nötig sind "
                     + IdeaSelection.ENOUGH_POINTS + ".");
@@ -133,17 +150,17 @@ final class IdeaReport {
 
     /** What speaks for an idea and against it, for those who weigh it up. */
     String grounds(IdeaEntry entry) {
-        return grounds(entry, false);
+        return grounds(entry, standing(entry.outcome()), false);
     }
 
-    private String grounds(IdeaEntry entry, boolean links) {
+    private String grounds(IdeaEntry entry, String standing, boolean links) {
         TradeIdea idea = entry.idea();
         List<String> lines = new ArrayList<>();
         lines.add(title(idea.security()) + ": Idee " + (idea.byAdvisor() ? "vom Berater " + ideas.authorName(idea.author()) : "der Regeln") + " vom " + moment(idea.createdAt())
                 + ", gefunden durch " + String.join(", ", idea.sources().stream().map(source -> "„" + ideas.sourceName(source) + "“").toList()) + ".");
         lines.add("Kern: " + sentence(idea.summary()));
         lines.add(plan(idea));
-        lines.add("Stand: " + standing(entry.outcome()) + ".");
+        lines.add("Stand: " + standing + ".");
         entry.disliked().ifPresent(reason -> lines.add("Der Nutzer hat sie ausgeblendet: " + reason.label() + "."));
         reasons("Dafür", idea.reasons(), links, lines);
         reasons("Dagegen", idea.objections(), links, lines);
@@ -190,7 +207,15 @@ final class IdeaReport {
 
     /** Why something that caught a rule's eye is not proposed. */
     String full(RefusedIdea refused) {
-        return title(refused.security()) + ": fiel auf, wird aber nicht vorgeschlagen. " + sentence(refused.rule() + (told(refused) ? ": " + refused.reason() : ""));
+        return title(refused.security()) + ": fiel auf, wird aber nicht vorgeschlagen. " + sentence(ruled(refused));
+    }
+
+    /** What a rule saw in a share that was not looked at more closely. */
+    String full(Candidate noticed) {
+        String seen = "Aufgefallen ist: " + sentence(noticed.reasons().get(0).text());
+        return title(noticed.security()) + ": Dazu gibt es gerade keine Idee. " + (ideas.preferences().horizons().contains(noticed.horizon())
+                ? seen + " Auf den ersten Blick sprach aber für andere Aktien mehr, deshalb wurde sie nicht genauer geprüft."
+                : seen + " Das trägt aber nur eine Idee für " + noticed.horizon().phrase() + ", und in „Mein Handel“ ist eine andere Haltedauer gewählt.");
     }
 
     /** Whether there is more to say than the name of the rule. */

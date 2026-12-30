@@ -40,6 +40,14 @@ public interface IdeaSource {
         return Optional.empty();
     }
 
+    /**
+     * On how many cases its figures rested in the last run; 0 for a source that measures nothing. What was said on a fraction of them, in the first
+     * hours of the program, has to prove itself again.
+     */
+    default long basis() {
+        return record().map(TrackRecord::cases).orElse(0);
+    }
+
     /** Begins one run. */
     Search begin(IdeaRun run);
 

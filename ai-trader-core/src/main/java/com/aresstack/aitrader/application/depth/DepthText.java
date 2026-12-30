@@ -66,7 +66,7 @@ public final class DepthText {
         return "Wer " + pieces(quantity) + " kauft und sofort wieder verkauft, verliert " + QuoteText.money(new Money(quantity.multiply(gap), code(currency))) + " durch die Spanne.";
     }
 
-    /** One step, as an advisor reads it out: "Geld 25,13 €: 1.200 Stück, 4 Aufträge, auffällig groß". */
+    /** One step, as an advisor reads it out: "Geld 25,13 €: 1.200 Stück, 4 Orders, auffällig groß". */
     public static String step(DepthPicture.Step step, String currency) {
         return plain(step, currency) + (step.large() ? ", auffällig groß" : "");
     }
@@ -83,7 +83,7 @@ public final class DepthText {
     }
 
     /**
-     * A step that stands out, with its distance from the best price of its side: "Geld 25,05 €: 12.000 Stück, 4 Aufträge, 0,32 %
+     * A step that stands out, with its distance from the best price of its side: "Geld 25,05 €: 12.000 Stück, 4 Orders, 0,32 %
      * unter dem besten Geldkurs"; at the best price itself nothing follows.
      */
     public static String standsOut(DepthPicture.Step step, DepthPicture picture, String currency) {
@@ -100,7 +100,7 @@ public final class DepthText {
     }
 
     public static String orders(int count) {
-        return count == 1 ? "1 Auftrag" : QuoteText.pieces(BigDecimal.valueOf(count)) + " Aufträge";
+        return count == 1 ? "1 Order" : QuoteText.pieces(BigDecimal.valueOf(count)) + " Orders";
     }
 
     private static String pieces(BigDecimal pieces) {
