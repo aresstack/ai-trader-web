@@ -112,11 +112,11 @@ public final class ProductText {
             if (link.endless()) {
                 if (situation.holding().isPresent()) movement(situation, share, product).ifPresent(sentences::add);
                 else leverage(situation, share, product).ifPresent(sentences::add);
-                barrier(situation, share, product).ifPresent(sentences::add);
+                barrier(situation, "").ifPresent(sentences::add);
             } else {
                 movement(situation, share, product).ifPresent(sentences::add);
                 passingDay(situation).ifPresent(sentences::add);
-                barrier(situation, share, product).ifPresent(sentences::add);
+                barrier(situation, " vorher").ifPresent(sentences::add);
             }
         }
         return List.copyOf(sentences.isEmpty() ? remaining(situation, share, product) : sentences);
@@ -207,7 +207,13 @@ public final class ProductText {
                 .map(loss -> quiet + (loss.signum() > 0 ? "kostet dich" : "bringt dir") + " etwa " + about(loss) + ".");
     }
 
-    private static Optional<String> barrier(ProductSituation situation, String share, String product) {
+    /** How far away the barrier is and what happens there; empty for a product without one. */
+    public static Optional<String> barrier(ProductSituation situation) {
+        return barrier(situation, "");
+    }
+
+    private static Optional<String> barrier(ProductSituation situation, String before) {
+        String share = underlying(situation.link().subject()), product = product(situation.link());
         ProductType type = situation.link().type();
         boolean bonus = type == ProductType.BONUS_CERTIFICATE || type == ProductType.REVERSE_BONUS_CERTIFICATE;
         if (!type.hasBarrier() && !bonus) return Optional.empty();
@@ -215,7 +221,7 @@ public final class ProductText {
         boolean rest = situation.strike().map(Level::price).filter(strike -> situation.barrier().filter(barrier -> barrier.price().compareTo(strike) != 0).isPresent()).isPresent();
         String end = bonus ? "entfällt der Bonus." : rest ? "endet " + product + " und zahlt nur noch einen Rest." : "ist " + product + " wertlos.";
         return situation.barrier().filter(level -> level.move() != null && level.move().signum() != 0).map(level ->
-                (level.move().signum() < 0 ? "Fällt " : "Steigt ") + share + (situation.link().endless() ? "" : " vorher") + " um " + percent(level.move().doubleValue())
+                (level.move().signum() < 0 ? "Fällt " : "Steigt ") + share + before + " um " + percent(level.move().doubleValue())
                         + " auf " + price(level, situation) + ", " + end);
     }
 

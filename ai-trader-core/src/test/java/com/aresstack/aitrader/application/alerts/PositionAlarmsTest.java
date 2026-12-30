@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -165,6 +166,37 @@ class PositionAlarmsTest {
         link = product(ProductType.TURBO_LONG, "70");
         assertTrue(alarms.after(new Purchase(PRACTICE, PRODUCT, null, false, false)).orElseThrow().text().startsWith("Demo Industrie AG unter 90,86 €"),
                 "a barrier far away changes nothing");
+    }
+
+    @Test
+    void whoeverAsksGetsOneSideAtATime() {
+        past();
+        alarms.after(bought());
+        bench.price(100);
+        desk.add(AlertRequest.below(DEMO, VENUE, of(95)));
+        Offer stop = alarms.stopFor(PRACTICE, DEMO, VENUE).orElseThrow();
+        assertEquals("Demo Industrie AG unter 90,86 € (−9,1 %)", stop.text(), "also when they were asked before and another alarm waits close by");
+        assertEquals("Demo Industrie AG über 120,00 € (+20 %)", alarms.targetFor(PRACTICE, DEMO, VENUE).orElseThrow().text());
+        alarms.set(stop);
+        Alert set = desk.find("position:UEBUNG-1:demo-a:stop").orElseThrow();
+        assertTrue(PositionAlarms.stop(set));
+        price = null;
+        assertTrue(alarms.stopFor(PRACTICE, DEMO, VENUE).isEmpty(), "without a price nobody can tell");
+    }
+
+    @Test
+    void aPositionHasOneStop() {
+        past();
+        alarms.set(alarms.stopFor(null, DEMO, VENUE).orElseThrow());
+        Alert moved = alarms.stopAt(null, DEMO, DEMO, VENUE, of(97), true, null);
+        assertEquals(List.of(moved.id()), desk.all().stream().map(Alert::id).toList());
+        assertEquals("Stopp deiner Position.", moved.note());
+        Instant end = Instant.parse("2027-06-16T22:00:00Z");
+        Alert put = alarms.stopAt(null, PRODUCT, DEMO, VENUE, of(104), false, end);
+        assertEquals("Stopp für Demo Schein 1.", put.note());
+        assertEquals(new PriceCondition(PriceCondition.Side.ABOVE, of(104), false), put.condition(), "on falling prices the stop lies above");
+        assertEquals(end, put.until());
+        assertEquals(2, desk.all().size(), "each position has its own");
     }
 
     @Test

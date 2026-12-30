@@ -81,6 +81,11 @@ public final class ProductSituation {
         this.today = Objects.requireNonNull(today, "today");
     }
 
+    /** The same product for another holding of it; {@code null} for one piece bought now. */
+    public ProductSituation of(Holding other) {
+        return new ProductSituation(link, other, prices, curve, gap, today);
+    }
+
     public ProductLink link() {
         return link;
     }

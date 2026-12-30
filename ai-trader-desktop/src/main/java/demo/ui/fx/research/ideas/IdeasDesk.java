@@ -1,5 +1,6 @@
 package demo.ui.fx.research.ideas;
 
+import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.ideas.IdeaSchedule;
@@ -264,8 +265,13 @@ public final class IdeasDesk implements AutoCloseable {
             subscriptions.add(practice.onAccounts(() -> positionsChanged(TRADED)));
             subscriptions.add(practice.onReport(account -> positionsChanged(NEW_PRICES)));
         });
-        // The measurement is installed after the ideas.
-        Platform.runLater(() -> services.find(Evidence.class).ifPresent(this::follow));
+        // Whoever has a stop now needs no advice to set one.
+        if (context.trading() != null) subscriptions.add(context.trading().plans().onChange(plan -> positionsChanged(TRADED)));
+        // The measurement and the alarms are installed after the ideas.
+        Platform.runLater(() -> {
+            services.find(Evidence.class).ifPresent(this::follow);
+            services.find(AlertDesk.class).ifPresent(alarms -> subscriptions.add(alarms.onChange(() -> positionsChanged(TRADED))));
+        });
     }
 
     /** When the measurement of past prices has something new to say, the ideas change. */

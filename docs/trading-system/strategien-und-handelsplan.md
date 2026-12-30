@@ -4,6 +4,8 @@ Was die Fenster zeigen, woher die Zahlen kommen und wo man weiterbaut. Die Regel
 [p4-strategien.md](packages/p4-strategien.md), der Rechenkern der Auswertung in
 [p5-historie.md](packages/p5-historie.md).
 
+Was aus einem Kauf wird, zeigt die [Positionsüberwachung](positionsueberwachung.md).
+
 Beide Fenster stehen zusammen in der Perspektive „Handel planen“, mit Watchlist, Screener und Chart auf derselben Kette
 ([fensterplaetze.md](../oberflaeche/fensterplaetze.md)).
 

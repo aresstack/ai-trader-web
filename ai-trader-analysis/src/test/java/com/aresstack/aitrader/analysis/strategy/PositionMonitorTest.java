@@ -28,6 +28,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
+import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -58,6 +59,7 @@ import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import com.aresstack.aitrader.domain.trading.plan.ExitDecision;
 import com.aresstack.aitrader.domain.trading.plan.ExitSignal;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 import com.aresstack.aitrader.domain.trading.plan.PositionStatus;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
@@ -67,6 +69,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -103,7 +106,11 @@ class PositionMonitorTest {
         AccountState account = AccountState.none(0);
         String[][] rows;
         String bid = "2.10";
-        int barRequests;
+        /** Closes of the share at its own venue, when a rule asks for them. */
+        String[][] share;
+        Listing venue = TradingFixtures.PRODUCT_LISTING;
+        /** Dollars for one euro; without it nobody knows the rate. */
+        String rate;
         final List<Consumer<AccountState>> followers = new ArrayList<>();
 
         void push(AccountState state) {
@@ -113,13 +120,14 @@ class PositionMonitorTest {
 
         @Override public TradingMode mode() { return TradingMode.DEMO; }
         @Override public Optional<Instrument> instrument(InstrumentRef reference) { return Optional.empty(); }
-        @Override public List<Listing> listings(InstrumentRef reference) { return List.of(TradingFixtures.PRODUCT_LISTING); }
+        @Override public List<Listing> listings(InstrumentRef reference) {
+            return List.of(reference.sameInstrument(TradingFixtures.PRODUCT) ? venue : TradingFixtures.UNDERLYING_LISTING);
+        }
         @Override public QuoteSnapshot quote(Listing listing) { return TradingFixtures.quote(listing, bid, "2.12"); }
         @Override public Subscription followQuote(Listing listing, Consumer<QuoteSnapshot> onQuote, Consumer<Throwable> onError) { return () -> { }; }
         @Override public BarSeries bars(Listing listing, HistoryRequest request) {
-            barRequests++;
             return TradingFixtures.series(listing, AggregationPeriod.ONE_DAY,
-                    TradingFixtures.candles(Instant.parse("2026-03-02T00:00:00Z"), AggregationPeriod.ONE_DAY, rows));
+                    TradingFixtures.candles(Instant.parse("2026-03-02T00:00:00Z"), AggregationPeriod.ONE_DAY, listing == TradingFixtures.UNDERLYING_LISTING ? share : rows));
         }
         @Override public Subscription followBars(Listing listing, HistoryRequest request, Consumer<BarSeries> onSeries, Consumer<Throwable> onError) { return () -> { }; }
         @Override public TradingCalendar calendar(String exchangeId) { return TradingFixtures.calendar(); }
@@ -131,7 +139,11 @@ class PositionMonitorTest {
         }
         @Override public UnderlyingLink underlying(InstrumentRef product) { return TradingFixtures.link(product); }
         @Override public Optional<ProductSheet> productSheet(InstrumentRef product) { return Optional.empty(); }
-        @Override public Sourced<BigDecimal> fxRate(String baseCurrency, String quoteCurrency) { return Sourced.unavailable("", "Test"); }
+        @Override public Sourced<BigDecimal> fxRate(String baseCurrency, String quoteCurrency) {
+            if (rate == null) return Sourced.unavailable("", "Test");
+            BigDecimal dollars = new BigDecimal(rate);
+            return Sourced.of(baseCurrency.equals("EUR") ? dollars : BigDecimal.ONE.divide(dollars, MathContext.DECIMAL64), MONDAY, "Test", DataQuality.LIVE);
+        }
         @Override public OrderCostPort brokerCosts() { return OrderCostPort.unavailable("Test"); }
         @Override public List<DataPath> paths() { return List.of(); }
         @Override public void close() { }
@@ -240,6 +252,48 @@ class PositionMonitorTest {
         assertEquals(List.of(draft), again.openLimits());
         assertEquals(1, again.signals().size());
         assertEquals(1, monitor.positions().size());
+    }
+
+    @Test void aRuleAboutTheCourseReadsTheShareOfThePlanAndOneAboutMoneyWhatIsHeld() {
+        data.share = closes("100", "104", "98");
+        data.rows = closes("2.02", "2.20", "2.10");
+        data.account = account("1000", 1, TradeActivity.OrderState.CURRENT);
+        TradePlan opened = plans.open(TradingFixtures.UNDERLYING, TradingFixtures.thesis(), TradePlan.OpenedFrom.CHART);
+        StrategySpec tired = Scenario.spec(StrategyIds.E4_TIME_REVIEW, AggregationPeriod.ONE_DAY).with("days", BigDecimal.TWO).with("minMovePercent", new BigDecimal("5"));
+        StrategySpec stop = Scenario.spec(StrategyIds.E4_PERCENT_STOP, AggregationPeriod.ONE_DAY).with("lossPercent", BigDecimal.TWO);
+        PlanLevels levels = new PlanLevels(new BigDecimal("100"), new BigDecimal("90"), new BigDecimal("130"), TradingFixtures.UNDERLYING_LISTING.currency(), "", null, null);
+        TradePlan plan = plans.revise(opened.id(), new PlanChange(null, null, null, TradingFixtures.PRODUCT, TradingFixtures.discountCall(), null, null,
+                List.of(tired, stop), null, levels), "");
+        clock.now = THURSDAY;
+        monitor = PlanModule.monitor(environment, plans, data, costs, strategies);
+        // The share has gained four percent at best and stands two below its price at the purchase, the warrant is above its own.
+        assertEquals(List.of(OrderIntent.TIME_EXIT), status(plan).signals().stream().map(ExitSignal::intent).toList());
+
+        data.rows = closes("2.02", "2.20", "1.90");
+        clock.now = THURSDAY.plus(Duration.ofMinutes(5));
+        assertEquals(List.of(OrderIntent.TIME_EXIT, OrderIntent.RISK_EXIT), status(plan).signals().stream().map(ExitSignal::intent).toList());
+    }
+
+    @Test void aDepotInEurosIsNotMixedUpWithAVenueInDollars() {
+        Listing home = TradingFixtures.PRODUCT_LISTING;
+        data.venue = new Listing(home.id(), home.instrumentId(), home.exchangeId(), "Demo New York", "USD", BigDecimal.ONE);
+        data.rate = "1.25";
+        data.bid = "2.65";
+        // 2.02 euros are 2.525 dollars: 2.60 is a gain, although a stop at a loss of ten percent would lie at 1.82 of either.
+        TradePlan plan = start(account("1000", 1, TradeActivity.OrderState.CURRENT), "2.52", "2.60", "2.60");
+        assertTrue(status(plan).signals().isEmpty());
+        // 2,650 dollars are 2,120 euros, 2,020 were paid.
+        assertEquals(Money.eur("100.00").amount().stripTrailingZeros(), status(plan).unrealised().orElseThrow().amount().stripTrailingZeros());
+        assertEquals("EUR", status(plan).unrealised().orElseThrow().currency());
+
+        data.rows = closes("2.52", "1.75", "1.75");
+        clock.now = THURSDAY.plus(Duration.ofMinutes(5));
+        assertEquals(List.of(OrderIntent.RISK_EXIT), status(plan).signals().stream().map(ExitSignal::intent).toList());
+
+        data.rate = null;
+        clock.now = THURSDAY.plus(Duration.ofMinutes(10));
+        data.push(account("1000", 2, TradeActivity.OrderState.CURRENT));
+        assertTrue(status(plan).unrealised().isEmpty(), "without a rate nothing is claimed");
     }
 
     @Test void reservedPiecesAreNeverOfferedTwice() {
