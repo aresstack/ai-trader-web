@@ -63,11 +63,14 @@ final class WatchMenus {
         return item;
     }
 
-    static Optional<String> ask(String title, String header, String initial) {
+    /** @param prompt stands in the empty field */
+    static Optional<String> ask(String title, String prompt, String initial) {
         TextInputDialog dialog = new TextInputDialog(initial);
         Dialogs.decorate(dialog);
         dialog.setTitle(title);
-        dialog.setHeaderText(header);
+        dialog.setGraphic(null);
+        dialog.getEditor().setPromptText(prompt);
+        dialog.getEditor().setPrefColumnCount(22);
         return dialog.showAndWait().map(String::trim).filter(value -> !value.isEmpty());
     }
 

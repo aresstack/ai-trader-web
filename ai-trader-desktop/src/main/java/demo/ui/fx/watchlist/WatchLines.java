@@ -3,10 +3,12 @@ package demo.ui.fx.watchlist;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.collections.ListChangeListener;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -72,6 +74,7 @@ final class WatchLines implements WatchView {
         folded = folding;
         if (rows.equals(list.getItems())) return;
         List<WatchRow> marked = marked();
+        boolean top = atTop(list);
         following = true;
         try {
             list.getSelectionModel().clearSelection();
@@ -80,6 +83,14 @@ final class WatchLines implements WatchView {
             following = false;
         }
         if (!marked.isEmpty()) mark(marked, false);
+        // More rows than before would otherwise begin somewhere in the first one.
+        if (top && !rows.isEmpty()) list.scrollTo(0);
+    }
+
+    /** Whether a list or table shows its first row in full. */
+    static boolean atTop(Node flow) {
+        return flow.lookupAll(".scroll-bar").stream().filter(ScrollBar.class::isInstance).map(ScrollBar.class::cast)
+                .filter(bar -> bar.getOrientation() == Orientation.VERTICAL && bar.isVisible()).allMatch(bar -> bar.getValue() <= bar.getMin());
     }
 
     @Override public List<WatchRow> marked() {

@@ -14,6 +14,7 @@ import demo.ui.fx.InstrumentText;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TooltipDelay;
+import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Bounds;
 import javafx.geometry.HPos;
@@ -54,6 +55,8 @@ final class WatchPreview {
     private static final double REST = 450, NEXT = 140;
     /** So long after the last card the next one opens faster: the user is reading. */
     private static final long READING = 700;
+    /** A mouse that has not moved for so long did not go to the row by itself. */
+    private static final long SLID = 150;
     /** Up to this width the card stands beside the window, in a wider one beside the mouse. */
     private static final double BESIDE = 700;
     private static final int HINTS = 3;
@@ -69,6 +72,7 @@ final class WatchPreview {
     private WatchRow row;
     private Node at;
     private double mouseX;
+    private long moved;
     private long left;
 
     /** @param memberships the indices a value belongs to, for the last line of the card */
@@ -84,9 +88,14 @@ final class WatchPreview {
         popup.getContent().add(card);
         // It must not swallow the click on the row it belongs to.
         popup.setAutoHide(false);
-        popup.setHideOnEscape(true);
+        // Escape belongs to the search field; as any other key it closes the card on its way there.
+        popup.setHideOnEscape(false);
         opening.setOnFinished(event -> open());
-        window.addEventFilter(MouseEvent.MOUSE_MOVED, event -> mouseX = event.getScreenX());
+        window.addEventFilter(MouseEvent.MOUSE_MOVED, event -> {
+            mouseX = event.getScreenX();
+            moved = System.currentTimeMillis();
+            if (row != null && !popup.isShowing() && opening.getStatus() != Animation.Status.RUNNING) wait(REST);
+        });
         // Whoever presses, scrolls or types works with the list and does not read about one value.
         window.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> hide());
         window.addEventFilter(ScrollEvent.SCROLL, event -> hide());
@@ -102,8 +111,13 @@ final class WatchPreview {
         if (popup.isShowing()) hide();
         row = next;
         at = cell;
-        double wait = System.currentTimeMillis() - left < READING ? NEXT : Math.max(REST, TooltipDelay.get().millis());
-        opening.setDuration(Duration.millis(wait));
+        // A row that slides under a mouse nobody moves, e.g. while the user types a search, is not looked at.
+        if (System.currentTimeMillis() - moved > SLID) opening.stop();
+        else wait(System.currentTimeMillis() - left < READING ? NEXT : REST);
+    }
+
+    private void wait(double shortest) {
+        opening.setDuration(Duration.millis(shortest == NEXT ? NEXT : Math.max(shortest, TooltipDelay.get().millis())));
         opening.playFromStart();
     }
 

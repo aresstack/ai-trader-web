@@ -162,13 +162,15 @@ public final class WatchDates implements WatchHints.Source {
         for (CalendarEntry entry : of(value.entry())) {
             if (!entry.timing().dated()) continue;
             if (entry.kind() == EventKind.EARNINGS_RELEASE) report(entry, value).ifPresent(hints::add);
-            else if (entry.kind() == EventKind.EX_DIVIDEND) dividend(entry, value.now().toLocalDate()).ifPresent(hints::add);
+            else if (entry.kind() == EventKind.EX_DIVIDEND) dividend(entry, value).ifPresent(hints::add);
         }
         return hints;
     }
 
-    private static WatchHint hint(int rank, String text, String detail) {
-        return new WatchHint(rank, WatchHint.Symbol.DATE, text, detail, WorkspaceCommand.OpenPanel.of(PanelKind.EVENT_CALENDAR));
+    /** The overview of the share tells the date together with what was expected and how the price took the last ones. */
+    private static WatchHint hint(int rank, String text, String detail, Watched value) {
+        return new WatchHint(rank, WatchHint.Symbol.DATE, text, detail,
+                WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.STOCK_BRIEFING, value.instrument(), value.entry().listing()));
     }
 
     private static Optional<WatchHint> report(CalendarEntry entry, Watched value) {
@@ -177,16 +179,16 @@ public final class WatchDates implements WatchHints.Source {
         LocalDate today = now.withZoneSameInstant(timing.marketZone()).toLocalDate();
         long days = ChronoUnit.DAYS.between(today, timing.date());
         if (released(entry, now)) {
-            return answering(entry, value) ? Optional.of(hint(WatchHint.TODAY + 8, outcome(entry, today), releasedDetail(entry, today))) : Optional.empty();
+            return answering(entry, value) ? Optional.of(hint(WatchHint.TODAY + 8, outcome(entry, today), releasedDetail(entry, today), value)) : Optional.empty();
         }
         String detail = detail(entry, today);
-        if (days == 0) return Optional.of(hint(WatchHint.TODAY + 6, "Zahlen " + today(timing, now.getZone()), detail));
+        if (days == 0) return Optional.of(hint(WatchHint.TODAY + 6, "Zahlen " + today(timing, now.getZone()), detail, value));
         if (days == 1) {
             boolean evening = timing.phase() == MarketPhase.AFTER_CLOSE;
-            return Optional.of(hint(WatchHint.LOOK + 8, "Zahlen morgen" + (evening ? " Abend" : ""), detail));
+            return Optional.of(hint(WatchHint.LOOK + 8, "Zahlen morgen" + (evening ? " Abend" : ""), detail, value));
         }
         if (days < 0 || days > DAYS_BEFORE) return Optional.empty();
-        return Optional.of(hint(WatchHint.SOON + 6, "Zahlen am " + timing.date().getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.GERMAN), detail));
+        return Optional.of(hint(WatchHint.SOON + 6, "Zahlen am " + timing.date().getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.GERMAN), detail, value));
     }
 
     /** Whether the figures are out: they are documented, or the time they were announced for has passed. */
@@ -254,14 +256,15 @@ public final class WatchDates implements WatchHints.Source {
         return text + "." + (entry.status() == EventStatus.ESTIMATED ? " Der Termin ist geschätzt." : "");
     }
 
-    private static Optional<WatchHint> dividend(CalendarEntry entry, LocalDate today) {
+    private static Optional<WatchHint> dividend(CalendarEntry entry, Watched value) {
+        LocalDate today = value.now().toLocalDate();
         long days = ChronoUnit.DAYS.between(today, entry.timing().date());
         if (days < 0 || days > 1) return Optional.empty();
         BigDecimal amount = entry.details() instanceof EventDetails.Dividend dividend ? dividend.amount() : null;
         String currency = entry.details() instanceof EventDetails.Dividend dividend ? dividend.currency() : "";
         String detail = (days == 0 ? "Heute" : "Morgen") + " wird die Aktie zum ersten Mal ohne die Dividende"
                 + (amount == null ? "" : " von " + BriefingText.price(amount, currency)) + " gehandelt; um so viel beginnt sie tiefer.";
-        return Optional.of(hint(days == 0 ? WatchHint.LOOK - 4 : WatchHint.SOON + 4, (days == 0 ? "heute" : "morgen") + " ohne Dividende", detail));
+        return Optional.of(hint(days == 0 ? WatchHint.LOOK - 4 : WatchHint.SOON + 4, (days == 0 ? "heute" : "morgen") + " ohne Dividende", detail, value));
     }
 
     @Override public Subscription onChange(Runnable changed) {

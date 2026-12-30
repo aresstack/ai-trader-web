@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.Line;
@@ -27,7 +28,6 @@ import demo.ui.fx.export.PrintPages;
 import demo.ui.fx.export.PrintPreview;
 import demo.ui.fx.export.TableData;
 import demo.ui.fx.present.AdvisorMay;
-import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.workspace.DesktopContext;
@@ -52,7 +52,7 @@ import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -84,6 +84,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final WatchBar bar;
     private final WatchFooter footer;
     private final WatchPreview preview;
+    private final HintOpening openings;
     private final Actions actions = new Actions();
     private final EmptyState empty = new EmptyState(Icons.STAR, "").loading("Watchlist wird geladen …");
     private final StackPane body = new StackPane();
@@ -124,6 +125,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         edits = new WatchEdits(context, workspace, () -> list, footer::notice);
         menus = new WatchMenus(context, edits, new Menus());
         preview = new WatchPreview(root, desk, model, indices::memberships);
+        openings = new HintOpening(context, workspace);
 
         root.getStyleClass().add("watchlist");
         root.setTop(bar);
@@ -265,6 +267,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     }
 
     private void foot() {
+        // About an empty list the window says everything in its middle.
+        boolean silent = loaded && (list == null || list.entries().isEmpty());
+        footer.empty(silent);
         ConnectionController.State state = context.connection().state();
         if (state == ConnectionController.State.RECONNECTING) {
             footer.show(null, StaleData.NOTICE, null);
@@ -525,8 +530,12 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             if (row == clicked && now - clickedAt < SAME_CLICK) return;
             clicked = row;
             clickedAt = now;
+            select(row);
+        }
+
+        private CompletableFuture<CommandResult> select(WatchRow row) {
             InstrumentTransfer entry = WatchTransfers.of(row);
-            workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, entry.instrument(), entry.listing()));
+            return workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, entry.instrument(), entry.listing()));
         }
 
         /** Two clicks: a new, independent chart on the venue of the entry. */
@@ -542,16 +551,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
         @Override public void follow(WatchRow row, WatchHint hint) {
             if (row == null) return;
-            chosen(row);
-            workspace.execute(kind(hint.open()).filter(kind -> !ResearchPanels.offered(context, kind)).isPresent() ? chart(row) : hint.open());
-        }
-
-        private Optional<PanelKind> kind(WorkspaceCommand command) {
-            return switch (command) {
-                case WorkspaceCommand.OpenInstrumentPanel open -> Optional.of(open.kind());
-                case WorkspaceCommand.OpenPanel open -> Optional.of(open.kind());
-                default -> Optional.empty();
-            };
+            preview.hide();
+            openings.open(hint, select(row), chart(row));
         }
 
         @Override public void menu(WatchRow row, Node at, double screenX, double screenY) {

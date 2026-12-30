@@ -38,6 +38,7 @@ final class WatchFooter extends Region {
     private List<String> said = List.of("");
     private String why;
     private String notice;
+    private boolean nothing;
 
     /**
      * @param chosen the strongest or the weakest value was clicked
@@ -75,6 +76,18 @@ final class WatchFooter extends Region {
         urgent.setText(count + " wichtig");
         urgent.setVisible(count > 0);
         say();
+    }
+
+    /** Without anything to tell about there is no footer, unless something has just happened. */
+    void empty(boolean nothing) {
+        this.nothing = nothing;
+        appear();
+    }
+
+    private void appear() {
+        boolean there = !nothing || notice != null;
+        setVisible(there);
+        setManaged(there);
     }
 
     private static String joined(String base, String more) {
@@ -115,6 +128,7 @@ final class WatchFooter extends Region {
     }
 
     private void say() {
+        appear();
         put(fitting(getWidth()));
         requestLayout();
         if (getParent() != null) getParent().requestLayout();
@@ -123,6 +137,7 @@ final class WatchFooter extends Region {
     /** Whoever sees only the signs reads the sentence in the tooltip. */
     private void put(String words) {
         if (!words.equals(text.getText())) text.setText(words);
+        AdvisorMay.read(text, text());
         String whole = notice != null || words.equals(said.getFirst()) ? "" : said.getFirst();
         String tip = notice != null || why == null ? whole : whole.isEmpty() ? why : whole + "\n" + why;
         if (tip.isEmpty()) text.setTooltip(null);
@@ -243,6 +258,7 @@ final class WatchFooter extends Region {
             change.getStyleClass().removeAll("price-up", "price-down");
             change.getStyleClass().add(extreme.percent() < 0 ? "price-down" : "price-up");
             tip.setText(what + " der Liste: " + extreme.text());
+            AdvisorMay.read(name, what + " " + extreme.value().entry().instrumentName());
         }
 
         private boolean known() {

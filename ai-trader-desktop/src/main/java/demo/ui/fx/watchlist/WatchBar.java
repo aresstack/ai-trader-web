@@ -77,6 +77,7 @@ final class WatchBar extends VBox {
     WatchBar(Handler handler) {
         lists.setMaxWidth(Double.MAX_VALUE);
         lists.setMinWidth(0);
+        lists.setId("watchlist-choice");
         lists.setAccessibleText("Watchlist");
         lists.setTooltip(new Tooltip("Watchlist wählen"));
         lists.valueProperty().addListener((observable, before, value) -> {
@@ -92,6 +93,7 @@ final class WatchBar extends VBox {
         line = view.and(labels, handler::line);
 
         search.getStyleClass().add("watch-search");
+        search.textField().setId("watchlist-search");
         search.textProperty().addListener((observable, before, words) -> {
             magnifier.pseudoClassStateChanged(ACTIVE, !search.getText().isBlank());
             handler.search(search.getText());

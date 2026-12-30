@@ -215,6 +215,7 @@ public final class WatchTable implements WatchView {
             table.setTreeColumn(folding);
             table.refresh();
         }
+        boolean top = WatchLines.atTop(table);
         following = true;
         boolean moved;
         try {
@@ -225,6 +226,7 @@ public final class WatchTable implements WatchView {
         showOrder();
         // What JavaFX makes of a selection whose rows move is anybody's guess, so it is set again.
         if (moved && !marked.isEmpty()) mark(marked, false);
+        if (moved && top && !sections.isEmpty()) table.scrollTo(0);
     }
 
     private boolean fill(List<WatchSection> sections) {

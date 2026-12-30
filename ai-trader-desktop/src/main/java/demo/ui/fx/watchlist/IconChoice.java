@@ -35,6 +35,8 @@ final class IconChoice<T> extends MenuButton {
         setMaxHeight(Ui.CONTROL_HEIGHT);
         setMinWidth(Region.USE_PREF_SIZE);
         setTooltip(new Tooltip(purpose));
+        // The tooltip also says what is chosen; the name by which a lesson or an advisor finds the choice stays the same.
+        setAccessibleText(purpose);
         icon(icon);
         worded(false);
     }
