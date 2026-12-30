@@ -1,6 +1,7 @@
 package demo.ui.fx.setup;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -73,7 +74,8 @@ class RunningCopyTest {
         assertFalse(secondStart());
     }
 
-    @Test void aCopyThatHasClosedItsWindowIsNotAskedAnyMore() {
+    /** Several times, because the system still lets in who asks in the very moment of closing. */
+    @RepeatedTest(20) void aCopyThatHasClosedItsWindowIsNotAskedAnyMore() {
         RunningCopy copy = firstStart();
         copy.shows(shown::incrementAndGet, Runnable::run);
         copy.close();
