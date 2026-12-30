@@ -91,6 +91,16 @@ class SelectionPolicyTest {
                 .orElseThrow().exchangeId(), "STU in the rule is Stuttgart");
     }
 
+    /** The DAX is only listed at "IX"; there is nothing to choose and nothing to ask, whatever is set. */
+    @Test void theOnlyVenueIsTakenByItself() {
+        Instrument index = instrument("INDEX", "Index", "", "IX");
+        List<Listing> only = List.of(listing("INDEX", "IX"));
+        SelectionPolicy policy = SelectionPolicy.defaults("FRA").withPreferredExchange("TDG");
+        assertEquals("IX", policy.chooseListing(index, only, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
+        assertEquals("IX", policy.withRules(List.of()).chooseListing(index, only, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
+        assertTrue(policy.chartListing(only).isEmpty(), "the chart keeps it");
+    }
+
     @Test void aChartFollowsThePreferredVenueBeforeItsOwnOrder() {
         List<Listing> listings = List.of(listing("SHARE", "XTR"), listing("SHARE", "TDG"), listing("SHARE", "STG"));
         SelectionPolicy policy = SelectionPolicy.defaults("FRA").withPreferredExchange("STG");
