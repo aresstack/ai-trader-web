@@ -9,7 +9,7 @@
 .hyperlink.venue-answer-venue:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
 .button.venue-answer-order { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-padding: 0 8; -fx-font-size: 12px; }
 .venue-answer-facts { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; }
-.hyperlink.venue-answer-fees { -fx-font-size: 12px; -fx-padding: 0; -fx-border-width: 0; }
+.hyperlink.venue-answer-way { -fx-font-size: 12px; -fx-padding: 0; -fx-border-width: 0; }
 .venue-answer-hint { -fx-padding: 2 0 0 0; }
 .venue-answer-hint .label { -fx-font-size: 12px; -fx-text-fill: -at-text; }
 .venue-answer-hint .icon { -fx-stroke: -at-warn; }

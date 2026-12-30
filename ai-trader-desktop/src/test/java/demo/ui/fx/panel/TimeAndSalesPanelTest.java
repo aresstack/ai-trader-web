@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.ui.EmptyState;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.TableView;
@@ -38,6 +39,7 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import static demo.ui.fx.panel.QuoteBench.ABROAD;
+import static demo.ui.fx.panel.QuoteBench.INDEX;
 import static demo.ui.fx.panel.QuoteBench.LOCAL;
 import static demo.ui.fx.panel.QuoteBench.MORNING;
 import static demo.ui.fx.panel.QuoteBench.SHARE;
@@ -237,15 +239,16 @@ class TimeAndSalesPanelTest {
         select(WARRANT, ISSUER);
         bench.quote(ISSUER, "1.24", "1.27");
         await("the price", () -> bench.text("#quote-spread").equals("3 Cent"));
+        assertEquals("", onFx(() -> bench.text("#underlying-time_and_sales")), "nobody knows yet that there is nothing here");
         // Nothing today, nothing in the days before: it is asked four times, always further back.
         for (int k = 0; k < 4; k++) bench.trades(ISSUER, List.of());
         await("why there is no list", () -> bench.empty().text().equals("Was der Emittent verkauft, veröffentlicht er nicht."));
         assertTrue(onFx(() -> bench.text("#trades-words")).startsWith("Der Emittent stellt gerade Kurse"), () -> bench.text("#trades-words"));
-        assertEquals("", onFx(() -> bench.text("#underlying-time_and_sales")), "one way is enough");
         assertFalse(onFx(() -> QuoteBench.shown(table()) || QuoteBench.shown(bench.find("#trades-period", MenuButton.class))), "no empty table, and nothing to choose");
         bench.shot("trades-warrant.png");
-        Button way = onFx(() -> (Button) bench.empty().lookup(".empty-action"));
-        assertEquals("Umsätze von Demo Beispiel zeigen", way.getText());
+        Hyperlink way = onFx(() -> (Hyperlink) bench.empty().lookup("#underlying-time_and_sales"));
+        assertEquals("Umsätze von Demo Beispiel zeigen", onFx(() -> bench.text("#underlying-time_and_sales")));
+        assertFalse(onFx(() -> QuoteBench.shown(bench.empty().lookup(".empty-action"))), "one way is enough");
         onFx(() -> { way.fire(); return null; });
         WorkspaceCommand.OpenInstrumentPanel opened = (WorkspaceCommand.OpenInstrumentPanel) bench.commands.getLast();
         assertEquals(PanelKind.TIME_AND_SALES, opened.kind());
@@ -259,9 +262,14 @@ class TimeAndSalesPanelTest {
         assertEquals("Umsätze von Demo Beispiel zeigen", onFx(() -> bench.text("#underlying-time_and_sales")));
         bench.shot("trades-warrant-traded.png");
 
-        Instrument index = new Instrument("DEMO-X", "Demo Index", "", "EUR", "", "", BigDecimal.ONE, List.of(), "IND", "Index");
-        select(index, null);
+        select(INDEX, null);
         assertEquals("Einen Index handelt niemand direkt.", onFx(() -> bench.empty().text()));
+        Button products = onFx(() -> (Button) bench.empty().lookup(".empty-action"));
+        assertEquals("Optionsscheine", onFx(products::getText));
+        onFx(() -> { products.fire(); return null; });
+        opened = (WorkspaceCommand.OpenInstrumentPanel) bench.commands.getLast();
+        assertEquals(PanelKind.WARRANTS, opened.kind());
+        assertEquals(INDEX, opened.instrument());
         assertEquals("", onFx(() -> bench.text("#quote-bid")));
     }
 

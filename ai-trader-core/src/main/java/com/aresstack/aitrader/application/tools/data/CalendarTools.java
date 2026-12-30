@@ -73,7 +73,7 @@ public final class CalendarTools {
         LocalDate today = LocalDate.now(clock.withZone(zone));
         Optional<LocalDate> first = given.day("from", today);
         LocalDate from = first.orElse(today);
-        LocalDate to = given.day("to", today).orElseGet(() -> given.has("security") ? from.plusDays(QUARTER) : first.isPresent() ? from : from.plusDays(WEEK));
+        LocalDate to = given.dayFrom("to", today, from).orElseGet(() -> given.has("security") ? from.plusDays(QUARTER) : first.isPresent() ? from : from.plusDays(WEEK));
         if (to.isBefore(from)) return "Der letzte Tag liegt vor dem ersten.";
         int longest = given.has("security") ? LONGEST_FOR_ONE : LONGEST;
         if (ChronoUnit.DAYS.between(from, to) > longest) return "Mehr als " + longest + " Tage auf einmal gehen nicht. Frag in Abschnitten.";

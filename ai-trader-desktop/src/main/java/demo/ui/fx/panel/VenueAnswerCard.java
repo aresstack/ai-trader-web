@@ -28,17 +28,25 @@ final class VenueAnswerCard extends VBox {
     private final Label lead = new Label(), direct = new Label("direkt"), amount = new Label(), facts = new Label(), hint = new Label();
     private final Hyperlink venue = new Hyperlink();
     private final Button order = new Button("Order", Icons.of(Icons.TICKET, 12));
-    private final Hyperlink fees = new Hyperlink("Gebühren deiner Bank");
+    private final Hyperlink way = new Hyperlink();
     private final HBox question, answer, beside = new HBox(10), second, hints;
     private boolean wide;
 
     /**
+     * The click that helps where the answer lacks something.
+     *
+     * @param text where it leads, e.g. "Gebühren deiner Bank"
+     * @param tip  what is there
+     */
+    record Way(String text, String tip, Runnable open) {
+    }
+
+    /**
      * @param take     the user wants the named venue in chart and order
      * @param prepare  the user wants the order filled in
-     * @param rules    opens the fees, where the program knows none for this order
      * @param controls side and amount, the question that is answered here
      */
-    VenueAnswerCard(Runnable take, Runnable prepare, Runnable rules, Node... controls) {
+    VenueAnswerCard(Runnable take, Runnable prepare, Node... controls) {
         getStyleClass().add("venue-answer");
         lead.setId("venue-answer-lead");
         lead.getStyleClass().add("venue-answer-lead");
@@ -80,17 +88,13 @@ final class VenueAnswerCard extends VBox {
         facts.setWrapText(true);
         facts.setMinHeight(Region.USE_PREF_SIZE);
         facts.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(facts, Priority.ALWAYS);
-        fees.getStyleClass().add("venue-answer-fees");
-        fees.setMinWidth(Region.USE_PREF_SIZE);
-        fees.setFocusTraversable(false);
-        fees.setTooltip(new Tooltip("Die Preisliste, mit der gerechnet wird. Dort kannst du auch eine Regel für diese Order ergänzen."));
-        fees.setOnAction(event -> {
-            fees.setVisited(false);
-            rules.run();
-        });
-        AdvisorMay.press(fees);
-        second = new HBox(6, facts, fees);
+        way.setId("venue-answer-way");
+        way.getStyleClass().add("venue-answer-way");
+        way.setMinWidth(Region.USE_PREF_SIZE);
+        way.setFocusTraversable(false);
+        way.setTooltip(new Tooltip());
+        AdvisorMay.press(way);
+        second = new HBox(6, facts, way);
         second.setAlignment(Pos.TOP_LEFT);
         hint.setId("venue-answer-hint");
         hint.setWrapText(true);
@@ -101,7 +105,7 @@ final class VenueAnswerCard extends VBox {
         hints.getStyleClass().add("venue-answer-hint");
         hints.setAlignment(Pos.TOP_LEFT);
         getChildren().setAll(question, answer, second, hints);
-        for (Node part : List.of(answer, direct, second, hints, fees)) part.managedProperty().bind(part.visibleProperty());
+        for (Node part : List.of(answer, direct, second, hints, way)) part.managedProperty().bind(part.visibleProperty());
         widthProperty().addListener((observable, before, width) -> arrange());
         clear();
     }
@@ -113,22 +117,32 @@ final class VenueAnswerCard extends VBox {
     }
 
     /**
-     * @param taken       whether the other windows show the named venue already
-     * @param feesMissing whether no venue's fee is known
+     * @param taken whether the other windows show the named venue already
+     * @param next  what helps here, or null
      */
-    void show(VenueAnswer said, boolean taken, boolean feesMissing) {
+    void show(VenueAnswer said, boolean taken, Way next) {
         boolean named = said.offer().isPresent();
         // A whole sentence needs the width of the window; the beginning of one stands before the venue.
         lead.setText(named ? said.lead() : "");
         // Where the line ends, a new one begins with a fact, not with the dot between two.
         facts.setText(named ? String.join("\u00a0\u00a0·  ", said.facts()) : said.lead());
+        // What helps stands at the edge below the amount, or right behind the sentence that asks for it.
+        HBox.setHgrow(facts, named ? Priority.ALWAYS : Priority.NEVER);
         answer.setVisible(named);
         venue.setText(said.offer().map(offer -> offer.listing().venue()).orElse(""));
         venue.setTooltip(new Tooltip(taken ? "Chart und Order zeigen diesen Handelsplatz schon." : "Diesen Handelsplatz in Chart und Order übernehmen"));
         direct.setVisible(said.offer().filter(VenueOffer::direct).isPresent());
         amount.setText(said.amount());
         second.setVisible(!facts.getText().isEmpty());
-        fees.setVisible(named && feesMissing);
+        way.setVisible(next != null);
+        if (next != null) {
+            way.setText(next.text());
+            way.getTooltip().setText(next.tip());
+            way.setOnAction(event -> {
+                way.setVisited(false);
+                next.open().run();
+            });
+        }
         hint.setText(said.hint());
         hints.setVisible(!said.hint().isEmpty());
         arrange();

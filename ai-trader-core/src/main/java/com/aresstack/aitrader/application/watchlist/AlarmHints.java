@@ -58,7 +58,7 @@ public final class AlarmHints implements WatchHints.Source {
             return Optional.of(new WatchHint(WatchHint.ACT + 9, WatchHint.Symbol.ALARM, "Alarm ausgelöst",
                     "Dein Alarm „" + view.alert().text() + "“ hat ausgelöst." + note, open));
         }
-        if (view.state() != AlertView.State.ARMED) return Optional.empty();
+        if (view.state() != AlertView.State.ARMED || WishAlarms.is(view.alert())) return Optional.empty();
         // The price of this row is newer than the one the alarm was last checked with, as long as it is the same venue's.
         boolean same = view.follows() != null && view.follows().id().equals(value.entry().listing().id());
         Distance distance = same && view.mark() != null && value.last().isPresent()

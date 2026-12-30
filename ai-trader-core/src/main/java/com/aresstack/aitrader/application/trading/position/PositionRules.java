@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductText;
+import com.aresstack.aitrader.domain.product.ReportOutcome;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
 import com.aresstack.aitrader.domain.trading.plan.ExitSignal;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
@@ -231,7 +232,10 @@ public final class PositionRules {
             if (facts.report() == null || facts.reminders().reportDays() <= 0) return;
             long days = ChronoUnit.DAYS.between(facts.today(), facts.report().day());
             if (days < 0 || days > facts.reminders().reportDays()) return;
-            add(Topic.REPORT, Urgency.LOOK, facts.report().title() + " " + in(days), without(facts.report().sentence(), facts.report().title(), in(days)), Step.EVENT);
+            // A warrant can fall although the share has risen: with the figures the jump everybody expects goes out of its price.
+            String outcome = product == null ? "" : facts.report().outcome(product).map(ReportOutcome::sentence).orElse("");
+            add(Topic.REPORT, Urgency.LOOK, facts.report().title() + " " + in(days),
+                    (without(facts.report().sentence(), facts.report().title(), in(days)) + " " + outcome).strip(), Step.EVENT);
         }
 
         /** The sentence without the words it begins with that the title has said. */

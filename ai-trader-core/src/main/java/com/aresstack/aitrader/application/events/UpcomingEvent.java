@@ -1,5 +1,8 @@
 package com.aresstack.aitrader.application.events;
 
+import com.aresstack.aitrader.domain.product.ProductSituation;
+import com.aresstack.aitrader.domain.product.ReportOutcome;
+
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
@@ -48,6 +51,19 @@ public record UpcomingEvent(Type type, LocalDate day, Optional<GermanMoment> mom
 
     public boolean critical() {
         return type.critical();
+    }
+
+    /** The first day on which the price has answered, see {@link GermanMoment#answered}. */
+    public LocalDate answered() {
+        return moment.map(GermanMoment::answered).orElse(day);
+    }
+
+    /**
+     * What these figures do to a warrant, knock-out or certificate on the company, for a holding or for one piece bought now:
+     * the jump everybody expects is part of its price until then. Empty for any other date, and where nothing can be told.
+     */
+    public Optional<ReportOutcome> outcome(ProductSituation product) {
+        return type != Type.REPORT || usualMove.isEmpty() ? Optional.empty() : ReportOutcome.of(product, answered(), usualMove.getAsDouble());
     }
 
     /** No source names the day, the program worked it out from former reports: it can be off by a week, see {@link ReportRhythm#AROUND_DAYS}. */

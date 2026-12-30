@@ -106,6 +106,25 @@ class SignalSourceTest {
                 + ", vergleichbare Werte brachten in derselben Zeit +0,1 %. Das ist ein messbarer Vorteil.", IdeaText.sentence(record));
     }
 
+    /** The ideas of the first hours have to prove themselves again when the signals were measured on far more. */
+    @Test void itTellsOnHowManyCasesItRests() {
+        SignalSource source = new SignalSource(() -> new Measured().signal("Doppelboden", Verdict.BETTER, 1.9, 0.6, 0.8).signal("Hammer", Verdict.NO_DIFFERENCE, 0.7, 0.6, 0.5));
+        assertEquals(0, source.basis(), "before the first run nothing was read");
+        SourceFixtures.find(source, SourceFixtures.stock(SourceFixtures.GERMAN, 101));
+        assertEquals(428, source.basis());
+    }
+
+    @Test void aMeasurementSaysWhetherItIsNews() {
+        SignalSource.Reading first = SignalSource.Reading.of(new Measured().signal("Doppelboden", Verdict.BETTER, 1.9, 0.6, 0.8));
+        assertEquals(214, first.cases());
+        assertEquals(1, first.signals().size());
+        assertFalse(first.outdatedBy(SignalSource.Reading.of(new Measured().signal("Doppelboden", Verdict.BETTER, 1.7, 0.6, 0.8))), "the same signal on as many cases");
+        assertTrue(first.outdatedBy(SignalSource.Reading.of(new Measured().signal("Hammer", Verdict.BETTER, 1.9, 0.6, 0.8))));
+        assertTrue(first.outdatedBy(new SignalSource.Reading(321, first.signals())));
+        assertFalse(first.outdatedBy(new SignalSource.Reading(320, first.signals())));
+        assertFalse(new SignalSource.Reading(0, first.signals()).outdatedBy(new SignalSource.Reading(0, first.signals())));
+    }
+
     @Test void theSurestSignalComesFirst() {
         Candidate idea = find(new Measured().signal("Schwankt stark", Verdict.BETTER, 3.0, 0.5, 2.4).signal("Verlässlich", Verdict.BETTER, 1.6, 0.5, 0.2)).getFirst();
         assertEquals(2, idea.reasons().size());

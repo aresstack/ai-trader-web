@@ -69,6 +69,11 @@ public record OrderCondition() implements AlertCondition {
             return ORDERS;
         }
 
+        /** It is about the orders there are, whatever their securities. */
+        @Override public boolean takesList() {
+            return false;
+        }
+
         @Override public List<AlertField> fields() {
             return List.of();
         }
