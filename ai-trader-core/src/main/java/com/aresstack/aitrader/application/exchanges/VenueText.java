@@ -1,0 +1,100 @@
+package com.aresstack.aitrader.application.exchanges;
+
+import com.aresstack.aitrader.application.exchanges.VenueOffer.Standing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
+import com.aresstack.aitrader.domain.depth.BookSide;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.cost.OrderValue;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Optional;
+
+/** The comparison of the venues in words, the same in the window and in the answers of the advisors. */
+public final class VenueText {
+    private VenueText() {
+    }
+
+    /** "1 Stück", "1.639 Stück" */
+    public static String pieces(BigDecimal quantity) {
+        return QuoteText.pieces(quantity) + " Stück";
+    }
+
+    /** What the order costs or brings there, with the fee when it is known; empty without a price. */
+    public static Optional<String> amount(VenueOffer offer) {
+        return offer.value().flatMap(OrderValue::amount).map(QuoteText::money);
+    }
+
+    /** What the amount says about the fee, e.g. "inklusive 4,90 € Gebühr"; empty while the fee is not known. */
+    public static Optional<String> fee(VenueOffer offer, boolean buy) {
+        return offer.value().filter(value -> value.total().isPresent()).flatMap(value -> value.fee().total()).map(fee ->
+                fee.amount().signum() == 0 ? "gebührenfrei" : (buy ? "inklusive " : "nach Abzug von ") + QuoteText.money(fee) + " Gebühr");
+    }
+
+    /** By how much one offer beats another, e.g. "3,20 € günstiger als bei Demo Xetra"; empty when they are alike or cannot be compared. */
+    public static Optional<String> better(VenueOffer other, boolean buy) {
+        return other.behind().filter(VenueText::noticeable)
+                .map(difference -> QuoteText.money(difference) + (buy ? " günstiger als bei " : " mehr als bei ") + other.listing().venue());
+    }
+
+    static boolean noticeable(Money difference) {
+        return difference.amount().compareTo(new BigDecimal("0.005")) >= 0;
+    }
+
+    /** What stands in the way of getting this price now, as the end of a sentence about the venue; empty when nothing does. */
+    public static Optional<String> caution(VenueOffer offer, boolean buy, Instant now, ZoneId zone) {
+        return switch (offer.standing()) {
+            case NOW -> Optional.empty();
+            case PARTLY -> offer.pieces().map(size -> "zu diesem Kurs liegen dort nur " + pieces(size));
+            case DELAYED -> Optional.of("der Kurs ist verzögert");
+            case BEFORE -> Optional.of(offer.session().closed() ? "geschlossen" + opens(offer.session(), now, zone)
+                    : offer.priceTime().map(time -> "letzter Kurs " + QuoteText.age(time, now, zone)).orElse("der Kurs ist alt"));
+            case NONE -> Optional.of(offer.quote().unpriced(buy ? BookSide.ASK : BookSide.BID) ? "dort warten gerade nur Aufträge ohne Limit"
+                    : offer.quote().freshness() == Freshness.WAITING ? "noch kein Kurs" : buy ? "niemand verkauft dort gerade" : "niemand kauft dort gerade");
+        };
+    }
+
+    private static String opens(VenueSession session, Instant now, ZoneId zone) {
+        String from = QuoteText.session(session, now, zone);
+        return from.startsWith("ab ") ? ", öffnet " + (sameDay(session.changes().get(), now, zone) ? "um " : "") + from.substring(3) : "";
+    }
+
+    private static boolean sameDay(Instant one, Instant other, ZoneId zone) {
+        return LocalDate.ofInstant(one, zone).equals(LocalDate.ofInstant(other, zone));
+    }
+
+    /** The gap between bid and ask in cents and percent, e.g. "7 Cent (1,85 %)"; empty without both sides. */
+    public static Optional<String> spread(VenueQuote quote) {
+        if (quote.bid().isEmpty() || quote.ask().isEmpty()) return Optional.empty();
+        BigDecimal gap = quote.ask().get().price().subtract(quote.bid().get().price());
+        return SpreadMemory.percent(quote.bid().get(), quote.ask().get())
+                .map(percent -> QuoteText.gap(gap, quote.currency()) + " (" + QuoteText.percent(percent) + ")");
+    }
+
+    /**
+     * What a closed home exchange means for the price now: that the gap between bid and ask is usually wider, or, once it was
+     * measured, by how much. Empty while the home exchange trades, and when the gap is no wider than usual.
+     *
+     * @param offer the best offer now, at a venue that is not the home exchange itself
+     */
+    public static Optional<String> withoutHome(HomeExchange home, VenueOffer offer, SpreadMemory memory, Instant now, ZoneId zone) {
+        if (!home.closed() || home.is(offer.listing()) || offer.standing() != Standing.NOW && offer.standing() != Standing.PARTLY) return Optional.empty();
+        Optional<Quote> bid = offer.quote().bid(), ask = offer.quote().ask();
+        if (bid.isEmpty() || ask.isEmpty()) return Optional.empty();
+        Optional<Instant> opens = home.session().changes().filter(time -> sameDay(time, now, zone));
+        String why = opens.map(time -> home.name() + " öffnet erst um " + QuoteText.moment(time, now, zone) + ". Bis dahin ist die Spanne ")
+                .orElse(home.name() + " hat geschlossen. Solange ist die Spanne ");
+        Optional<BigDecimal> usual = memory.usual(offer.listing().id(), true);
+        Optional<BigDecimal> current = SpreadMemory.percent(bid.get(), ask.get());
+        if (usual.isEmpty() || current.isEmpty()) return Optional.of(why + "meist größer.");
+        if (current.get().compareTo(usual.get().multiply(new BigDecimal("1.15"))) < 0) return Optional.empty();
+        BigDecimal middle = bid.get().price().add(ask.get().price()).divide(BigDecimal.valueOf(2));
+        BigDecimal then = middle.multiply(usual.get()).movePointLeft(2);
+        BigDecimal gap = ask.get().price().subtract(bid.get().price());
+        BigDecimal rounded = then.setScale(gap.compareTo(new BigDecimal("0.02")) < 0 ? 3 : 2, java.math.RoundingMode.HALF_UP);
+        if (rounded.signum() == 0 || rounded.compareTo(gap) >= 0) return Optional.of(why + "meist größer.");
+        return Optional.of(why + "größer: " + QuoteText.gap(gap, offer.quote().currency()) + " statt sonst " + QuoteText.gap(rounded, offer.quote().currency()) + ".");
+    }
+}

@@ -2,7 +2,6 @@ package com.aresstack.aitrader.application.exchanges;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.exchanges.VenueOffer.Standing;
-import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.cost.TariffCostPlanning;
 import com.aresstack.aitrader.application.trading.cost.VenueComparison;
@@ -11,8 +10,10 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 import java.math.BigDecimal;
@@ -71,7 +72,15 @@ public final class VenueOffers {
         }
 
         public static Order of(Instrument instrument, OrderDraft.Side side, BigDecimal quantity) {
-            return new Order(side, quantity, instrument.issuer(), VenueOffers.productGroup(instrument));
+            return of(ProductLink.itself(instrument), side, quantity);
+        }
+
+        /** With the issuer and the kind of a product from its terms, where the broker names neither. */
+        public static Order of(ProductLink link, OrderDraft.Side side, BigDecimal quantity) {
+            Instrument instrument = link.instrument();
+            String issuer = instrument.issuer().isBlank() ? link.terms().map(DerivativeTerms::issuer).orElse("") : instrument.issuer();
+            String group = VenueOffers.productGroup(instrument);
+            return new Order(side, quantity, issuer, group.isEmpty() ? link.type().tariffGroup() : group);
         }
 
         public boolean buy() {
@@ -136,6 +145,7 @@ public final class VenueOffers {
         if (BANKS.stream().anyMatch(venue::contains)) return true;
         Set<String> words = words(venue);
         if (words.contains("lt") || words.contains("otc")) return true;
+        if (issuer != null && !issuer.isBlank() && venue.contains(issuer.strip().toLowerCase(Locale.ROOT))) return true;
         return words(issuer == null ? "" : issuer).stream().filter(word -> word.length() >= 3 && !COMMON_WORDS.contains(word)).anyMatch(words::contains);
     }
 
@@ -225,14 +235,8 @@ public final class VenueOffers {
      * trading ends when it says.
      */
     private static boolean quotesLonger(Instrument instrument, VenueQuote quote) {
-        if (!quote.freshness().usable() || american(quote.listing()) || VenueSession.xetra(quote.listing())) return false;
+        if (!quote.freshness().usable() || HomeExchange.american(quote.listing()) || VenueSession.xetra(quote.listing())) return false;
         return quote.quoteTime().filter(time -> VenueSession.at(instrument, quote.listing(), time.minus(LONGER_HOURS)).closed()).isPresent();
-    }
-
-    private static boolean american(Listing listing) {
-        String venue = listing.venue().toLowerCase(Locale.ROOT);
-        return HomeMarket.US.exchangeIds().contains(listing.exchangeId().strip().toUpperCase(Locale.ROOT))
-                || HomeMarket.US.venueWords().stream().anyMatch(venue::contains);
     }
 
     private static Standing standing(VenueQuote quote, VenueSession session, Optional<Quote> price, Order order) {

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.domain.Instrument;
 
 import java.math.BigDecimal;
@@ -158,7 +159,8 @@ public final class DemoUsCompanies {
     private static Share share(String name, String ticker, String sector, String industry, String exchange, String price, int billions,
                                double beta, double volatility, double yield, double priceEarnings) {
         Instrument instrument = new Instrument("DEMO-" + ticker, name, exchange.equals(NASDAQ) ? "Demo Nasdaq" : "Demo NYSE", "USD",
-                DemoCompanies.isin("DEMO" + ticker), "DM" + ticker, BigDecimal.ONE, List.of(exchange), ticker, "Aktie");
+                DemoCompanies.isin("DEMO" + ticker), "DM" + ticker, BigDecimal.ONE,
+                List.of(exchange, DemoMarket.EVENING_VENUE, DemoMarket.DIRECT_VENUE), ticker, "Aktie");
         int millions = (int) Math.round(billions * 1000d / Double.parseDouble(price));
         String halfSpread = Double.parseDouble(price) > 200 ? "0.03" : "0.01";
         return new Share(new DemoCompanies.Company(instrument, sector, industry, price, halfSpread, millions), beta, volatility, yield, priceEarnings);

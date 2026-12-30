@@ -44,18 +44,26 @@ import java.util.function.Consumer;
  * security or a real price.
  *
  * <p>Venues of the demo underlying differ on purpose: one in real time, one delayed, one whose
- * quote is half an hour old, so quote quality and source selection can be exercised offline.
+ * quote is half an hour old, so quote quality and source selection can be exercised offline. Two
+ * more follow the home exchange in euro, each with its own hours, spread and sizes: an exchange that
+ * trades until the late evening and the direct trade with a bank. So it matters where an order goes.
  */
 public final class DemoMarket implements InstrumentSearchPort, ListingPort, MarketDataPort, HistoricalDataPort {
     public static final String DELAYED_VENUE = "DEMO-FRA";
     public static final String QUIET_VENUE = "DEMO-TGT";
     public static final String FX_VENUE = "DEMO-FX";
+    /** An exchange that trades from early morning to late evening, in euro whatever a share is quoted in at home. */
+    public static final String EVENING_VENUE = "DEMO-GTX";
+    /** The trade with a bank instead of at an exchange: for a product with its issuer, for a share with an invented partner of the broker. */
+    public static final String DIRECT_VENUE = "DEMO-LT";
+    /** The bank that quotes the shares. */
+    public static final String PARTNER_BANK = "Musterbank";
     /** A venue across the ocean: another time zone, a session that begins in the afternoon here, and trading before and after it. */
     public static final String US_VENUE = "DEMO-NYS";
     public static final Instrument UNDERLYING = new Instrument("DEMO-A", "Demo Industrie AG", "Demo Xetra", "EUR", "", "DEMOA1",
-            BigDecimal.ONE, List.of("XETRA", DELAYED_VENUE, QUIET_VENUE), "DMA", "Aktie");
+            BigDecimal.ONE, List.of("XETRA", DELAYED_VENUE, QUIET_VENUE, EVENING_VENUE, DIRECT_VENUE), "DMA", "Aktie");
     public static final Instrument US_UNDERLYING = new Instrument("DEMO-US", "Demo US Corp", "Demo Xetra", "USD", "", "DEMOU1",
-            BigDecimal.ONE, List.of("XETRA", US_VENUE), "DMU", "Aktie");
+            BigDecimal.ONE, List.of("XETRA", US_VENUE, EVENING_VENUE, DIRECT_VENUE), "DMU", "Aktie");
     /** Two shares with almost the same name, for an underlying that cannot be resolved uniquely. */
     public static final Instrument TWIN_A = new Instrument("DEMO-T1", "Demo Zwilling AG St.", "Demo Xetra", "EUR", "", "DEMOT1",
             BigDecimal.ONE, List.of("XETRA"), "DT1", "Aktie");
@@ -86,6 +94,10 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private static final Session BERLIN_DAY = new Session(ZONE, LocalTime.of(9, 0), LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 30));
     private static final Session NEW_YORK_DAY = new Session(ZoneId.of("America/New_York"), LocalTime.of(7, 0), LocalTime.of(9, 30),
             LocalTime.of(16, 0), LocalTime.of(18, 0));
+    /** The hours of the venues beside the home exchange. */
+    private static final Session LONG_DAY = new Session(ZONE, LocalTime.of(7, 30), LocalTime.of(7, 30), LocalTime.of(22, 0), LocalTime.of(22, 0));
+    /** How much wider a product is quoted while the exchange of what it follows is closed: the issuer cannot hedge it there then. */
+    private static final double WIDER_WITHOUT_HOME = 2.5;
 
     private static Session session(String exchangeId) {
         return US_VENUE.equals(exchangeId) ? NEW_YORK_DAY : BERLIN_DAY;
@@ -132,6 +144,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         }
     });
     private volatile DemoProducts products = DemoProducts.NONE;
+    private final Map<String, Double> euros = new ConcurrentHashMap<>();
     private final Map<String, DemoSession> sessions = new ConcurrentHashMap<>();
     private volatile boolean down;
 
@@ -180,7 +193,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     }
 
     private static Instrument product(String id, String name, String wkn) {
-        return new Instrument(id, name, "Demo Stuttgart", "EUR", "", wkn, BigDecimal.ONE, List.of(TradingFixtures.VENUE), "",
+        return new Instrument(id, name, "Demo Stuttgart", "EUR", "", wkn, BigDecimal.ONE, List.of(TradingFixtures.VENUE, DIRECT_VENUE), "",
                 "Optionsschein", TradingFixtures.ISSUER);
     }
 
@@ -263,10 +276,17 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             case US_VENUE -> "Demo New York";
             case "NYSE" -> "Demo NYSE";
             case "NASDAQ" -> "Demo Nasdaq";
+            case EVENING_VENUE -> "Demo gettex";
+            case DIRECT_VENUE -> instrument.issuer().isBlank() ? PARTNER_BANK : instrument.issuer();
             default -> "Demo Stuttgart";
         };
         return new Listing(new ListingId(instrument.id() + "." + exchangeId), instrument.id(), exchangeId, venue,
-                instrument.currency(), BigDecimal.ONE);
+                beside(exchangeId) ? "EUR" : instrument.currency(), BigDecimal.ONE);
+    }
+
+    /** Whether a venue has no prices of its own but follows the home exchange. */
+    private static boolean beside(String exchangeId) {
+        return EVENING_VENUE.equals(exchangeId) || DIRECT_VENUE.equals(exchangeId);
     }
 
     // ── Quotes ──────────────────────────────────────────────────
@@ -319,6 +339,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         Instant now = clock.instant();
         Optional<DemoProducts.Product> product = product(listing.instrumentId());
         if (product.isPresent()) return followed(product.get(), listing, now);
+        if (beside(listing.exchangeId())) return besideQuote(listing, now);
         Session hours = session(listing.exchangeId());
         Course course = courses.get(listing.instrumentId());
         DemoSession session = course == null ? null : DemoSession.last(course, shapes.get(listing.instrumentId()), now);
@@ -326,8 +347,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         BigDecimal half = new BigDecimal(base(listing.instrumentId())[1]);
         boolean quiet = listing.exchangeId().equals(QUIET_VENUE);
         Instant time = quiet ? now.minus(Duration.ofMinutes(30)) : session != null && now.isAfter(session.closes()) ? session.closes() : now;
-        String quality = listing.exchangeId().equals(DELAYED_VENUE) ? "delayed" : "realtime";
-        BigDecimal size = BigDecimal.valueOf(5000);
+        boolean delayed = listing.exchangeId().equals(DELAYED_VENUE);
+        String quality = delayed ? "delayed" : "realtime";
+        // Away from the home exchange fewer pieces wait, and further apart.
+        if (delayed || quiet) half = half.multiply(BigDecimal.valueOf(delayed ? 3 : 2));
+        BigDecimal size = BigDecimal.valueOf(delayed ? 800 : quiet ? 1_500 : 5_000);
         // Bid and ask go on; the last trade is one of the session, at night that of the evening before.
         return new MarketDataSnapshot(listing, quality,
                 Optional.of(new MarketDataSnapshot.Quote(middle, BigDecimal.valueOf(100), session == null ? lastTrade(hours, time) : time)),
@@ -340,19 +364,111 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private MarketDataSnapshot followed(DemoProducts.Product product, Listing listing, Instant now) {
         DemoProducts.End end = product.end().filter(moment -> !moment.at().isAfter(now)).orElse(null);
-        double middle = end != null ? end.price() : product.prices(new double[] {level(product.parts(), now)}, tradingDay(product.parts(), now))[0];
-        double half = end != null ? -1 : product.halfSpread(middle);
-        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), end == null ? now : end.at()));
+        // The issuer goes home in the evening, and his own prices are a little closer than those at an exchange.
+        boolean direct = listing.exchangeId().equals(DIRECT_VENUE);
+        Instant time = end != null ? end.at() : direct ? lastTrade(LONG_DAY, now) : now;
+        double middle = end != null ? end.price() : product.prices(new double[] {level(product.parts(), time)}, tradingDay(product.parts(), time))[0];
+        double half = end != null ? -1 : halfSpread(product, middle, time) * (direct ? 0.75 : 1);
+        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), time));
         Optional<MarketDataSnapshot.Quote> bid = Optional.empty();
         Optional<MarketDataSnapshot.Quote> ask = Optional.empty();
         if (half >= 0) {
             BigDecimal[] both = bidAsk(middle, half);
-            BigDecimal size = BigDecimal.valueOf(5000);
-            bid = Optional.of(new MarketDataSnapshot.Quote(both[0], size, now));
-            ask = Optional.of(new MarketDataSnapshot.Quote(both[1], size, now));
+            BigDecimal size = BigDecimal.valueOf(direct ? 10_000 : 5_000);
+            bid = Optional.of(new MarketDataSnapshot.Quote(both[0], size, time));
+            ask = Optional.of(new MarketDataSnapshot.Quote(both[1], size, time));
         }
         return new MarketDataSnapshot(listing, "realtime", last, bid, ask, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), now);
+    }
+
+    /** Half the spread the issuer makes at a moment: wider while the exchange of what the product follows is closed; negative for one that is not for sale. */
+    public double halfSpread(DemoProducts.Product product, double middle, Instant at) {
+        double usual = product.halfSpread(middle);
+        return usual <= 0 || open(product.parts(), at) ? usual : usual * WIDER_WITHOUT_HOME;
+    }
+
+    /** Whether the exchange on which the members of a sum are at home trades at a moment. */
+    public boolean open(Map<String, Double> parts, Instant at) {
+        Session session = hours(parts);
+        LocalDate day = at.atZone(session.zone()).toLocalDate();
+        return tradingDay(parts, at).equals(day) && !at.isBefore(session.at(day, session.open())) && at.isBefore(session.at(day, session.close()));
+    }
+
+    // ── Venues beside the home exchange ─────────────────────────
+
+    /** The euro price at a venue beside the home exchange: that one's, and while it is closed a slow swing around its last. */
+    private double beside(Listing listing, Instant at) {
+        String id = listing.instrumentId();
+        Map<String, Double> one = Map.of(id, 1.0);
+        double minutes = at.getEpochSecond() / 60.0 + Math.floorMod(listing.id().value().hashCode(), 97);
+        // Each venue is a hair dearer or cheaper than the home exchange, now the one and now the other.
+        double apart = 0.00025 * Math.sin(minutes / 11);
+        if (!open(one, at)) apart += 0.0022 * Math.sin(minutes / 43) + 0.0011 * Math.sin(minutes / 13);
+        return level(one, at) * euroPer(id) * (1 + apart);
+    }
+
+    /** Euro per unit of the currency an instrument is quoted in at home. */
+    private double euroPer(String instrumentId) {
+        return euros.computeIfAbsent(instrumentId, id -> instruments().stream()
+                .anyMatch(instrument -> instrument.id().equals(id) && instrument.currency().equals("USD")) ? 1 / Double.parseDouble(TradingFixtures.USD_PER_EUR) : 1);
+    }
+
+    private MarketDataSnapshot besideQuote(Listing listing, Instant now) {
+        Instant time = lastTrade(LONG_DAY, now);
+        boolean direct = listing.exchangeId().equals(DIRECT_VENUE);
+        double middle = beside(listing, time);
+        double half = Math.max(Double.parseDouble(base(listing.instrumentId())[1]) * euroPer(listing.instrumentId()), middle * 0.0002) * (direct ? 1.5 : 2);
+        if (!open(Map.of(listing.instrumentId(), 1.0), time)) half *= WIDER_WITHOUT_HOME;
+        BigDecimal[] both = bidAsk(middle, half);
+        long turn = time.getEpochSecond() / 20 + listing.id().value().hashCode();
+        // A bank trades large numbers of a cheap share and few of a dear one.
+        long most = Math.max(20, Math.round((direct ? 60_000 : 25_000) / middle / 10) * 10);
+        return new MarketDataSnapshot(listing, "realtime",
+                Optional.of(new MarketDataSnapshot.Quote(cents(middle), BigDecimal.valueOf(10 + 10 * Math.floorMod(turn * 7, 9)), time)),
+                Optional.of(new MarketDataSnapshot.Quote(both[0], BigDecimal.valueOf(direct ? most : most * (3 + Math.floorMod(turn * 5, 8)) / 10), time)),
+                Optional.of(new MarketDataSnapshot.Quote(both[1], BigDecimal.valueOf(direct ? most : most * (3 + Math.floorMod(turn * 3, 8)) / 10), time)),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now);
+    }
+
+    /**
+     * The candles of a venue beside the home exchange: days as at home but in euro, going on until the evening; shorter
+     * ones over its own long day. An exchange there turns over a small part of the pieces, and a bank reports none.
+     */
+    private List<Candle> besideCandles(Listing listing, HistoryRequest request, Instant now) {
+        Instrument instrument = resolve(listing.instrumentId()).orElseThrow();
+        boolean direct = listing.exchangeId().equals(DIRECT_VENUE);
+        double euro = euroPer(listing.instrumentId());
+        List<Candle> candles = new ArrayList<>();
+        if (request.period() == AggregationPeriod.ONE_DAY) {
+            Instant latest = lastTrade(LONG_DAY, now);
+            for (Candle day : generated(listing(instrument, instrument.exchangeIds().getFirst()), request)) {
+                boolean running = day.time().atZone(ZONE).toLocalDate().equals(latest.atZone(ZONE).toLocalDate());
+                BigDecimal close = cents(running ? beside(listing, latest) : day.close().doubleValue() * euro);
+                candles.add(new Candle(day.time(), cents(day.open().doubleValue() * euro), cents(day.high().doubleValue() * euro).max(close),
+                        cents(day.low().doubleValue() * euro).min(close), close, direct ? 0L : day.volume().longValue() / 45));
+            }
+            return candles;
+        }
+        Duration step = BarSeries.nominal(request.period());
+        LocalDate today = now.atZone(ZONE).toLocalDate();
+        LocalDate day = request.startDate().isBefore(today.minusDays(14)) ? today.minusDays(14) : request.startDate();
+        for (; !day.isAfter(today); day = day.plusDays(1)) {
+            if (!weekday(day).equals(day)) continue;
+            Instant close = LONG_DAY.at(day, LONG_DAY.close());
+            for (Instant start = LONG_DAY.at(day, LONG_DAY.open()); start.isBefore(close) && !start.isAfter(now); start = start.plus(step)) {
+                if (request.start() != null && start.isBefore(request.start())) continue;
+                Instant until = start.plus(step).isAfter(now) ? now : start.plus(step);
+                BigDecimal from = cents(beside(listing, start));
+                BigDecimal to = cents(beside(listing, until.isAfter(close) ? close : until));
+                candles.add(new Candle(start, from, from.max(to), from.min(to), to, direct ? 0L : 20L * step.toMinutes()));
+            }
+        }
+        return candles;
+    }
+
+    private static BigDecimal cents(double price) {
+        return scaled(price, 2);
     }
 
     /** The hours in which the members of a sum are traded. */
@@ -582,8 +698,13 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private List<Candle> generated(Listing listing, HistoryRequest request) {
         Optional<DemoProducts.Product> product = product(listing.instrumentId());
-        if (product.isPresent()) return followed(product.get(), request);
+        if (product.isPresent()) {
+            List<Candle> candles = followed(product.get(), request);
+            return !listing.exchangeId().equals(DIRECT_VENUE) ? candles : candles.stream()
+                    .map(candle -> new Candle(candle.time(), candle.open(), candle.high(), candle.low(), candle.close(), 0L)).toList();
+        }
         Instant now = clock.instant();
+        if (beside(listing.exchangeId())) return besideCandles(listing, request, now);
         Course course = courses.get(listing.instrumentId());
         if (course != null) return DemoSession.candles(course, shapes.get(listing.instrumentId()), request, now);
         Session session = session(listing.exchangeId());
