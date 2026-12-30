@@ -124,6 +124,27 @@ class H2IdeaStoreTest {
         }
     }
 
+    /** A window that closes calls off what still reads for it. */
+    @Test void aReaderThatIsCalledOffLeavesTheBookUsable() {
+        try (H2IdeaStore store = H2IdeaStore.open(folder)) {
+            for (int i = 0; i < 400; i++) {
+                TradeIdea one = idea("n" + i, WRITTEN.plusSeconds(i));
+                IdeaEntry entry = IdeaEntry.open(one);
+                store.add(entry);
+                store.update(entry.with(new IdeaOutcome(IdeaOutcome.State.EXPIRED, DAY.plusDays(9), new BigDecimal("104"), 1, 0.5, null, 6, List.of())));
+            }
+        }
+        try (H2IdeaStore store = H2IdeaStore.open(folder)) {
+            Thread.currentThread().interrupt();
+            try {
+                assertEquals(400, store.entries().size());
+            } finally {
+                assertTrue(Thread.interrupted(), "whoever called the reader off is still heard");
+            }
+            assertTrue(store.add(IdeaEntry.open(idea("a", WRITTEN))));
+        }
+    }
+
     @Test void theSameIdeaIsOpenOnlyOnce() {
         try (H2IdeaStore store = H2IdeaStore.inMemory("twice")) {
             IdeaEntry first = IdeaEntry.open(idea("a", WRITTEN));

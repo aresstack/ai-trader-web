@@ -283,9 +283,10 @@ class IdeaSelectionTest {
         TradeIdea first = decide(at(100), lead("a", SHARE, 30, GOOD), support("b", SHARE, ReasonOrigin.SECTOR, 10)).idea();
         IdeaEntry shown = IdeaEntry.open(first);
 
-        assertEquals(first.points() + 10, IdeaSelection.Contender.standing(shown).points());
+        assertEquals(first.points() + 10, IdeaSelection.Contender.standing(shown, false).points());
         IdeaOutcome later = new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, first.levels().entry(), 0, -0.5, null, 5);
-        assertEquals(first.points(), IdeaSelection.Contender.standing(shown.with(later)).points(), "the lead is gone when nobody can follow it any more");
+        assertEquals(first.points(), IdeaSelection.Contender.standing(shown.with(later), false).points(), "the lead is gone when nobody can follow it any more");
+        assertEquals(first.points(), IdeaSelection.Contender.standing(shown, true).points(), "and what was measured on little never has one");
     }
 
     @Test void atMostFiveAndTwoPerBranch() {
