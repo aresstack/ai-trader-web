@@ -71,6 +71,11 @@ public final class ChosenVoice implements AdvisorVoice {
     }
 
     @Override
+    public boolean readyToSpeak() {
+        return inner.readyToSpeak();
+    }
+
+    @Override
     public Speaking speak() {
         return heard(inner.speak());
     }

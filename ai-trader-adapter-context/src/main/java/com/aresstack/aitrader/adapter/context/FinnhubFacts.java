@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.adapter.context;
 
 import com.aresstack.aitrader.application.context.CompanyFactsPort;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -43,7 +45,7 @@ public final class FinnhubFacts implements CompanyFactsPort {
     }
 
     @Override public List<Part> facts(String symbol) {
-        String token = key.get().filter(value -> !value.isBlank()).orElseThrow(() -> new IllegalStateException(
+        String token = key.get().filter(value -> !value.isBlank()).orElseThrow(() -> SourceTrouble.waiting(SourceNeed.Kind.KEY,
                 "nicht eingerichtet: im KeePass fehlt der Eintrag „" + FinnhubNews.KEY_ENTRY + "“ mit dem Schlüssel als Passwort"));
         String ticker = ContextHttp.encode(symbol.strip().toUpperCase(Locale.ROOT));
         LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
@@ -57,9 +59,10 @@ public final class FinnhubFacts implements CompanyFactsPort {
         try {
             ContextHttp.Response response = ContextHttp.ask(transport,
                     ContextHttp.Request.get(URI.create(FinnhubNews.BASE + path), Map.of("X-Finnhub-Token", token.strip())), label());
+            // A refused key concerns every part, so nothing more is asked with it.
+            if (response.status() == 401) throw FinnhubNews.refused(401);
             if (response.status() != 200) {
                 return new Part(title, List.of(), switch (response.status()) {
-                    case 401 -> "Finnhub lehnt den Schlüssel ab";
                     case 403 -> "gehört nicht zum gebuchten Tarif";
                     case 429 -> "zu viele Abfragen, später erneut";
                     default -> "Finnhub antwortet mit Status " + response.status();
@@ -68,6 +71,8 @@ public final class FinnhubFacts implements CompanyFactsPort {
             return new Part(title, reader.apply(json.readTree(response.body())), "");
         } catch (IOException unreadable) {
             return new Part(title, List.of(), "Antwort nicht lesbar");
+        } catch (SourceTrouble refused) {
+            throw refused;
         } catch (IllegalStateException failure) {
             return new Part(title, List.of(), failure.getMessage());
         }

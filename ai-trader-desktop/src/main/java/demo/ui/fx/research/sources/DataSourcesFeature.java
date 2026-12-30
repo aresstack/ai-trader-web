@@ -1,0 +1,74 @@
+package demo.ui.fx.research.sources;
+
+import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
+import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.Watchlist;
+import com.aresstack.aitrader.domain.WatchlistEntry;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.workspace.DesktopContext;
+
+import java.util.List;
+
+/**
+ * Entry point of the feature "Datenquellen": which outside providers deliver right now, which do not and why.
+ * Every feature that reads a provider makes it known to {@link DataSources} itself; here come the broker's own
+ * sources, the checks after the start and the login, and the window.
+ */
+public final class DataSourcesFeature {
+    /** Looked at when the user's lists hold no share whose pages were read before. */
+    private static final String KNOWN_SHARE = "DE0007164600";
+
+    private DataSourcesFeature() {
+    }
+
+    public static void install(ResearchSetup setup) {
+        DataSources sources = setup.services().find(DataSources.class).orElse(null);
+        if (sources == null) return;
+        ComdirectConnection broker = setup.connection();
+        // The demo and tests without a broker ask nothing outside.
+        if (broker == null) return;
+        broker(sources, broker, setup.context());
+        SourceChecks checks = new SourceChecks(sources, setup.environment().clock());
+        ConnectionController session = setup.context().connection();
+        if (session != null) {
+            session.stateProperty().addListener((property, before, state) -> {
+                if (state == ConnectionController.State.CONNECTED) checks.connected();
+                else if (state == ConnectionController.State.DISCONNECTED) checks.disconnected();
+            });
+        }
+        checks.started();
+    }
+
+    private static void broker(DataSources sources, ComdirectConnection broker, DesktopContext context) {
+        SourceNeed login = new SourceNeed(SourceNeed.Kind.LOGIN, "nicht angemeldet");
+        SecurityInformation companies = context.securityInfo();
+        sources.add(SourceCatalog.COMDIRECT, () -> broker.isConnected() ? SourceNeed.NOTHING : login, () -> {
+            // The same way a chart takes: find the share, take its first venue, ask for its price.
+            Instrument share = context.overview().search(KNOWN_SHARE).stream().findFirst().orElse(null);
+            List<Listing> listings = share == null ? List.of() : context.overview().listings(share);
+            if (!listings.isEmpty()) context.overview().marketData(listings.get(0));
+        });
+        if (companies == null) return;
+        sources.add(SourceCatalog.INFORMER, null, () -> companies.refreshFundamentals(share(context, companies)));
+        sources.add(SourceCatalog.CUSTOMER, () -> broker.webSession().isPresent() ? SourceNeed.NOTHING
+                : broker.isConnected() ? new SourceNeed(SourceNeed.Kind.LOGIN, "die Anmeldung brachte keine Websitzung mit") : login,
+                () -> companies.refreshAnalysts(share(context, companies)));
+    }
+
+    /** A share of the user's own lists, so that what is read is of use; its company pages were read before, so it is no fund or warrant. */
+    private static String share(DesktopContext context, SecurityInformation companies) {
+        if (context.watchlists() != null) {
+            for (Watchlist list : context.watchlists().all()) {
+                for (WatchlistEntry entry : list.entries()) {
+                    if (!entry.isin().isEmpty() && companies.fundamentals(entry.isin()).filter(known -> known.available()).isPresent()) return entry.isin();
+                }
+            }
+        }
+        return KNOWN_SHARE;
+    }
+}

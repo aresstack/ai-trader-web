@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.present.AdvisorRights;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.theme.ThemeManager;
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -103,7 +105,7 @@ class SettingsWindowTest {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
+                "Meldungen", "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -118,6 +120,8 @@ class SettingsWindowTest {
                 "trader-stake", "trader-rising", "trader-experience"));
         expected.put("research", List.of("informer-days", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
+        expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
+                "notice-quiet-from", "notice-quiet-until"));
         expected.put("advisors", List.of("advisor-erase-drawings"));
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
@@ -272,6 +276,16 @@ class SettingsWindowTest {
         });
         settle();
         assertNotNull(find("finder-defaults-none"), "the list follows at once");
+        choose("notices");
+        onFx(() -> {
+            assertFalse(this.<ComboBox<String>>control("notice-advisor").isDisabled());
+            this.<ComboBox<String>>control("notice-sound").setValue(NoticeSettings.BELL);
+            this.<CheckBox>control("notice-speak").setSelected(false);
+            assertTrue(this.<ComboBox<String>>control("notice-advisor").isDisabled(), "nobody speaks, nobody to choose");
+            this.<ComboBox<LocalTime>>control("notice-quiet-from").setValue(LocalTime.of(21, 30));
+            assertEquals(NoticeSettings.Choice.STANDARD, NoticeSettings.get().current(), "heard at once, kept only on saving");
+            return null;
+        });
         choose("advisors");
         onFx(() -> {
             this.<ComboBox<AdvisorRights.Level>>control("advisor-erase-drawings").setValue(AdvisorRights.Level.NEVER);
@@ -319,6 +333,8 @@ class SettingsWindowTest {
         assertEquals(TraderProfile.standard().stakePerTrade(), trader.stakePerTrade(), "a word is no amount");
         assertFalse(trader.risingOnly());
         assertEquals(TraderProfile.Experience.BEGINNER, trader.experience(), "what was not touched here stays");
+        assertEquals(NoticeSettings.Choice.STANDARD.withSound(NoticeSettings.BELL).withSpeak(false).withQuiet(true, LocalTime.of(21, 30), LocalTime.of(7, 0)),
+                NoticeSettings.get().current());
         assertEquals(30, restarted.login.informerRefreshDays());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
