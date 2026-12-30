@@ -185,7 +185,8 @@ public final class IndexContributionPane extends BorderPane {
         orders.setOnChosen(value -> optionsChanged());
         extent.setOnChosen(value -> optionsChanged());
         compare.selectedProperty().addListener((observable, before, now) -> optionsChanged());
-        menuButton.setOnAction(event -> menu().show(menuButton, javafx.geometry.Side.BOTTOM, 0, 0));
+        demo.ui.fx.present.AdvisorMay.open(menuButton, () -> menu().getItems())
+                .setOnAction(event -> menu().show(menuButton, javafx.geometry.Side.BOTTOM, 0, 0));
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
         Label title = new Label("Indexbeiträge");

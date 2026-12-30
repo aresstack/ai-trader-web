@@ -1,0 +1,45 @@
+package demo.ui.fx.settings;
+
+import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
+import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.application.defaults.Defaults;
+import com.aresstack.aitrader.application.defaults.SelectionPolicy;
+import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
+import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
+import com.aresstack.aitrader.application.shortcut.Shortcuts;
+import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.timeframe.TimeframeSettings;
+import demo.ui.fx.window.SnapSettings;
+import demo.ui.fx.workspace.JsonIndicatorProfileStore;
+import demo.ui.fx.workspace.JsonSelectionPolicyStore;
+import demo.ui.fx.workspace.JsonShortcutStore;
+
+import java.nio.file.Path;
+
+/**
+ * Every store the settings window writes to, the files in a directory of the test and the preferences in memory.
+ * Made a second time over the same directory, it reads what the first one stored, as a restart does.
+ */
+final class SettingsFixture {
+    final BrokerLoginSettings login = new BrokerLoginSettings();
+    final LoginLocatorSettings locators = new LoginLocatorSettings();
+    final Defaults defaults;
+    final IndicatorProfiles profiles;
+    final Shortcuts shortcuts;
+    private final KeePassLoginVault vault;
+
+    SettingsFixture(Path directory) {
+        TimeframeSettings.get().install(directory.resolve("timeframes.json"));
+        FinderDefaults.get().install(directory.resolve("finder-defaults.json"));
+        SnapSettings.get().install(directory.resolve("snap-layout.json"));
+        vault = new KeePassLoginVault(directory.resolve("keepass"), login, ignored -> null);
+        defaults = new Defaults(new JsonSelectionPolicyStore(directory.resolve("defaults.json")), SelectionPolicy.defaults("FRA"));
+        profiles = new IndicatorProfiles(new JsonIndicatorProfileStore(directory.resolve("indicator-profiles.json")));
+        shortcuts = new Shortcuts(DeskShortcuts.catalog(), new JsonShortcutStore(directory.resolve("shortcuts.json")));
+    }
+
+    SettingsPages pages() {
+        return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts);
+    }
+}

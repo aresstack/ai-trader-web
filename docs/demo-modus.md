@@ -1,6 +1,6 @@
 # Demo-Modus für die ganze Anwendung
 
-Stand: 2026-12-22.
+Stand: 2026-12-30.
 
 Mit `--demo` läuft die gesamte Anwendung ohne Anmeldung, ohne Brokersitzung und ohne
 Netzzugriff auf frei erfundenen Daten. Gedacht ist das zum Ausprobieren, für die Entwicklung und
@@ -40,15 +40,15 @@ plant.
 
 | Bereich | Demo-Daten |
 |---|---|
-| Suche, Watchlist | 12 erfundene Aktien („Demo Industrie AG“ bis „Demo Logistik AG“), 5 Demo-Derivate, EUR/USD; Suche nach Name, WKN, Symbol und ISIN. Beim ersten Start legt die Demo die Watchlist „Demo-Werte“ an und stellt Demo Industrie AG in den Fokus. |
-| Chart, Multi-Timeframe | Tageskerzen seit Januar 2025, Intraday-Kerzen der letzten zwei Wochen; bei laufender Uhr alle zwei Sekunden ein neuer Stand |
+| Suche, Watchlist | 12 erfundene Aktien („Demo Industrie AG“ bis „Demo Logistik AG“), 60 erfundene US-Aktien in Dollar, 5 Demo-Derivate, EUR/USD; Suche nach Name, WKN, Symbol und ISIN. Beim ersten Start legt die Demo die Watchlists „Demo-Werte“ und „Demo-US-Werte“ an und stellt Demo Industrie AG in den Fokus. |
+| Chart, Multi-Timeframe | Tageskerzen seit Januar 2025, bei den US-Aktien seit 2015; Intraday-Kerzen der letzten zwei Wochen; bei laufender Uhr alle zwei Sekunden ein neuer Stand. Die US-Aktien handeln nur von 15:30 bis 22:00 Uhr und nicht an New Yorker Feiertagen; davor gilt wie an einer echten Börse der letzte Schlusskurs. |
 | Kurse, Börsenplätze | drei Handelsplätze je Demo-Basiswert: Echtzeit, verzögert, veralteter Kurs; mit Vortag, Eröffnung, Hoch, Tief |
 | Markttiefe, Time & Sales | Orderbuch und Einzelumsätze aus demselben Kursverlauf; ein Handelsplatz meldet bewusst „kein Orderbuch“ |
 | Depot, Orders, Statuszeile | zwei Demo-Depots, Referenzposition im ersten |
 | Nachrichten | erfundene Meldungen der letzten zwei Wochen, jede beginnt mit „Simulierte Meldung“ |
-| Unternehmen, Analysten | erfundene Kennzahlen, Dividenden und Einstufungen für die 12 Demo-Aktien; für jedes andere Wertpapier „nicht verfügbar“ |
+| Unternehmen, Analysten | erfundene Kennzahlen, Dividenden und Einstufungen für alle Demo-Aktien; für jedes andere Wertpapier „nicht verfügbar“ |
 | Optionsscheine, Zertifikate | Finder über die Demo-Derivate; Treffer lassen sich in Produktvergleich und Handelsplan übernehmen |
-| Marktübersicht, Index-Watchlists | „Demo-Index 12“ und je ein Branchenindex; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
+| Marktübersicht, Index-Watchlists | „Demo-Index 12“ und „Demo-US-Index“ (60 Firmen, 11 Branchen) mit je einem Branchenindex; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
 | Handelssystem | wie bisher mit `-Daitrader.trading=demo` (siehe [Demo-Klickpfad](trading-system/packages/p6-oberflaeche.md)) |
 | Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen der letzten drei Monate je Demo-Aktie; die SEC wird im Demo-Modus nicht abgefragt |
 | Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |
@@ -56,8 +56,18 @@ plant.
 | Gebühren | erfundenes Demo-Preisverzeichnis: Aktien 4,90 EUR, ETFs 1,90 EUR je Order an jedem Handelsplatz, dazu die bisherigen Regeln für die Demo-Optionsscheine; kein echter Tarif |
 | LiveTrading, Ereigniskalender, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
 
-Alle Namen beginnen mit „Demo“. Die ISINs tragen den nicht vergebenen Ländercode `XX` mit
-korrekter Prüfziffer und können deshalb kein echtes Wertpapier meinen.
+Die Namen der Werte an der Demo-Xetra beginnen mit „Demo“, die US-Firmen tragen Fantasienamen. Alle ISINs
+haben den nicht vergebenen Ländercode `XX` mit korrekter Prüfziffer und können deshalb kein echtes Wertpapier
+meinen.
+
+### Der US-Markt der Demo
+
+`DemoUsCompanies` nennt die 60 Firmen (Name, Kürzel, Branche, Unterbranche, Börsenwert, Dividende, KGV),
+`DemoUsPrices` rechnet ihre Kurse. Der Kurs eines Tages hängt nur von der Aktie und vom Datum ab, nie von „heute“:
+Was gestern gespeichert wurde, stimmt morgen noch, und zehn Jahre Tageskurse lassen sich sammeln wie echte. An jedem
+Handelstag fällt mindestens eine Aktie deutlich, jede meldet einmal im Quartal Zahlen, und immer sind einige
+überverkauft, nahe am Jahrestief oder auf einem neuen Hoch. Eine fertige Suche im Screener findet deshalb an (fast)
+jedem Tag etwas. Der Stand des Index ist die Summe seiner Mitglieder.
 
 ## Einschränkungen
 
@@ -72,7 +82,8 @@ korrekter Prüfziffer und können deshalb kein echtes Wertpapier meinen.
 
 - `ai-trader-adapter-demo`, Paket `adapter/demo/app`: `DemoBroker` bündelt alle Quellen
   (Sitzung, `DemoAppMarket`, `DemoNews`, `DemoSecurityInfo`, `DemoDerivativeFinder`, `DemoIndexes`,
-  Firmenliste `DemoCompanies`) auf der vorhandenen `DemoDataSupply` des Handelssystems.
+  Firmenlisten `DemoCompanies` und `DemoUsCompanies`) auf der vorhandenen `DemoDataSupply` des Handelssystems.
+  Eigene Tageskurse und Handelszeiten bekommt ein Wert über `DemoMarket.course(...)`.
 - `ai-trader-desktop`: `DemoMode` (Schalter, Uhr, Erstbefüllung) und `AppSources` (alle äußeren
   Quellen als ein Bündel, `live(...)` oder `demo(...)`). `AiTraderApplication` baut die Anwendung
   nur auf diesem Bündel auf; ein Fenster kann so nicht halb am Broker und halb an der Demo hängen.

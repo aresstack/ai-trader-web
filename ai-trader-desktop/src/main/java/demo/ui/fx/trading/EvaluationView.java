@@ -23,6 +23,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.export.CsvExportDialog;
 import demo.ui.fx.export.ExportActions;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -439,6 +440,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         question.getItems().setAll(RunSpec.ResearchQuestion.values());
         question.setId("run-question");
         question.setPromptText("ohne Frage");
+        question.setAccessibleText("Forschungsfrage");
         labels(question, value -> switch (value) {
             case MARKET_THESIS -> "Marktthese: Ziel erreicht?";
             case TIMING -> "Timing: sofort oder bestätigt?";
@@ -473,10 +475,13 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         capital.setText("10000");
         slippage.setText("0");
         variant.setText("original");
+        variant.setAccessibleText("Variante");
+        trainFrom.setAccessibleText("Lernzeitraum von");
+        testFrom.setAccessibleText("Prüfzeitraum von");
         start.setId("run-start");
         // The last row shares its width with a hint; the button keeps its label in a narrow window.
         start.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        start.setOnAction(action -> startRun());
+        AdvisorMay.press(start).setOnAction(action -> startRun());
         runInstrument.setId("run-instrument");
 
         GridPane form = TradingUi.form();
