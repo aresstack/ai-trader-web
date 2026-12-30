@@ -148,8 +148,8 @@ public final class ViewTools {
             text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Instrument, beide auch für view_set. "
                     + "Verknüpft mit dem aktiven Fenster zeigt es das Wertpapier, mit dem der Nutzer gerade arbeitet, in einer Farbe dasselbe wie "
                     + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Instrument eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
-            text.append("Am Rahmen jedes Fensters stehen Optionen (ein Menü), Aktualisieren, Minimieren, Maximieren, "
-                    + "Abdocken und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
+            text.append("Am Rahmen jedes Fensters stehen Optionen (ein Menü), Aktualisieren, Abdocken, Maximieren, "
+                    + "Minimieren und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
             text.append("Das Hauptfenster selbst (Menü, Suche, Perspektiven, Seitenleisten, Statusleiste) heißt für view_read und view_point ")
                     .append(Stagehand.PROGRAM).append('.');
             for (GuidedWindow window : hands.guided()) {

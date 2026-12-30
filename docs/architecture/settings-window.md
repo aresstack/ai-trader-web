@@ -94,7 +94,7 @@ weiter, solange sie auf ihrer Karte einen eigenen Namen hat.
 Ein anderes Fenster öffnet eine Seite mit
 `context.research().find(SettingsWindow.class).ifPresent(settings -> settings.show(owner, "backup"))`.
 
-Die Zeiträume und Farben bearbeitet auch der Dialog am Zahnrad des Multi-Timeframe-Fensters; beide verwenden
+Die Zeiträume und Farben bearbeitet auch der Dialog hinter „Darstellung“ in der Multi-Timeframe-Ansicht; beide verwenden
 `TimeframeChoice`. Die dort gewählten Bezugslinien bleiben beim Speichern erhalten.
 
 Die Strenge der Mustererkennung steht auch als Auswahl in anderen Fenstern bereit (`StrictnessChoice.live()`). Dort gilt sie
