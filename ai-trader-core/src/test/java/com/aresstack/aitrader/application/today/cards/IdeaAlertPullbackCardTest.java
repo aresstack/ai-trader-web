@@ -140,6 +140,9 @@ class IdeaAlertPullbackCardTest {
     @Test
     void withoutAnIdeaThatIsSaidPlainly() {
         assertEquals("Heute nichts, was sich aufdrängt.", ideas(board(List.of(), List.of()), false).empty());
+        IdeaBoard blind = new IdeaBoard(market.now, null, List.of(), List.of(), List.of(), List.of(), 0, 0, List.of("Ohne Verbindung"));
+        assertEquals(TodayContent.NOTHING, ideas(blind, false), "without prices nobody has looked");
+        assertEquals(TodayContent.PENDING, ideas(blind, true));
         WatchIdea watch = new WatchIdea(new IdeaSecurity(BETA, "I-" + BETA, "", "Demo Beta AG", "EUR", "de", ""), true, BigDecimal.valueOf(55), true, "Steht knapp unter dem Hoch.",
                 List.of(), null, BigDecimal.valueOf(54), LocalDate.of(2026, 3, 3), List.of("ausbruch"), 20);
         TodayContent content = ideas(board(List.of(), List.of(watch)), false);

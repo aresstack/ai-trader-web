@@ -40,15 +40,18 @@ import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.school.SchoolDesk;
+import demo.ui.fx.setup.FirstStart;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
@@ -68,8 +71,11 @@ public final class TodayFeature {
         Clock clock = setup.environment().clock();
         LongSupplier nanos = System::nanoTime;
         JsonTodayStore store = new JsonTodayStore(setup.folder("today"));
-        // The window leaves its place behind when the program ends; without it nobody has used the program yet.
-        boolean first = !DemoMode.active() && store.settings().isEmpty() && !Files.exists(setup.directory().resolveSibling("window.json"));
+        // A new installation goes through the setup first, if need be over several starts. Without one, the window leaves
+        // its place behind when the program ends; as long as there is none, nobody has used the program yet.
+        Path home = setup.directory().getParent();
+        BooleanSupplier settled = () -> FirstStart.open(home).isEmpty();
+        boolean first = !DemoMode.active() && store.settings().isEmpty() && (!settled.getAsBoolean() || !Files.exists(home.resolve("window.json")));
 
         // What several cards read together is asked for once.
         TodayQuotes quotes = new TodayQuotes(context.overview(), worker, nanos);
@@ -111,7 +117,7 @@ public final class TodayFeature {
         setup.views().panel(PanelKind.TODAY, (state, desktop, workspace) -> {
             TodayNavigator navigator = new TodayNavigator(kind -> ResearchPanels.offered(desktop, kind), services, worker, workspace, depots);
             List<WelcomeView.Invitation> invitations = first ? invitations(setup, depots, navigator) : List.of();
-            return new TodayPanel(overview, new TodayPage(overview, cards, navigator, services, connection, invitations), connection);
+            return new TodayPanel(overview, new TodayPage(overview, cards, navigator, services, connection, invitations, settled), connection);
         });
     }
 
@@ -133,13 +139,13 @@ public final class TodayFeature {
     /** The ways to begin. One that the program does not have yet is not offered. */
     private static List<WelcomeView.Invitation> invitations(ResearchSetup setup, Depots depots, TodayNavigator navigator) {
         List<WelcomeView.Invitation> invitations = new ArrayList<>();
-        invitations.add(new WelcomeView.Invitation(Icons.PLUG, "Bei comdirect anmelden", "Deine Kurse, dein Depot und deine Orders", setup.context().connection()::connect));
+        invitations.add(new WelcomeView.Invitation(Icons.PLUG, "Bei comdirect anmelden", "Deine Kurse, dein Depot und deine Orders", true, setup.context().connection()::connect));
         if (depots != null && depots.practice() != null) {
-            invitations.add(new WelcomeView.Invitation(Icons.WALLET, "Mit dem Übungskonto beginnen", "Kaufen und verkaufen mit Spielgeld",
+            invitations.add(new WelcomeView.Invitation(Icons.WALLET, "Mit dem Übungskonto beginnen", "Kaufen und verkaufen mit Spielgeld", false,
                     () -> navigator.go(TodayTarget.in(PanelKind.PORTFOLIO, DepotCard.PRACTICE))));
         }
         setup.services().find(SchoolDesk.class).ifPresent(school -> invitations.add(new WelcomeView.Invitation(Icons.SCHOOL, "Rundgang mit dem Berater",
-                "Das Programm in ein paar Minuten kennenlernen", () -> school.start("programm/erste-schritte"))));
+                "Das Programm in ein paar Minuten kennenlernen", false, () -> school.start("programm/erste-schritte"))));
         return invitations;
     }
 }

@@ -1,6 +1,7 @@
 package demo.ui.fx.research.today;
 
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
@@ -12,20 +13,29 @@ import javafx.scene.layout.VBox;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What the very first start shows instead of empty cards: the ways to begin, next to each other. */
+/**
+ * What the very first start shows above the cards: the ways to begin, next to each other. Each one goes once it has been
+ * taken or closed, the one to sign in as soon as somebody has signed in.
+ */
 final class WelcomeView extends Region {
     static final double HEIGHT = 84;
+    private static final double CORNER = 6;
 
     /**
-     * @param title what the user does, e.g. "Bei comdirect anmelden"
-     * @param gain  what they get for it, in a few words
+     * @param title  what the user does, e.g. "Bei comdirect anmelden"
+     * @param gain   what they get for it, in a few words
+     * @param signIn leads to the login; it stays until that has worked
      */
-    record Invitation(String icon, String title, String gain, Runnable accept) {
+    record Invitation(String icon, String title, String gain, boolean signIn, Runnable accept) {
     }
 
-    private final List<Button> buttons = new ArrayList<>();
+    private record Card(Invitation invitation, Button button, IconButton close) {
+    }
 
-    WelcomeView(List<Invitation> invitations) {
+    private final List<Card> open = new ArrayList<>();
+
+    /** @param changed called when the user has taken or closed an invitation */
+    WelcomeView(List<Invitation> invitations, Runnable changed) {
         getStyleClass().add("today-welcome");
         for (Invitation invitation : invitations) {
             Label title = new Label(invitation.title());
@@ -42,10 +52,42 @@ final class WelcomeView extends Region {
             button.getStyleClass().add("invitation");
             button.setAlignment(Pos.CENTER_LEFT);
             button.setMinSize(0, 0);
-            button.setOnAction(event -> invitation.accept().run());
-            buttons.add(button);
-            getChildren().add(button);
+            IconButton close = new IconButton(Icons.CLOSE, "Nicht mehr zeigen");
+            Card card = new Card(invitation, button, close);
+            button.setOnAction(event -> {
+                if (!invitation.signIn()) {
+                    remove(card);
+                    changed.run();
+                }
+                invitation.accept().run();
+            });
+            close.setOnAction(event -> {
+                remove(card);
+                changed.run();
+            });
+            open.add(card);
+            getChildren().addAll(button, close);
         }
+    }
+
+    /** Whether an invitation is left. */
+    boolean any() {
+        return !open.isEmpty();
+    }
+
+    /** Whether the user is invited to sign in here. */
+    boolean offersSignIn() {
+        return open.stream().anyMatch(card -> card.invitation().signIn());
+    }
+
+    /** Somebody has signed in, here or during the setup. */
+    void signedIn() {
+        for (Card card : List.copyOf(open)) if (card.invitation().signIn()) remove(card);
+    }
+
+    private void remove(Card card) {
+        open.remove(card);
+        getChildren().removeAll(card.button(), card.close());
     }
 
     @Override protected double computePrefHeight(double width) {
@@ -54,15 +96,21 @@ final class WelcomeView extends Region {
     }
 
     private int rows(double width) {
-        int columns = Math.max(1, Math.min(buttons.size(), (int) (width / 300)));
-        return (buttons.size() + columns - 1) / columns;
+        int columns = Math.max(1, Math.min(open.size(), (int) (width / 300)));
+        return (open.size() + columns - 1) / columns;
     }
 
     @Override protected void layoutChildren() {
-        int columns = (int) Math.ceil(buttons.size() / (double) rows(getWidth()));
+        if (open.isEmpty()) return;
+        int columns = (int) Math.ceil(open.size() / (double) rows(getWidth()));
         double each = Math.floor((getWidth() - (columns - 1) * PageFit.GAP) / columns);
-        for (int i = 0; i < buttons.size(); i++) {
-            buttons.get(i).resizeRelocate(i % columns * (each + PageFit.GAP), i / columns * (HEIGHT + PageFit.GAP), each, HEIGHT);
+        for (int i = 0; i < open.size(); i++) {
+            double x = i % columns * (each + PageFit.GAP);
+            double y = i / columns * (HEIGHT + PageFit.GAP);
+            open.get(i).button().resizeRelocate(x, y, each, HEIGHT);
+            IconButton close = open.get(i).close();
+            double size = close.prefWidth(-1);
+            close.resizeRelocate(x + each - size - CORNER, y + CORNER, size, size);
         }
     }
 }

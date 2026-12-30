@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /**
  * The start page as one picture: head, markets and cards, laid out by {@link PageFit} so that all of it fits the window
@@ -43,6 +44,7 @@ final class TodayPage extends Region implements CardFrame.Host {
     private final TodayNavigator navigator;
     private final ResearchServices services;
     private final ConnectionController connection;
+    private final BooleanSupplier settled;
     private final HeaderView header;
     private final WelcomeView welcome;
     private final Board board = new Board();
@@ -53,8 +55,7 @@ final class TodayPage extends Region implements CardFrame.Host {
     private List<CardView> shown = List.of();
     private TodayOverview.Page page;
     private PageFit.Plan plan;
-    /** Somebody has signed in: the invitations have done their work. */
-    private boolean begun;
+    private boolean welcomed;
 
     private double pressedX;
     private double pressedY;
@@ -62,17 +63,21 @@ final class TodayPage extends Region implements CardFrame.Host {
     /** The card in front of which the held one would land; null for the end. */
     private String before;
 
-    /** @param invitations what the very first start offers; empty on every other one */
+    /**
+     * @param invitations what the very first start offers; empty on every other one
+     * @param settled     whether the setup of a new installation is through; before that nobody has really seen the invitations
+     */
     TodayPage(TodayOverview overview, TodayCards cards, TodayNavigator navigator, ResearchServices services, ConnectionController connection,
-              List<WelcomeView.Invitation> invitations) {
+              List<WelcomeView.Invitation> invitations, BooleanSupplier settled) {
         this.overview = overview;
         this.cards = cards;
         this.navigator = navigator;
         this.services = services;
         this.connection = connection;
+        this.settled = settled;
         getStyleClass().add("today");
         header = new HeaderView(connection::connect);
-        welcome = invitations.isEmpty() ? null : new WelcomeView(invitations);
+        welcome = invitations.isEmpty() ? null : new WelcomeView(invitations, () -> show(page));
         marker.getStyleClass().add("move-marker");
         marker.setMouseTransparent(true);
         marker.setVisible(false);
@@ -90,9 +95,12 @@ final class TodayPage extends Region implements CardFrame.Host {
 
     void show(TodayOverview.Page next) {
         page = next;
-        begun |= next.online();
-        if (welcoming()) overview.welcomed();
-        header.show(next, connection.state(), connection.messageProperty().get(), welcoming());
+        if (next.online() && welcome != null) welcome.signedIn();
+        if (welcoming() && !welcomed && settled.getAsBoolean()) {
+            welcomed = true;
+            overview.welcomed();
+        }
+        header.show(next, connection.state(), connection.messageProperty().get(), welcoming() && welcome.offersSignIn());
         List<CardView> now = new ArrayList<>();
         MarketsView strip = null;
         for (TodayOverview.Shown card : next.cards()) {
@@ -127,7 +135,7 @@ final class TodayPage extends Region implements CardFrame.Host {
     }
 
     private boolean welcoming() {
-        return welcome != null && !begun;
+        return welcome != null && welcome.any();
     }
 
     @Override protected void layoutChildren() {

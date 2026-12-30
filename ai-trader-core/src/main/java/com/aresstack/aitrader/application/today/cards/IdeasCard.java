@@ -80,16 +80,18 @@ public final class IdeasCard implements TodayCard {
         Ideas now = ideas.get().orElse(null);
         if (now == null) return TodayContent.NOTHING;
         IdeaBoard board = now.board();
-        if (!board.computed()) return now.running() ? TodayContent.PENDING : TodayContent.NOTHING;
+        // Before the first run and without any prices nobody has looked, and so nobody can say that there is nothing.
+        boolean looked = board.session() != null;
         List<TodayLine> lines = new ArrayList<>();
         board.buy().stream().map(IdeaEntry::idea).limit(MOST).map(idea -> line(idea, now.preferred())).forEach(lines::add);
         Optional<TodayLine> held = held(board);
         if (lines.isEmpty()) {
-            if (board.watch().isEmpty() && held.isEmpty()) return TodayContent.nothing(NOTHING);
-            lines.add(TodayLine.of("none", NOTHING).to(target()));
+            if (looked && board.watch().isEmpty() && held.isEmpty()) return TodayContent.nothing(NOTHING);
+            if (looked) lines.add(TodayLine.of("none", NOTHING).to(target()));
             board.watch().stream().limit(WATCHED).map(this::line).forEach(lines::add);
         }
         held.ifPresent(lines::add);
+        if (lines.isEmpty()) return now.running() ? TodayContent.PENDING : TodayContent.NOTHING;
         return TodayContent.of(lines);
     }
 
