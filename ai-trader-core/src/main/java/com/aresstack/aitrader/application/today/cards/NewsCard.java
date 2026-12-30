@@ -67,7 +67,7 @@ public final class NewsCard implements TodayCard {
         // What stood here two days ago is no news; over a weekend Friday still is.
         Instant since = moment.now().minus(moment.weekend() ? Headlines.BACK : Duration.ofHours(40));
         List<NewsEntry> recent = all.stream().filter(entry -> !entry.headline().time().isBefore(since)).filter(Headlines::german).toList();
-        List<Picked> mine = mine(recent, own.own(), moment.now());
+        List<Picked> mine = mine(recent, own.subjects(), moment.now());
         List<Picked> market = market(recent, mine, moment.now());
 
         List<Picked> chosen = new ArrayList<>(mine.subList(0, Math.min(mine.size(), MOST - Math.min(MARKET_PLACES, market.size()))));
@@ -133,7 +133,7 @@ public final class NewsCard implements TodayCard {
         LocalDate day = entry.headline().time().atZone(TodayMoment.ZONE).toLocalDate();
         String headline = Headlines.clean(entry.headline().headline());
         String source = entry.headline().source();
-        String name = picked.own() == null ? "" : picked.own().instrument().name();
+        String name = picked.own() == null ? "" : TodayText.name(picked.own().instrument().name());
         TodayTarget target = TodayTarget.in(PanelKind.NEWS, entry.id());
         return TodayLine.of(entry.id(), headline).lead(day.equals(today) ? TodayText.time(entry.headline().time()) : TodayText.shortWeekday(day))
                 .note(name).own(picked.own() != null)

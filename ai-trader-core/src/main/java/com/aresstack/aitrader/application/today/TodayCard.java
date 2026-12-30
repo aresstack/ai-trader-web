@@ -42,7 +42,12 @@ public interface TodayCard {
      */
     TodayContent load(TodayMoment moment) throws Exception;
 
-    /** The page was opened or closed. A card that keeps something running for it starts and stops it here. */
+    /** Whether its content also fills the head of the page, see {@link TodayContent#sentence()}. Such a card is read even while the user has hidden it. */
+    default boolean speaks() {
+        return false;
+    }
+
+    /** The card came on the open page, or left it. A card that keeps something running for that starts and stops it here. */
     default void watched(boolean open) {
     }
 

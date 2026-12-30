@@ -7,10 +7,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -34,6 +36,8 @@ public final class TodayOverview implements AutoCloseable {
     private static final Duration SOON = Duration.ofSeconds(1);
     /** How long the content of the last start stays when the new one is not complete yet. */
     private static final Duration PATIENCE = Duration.ofSeconds(8);
+    /** A card that has had nothing to show for this long gives its place away until it has. */
+    private static final Duration GIVE_UP = Duration.ofSeconds(20);
     /** The last content is written at most this often. */
     private static final Duration SAVE_EVERY = Duration.ofSeconds(30);
 
@@ -79,8 +83,10 @@ public final class TodayOverview implements AutoCloseable {
         private boolean loading;
         private boolean due = true;
         private long askAt;
-        /** When the first reading of an incomplete content began; 0 while none is. */
+        /** When the first reading of an incomplete content ended; 0 while none is. */
         private long pendingSince;
+        /** When it was first asked without having anything to show; 0 while it has. */
+        private long emptySince;
         private String problem = "";
     }
 
@@ -97,6 +103,8 @@ public final class TodayOverview implements AutoCloseable {
     private ScheduledExecutorService ticker;
     private boolean wasOnline;
     private String shownHead = "";
+    /** The cards somebody looks at, by their keys. */
+    private final Set<String> open = new HashSet<>();
     private boolean unsaved;
     private long saveAt;
 
@@ -139,6 +147,7 @@ public final class TodayOverview implements AutoCloseable {
         List<Hidden> hidden = new ArrayList<>();
         String sentence = "";
         Instant newest = null;
+        long now = nanos.getAsLong();
         for (TodayCard card : ordered) {
             Slot slot = slots.get(card.key());
             TodayContent content = slot == null || slot.content == null ? TodayContent.NOTHING : slot.content;
@@ -149,8 +158,9 @@ public final class TodayOverview implements AutoCloseable {
                 continue;
             }
             boolean reachable = connected || !card.needsBroker();
-            // Before the first answer the card keeps its place; one that then has nothing to say disappears.
-            boolean waiting = reachable && !watchers.isEmpty() && (slot == null || slot.at == null || content.pending() && !content.visible());
+            // Before the first answer the card keeps its place for a while; one that then has nothing to say disappears.
+            boolean waiting = reachable && !watchers.isEmpty() && (slot == null || (slot.at == null || content.pending())
+                    && (slot.emptySince == 0 || now - slot.emptySince < GIVE_UP.toNanos()));
             if (!content.visible() && !waiting) continue;
             boolean old = slot == null || !slot.fresh || !reachable;
             shown.add(new Shown(card.key(), title(card, content), card.meaning(), card.target(), content, slot == null ? null : slot.at,
@@ -191,9 +201,13 @@ public final class TodayOverview implements AutoCloseable {
     public void show(String key) {
         synchronized (this) {
             Slot slot = slots.get(key);
-            if (slot != null) slot.due = true;
+            if (slot != null) {
+                slot.due = true;
+                slot.emptySince = 0;
+            }
         }
         change(settings().hide(key, false));
+        ask(false);
     }
 
     /** Puts a card in front of another one, or at the end when {@code before} is null; from then on this order applies. */
@@ -238,6 +252,7 @@ public final class TodayOverview implements AutoCloseable {
             if (changed.equals(settings)) return;
             settings = changed;
         }
+        look();
         worker.execute(() -> {
             synchronized (store) {
                 store.save(settings());
@@ -258,8 +273,10 @@ public final class TodayOverview implements AutoCloseable {
         synchronized (this) {
             watchers.add(watcher);
             if (watchers.size() == 1) {
-                cards.all().forEach(card -> watched(card, true));
-                slots.values().forEach(slot -> slot.due = true);
+                slots.values().forEach(slot -> {
+                    slot.due = true;
+                    slot.emptySince = 0;
+                });
                 ticker = Executors.newSingleThreadScheduledExecutor(task -> {
                     Thread thread = new Thread(task, "today-page");
                     thread.setDaemon(true);
@@ -278,22 +295,36 @@ public final class TodayOverview implements AutoCloseable {
                 }
             }
             if (last) {
-                cards.all().forEach(card -> watched(card, false));
+                look();
                 saveNow();
             }
         };
     }
 
-    private static void watched(TodayCard card, boolean open) {
-        try {
-            card.watched(open);
-        } catch (RuntimeException failure) {
-            LOG.log(Level.WARNING, "Karte „" + card.title() + "“", failure);
+    /** Tells each card that came on the open page or left it, whether by opening the page, by hiding a card or by registering one. */
+    private void look() {
+        for (TodayCard card : cards.all()) {
+            boolean seen;
+            synchronized (this) {
+                seen = !watchers.isEmpty() && read(card);
+                if (seen ? !open.add(card.key()) : !open.remove(card.key())) continue;
+            }
+            try {
+                card.watched(seen);
+            } catch (RuntimeException failure) {
+                LOG.log(Level.WARNING, "Karte „" + card.title() + "“", failure);
+            }
         }
+    }
+
+    /** Whether the content of a card is of any use: it is shown, or it fills the head of the page. */
+    private boolean read(TodayCard card) {
+        return card.speaks() || !settings.hidden().contains(card.key());
     }
 
     private void tick() {
         try {
+            look();
             boolean connected = online.getAsBoolean();
             boolean turned;
             synchronized (this) {
@@ -305,6 +336,7 @@ public final class TodayOverview implements AutoCloseable {
                         if (slot == null || !card.needsBroker()) continue;
                         slot.fresh = false;
                         slot.due = true;
+                        slot.emptySince = 0;
                     }
                 }
             }
@@ -317,7 +349,7 @@ public final class TodayOverview implements AutoCloseable {
                 moved = !words.equals(shownHead);
                 shownHead = words;
             }
-            if (turned || moved) changed();
+            if (turned || moved || gaveUp()) changed();
             boolean save;
             synchronized (this) {
                 save = unsaved && nanos.getAsLong() - saveAt >= 0;
@@ -328,6 +360,13 @@ public final class TodayOverview implements AutoCloseable {
         }
     }
 
+    /** Whether a card has just lost its place because it still has nothing to show. */
+    private synchronized boolean gaveUp() {
+        long now = nanos.getAsLong();
+        return slots.values().stream().anyMatch(slot -> slot.emptySince != 0 && now - slot.emptySince >= GIVE_UP.toNanos()
+                && now - slot.emptySince < GIVE_UP.toNanos() + 2 * SOON.toNanos());
+    }
+
     /** Asks every card whose content has grown old. */
     private void ask(boolean unwatched) {
         TodayMoment moment = moment();
@@ -336,11 +375,12 @@ public final class TodayOverview implements AutoCloseable {
             if (card.needsBroker() && !connected) continue;
             Slot slot;
             synchronized (this) {
-                if (settings.hidden().contains(card.key())) continue;
+                if (!read(card)) continue;
                 if (watchers.isEmpty() && !unwatched) return;
                 slot = slots.computeIfAbsent(card.key(), key -> new Slot());
                 if (slot.loading || !slot.due && nanos.getAsLong() - slot.askAt < 0) continue;
                 slot.loading = true;
+                if (slot.emptySince == 0 && (slot.content == null || !slot.content.visible())) slot.emptySince = Math.max(1, nanos.getAsLong());
             }
             try {
                 worker.execute(() -> load(card, slot, moment));
@@ -381,6 +421,7 @@ public final class TodayOverview implements AutoCloseable {
                 slot.content = loaded;
                 slot.at = clock.instant();
                 slot.fresh = !more || loaded.visible();
+                if (loaded.visible()) slot.emptySince = 0;
                 if (news && !unsaved) {
                     unsaved = true;
                     saveAt = now + SAVE_EVERY.toNanos();
@@ -412,7 +453,7 @@ public final class TodayOverview implements AutoCloseable {
     private synchronized boolean settled() {
         boolean connected = online.getAsBoolean();
         for (TodayCard card : cards.all()) {
-            if (card.needsBroker() && !connected || settings.hidden().contains(card.key())) continue;
+            if (card.needsBroker() && !connected || !read(card)) continue;
             Slot slot = slots.get(card.key());
             if (slot == null || slot.loading || slot.due || slot.pendingSince != 0) return false;
         }

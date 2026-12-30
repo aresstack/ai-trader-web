@@ -77,6 +77,8 @@ public final class MarketsCard implements TodayCard.Selectable {
     @Override public int rank(DayPhase phase) { return 0; }
     @Override public Duration every(DayPhase phase) { return Duration.ofSeconds(phase == DayPhase.WEEKEND ? 30 : 3); }
     @Override public boolean needsBroker() { return true; }
+    @Override public boolean speaks() { return true; }
+    @Override public void watched(boolean open) { quotes.watched(KEY, open); }
 
     // ── Choosing ───────────────────────────────────────────────
 

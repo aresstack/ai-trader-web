@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Figures, days and times as the page "Heute" and the advisors who read it write them. */
 public final class TodayText {
@@ -112,6 +113,21 @@ public final class TodayText {
         LocalDate day = at.atZone(TodayMoment.ZONE).toLocalDate();
         String said = ago(day, today).replaceFirst("^am ", "");
         return ("heute".equals(said) ? "" : said + ", ") + time(at) + " Uhr";
+    }
+
+    /** What is printed on a share certificate and says nothing to a reader: "o.N.", "Namens-Aktien", "DL-,001". */
+    private static final Pattern PAPER = Pattern.compile("\\s+(o\\.\\s?N\\.?|vink\\.?|NA|INH\\.?|(DL|EO|LS|SF|SK|DK|NK|YN|HD|CD|AD)\\s?-?[.,]?\\d[\\d.,]*"
+            + "|(Registered|Reg\\.|Bearer) (Shs|Shares).*|(vink\\.\\s*)?Namens-?(Stamm|Vorzugs)?-?aktien.*|Inhaber-?(Stamm|Vorzugs)?-?aktien.*|Aandelen.*|Act(ions)?\\.? (Nom|Port)\\..*)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** The name of a security as one says it: "Demo Industrie AG Namens-Aktien o.N." becomes "Demo Industrie AG". */
+    public static String name(String name) {
+        String text = name == null ? "" : name.strip().replaceAll("\\s+", " ");
+        while (true) {
+            var paper = PAPER.matcher(text);
+            if (!paper.find() || paper.start() == 0) return text;
+            text = text.substring(0, paper.start()).strip();
+        }
     }
 
     /** With a capital at the start. */

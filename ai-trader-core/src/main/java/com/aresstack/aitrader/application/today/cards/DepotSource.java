@@ -19,7 +19,7 @@ public interface DepotSource {
      * @param value     value of its securities as the broker states it; null when it states none
      * @param positions what it holds
      * @param orders    its orders in any state
-     * @param levels    prices at which a holding ends, apart from the stops of its orders
+     * @param levels    prices at which a holding ends, apart from the stops of its orders and the barrier of a product
      */
     record Depot(String name, String currency, BigDecimal value, List<AccountPosition> positions, List<BrokerOrder> orders, List<Level> levels) {
         public Depot {

@@ -27,8 +27,8 @@ import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 
 /**
- * The prices the cards of the page "Heute" share. While the page is open they run: each listing is subscribed once,
- * however many cards want it. Without an open page a price is read once and kept for a moment, which is what an
+ * The prices the cards of the page "Heute" share. While a card is on the open page they run: each listing is subscribed
+ * once, however many cards want it. Without an open page a price is read once and kept for a moment, which is what an
  * advisor needs who only asks how things stand.
  */
 public final class TodayQuotes {
@@ -64,8 +64,9 @@ public final class TodayQuotes {
     private final Map<ListingId, Line> lines = new LinkedHashMap<>();
     private final Map<String, Set<ListingId>> wanted = new HashMap<>();
     private final Deque<Line> queue = new ArrayDeque<>();
+    /** The cards somebody looks at. */
+    private final Set<String> watching = new HashSet<>();
     private int runners;
-    private boolean open;
     private boolean online;
 
     /** @param nanos a clock that never stands still, such as {@code System::nanoTime} */
@@ -75,10 +76,11 @@ public final class TodayQuotes {
         this.nanos = Objects.requireNonNull(nanos, "nanos");
     }
 
-    /** The page was opened or closed: prices run only while somebody looks. */
-    public void live(boolean watched) {
+    /** A card came on the open page or left it: prices run only while somebody looks, and only those a card still wants. */
+    public void watched(String owner, boolean open) {
         synchronized (this) {
-            open = watched;
+            if (open) watching.add(owner);
+            else if (watching.remove(owner)) wanted.remove(owner);
         }
         arrange();
     }
@@ -131,7 +133,7 @@ public final class TodayQuotes {
         synchronized (this) {
             Set<ListingId> all = new HashSet<>();
             wanted.values().forEach(all::addAll);
-            boolean run = open && online;
+            boolean run = !watching.isEmpty() && online;
             long now = nanos.getAsLong();
             lines.values().removeIf(line -> {
                 boolean keep = all.contains(line.listing.id());
@@ -180,7 +182,7 @@ public final class TodayQuotes {
                     runners--;
                     return;
                 }
-                run = open && online;
+                run = !watching.isEmpty() && online;
             }
             if (run) subscribe(line);
             else read(line);
@@ -193,7 +195,7 @@ public final class TodayQuotes {
             boolean late;
             synchronized (this) {
                 line.queued = false;
-                late = !(open && online) || lines.get(line.listing.id()) != line || line.subscription != null;
+                late = watching.isEmpty() || !online || lines.get(line.listing.id()) != line || line.subscription != null;
                 if (!late) line.subscription = created;
             }
             if (late) close(created);
