@@ -16,6 +16,7 @@ import demo.ui.fx.chart.MultiTimeframeChart;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.ui.ValueChip;
 import javafx.application.Platform;
@@ -630,8 +631,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         analysis.change(timeframe).ifPresentOrElse(percent -> {
             String text = String.format(Locale.GERMANY, "%+.1f %%", percent);
             change.setText(text);
-            change.getStyleClass().removeAll("price-up", "price-down");
-            change.getStyleClass().add(percent >= 0 ? "price-up" : "price-down");
+            StyleSwitch.choose(change, percent >= 0 ? "price-up" : "price-down", "price-up", "price-down");
             toggle.getTooltip().setText(timeframe.label() + "  " + text + coverageNote(timeframe));
         }, () -> change.setText(""));
         chart.setPlaceholder(analysis.isEmpty() ? "Keine Daten für dieses Instrument" : "");
