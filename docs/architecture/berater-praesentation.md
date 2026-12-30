@@ -9,10 +9,10 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | Werkzeug | Wirkung |
 |---|---|
 | `view_list` | Perspektiven, offene Fenster der aktiven Perspektive und die Fensterarten, die sich öffnen lassen |
-| `view_open(kind, instrument?)` | öffnet ein Fenster oder holt es nach vorn; ein Chart desselben Werts wird nicht doppelt geöffnet. Mit dem Namen einer Perspektive wechselt es dorthin |
+| `view_open(kind, instrument?)` | öffnet ein Fenster oder holt es nach vorn; ein Chart desselben Werts wird nicht doppelt geöffnet. Auch Handelsplan, Strategien und Rücksetzer gehen zu einem Wertpapier auf. Mit dem Namen einer Perspektive wechselt es dorthin |
 | `view_window(panel, action)` | schließen, maximieren, wiederherstellen, minimieren |
 | `view_read(panel, rows?, from?, containing?)` | Einstellungen mit ihren Wahlmöglichkeiten, Knöpfe und Menüs, Tabellen zeilenweise, Texte, und was das Fenster malt (z. B. erkannte Muster mit Id) |
-| `view_set(panel, setting, value)` | stellt eine Einstellung wie der Nutzer: Auswahl, Filtertext, Datum, Schalter, Reiter; „leer“ leert ein Feld |
+| `view_set(panel, setting, value)` | stellt eine Einstellung wie der Nutzer: Auswahl, Filtertext, Datum, Schalter, Reiter; „leer“ leert ein Feld. Die Antwort sagt, was daraus geworden ist, siehe [Was aus einer Eingabe wird](#was-aus-einer-eingabe-wird) |
 | `view_press(panel, button)` | rahmt einen Knopf ein und drückt ihn, aber nur, wenn das Fenster ihn freigegeben hat (`AdvisorMay.press`) |
 | `view_point(panel, target, table?, select?)` | holt das Fenster nach vorn, rollt das Ziel in Sicht und rahmt es ein |
 | `view_point_end` | nimmt den Rahmen weg |
@@ -38,10 +38,18 @@ Ziel von `view_point` ist eines davon:
 - der Name einer Einstellung, eines Knopfs, eines Reiters oder einer Spalte,
 - ein Weg in ein Menü: `Optionen > Drucken`, `Chart-Einstellungen > Intervall`, `Zeile 2 > Rechtsklick > Chart öffnen`.
   Das Menü geht auf, der Eintrag ist markiert, ausgewählt wird nichts; es schließt sich mit dem Rahmen,
+- was in einem Auswahlfeld oder Menü zur Wahl steht, z. B. „Limit“: eingerahmt ist dann das Feld „Ordertyp“,
 - ein Wort aus den Texten des Fensters.
 
-Die Antwort nennt auch, was das Programm selbst zu dem Ziel erklärt (Tooltip, Begriff aus dem Lexikon). So kann ein
+Gibt es das Ziel nicht, nennt die Antwort, was ähnlich heißt. Die Antwort nennt auch, was das Programm selbst zu dem Ziel erklärt (Tooltip, Begriff aus dem Lexikon). So kann ein
 Berater ein Bedienelement erklären, das er nicht kennt.
+
+### Was aus einer Eingabe wird
+
+Viele Fenster rechnen erst, wenn eine halbe Sekunde nichts mehr getippt wird. `view_set` und `view_press` warten deshalb, bis
+das Fenster fertig ist, und lesen dann nach, was im Feld steht: aus „70“ wird „70 € (+10 %)“. Lehnt das Fenster den Wert ab,
+stellt `view_set` den alten zurück und sagt warum. Ablehnen heißt: Das Feld trägt `refused`, `invalid` oder `wrong` als
+Stilklasse oder Pseudoklasse, oder es sagt den Grund mit `AdvisorMay.refuses(feld, grund)`.
 
 ## Wer die Werkzeuge benutzt
 
@@ -128,7 +136,8 @@ player.start();                                                                 
 
 Jeder Schritt ist ein flacher Eintrag mit den Namen, die das Modell von den anderen Werkzeugen kennt (`StepScript`): `say`
 und dazu `window`, `instrument`, `set` und `value`, `press`, `select`, `point`, `table`, `tool` und `arguments`. Mit
-`user` macht der Nutzer den Handgriff selbst: Er wird eingerahmt, und der nächste Schritt wartet darauf.
+`user` macht der Nutzer den Handgriff selbst: Er wird eingerahmt, und der nächste Schritt wartet darauf. `panel`, `setting`,
+`button`, `row` und `target` gelten auch, denn so heißt dasselbe bei den anderen Werkzeugen.
 
 Der Aufruf gehört zur Antwort des Beraters. `AdvisorTelling` ist die Antwort, die gerade gegeben wird: Das Werkzeug schreibt
 jeden Satz hinein, sobald sein Schritt beginnt, also steht er in der Sprechblase und wird vorgelesen wie jeder andere. Wer
@@ -168,6 +177,8 @@ seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit o
 5. **`AdvisorMay.pick(liste, was)` an einer Liste, in der erst der Klick etwas auslöst und nicht schon die Auswahl.**
    Wählt ein Berater oder eine Lektion eine Zeile, geschieht dann dasselbe wie beim Klick des Nutzers: Aus der Watchlist
    geht das Wertpapier an alle verknüpften Fenster.
+6. **`AdvisorMay.refuses(feld, grund)` an einem Feld, das nicht alles annimmt.** Der Berater erfährt dann in deinen Worten,
+   was daran nicht stimmt, und kann es richtigstellen.
 
 Jedes Fenster mit Wertpapier hat zwei Einstellungen in der Titelleiste, um die es sich nicht kümmern muss:
 „Verknüpfung“ (die Kette) und „Instrument“ (das Kürzel, `InstrumentTitle`). `view_set` mit „Instrument“ nimmt Name, WKN
@@ -236,6 +247,7 @@ Antwort binnen 90 Sekunden bleibt alles stehen. Das Werkzeug sagt dem Berater, w
 `Spotlight` zeichnet überall denselben bernsteinfarbenen Rahmen, immer nur einen. Er folgt seinem Ziel nach
 jedem Layout, endet an der Kante des Fensters, und er verschwindet, wenn der Berater auf etwas anderes zeigt
 oder der Nutzer in dem Fenster eine Maustaste drückt. Während eines Ablaufs in Schritten bleibt er dabei stehen.
+Liegt ein anderes Fenster über dem Ziel, ist der Rahmen nicht zu sehen, bis das Ziel wieder vorn liegt.
 
 ## Grenzen, mit Absicht
 
