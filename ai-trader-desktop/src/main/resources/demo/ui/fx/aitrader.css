@@ -484,7 +484,6 @@
 .advisor-top .icon-button.has-details .icon { -fx-stroke: #7fc1ff; }
 .advisor-top .icon-button:hover { -fx-background-color: rgba(255, 255, 255, 0.16); }
 .advisor-call-state { -fx-padding: 5 2 0 2; -fx-text-fill: #d5dbe4; -fx-font-size: 11px; }
-.model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
 .chat-composer .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 0; }
 /* What the microphone has understood so far: still changing, so lighter than what stands. */

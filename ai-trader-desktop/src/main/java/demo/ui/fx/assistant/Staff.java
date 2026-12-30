@@ -8,7 +8,6 @@ import com.aresstack.aitrader.application.advisors.AdvisorModelException;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.aresstack.aitrader.application.advisors.OutsideWork;
-import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import com.aresstack.aitrader.adapter.hermes.HermesSpeech;
 import demo.ui.fx.connection.AccessKeys;
 
@@ -28,7 +27,7 @@ public final class Staff {
     // Ear and voice inside this application: nothing is opened before somebody speaks or listens.
     private static final HermesSpeech SPEECH = new HermesSpeech();
     // With the user's choice of voice per advisor applied.
-    private static final AdvisorVoice VOICE = new ChosenVoice(SPEECH, DESK.staff(), () -> voices);
+    private static final ChosenVoice VOICE = new ChosenVoice(SPEECH, DESK.staff(), () -> voices);
     private static final OutsideWork OUTSIDE = new OutsideWork();
     /** How long an advisor waits for the outside assistant before it says that nobody answered. */
     private static final Duration PATIENCE = Duration.ofMinutes(3);
@@ -68,6 +67,11 @@ public final class Staff {
         });
         answering.meter((access, name, questionTokens, answerTokens, dollars) -> meter.spent(access, name, questionTokens, answerTokens, dollars));
         model = answering;
+    }
+
+    /** The demo's advisors have no model and keep nothing outside the demo's folder; their voices can be chosen all the same. */
+    public static void demo(Path home) {
+        voices = new VoiceSettings(home.resolve("assistant").resolve("voices.json"));
     }
 
     /** Who counts what the conversations with the advisors cost. */
@@ -110,7 +114,7 @@ public final class Staff {
     }
 
     /** Ear and voice for a spoken conversation: the speech library inside this application. */
-    public static AdvisorVoice voice() {
+    public static ChosenVoice voice() {
         return VOICE;
     }
 

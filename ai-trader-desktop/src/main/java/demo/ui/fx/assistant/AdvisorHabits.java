@@ -1,7 +1,11 @@
 package demo.ui.fx.assistant;
 
+import com.aresstack.aitrader.application.port.Subscription;
+
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.prefs.Preferences;
 
 /**
@@ -14,11 +18,21 @@ public final class AdvisorHabits {
     private static final String READING = "assistant.reading";
     private static final String ALOUD = "assistant.aloud";
 
+    private static AdvisorHabits shared;
+
     private final Preferences kept;
     private final Map<String, Boolean> now = new HashMap<>();
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     private AdvisorHabits(Preferences kept) {
         this.kept = kept;
+    }
+
+    /** The habits of the running program: the advisors' window, the settings and the setup change the same ones. */
+    public static synchronized AdvisorHabits shared() {
+        // The place in which the advisors' window has kept them from the beginning.
+        if (shared == null) shared = kept(Preferences.userRoot().node("demo/ui/fx/tool"));
+        return shared;
     }
 
     /** Habits that outlast the program. */
@@ -60,5 +74,12 @@ public final class AdvisorHabits {
         String key = what + "." + advisorId;
         now.put(key, on);
         if (kept != null) kept.putBoolean(key, on);
+        for (Runnable listener : listeners) listener.run();
+    }
+
+    /** Called after every change, until closed. */
+    public Subscription observe(Runnable listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
     }
 }
