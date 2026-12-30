@@ -114,7 +114,8 @@ des Basiswerts und die Restlaufzeit bis zum Bewertungstag, zwischen den Laufzeit
 interpoliert; US-Renditen werden auf stetige Verzinsung umgerechnet. Die Kurven liegen in
 `~/.ai-trader/trading/reference-rates.json` (drei Jahre Historie). Eine Bewertung wartet nie auf
 das Netz: Sie antwortet aus der Datei und stößt im Hintergrund höchstens alle zwölf Stunden eine
-Aktualisierung an, nach einem Fehlschlag frühestens nach 30 Minuten. Ohne Netz bleiben die
+Aktualisierung an, nach einem Fehlschlag frühestens nach 30 Minuten. Ob der letzte Abruf gelang, steht im
+Fenster [„Datenquellen“](../../architecture/datenquellen.md) bei EZB und US-Finanzministerium. Ohne Netz bleiben die
 gespeicherten Kurven in Gebrauch; nach mehr als zehn Tagen heißt der Zins „veraltet“
 (`DERIV_RATE_STALE`). Ein Wiederholungslauf bekommt die Kurve, die an seinem Tag schon
 veröffentlicht war. Andere Währungen haben keine Quelle. Im Demo-Modus gilt eine feste Kurve

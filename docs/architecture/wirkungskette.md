@@ -21,6 +21,8 @@ world.reaction(world.moments(event).get(0).time()).of(share, step.effect());   /
   erklärt sich im Kopf selbst und braucht zum Ergänzen keinen Code.
 - `WorldCases` liest die Nachrichten der Weltlage (`WorldSituation`), bündelt sie und behält die Meldungen eines
   Vorgangs 120 Tage in `research/world/events.json`, weil die Nachrichtenquellen nach ein paar Wochen vergessen.
+- Dieselben Worte innerhalb von 20 Stunden sind eine Meldung, auch mit „ROUNDUP:“ oder „WDH:“ davor und aus mehreren
+  Quellen; sie behält ihre erste Uhrzeit und nennt alle Quellen.
 - Jeder Vorgang hat zwei Richtungen in Worten („Zölle kommen oder steigen“, „Zölle werden gelockert“). Die neuesten
   Meldungen entscheiden, wohin er gerade läuft; ohne klare Mehrheit bleibt es offen.
 

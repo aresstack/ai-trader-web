@@ -110,6 +110,7 @@ public final class AiTraderApplication extends Application {
     @Override public void start(Stage stage) {
         // Own icon in every window, and on Windows an own task bar button instead of Java's; both before the first window.
         demo.ui.fx.window.NativeWindows.identifyProcess();
+        demo.ui.fx.theme.ProgramSize.started();
         demo.ui.fx.ui.AppIcon.install();
         // The advisors appear as their portraits; during a call the one on the phone stands there as a live figure.
         demo.ui.fx.assistant.AdvisorFigure.install();
@@ -217,7 +218,7 @@ public final class AiTraderApplication extends Application {
         // Exchange rates for every window and calculation: the pairs of the connection, else the reference rates of the ECB.
         var tradingHome = home.resolve("trading");
         var tradingEnvironment = demoMode ? sources.demo().environment() : TradingDeskAssembly.environment(worker);
-        var rates = com.aresstack.aitrader.adapter.local.currency.CurrencyStorage.rates(tradingHome, tradingEnvironment);
+        var rates = demo.ui.fx.research.sources.RateReaders.exchange(tradingHome, tradingEnvironment);
         if (demoMode) {
             trading = TradingDeskAssembly.create(tradingEnvironment, tradingHome,
                     TradingDeskAssembly.quoting(rates, sources.demo().tradingData()), rates);

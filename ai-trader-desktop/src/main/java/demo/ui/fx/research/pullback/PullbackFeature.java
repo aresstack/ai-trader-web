@@ -6,6 +6,7 @@ import com.aresstack.aitrader.adapter.sec.SecMarketFigures;
 import com.aresstack.aitrader.analysis.pullback.LocalPullbackRadar;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.SymbolLookup;
@@ -58,7 +59,7 @@ public final class PullbackFeature {
         DeskMarkets markets = new DeskMarkets(context, services, demo);
         BooleanSupplier online = () -> context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED;
         PullbackCompanies companies = new KnownCompanies(() -> services.find(EventCalendar.class).orElse(null), context::securityInfo,
-                () -> services.find(InsiderTrades.class).orElse(null), figures(services, demo, clock), clock);
+                () -> services.find(InsiderTrades.class).orElse(null), figures(services, demo, clock), services.findOr(CurrencyRates.class, CurrencyRates.none()), clock);
         LocalPullbackRadar radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history(services), services.find(HistoryKeeper.class).orElse(null),
                 new DeskQuotes(context.overview()), demo ? invented(services, clock) : sources(context, services, clock), companies,
                 new ModelSentence(services), files, online, clock));

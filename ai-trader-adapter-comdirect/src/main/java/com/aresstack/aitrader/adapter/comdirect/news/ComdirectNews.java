@@ -1,0 +1,230 @@
+package com.aresstack.aitrader.adapter.comdirect.news;
+
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerPages;
+import com.aresstack.aitrader.application.news.PublicNews;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Properties;
+import java.util.regex.Pattern;
+
+/**
+ * Headlines from the public news pages of comdirect: the list of a security, which goes back for years, and the lists of
+ * the site's categories. No login and no broker session; the pages are the ones every visitor of the Informer sees, and
+ * only title, time and address of an article are taken.
+ *
+ * <p>comdirect's terms of use allow retrieving and storing the pages for private, non-commercial use as long as other
+ * visitors are not impaired (checked 2026-12-28), and its robots.txt leaves the news lists open (checked 2026-12-30). So
+ * the pages are read sparingly:
+ * <ul>
+ *   <li>one request at a time with a pause in between, together with every other part of the program that reads pages of
+ *       the site ({@link InformerPages}), and a rest for all of them once it refuses one;</li>
+ *   <li>the list of a security only when the user looks at that security, one page at a time;</li>
+ *   <li>the lists of the categories in turn, the quick ones every {@link #QUICK}, the others every {@link #SLOW};</li>
+ *   <li>an address its robots.txt excludes is never opened, also when a page links to it.</li>
+ * </ul>
+ */
+public final class ComdirectNews implements PublicNews {
+    static final String SITE = "https://www.comdirect.de";
+    static final String LIST = SITE + "/inf/news/allenews.html";
+    /** How often the list of everything, a category that matters at once and any other category are read. */
+    static final Duration EVERYTHING = Duration.ofMinutes(10), QUICK = Duration.ofMinutes(20), SLOW = Duration.ofHours(3);
+    /** A list that could not be read is asked for again after this time, however rarely it is read otherwise. */
+    static final Duration ANOTHER_TRY = Duration.ofMinutes(15);
+    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+    /** What robots.txt excludes among the addresses these pages link to. */
+    private static final Pattern EXCLUDED = Pattern.compile("/inf/search/.*|/inf/aktien/(aktiensignale|research)/.*|/inf/[^?]*/detail/popup/.*|/inf/.*chartvergleich.*"
+            + "|/inf/[^?]*/(trefferliste|musterdepot).*|/inf/.*\\?.*(BRANCHEN_FILTER|SORT|SEARCH_VALUE|SEARCH_REDIRECT|CONTENT_INTEGRATION_LINK)=.*|.*\\?.*cid=.*|.*snippet.*|.*\\.pdf");
+    /** The one category whose word is known without the page that names them all. */
+    private static final Map<String, String> KNOWN = Map.of("Top News", "TOP_NEWS_DPA");
+    private static final List<String> MATTERS_AT_ONCE = List.of("top news", "adhoc", "ad hoc", "ad-hoc");
+    private static final System.Logger LOG = System.getLogger(ComdirectNews.class.getName());
+
+    private final InformerPages pages;
+    private final Clock clock;
+    private final Path stateFile;
+    private final Properties state = new Properties();
+    private final Map<String, URI> further = new HashMap<>();
+    private boolean told;
+
+    /** @param stateFile where the addresses found and the times of the last readings are kept; null keeps nothing */
+    public ComdirectNews(InformerPages pages, Clock clock, Path stateFile) {
+        this.pages = Objects.requireNonNull(pages, "pages");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.stateFile = stateFile;
+        if (stateFile != null && Files.isRegularFile(stateFile)) {
+            try (InputStream in = Files.newInputStream(stateFile)) {
+                state.load(in);
+            } catch (IOException | IllegalArgumentException unreadable) {
+                state.clear();
+            }
+        }
+    }
+
+    // --- One security ----------------------------------------------------------------------------
+
+    @Override public synchronized Page about(String isin, Kind kind, int page) {
+        if (page > 0) {
+            URI address = further.get(isin);
+            return address == null ? new Page(List.of(), false) : page(isin, read(address));
+        }
+        String known = state.getProperty("list|" + isin);
+        if (known != null) {
+            Optional<NewsListPage> list = readIfThere(URI.create(known));
+            if (list.isPresent()) return page(isin, list.get());
+            state.remove("list|" + isin);
+        }
+        String folder = SITE + "/inf/" + folder(kind) + "/";
+        Optional<NewsListPage> security = readIfThere(URI.create(folder + isin));
+        if (security.isEmpty()) return new Page(List.of(), false);
+        // The page of a security shows a few headlines itself; its tab "News" leads to all of them.
+        URI address = security.get().list().filter(ComdirectNews::allowed)
+                .orElseGet(() -> URI.create(folder + "detail/news.html?" + (security.get().notation().isEmpty() ? "ISIN=" + isin : "ID_NOTATION=" + security.get().notation())));
+        Optional<NewsListPage> list = readIfThere(address);
+        if (list.isEmpty() || list.get().headlines().isEmpty()) {
+            LOG.log(System.Logger.Level.WARNING, "comdirect-Nachrichtenseiten: keine Liste unter " + address.getPath() + (security.get().list().isPresent() ? "" : " (Adresse vermutet, kein Reiter gefunden)")
+                    + ", die Seite des Wertes zeigt " + security.get().headlines().size() + " Meldungen");
+            return page(isin, security.get());
+        }
+        state.setProperty("list|" + isin, address.toString());
+        save();
+        return page(isin, list.get());
+    }
+
+    private Page page(String isin, NewsListPage read) {
+        URI next = read.next().filter(ComdirectNews::allowed).orElse(null);
+        if (next == null || read.headlines().isEmpty()) further.remove(isin);
+        else further.put(isin, next);
+        return new Page(read.headlines(), further.containsKey(isin));
+    }
+
+    private static String folder(Kind kind) {
+        return switch (kind) {
+            case SHARE -> "aktien";
+            case INDEX -> "indizes";
+            case FUND -> "etfs";
+        };
+    }
+
+    // --- Categories ------------------------------------------------------------------------------
+
+    @Override public synchronized Optional<Listing> next(boolean everything) {
+        Instant now = clock.instant();
+        Map<String, String> categories = categories();
+        // The page of everything also names the categories, so it is read once in any case.
+        if (due("", now) && (everything || state.getProperty("read|") == null || categories.size() == KNOWN.size())) {
+            NewsListPage list = list("", URI.create(LIST), now);
+            list.categories().forEach((name, word) -> state.setProperty("category|" + name, word));
+            save();
+            return Optional.of(new Listing("", list.headlines()));
+        }
+        String longest = categories.keySet().stream().filter(name -> due(name, now)).max(java.util.Comparator.comparingDouble(name -> waited(name, now))).orElse(null);
+        if (longest == null) return Optional.empty();
+        // The newest headlines of a year: a quiet category has none of today.
+        return Optional.of(new Listing(longest, list(longest, URI.create(LIST + "?NEWS_CATEGORY=" + categories.get(longest) + "&RANGE=1Y"), now).headlines()));
+    }
+
+    /** Reads a list and notes when; one that fails gives way to the others and is tried again before its usual time. */
+    private NewsListPage list(String category, URI address, Instant now) {
+        try {
+            NewsListPage list = read(address);
+            done(category, now);
+            return list;
+        } catch (InformerPages.Refused everybodyRests) {
+            throw everybodyRests;
+        } catch (IllegalStateException failure) {
+            Duration usual = rhythm(category);
+            done(category, usual.compareTo(ANOTHER_TRY) <= 0 ? now : now.minus(usual).plus(ANOTHER_TRY));
+            throw failure;
+        }
+    }
+
+    private Map<String, String> categories() {
+        Map<String, String> categories = new LinkedHashMap<>(KNOWN);
+        for (String key : state.stringPropertyNames()) if (key.startsWith("category|")) categories.put(key.substring("category|".length()), state.getProperty(key));
+        return categories;
+    }
+
+    private static Duration rhythm(String category) {
+        return category.isEmpty() ? EVERYTHING : MATTERS_AT_ONCE.contains(category.toLowerCase(java.util.Locale.GERMAN)) ? QUICK : SLOW;
+    }
+
+    private boolean due(String category, Instant now) {
+        return waited(category, now) >= 1;
+    }
+
+    /** How long a list has waited, measured by its own rhythm. */
+    private double waited(String category, Instant now) {
+        String at = state.getProperty("read|" + category);
+        try {
+            return at == null ? 1000 : Duration.between(Instant.ofEpochMilli(Long.parseLong(at)), now).toMillis() / (double) rhythm(category).toMillis();
+        } catch (NumberFormatException damaged) {
+            return 1000;
+        }
+    }
+
+    private void done(String category, Instant now) {
+        state.setProperty("read|" + category, Long.toString(now.toEpochMilli()));
+        save();
+    }
+
+    // --- Requests --------------------------------------------------------------------------------
+
+    private NewsListPage read(URI address) {
+        return readIfThere(address).orElseThrow(() -> new IllegalStateException("comdirect hat diese Nachrichtenseite nicht mehr."));
+    }
+
+    /** @return empty when there is no such page */
+    private Optional<NewsListPage> readIfThere(URI address) {
+        if (!allowed(address)) throw new IllegalStateException("Diese Seite ist für Programme ausgeschlossen.");
+        InformerPages.Page answer = pages.read(address);
+        if (answer.status() == 404 || answer.status() == 410) return Optional.empty();
+        if (!answer.found()) throw new IllegalStateException("comdirect antwortet mit HTTP " + answer.status() + ".");
+        NewsListPage page = NewsListPage.read(answer.body(), answer.address() == null ? address : answer.address(), clock.instant(), BERLIN);
+        tell(address, page);
+        return Optional.of(page);
+    }
+
+    /** Says once what a page looked like, so that a changed layout can be told from a page without news. */
+    private void tell(URI address, NewsListPage page) {
+        boolean strange = page.unread() > page.headlines().size() || page.headlines().isEmpty() && page.categories().isEmpty() && address.getPath().contains("news");
+        if (told && !strange) return;
+        told = true;
+        LOG.log(strange ? System.Logger.Level.WARNING : System.Logger.Level.INFO, "comdirect-Nachrichtenseiten: " + address.getPath() + " mit " + page.headlines().size()
+                + " Meldungen, " + page.unread() + " nicht lesbar, " + page.categories().size() + " Rubriken, " + (page.next().isPresent() ? "weitere Seite" : "keine weitere Seite")
+                + ", Reiter News " + (page.list().isPresent() ? "da" : "nicht da"));
+    }
+
+    /** Whether robots.txt leaves this address open; only pages of the Informer are ever asked for. */
+    static boolean allowed(URI address) {
+        if (!"www.comdirect.de".equals(address.getHost()) || address.getRawPath() == null || !address.getRawPath().startsWith("/inf/")) return false;
+        String asked = address.getRawPath() + (address.getRawQuery() == null ? "" : "?" + address.getRawQuery());
+        return !EXCLUDED.matcher(asked).matches();
+    }
+
+    private void save() {
+        if (stateFile == null) return;
+        try {
+            if (stateFile.getParent() != null) Files.createDirectories(stateFile.getParent());
+            try (OutputStream out = Files.newOutputStream(stateFile)) {
+                state.store(out, "comdirect news pages: where the list of each security stands, the categories, and when each list was last read");
+            }
+        } catch (IOException ignored) {
+            // Without the file the addresses are looked up again after a restart; nothing else is lost.
+        }
+    }
+}

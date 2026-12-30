@@ -19,6 +19,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.news.StoriesView;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.event.Event;
@@ -203,11 +204,17 @@ class TodayInProgramTest {
         TodayLine other = lines(MoversCard.KEY).stream().filter(line -> !line.target().instrument().equals(news.target().instrument())).findFirst().orElseThrow();
         clickLine(MoversCard.KEY, other.key());
         await("the chart is open", () -> open(PanelKind.CHART));
-        for (Map.Entry<String, String> place : Map.of(NewsCard.KEY, "news", AlertsCard.KEY, "alerts").entrySet()) {
-            TodayLine line = lines(place.getKey()).getFirst();
-            clickLine(place.getKey(), line.key());
-            await("chosen in its window: " + line.text(), () -> chosen(place.getValue()).contains(line.text()));
-        }
+        clickLine(NewsCard.KEY, news.key());
+        await("opened for reading: " + news.text(), () -> reading(news.key()));
+        TodayLine alarm = lines(AlertsCard.KEY).getFirst();
+        clickLine(AlertsCard.KEY, alarm.key());
+        await("chosen in its window: " + alarm.text(), () -> chosen("alerts").contains(alarm.text()));
+    }
+
+    /** Whether the news window has this report open; it may stand beside its list or in its place. */
+    private static boolean reading(String report) throws Exception {
+        return onFx(() -> DemoDesk.control("news", StoriesView.class).flatMap(StoriesView::chosen)
+                .filter(story -> story.reports().stream().anyMatch(one -> one.id().equals(report))).isPresent());
     }
 
     /** The row that is selected in a window; empty while there is none. */
