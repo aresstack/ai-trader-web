@@ -63,9 +63,10 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private static final double SIDE_BY_SIDE = 500;
 
     /** Something the user presses, with the reason why it cannot be pressed at the moment. */
-    private static final class Action extends HBox {
+    static final class Action extends HBox {
         final ButtonBase button;
         private final Tooltip tip = IdeaList.tip("");
+        private String said = "";
 
         Action(ButtonBase button) {
             super(button);
@@ -80,6 +81,12 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             setManaged(shown);
             button.setDisable(!gap.isEmpty());
             tip.setText(gap.isEmpty() ? what : gap);
+            if (gap.isEmpty()) said = what;
+        }
+
+        /** What pressing it does, as it was said last. */
+        String said() {
+            return said;
         }
     }
 
@@ -92,6 +99,8 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private final Function<HeldPosition, Optional<HeldPositions.Paper>> held;
     private final Function<PositionAdvice, String> atStop;
     private final MarketProducts market;
+    private final DebateDesk debates;
+    private final DebateView debate;
 
     private final Label name = IdeaList.sentence("", "title-large");
     private final Label what = IdeaList.sentence("", "muted");
@@ -111,7 +120,8 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private final VBox reasons = new VBox(8);
     private final EmptyState nothing = new EmptyState(Icons.BULB, "Heute drängt sich nichts auf.");
     private ProductView situation;
-    private Node dafuer, dagegen;
+    private List<IdeaReason> pro = List.of(), contra = List.of();
+    private Node dafuer, dagegen, problem;
     private BoardLine shown;
     private TraderProfile seen;
     private boolean explained;
@@ -122,10 +132,11 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
      * @param held   what stands behind a position, the share itself or the warrant on it
      * @param atStop what that warrant is worth with the share at the suggested stop, as a sentence
      * @param market the products an idea can be followed with now
+     * @param debates the two advisors who weigh up what is in front when the user asks for it
      */
     IdeaDetail(ResearchServices services, IdeaActions actions, Courses courses, Supplier<LocalDate> today, Supplier<TraderProfile> profile,
                Function<String, Double> euros, Function<HeldPosition, Optional<HeldPositions.Paper>> held, Function<PositionAdvice, String> atStop,
-               MarketProducts market) {
+               MarketProducts market, DebateDesk debates) {
         this.services = services;
         this.actions = actions;
         this.courses = courses;
@@ -135,6 +146,8 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         this.held = held;
         this.atStop = atStop;
         this.market = market;
+        this.debates = debates;
+        debate = new DebateView(debates, today, this::weigh, this::reveal);
         getStyleClass().add("idea-detail");
         name.setId("idea-name");
         sentence.setId("idea-sentence");
@@ -166,7 +179,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             aside.getItems().add(item);
         }
         buttons.setAlignment(Pos.CENTER_LEFT);
-        buttons.getChildren().addAll(mayPractice, mayOrder, maySell, mayAlarm, chartButton, aside);
+        buttons.getChildren().addAll(mayPractice, mayOrder, maySell, mayAlarm, debate.button(), chartButton, aside);
         products.chosenProperty().addListener(observable -> chosen());
         products.setOnMenu((way, event) -> idea().ifPresent(idea -> actions.product(idea, way.product(), instrument -> InstrumentActions.show(services,
                 new InstrumentActions.Target(instrument, null, null, PanelKind.IDEAS, products), event.getScreenX(), event.getScreenY()))));
@@ -223,6 +236,12 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             return;
         }
         double at = scroll.getVvalue();
+        debate.show(switch (shown) {
+            case BoardLine.Buy buy -> debates.about(buy.entry());
+            case BoardLine.Past past -> debates.about(past.entry());
+            case BoardLine.Held position -> debates.about(position.advice());
+            default -> null;
+        }, !(shown instanceof BoardLine.Past));
         IdeaSecurity security = shown.security();
         name.setText(security.name());
         body.getChildren().clear();
@@ -420,11 +439,30 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     }
 
     private Node reasons(List<IdeaReason> pro, List<IdeaReason> contra) {
-        dafuer = pro.isEmpty() ? null : side("Dafür", pro);
-        dagegen = contra.isEmpty() ? null : side("Dagegen", contra);
+        this.pro = pro;
+        this.contra = contra;
+        weigh();
+        return reasons;
+    }
+
+    /** What speaks for it and against it: first what the advisors say, if they were asked, then what the rules found. */
+    private void weigh() {
+        dafuer = side("Dafür", debate.speech(true), pro);
+        dagegen = side("Dagegen", debate.speech(false), contra);
+        problem = debate.problem();
         reasons.getProperties().remove("arranged");
         arrange();
-        return reasons;
+    }
+
+    /** Brings the reasons to the top of the view. */
+    private void reveal() {
+        javafx.application.Platform.runLater(() -> {
+            if (reasons.getParent() != body) return;
+            body.applyCss();
+            scroll.layout();
+            double room = body.getHeight() - scroll.getViewportBounds().getHeight();
+            if (room > 0) scroll.setVvalue(Math.clamp(reasons.getBoundsInParent().getMinY() / room, 0, 1));
+        });
     }
 
     /** Beside each other where there is room, else one below the other. */
@@ -438,8 +476,10 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         for (Node side : sides) {
             if (side.getParent() instanceof javafx.scene.layout.Pane pane) pane.getChildren().remove(side);
         }
+        reasons.getChildren().clear();
+        if (problem != null) reasons.getChildren().add(problem);
         if (!beside || sides.size() < 2) {
-            reasons.getChildren().setAll(sides);
+            reasons.getChildren().addAll(sides);
             return;
         }
         GridPane columns = new GridPane();
@@ -452,11 +492,14 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             GridPane.setValignment(sides.get(i), javafx.geometry.VPos.TOP);
             columns.add(sides.get(i), i, 0);
         }
-        reasons.getChildren().setAll(columns);
+        reasons.getChildren().add(columns);
     }
 
-    private static Node side(String title, List<IdeaReason> reasons) {
+    /** @param speech what an advisor says about it, {@code null} for nothing */
+    private static Node side(String title, Node speech, List<IdeaReason> reasons) {
+        if (speech == null && reasons.isEmpty()) return null;
         VBox side = new VBox(3, IdeaList.label(title, "heading"));
+        if (speech != null) side.getChildren().add(speech);
         Map<ReasonOrigin, VBox> groups = new EnumMap<>(ReasonOrigin.class);
         for (IdeaReason reason : reasons) {
             VBox group = groups.computeIfAbsent(reason.origin(), origin -> new VBox(2, IdeaList.label(origin.label(), "caption")));
@@ -535,6 +578,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     }
 
     @Override public void close() {
+        debate.close();
         market.close();
         if (situation != null) situation.close();
     }

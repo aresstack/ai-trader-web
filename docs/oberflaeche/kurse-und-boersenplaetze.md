@@ -2,6 +2,47 @@
 
 Was die Fenster rund um den Kurs zeigen, wie sie rechnen und wo sie im Code stehen.
 
+## Kurse: Was kostet es gerade?
+
+Ein Wert auf einer Karte, von oben nach unten so wichtig, wie es für die nächste Entscheidung ist:
+
+> **2,17 €** ▼ 0,91 % −0,02 €
+> Geld **2,17** · Spanne **2 Cent** (0,92 %) · Brief **2,19**
+> Der Emittent stellt gerade Kurse.
+> Demo Industrie 101,95 € ▼ 0,28 %
+> Heute 2,17 ▬|▬▬▬▬▬ 2,20 · 52 Wochen 1,47 ▬▬▬▬▬|▬ 2,21
+> Echtzeit · Kurs von 12:34:00
+
+- **Der große Kurs** ist der letzte, zu dem gehandelt wurde. Bei einem Schein ist es der Geldkurs, denn sein letzter Umsatz
+  kann Tage alt sein, und wert ist er, was der Verkauf bringt.
+- **Ein Klick auf Geld oder Brief** bereitet die Order vor, die sofort ausgeführt würde: Geld einen Verkauf, Brief einen
+  Kauf, mit diesem Kurs als Limit. Gesendet wird nichts. Der Rechtsklick bietet Kauf, Verkauf und das übliche Menü.
+- **Optionsscheine:** Darunter steht, ob der Emittent Kurse stellt, und die Aktie oder der Index dahinter mit eigenem Kurs.
+  Ein Klick öffnet deren Chart. Hat die Heimatbörse geschlossen, steht dabei, dass die Spanne dann größer ist, mit der sonst
+  üblichen, sobald sie bekannt ist.
+- **Tag und Jahr** als Leiste: Wo zwischen dem tiefsten und dem höchsten Kurs steht er jetzt? Wann das war, sagt der Tooltip.
+  Ein Wert, den es noch kein Jahr gibt, zeigt „Seit 03.11.25“.
+- **Volumen gegen üblich:** Verglichen wird mit den letzten 20 Handelstagen bis zur selben Uhrzeit. Um zehn Uhr ist die Hälfte
+  eines üblichen Tages viel, am Abend wenig.
+- **Fremde Währung:** Eine Zeile nennt den Kurs in Euro.
+- **Die letzte Zeile** sagt, wie alt der Kurs ist, und führt zu den Kursquellen.
+- **Wird das Fenster niedrig,** gehen ganze Zeilen, die unwichtigste zuerst: Vortag, Euro, Jahr, Volumen, Tag. Kurs, Geld und
+  Brief bleiben immer.
+
+Bricht die Verbindung ab, bleibt der letzte Kurs grau stehen.
+
+### Farben und Aufleuchten
+
+Unter „Einstellungen > Darstellung“ und im Menü „⋯“ des Fensters: Rot und Grün oder Rot und Blau, und ob ein Kurs kurz
+aufleuchtet: bei jedem Kurs, nur bei Änderung oder nie. Beides gilt für alle Fenster, siehe `bausteine.md`.
+
+| Baustein | Aufgabe |
+|---|---|
+| `application/exchanges/QuoteFacts` | was auf der Karte steht: Kurs, Veränderung, Tag, Jahr, Volumen, Alter; auch für die Berater |
+| `application/exchanges/VenueHistories`, `UsualVolume` | tiefster und höchster Kurs des Jahres und das übliche Volumen je Uhrzeit, einmal am Tag gelesen |
+| `panel/QuotePanel`, `QuoteCard`, `UnderlyingRow` | das Fenster, die Karte und die Zeile zur Aktie dahinter |
+| `theme/PriceMovement`, `ui/PriceGlow` | Farben und Aufleuchten für das ganze Programm |
+
 ## Börsenplätze: Wo kostet der Kauf am wenigsten?
 
 Oben steht die Antwort, darunter die Rangliste:
@@ -131,6 +172,8 @@ keine Umsätze, sagt das Fenster in einem Satz warum, statt eine leere Tabelle z
 - Ob einzelne Umsätze ohne Stückzahl kommen und ob sie Handel oder nur Kurse sind. Heute zählen sie nicht als Umsatz, sobald
   andere eine Stückzahl haben.
 
+- Ob jeder Handelsplatz Kerzen über ein Jahr und Stundenkerzen mit Volumen liefert. Fehlen sie, fehlt die Zeile „52 Wochen“ oder
+  der Vergleich mit dem üblichen Volumen, sonst nichts.
 - Wie viele Preise ein Handelsplatz im Orderbuch liefert, ob Zahl der Aufträge und Uhrzeit dabei sind und was der Emittent
   dort sendet (kein Orderbuch, ein leeres oder eines mit einer Zeile; alle drei Fälle sind vorgesehen).
 - Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
