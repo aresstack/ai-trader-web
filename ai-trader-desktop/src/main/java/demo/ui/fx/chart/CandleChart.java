@@ -623,6 +623,13 @@ public final class CandleChart extends Region {
         return tag == null ? null : new javafx.geometry.BoundingBox(tag[0], tag[1], tag[2] - tag[0], tag[3] - tag[1]);
     }
 
+    /** The box that counts further lines above or below the visible prices, null without one; the mouse on it lists them. */
+    javafx.geometry.Bounds priceLineCount(boolean above) {
+        current();
+        double[] box = frame == null ? null : priceLines.countAt(above);
+        return box == null ? null : new javafx.geometry.BoundingBox(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+    }
+
     /** Hears of a right click where neither a drawing nor a pattern has a menu of its own. */
     public void setOnSpotMenu(java.util.function.Consumer<Spot> handler) {
         onSpotMenu = handler == null ? clicked -> { } : handler;
@@ -1418,13 +1425,15 @@ public final class CandleChart extends Region {
         drawPanes(graphics);
         if (volumeArea) drawVolume(graphics);
         drawTimeAxis(graphics, height);
+        // Before every label: no line runs through a text.
+        drawLastPriceLine(graphics);
         List<double[]> tags = drawTradeMarkers(graphics);
         drawSignalMarks(graphics);
         List<Double> onAxis = new ArrayList<>(List.of(frame.y(candles.getLast().close().doubleValue())));
         for (TradeMarker marker : tradeMarkers) if (marker.kind().isLine()) onAxis.add(frame.y(marker.price().doubleValue()));
         comparisonLayer.drawLabels(graphics, plot(), onAxis);
         priceLines.draw(graphics, plot(), tags, onAxis);
-        drawLastPrice(graphics);
+        drawLastPriceLabel(graphics);
         // Whatever reached above the plot is covered; the header texts lie on the layer on top.
         graphics.setFill(background);
         graphics.fillRect(0, 0, width, TOP - 2);
@@ -1459,10 +1468,11 @@ public final class CandleChart extends Region {
         drawLinked(graphics);
         drawOverlayLegend(graphics);
         drawPaneReadouts(graphics);
-        // A line the mouse holds or can take stands out; with one in hand the crosshair would only be in the way.
+        // A line the mouse holds or points at stands out; with one in hand or a list of them open the crosshair would only be in the way.
         priceLines.drawHover(graphics, plot());
-        if (!priceLines.dragging()) drawCrosshair(graphics, overlay.getHeight());
-        if (!priceLines.dragging() && mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.priceBottom) {
+        boolean busy = priceLines.dragging() || priceLines.listing();
+        if (!busy) drawCrosshair(graphics, overlay.getHeight());
+        if (!busy && mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.priceBottom) {
             patternLayer.drawHover(graphics, patternView(), frame.first + hoveredIndex(), candles.size() - 1, mouseX, mouseY, legendHeight);
         }
         drawHeader(graphics);
@@ -1727,17 +1737,20 @@ public final class CandleChart extends Region {
         return TimeTicks.crosshairLabel(candles.get(index), period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND);
     }
 
-    private void drawLastPrice(GraphicsContext graphics) {
-        Candle last = candles.get(candles.size() - 1);
-        double value = last.close().doubleValue();
-        double y = frame.y(value);
+    private void drawLastPriceLine(GraphicsContext graphics) {
+        double y = frame.y(candles.getLast().close().doubleValue());
         if (y < TOP || y > frame.priceBottom) return;
-        Color color = rising(last) ? UP : DOWN;
-        graphics.setStroke(color);
+        graphics.setStroke(rising(candles.getLast()) ? UP : DOWN);
         graphics.setLineDashes(2, 3);
         graphics.strokeLine(LEFT, snap(y), frame.plotRight, snap(y));
         graphics.setLineDashes((double[]) null);
-        axisLabel(graphics, frame.priceFormat.format(value), y, color);
+    }
+
+    private void drawLastPriceLabel(GraphicsContext graphics) {
+        double value = candles.getLast().close().doubleValue();
+        double y = frame.y(value);
+        if (y < TOP || y > frame.priceBottom) return;
+        axisLabel(graphics, frame.priceFormat.format(value), y, rising(candles.getLast()) ? UP : DOWN);
     }
 
     private void drawCrosshair(GraphicsContext graphics, double height) {
