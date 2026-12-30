@@ -602,20 +602,30 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     }
 
     private OrderFlow flow() {
+        Instrument sent = picker.instrument();
         return new OrderFlow(orderDesk, orderAsker, worker, Platform::runLater, this::answered)
                 .onAccepted(result -> {
                     if (closed) return;
-                    // The entries of an order that went out are not the next order's.
-                    if (practising()) {
-                        String answer = status.getText();
-                        quantity.clear();
-                        followUp.setSelected(false);
-                        comesFrom("");
-                        remark(answer);
+                    if (shows(sent)) wentOut();
+                    else {
+                        // The user has turned to another security meanwhile; nothing of this order is left to finish.
+                        begun.remove(sent.id());
+                        showUnfinished();
                     }
-                    gone = true;
                     onSent.accept(result);
                 });
+    }
+
+    /** The entries of an order that went out are not the next order's. */
+    private void wentOut() {
+        if (practising()) {
+            String answer = status.getText();
+            quantity.clear();
+            followUp.setSelected(false);
+            comesFrom("");
+            remark(answer);
+        }
+        gone = true;
     }
 
     /** What became of an order. An answer of the bank stays until the next step, whatever is entered meanwhile. */
