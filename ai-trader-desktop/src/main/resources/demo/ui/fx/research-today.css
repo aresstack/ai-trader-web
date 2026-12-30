@@ -48,6 +48,7 @@
 .today-line > .note { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 .today-line > .value { -fx-font-size: 12.5px; }
 .today-line > .change { -fx-font-size: 12.5px; -fx-font-weight: bold; }
+.today-line > .change.plain { -fx-font-weight: normal; }
 .today-line > .own-mark { -fx-background-color: -at-accent; -fx-background-radius: 1.5; }
 .today-line.past > .label { -fx-opacity: 0.55; }
 .today-head > .value { -fx-font-size: 20px; -fx-font-weight: bold; }

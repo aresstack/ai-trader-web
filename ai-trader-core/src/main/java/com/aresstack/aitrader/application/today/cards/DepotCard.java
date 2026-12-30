@@ -64,9 +64,9 @@ public final class DepotCard implements TodayCard {
         this(KEY, "Mein Depot", "Dein echtes Depot beim Broker: Wert der Wertpapiere ohne das Guthaben auf dem Konto.", 0, source, instruments, quotes, underlyings);
     }
 
-    /** The practice account, right behind the own depot. */
+    /** The practice account, behind what the real money needs. */
     public static DepotCard practice(DepotSource source, TodayInstruments instruments, TodayQuotes quotes, Underlyings underlyings) {
-        return new DepotCard(PRACTICE, "Übungskonto", "Handeln mit Spielgeld: Guthaben und Werte des Übungskontos zusammen. Nichts davon ist echtes Geld.", 1,
+        return new DepotCard(PRACTICE, "Übungskonto", "Handeln mit Spielgeld: Guthaben und Werte des Übungskontos zusammen. Nichts davon ist echtes Geld.", 22,
                 source, instruments, quotes, underlyings);
     }
 
@@ -94,7 +94,8 @@ public final class DepotCard implements TodayCard {
     @Override public int rank(DayPhase phase) {
         return behind + switch (phase) {
             case TRADING -> 10;
-            case EVENING -> 30;
+            // The American exchanges are open: what the user holds moves on.
+            case EVENING -> 15;
             case MORNING -> 50;
             case WEEKEND -> 40;
         };
@@ -340,7 +341,7 @@ public final class DepotCard implements TodayCard {
             words.add((order.side() == OrderDraft.Side.SELL ? "Verkauf " : order.side() == OrderDraft.Side.BUY ? "Kauf " : "") + name);
         }
         return Optional.of(TodayLine.of("orders", open.size() == 1 ? "Eine offene Order" : open.size() + " offene Orders").own(true)
-                .note(words.isEmpty() ? "" : words.get(0) + (words.size() > 1 ? " und " + (words.size() - 1) + " weitere" : "")).detail(String.join("\n", words))
+                .note(words.isEmpty() ? "" : words.get(0) + (words.size() == 1 ? "" : words.size() == 2 ? " und eine weitere" : " und " + (words.size() - 1) + " weitere")).detail(String.join("\n", words))
                 .to(TodayTarget.in(PanelKind.ORDERS, key)));
     }
 }

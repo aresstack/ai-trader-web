@@ -113,7 +113,7 @@ class DepotCardTest {
                 .load(market.moment());
         TodayLine orders = line(content, "orders");
         assertEquals("2 offene Orders", orders.text());
-        assertEquals("Kauf Demo Beta AG und 1 weitere", orders.note());
+        assertEquals("Kauf Demo Beta AG und eine weitere", orders.note());
         assertEquals(PanelKind.ORDERS, orders.target().window());
         assertTrue(content.lines().size() <= 5);
     }

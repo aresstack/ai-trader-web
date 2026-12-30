@@ -126,7 +126,7 @@ class IdeaAlertPullbackCardTest {
         List<PositionAdvice> held = List.of(advice(BETA, "Demo Beta AG", "", true, PositionAdvice.Action.EXIT), advice(ALPHA, "Demo Alpha AG", "Call Demo Alpha", false, PositionAdvice.Action.EXIT),
                 advice(BETA, "Demo Beta AG", "", false, PositionAdvice.Action.EXIT), advice(BETA, "Demo Beta AG", "", false, PositionAdvice.Action.LET_RUN));
         TodayContent content = ideas(new IdeaBoard(market.now, LocalDate.of(2026, 3, 3), List.of(), held, List.of(), List.of(), 40, 12, List.of()), false);
-        assertEquals(List.of("Heute nichts, was sich aufdrängt.", "Call Demo Alpha und 1 weitere"), content.lines().stream().map(TodayLine::text).toList());
+        assertEquals(List.of("Heute nichts, was sich aufdrängt.", "Call Demo Alpha und eine weitere"), content.lines().stream().map(TodayLine::text).toList());
         TodayLine line = content.lines().get(1);
         assertEquals("Aussteigen", line.lead());
         assertEquals(ALPHA, line.target().reference());
@@ -217,7 +217,7 @@ class IdeaAlertPullbackCardTest {
         assertEquals(3, line.course().values().size());
         assertEquals(PanelKind.PULLBACKS, line.target().window());
         assertTrue(content.title().startsWith("Stark gefallen"), content.title());
-        assertEquals("Nichts ist stark gefallen.", pullbacks(PullbackList.State.READY, fallen(BETA, -1.1)).empty());
+        assertFalse(pullbacks(PullbackList.State.READY, fallen(BETA, -1.1)).visible(), "a quiet day leaves its place to the other cards");
         assertTrue(pullbacks(PullbackList.State.LOADING).pending());
         assertTrue(pullbacks(PullbackList.State.OFFLINE).pending(), "right after the connection the radar has not noticed it yet");
         assertFalse(pullbacks(PullbackList.State.UNKNOWN).visible());

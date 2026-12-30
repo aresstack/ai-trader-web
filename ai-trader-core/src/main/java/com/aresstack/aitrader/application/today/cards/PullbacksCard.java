@@ -70,8 +70,8 @@ public final class PullbacksCard implements TodayCard {
         // Right after the connection the radar has not noticed it yet.
         boolean pending = !list.progress().settled() || list.progress().state() == PullbackList.State.OFFLINE;
         if (!lines.isEmpty()) return TodayContent.of(lines).titled(title).pending(pending);
-        if (pending) return TodayContent.PENDING.titled(title);
-        return list.day() == null ? TodayContent.NOTHING : TodayContent.nothing("Nichts ist stark gefallen.").titled(title);
+        // A quiet day leaves its place to the others.
+        return pending ? TodayContent.PENDING.titled(title) : TodayContent.NOTHING;
     }
 
     /** The prices of the day are the broker's; without them the falls of the last visit stay. */

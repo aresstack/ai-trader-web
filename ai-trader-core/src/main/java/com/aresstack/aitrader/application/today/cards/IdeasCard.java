@@ -98,7 +98,7 @@ public final class IdeasCard implements TodayCard {
         String odds = IdeaText.odds(idea.levels());
         String detail = idea.summary() + "\n" + (product == null ? odds : "Aktie: " + odds + "\n" + IdeaText.shortly(product) + ": " + IdeaText.odds(product))
                 + "\nGedacht für " + idea.horizon().phrase() + ". Dieselbe Regel früher: " + IdeaText.brief(idea.record()) + ".";
-        TodayLine line = TodayLine.of(idea.id(), TodayText.name(idea.security().name())).detail(detail)
+        TodayLine line = TodayLine.of(idea.id(), TodayText.name(idea.security().name())).lead("Kaufen").detail(detail)
                 .to(about(TodayTarget.in(PanelKind.IDEAS, idea.id()), idea.security()));
         if (product == null) {
             return line.note(idea.summary()).value("Chance " + IdeaText.share(idea.levels().chancePercent()))
@@ -121,7 +121,8 @@ public final class IdeasCard implements TodayCard {
         PositionAdvice first = pressing.get(0);
         boolean practice = first.position().practice();
         List<PositionAdvice> alike = pressing.stream().filter(advice -> advice.action() == first.action() && advice.position().practice() == practice).toList();
-        String text = TodayText.name(first.position().label()) + (alike.size() > 1 ? " und " + (alike.size() - 1) + " weitere" : "");
+        String others = alike.size() == 1 ? "" : alike.size() == 2 ? " und eine weitere" : " und " + (alike.size() - 1) + " weitere";
+        String text = TodayText.name(first.position().label()) + others;
         String detail = alike.stream().limit(DETAILED).map(advice -> TodayText.name(advice.position().label()) + ": " + advice.sentence()).collect(Collectors.joining("\n"));
         return Optional.of(TodayLine.of("held", text).lead(first.title()).note((practice ? "Übungskonto: " : "") + first.sentence()).detail(detail).own(true)
                 .to(about(TodayTarget.in(PanelKind.IDEAS, first.position().security().key()), first.position().security())));

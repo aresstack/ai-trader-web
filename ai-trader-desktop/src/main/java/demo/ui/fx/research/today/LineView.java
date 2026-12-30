@@ -8,7 +8,7 @@ import javafx.scene.layout.Region;
 /**
  * One line of a card: what leads it (a time, a word), what it is about with a note below, the course of the day, and at
  * the right the value above its change. Nothing is cut off: a text too long for one row takes a second one, and the note
- * makes room for it where the line is low.
+ * makes room for it where the line is low. A long note takes a second row where a short text leaves it.
  */
 final class LineView extends Lead {
     /** Between the columns. */
@@ -31,6 +31,7 @@ final class LineView extends Lead {
         mark.getStyleClass().add("own-mark");
         mark.setMouseTransparent(true);
         text.setWrapText(true);
+        note.setWrapText(true);
         getChildren().addAll(mark, lead, text, note, course, value, change);
     }
 
@@ -41,6 +42,9 @@ final class LineView extends Lead {
         text(value, line.value());
         text(change, line.change());
         colour(change, line.trend());
+        // What is no price move stands beside the value, not above it in weight.
+        change.getStyleClass().remove("plain");
+        if (line.trend() == TodayLine.Trend.NONE) change.getStyleClass().add("plain");
         if (line.course() == null) course.clear();
         else course.show(line.course().places(), line.course().values(), line.course().reference());
         course.setVisible(line.course() != null);
@@ -100,12 +104,14 @@ final class LineView extends Lead {
         double one = height(text);
         double textHeight = !two ? one : Math.min(Math.ceil(text.prefHeight(room)), 2 * one);
         // Two rows of text leave no place for the note in a low line; it stands in the tooltip as well.
-        boolean noted = note.isVisible() && textHeight + ROW_GAP + height(note) <= height - 3;
-        double block = textHeight + (noted ? ROW_GAP + height(note) : 0);
+        double noteHeight = height(note);
+        boolean noted = note.isVisible() && textHeight + ROW_GAP + noteHeight <= height - 3;
+        if (noted && !two && width(note) > room && textHeight + ROW_GAP + 2 * noteHeight <= height - 3) noteHeight = Math.min(Math.ceil(note.prefHeight(room)), 2 * noteHeight);
+        double block = textHeight + (noted ? ROW_GAP + noteHeight : 0);
         double top = snapPositionY((height - block) / 2);
         text.resizeRelocate(start, top, room, textHeight);
         note.setOpacity(noted ? 1 : 0);
-        note.resizeRelocate(start, top + textHeight + ROW_GAP, room, height(note));
+        note.resizeRelocate(start, top + textHeight + ROW_GAP, room, noteHeight);
         // The lead stands on the first row of the text.
         lead.resizeRelocate(left, snapPositionY(top + (one - height(lead)) / 2), leadColumn, height(lead));
     }
