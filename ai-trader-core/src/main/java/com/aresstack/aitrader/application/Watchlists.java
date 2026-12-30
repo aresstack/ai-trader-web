@@ -6,8 +6,11 @@ import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -131,12 +134,39 @@ public final class Watchlists {
             for (WatchlistEntry entry : list.entries()) {
                 boolean missing = (entry.isin().isEmpty() && !newIsin.isEmpty()) || (entry.wkn().isEmpty() && !newWkn.isEmpty());
                 if (missing && instrumentId.equals(entry.listing().instrumentId())) {
-                    entries.add(new WatchlistEntry(entry.instrumentName(), entry.listing(), entry.group(),
-                            entry.isin().isEmpty() ? newIsin : entry.isin(), entry.wkn().isEmpty() ? newWkn : entry.wkn()));
+                    entries.add(entry.withIdentifiers(entry.isin().isEmpty() ? newIsin : entry.isin(),
+                            entry.wkn().isEmpty() ? newWkn : entry.wkn()));
                     listChanged = true;
                 } else {
                     entries.add(entry);
                 }
+            }
+            updated.add(listChanged ? list.withEntries(entries) : list);
+            changed |= listChanged;
+        }
+        if (changed) commit(updated);
+        return changed;
+    }
+
+    /**
+     * Remember the first price of values that have none yet, so a list can say how they did since they were added.
+     * Everything is saved in one go. Index watchlists follow their index, not the user: their members get none.
+     *
+     * @param prices the latest price per listing
+     * @return whether any entry was changed
+     */
+    public synchronized boolean startWatching(Map<ListingId, BigDecimal> prices, LocalDate day) {
+        if (prices.isEmpty()) return false;
+        List<Watchlist> updated = new ArrayList<>();
+        boolean changed = false;
+        for (Watchlist list : all()) {
+            List<WatchlistEntry> entries = new ArrayList<>();
+            boolean listChanged = false;
+            for (WatchlistEntry entry : list.entries()) {
+                BigDecimal price = list.index().isPresent() || entry.since().isPresent() ? null : prices.get(entry.listing().id());
+                boolean start = price != null && price.signum() > 0;
+                entries.add(start ? entry.startingAt(day, price) : entry);
+                listChanged |= start;
             }
             updated.add(listChanged ? list.withEntries(entries) : list);
             changed |= listChanged;

@@ -72,23 +72,63 @@ class QuoteColumnTest {
     @Test void settingsKeepEveryColumnOnceAndTheNameVisible() {
         WatchlistSettings defaults = WatchlistSettings.defaults();
         assertEquals(QuoteColumn.values().length, defaults.columns().size());
-        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.EXCHANGE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT),
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT, QuoteColumn.HINT),
                 defaults.visibleColumns());
 
         WatchlistSettings stored = new WatchlistSettings("w", List.of(new ColumnLayout("bid", true, 70),
                 new ColumnLayout("unknown", true, 10), new ColumnLayout("name", false, -3),
                 new ColumnLayout("bid", false, 99)), "ask", false, List.of("DAX", "DAX"));
-        assertEquals(List.of(QuoteColumn.BID, QuoteColumn.NAME), stored.visibleColumns(), "stored order wins");
-        assertEquals(QuoteColumn.values().length, stored.columns().size(), "later columns follow, hidden");
+        assertEquals(List.of(QuoteColumn.BID, QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.HINT), stored.visibleColumns(),
+                "stored order wins, line and hint join every list");
+        assertEquals(QuoteColumn.values().length, stored.columns().size(), "other later columns follow, hidden");
         assertEquals(QuoteColumn.NAME.defaultWidth(), stored.columns().get(1).width());
         assertEquals("ask", stored.sortColumn());
         assertEquals(List.of("DAX"), stored.collapsedGroups());
         assertNull(new WatchlistSettings(null, null, "nonsense", true, null).sortColumn());
+        assertNull(new WatchlistSettings(null, null, "line", true, null).sortColumn(), "a line has no order");
+        assertEquals("move", new WatchlistSettings(null, null, "move", false, null).sortColumn());
 
         WatchlistSettings changed = defaults.withColumnVisible(QuoteColumn.SPREAD, true).withGroupCollapsed("US", true);
         assertTrue(changed.visibleColumns().contains(QuoteColumn.SPREAD));
         assertEquals(List.of("US"), changed.collapsedGroups());
         assertEquals(List.of(), changed.withGroupCollapsed("US", false).collapsedGroups());
         assertTrue(defaults.withColumnVisible(QuoteColumn.NAME, false).visibleColumns().contains(QuoteColumn.NAME));
+    }
+
+    @Test void aLayoutFromBeforeTheViewsGetsLineAndHintAtTheirPlace() {
+        List<ColumnLayout> old = List.of(new ColumnLayout("name", true, 104), new ColumnLayout("wkn", false, 64), new ColumnLayout("isin", false, 108),
+                new ColumnLayout("exchange", true, 50), new ColumnLayout("venue", false, 96), new ColumnLayout("last", true, 80),
+                new ColumnLayout("change", false, 64), new ColumnLayout("change_percent", true, 60), new ColumnLayout("bid", false, 80),
+                new ColumnLayout("volume", true, 80));
+        WatchlistSettings settings = new WatchlistSettings("w", old, null, true, List.of());
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT, QuoteColumn.HINT, QuoteColumn.VOLUME),
+                settings.visibleColumns(), "the venue made room for the line, nobody had asked for it");
+        WatchlistSettings chosen = settings.withColumnVisible(QuoteColumn.EXCHANGE, true).withColumnVisible(QuoteColumn.HINT, false);
+        WatchlistSettings again = new WatchlistSettings("w", chosen.columns(), null, true, List.of());
+        assertTrue(again.visibleColumns().contains(QuoteColumn.EXCHANGE), "a choice made since then stays");
+        assertEquals(chosen.visibleColumns(), again.visibleColumns());
+    }
+
+    @Test void viewAndLineAreKeptWithEveryOtherChange() {
+        WatchlistSettings settings = WatchlistSettings.defaults();
+        assertEquals(WatchlistSettings.View.AUTOMATIC, settings.view());
+        assertEquals(WatchlistSettings.Line.DAY, settings.line());
+        WatchlistSettings chosen = settings.withView(WatchlistSettings.View.TILES).withLine(WatchlistSettings.Line.WEEKS)
+                .withSort("name", true).withWatchlist("w").withGroupCollapsed("DAX", true).withColumnVisible(QuoteColumn.BID, true);
+        assertEquals(WatchlistSettings.View.TILES, chosen.view());
+        assertEquals(WatchlistSettings.Line.WEEKS, chosen.line());
+        assertEquals(WatchlistSettings.View.AUTOMATIC, WatchlistSettings.View.parse("etwas anderes"));
+        assertEquals(WatchlistSettings.View.LINES, WatchlistSettings.View.parse(WatchlistSettings.View.LINES.id()));
+    }
+
+    @Test void columnsReadWhatIsKnownAboutTheValue() {
+        WatchlistEntry watched = entry.startingAt(java.time.LocalDate.of(2026, 12, 12), d("100"));
+        MarketDataSnapshot snapshot = new MarketDataSnapshot(listing, "realtime", Optional.of(new Quote(d("104"), null, Instant.now())), null, null,
+                Optional.of(d("106")), null, null, null, null, Instant.now());
+        assertEquals(0, d("4").compareTo((BigDecimal) QuoteColumn.SINCE_ADDED.value(watched, snapshot)));
+        assertNull(QuoteColumn.SINCE_ADDED.value(entry, snapshot), "nobody knows from when on");
+        assertTrue(((BigDecimal) QuoteColumn.MOVE.value(watched, snapshot)).signum() > 0, "a fall is a move, too");
+        assertNull(QuoteColumn.HINT.value(watched, snapshot));
+        assertNull(QuoteColumn.YEAR_RANGE.value(watched, snapshot));
     }
 }

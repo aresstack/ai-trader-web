@@ -182,7 +182,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         List<String> collapsed = new ArrayList<>();
         for (JsonNode group : node.path("collapsedGroups")) if (group.isTextual()) collapsed.add(group.asText());
         return new PanelSettings.WatchlistSettings(node.path("watchlistId").asText(null), columns,
-                node.path("sortColumn").asText(null), node.path("sortAscending").asBoolean(true), collapsed);
+                node.path("sortColumn").asText(null), node.path("sortAscending").asBoolean(true), collapsed,
+                PanelSettings.WatchlistSettings.View.parse(node.path("view").asText("")),
+                PanelSettings.WatchlistSettings.Line.parse(node.path("line").asText("")));
     }
 
     private ObjectNode writePerspective(WorkspaceConfiguration configuration) {
@@ -273,6 +275,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     ArrayNode collapsed = node.putArray("collapsedGroups");
                     watchlist.collapsedGroups().forEach(collapsed::add);
                 }
+                node.put("view", watchlist.view().id()).put("line", watchlist.line().id());
             }
             case PanelSettings.NoSettings ignored -> { }
         }

@@ -254,47 +254,128 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
     }
 
     /**
-     * Layout of one watchlist view: shown list, columns, sorting and collapsed groups. Several
+     * Layout of one watchlist view: shown list, view, columns, sorting and collapsed groups. Several
      * watchlist views keep their own layout; entries and groups belong to the watchlist itself.
      *
      * @param watchlistId   list shown by this view; null for the first list
      * @param sortColumn    column id the rows are sorted by; null keeps the list order
      * @param collapsedGroups groups shown folded in this view
+     * @param view          how the values are laid out
+     * @param line          what the small line of each value shows
      */
     record WatchlistSettings(String watchlistId, List<ColumnLayout> columns, String sortColumn,
-                             boolean sortAscending, List<String> collapsedGroups) implements PanelSettings {
+                             boolean sortAscending, List<String> collapsedGroups, View view, Line line) implements PanelSettings {
         public static final double MIN_WIDTH = 24;
         public static final double MAX_WIDTH = 600;
+        /** Came with the views; layouts stored before do not know them, but shall show them as a new one does. */
+        private static final Set<QuoteColumn> WITH_THE_VIEWS = EnumSet.of(QuoteColumn.LINE, QuoteColumn.HINT);
+
+        /** How a watchlist lays out its values. */
+        public enum View {
+            /** Two lines per value in a narrow window, the table in a wide one. */
+            AUTOMATIC("Automatisch"), LINES("Zeilen"), TABLE("Tabelle"), TILES("Kacheln");
+
+            private final String label;
+
+            View(String label) {
+                this.label = label;
+            }
+
+            public String label() {
+                return label;
+            }
+
+            public String id() {
+                return name().toLowerCase(java.util.Locale.ROOT);
+            }
+
+            /** The stored view; the automatic one for anything unknown. */
+            public static View parse(String id) {
+                for (View view : values()) if (view.id().equals(id)) return view;
+                return AUTOMATIC;
+            }
+        }
+
+        /** What the small line of a value shows. */
+        public enum Line {
+            DAY("Heute"), WEEKS("Vier Wochen");
+
+            private final String label;
+
+            Line(String label) {
+                this.label = label;
+            }
+
+            public String label() {
+                return label;
+            }
+
+            public String id() {
+                return name().toLowerCase(java.util.Locale.ROOT);
+            }
+
+            public static Line parse(String id) {
+                for (Line line : values()) if (line.id().equals(id)) return line;
+                return DAY;
+            }
+        }
 
         public WatchlistSettings {
             watchlistId = watchlistId == null || watchlistId.isBlank() ? null : watchlistId;
             columns = normalise(columns);
-            sortColumn = QuoteColumn.parse(sortColumn).map(QuoteColumn::id).orElse(null);
+            sortColumn = QuoteColumn.parse(sortColumn).filter(QuoteColumn::sortable).map(QuoteColumn::id).orElse(null);
             collapsedGroups = collapsedGroups == null ? List.of()
                     : List.copyOf(new LinkedHashSet<>(collapsedGroups.stream().filter(Objects::nonNull).toList()));
+            view = view == null ? View.AUTOMATIC : view;
+            line = line == null ? Line.DAY : line;
+        }
+
+        /** With the automatic view and the line of the day. */
+        public WatchlistSettings(String watchlistId, List<ColumnLayout> columns, String sortColumn, boolean sortAscending,
+                                 List<String> collapsedGroups) {
+            this(watchlistId, columns, sortColumn, sortAscending, collapsedGroups, View.AUTOMATIC, Line.DAY);
         }
 
         public static WatchlistSettings defaults() {
             return new WatchlistSettings(null, List.of(), null, true, List.of());
         }
 
-        /** Known columns once each in stored order; columns added by later versions follow hidden. */
+        /**
+         * Known columns once each in stored order; columns added by later versions follow hidden, except those every
+         * list shows from their version on: they stand where a new layout has them.
+         */
         private static List<ColumnLayout> normalise(List<ColumnLayout> stored) {
             List<ColumnLayout> result = new ArrayList<>();
             Set<QuoteColumn> seen = EnumSet.noneOf(QuoteColumn.class);
             boolean fresh = stored == null || stored.isEmpty();
+            boolean beforeTheViews = !fresh && stored.stream().noneMatch(layout -> layout != null && QuoteColumn.LINE.id().equalsIgnoreCase(layout.id()));
             for (ColumnLayout layout : fresh ? List.<ColumnLayout>of() : stored) {
                 if (layout == null) continue;
                 QuoteColumn column = QuoteColumn.parse(layout.id()).orElse(null);
                 if (column == null || !seen.add(column)) continue;
-                result.add(new ColumnLayout(column.id(), layout.visible() || !column.hideable(), width(column, layout.width())));
+                // The venue was shown by default until the line took its place; nobody had chosen it.
+                boolean visible = layout.visible() && !(beforeTheViews && column == QuoteColumn.EXCHANGE);
+                result.add(new ColumnLayout(column.id(), visible || !column.hideable(), width(column, layout.width())));
             }
             for (QuoteColumn column : QuoteColumn.values()) {
                 if (seen.contains(column)) continue;
-                boolean visible = !column.hideable() || (fresh && column.defaultVisible());
-                result.add(new ColumnLayout(column.id(), visible, column.defaultWidth()));
+                boolean added = !fresh && WITH_THE_VIEWS.contains(column);
+                boolean visible = !column.hideable() || (fresh && column.defaultVisible()) || added;
+                ColumnLayout layout = new ColumnLayout(column.id(), visible, column.defaultWidth());
+                if (added) result.add(placeOf(column, result), layout);
+                else result.add(layout);
             }
             return List.copyOf(result);
+        }
+
+        /** Behind the last of the columns that stand before it in a new layout. */
+        private static int placeOf(QuoteColumn column, List<ColumnLayout> columns) {
+            int place = 0;
+            for (int i = 0; i < columns.size(); i++) {
+                QuoteColumn other = QuoteColumn.parse(columns.get(i).id()).orElseThrow();
+                if (other.ordinal() < column.ordinal() && (columns.get(i).visible() || other == QuoteColumn.NAME)) place = i + 1;
+            }
+            return place;
         }
 
         private static double width(QuoteColumn column, double value) {
@@ -304,15 +385,15 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
 
         public List<QuoteColumn> visibleColumns() {
             return columns.stream().filter(ColumnLayout::visible)
-                    .map(layout -> QuoteColumn.parse(layout.id()).orElseThrow()).toList();
+                    .map(layout -> QuoteColumn.parse(layout.id()).orElseThrow()).filter(QuoteColumn::shown).toList();
         }
 
         public WatchlistSettings withWatchlist(String value) {
-            return new WatchlistSettings(value, columns, sortColumn, sortAscending, collapsedGroups);
+            return new WatchlistSettings(value, columns, sortColumn, sortAscending, collapsedGroups, view, line);
         }
 
         public WatchlistSettings withColumns(List<ColumnLayout> value) {
-            return new WatchlistSettings(watchlistId, value, sortColumn, sortAscending, collapsedGroups);
+            return new WatchlistSettings(watchlistId, value, sortColumn, sortAscending, collapsedGroups, view, line);
         }
 
         /** Show or hide one column; the name column stays visible. */
@@ -325,14 +406,22 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
 
         public WatchlistSettings withSort(String column, boolean ascending) {
-            return new WatchlistSettings(watchlistId, columns, column, ascending, collapsedGroups);
+            return new WatchlistSettings(watchlistId, columns, column, ascending, collapsedGroups, view, line);
         }
 
         public WatchlistSettings withGroupCollapsed(String group, boolean collapsed) {
             List<String> updated = new ArrayList<>(collapsedGroups);
             updated.remove(group);
             if (collapsed) updated.add(group);
-            return new WatchlistSettings(watchlistId, columns, sortColumn, sortAscending, updated);
+            return new WatchlistSettings(watchlistId, columns, sortColumn, sortAscending, updated, view, line);
+        }
+
+        public WatchlistSettings withView(View value) {
+            return new WatchlistSettings(watchlistId, columns, sortColumn, sortAscending, collapsedGroups, value, line);
+        }
+
+        public WatchlistSettings withLine(Line value) {
+            return new WatchlistSettings(watchlistId, columns, sortColumn, sortAscending, collapsedGroups, view, value);
         }
     }
 
