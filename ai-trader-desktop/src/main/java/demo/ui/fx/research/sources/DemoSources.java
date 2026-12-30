@@ -21,6 +21,7 @@ public final class DemoSources {
         delivers(sources, SourceCatalog.SEC, Watched.FIGURES, 52, 1_900);
         sources.answered(SourceCatalog.SEC.id(), Watched.FILINGS, 14, Duration.ofMillis(700));
         waits(sources, SourceCatalog.FINNHUB, SourceNeed.Kind.KEY, "in KeePass fehlt der Eintrag „Finnhub“ mit dem Schlüssel");
+        delivers(sources, SourceCatalog.COMDIRECT_NEWS, Watched.NEWS, 20, 1_100);
         delivers(sources, SourceCatalog.FEEDS, "Demo-Börsenfeed", 28, 480);
         sources.add(SourceCatalog.FEEDS, null, () -> {
             sources.answered(SourceCatalog.FEEDS.id(), "Demo-Börsenfeed", 28, Duration.ofMillis(480));

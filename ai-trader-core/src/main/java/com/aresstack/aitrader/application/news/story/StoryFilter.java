@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -19,11 +20,13 @@ import java.util.function.Predicate;
  * Which stories a window shows. Empty sets narrow nothing.
  *
  * @param scope      whose stories
- * @param themes     themes as {@link NewsStory#themes()} names them
+ * @param themes     themes as {@link NewsStory#themes()} names them, and categories of the broker's site as {@link #category} writes them
  * @param publishers publishers as the sources name them
  * @param text       words that all have to occur in a story
  */
 public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regions, Set<String> publishers, NewsPeriod period, String text) {
+    private static final String CATEGORY = "comdirect: ";
+
     /** Whose stories are shown. */
     public enum Scope {
         IMPORTANT("Wichtiges"), ALL("Alles"), MINE("Meine Werte"), THIS("Dieser Wert");
@@ -47,18 +50,25 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
      * @param name         everyday name of a security that is no company, e.g. "DAX" or "Gold"; empty for a share
      * @param country      home country of an index, whose news are those of its market; empty otherwise
      * @param own          ISINs of the shares in the depot and on the watchlists
+     * @param label        what the user calls the security, e.g. "SAP"; empty when there is none
      */
-    public record Focus(String instrumentId, String isin, String name, String country, Set<String> own) {
+    public record Focus(String instrumentId, String isin, String name, String country, Set<String> own, String label) {
         public Focus {
             instrumentId = instrumentId == null ? "" : instrumentId;
             isin = isin == null ? "" : isin;
             name = name == null ? "" : name.strip();
             country = country == null ? "" : country;
             own = own == null ? Set.of() : Set.copyOf(own);
+            label = label == null ? "" : label.strip();
         }
 
         public static Focus none() {
-            return new Focus("", "", "", "", Set.of());
+            return none(Set.of());
+        }
+
+        /** No security, but the user's own shares. */
+        public static Focus none(Set<String> own) {
+            return new Focus("", "", "", "", own, "");
         }
 
         /** Whether there is a security to narrow the news to. */
@@ -67,9 +77,17 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
         }
 
         boolean holds(NewsStory story) {
-            if (story.concerns(instrumentId, isin)) return true;
-            if (!name.isEmpty() && story.reports().stream().anyMatch(report -> says(report.title(), name))) return true;
+            if (story.concerns(instrumentId, isin) || named(story)) return true;
             return !country.isEmpty() && story.companies().isEmpty() && story.countries().contains(country);
+        }
+
+        /** Whether the story is about the security itself and does not only mention it beside others. */
+        boolean isAbout(NewsStory story) {
+            return story.about(instrumentId, isin) || named(story);
+        }
+
+        private boolean named(NewsStory story) {
+            return !name.isEmpty() && story.reports().stream().anyMatch(report -> says(report.title(), name));
         }
 
         private static boolean says(String title, String name) {
@@ -90,6 +108,16 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
         publishers = publishers == null ? Set.of() : Set.copyOf(publishers);
         period = period == null ? NewsPeriod.ALL : period;
         text = text == null ? "" : text.strip();
+    }
+
+    /** A category of the broker's site among the {@link #themes}, told apart from a theme that has the same name. */
+    public static String category(String name) {
+        return CATEGORY + name;
+    }
+
+    /** The name of a category {@link #category} wrote; empty for a theme. */
+    public static Optional<String> categoryIn(String theme) {
+        return theme.startsWith(CATEGORY) ? Optional.of(theme.substring(CATEGORY.length())) : Optional.empty();
     }
 
     public static StoryFilter of(Scope scope) {
@@ -136,7 +164,7 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
         List<NewsStory> found = new ArrayList<>();
         for (NewsStory story : stories) {
             if (story.time().isBefore(start) || !inScope(story, focus)) continue;
-            if (!themes.isEmpty() && story.themes().stream().noneMatch(themes::contains)) continue;
+            if (!themes.isEmpty() && themes.stream().noneMatch(theme -> has(story, theme))) continue;
             if (!regions.isEmpty() && story.regions().stream().noneMatch(regions::contains)) continue;
             if (!publishers.isEmpty() && story.publishers().stream().noneMatch(publishers::contains)) continue;
             if (!words.isEmpty() && !says(story, words, german)) continue;
@@ -145,6 +173,10 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
         Comparator<NewsStory> newest = Comparator.comparing(NewsStory::time).reversed();
         found.sort(scope == Scope.IMPORTANT ? Comparator.comparingDouble((NewsStory story) -> standing(story, now)).reversed().thenComparing(newest) : newest);
         return found;
+    }
+
+    private static boolean has(NewsStory story, String theme) {
+        return categoryIn(theme).map(story.categories()::contains).orElseGet(() -> story.themes().contains(theme));
     }
 
     private boolean inScope(NewsStory story, Focus focus) {

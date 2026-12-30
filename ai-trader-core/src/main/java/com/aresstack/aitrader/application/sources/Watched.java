@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.insider.InsiderTradesPort;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.port.AnalystRatingsPort;
 import com.aresstack.aitrader.application.port.CompanyReportsPort;
 import com.aresstack.aitrader.application.port.DerivativeFinderPort;
@@ -416,6 +417,28 @@ public final class Watched {
         };
     }
 
+    /** The broker's public news pages; a list that is not due yet is no request and says nothing about them. */
+    public static PublicNews pages(DataSources sources, String id, PublicNews port) {
+        return new PublicNews() {
+            @Override public Page about(String isin, Kind kind, int page) {
+                return sources.watch(id, NEWS, () -> port.about(isin, kind, page), read -> read.headlines().size());
+            }
+
+            @Override public Optional<Listing> next(boolean everything) {
+                long start = System.nanoTime();
+                try {
+                    Optional<Listing> list = port.next(everything);
+                    list.ifPresent(read -> sources.answered(id, NEWS, read.headlines().size(), Duration.ofNanos(System.nanoTime() - start)));
+                    return list;
+                } catch (RuntimeException | LinkageError failure) {
+                    String reason = failure.getMessage() == null || failure.getMessage().isBlank() ? failure.getClass().getSimpleName() : failure.getMessage();
+                    sources.failed(id, NEWS, reason, null, Duration.ofNanos(System.nanoTime() - start));
+                    throw failure;
+                }
+            }
+        };
+    }
+
     private static boolean failing(DataSources sources, String id, String part) {
         return sources.of(id).stream().flatMap(status -> status.parts().stream())
                 .anyMatch(known -> known.name().equals(part) && known.state() == SourceStatus.State.FAILED);
@@ -500,6 +523,11 @@ public final class Watched {
 
             @Override public List<NewsHeadline> loadNews(Instant since) {
                 return pulse.ask(() -> port.loadNews(since), List::size);
+            }
+
+            // An extra beside the general list: whether it answers says nothing about the news as a whole.
+            @Override public List<NewsHeadline> about(String instrumentId) {
+                return port.about(instrumentId);
             }
 
             @Override public NewsHistoryMode historyMode() {

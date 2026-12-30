@@ -1,1 +1,44 @@
 /* Styles of the research feature 'news'. Loaded after aitrader.css and trading.css. */
+
+/* The news window: filters, the list and the open story. Red and green belong to prices alone. */
+.stories { -fx-background-color: -at-surface; }
+.stories .story-filters { -fx-padding: 0 6 4 6; }
+.stories .toolbar .filter-on .icon { -fx-stroke: -at-accent; }
+.stories .toolbar .filter-on { -fx-background-color: -at-accent-soft; -fx-background-radius: 3; }
+.stories .news-outdated { -fx-text-fill: -at-warn; }
+.stories .story-split { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0; }
+.stories .story-split > .split-pane-divider { -fx-background-color: transparent, -at-border; -fx-background-insets: 0, 0 2 0 2; -fx-padding: 0 2.5 0 2.5; }
+.stories .story-split:vertical > .split-pane-divider { -fx-background-insets: 0, 2 0 2 0; }
+.stories .story-split > .split-pane-divider:hover, .stories .story-split > .split-pane-divider:pressed { -fx-background-color: transparent, -at-accent; }
+
+/* One row per story; the colour of a chosen row lies on the row, so a caption above it stays as it is. */
+.story-list { -fx-background-color: -at-surface; -fx-background-insets: 0; -fx-border-width: 0; -fx-padding: 0; }
+.story-list .story-cell { -fx-padding: 0; -fx-background-color: transparent; -fx-border-width: 0; }
+.story-list .story-caption { -fx-padding: 10 8 3 8; -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.story-list .story-caption.fresh { -fx-text-fill: -at-accent; }
+.story-row { -fx-background-color: -at-border, -at-surface; -fx-background-insets: 0, 0 0 1 0; }
+.story-cell:hover .story-row { -fx-background-color: -at-border, -at-surface, -at-hover; -fx-background-insets: 0, 0 0 1 0, 0 0 1 0; }
+.story-cell:selected .story-row { -fx-background-color: -at-border, -at-surface, -at-selection; -fx-background-insets: 0, 0 0 1 0, 0 0 1 0; }
+.story-row .story-new { -fx-fill: -at-accent; }
+.story-row .story-title { -fx-font-size: 13px; -fx-text-fill: -at-text; }
+.story-row .story-time, .story-row .story-source { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.story-notice { -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 0 4 0 4; -fx-text-fill: -at-warn; -fx-border-color: -at-warn; -fx-border-radius: 3; -fx-background-color: transparent; }
+.story-value { -fx-font-size: 11px; -fx-text-fill: -at-accent; -fx-cursor: hand; }
+.story-value:hover { -fx-underline: true; }
+
+/* The open story. */
+.story-reader { -fx-background-color: -at-surface; }
+.story-reader > .stack-pane > .scroll-pane, .story-reader > .stack-pane > .scroll-pane > .viewport { -fx-background-color: transparent; }
+.story-reader .scroll-pane { -fx-padding: 0; -fx-border-width: 0; -fx-background-insets: 0; }
+.story-reader .story-actions { -fx-padding: 4 6 0 6; -fx-alignment: center-left; }
+.story-reader .story-page { -fx-padding: 6 16 20 16; }
+.story-reader .story-kind { -fx-font-size: 0.85em; -fx-text-fill: -at-text-muted; }
+.story-reader .story-headline { -fx-font-size: 1.4em; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.story-reader .story-value { -fx-font-size: 0.95em; }
+.story-reader .story-text { -fx-fill: -at-text; -fx-text-fill: -at-text; -fx-line-spacing: 3; }
+.story-reader .story-brief { -fx-background-color: -at-accent-soft; -fx-background-radius: 4; -fx-padding: 8 10 9 10; }
+.story-reader .story-section { -fx-font-size: 0.85em; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.story-reader .story-note { -fx-font-size: 0.85em; -fx-text-fill: -at-text-muted; }
+.story-reader .story-time { -fx-font-size: 0.85em; -fx-text-fill: -at-text-muted; }
+.story-reader .story-said { -fx-font-size: 0.95em; -fx-text-fill: -at-text; }
+.story-reader .hyperlink { -fx-padding: 0; -fx-border-color: transparent; }
