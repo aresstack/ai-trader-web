@@ -45,7 +45,8 @@ class OwnDataTest {
         assertLeftOut("logs/aitrader-0.log", "chart-memory/a.json", "sound/bank.sf2", "demo/watchlists.xml", "backup/a.zip",
                 "restore/order.json", "backup.json", "informer/index-catalog.json", "informer/index-memberships/DE1/1.json",
                 "informer/python/pyodide.js", "research/history/a.bars.gz", "research/evidence/evidence.mv.db",
-                "research/something-new/cache/page.json", "research/etf/etf-pages.json", "research/events/finviz-fetches.properties",
+                "research/something-new/cache/page.json", "research/etf/etf-pages.json",
+                "research/briefing/headlines/demo.json", "trading/exchange-rates.json", "research/events/finviz-fetches.properties",
                 "research/news/marketaux-budget.properties", "watchlists.xml.bak", "drawings.json.tmp", "research/insight/analysis.trace.db");
     }
 

@@ -10,9 +10,16 @@ import com.aresstack.aitrader.application.backup.RestoreResult;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import demo.ui.fx.DemoMode;
+import demo.ui.fx.header.FxStatusBar;
+import demo.ui.fx.header.FxStatusBarRegistry;
+import demo.ui.fx.ui.Dialogs;
 import demo.ui.fx.workspace.DesktopContext;
+import javafx.application.Platform;
+import javafx.scene.control.Alert;
+import javafx.stage.Window;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -106,18 +113,23 @@ public final class BackupDesk implements AutoCloseable {
         return zone;
     }
 
+    /** To be called before the features are installed: one with a database that stays open names it to {@link LiveFiles}. */
+    public void provide(ResearchServices services) {
+        services.provide(Backups.class, backups);
+        services.provide(LiveFiles.class, live);
+    }
+
     /**
      * Starts the daily states once the windows are there.
      *
      * @param open brings the settings' page about the backups on screen
      */
     public void start(DesktopContext context, Runnable open) {
-        context.research().provide(Backups.class, backups);
         context.research().find(H2Warehouse.class).ifPresent(warehouse -> live.add("research/insight/" + H2Warehouse.FILE, warehouse));
         describe(context);
         Notifications notices = context.research().findOr(Notifications.class, new Notifications());
         worker.scheduleWithFixedDelay(() -> daily(notices, open), FIRST.toMillis(), AGAIN.toMillis(), TimeUnit.MILLISECONDS);
-        backups.restored().ifPresent(result -> tell(notices, result, open));
+        backups.restored().ifPresent(this::tell);
     }
 
     private void daily(Notifications notices, Runnable open) {
@@ -135,12 +147,22 @@ public final class BackupDesk implements AutoCloseable {
         }
     }
 
-    private void tell(Notifications notices, RestoreResult result, Runnable open) {
+    /** What became of the state that was to be brought back; only what went wrong stands in the way. */
+    private void tell(RestoreResult result) {
         String when = StateWords.when(result.state(), clock.instant(), zone);
-        notices.tell(result.worked()
-                ? new Notice("backup-restored", Notice.Kind.INFO, "Stand zurückgeholt: " + when,
-                "Der Stand von vorher ist auch noch da.", null, clock.instant(), open)
-                : new Notice("backup-restored", Notice.Kind.PROBLEM, "Stand nicht zurückgeholt: " + when, result.problem(), null, clock.instant(), open));
+        Platform.runLater(() -> {
+            FxStatusBar bar = FxStatusBarRegistry.get();
+            if (result.worked()) {
+                if (bar != null) bar.showMessage("Zurückgeholt: Stand " + when);
+                return;
+            }
+            Alert alert = new Alert(Alert.AlertType.WARNING, result.problem());
+            alert.setTitle("Stand " + when + " nicht zurückgeholt");
+            alert.setHeaderText(null);
+            Window.getWindows().stream().filter(Window::isFocused).findFirst().ifPresent(alert::initOwner);
+            Dialogs.decorate(alert);
+            alert.show();
+        });
     }
 
     // ── How much there is of each kind ────────────────────────
@@ -148,16 +170,17 @@ public final class BackupDesk implements AutoCloseable {
     private void describe(DesktopContext context) {
         backups.describe(BackupPart.WATCHLISTS, () -> {
             var lists = context.watchlists().all();
-            return StateWords.amount(lists.size(), "Liste", "Listen") + ", "
-                    + StateWords.amount(lists.stream().mapToInt(list -> list.entries().size()).sum(), "Wert", "Werte");
+            return StateWords.together(StateWords.amount(lists.size(), "Liste", "Listen"),
+                    StateWords.amount(lists.stream().mapToInt(list -> list.entries().size()).sum(), "Wert", "Werte"));
         });
-        backups.describe(BackupPart.DRAWINGS, () -> StateWords.amount(drawings(), "Zeichnung", "Zeichnungen"));
-        backups.describe(BackupPart.CONVERSATIONS, () -> StateWords.amount(messages(), "Nachricht", "Nachrichten"));
-        backups.describe(BackupPart.COMPANIES, () -> StateWords.amount(companies(), "Firma", "Firmen"));
+        backups.describe(BackupPart.DRAWINGS, () -> StateWords.together(StateWords.amount(drawings(), "Zeichnung", "Zeichnungen")));
+        backups.describe(BackupPart.CONVERSATIONS, () -> StateWords.together(StateWords.amount(messages(), "Nachricht", "Nachrichten")));
+        backups.describe(BackupPart.COMPANIES, () -> StateWords.together(StateWords.amount(companies(), "Firma", "Firmen")));
         backups.describe(BackupPart.IDEAS, () -> context.research().find(Insights.class).map(insights ->
-                StateWords.amount(insights.hypotheses().size(), "These", "Thesen") + ", "
-                        + StateWords.amount(insights.reports().size(), "Bericht", "Berichte")).orElse(""));
-        backups.describe(BackupPart.TRADING, () -> StateWords.amount(context.trading().plans().plans().size(), "Handelsplan", "Handelspläne"));
+                StateWords.together(StateWords.amount(insights.hypotheses().size(), "These", "Thesen"),
+                        StateWords.amount(insights.reports().size(), "Bericht", "Berichte"))).orElse(""));
+        backups.describe(BackupPart.TRADING, () ->
+                StateWords.together(StateWords.amount(context.trading().plans().plans().size(), "Handelsplan", "Handelspläne")));
     }
 
     private long drawings() {

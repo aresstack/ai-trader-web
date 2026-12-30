@@ -9,6 +9,8 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** How states are named for the user: "heute 09:12", "Mo 28.12. 09:01 · vor dem Zurückholen", "1,2 MB". */
 public final class StateWords {
@@ -47,8 +49,14 @@ public final class StateWords {
         return String.format(Locale.GERMANY, "%.1f MB", bytes / (1024.0 * 1024));
     }
 
-    /** "1 Liste", "3 Listen". */
+    /** "1 Liste", "3 Listen"; nothing where there is none. */
     public static String amount(long number, String one, String many) {
-        return String.format(Locale.GERMANY, "%,d %s", number, number == 1 ? one : many);
+        return number == 0 ? "" : String.format(Locale.GERMANY, "%,d %s", number, number == 1 ? one : many);
+    }
+
+    /** "2 Listen, 25 Werte": the amounts there are; "leer" when there is none. */
+    public static String together(String... amounts) {
+        String text = Stream.of(amounts).filter(amount -> !amount.isEmpty()).collect(Collectors.joining(", "));
+        return text.isEmpty() ? "leer" : text;
     }
 }

@@ -207,6 +207,7 @@ public final class AiTraderApplication extends Application {
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
+        backups.provide(research);
         research.provide(com.aresstack.aitrader.application.currency.CurrencyRates.class, rates);
         // Orders: the demo sends to its simulated order book; a real connection reads costs and stays locked.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
@@ -232,6 +233,8 @@ public final class AiTraderApplication extends Application {
         settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null))
                 .backups(backups);
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
+        // A window that needs a setting opens the page it is on.
+        research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);

@@ -34,6 +34,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
@@ -194,6 +195,8 @@ class SettingsWindowTest {
                     for (Labeled text : below(cards, Labeled.class)) {
                         // A choice may shorten its entry, its list shows it whole.
                         if (!shown(text) || text.getText() == null || inside(text, ComboBox.class) || inside(text, ColorPicker.class)) continue;
+                        // A path may be shortened in its middle, its tooltip shows it whole.
+                        if (text.getTextOverrun() == OverrunStyle.CENTER_ELLIPSIS && text.getTooltip() != null) continue;
                         if (text.lookup(".text") instanceof Text drawn) {
                             assertEquals(text.getText().replaceAll("\\s", ""), drawn.getText().replaceAll("\\s", ""), where + ": shortened");
                         }
@@ -472,10 +475,10 @@ class SettingsWindowTest {
         assertEquals("appearance", nav().chosen().id(), "from inside a page as well");
         press(KeyCode.PAGE_UP, true, false);
         press(KeyCode.PAGE_UP, true, false);
-        assertEquals("login", nav().chosen().id(), "before the first comes the last");
+        assertEquals("backup", nav().chosen().id(), "before the first comes the last");
         close();
         open(null, LARGE);
-        assertEquals("login", nav().chosen().id());
+        assertEquals("backup", nav().chosen().id());
         close();
         open("sound", LARGE);
         assertEquals("sound", nav().chosen().id(), "a caller can ask for a page");

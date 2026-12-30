@@ -65,7 +65,7 @@ final class BackupPage extends SettingsPage {
         save.setId("backup-now");
         states.setId("backup-states");
         states.setPrefWidth(300);
-        states.setPlaceholder(new Label("Noch keine Sicherung"));
+        states.setPromptText("noch keiner");
         Controls.named(states, state -> StateWords.entry(state, desk.clock().instant(), desk.zone()));
         look.setId("backup-look");
         file.setId("backup-file");
@@ -84,15 +84,15 @@ final class BackupPage extends SettingsPage {
                         + "Die letzten zehn bleiben erhalten.")
                 .check(daily, null)
                 .row("Ordner", "Am sichersten ist ein Ordner auf einem anderen Laufwerk oder in einer Cloud: Er überlebt auch einen Defekt "
-                        + "dieses Rechners.", folder, change)
-                .row("Letzte Sicherung", last, save)
+                        + "dieses Rechners.", Controls.beside(folder, change))
+                .row("Letzte Sicherung", Controls.beside(last, save))
                 .row("Nie enthalten", new Label("KeePass-Datei und Zugangsschlüssel"));
         section("Stand zurückholen")
-                .row("Stand", "Vor dem Zurückholen sehen Sie, was sich ändert, und wählen aus.", states, look)
-                .row("Aus einer Datei", file, chosen);
+                .row("Stand", "Vor dem Zurückholen sehen Sie, was sich ändert, und wählen aus.", Controls.beside(states, look))
+                .row("Aus einer Datei", Controls.beside(file, chosen));
         section("Umzug auf einen anderen Rechner")
                 .row("Alles in eine Datei", "Starten Sie das Programm auf dem anderen Rechner und wählen Sie die Datei dort unter "
-                        + "„Aus einer Datei“ aus. Die KeePass-Datei nehmen Sie getrennt mit.", take, taken);
+                        + "„Aus einer Datei“ aus. Die KeePass-Datei nehmen Sie getrennt mit.", Controls.beside(take, taken));
 
         daily.setOnAction(event -> background(last, () -> {
             desk.backups().change(settings.withDaily(daily.isSelected()));

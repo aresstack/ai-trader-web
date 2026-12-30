@@ -41,6 +41,8 @@ class StateWordsTest {
         assertEquals("1,2 MB", StateWords.size(1_258_291));
         assertEquals("1 Liste", StateWords.amount(1, "Liste", "Listen"));
         assertEquals("1.234 Werte", StateWords.amount(1234, "Wert", "Werte"));
+        assertEquals("1 These", StateWords.together(StateWords.amount(1, "These", "Thesen"), StateWords.amount(0, "Bericht", "Berichte")));
+        assertEquals("leer", StateWords.together(StateWords.amount(0, "These", "Thesen")));
     }
 
     @Test void whereNobodyCountsTheLastChangeIsNamed() {
