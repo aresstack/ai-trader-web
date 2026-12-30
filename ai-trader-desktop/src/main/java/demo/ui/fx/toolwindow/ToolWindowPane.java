@@ -44,6 +44,7 @@ final class ToolWindowPane extends BorderPane {
         if (own != null) {
             header.titleProperty().bind(own.title());
             header.setTitleLead(own.lead());
+            header.setTitleCard(own.card());
             if (own.centre() != null) header.setCentre(own.centre(), own.beside(), own.controls());
         }
         setTop(header);

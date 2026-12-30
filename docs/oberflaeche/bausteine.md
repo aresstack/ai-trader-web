@@ -129,6 +129,14 @@ Knopf zum Kopieren, bei einem Schein auch Art, Basiswert, Basispreis und Laufzei
 `context.research()`. In der Titelleiste jedes Fensters ist sie schon da. Die Karte steht unter dem Feld, bei wenig Platz darüber,
 und bleibt immer ganz auf dem Bildschirm.
 
+## Karte am Fensternamen: `titleCard`
+
+Was man nur ab und zu wissen will, muss nicht dauernd im Fenster stehen. `WorkspacePanel.titleCard()` gibt den Inhalt
+einer Karte, die unter dem Fensternamen aufklappt, solange die Maus dort oder auf der Karte ruht. Sie wird bei jedem
+Öffnen neu gefragt; `null` heißt nichts. Dahinter steht `HoverIntent`: öffnet nach der eingestellten Tooltip-Wartezeit,
+überbrückt den Weg vom Auslöser zur Karte und schließt, wenn die Maus beides verlassen hat. Für alles andere, das nur
+unter der Maus aufgehen soll, ist es ebenfalls gedacht (Karte eines Landes auf der Weltkugel).
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei

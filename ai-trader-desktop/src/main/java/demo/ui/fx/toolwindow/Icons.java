@@ -61,6 +61,7 @@ public final class Icons {
     /** Working something out: a pocket calculator. */
     public static final String CALCULATOR = "M6 3 H18 V21 H6 Z M9 6.5 H15 V9 H9 Z M9.5 12.5 H9.51 M12 12.5 H12.01 M14.5 12.5 H14.51 M9.5 15 H9.51 M12 15 H12.01 M14.5 15 H14.51 M9.5 17.5 H9.51 M12 17.5 H12.01 M14.5 17.5 H14.51";
     public static final String CHEVRON_DOWN = "M6 9 L12 15 L18 9";
+    public static final String CHEVRON_UP = "M6 15 L12 9 L18 15";
     public static final String LAYERS = "M3 17 L7 12 L10 15 L14 8 L17 11 L21 5 M3 20 L7 16 L10 18 L14 13 L17 15 L21 11";
     public static final String GLOBE = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M3 12 H21 M12 3 C8.5 6.5 8.5 17.5 12 21 M12 3 C15.5 6.5 15.5 17.5 12 21";
     public static final String BUILDING = "M4 20 H20 M6 20 V5 H14 V20 M14 11 H18 V20 M8.5 8 H9.5 M11 8 H12 M8.5 11 H9.5 M11 11 H12 M8.5 14 H9.5 M11 14 H12 M9 20 V17 H11 V20";

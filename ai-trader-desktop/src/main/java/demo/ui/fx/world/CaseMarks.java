@@ -19,8 +19,8 @@ final class CaseMarks {
     private CaseMarks() {
     }
 
-    static GlobePane.Marks of(WorldView view, CaseRow chosen, WorldSubject subject) {
-        Map<String, Integer> counts = view.byCountry();
+    /** @param counts how many of the events that pass the filters run in each country */
+    static GlobePane.Marks of(Map<String, Integer> counts, CaseRow chosen, WorldSubject subject) {
         int most = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
         Map<String, Double> strength = new HashMap<>();
         counts.forEach((code, count) -> strength.put(code, FAINT * WorldText.heat(count, most)));
