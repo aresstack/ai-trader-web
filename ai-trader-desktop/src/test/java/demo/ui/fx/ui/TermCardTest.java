@@ -12,6 +12,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.Popup;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,6 +97,63 @@ class TermCardTest {
         mouse(own, MouseEvent.MOUSE_ENTERED);
         Thread.sleep(400);
         assertNull(TermCard.showing());
+    }
+
+    @Test void inAListTheCardStandsBesideAndGoesWithIt() throws Exception {
+        Label first = new Label("Omega"), second = new Label("Zweiter Eintrag");
+        VBox entries = new VBox(first, second);
+        Popup list = new Popup();
+        onFx(() -> {
+            entries.setMinWidth(180);
+            Terms.explain(first, "Omega", entries);
+            list.getContent().add(entries);
+            list.show(stage, stage.getX() + 20, stage.getY() + 40);
+            return null;
+        });
+        mouse(first, MouseEvent.MOUSE_ENTERED);
+        await(() -> TermCard.showing() != null);
+        double[] sides = onFx(() -> new double[]{entries.localToScreen(entries.getLayoutBounds()).getMaxX(),
+                TermCard.showing().localToScreen(TermCard.showing().getLayoutBounds()).getMinX()});
+        assertTrue(sides[1] >= sides[0], "the other entries stay free");
+        onFx(() -> {
+            ((Hyperlink) TermCard.showing().getChildren().getLast()).fire();
+            return null;
+        });
+        assertEquals(List.of("Omega"), opened);
+        assertFalse(list.isShowing(), "the list would lie on top of the entry");
+    }
+
+    @Test void besideAListTheUserReadsWhatTheyHaveOpenedThere() throws Exception {
+        Label entry = new Label("Omega");
+        Popup list = new Popup(), figures = new Popup();
+        onFx(() -> {
+            Terms.explain(entry, "Omega", entry);
+            list.getContent().add(entry);
+            list.show(stage, stage.getX() + 20, stage.getY() + 40);
+            figures.getContent().add(new Label("Alle Zahlen"));
+            figures.show(entry, stage.getX() + 200, stage.getY() + 40);
+            return null;
+        });
+        mouse(entry, MouseEvent.MOUSE_ENTERED);
+        Thread.sleep(400);
+        assertNull(TermCard.showing());
+        onFx(() -> {
+            list.hide();
+            return null;
+        });
+    }
+
+    @Test void aMenuLeadsToTheWholeEntry() throws Exception {
+        onFx(() -> {
+            Terms.question("Omega").fire();
+            return null;
+        });
+        assertEquals(List.of("Omega"), opened);
+        onFx(() -> {
+            Terms.setMore(null);
+            return null;
+        });
+        assertTrue(onFx(() -> Terms.question("Omega").isDisable()), "nobody there who could open it");
     }
 
     private static void mouse(Node node, EventType<MouseEvent> type) throws Exception {

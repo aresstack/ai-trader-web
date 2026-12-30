@@ -5,17 +5,18 @@ import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataAggregation;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
-import com.aresstack.aitrader.application.trading.marketdata.PriceSourceTable;
 import com.aresstack.aitrader.application.trading.marketdata.UnderlyingRequest;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.marketdata.ConsolidatedPrice;
+import com.aresstack.aitrader.domain.trading.marketdata.PriceGrade;
 import com.aresstack.aitrader.domain.trading.marketdata.PriceKind;
 import com.aresstack.aitrader.domain.trading.marketdata.PriceUse;
 import com.aresstack.aitrader.domain.trading.marketdata.SourceRating;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -45,16 +46,12 @@ class DemoPriceSourcesTest {
         assertTrue(Finding.contains(price.findings(), ConsolidatedPrice.SOURCE_LAGGING));
     }
 
-    @Test void tableNamesGradeAndSuitabilityPerSource() {
-        List<PriceSourceTable.Row> rows = PriceSourceTable.rows(picture());
+    @Test void theIndicationComesFirstThenWhatIsCalculatedFromAProductThenTheLateThirdParty() {
+        List<SourceRating> ratings = picture().ratings();
 
-        assertEquals("B", rows.get(0).grade());
-        assertEquals("100,04", rows.get(0).price());
-        assertEquals("C", rows.get(1).grade());
-        assertEquals("D", rows.get(2).grade());
-        assertTrue(rows.stream().allMatch(row -> row.tradable().equals("nein") && row.order().equals("–")));
-        assertEquals("✓", rows.get(2).analysis());
-        assertEquals("–", rows.get(2).alert());
-        assertTrue(PriceSourceTable.selection(picture()).get(2).endsWith("keine geeignete Quelle"));
+        assertEquals(List.of(PriceGrade.LIVE_INDICATIVE, PriceGrade.DERIVED, PriceGrade.DELAYED), ratings.stream().map(SourceRating::grade).toList());
+        assertEquals(0, ratings.getFirst().normalized().orElseThrow().compareTo(new BigDecimal("100.04")));
+        assertTrue(ratings.getLast().usableFor(PriceUse.ANALYSIS));
+        assertFalse(ratings.getLast().usableFor(PriceUse.ALERT));
     }
 }

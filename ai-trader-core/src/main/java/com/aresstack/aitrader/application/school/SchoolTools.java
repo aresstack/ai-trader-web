@@ -1,9 +1,13 @@
 package com.aresstack.aitrader.application.school;
 
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolTopic;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.school.Course;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
 import com.aresstack.aitrader.domain.school.HowTo;
@@ -26,19 +30,22 @@ public final class SchoolTools {
     private static final long PATIENCE_MILLIS = 12_000;
 
     private final Supplier<Schooling> school;
+    private final Supplier<Evidence> evidence;
     private final Supplier<SchoolStage> windows;
 
-    private SchoolTools(Supplier<Schooling> school, Supplier<SchoolStage> windows) {
+    private SchoolTools(Supplier<Schooling> school, Supplier<Evidence> evidence, Supplier<SchoolStage> windows) {
         this.school = school;
+        this.evidence = evidence;
         this.windows = windows;
     }
 
     /**
-     * @param school asked with every call; it may wait until the lessons are read
-     * @param stage  null from it while the program has no window to show anything in
+     * @param school   asked with every call; it may wait until the lessons are read
+     * @param evidence how often a pattern or a signal was right
+     * @param stage    null from it while the program has no window to show anything in
      */
-    public static void register(DeskToolbox toolbox, Supplier<Schooling> school, Supplier<SchoolStage> stage) {
-        SchoolTools tools = new SchoolTools(school, stage);
+    public static void register(DeskToolbox toolbox, Supplier<Schooling> school, Supplier<Evidence> evidence, Supplier<SchoolStage> stage) {
+        SchoolTools tools = new SchoolTools(school, evidence, stage);
         toolbox.topic(ToolTopic.of("school", "the trading school: what a term means, how something is done when trading or in this program, and "
                         + "lessons the user can take",
                 "Fragt der Nutzer, was ein Begriff heißt oder wie etwas beim Handeln oder im Programm geht (etwa: Wie wähle ich einen "
@@ -72,8 +79,9 @@ public final class SchoolTools {
                                 + ". Leave out to see where the lesson is.", DeskTool.Kind.TEXT, false)),
                         arguments -> DeskToolResult.text(tools.control(text(arguments, "action")))))
                 .register(new DeskTool("school_term",
-                        "What a technical term means, from the program's glossary: explanation, an example with numbers, what to look out for. "
-                                + "Use its words when you explain a term. With show the user sees the place in the program where it stands.",
+                        "What a technical term means, from the program's glossary: explanation, an example with numbers, what to look out for, and "
+                                + "for a pattern or a signal how often it was right. Use its words when you explain a term. With show the user sees "
+                                + "the place in the program where it stands.",
                         List.of(new DeskTool.Parameter("term", "The term, e.g. Omega or Basispreis.", DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("show", "true to show the user where it stands.", DeskTool.Kind.FLAG, false)),
                         arguments -> DeskToolResult.text(tools.term(text(arguments, "term"), flag(arguments, "show")))))
@@ -189,6 +197,7 @@ public final class SchoolTools {
         text.append("\n").append(term.brief());
         if (!term.example().isEmpty()) text.append("\nBeispiel: ").append(term.example());
         if (!term.watch().isEmpty()) text.append("\nDarauf achten: ").append(term.watch());
+        measured(term, text);
         if (!term.related().isEmpty()) text.append("\nGehört dazu: ").append(String.join(", ", term.related()));
         schooling.library().lesson(term.lesson()).ifPresent(lesson -> text.append("\nLektion dazu: ").append(line(schooling, lesson)));
         if (show && term.show() != null) {
@@ -198,6 +207,17 @@ public final class SchoolTools {
             text.append("\nDafür gibt es im Programm keine eigene Stelle.");
         }
         return text.toString();
+    }
+
+    /** How often what the term stands for was right; that nothing is measured is said as well, before somebody invents a figure. */
+    private void measured(GlossaryTerm term, StringBuilder text) {
+        Evidence measured = evidence.get();
+        for (String signal : term.evidence()) {
+            text.append("\nGemessen, ").append(measured.subject(signal).map(EvidenceSubject::label).orElse(signal)).append(": ")
+                    .append(measured.closest(signal, Situation.ANY).map(report -> EvidenceText.sentence(report) + " (" + EvidenceText.basis(report) + ")")
+                            .orElse("noch keine Zahlen.")).append(" [").append(signal).append(']');
+        }
+        if (!term.evidence().isEmpty()) text.append("\nMehr dazu, auch für die Lage einer Aktie, sagt evidence_ask.");
     }
 
     private String howTo(String question, boolean show) {

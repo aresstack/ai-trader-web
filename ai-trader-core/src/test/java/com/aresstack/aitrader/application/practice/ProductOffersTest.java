@@ -34,7 +34,7 @@ class ProductOffersTest {
     private static final TraderProfile USUAL = TraderProfile.standard();
 
     private static Pointed at(String price) {
-        return new Pointed(new BigDecimal(price), new BigDecimal("100"), "EUR");
+        return new Pointed(ProductOffers.meant(new BigDecimal(price)), new BigDecimal("100"), "EUR");
     }
 
     @Test void withoutAPriceTheUsualExpectationIsAskedForTheKindsTheUserTrades() {
@@ -71,6 +71,22 @@ class ProductOffersTest {
         assertEquals(View.FALLS, down.view());
         assertEquals(new BigDecimal("90"), down.target());
         assertEquals(new BigDecimal("105"), down.stop());
+    }
+
+    @Test void whatIsEnteredForTheShareCountsAsItIs() {
+        assertEquals(new BigDecimal("108.03"), ProductOffers.requests(SHARE, USUAL, new Pointed(new BigDecimal("108.03"), new BigDecimal("100"), "EUR"))
+                .getFirst().expectation().target(), "to the cent");
+        assertEquals(new BigDecimal("97.5"), stop("110", "97.5"));
+        assertEquals(new BigDecimal("95"), stop("110", "101"), "above the price it cannot be the stop of a rise");
+        assertEquals(new BigDecimal("95"), stop("110", "100"), "nor at the price");
+        assertEquals(new BigDecimal("95"), stop("110", "0"));
+        Expectation down = ProductOffers.requests(SHARE, USUAL.withRisingOnly(false), new Pointed(new BigDecimal("90"), new BigDecimal("100"), "EUR",
+                new BigDecimal("102"))).getFirst().expectation();
+        assertEquals(new BigDecimal("102"), down.stop(), "for a fall it lies above");
+    }
+
+    private static BigDecimal stop(String target, String stop) {
+        return ProductOffers.requests(SHARE, USUAL, new Pointed(new BigDecimal(target), new BigDecimal("100"), "EUR", new BigDecimal(stop))).getFirst().expectation().stop();
     }
 
     @Test void aPriceThatSaysNothingLeavesTheUsualExpectation() {

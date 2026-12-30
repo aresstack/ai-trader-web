@@ -40,7 +40,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -68,7 +67,8 @@ final class GlobePane extends BorderPane {
     enum Mode {
         CASES("Vorgänge", "Welche Länder der gewählte Vorgang betrifft und wo sonst etwas läuft", Icons.ALERT),
         MARKETS("Kurse", "Leitindex je Land, Veränderung zum Vortag", Icons.LINE_CHART),
-        EVENTS("Termine", "Wirtschaftsdaten, Notenbanken und Politik der nächsten Tage", Icons.CALENDAR);
+        EVENTS("Termine", "Wirtschaftsdaten, Notenbanken und Politik der nächsten Tage", Icons.CALENDAR),
+        INDUSTRIES("Branchen", "Wofür die Länder bekannt sind, oder wo eine Branche zu Hause ist", Icons.SECTOR);
 
         private final String label;
         private final String hint;
@@ -140,8 +140,10 @@ final class GlobePane extends BorderPane {
     /** What the user wants to see; while there is no data for it the events are shown, and it comes back by itself. */
     private Mode wanted;
     private Marks marks = Marks.NONE;
+    /** The industries of the countries; null until they have been read. */
+    private IndustryMap industries;
     /** The events of a country for its card, when they stand nowhere else. */
-    private Function<String, List<GlobeView.CardRow>> events = code -> List.of();
+    private Function<String, List<CountryCard.Row>> events = code -> List.of();
     private WorldSituation.Releases releases = new WorldSituation.Releases(List.of(), true, List.of());
     private WorldEvents dates = WorldEvents.none();
     private LocalDate datesOf;
@@ -223,7 +225,7 @@ final class GlobePane extends BorderPane {
     /** Whether the data of a mode that cannot be chosen yet are being read right now. */
     private boolean reading(Mode value) {
         if (available.contains(value)) return false;
-        return value == Mode.MARKETS && loading() && !time.future() || value == Mode.EVENTS && datesOf == null;
+        return value == Mode.MARKETS && loading() && !time.future() || value == Mode.EVENTS && datesOf == null || value == Mode.INDUSTRIES;
     }
 
     /** One of the buttons is always down: the mode that is shown. */
@@ -279,8 +281,14 @@ final class GlobePane extends BorderPane {
         paint();
     }
 
+    /** The industries were read, another one was chosen, or its shares moved. */
+    void show(IndustryMap map) {
+        industries = map;
+        paint();
+    }
+
     /** @param byCode the running events of a country as rows of its card; none where they stand beside the globe anyway */
-    void showEvents(Function<String, List<GlobeView.CardRow>> byCode) {
+    void showEvents(Function<String, List<CountryCard.Row>> byCode) {
         events = byCode;
         globe.refresh();
     }
@@ -432,65 +440,57 @@ final class GlobePane extends BorderPane {
         Set<Mode> now = EnumSet.of(Mode.CASES);
         if (!future && !prices.moves(day).isEmpty()) now.add(Mode.MARKETS);
         if (!events.byCountry().isEmpty()) now.add(Mode.EVENTS);
+        if (industries != null) now.add(Mode.INDUSTRIES);
         available.retainAll(now);
         available.addAll(now);
         reads.set(reads.get() + 1);
         modeReasons.get(Mode.MARKETS).setText(Mode.MARKETS.label + ": " + WorldText.markets(prices, day, indexes.size(), loading(), future));
         modeReasons.get(Mode.EVENTS).setText(Mode.EVENTS.label + ": " + (datesOf == null ? "werden gelesen" : WorldText.events(events, EVENT_DAYS, releases.calendar())));
+        modeReasons.get(Mode.INDUSTRIES).setText(Mode.INDUSTRIES.label + ": werden gelesen");
         mark();
         listener.learnt();
-        WorldTexture.Palette palette = WorldTexture.Palette.dark();
-        Marks shown = marks;
-        int most = events.most();
+        MapLayer layer = switch (mode()) {
+            case CASES -> new MapLayer.Cases(marks);
+            case MARKETS -> new MapLayer.Prices(prices, day);
+            case EVENTS -> new MapLayer.Dates(events, EVENT_DAYS);
+            case INDUSTRIES -> industries;
+        };
         globe.showFacts(code -> facts(code, prices, events, day, future));
-        globe.showCounts(shown.counts());
-        globe.showColours(switch (mode()) {
-            case CASES -> code -> WorldTexture.heated(palette, shown.strength().getOrDefault(code, 0.0));
-            case MARKETS -> code -> prices.move(code, day).map(move -> WorldTexture.moved(move.percent())).orElse(null);
-            case EVENTS -> code -> WorldTexture.heated(palette, WorldText.heat(events.count(code), most));
-        });
-        legend(most);
+        globe.showSigns(layer.signs());
+        globe.showHints(layer::hint);
+        globe.showColours(layer::colour, layer.atlas());
+        MapLayer.Scale scale = layer.scale();
+        if (scale == null) globe.hideLegend();
+        else globe.showLegend(scale.look(), scale.meaning());
         globe.refresh();
     }
 
-    /** The scale at the bottom right of the globe; its tooltip says what the colours mean in this mode. */
-    private void legend(int mostDates) {
-        switch (mode()) {
-            case CASES -> globe.showLegend("heat", (marks.about().isEmpty() ? "" : "Kräftig: " + marks.about() + ". ")
-                    + "Schwach: Länder, in denen sonst etwas läuft. Die Zahl nennt, zu wie vielen laufenden Vorgängen ein Land gehört.");
-            case MARKETS -> globe.showLegend("moves", String.format(Locale.GERMANY,
-                    "Kurse: Veränderung des Leitindex eines Landes gegenüber dem Schluss des Handelstags davor. "
-                            + "Volles Rot ab −%1$.0f %%, volles Grün ab +%1$.0f %%, dazwischen entsprechend blasser, "
-                            + "grau bei weniger als 0,05 %%. Länder ohne Leitindex oder ohne Kurs bleiben ungefärbt.",
-                    WorldTexture.FULL_MOVE));
-            case EVENTS -> globe.showLegend("heat", "Termine: wie viele Termine ein Land in den nächsten "
-                    + EVENT_DAYS + " Tagen hat. Voll gefärbt ist das Land mit den meisten"
-                    + (mostDates > 0 ? " (derzeit " + mostDates + ")" : "") + ", die übrigen im Verhältnis dazu; "
-                    + "ein Land ohne Termin bleibt ungefärbt.");
+    /** What the card of a country says: its industries while the map shows them, otherwise its index, events and coming dates. */
+    private GlobeView.CountryFacts facts(String code, WorldMarkets prices, WorldEvents events, LocalDate day, boolean future) {
+        if (mode() == Mode.INDUSTRIES) {
+            return new GlobeView.CountryFacts(false, industries.sections(code), industries.hint(code), "Für dieses Land ist keine Firmenliste vorhanden.");
         }
-    }
-
-    /** What the card of a country says about its index and its coming dates. */
-    private List<GlobeView.CardSection> facts(String code, WorldMarkets prices, WorldEvents events, LocalDate day, boolean future) {
-        List<GlobeView.CardSection> sections = new ArrayList<>();
+        List<CountryCard.Section> sections = new ArrayList<>();
         Optional<LeadIndex> index = indexes.stream().filter(candidate -> candidate.countryCode().equals(code)).findFirst();
         if (index.isPresent() && !future) {
-            GlobeView.CardRow row = prices.move(code, day)
-                    .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move, dayState(code, move))))
-                    .orElseGet(() -> new GlobeView.CardRow(index.get().name(), noPrice(code, prices)));
-            sections.add(new GlobeView.CardSection("Leitindex", List.of(row)));
+            CountryCard.Row row = prices.move(code, day)
+                    .map(move -> new CountryCard.Row(WorldText.move(move), WorldText.moveNote(move, dayState(code, move))))
+                    .orElseGet(() -> new CountryCard.Row(index.get().name(), noPrice(code, prices)));
+            sections.add(new CountryCard.Section("Leitindex", List.of(row)));
         }
-        List<GlobeView.CardRow> running = this.events.apply(code);
-        if (!running.isEmpty()) sections.add(new GlobeView.CardSection(WorldText.events(marks.counts().getOrDefault(code, running.size())), running));
+        List<CountryCard.Row> running = this.events.apply(code);
+        if (!running.isEmpty()) sections.add(new CountryCard.Section(WorldText.events(marks.counts().getOrDefault(code, running.size())), running));
         List<CalendarEntry> found = events.of(code);
         if (!found.isEmpty()) {
-            List<GlobeView.CardRow> rows = new ArrayList<>();
+            List<CountryCard.Row> rows = new ArrayList<>();
             int shown = mode() == Mode.EVENTS ? CARD_DATES : CARD_DATES_ASIDE;
-            for (CalendarEntry entry : found.subList(0, Math.min(shown, found.size()))) rows.add(new GlobeView.CardRow(WorldText.release(entry), ""));
-            if (found.size() > shown) rows.add(new GlobeView.CardRow(found.size() - shown == 1 ? "und ein weiterer" : "und " + (found.size() - shown) + " weitere", ""));
-            sections.add(new GlobeView.CardSection(found.size() == 1 ? "1 Termin" : found.size() + " Termine", rows));
+            for (CalendarEntry entry : found.subList(0, Math.min(shown, found.size()))) rows.add(new CountryCard.Row(WorldText.release(entry), ""));
+            if (found.size() > shown) rows.add(new CountryCard.Row(found.size() - shown == 1 ? "und ein weiterer" : "und " + (found.size() - shown) + " weitere", ""));
+            sections.add(new CountryCard.Section(found.size() == 1 ? "1 Termin" : found.size() + " Termine", rows));
         }
-        return sections;
+        String brief = sections.stream().flatMap(section -> section.lines().stream()).findFirst()
+                .map(line -> line instanceof CountryCard.Row row ? row.text() : "").orElse("");
+        return new GlobeView.CountryFacts(true, sections, brief, "Kein Handelsplatz und keine Termine hinterlegt.");
     }
 
     /**

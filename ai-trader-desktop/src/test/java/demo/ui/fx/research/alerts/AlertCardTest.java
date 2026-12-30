@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.conditions.KnockOutCondition;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.Pullback;
@@ -37,6 +38,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -126,6 +128,17 @@ class AlertCardTest {
         String card = card(warrant, "Deine Positionen seit dem Kauf:");
         assertTrue(card.contains(share.name() + ": " + AlertText.price(program.price(share), "EUR") + ", "), card);
         cards.shot("alerts-card-warrant.png");
+    }
+
+    @Test void aBarrierThatComesNearTellsWhatTheProductBrings() throws Exception {
+        Instrument turbo = program.instrument("DEMO-TL1");
+        Alert alert = desk().add(AlertRequest.of(turbo, null, desk().kinds().create(KnockOutCondition.KIND, Map.of("percent", "15"))));
+        await(turbo.name() + " says what it brings", () -> cards.saying(" bis Knock-out").contains("Dein Turbo Long 90,00 €: "));
+        String card = cards.saying(" bis Knock-out");
+        assertTrue(card.matches("(?s)" + turbo.name() + " nur noch .* bis Knock-out.*Schwelle 90,00 €\\R\\RDein Turbo Long 90,00 €: \\d,\\d\\d €, [+−][\\d,]+ % seit dem Kauf.*"), card);
+        assertTrue(desk().find(alert.id()).orElseThrow().unseen());
+        assertFalse(cards.any("Alarm gesetzt"), "that it was set is no news any more: " + cards.all());
+        cards.shot("alerts-card-knockout.png");
     }
 
     @Test void aFallComesWithTheReportOfTheDay() throws Exception {

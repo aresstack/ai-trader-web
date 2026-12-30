@@ -202,10 +202,8 @@ class GlobePaneTest {
         List<String> card = onFx(() -> texts("globe-card"));
         assertTrue(card.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith("\u00a0%")), card.toString());
         assertTrue(card.contains("Do. 31.12. 08:00 · Einzelhandelsumsatz"), card.toString());
-        // Two events run in Germany; their number sits on the country although the map shows prices.
-        if (onFx(() -> pane.globe().threeD())) {
-            assertTrue(onFx(() -> pane.lookupAll(".globe-badge").stream().anyMatch(node -> node.isVisible() && ((Label) node).getText().equals("2"))));
-        }
+        // What stands on a country belongs to the map shown: here what its index did, not how much is going on there.
+        assertTrue(standsOnGermany().matches("[+-]\\d+,\\d\u00a0%|0,0\u00a0%"), standsOnGermany());
         onFx(() -> {
             UiPreview.write(pane, "globe-markets-dark.png");
             return null;
@@ -222,6 +220,7 @@ class GlobePaneTest {
         assertTrue(status().contains("Stand Di. 22.12."), status());
         String heat = onFx(() -> pane.globe().legendMeaning());
         assertTrue(heat.startsWith("Kräftig: US-Zölle auf Autos. "), heat);
+        assertEquals("2", standsOnGermany(), "two events run there");
         // Away from now the moment stands on the globe itself, out of the mouse's way.
         Label moment = onFx(() -> (Label) pane.lookup(".globe-date"));
         assertTrue(onFx(() -> moment.isVisible() && moment.isMouseTransparent()));
@@ -338,6 +337,7 @@ class GlobePaneTest {
                 case MARKETS -> "Kurse: ";
                 case CASES -> "Kräftig: ";
                 case EVENTS -> "Termine: ";
+                case INDUSTRIES -> throw new AssertionError("no companies in this test");
             };
             assertTrue(globe.legendMeaning().startsWith(word), when + ": tooltip " + globe.legendMeaning());
             assertEquals(prices, globe.legendMeaning().contains("−2 %"), when + ": tooltip " + globe.legendMeaning());
@@ -470,6 +470,12 @@ class GlobePaneTest {
     }
 
     // ── Help ────────────────────────────────────────────────────
+
+    /** The text of the sign on Germany; without a 3D scene there are none, so the test asks what would stand there. */
+    private String standsOnGermany() throws Exception {
+        assumeTrue(onFx(() -> pane.globe().threeD()), "no 3D scene on this machine");
+        return onFx(() -> pane.globe().signs().shown().stream().filter(sign -> sign.code().equals("DE")).findFirst().orElseThrow().text());
+    }
 
     private String status() throws Exception {
         return onFx(() -> pane.status().stream().map(line -> line.text() + " " + line.more()).collect(java.util.stream.Collectors.joining("\n")));

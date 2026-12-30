@@ -2,6 +2,7 @@ package demo.ui.fx.ui;
 
 import javafx.scene.Node;
 import javafx.scene.control.Control;
+import javafx.scene.control.MenuItem;
 
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -16,7 +17,7 @@ import java.util.function.Function;
  * <p>Without a glossary, or for a term it does not know, nothing happens.
  */
 public final class Terms {
-    private static final String KEY = Terms.class.getName();
+    private static final String KEY = Terms.class.getName(), LIST = KEY + ".list";
     private static volatile Function<String, Optional<String>> glossary = term -> Optional.empty();
     private static volatile Consumer<String> more;
 
@@ -47,7 +48,22 @@ public final class Terms {
         return node;
     }
 
-    /** The term named at this node, e.g. for "What does this mean?" in a right-click menu. */
+    /** The same for an entry of a list: the card opens beside the list, so that it covers none of the other entries. */
+    public static <N extends Node> N explain(N entry, String term, Node list) {
+        entry.getProperties().put(LIST, list);
+        return explain(entry, term);
+    }
+
+    /** "Was ist das?" for the right-click menu of something that carries a name but has no room to explain it: opens the whole entry. */
+    public static MenuItem question(String term) {
+        MenuItem question = new MenuItem("Was ist das?");
+        question.setId("term-question");
+        question.setDisable(more == null);
+        question.setOnAction(event -> more.accept(term));
+        return question;
+    }
+
+    /** The term named at this node. */
     public static Optional<String> termOf(Node node) {
         return Optional.ofNullable(node == null || !node.hasProperties() ? null : (String) node.getProperties().get(KEY));
     }
@@ -56,6 +72,11 @@ public final class Terms {
     static Optional<String> explanation(Node node) {
         if (node instanceof Control control && control.getTooltip() != null) return Optional.empty();
         return termOf(node).flatMap(Terms::of);
+    }
+
+    /** The list this node is an entry of; empty when it stands by itself. */
+    static Optional<Node> listOf(Node node) {
+        return Optional.ofNullable(node.hasProperties() ? (Node) node.getProperties().get(LIST) : null);
     }
 
     static Consumer<String> more() {
