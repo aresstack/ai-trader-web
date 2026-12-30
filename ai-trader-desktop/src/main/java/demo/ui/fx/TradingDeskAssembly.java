@@ -1,10 +1,10 @@
 package demo.ui.fx;
 
-import com.aresstack.aitrader.adapter.local.derivative.CarryStorage;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.trading.derivative.CarrySupply;
 import com.aresstack.aitrader.application.trading.derivative.KnownDividends;
 import demo.ui.fx.research.events.EventCalendarHome;
+import demo.ui.fx.research.sources.RateReaders;
 import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
 import com.aresstack.aitrader.adapter.comdirect.history.ComdirectExports;
 import com.aresstack.aitrader.adapter.comdirect.trading.ComdirectTradingData;
@@ -74,7 +74,7 @@ final class TradingDeskAssembly {
                 : ComdirectTradingData.create(environment, connection, selectedAccount, ownOrders, securityInfo, finders,
                         pairs -> rates.complete(pairs, connection::isConnected));
         // Interest rates from the public reference publications, dividends from the event calendar and the stored company data.
-        CarrySupply carry = new CarrySupply().rates(CarryStorage.rates(directory, environment));
+        CarrySupply carry = new CarrySupply().rates(RateReaders.curves(directory, environment));
         if (!demo() && companyData != null) {
             carry.dividends(dividends(companyData, rates));
         }

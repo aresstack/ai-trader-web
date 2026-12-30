@@ -48,14 +48,15 @@ public final class EvidenceText {
     }
 
     /**
-     * For the box at the mouse, where little has room: "Trefferquote 54 % (sonst 52 %)". Empty as long as nothing can
-     * be said, and for a signal nobody reads as a forecast.
+     * For the box at the mouse, where little has room: "Trefferquote 54% (sonst 52%)", like the "82% Übereinstimmung"
+     * above it without a space before the sign. Empty as long as nothing can be said, and for a signal nobody reads as a
+     * forecast.
      */
     public static String hitRate(EvidenceReport report) {
         Outcome outcome = report.headline();
         Expectation expectation = report.subject().expectation();
         return !outcome.enough() || expectation == Expectation.OPEN ? ""
-                : "Trefferquote " + share(outcome.hits(expectation)) + " (sonst " + share(outcome.usualHits(expectation)) + ")";
+                : "Trefferquote " + Math.round(outcome.hits(expectation)) + "% (sonst " + Math.round(outcome.usualHits(expectation)) + "%)";
     }
 
     /**
