@@ -49,7 +49,7 @@ final class WatchLines implements WatchView {
             if (event.getCode() == KeyCode.DELETE) actions.remove();
         });
         ListPick.in(list, workspace, WatchTransfers::any);
-        InstrumentDrag.source(list, () -> single().map(WatchTransfers::of));
+        InstrumentDrag.source(list, event -> WatchFlow.pressed(event).flatMap(actions::taken));
     }
 
     @Override public Node node() {

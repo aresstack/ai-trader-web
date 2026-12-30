@@ -1,6 +1,7 @@
 package demo.ui.fx.world;
 
 import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.MarketRegion;
@@ -15,6 +16,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.input.MouseButton;
@@ -103,6 +105,18 @@ class WorldWindowTest {
         });
         await("the page of " + title, () -> onFx(() -> title.equals(node("#world-title", Label.class).getText())));
         await("its prices", () -> onFx(() -> panel.caseView().state().reaction() != null && !panel.caseView().state().loading()));
+    }
+
+    /** Clicks the line of the country's card that carries this name. */
+    private static void clickCard(String name) throws Exception {
+        String card = texts(".globe-card");
+        fx(() -> {
+            Node row = panel.node().lookupAll(".globe-card-link").stream()
+                    .filter(link -> link.lookupAll(".globe-card-headline").stream().anyMatch(label -> name.equals(((Label) label).getText()))).findFirst()
+                    .orElseThrow(() -> new AssertionError(name + " in " + card));
+            Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, 1,
+                    false, false, false, false, false, false, false, true, false, true, new PickResult(row, 5, 5)));
+        });
     }
 
     @SuppressWarnings("unchecked") private static TreeItem<ImpactRow> root() {
@@ -228,6 +242,11 @@ class WorldWindowTest {
         click("US-Zölle auf Halbleiter");
         fx(() -> node("#world-tabs", TabPane.class).getSelectionModel().select(1));
         String german = "USA wollen ab nächstem Monat 25 Prozent Zoll auf importierte Chips erheben";
+        // Only what is on the screen is put into German, and this report is one of the older ones.
+        fx(() -> {
+            ListView<?> reports = node("#world-reports", ListView.class);
+            reports.scrollTo(reports.getItems().size() - 1);
+        });
         await("the German headline", () -> texts(".world-reports").contains(german));
         assertFalse(texts(".world-reports").contains("US to impose"), "and the English one is only in the tooltip");
     }
@@ -267,12 +286,7 @@ class WorldWindowTest {
             fx(() -> panel.globe().visit("TW"));
             await("the events of Taiwan", () -> texts(".globe-card").contains("US-Zölle auf Halbleiter"));
             assertFalse(onFx(() -> panel.layout().detailOpen()));
-            fx(() -> {
-                Node row = panel.node().lookupAll(".globe-card-link").stream()
-                        .filter(link -> link.lookupAll(".label").stream().anyMatch(label -> "US-Zölle auf Halbleiter".equals(((Label) label).getText()))).findFirst().orElseThrow();
-                Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, 1,
-                        false, false, false, false, false, false, false, true, false, true, new PickResult(row, 5, 5)));
-            });
+            clickCard("US-Zölle auf Halbleiter");
             await("its page beside the globe", () -> onFx(() -> panel.layout().detailOpen() && "US-Zölle auf Halbleiter".equals(node("#world-title", Label.class).getText())
                     && panel.globe().isVisible() && panel.globe().getWidth() * panel.globe().getHeight() < 0.8 * panel.layout().getWidth() * panel.layout().getHeight()));
             Button back = onFx(() -> (Button) panel.caseView().lookupAll(".icon-button").stream()
@@ -286,6 +300,52 @@ class WorldWindowTest {
         }
         await("list, globe and page", () -> onFx(() -> panel.list().isVisible() && panel.list().getWidth() > 100));
         assertFalse(texts(".globe-card").contains("US-Zölle auf Halbleiter"), "the list names them again");
+    }
+
+    // ── Industries on the globe ─────────────────────────────────
+
+    @Test void aChosenIndustryColoursTheGlobeAndNarrowsTheEvents() throws Exception {
+        ToggleButton industries = onFx(() -> panel.globe().modeButton(GlobePane.Mode.INDUSTRIES));
+        await("the industries", () -> onFx(() -> !industries.isDisabled()));
+        ToggleButton before = onFx(() -> panel.globe().modeButton(panel.globe().mode()));
+        Button turn = onFx(() -> node("#world-turn", Button.class));
+        int all = titles().size();
+        fx(turn::fire);
+        try {
+            await("the globe alone", () -> onFx(() -> panel.globe().getWidth() == panel.layout().getWidth()));
+            Button chip = onFx(() -> node("#world-industry", Button.class));
+            assertEquals("Branche: Alle", onFx(chip::getText));
+            fx(() -> panel.filters().industryChip().items().stream().filter(item -> String.valueOf(item.getText()).startsWith("Autos")).findFirst().orElseThrow().fire());
+            assertEquals("Branche: Autos", onFx(chip::getText));
+            assertTrue(onFx(industries::isSelected), "the map shows where the industry is at home");
+            await("fewer events", () -> titles().size() < all);
+            assertTrue(titles().contains("US-Zölle auf Autos"), titles().toString());
+            assertFalse(titles().contains("Wahl in Frankreich"), titles().toString());
+
+            fx(() -> panel.country("DE"));
+            await("its companies", () -> texts(".globe-card").contains("Mercedes-Benz"));
+            assertTrue(texts(".globe-card").contains("Demo Automobil AG"), "the own ones first: " + texts(".globe-card"));
+            assertFalse(texts(".globe-card").contains("Leitindex"), "nothing of the other maps");
+
+            // From the card to another industry, and back to all of them.
+            clickCard("Chemie");
+            assertEquals("Branche: Chemie", onFx(chip::getText));
+            await("the chemical companies", () -> texts(".globe-card").contains("BASF"));
+            clickCard("Chemie");
+            assertEquals("Branche: Alle", onFx(chip::getText));
+            assertTrue(onFx(industries::isSelected), "the map stays");
+
+            // A company of the demo leads to its chart; a real one cannot, and does not look as if it could.
+            await("the large companies", () -> texts(".globe-card").contains("Große Firmen"));
+            assertTrue(onFx(() -> panel.node().lookupAll(".globe-card-link").stream().flatMap(link -> link.lookupAll(".label").stream())
+                    .noneMatch(label -> "SAP".equals(((Label) label).getText()))));
+            clickCard("Demo Automobil AG");
+            await("its chart", () -> onFx(() -> desk.workspace().state().panels().stream().filter(window -> window.kind() == PanelKind.CHART)
+                    .anyMatch(window -> desk.workspace().state().selectionOf(window.panelId()).filter(chosen -> chosen.instrument().name().startsWith("Demo Automobil")).isPresent())));
+        } finally {
+            fx(turn::fire);
+            fx(before::fire);
+        }
     }
 
     @Test void theHeadlinesRunAlongTheTopAndAClickOpensTheReport() throws Exception {

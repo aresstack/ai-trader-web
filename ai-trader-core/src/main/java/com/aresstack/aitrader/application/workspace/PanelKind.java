@@ -67,7 +67,7 @@ public enum PanelKind {
     ETF_SCREENER("ETF-Screener", false, PanelGroup.FINDERS),
     /** Publicly reported insider trades of the selected stock. */
     INSIDER_TRADES("Insidergeschäfte", true, PanelGroup.ANALYSIS),
-    /** The price sources of an underlying side by side, with age and quality. */
+    /** Where the price of a security comes from, how old it is and whether the others agree. */
     QUOTE_SOURCES("Kursquellen", true, PanelGroup.PRICES),
     /** One stock at a glance: news, events and sector environment. */
     STOCK_BRIEFING("Aktienüberblick", true, PanelGroup.ANALYSIS),
@@ -108,11 +108,12 @@ public enum PanelKind {
     }
 
     /**
-     * Whether "Fenster öffnen" lists this view. The order list belongs to the depot window and the
-     * multi-timeframe analysis is a mode of the chart window; stored panels of both still open.
+     * Whether "Fenster öffnen" lists this view. The order list belongs to the depot window, the
+     * multi-timeframe analysis is a mode of the chart window, and where a price comes from is one click
+     * behind the price in the window "Kurse"; stored panels of all three still open.
      */
     public boolean inMenu() {
-        return this != ORDERS && this != TIMEFRAMES;
+        return this != ORDERS && this != TIMEFRAMES && this != QUOTE_SOURCES;
     }
 
     public String label() {

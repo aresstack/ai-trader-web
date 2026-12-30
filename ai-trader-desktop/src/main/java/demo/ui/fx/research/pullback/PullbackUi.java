@@ -1,6 +1,7 @@
 package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.pullback.PullbackText;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.scene.Node;
@@ -60,8 +61,7 @@ final class PullbackUi {
     }
 
     static void colour(Label label, Double percent) {
-        label.getStyleClass().removeAll("price-up", "price-down");
-        if (percent != null && Math.abs(percent) >= VISIBLE) label.getStyleClass().add(percent > 0 ? "price-up" : "price-down");
+        StyleSwitch.move(label, percent == null || Math.abs(percent) < VISIBLE ? 0 : percent);
     }
 
     static Hyperlink link(String text, Runnable run) {

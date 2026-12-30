@@ -73,6 +73,11 @@
 .watchlist .quote-group .watch-title { -fx-text-fill: -at-text-muted; }
 .watchlist .urgent-group .watch-title { -fx-text-fill: -at-text; }
 
+/* ── Where something that is dragged would go ── */
+.watchlist .watch-marks .into-group { -fx-background-color: -at-accent-soft; -fx-background-radius: 3; -fx-border-color: -at-accent; -fx-border-radius: 3; }
+.watchlist .watch-marks .place-line { -fx-background-color: -at-accent; -fx-background-radius: 2; }
+.watchlist .watch-marks .place-words { -fx-background-color: -at-surface-raised; -fx-background-radius: 3; -fx-border-color: -at-border-strong; -fx-border-radius: 3; -fx-text-fill: -at-text; -fx-font-size: 11px; -fx-padding: 4 9; }
+
 /* ── Footer ── */
 .watchlist .watch-footer .label { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
 .watchlist .watch-footer .watch-extreme { -fx-cursor: hand; }

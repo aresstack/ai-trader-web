@@ -400,6 +400,35 @@ class PullbackWindowTest {
         await("the window about the fluctuation of this share", () -> onFx(() -> desk.workspace().state().panels().stream().anyMatch(open -> open.kind() == PanelKind.VOLATILITY)));
     }
 
+    @Test void outOfSightItRestsAndComesBackAsItWasLeft() throws Exception {
+        start("2026-03-02T21:30:00Z");
+        open();
+        choose("pullback-span", "1 Woche");
+        await("the falls of a week", () -> rows().size() >= 8 && rows().stream().allMatch(row -> row.span() == PullbackSpan.WEEK));
+        await("their reasons", () -> rows().stream().limit(8).allMatch(row -> row.finding().done() || row.slight() || row.noLoss()));
+        PullbackView view = onFx(() -> control("pullback-view", PullbackView.class).orElseThrow());
+        int before = rows().size();
+        String explained = fall().isin();
+
+        // With another perspective in front nobody sees the list, and after a moment nothing is fetched for it any more.
+        desk.run(new WorkspaceCommand.ActivatePerspective("trading"));
+        await("it is out of the window", () -> onFx(() -> view.getScene() == null));
+        assertFalse(onFx(view::resting), "whoever only looks something up finds a list that has gone on");
+        await("it rests", () -> onFx(view::resting));
+
+        // Back again it stands there at once, and nothing goes away while the prices are read anew.
+        desk.run(new WorkspaceCommand.ActivatePerspective("market"));
+        assertFalse(onFx(view::resting));
+        long watched = System.currentTimeMillis() + 3_000;
+        while (System.currentTimeMillis() < watched) {
+            assertTrue(rows().size() >= before, rows().size() + " rows instead of " + before);
+            assertEquals(explained, fall().isin());
+            Thread.sleep(40);
+        }
+        await("it is up to date again", () -> onFx(() -> control("pullback-busy", Node.class).isEmpty()));
+        assertTrue(rows().stream().limit(8).allMatch(row -> row.finding().done() || row.slight() || row.noLoss()), "with their reasons");
+    }
+
     @Test void fiveWeeksLaterTheReviewSaysWhatBecameOfThem() throws Exception {
         start("2026-03-02T21:30:00Z");
         open();

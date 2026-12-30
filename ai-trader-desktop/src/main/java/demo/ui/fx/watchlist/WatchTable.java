@@ -74,8 +74,7 @@ public final class WatchTable implements WatchView {
         }
         table.setTreeColumn(nowhere);
         table.setRowFactory(ignored -> row());
-        // Entries go into any instrument-bound window by drag-and-drop; the head of a group does not drag.
-        InstrumentDrag.source(table, () -> single().map(WatchTransfers::of));
+        InstrumentDrag.source(table, event -> WatchFlow.pressed(event).flatMap(actions::taken));
         // The window puts the rows in order; the table only says which column the user has clicked.
         table.setSortPolicy(ignored -> true);
         table.getSortOrder().addListener((ListChangeListener<TreeTableColumn<WatchRow, ?>>) change -> sorted());

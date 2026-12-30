@@ -43,6 +43,41 @@ aufleuchtet: bei jedem Kurs, nur bei Änderung oder nie. Beides gilt für alle F
 | `panel/QuotePanel`, `QuoteCard`, `UnderlyingRow` | das Fenster, die Karte und die Zeile zur Aktie dahinter |
 | `theme/PriceMovement`, `ui/PriceGlow` | Farben und Aufleuchten für das ganze Programm |
 
+## Kursquellen: Stimmt der Kurs?
+
+Die zweite Ebene hinter dem Fenster „Kurse“, für die Frage, ob man dem Kurs trauen kann. Sie steht nicht im Menü, hinein führt
+die letzte Zeile der Karte. Oben fünf Antworten, darunter, was alle anderen sagen:
+
+> **2,17 €** Demo Emittent · direkt
+> Woher? Vom Emittenten, geliefert von comdirect. So viel zahlt er dir für ein Stück.
+> Wie alt? Gerade eben, in Echtzeit.
+> Warum hier? Bei Optionsscheinen nimmt das Programm Demo Emittent, solange du nichts anderes wählst. *Ändern*
+> Stimmt er? Ja, Demo Stuttgart liegt 0,46 % daneben.
+> Basiswert *Demo Industrie* 101,95 € bei Xetra, gerade eben. Der Emittent rechnet mit 102,04 €.
+
+- **Woher?** nennt den, der den Kurs macht, und was der Kurs bedeutet: zuletzt gehandelt, oder nur geboten.
+- **Wie alt?** sagt auch, warum nichts Neues kommt: Der Platz liefert verzögert, er hat geschlossen, oder es handelt gerade
+  niemand.
+- **Warum hier?** nennt den Grund, aus dem das Programm diesen Handelsplatz zeigt: von Hand gewählt, in den Einstellungen
+  bevorzugt, nach einer Regel des Programms genommen, oder es gibt keinen anderen. „Ändern“ öffnet die Einstellungen an der
+  Stelle.
+- **Stimmt er?** vergleicht mit allen, die gerade einen Kurs haben. Als gleich gilt, was innerhalb der Spanne liegt oder höchstens
+  ein halbes Prozent abweicht, bei umgerechneten Kursen ein ganzes, bei Scheinen mindestens ein Cent.
+- **Basiswert** steht bei Optionsscheinen und Zertifikaten: Was ist die Aktie dahinter gerade wert, und was sagt der Emittent dazu?
+  Der Tooltip nennt, wer was wann gesagt hat.
+- **Die Tabelle** beginnt mit dem, worauf man sich am ehesten verlassen kann: aktuelle Plätze, dann verzögerte, dann Kurse aus anderen
+  Quellen, zu denen niemand handeln kann, dann alte. Ein Klick auf einen Platz übernimmt ihn in Chart und Order.
+
+Bricht die Verbindung ab, bleiben die letzten Antworten grau stehen.
+
+| Baustein | Aufgabe |
+|---|---|
+| `application/exchanges/PriceOrigin`, `KnownPrice` | die Antworten in Worten und was jede Quelle sagt, dieselben für Fenster und Berater |
+| `application/exchanges/VenueReason` | warum das Programm diesen Handelsplatz zeigt |
+| `application/trading/marketdata/**` | Kurse aus anderen Quellen, siehe [P8 Kursquellen](../trading-system/packages/p8-kursquellen.md) |
+| `panel/QuoteSourcesPanel`, `OriginCard`, `SourceTable` | das Fenster, die Antworten und die Tabelle |
+| `panel/SteadyRows`, `VenueHandOver`, `ShareBehind` | auch für Börsenplätze und Kurse: Zeilen, die unter dem Mauszeiger stehen bleiben, Wechsel des Handelsplatzes, Kurs der Aktie hinter einem Schein |
+
 ## Börsenplätze: Wo kostet der Kauf am wenigsten?
 
 Oben steht die Antwort, darunter die Rangliste:
@@ -179,3 +214,5 @@ keine Umsätze, sagt das Fenster in einem Satz warum, statt eine leere Tabelle z
 - Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
 - Ob der Emittent abends und vor 8 Uhr Kurse stellt und mit welcher Stückzahl.
 - Die Gebühren: Der mitgelieferte Tarif ist eine Vorlage, bis er bestätigt ist.
+- Welche Plätze comdirect verzögert liefert und ob „Kursquellen“ das bei ihnen sagt.
+- Welchen Kurs und welche Uhrzeit die Produktseite des Emittenten für den Basiswert nennt. Bis dahin zählt er nur zum Vergleich.
