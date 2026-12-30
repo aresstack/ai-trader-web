@@ -2,10 +2,11 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
 import demo.ui.fx.present.Presentable;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import org.junit.jupiter.api.AfterEach;
@@ -13,12 +14,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
+import static demo.ui.fx.panel.QuoteBench.INDEX;
 import static demo.ui.fx.panel.QuoteBench.LOCAL;
 import static demo.ui.fx.panel.QuoteBench.MORNING;
 import static demo.ui.fx.panel.QuoteBench.SHARE;
@@ -37,7 +38,7 @@ class MarketDepthPanelTest {
 
     @BeforeEach void open() throws Exception {
         bench = QuoteBench.open(QuoteBench.fees(Map.of()));
-        bench.show(PanelKind.DEPTH, state -> new MarketDepthPanel(state, bench.context, null), 620, 330);
+        bench.show(PanelKind.DEPTH, state -> new MarketDepthPanel(state, bench.context, bench.workspace), 620, 330);
         bench.connect();
     }
 
@@ -149,9 +150,12 @@ class MarketDepthPanelTest {
         assertNull(onFx(() -> bench.panel.presentable()), "there is no picture to point at");
         bench.shot("depth-no-book.png");
 
-        Instrument index = new Instrument("DEMO-X", "Demo Index", "", "EUR", "", "", BigDecimal.ONE, List.of(), "IND", "Index");
-        onFx(() -> { bench.panel.selectionChanged(new Selection(index, null)); return null; });
+        onFx(() -> { bench.panel.selectionChanged(new Selection(INDEX, null)); return null; });
         assertEquals("Ein Index hat kein Orderbuch.", onFx(() -> bench.empty().text()));
+        onFx(() -> { ((Button) bench.empty().lookup(".empty-action")).fire(); return null; });
+        WorkspaceCommand.OpenInstrumentPanel products = (WorkspaceCommand.OpenInstrumentPanel) bench.commands.getLast();
+        assertEquals(PanelKind.WARRANTS, products.kind());
+        assertEquals(INDEX, products.instrument());
     }
 
     private void select(com.aresstack.aitrader.domain.Listing listing) throws Exception {

@@ -39,6 +39,7 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import static demo.ui.fx.panel.QuoteBench.ABROAD;
+import static demo.ui.fx.panel.QuoteBench.INDEX;
 import static demo.ui.fx.panel.QuoteBench.LOCAL;
 import static demo.ui.fx.panel.QuoteBench.MORNING;
 import static demo.ui.fx.panel.QuoteBench.SHARE;
@@ -261,9 +262,14 @@ class TimeAndSalesPanelTest {
         assertEquals("Umsätze von Demo Beispiel zeigen", onFx(() -> bench.text("#underlying-time_and_sales")));
         bench.shot("trades-warrant-traded.png");
 
-        Instrument index = new Instrument("DEMO-X", "Demo Index", "", "EUR", "", "", BigDecimal.ONE, List.of(), "IND", "Index");
-        select(index, null);
+        select(INDEX, null);
         assertEquals("Einen Index handelt niemand direkt.", onFx(() -> bench.empty().text()));
+        Button products = onFx(() -> (Button) bench.empty().lookup(".empty-action"));
+        assertEquals("Optionsscheine", onFx(products::getText));
+        onFx(() -> { products.fire(); return null; });
+        opened = (WorkspaceCommand.OpenInstrumentPanel) bench.commands.getLast();
+        assertEquals(PanelKind.WARRANTS, opened.kind());
+        assertEquals(INDEX, opened.instrument());
         assertEquals("", onFx(() -> bench.text("#quote-bid")));
     }
 

@@ -76,9 +76,9 @@ final class VenueTable {
                     marked(cell, "price-up", sign > 0);
                     marked(cell, "price-down", sign < 0);
                 });
-        // Nobody counts what is traded with a bank; its zero would look as if nobody wanted to trade there.
+        // Nobody counts what is traded with a bank, and nobody trades an index; a zero would look as if nobody wanted to.
         Function<VenueOffer, Optional<BigDecimal>> traded = offer -> offer.quote().snapshot().flatMap(snapshot -> snapshot.dayVolume())
-                .filter(pieces -> pieces.signum() > 0 || !offer.direct());
+                .filter(pieces -> pieces.signum() > 0 || !offer.direct() && !index());
         TableColumn<VenueOffer, String> volume = SteadyRows.column("volume", "Volumen", offer -> text(traded.apply(offer), QuoteText::volume), traded, null);
         Function<VenueOffer, Optional<Money>> fees = offer -> offer.value().flatMap(value -> value.fee().total());
         TableColumn<VenueOffer, String> fee = SteadyRows.column("fee", "Gebühr", offer -> text(fees.apply(offer), QuoteText::money), offer -> fees.apply(offer).map(Money::amount), null);
@@ -176,6 +176,10 @@ final class VenueTable {
         return answer == null || answer.order().buy();
     }
 
+    private boolean index() {
+        return answer != null && answer.instrument().isIndex();
+    }
+
     private Instant now() {
         return answer.at();
     }
@@ -209,7 +213,7 @@ final class VenueTable {
     }
 
     private String behind(VenueOffer offer) {
-        return offer.rank() == 1 ? "" : offer.behind().map(difference -> difference.amount().abs().compareTo(new BigDecimal("0.005")) < 0 ? "gleich"
+        return offer.rank() == 1 || index() ? "" : offer.behind().map(difference -> difference.amount().abs().compareTo(new BigDecimal("0.005")) < 0 ? "gleich"
                 : (buy() ? "+" : "−") + QuoteText.money(difference)).or(() -> VenueText.apart(offer)).orElse("");
     }
 
@@ -243,7 +247,10 @@ final class VenueTable {
         });
         offer.value().filter(OrderValue::converted).flatMap(OrderValue::rate).ifPresent(rate -> lines.add("Umgerechnet mit " + rate.describe()));
         VenueText.spread(offer.quote()).ifPresent(spread -> lines.add("Spanne " + spread));
-        VenueText.caution(offer, buy(), now(), zone).ifPresent(caution -> lines.add(Character.toUpperCase(caution.charAt(0)) + caution.substring(1)));
+        // That nobody sells an index there now would sound as if somebody else did.
+        if (!index()) {
+            VenueText.caution(offer, buy(), now(), zone).ifPresent(caution -> lines.add(Character.toUpperCase(caution.charAt(0)) + caution.substring(1)));
+        }
         offer.quote().error().ifPresent(lines::add);
         return String.join("\n", lines);
     }

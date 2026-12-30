@@ -102,6 +102,7 @@ final class MarketDepthPanel implements WorkspacePanel {
     private final VenueWords alone = new VenueWords("depth");
     private final Label lost = new Label(), bookless = new Label();
     private final UnderlyingLink underlying;
+    private final IndexProducts products;
     private final EmptyState empty = new EmptyState(Icons.LAYERS, "Noch kein Wert gewählt.");
     private final OrderQuestion question;
     private final Label answer = new Label();
@@ -160,6 +161,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         alone.add(lost);
         alone.add(bookless);
         underlying = new UnderlyingLink(workspace, PanelKind.DEPTH, "Orderbuch");
+        products = new IndexProducts(context, workspace);
         alone.getChildren().add(underlying);
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
@@ -286,7 +288,8 @@ final class MarketDepthPanel implements WorkspacePanel {
         if (instrument == null) {
             empty.show(Icons.LAYERS, "Noch kein Wert gewählt.");
         } else if (instrument.isIndex()) {
-            empty.show(Icons.LAYERS, "Ein Index hat kein Orderbuch.").reason("Einen Index kann man nicht kaufen, nur Produkte darauf.");
+            empty.show(Icons.LAYERS, "Ein Index hat kein Orderbuch.").reason("Einen Index kann man nicht kaufen, nur Produkte darauf.")
+                    .action(products.name(), () -> products.open(instrument, listing));
         } else if (Offline.is(context.connection())) {
             Offline.show(empty, context.connection(), "Das Orderbuch");
             trouble = context.connection().state() == ConnectionController.State.CONNECTING ? "Verbindung wird aufgebaut" : "Nicht verbunden";

@@ -228,6 +228,12 @@ in der Liste fehlt.
 | `panel/TimeAndSalesPanel`, `FlowBand`, `TradeTable` | das Fenster, die Summe und die Liste |
 | `panel/LiveFeeds`, `CalmPicture`, `VenueWords`, `PriceMenu`, `UnderlyingLink` | für alle Fenster über einen Handelsplatz: Abos, ruhiges Bild, Sätze zum Platz, Rechtsklick auf einen Kurs, Weg zur Aktie |
 
+## Ein Index: Den handelt niemand
+
+Börsenplätze, Markttiefe und Time & Sales sagen das in einem Satz, und ein Klick öffnet die Suche nach Produkten auf diesen Index
+(`panel/IndexProducts`): „Optionsscheine“, oder „Zertifikate“, wenn in „Mein Handel“ Knock-outs oder Zertifikate bevorzugt sind.
+Betrag und Kaufen oder Verkaufen sind solange grau.
+
 ## Was die Berater davon wissen
 
 Ein Berater beantwortet dieselben Fragen im Gespräch, ohne ein Fenster zu öffnen: wo der Kauf am wenigsten kostet
