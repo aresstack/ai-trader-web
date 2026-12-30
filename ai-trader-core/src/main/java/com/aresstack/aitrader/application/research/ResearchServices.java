@@ -33,11 +33,6 @@ public final class ResearchServices implements AutoCloseable {
         return find(type).orElse(standIn);
     }
 
-    /** The focus shared by all research views; always present. */
-    public ResearchFocus focus() {
-        return (ResearchFocus) services.computeIfAbsent(ResearchFocus.class, type -> new ResearchFocus());
-    }
-
     /** Closes every provided service that can be closed; one failure does not stop the others. */
     @Override public void close() {
         List<Object> all = new ArrayList<>(services.values());

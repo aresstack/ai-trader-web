@@ -432,7 +432,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private Optional<HitRate> hitRate(StrategyRow row) {
         if (instrument == null || instrument.isin().isBlank()) return Optional.empty();
         return measuredAs(row).flatMap(signal -> evidence.closest(signal.id(), evidence.situation(instrument.isin()))
-                .map(report -> new HitRate(report, signal.asSet())));
+                .map(report -> new HitRate(report, signal.asSet(), EvidenceCard.warrants(context.research()))));
     }
 
     /** Which measured signal the strategy stands for with the settings it has here; empty for a rule that needs a position. */

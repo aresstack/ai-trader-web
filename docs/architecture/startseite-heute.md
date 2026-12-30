@@ -33,6 +33,9 @@ Regeln, die für alle gelten:
 - Höchstens fünf Zeilen je Karte. Eine Karte, deren Dienst fehlt oder die nichts zu sagen hat, erscheint nicht.
 - Zu einem Schein steht in der zweiten Zeile, was die Aktie dahinter heute macht, und wann er verfällt, wenn das in den
   nächsten 30 Tagen ist. Die Aktien hinter gehaltenen Scheinen zählen bei Terminen und Nachrichten als eigene Werte.
+- „Im Depot“ heißt immer das Depot der Bank. Ein Wert, der nur im Übungskonto liegt, heißt auch so, egal welches
+  Konto gerade gewählt ist. Bei den Terminen kommt das Depot vor allem anderen, und die Zahlen eines Werts aus
+  Übungskonto oder Watchlist weichen keinem Bericht, den niemand beobachtet.
 - Der Satz über den Markt entsteht aus den Zahlen (`MarketSentence`), nicht aus einem Sprachmodell.
 - Abends stehen die US-Märkte vorn, am Wochenende heißen die Karten „Die Woche an den Märkten“ und „Nächste Woche“.
 - Die kleinen Tageslinien zeigen den Handelstag nach der Regel aller Charts (`docs/domain/boersentage.md`): der letzte
@@ -49,6 +52,9 @@ Regeln, die für alle gelten:
 Die Seite erscheint mit dem zuletzt gespeicherten Stand, die Karten füllen sich einzeln. Ohne Verbindung bleibt dieser
 Stand stehen, mit seiner Uhrzeit und „Anmelden“. Gespeichert wird 30 Sekunden nach dem ersten Inhalt, dann bei
 Änderungen und beim Beenden.
+
+Beim allerersten Start hat der Ereigniskalender viele Wochen zu lesen. Die Tage, die auf der Seite stehen, liest er
+zuerst (`CalendarReader.readFirst`); sie sind nach wenigen Sekunden da.
 
 | Datei unter `<home>/research/today/` | Inhalt | in der Tagessicherung |
 |---|---|---|

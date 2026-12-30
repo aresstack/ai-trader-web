@@ -1,7 +1,11 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
+import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.conditions.AnalystCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.DateCondition;
@@ -10,8 +14,11 @@ import com.aresstack.aitrader.domain.alerts.conditions.KnockOutCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ScreenerCondition;
+import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.events.EventViews;
+import javafx.application.Platform;
 
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -31,6 +38,7 @@ final class AlertPlaces implements AlertNotices.Places {
     private final UnaryOperator<Instrument> subject;
     private final Supplier<Optional<AlertSearches>> searches;
     private final Supplier<Optional<EventViews>> events;
+    private final Supplier<Optional<PracticeDesk>> practice;
     private final Function<Alert, Runnable> plans;
 
     /**
@@ -38,15 +46,17 @@ final class AlertPlaces implements AlertNotices.Places {
      * @param subject  the security that moves another one: the underlying of a warrant, else the very one
      * @param searches brings a saved search on screen
      * @param events   shows a certain date in the calendar
+     * @param practice the practice accounts, where a position can be sold
      * @param plans    brings the trade plan on screen an alarm belongs to; null for one that belongs to none
      */
     AlertPlaces(Executor worker, Predicate<PanelKind> offered, UnaryOperator<Instrument> subject, Supplier<Optional<AlertSearches>> searches,
-                Supplier<Optional<EventViews>> events, Function<Alert, Runnable> plans) {
+                Supplier<Optional<EventViews>> events, Supplier<Optional<PracticeDesk>> practice, Function<Alert, Runnable> plans) {
         this.worker = worker;
         this.offered = offered;
         this.subject = subject;
         this.searches = searches;
         this.events = events;
+        this.practice = practice;
         this.plans = plans;
     }
 
@@ -74,6 +84,20 @@ final class AlertPlaces implements AlertNotices.Places {
 
     @Override public Runnable list() {
         return offered.test(PanelKind.ALERTS) ? open(PanelKind.ALERTS, null) : null;
+    }
+
+    /** At its stop or target a practice position is mostly sold: the ticket opens filled in, and nothing is sent. */
+    @Override public Optional<Notice.Action> next(Alert alert) {
+        PositionAlarms.Position watched = PositionAlarms.of(alert).orElse(null);
+        PracticeDesk desk = practice.get().orElse(null);
+        if (watched == null || watched.practice() == null || desk == null) return Optional.empty();
+        AccountId account = watched.practice();
+        return desk.broker().positions(account).stream().filter(position -> position.instrument().id().equals(watched.instrumentId())).findFirst()
+                .map(position -> Notice.Action.of("Verkaufen", () -> Platform.runLater(() -> {
+                    desk.choose(account);
+                    desk.prepare(new PracticeTicket(position.instrument(), position.listing(), OrderDraft.Side.SELL,
+                            desk.broker().free(account, watched.instrumentId()), null, null, null, ""));
+                })));
     }
 
     /** The chart of a security; null without one. */

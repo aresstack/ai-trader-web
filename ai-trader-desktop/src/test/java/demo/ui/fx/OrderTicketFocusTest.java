@@ -1,0 +1,307 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderDraft;
+import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.PracticeTicket;
+import demo.ui.fx.present.Spotlight;
+import demo.ui.fx.present.Stagehand;
+import javafx.scene.Node;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.robot.Robot;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.CleanupMode;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.math.BigDecimal;
+import java.nio.file.Path;
+
+import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.control;
+import static demo.ui.fx.DemoDesk.onFx;
+import static demo.ui.fx.DemoDesk.press;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The ticket never shows another security than the windows around it, and an order begun is there again on the way back. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class OrderTicketFocusTest {
+    private static final String BANK = "Demo Bank AG", INDUSTRY = "Demo Industrie AG", CHEMISTRY = "Demo Chemie AG";
+    /** Not deleted: a program just closed may still write its caches for a moment. */
+    @TempDir(cleanup = CleanupMode.NEVER) Path home;
+    private DemoDesk desk;
+
+    @AfterEach void stop() throws Exception {
+        if (desk != null) desk.close();
+    }
+
+    @Test void followsTheWindowInFocusAndKeepsWhatWasBegun() throws Exception {
+        desk = DemoDesk.open(home);
+        practise();
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, named(CHEMISTRY), null));
+        await("the last pick in a list", () -> CHEMISTRY.equals(security()));
+        String bank = Stagehand.get().open("chart", BANK), industry = Stagehand.get().open("chart", INDUSTRY);
+        await("a chart with a security of its own", () -> INDUSTRY.equals(security()) && venue() != null);
+        assertFalse(unfinished(), "nothing was entered yet");
+
+        focus(bank);
+        await("the other chart", () -> BANK.equals(security()) && onFx(() -> venues().getItems().size() > 1));
+        Listing elsewhere = onFx(() -> venues().getItems().stream().filter(listing -> !listing.equals(venues().getValue())).findFirst().orElseThrow());
+        onFx(() -> {
+            venues().setValue(elsewhere);
+            type().setValue(OrderDraft.Type.LIMIT);
+            number("order-quantity").setText("100");
+            number("order-limit").setText("19,50");
+            return null;
+        });
+        focus(industry);
+        await("another security starts with an empty ticket", () -> INDUSTRY.equals(security()) && unfinished());
+        assertEquals("", entered("order-quantity"));
+        assertEquals("", entered("order-limit"));
+        assertEquals("Angefangene Order: " + BANK, onFx(() -> link().getText()));
+        desk.shot("order-unfinished.png");
+
+        focus(bank);
+        await("the order is there again", () -> BANK.equals(security()) && "100".equals(entered("order-quantity")));
+        assertBegun(elsewhere);
+
+        focus(industry);
+        await("the way back", () -> INDUSTRY.equals(security()) && unfinished());
+        press("order-unfinished");
+        await("the link leads back", () -> BANK.equals(security()) && "100".equals(entered("order-quantity")));
+        assertBegun(elsewhere);
+        assertEquals(BANK, desk.workspace().selection(WorkspaceState.FOCUS_GROUP).orElseThrow().instrument().name(), "and the windows around it go along");
+
+        // A security picked once more in the list it came from is still the same order.
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, named(BANK), elsewhere));
+        assertEquals("100", entered("order-quantity"));
+        press("order-send");
+        press("order-confirm-send");
+        await("sent", () -> entered("order-quantity").isEmpty());
+        focus(industry);
+        await("another security", () -> INDUSTRY.equals(security()));
+        assertFalse(unfinished(), "an order that went out is not begun");
+
+        // Another window comes to the front while the last question is still open.
+        enter("order-quantity", "5");
+        focus(bank);
+        await("the bank again", () -> BANK.equals(security()) && unfinished());
+        onFx(() -> {
+            type().setValue(OrderDraft.Type.MARKET);
+            number("order-quantity").setText("3");
+            return null;
+        });
+        press("order-send");
+        await("the question", () -> onFx(() -> control("order-confirm-send", ButtonBase.class).isPresent()));
+        focus(industry);
+        await("its own entries", () -> INDUSTRY.equals(security()) && "5".equals(entered("order-quantity")) && unfinished());
+        press("order-confirm-send");
+        await("what went out is not offered once more", () -> !unfinished());
+        assertEquals("5", entered("order-quantity"), "the other order is untouched");
+    }
+
+    @Test void anOrderPreparedElsewhereGoesToItsOwnSecurityAndVenue() throws Exception {
+        desk = DemoDesk.open(home);
+        practise();
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        String chart = Stagehand.get().open("chart", CHEMISTRY);
+        await("the chart leads", () -> CHEMISTRY.equals(security()) && onFx(() -> venues().getItems().size() > 1));
+        enter("order-quantity", "7");
+        Instrument bank = named(BANK);
+        Listing venue = desk.context().overview().listings(bank).getLast();
+        onFx(() -> {
+            desk.services().find(PracticeDesk.class).orElseThrow().prepare(new PracticeTicket(bank, venue, OrderDraft.Side.BUY,
+                    new BigDecimal("30"), new BigDecimal("19.00"), null, null, "Test"));
+            return null;
+        });
+        await("the prepared order", () -> BANK.equals(security()) && "30".equals(entered("order-quantity")));
+        assertEquals(venue.id(), venue().id());
+        assertEquals("19,00", entered("order-limit"));
+
+        // The one begun before is waiting, and one prepared for it takes its place with the venue it names.
+        focus(chart);
+        await("back at the chart", () -> CHEMISTRY.equals(security()) && "7".equals(entered("order-quantity")));
+        Listing other = desk.context().overview().listings(bank).getFirst();
+        assertNotEquals(other.id(), venue.id());
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, bank, other));
+        desk.run(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, null, new BigDecimal("21.00"), null, null));
+        await("the price somebody clicked", () -> BANK.equals(security()) && "21,00".equals(entered("order-limit")));
+        assertEquals(other.id(), venue().id(), "the price is of this venue");
+        assertTrue(onFx(() -> control("order-sell", javafx.scene.control.ToggleButton.class).orElseThrow().isSelected()));
+    }
+
+    @Test void theButtonStaysInReachInALowWindow() throws Exception {
+        desk = DemoDesk.open(home);
+        practise();
+        height(720);
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, named(BANK), null));
+        await("the button at the lower edge", () -> BANK.equals(security()) && inReach());
+        press("order-send-in-reach");
+        await("what is missing", () -> "Menge angeben.".equals(message()));
+        enter("order-quantity", "10");
+        assertEquals("", message(), "it is not missing any more");
+        await("what it comes to", () -> onFx(() -> control("order-total-in-reach", Label.class).filter(label -> label.getText().endsWith(" €")).isPresent()));
+        desk.shot("order-send-in-reach.png");
+        Stagehand.get().point("order", "Übungsorder senden", "");
+        assertEquals("order-send-in-reach", onFx(() -> Spotlight.get().target().getId()), "a lesson points at the button in sight");
+        await("framed", () -> onFx(() -> Spotlight.get().bounds() != null));
+        Stagehand.get().unpoint();
+        onFx(() -> {
+            number("order-quantity").requestFocus();
+            Robot robot = new Robot();
+            for (int field = 0; field < 4; field++) robot.keyType(KeyCode.TAB);
+            return null;
+        });
+        await("a field reached with the keyboard is not behind the button", () -> onFx(() -> {
+            Node field = control("order-restriction", ComboBox.class).orElseThrow(), bar = desk.stage().getScene().getRoot().lookup(".send-bar");
+            return field.isFocused() && bar.isVisible() && field.localToScene(field.getLayoutBounds()).getMaxY() <= bar.localToScene(bar.getLayoutBounds()).getMinY();
+        }));
+        press("order-send-in-reach");
+        press("order-confirm-send");
+        await("sent", () -> entered("order-quantity").isEmpty());
+        assertFalse(message().isEmpty(), "what became of the order stays, although the quantity is gone");
+        enter("order-quantity", "5");
+        assertEquals("", message(), "until the next order begins");
+
+        height(1150);
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.NEWS, false));
+        await("the ticket fits and shows its own button only", () -> !inReach() && onFx(() -> control("order-send", ButtonBase.class).isPresent()));
+        Stagehand.get().point("order", "Übungsorder senden", "");
+        assertEquals("order-send", onFx(() -> Spotlight.get().target().getId()));
+    }
+
+    private void height(double value) throws Exception {
+        onFx(() -> {
+            desk.stage().setHeight(value);
+            return null;
+        });
+    }
+
+    /** What the bar at the lower edge says besides the button. */
+    private String message() throws Exception {
+        return onFx(() -> ((Label) desk.stage().getScene().getRoot().lookup(".send-bar .caption")).getText());
+    }
+
+    private static boolean inReach() throws Exception {
+        return onFx(() -> control("order-send-in-reach", ButtonBase.class).isPresent());
+    }
+
+    @Test void anIndexOffersTheProductsOnItInstead() throws Exception {
+        desk = DemoDesk.open(home);
+        practise();
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, named(BANK), null));
+        await("a share has the form", () -> BANK.equals(security()) && onFx(() -> control("order-quantity", TextField.class).isPresent()));
+        Instrument index = desk.context().overview().search("Demo-Index").stream().filter(Instrument::isIndex).findFirst().orElseThrow();
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, null));
+        await("nobody can buy an index", () -> index.name().equals(security()) && onFx(() -> control("order-quantity", TextField.class).isEmpty()
+                && control("order-send", ButtonBase.class).isEmpty() && control("order-send-in-reach", ButtonBase.class).isEmpty()));
+
+        MenuButton offers = onFx(() -> control("practice-offers", MenuButton.class).orElseThrow());
+        onFx(() -> {
+            offers.show();
+            return null;
+        });
+        await("the best products", () -> onFx(() -> offers.getItems().stream().noneMatch(item -> item.getText().startsWith("Sucht"))));
+        assertTrue(onFx(() -> offers.getItems().getFirst().getText().matches("Steigt Demo-Index 12 bis .* auf [0-9.]+,\\d\\d Pkt\\.")), onFx(() -> offers.getItems().getFirst().getText()));
+        MenuItem first = onFx(() -> offers.getItems().stream().filter(item -> item.getId() != null).findFirst().orElseThrow());
+        onFx(() -> {
+            first.fire();
+            offers.hide();
+            return null;
+        });
+        await("the ticket is filled in for the product", () -> !index.name().equals(security()) && !entered("order-quantity").isEmpty());
+        assertTrue(first.getText().contains(desk.workspace().selection(WorkspaceState.FOCUS_GROUP).orElseThrow().instrument().wkn()), first.getText());
+
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, null));
+        press("order-index-warrants");
+        await("the search for warrants on it", () -> desk.workspace().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.WARRANTS));
+        assertEquals(index, desk.workspace().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().instrument());
+        onFx(() -> {
+            desk.context().accountOverview().select(new AccountId("DEMO-DEPOT-1"));
+            return null;
+        });
+        await("the offers are for practising", () -> onFx(() -> control("practice-offers", MenuButton.class).isEmpty() && control("order-index-certificates", ButtonBase.class).isPresent()));
+    }
+
+    private void assertBegun(Listing venue) throws Exception {
+        assertEquals("19,50", entered("order-limit"));
+        assertEquals(OrderDraft.Type.LIMIT, onFx(() -> type().getValue()));
+        assertEquals(venue.id(), venue().id(), "at the venue chosen for it");
+        assertFalse(unfinished());
+    }
+
+    private void practise() throws Exception {
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        onFx(() -> {
+            desk.context().accountOverview().select(practice.broker().ownAccounts().getFirst());
+            practice.settings(practice.settingsProperty().get().keepingTicketOpen(true));
+            return null;
+        });
+    }
+
+    private Instrument named(String name) {
+        return desk.context().overview().search(name).getFirst();
+    }
+
+    private void focus(String panel) throws Exception {
+        desk.run(new WorkspaceCommand.FocusPanel(panel));
+    }
+
+    private static String security() throws Exception {
+        return onFx(() -> control("order-instruments", ComboBox.class).map(box -> box.getValue() instanceof Instrument shown ? shown.name() : "").orElse(""));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ComboBox<Listing> venues() {
+        return control("order-listings", ComboBox.class).orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ComboBox<OrderDraft.Type> type() {
+        return control("order-type", ComboBox.class).orElseThrow();
+    }
+
+    private static Listing venue() throws Exception {
+        return onFx(() -> venues().getValue());
+    }
+
+    private static TextField number(String id) {
+        return control(id, TextField.class).orElseThrow();
+    }
+
+    private static void enter(String id, String text) throws Exception {
+        onFx(() -> {
+            number(id).setText(text);
+            return null;
+        });
+    }
+
+    private static String entered(String id) throws Exception {
+        return onFx(() -> control(id, TextField.class).map(TextField::getText).orElse(""));
+    }
+
+    private static Hyperlink link() {
+        return control("order-unfinished", Hyperlink.class).orElseThrow();
+    }
+
+    private static boolean unfinished() throws Exception {
+        return onFx(() -> control("order-unfinished", ButtonBase.class).isPresent());
+    }
+}

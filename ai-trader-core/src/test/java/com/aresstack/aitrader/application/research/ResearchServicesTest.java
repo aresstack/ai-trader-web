@@ -2,11 +2,8 @@ package com.aresstack.aitrader.application.research;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,19 +26,5 @@ class ResearchServicesTest {
         services.provide(Calendar.class, () -> closed.set(true));
         services.close();
         assertTrue(closed.get());
-    }
-
-    @Test void focusKeepsUniversePeriodAndSelectionAcrossViews() {
-        ResearchFocus focus = new ResearchServices().focus();
-        List<ResearchFocus.State> seen = new ArrayList<>();
-        Runnable stop = focus.listen(seen::add);
-        focus.period(ResearchFocus.Period.WEEK);
-        focus.symbol("DEMO");
-        focus.symbol("DEMO");
-        assertEquals(2, seen.size());
-        assertEquals(new ResearchFocus.State("sp500", ResearchFocus.Period.WEEK, "DEMO", ""), focus.state());
-        stop.run();
-        focus.group("Demo-Branche");
-        assertEquals(2, seen.size());
     }
 }

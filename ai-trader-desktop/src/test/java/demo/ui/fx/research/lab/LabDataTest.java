@@ -6,14 +6,26 @@ import com.aresstack.aitrader.analysis.research.screener.Measure;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades;
+import com.aresstack.aitrader.application.briefing.ReportReactions;
+import com.aresstack.aitrader.application.events.EarningsRecord;
+import com.aresstack.aitrader.application.events.PastReport;
+import com.aresstack.aitrader.application.events.UpcomingEvent;
+import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.Holdings;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.python.PythonTools;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.MarketPhase;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.informer.JsonSecurityInfoStore;
 import demo.ui.fx.research.screener.DemoMarkets;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +42,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -96,6 +110,8 @@ class LabDataTest {
         questions.put("dividends", Map.of("name", BANK));
         questions.put("analysts", Map.of("name", BANK));
         questions.put("insiders", Map.of("name", BANK));
+        lab.services.provide(UpcomingEvents.class, new Reports());
+        questions.put("earnings", Map.of("name", BANK));
         questions.put("news", Map.of("days", 30));
         questions.forEach((source, question) -> lab.data.answer(source, question).columns().keySet().forEach(column ->
                 assertFalse(column.matches("[a-z_]+") && LabWords.heading(column).equals(column), source + ": " + column)));
@@ -233,6 +249,125 @@ class LabDataTest {
         assertTrue(lately.rows() > 0 && lately.rows() < 6);
         assertEquals(frame.about(), lately.about(), "how far the reports reach back does not depend on the question");
         assertTrue(lately.origin().endsWith(": Insidergeschäfte, Demo-Daten (frei erfunden), " + lately.rows() + " Meldungen seit 02.02.2026"), lately.origin());
+    }
+
+    @Test void aReportCarriesWhatThePriceMadeOfIt() {
+        assertEquals("Termine von Unternehmen sind in diesem Programm nicht eingerichtet.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("earnings", Map.of("name", "Demo Bank"))).getMessage());
+        Reports reports = new Reports();
+        lab.services.provide(UpcomingEvents.class, reports);
+        PythonFrame frame = lab.data.answer("earnings", Map.of("name", "Demo Bank"));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int row = 0; row < frame.rows(); row++) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            for (Map.Entry<String, List<?>> column : frame.columns().entrySet()) values.put(column.getKey(), column.getValue().get(row));
+            rows.add(values);
+        }
+        assertEquals("{day=2026-01-15, period=2025 Q4, eps=1.2, eps_forecast=1.0, revenue=3.1E9, revenue_forecast=null, currency=EUR, surprise=20.0, "
+                + "verdict=besser als erwartet, session=2026-01-16, move=-3.5, two_days=false}", rows.getFirst().toString());
+        assertEquals("{day=2025-10-15, period=, eps=null, eps_forecast=null, revenue=null, revenue_forecast=null, currency=, surprise=null, verdict=, session=null, "
+                + "move=null, two_days=false}", rows.getLast().toString());
+        assertEquals("2026-03-10", frame.about().get("next"));
+        assertEquals("Demo Bank AG (" + BANK + "): 2 Quartalsberichte seit 15.10.2025", frame.origin());
+
+        reports.past = List.of();
+        assertEquals("Zu Demo Bank AG (" + BANK + ") sind keine früheren Quartalsberichte bekannt. Der nächste kommt am 10.03.2026.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("earnings", Map.of("name", "Demo Bank"))).getMessage());
+    }
+
+    /** A script need not know which index belongs to a share: the chart and the page about the company compare with the same one. */
+    @Test void aShareNamesTheIndexItIsComparedWith() {
+        String index = lab.data.answer("prices", Map.of("name", BANK, "days", 30)).about().get("index").toString();
+        assertEquals("Demo-Index 12", index);
+        PythonFrame prices = lab.data.answer("prices", Map.of("name", index, "days", 30));
+        assertTrue(prices.rows() > 15);
+        assertEquals("", prices.about().get("index"), "an index is not compared with itself");
+    }
+
+    @Test void theListsOfTheUserHaveMembersToo() {
+        assertEquals("Dein Depot ist noch nicht gelesen. Das geschieht nach der Anmeldung.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("members", Map.of("index", "Mein Depot"))).getMessage());
+        Depot depot = new Depot();
+        lab.services.provide(Holdings.class, depot);
+        assertEquals("In deinem Depot liegt gerade nichts, was einen Kurs hat.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("members", Map.of("index", "Mein Depot"))).getMessage());
+        // The bank names what is held by its number, in two positions of the same share as well.
+        for (String isin : List.of(BANK, DemoCompanies.all().get(1).isin(), BANK)) depot.held.add(new Holdings.Held(new InstrumentRef("", "", isin, ""), null));
+        PythonFrame members = lab.data.answer("members", Map.of("index", "mein depot"));
+        assertEquals(List.of(BANK, DemoCompanies.all().get(1).isin()), members.columns().get("isin"));
+        assertEquals(List.of("Demo Bank AG", DemoCompanies.all().get(1).instrument().name()), members.columns().get("name"));
+        assertEquals(Set.of("name", "isin"), members.columns().keySet(), "which shares, and nothing else about the depot");
+        assertEquals("", members.origin());
+    }
+
+    /** What the window offers to compare each with each: enough of them to compare, and not more than one picture shows. */
+    @Test void listsOfAFewSharesCanBeCompared() {
+        assertEquals(List.of(), new LabMarkets(lab.services).comparable());
+        try (DemoMarkets demo = DemoMarkets.open(DemoMarkets.EVENING)) {
+            demo.watch("Zwei", List.of(demo.instrument("ARVX"), demo.instrument("Demo Bank")));
+            demo.watch("Meine Ideen", List.of(demo.instrument("ARVX"), demo.instrument("Demo Bank"), demo.instrument("LMOD")));
+            LabMarkets markets = new LabMarkets(demo.services);
+            assertEquals(List.of("Meine Ideen", "Demo-US-Index", "Demo-Index 12"), markets.comparable());
+            assertEquals(List.of("ARVX", "Demo Bank", "LMOD").stream().map(name -> demo.instrument(name).isin()).toList(),
+                    markets.list("meine ideen").orElseThrow().stream().map(LabMarkets.Entry::isin).toList());
+            assertTrue(markets.list("Gibt es nicht").isEmpty());
+            Depot depot = new Depot();
+            demo.services.provide(Holdings.class, depot);
+            for (int at = 0; at < 3; at++) depot.held.add(new Holdings.Held(new InstrumentRef("", "", DemoCompanies.all().get(at).isin(), ""), null));
+            assertEquals("Mein Depot", markets.comparable().getFirst());
+            demo.watch("Mein Depot", List.of(demo.instrument("LMOD"), demo.instrument("ARVX"), demo.instrument("Demo Chemie")));
+            assertEquals(1, markets.comparable().stream().filter("Mein Depot"::equals).count());
+            assertEquals(demo.instrument("LMOD").isin(), markets.list("Mein Depot").orElseThrow().getFirst().isin(), "a list the user called that comes first");
+        }
+    }
+
+    private static final class Depot implements Holdings {
+        final List<Held> held = new ArrayList<>();
+
+        @Override public List<Held> all() {
+            return List.copyOf(held);
+        }
+
+        @Override public Optional<String> account() {
+            return Optional.of("Demo");
+        }
+
+        @Override public Subscription onChange(Runnable listener) {
+            return () -> { };
+        }
+    }
+
+    /** One report of which everything is known, and one of which only the day is. */
+    private static final class Reports implements UpcomingEvents {
+        List<PastReport> past = List.of(new PastReport(LocalDate.of(2026, 1, 15), MarketPhase.AFTER_CLOSE, "2025 Q4",
+                        new EventDetails.Earnings(new BigDecimal("1.00"), new BigDecimal("1.20"), null, new BigDecimal("3100000000"), "EUR"),
+                        ReportReactions.Surprise.BETTER, OptionalDouble.of(-3.5), LocalDate.of(2026, 1, 16), false, ""),
+                new PastReport(LocalDate.of(2025, 10, 15), null, "", null, null, null, null, false, ""));
+
+        @Override public List<UpcomingEvent> between(Instrument instrument, LocalDate from, LocalDate to) {
+            return List.of();
+        }
+
+        @Override public Optional<UpcomingEvent> nextReport(Instrument instrument) {
+            return Optional.of(new UpcomingEvent(UpcomingEvent.Type.REPORT, LocalDate.of(2026, 3, 10), Optional.empty(), false, "", "Quartalszahlen am 10. März.",
+                    OptionalDouble.empty(), Optional.empty()));
+        }
+
+        @Override public boolean reportsKnown(Instrument instrument, LocalDate to) {
+            return true;
+        }
+
+        @Override public List<UpcomingEvent> market(LocalDate from, LocalDate to) {
+            return List.of();
+        }
+
+        @Override public Optional<EarningsRecord> readHistory(Instrument instrument) {
+            return Optional.of(new EarningsRecord(EventSubject.company("", instrument.isin(), instrument.name()), past, "", DemoLab.CLOCK.instant()));
+        }
+
+        @Override public AutoCloseable onChange(Runnable listener) {
+            return () -> { };
+        }
     }
 
     @Test void newsAreFoundByWordsAndByTheShareTheyAreTaggedWith() {

@@ -10,11 +10,13 @@ import com.aresstack.aitrader.domain.WatchlistEntry;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -54,6 +56,7 @@ final class WayBack {
                     .map(workspace -> rearranging(workspace, "Anordnung von „" + workspace.state().name() + "“ zurückgesetzt")).orElse(() -> null);
             case ClosePerspective close -> closing(close.perspectiveId());
             case RemoveFromWatchlist remove -> removing(remove);
+            case MoveWatchlistEntries move -> moving(move);
             case DeleteWatchlist delete -> deleting(delete.watchlistId());
             default -> () -> null;
         };
@@ -226,12 +229,49 @@ final class WayBack {
             if (lastRemoval == removal) lastRemoval = null;
         }
         if (watchlists.find(removal.listId).isEmpty()) return false;
-        watchlists.update(removal.listId, list -> {
-            List<WatchlistEntry> entries = new ArrayList<>(list.entries());
-            for (int i = gone.size() - 1; i >= 0; i--) insert(entries, gone.get(i));
-            return list.withEntries(entries);
-        });
+        watchlists.update(removal.listId, list -> withBack(list, gone));
         return true;
+    }
+
+    private static Watchlist withBack(Watchlist list, List<Gone> gone) {
+        List<WatchlistEntry> entries = new ArrayList<>(list.entries());
+        for (int i = gone.size() - 1; i >= 0; i--) insert(entries, gone.get(i));
+        return list.withEntries(entries);
+    }
+
+    /** Values that went to another list, into another group or only past their neighbours. */
+    private Supplier<Step> moving(MoveWatchlistEntries command) {
+        if (watchlists == null) return () -> null;
+        Watchlist from = watchlists.target(command.fromId()), to = watchlists.target(command.toId());
+        List<Gone> gone = from.entries().stream().filter(entry -> command.listingIds().contains(entry.listing().id().value()))
+                .map(entry -> new Gone(entry, from.entries())).toList();
+        if (gone.isEmpty()) return () -> null;
+        Set<ListingId> ids = new HashSet<>(gone.stream().map(each -> each.entry().listing().id()).toList());
+        String what = gone.size() == 1 ? "„" + gone.getFirst().entry().instrumentName() + "“" : gone.size() + " Werte";
+        if (from.id().equals(to.id())) {
+            return () -> {
+                List<WatchlistEntry> now = watchlists.target(from.id()).entries();
+                if (now.equals(from.entries())) return null;
+                String group = command.place() == null ? "" : command.place().group();
+                boolean regrouped = gone.stream().anyMatch(each -> !each.entry().group().equals(group));
+                String where = !regrouped ? " in der Reihenfolge verschoben" : group.isEmpty() ? " aus der Gruppe genommen" : " in die Gruppe „" + group + "“ verschoben";
+                return new Step(what + where, () -> {
+                    if (watchlists.find(from.id()).isEmpty()) return false;
+                    watchlists.update(from.id(), list -> withBack(list.withEntries(list.entries().stream().filter(entry -> !ids.contains(entry.listing().id())).toList()),
+                            gone.stream().filter(each -> position(list.entries(), each.entry().listing().id()) >= 0).toList()));
+                    return true;
+                });
+            };
+        }
+        // What had been on the other list before stays there.
+        Set<ListingId> there = new HashSet<>(to.entries().stream().map(entry -> entry.listing().id()).toList());
+        return () -> new Step(what + " nach „" + to.name() + "“ verschoben", () -> {
+            if (watchlists.find(from.id()).isEmpty()) return false;
+            if (watchlists.find(to.id()).isPresent()) watchlists.update(to.id(), list -> list.withEntries(list.entries().stream()
+                    .filter(entry -> !ids.contains(entry.listing().id()) || there.contains(entry.listing().id())).toList()));
+            watchlists.update(from.id(), list -> withBack(list, gone));
+            return true;
+        });
     }
 
     /** Behind the nearest of its former neighbours that is still there. */

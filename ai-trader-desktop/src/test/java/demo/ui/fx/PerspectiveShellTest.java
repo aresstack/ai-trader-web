@@ -256,7 +256,7 @@ class PerspectiveShellTest {
                             .lookup("#chart-listings")).getValue()), "chart keeps its venue");
             assertEquals(usListing, onFx(() -> ((ComboBox<?>) stage[0].getScene().lookup("#order-listings")).getValue()));
 
-            // Search tool: ☆ adds to the watchlist; the watchlist tool shows the entry.
+            // Search tool: the star adds to the watchlist; the watchlist tool shows the entry.
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.SEARCH, true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#search-results") != null);
             onFx(() -> {
@@ -270,9 +270,9 @@ class PerspectiveShellTest {
             awaitTrue(() -> {
                 stage[0].getScene().getRoot().applyCss();
                 stage[0].getScene().getRoot().layout();
-                return findAction(stage[0].getScene().getRoot(), "☆", 1).isPresent();
+                return star(stage[0].getScene().getRoot(), 1).isPresent();
             });
-            onFx(() -> { clickAction(stage[0].getScene().getRoot(), "☆", 1); return null; });
+            onFx(() -> { star(stage[0].getScene().getRoot(), 1).orElseThrow().fire(); return null; });
             awaitTrue(() -> Files.exists(home.resolve("watchlists.xml"))
                     && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.WATCHLIST, true)).get(5, TimeUnit.SECONDS);
@@ -770,17 +770,11 @@ class PerspectiveShellTest {
         return candles;
     }
 
-    private static java.util.Optional<Label> findAction(Node root, String icon, int rowIndex) {
-        return root.lookupAll(".table-action").stream().map(Label.class::cast)
-                .filter(label -> icon.equals(label.getText()))
-                .filter(label -> label.getParent() instanceof TableCell<?, ?> cell && cell.getIndex() == rowIndex)
+    /** The star in a row of the search results. */
+    private static java.util.Optional<demo.ui.fx.watchlist.StarButton> star(Node root, int rowIndex) {
+        return root.lookupAll("#search-results .watchlist-star").stream().map(demo.ui.fx.watchlist.StarButton.class::cast)
+                .filter(button -> button.getParent() instanceof TableCell<?, ?> cell && cell.getIndex() == rowIndex)
                 .findFirst();
-    }
-
-    private static void clickAction(Node root, String icon, int rowIndex) {
-        Label action = findAction(root, icon, rowIndex).orElseThrow();
-        action.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
-                false, false, false, false, true, false, false, true, false, false, null));
     }
 
     /** Task bar icons in the given state: "active", "covered" or "minimized". */
