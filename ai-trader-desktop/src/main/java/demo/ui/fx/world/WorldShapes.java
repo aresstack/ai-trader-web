@@ -124,7 +124,16 @@ final class WorldShapes {
         this.countries = List.copyOf(countries);
     }
 
+    /** Read when the first globe is built, and the same for every other one. */
+    private static final class Bundled {
+        private static final WorldShapes ALL = bundled();
+    }
+
     static WorldShapes load() {
+        return Bundled.ALL;
+    }
+
+    private static WorldShapes bundled() {
         try (InputStream stream = WorldShapes.class.getResourceAsStream(RESOURCE)) {
             if (stream == null) throw new IllegalStateException("Missing resource " + RESOURCE);
             return read(new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
