@@ -1,6 +1,9 @@
 package demo.ui.fx.present;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.tools.DeskTool;
+import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -15,13 +18,19 @@ import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.application.Platform;
+import javafx.event.ActionEvent;
+import javafx.event.EventHandler;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
+import javafx.stage.Window;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -56,19 +65,21 @@ public final class Stagehand {
     private static final long PRESS_AFTER = 500;
     private static volatile Stagehand current;
 
+    private final DeskToolbox toolbox;
     private final FxPerspectives perspectives;
     private final PerspectiveHost host;
     private final MarketOverview overview;
 
-    private Stagehand(FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
+    private Stagehand(DeskToolbox toolbox, FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
+        this.toolbox = toolbox;
         this.perspectives = perspectives;
         this.host = host;
         this.overview = overview;
     }
 
     /** Called once when the application's windows are up. */
-    static Stagehand install(FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
-        Stagehand created = new Stagehand(perspectives, host, overview);
+    static Stagehand install(DeskToolbox toolbox, FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
+        Stagehand created = new Stagehand(toolbox, perspectives, host, overview);
         current = created;
         return created;
     }
@@ -179,6 +190,11 @@ public final class Stagehand {
                     .filter(panel -> onScreen(state, panel)).map(PanelState::panelId)
                     .max(java.util.Comparator.comparingInt(this::height));
         });
+    }
+
+    /** Whether a window with this id is there, also one that is put away. */
+    public boolean isOpen(String id) {
+        return onFx(() -> perspectives.active().state().panel(id).isPresent());
     }
 
     /** What the user calls a window, e.g. "Optionsscheine". */
@@ -302,6 +318,42 @@ public final class Stagehand {
         return names.isEmpty() ? "keinen außer Aktualisieren" : String.join(", ", names);
     }
 
+    /**
+     * Tells when the user presses a button, also one an advisor may not press.
+     *
+     * @param then called every time, on the JavaFX thread
+     * @return ends the listening
+     */
+    public AutoCloseable onPressed(String window, String button, Runnable then) {
+        return onFx(() -> {
+            Node node = lookAt(window).button(button).node();
+            EventHandler<ActionEvent> pressed = event -> then.run();
+            node.addEventHandler(ActionEvent.ACTION, pressed);
+            return () -> onFx(() -> {
+                node.removeEventHandler(ActionEvent.ACTION, pressed);
+                return null;
+            });
+        });
+    }
+
+    // ── The other tools ────────────────────────────────────────
+
+    /** Calls one of the desk's tools, e.g. to draw into a chart, and gives what it answers. */
+    public String tool(String name, Map<String, Object> arguments) {
+        DeskTool tool = toolbox.find(name).orElseThrow(() -> new IllegalArgumentException("Das Werkzeug " + name + " gibt es nicht."));
+        try {
+            return tool.handler().call(arguments) instanceof DeskToolResult.Text words ? words.text() : "";
+        } catch (RuntimeException failure) {
+            throw failure;
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage(), failure);
+        }
+    }
+
+    public boolean hasTool(String name) {
+        return toolbox.find(name).isPresent();
+    }
+
     // ── Pointing ───────────────────────────────────────────────
 
     /**
@@ -365,6 +417,16 @@ public final class Stagehand {
             String id = panelId(window);
             requireOperable(id);
             if (!button.strip().equalsIgnoreCase(REFRESH)) allowed(id, button);
+            return null;
+        });
+    }
+
+    /** Why a row cannot be selected right now, in words; empty when it can. */
+    public Optional<String> missingRow(String window, String row, String table) {
+        return reason(() -> {
+            String id = panelId(window);
+            requireOperable(id);
+            look(id).checkRow(row, text(table));
             return null;
         });
     }
@@ -473,6 +535,16 @@ public final class Stagehand {
                 name -> perspectives.tabs().stream().filter(tab -> tab.name().equals(name)).findFirst()
                         .ifPresent(tab -> perspectives.execute(new WorkspaceCommand.ActivatePerspective(tab.id()))), active));
         return look;
+    }
+
+    /** The main window's scene. On the JavaFX thread. */
+    Scene scene() {
+        return host.getScene();
+    }
+
+    /** Whether a menu is open right now, e.g. because the last thing pointed at is in it. */
+    static boolean menuOpen() {
+        return onFx(() -> Window.getWindows().stream().anyMatch(window -> window instanceof ContextMenu menu && menu.isShowing()));
     }
 
     static boolean program(String window) {
