@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -37,6 +38,17 @@ class PullbackTypesTest {
         assertEquals(PullbackSpan.WEEK, PullbackSpan.of("Woche").orElseThrow());
         assertEquals(PullbackSpan.HIGH, PullbackSpan.of("seit dem 52-Wochen-Hoch").orElseThrow());
         assertTrue(PullbackSpan.of("").isEmpty());
+    }
+
+    @Test
+    void everyKindOfReasonHasAKeyOfItsOwnAndAShortName() {
+        CauseKind[] kinds = CauseKind.values();
+        assertEquals(kinds.length, Arrays.stream(kinds).map(CauseKind::id).distinct().count());
+        assertEquals(kinds.length, Arrays.stream(kinds).map(CauseKind::label).distinct().count());
+        for (CauseKind kind : kinds) {
+            assertTrue(kind.label().length() <= 28, kind.label() + " has to fit into the column of a narrow window");
+            if (kind.grave()) assertEquals(CauseKind.Reach.LASTING, kind.reach());
+        }
     }
 
     @Test

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -76,6 +77,44 @@ class JudgeTest {
         turn = Turn.STEADYING;
         edge = -4;
         assertEquals("Finger weg: ähnliche Fälle liefen danach schlechter als üblich", verdict().text());
+    }
+
+    @Test void whereShareholdersMayLoseEverythingNoChartHelps() {
+        turn = Turn.TURNED;
+        edge = 3;
+        cause = CauseKind.INSOLVENCY;
+        assertEquals("Finger weg: Insolvenz oder Geldnot, für Aktionäre bleibt oft nichts übrig", verdict().text());
+        cause = CauseKind.ACCOUNTS;
+        assertEquals("Finger weg: Zweifel an der Bilanz, auf die Zahlen ist gerade kein Verlass", verdict().text());
+        cause = CauseKind.ORDER_LOST;
+        assertEquals("abwarten: Auftrag oder Kunde verloren, das wirkt länger nach", verdict().text());
+        cause = CauseKind.INDEX_EXIT;
+        assertEquals(Stance.LOOK, verdict().stance(), "nothing happened to the business");
+    }
+
+    /** Every kind of reason that has something to keep in mind, with its weight and the headline's source. */
+    @Test void theReasonSaysWhatToKeepInMind() {
+        List<String> said = new ArrayList<>();
+        for (CauseKind kind : CauseKind.values()) {
+            cause = kind;
+            Judge.points(facts()).stream().filter(point -> point.basis().equals("Demo-Ticker")).forEach(point -> said.add((point.speaksFor() ? "+" : "-") + point.weight() + " " + point.text()));
+        }
+        assertEquals(List.of(
+                "-3 Ausblick gesenkt: Die Firma selbst rechnet mit weniger",
+                "-3 Insolvenz oder Geldnot: Für Aktionäre bleibt dabei oft nichts übrig",
+                "-3 Zweifel an der Bilanz: Auf die Zahlen der Firma ist gerade kein Verlass",
+                "-2 Leerverkäufer verdienen an fallenden Kursen, ob ihre Vorwürfe stimmen, ist offen",
+                "-3 Rückschlag bei Medikament: Einnahmen, mit denen viele rechneten, kommen später oder nie",
+                "-3 Auftrag oder Kunde verloren: Dieser Umsatz fehlt auch in den nächsten Quartalen",
+                "-3 Dividende gekürzt: Die Firma braucht das Geld selbst",
+                "+1 Abschreibung: Sie senkt den Gewinn einmal, Geld fließt dabei nicht ab",
+                "-3 Recht und Behörden: Ausgang und Kosten sind offen",
+                "-3 Kapitalerhöhung: Der Gewinn verteilt sich auf mehr Aktien",
+                "-1 Zukauf: Er kostet erst einmal Geld, ob er sich lohnt, zeigt sich später",
+                "-1 Unfall oder Störung: Was das kostet, steht noch nicht fest",
+                "-1 Verzögerung: Einnahmen kommen später als gedacht",
+                "+1 Abstieg aus dem Index: Fonds müssen verkaufen, am Geschäft ändert sich nichts",
+                "+2 Abspaltung: Steht der neue Teil schon als eigene Aktie im Handel, ist der Abschlag dafür kein Verlust"), said);
     }
 
     @Test void figuresWithinDaysDecideMoreThanTheChart() {
