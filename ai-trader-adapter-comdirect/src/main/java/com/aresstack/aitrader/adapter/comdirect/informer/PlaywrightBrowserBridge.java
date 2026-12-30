@@ -65,9 +65,14 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     private synchronized Page page() {
         if (page != null) return page;
-        playwright = Playwright.create(new Playwright.CreateOptions()
-                .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
-        browser = chosen.get().start(playwright, new BrowserType.LaunchOptions().setHeadless(headless));
+        WebBrowser wanted = chosen.get();
+        try {
+            playwright = Playwright.create(new Playwright.CreateOptions()
+                    .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
+            browser = wanted.start(playwright, new BrowserType.LaunchOptions().setHeadless(headless));
+        } catch (PlaywrightException failure) {
+            throw BrowserTrouble.start(wanted.label(), failure);
+        }
         Browser.NewContextOptions contextOptions = new Browser.NewContextOptions().setLocale("de-DE");
         // Present the same browser as the login did; a headless user agent may not be accepted for the session.
         if (authenticated() && !session.userAgent().isEmpty()) contextOptions.setUserAgent(session.userAgent());
@@ -89,7 +94,11 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     @Override public synchronized void navigate(String url) {
         Page target = page();
-        target.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        try {
+            target.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        } catch (PlaywrightException failure) {
+            throw BrowserTrouble.open(failure);
+        }
         dismissConsent(target);
     }
 

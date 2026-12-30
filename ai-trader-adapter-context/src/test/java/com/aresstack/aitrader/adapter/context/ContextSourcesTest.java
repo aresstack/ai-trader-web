@@ -2,6 +2,8 @@ package com.aresstack.aitrader.adapter.context;
 
 import com.aresstack.aitrader.application.context.ArticleReader;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.context.RateQuote;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import org.junit.jupiter.api.Test;
@@ -296,6 +298,32 @@ class ContextSourcesTest {
         assertFalse(ArgosArticles.publicAddress(java.net.InetAddress.getByName("fd00::1")));
         assertFalse(ArgosArticles.publicAddress(java.net.InetAddress.getByName("::ffff:10.0.0.1")));
         assertTrue(ArgosArticles.publicAddress(java.net.InetAddress.getByName("2606:4700::1111")));
+    }
+
+    /** Whether Argos answers can be found out without opening a page in the user's browser. */
+    @Test void argosIsCheckedWithoutOpeningAPage() {
+        List<String> methods = new java.util.ArrayList<>();
+        int[] status = {200};
+        ContextHttp.Transport argos = request -> {
+            String method = request.body().replaceAll("(?s).*\"method\":\"([^\"]+)\".*", "$1");
+            methods.add(method);
+            if (status[0] != 200) return new ContextHttp.Response(status[0], "");
+            String answer = method.equals("tools/list")
+                    ? "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"web_open\",\"description\":\"opens a page\"}]}}"
+                    : "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}";
+            return new ContextHttp.Response(200, answer);
+        };
+        ArgosArticles reader = new ArgosArticles(argos, () -> "http://127.0.0.1:8085/", Optional::empty, new RobotsRules(transport));
+        assertTrue(reader.reachable());
+        assertFalse(methods.contains("tools/call"), methods.toString());
+        status[0] = 401;
+        SourceTrouble refused = assertThrows(SourceTrouble.class, reader::reachable);
+        assertEquals(SourceNeed.Kind.KEY, refused.help());
+        assertTrue(refused.asked());
+        SourceTrouble missing = assertThrows(SourceTrouble.class,
+                () -> new ArgosArticles(argos, () -> "", Optional::empty, new RobotsRules(transport)).reachable());
+        assertEquals(SourceNeed.Kind.SETUP, missing.help());
+        assertFalse(missing.asked());
     }
 
     @Test void argosWithoutAddressSaysWhatIsMissing() {

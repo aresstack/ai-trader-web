@@ -9,8 +9,38 @@ import java.util.Optional;
  * Calls may block and do not belong on the UI thread.
  */
 public interface AccessKeyVault {
+    /** Why there is no key; each asks for another step of the user. */
+    enum Missing {
+        /** The program was never paired with the vault, or the pairing is no longer valid. */
+        NOT_PAIRED,
+        /** The vault does not answer: not running, or its database is locked. */
+        CLOSED,
+        /** The vault answers and has no key under this title. */
+        NO_ENTRY
+    }
+
+    /** @param missing why there is no key; null when there is one */
+    record Finding(Optional<String> key, Missing missing) {
+        public static Finding of(String key) {
+            return new Finding(Optional.of(key), null);
+        }
+
+        public static Finding none(Missing reason) {
+            return new Finding(Optional.empty(), reason);
+        }
+
+        @Override public String toString() {
+            return key.isPresent() ? "Finding[key present]" : "Finding[" + missing + "]";
+        }
+    }
+
     /** The key of the entry with this title; empty when the vault is unavailable or has no such entry. */
     Optional<String> read(String entry);
+
+    /** The same with the reason when there is no key. A vault that cannot tell reports a missing entry. */
+    default Finding find(String entry) {
+        return read(entry).filter(key -> !key.isBlank()).map(Finding::of).orElseGet(() -> Finding.none(Missing.NO_ENTRY));
+    }
 
     /**
      * Create or replace the entry.
