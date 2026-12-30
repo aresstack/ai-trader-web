@@ -457,6 +457,7 @@ public final class PanelHost extends DockPane {
         menu.getItems().addAll(entry.panel().options());
         menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().add(dockMenu(panelId));
+        demo.ui.fx.research.school.SchoolHelp.addTo(menu.getItems(), registry.state(panelId).kind());
     }
 
     /** Move the same panel into one of the four tool slots. */

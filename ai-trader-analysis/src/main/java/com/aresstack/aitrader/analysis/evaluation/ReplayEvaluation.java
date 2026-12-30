@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.export.CsvTable;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.data.TradingData;
@@ -12,7 +13,11 @@ import com.aresstack.aitrader.application.trading.history.TradeHistory;
 import com.aresstack.aitrader.application.trading.plan.TradePlans;
 import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -57,6 +62,8 @@ final class ReplayEvaluation implements Evaluation {
     static final String RUN_FAILED = "RUN_FAILED";
     static final String LISTING_UNKNOWN = "LISTING_UNKNOWN";
     static final String PRODUCT_UNCLEAR = "PRODUCT_UNCLEAR";
+    /** An index is traded as if a point were a euro. */
+    static final String POINTS_AS_MONEY = "POINTS_AS_MONEY";
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     /** Bars before the first tradable one, so indicators are warm when the period starts. */
     private static final int WARM_UP_DAYS = 400;
@@ -72,10 +79,10 @@ final class ReplayEvaluation implements Evaluation {
     private final Set<String> cancelled = ConcurrentHashMap.newKeySet();
 
     ReplayEvaluation(TradingEnvironment environment, RunStore store, TradingData data, CostPlanning costs,
-                     DerivativeAnalysis derivatives, StrategyAnalysis strategies, TradePlans plans, TradeHistory history) {
+                     DerivativeAnalysis derivatives, StrategyAnalysis strategies, TradePlans plans, TradeHistory history, CurrencyRates rates) {
         this.environment = environment;
         this.store = store;
-        this.market = new ReplayMarket(data, costs, derivatives);
+        this.market = new ReplayMarket(data, costs, derivatives, rates);
         this.life = new ProductLife(market, derivatives);
         this.derivatives = derivatives;
         this.strategies = strategies;
@@ -113,16 +120,28 @@ final class ReplayEvaluation implements Evaluation {
         Optional<SimulationRun> stored = run(id);
         boolean continues = stored.isPresent() && spec.kind() == RunSpec.Kind.LIVE_SHADOW && stored.get().state() != SimulationRun.State.CANCELLED
                 && stored.get().state() != SimulationRun.State.FAILED;
-        if (stored.isPresent() && !continues) return stored.get();
+        if (stored.isPresent() && !continues && !lackedRates(stored.get())) return stored.get();
         Instant now = environment.clock().instant();
         SimulationRun running = new SimulationRun(id, spec, stored.map(SimulationRun::createdAt).orElse(now),
-                stored.map(SimulationRun::dataAsOf).orElse(null), SimulationRun.State.RUNNING, TradingContracts.VERSION);
-        List<SimulatedTrade> frozen = stored.isPresent() ? store.trades(id) : List.of();
-        RunProgress previous = store.progress(id).orElse(RunProgress.empty());
+                continues ? stored.get().dataAsOf() : null, SimulationRun.State.RUNNING, TradingContracts.VERSION);
+        List<SimulatedTrade> frozen = continues ? store.trades(id) : List.of();
+        RunProgress previous = continues ? store.progress(id).orElse(RunProgress.empty()) : RunProgress.empty();
         store.save(running, frozen, previous);
         cancelled.remove(id.value());
         environment.worker().execute(() -> execute(running, frozen, previous));
         return run(id).orElse(running);
+    }
+
+    /**
+     * Whether a finished run could not convert its amounts when it was calculated: it says so, or its results are in
+     * another currency than its capital. Such a run is no answer to its question and is calculated again on request.
+     */
+    private boolean lackedRates(SimulationRun run) {
+        if (run.spec().kind() == RunSpec.Kind.LIVE_SHADOW || run.state() == SimulationRun.State.RUNNING || run.state() == SimulationRun.State.CANCELLED) return false;
+        if (store.progress(run.id()).filter(progress -> Finding.contains(progress.findings(), Finding.Codes.FX_MISSING)).isPresent()) return true;
+        String account = run.spec().initialCapital() == null ? "" : run.spec().initialCapital().currency();
+        return store.trades(run.id()).stream().anyMatch(trade -> Finding.contains(trade.findings(), Finding.Codes.FX_MISSING)
+                || !account.isEmpty() && trade.result().filter(result -> !result.currency().equals(account)).isPresent());
     }
 
     private void execute(SimulationRun running, List<SimulatedTrade> frozen, RunProgress previous) {
@@ -130,6 +149,9 @@ final class ReplayEvaluation implements Evaluation {
         try {
             if (spec.entry() != null) signals(running, frozen, previous);
             else variants(running);
+        } catch (Books.RateMissing missing) {
+            // A run that goes on later waits for its exchange rate; what it had decided is stored and stays.
+            if (previous.asOf() == null) fail(running, frozen, previous, Finding.blocking(Finding.Codes.FX_MISSING, missing.getMessage()));
         } catch (RuntimeException failure) {
             String message = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
             fail(running, frozen, previous, Finding.blocking(RUN_FAILED, "Der Lauf ist abgebrochen: " + message));
@@ -181,8 +203,9 @@ final class ReplayEvaluation implements Evaluation {
             fail(running, frozen, previous, Finding.blocking(PRODUCT_UNCLEAR, unclear.getMessage()));
             return;
         }
+        SignalReplay.Accounting accounting = accounting(spec, bars, from, until, execution, previous);
         SignalReplay.Output output = new SignalReplay(strategies, market, life).run(new SignalReplay.Input(spec, listing.get(), bars, daily, plan,
-                market.calendar(listing.get()), from, until, !shadow, execution), frozen, previous, () -> cancelled.contains(running.id().value()));
+                market.calendar(listing.get()), from, until, !shadow, execution, accounting), frozen, previous, () -> cancelled.contains(running.id().value()));
         RunProgress progress = output.progress();
         if (bars.isEmpty()) {
             List<Finding> findings = new ArrayList<>(progress.findings());
@@ -197,6 +220,39 @@ final class ReplayEvaluation implements Evaluation {
                 : shadow ? SimulationRun.State.RUNNING : SimulationRun.State.FINISHED;
         store.save(new SimulationRun(running.id(), spec, running.createdAt(), progress.asOf() == null ? until : progress.asOf(), state,
                 running.contractVersion()), output.trades(), progress);
+    }
+
+    /**
+     * The currency a run counts in: that of its capital, with every purchase and sale converted at the exchange rate of
+     * its day. Without those rates it counts in the currency of the prices and says so. A run that goes on keeps the
+     * currency it began with.
+     */
+    private SignalReplay.Accounting accounting(RunSpec spec, BarSeries bars, Instant from, Instant until, Optional<SignalReplay.Execution> execution,
+                                               RunProgress previous) {
+        CurrencyRates rates = market.rates();
+        Listing traded = execution.map(SignalReplay.Execution::listing).orElse(bars.listing());
+        String prices = ReplayMarket.currency(traded);
+        String account = spec.initialCapital() != null ? spec.initialCapital().currency()
+                : CurrencyUnit.of(prices).map(CurrencyUnit::currency).orElse(prices);
+        List<LocalDate> days = bars.until(until).closedCandles().stream().map(Candle::time).filter(time -> from == null || !time.isBefore(from))
+                .map(Books::day).toList();
+        LocalDate first = days.isEmpty() ? Books.day(until) : days.get(0);
+        LocalDate last = days.isEmpty() ? first : days.get(days.size() - 1);
+        boolean same = CurrencyUnit.same(prices, account);
+        boolean converts = previous.asOf() != null ? Finding.contains(previous.findings(), CurrencyNotes.CONVERTED)
+                : !same && Books.possible(rates, prices, account, first, last);
+        if (!same && !converts) {
+            return new SignalReplay.Accounting(Books.plain(prices), Books.plain(ReplayMarket.currency(bars.listing())), CurrencyNotes.missing(
+                    "Gerechnet wird in " + prices + " statt in " + account + ", auch mit dem Anfangskapital. " + rates.missing(prices, account)));
+        }
+        String signals = ReplayMarket.currency(bars.listing());
+        boolean compares = !CurrencyUnit.same(signals, account) && Books.possible(rates, signals, account, first, last);
+        Finding note = !same ? Finding.info(CurrencyNotes.CONVERTED, "Gehandelt wird in " + prices + ", gerechnet in " + account
+                + ": jeder Kauf und jeder Verkauf mit dem Wechselkurs seines Tages.")
+                : CurrencyUnit.of(traded.currency()).isEmpty() && !traded.currency().isBlank() ? Finding.info(POINTS_AS_MONEY,
+                "Die Notierung hat keine Währung: ein Punkt zählt wie ein Euro.") : null;
+        return new SignalReplay.Accounting(new Books(rates, prices, account, market.foreign(traded, account)),
+                compares ? new Books(rates, signals, account, "") : Books.plain(signals), note);
     }
 
     /**
@@ -278,7 +334,7 @@ final class ReplayEvaluation implements Evaluation {
         boolean stopped = cancelled.contains(running.id().value());
         store.save(new SimulationRun(running.id(), spec, running.createdAt(), until,
                 stopped ? SimulationRun.State.CANCELLED : SimulationRun.State.FINISHED, running.contractVersion()), trades,
-                new RunProgress(until, null, null, null, null, List.of(), null));
+                new RunProgress(until, null, null, null, null, variants.effect().map(List::of).orElse(List.of()), null));
     }
 
     /** The plan a run belongs to: named in the variant ("plan=…"), otherwise the only plan on the listing's instrument. */
@@ -316,8 +372,9 @@ final class ReplayEvaluation implements Evaluation {
         SimulationRun run = run(id).orElseThrow(() -> new IllegalArgumentException("Unbekannter Lauf: " + id));
         RunProgress progress = store.progress(id).orElse(RunProgress.empty());
         List<SimulatedTrade> trades = store.trades(id);
-        String currency = run.spec().initialCapital() != null ? run.spec().initialCapital().currency()
-                : trades.stream().flatMap(trade -> trade.result().stream()).map(Money::currency).findFirst().orElse("EUR");
+        // A run without exchange rates counts in the currency of its prices; its results say so.
+        String currency = trades.stream().flatMap(trade -> trade.result().stream()).map(Money::currency).findFirst()
+                .orElseGet(() -> run.spec().initialCapital() != null ? run.spec().initialCapital().currency() : "EUR");
         List<PerformanceMetrics.Position> positions = new ArrayList<>();
         List<Finding> findings = new ArrayList<>(progress.findings());
         int skipped = 0;
@@ -328,7 +385,7 @@ final class ReplayEvaluation implements Evaluation {
                 case NO_ENTRY -> skipped++;
                 case OPEN -> open++;
                 case INDETERMINATE -> indeterminate++;
-                default -> positions.add(position(run, trade));
+                default -> positions.add(position(run, trade, currency));
             }
         }
         ProductLife.summary(trades, currency).ifPresent(findings::add);
@@ -344,18 +401,30 @@ final class ReplayEvaluation implements Evaluation {
         return PerformanceMetrics.report(PerformanceReport.Origin.SIMULATED, Optional.of(id), currency, positions, skipped, benchmark, findings);
     }
 
-    private static PerformanceMetrics.Position position(SimulationRun run, SimulatedTrade trade) {
+    private PerformanceMetrics.Position position(SimulationRun run, SimulatedTrade trade, String currency) {
         Instant opened = trade.entries().stream().map(VirtualFill::time).filter(java.util.Objects::nonNull).findFirst().orElse(run.createdAt());
         Instant closed = opened;
         for (VirtualFill exit : trade.exits()) {
             if (exit.time() != null && exit.time().isAfter(closed)) closed = exit.time();
         }
-        Optional<BigDecimal> entryFees = TradeDraft.fees(trade.entries());
-        Optional<BigDecimal> exitFees = TradeDraft.fees(trade.exits());
-        BigDecimal stake = TradeDraft.volume(trade.entries()).add(entryFees.orElse(BigDecimal.ZERO));
+        BigDecimal stake = null;
+        Optional<BigDecimal> costs = Optional.empty();
+        try {
+            Books books = books(trade, currency);
+            stake = books.stake(trade.entries());
+            costs = books.fees(trade.entries()).flatMap(in -> books.fees(trade.exits()).map(in::add));
+        } catch (Books.RateMissing missing) {
+            // The result was booked when it was calculated; only what the figures add to it is not known at the moment.
+        }
         String key = trade.planId().map(PlanId::value).orElse(run.spec().listingId().isBlank() ? trade.id() : run.spec().listingId());
-        return new PerformanceMetrics.Position(key, opened, closed, stake, trade.result().orElseThrow().amount(),
-                entryFees.isPresent() && exitFees.isPresent() ? Optional.of(entryFees.get().add(exitFees.get())) : Optional.empty());
+        return new PerformanceMetrics.Position(key, opened, closed, stake, trade.result().orElseThrow().amount(), costs);
+    }
+
+    /** The books a stored position was counted in: its fees are in the currency of its prices, its result in that of the account. */
+    private Books books(SimulatedTrade trade, String account) {
+        String prices = trade.entries().stream().flatMap(fill -> fill.fee() == null ? java.util.stream.Stream.empty() : fill.fee().total().stream())
+                .map(Money::currency).findFirst().orElse(account);
+        return new Books(market.rates(), prices, account, "");
     }
 
     @Override public List<PerformanceReport> compare(List<RunId> runs) {
@@ -368,7 +437,8 @@ final class ReplayEvaluation implements Evaluation {
         List<String> headers = List.of("Lauf", "Art", "Frage", "Variante", "Notierung", "Position", "Beobachtung", "Plan", "Ausgang",
                 "Seite", "Absicht", "Ausführung", "Stück", "Kurs", "Zeit", "Gebühr", "Gebührenstatus", "Tarifversion", "Ergebnis",
                 "Vorsichtig", "Günstig", "MAE %", "MFE %", "Entgangen %", "Einstiegsstrategie", "Regelversion", "Parameterversion",
-                "Ausstiegsstrategien", "Größenregel", "Slippage %", "Gebührenprofil", "Modellversion", "Vertragsversion", "Datenstand", "Befunde");
+                "Ausstiegsstrategien", "Größenregel", "Slippage %", "Gebührenprofil", "Modellversion", "Vertragsversion", "Datenstand", "Befunde",
+                "Währung der Gebühr", "Währung des Ergebnisses");
         List<String> runColumns = List.of(id.value(), spec.kind().name(), spec.question() == null ? "" : spec.question().name(), spec.variant(),
                 spec.listingId());
         String exits = spec.exits().stream().map(exit -> exit.strategyId() + '@' + exit.ruleVersion() + '#' + exit.parameterVersion())
@@ -401,6 +471,8 @@ final class ReplayEvaluation implements Evaluation {
                 List<Finding> findings = new ArrayList<>(trade.findings());
                 if (fill != null) findings.addAll(fill.findings());
                 row.add(findings.stream().map(Finding::code).distinct().reduce((a, b) -> a + " " + b).orElse(""));
+                row.add(fill == null || fill.fee() == null ? "" : fill.fee().total().map(Money::currency).orElse(""));
+                row.add(trade.result().or(trade::conservative).or(trade::favourable).map(Money::currency).orElse(""));
                 rows.add(row);
             }
         }
@@ -435,23 +507,28 @@ final class ReplayEvaluation implements Evaluation {
                 if (trade.outcome() == SimulatedTrade.Outcome.NO_ENTRY) continue;
                 TradeDraft draft = TradeDraft.of(trade);
                 if (!draft.entered()) continue;
-                String currency = listing.map(Listing::currency).filter(code -> !code.isBlank()).orElse("EUR");
+                String prices = listing.map(ReplayMarket::currency).orElse("EUR");
+                Books books = shadowBooks(run, draft, prices);
+                String currency = books.currency();
                 // A product that ended without a known payout is no holding any more: nothing to value, nothing realised,
                 // but its cost stays bound.
                 boolean endedUnvalued = Finding.contains(trade.findings(), ProductLife.ENDED_UNVALUED);
                 BigDecimal open = draft.openQuantity();
                 Optional<Money> value = Optional.empty();
                 if (open.signum() > 0 && listing.isPresent() && !endedUnvalued) {
-                    // Only a fresh bid values the open pieces; a stale or missing one leaves the value empty.
+                    // Only a fresh bid values the open pieces; a stale or missing one leaves the value empty, as does a missing exchange rate.
                     QuoteSnapshot quote = quote(listing.get());
-                    value = quote.bid().fresh().map(bid -> new Money(bid.multiply(open), currency));
+                    Optional<ExchangeRate> now = books.converts() ? market.rates().rate(prices, currency) : Optional.empty();
+                    if (!books.converts() || now.isPresent()) {
+                        value = quote.bid().fresh().map(bid -> now.map(rate -> rate.convert(bid)).orElse(bid)).map(bid -> new Money(bid.multiply(open), currency));
+                    }
                 }
                 InstrumentRef product = listing.map(found -> new InstrumentRef(found.instrumentId(), "", "", ""))
                         .orElseGet(() -> new InstrumentRef(run.spec().listingId(), "", "", ""));
                 BigDecimal openCost = draft.bought().signum() == 0 ? BigDecimal.ZERO
-                        : draft.stake().multiply(open).divide(draft.bought(), java.math.MathContext.DECIMAL64);
+                        : books.stake(draft.entries).multiply(open).divide(draft.bought(), java.math.MathContext.DECIMAL64);
                 Optional<Money> realised = draft.exits.isEmpty() || endedUnvalued ? Optional.empty() : trade.result()
-                        .or(() -> draft.net().map(net -> new Money(net.add(openCost), currency)));
+                        .or(() -> books.net(draft.entries, draft.exits).map(net -> new Money(net.add(openCost), currency)));
                 List<VirtualFill> fills = new ArrayList<>(trade.entries());
                 fills.addAll(trade.exits());
                 positions.add(new ShadowPosition(trade.planId().orElse(new PlanId(run.id().value())), product, endedUnvalued ? BigDecimal.ZERO : open,
@@ -459,6 +536,18 @@ final class ReplayEvaluation implements Evaluation {
             }
         }
         return positions;
+    }
+
+    /** The books of a shadow run: in the currency of its capital when the run converts and the days of this position have rates. */
+    private Books shadowBooks(SimulationRun run, TradeDraft draft, String prices) {
+        boolean converts = run.spec().initialCapital() != null && store.progress(run.id())
+                .filter(progress -> Finding.contains(progress.findings(), CurrencyNotes.CONVERTED)).isPresent();
+        if (!converts) return Books.plain(prices);
+        List<VirtualFill> fills = new ArrayList<>(draft.entries);
+        fills.addAll(draft.exits);
+        LocalDate[] days = fills.stream().filter(TradeDraft::filled).map(fill -> Books.day(fill.time())).toArray(LocalDate[]::new);
+        String account = run.spec().initialCapital().currency();
+        return Books.possible(market.rates(), prices, account, days) ? new Books(market.rates(), prices, account, "") : Books.plain(prices);
     }
 
     private QuoteSnapshot quote(Listing listing) {

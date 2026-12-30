@@ -347,6 +347,11 @@
 .menu-item:focused { -fx-background-color: -at-selection; }
 .separator .line { -fx-border-color: -at-border; -fx-border-width: 1 0 0 0; }
 .tooltip { -fx-background-color: -at-surface-raised; -fx-text-fill: -at-text; -fx-border-color: -at-border-strong; -fx-padding: 3 7; -fx-font-size: 11px; }
+/* The card that explains a technical term, with a way to its whole entry. */
+.term-card { -fx-background-color: -at-surface-raised; -fx-background-radius: 4; -fx-border-color: -at-border-strong; -fx-border-radius: 4; -fx-padding: 7 10 7 10; -fx-spacing: 3; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 8, 0, 0, 2); }
+.term-card .label { -fx-font-size: 12px; }
+.term-card .term-name { -fx-font-weight: bold; }
+.term-card .hyperlink { -fx-padding: 0; -fx-border-color: transparent; -fx-font-size: 12px; -fx-text-fill: -at-accent; }
 .check-box .box { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 2; }
 .radio-menu-item:checked .left-container .radio, .check-menu-item:checked .left-container .check { -fx-background-color: -at-text; }
 
