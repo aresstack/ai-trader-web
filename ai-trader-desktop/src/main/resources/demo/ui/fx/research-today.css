@@ -57,6 +57,10 @@
 .today.roomy .today-line > .text, .today.roomy .today-line > .value, .today.roomy .today-line > .change { -fx-font-size: 13.5px; }
 .today.roomy .today-line > .note { -fx-font-size: 12px; }
 
+.today-lead > .sparkline.unmeasured .line { -fx-stroke: -at-text-muted; }
+.today-lead > .sparkline.unmeasured .area { -fx-fill: transparent; }
+.today-lead > .sparkline.unmeasured .end { -fx-fill: -at-text-muted; }
+
 /* Markets. */
 .today-market > .name { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; }
 .today-market > .change { -fx-font-size: 12.5px; -fx-font-weight: bold; }

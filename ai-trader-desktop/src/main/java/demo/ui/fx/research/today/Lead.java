@@ -1,6 +1,7 @@
 package demo.ui.fx.research.today;
 
 import com.aresstack.aitrader.application.today.TodayLine;
+import demo.ui.fx.ui.Sparkline;
 import javafx.css.PseudoClass;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Cursor;
@@ -122,6 +123,17 @@ abstract class Lead extends Region {
         label.getStyleClass().removeAll("price-up", "price-down");
         if (trend == TodayLine.Trend.UP) label.getStyleClass().add("price-up");
         else if (trend == TodayLine.Trend.DOWN) label.getStyleClass().add("price-down");
+    }
+
+    /** Without a price to measure it against the course only shows how things went; its colour must not contradict the change beside it. */
+    static void draw(Sparkline line, TodayLine.Course course) {
+        line.getStyleClass().remove("unmeasured");
+        if (course == null) line.clear();
+        else {
+            line.show(course.places(), course.values(), course.reference());
+            if (course.reference() == null) line.getStyleClass().add("unmeasured");
+        }
+        line.setVisible(course != null);
     }
 
     static double width(Label label) {

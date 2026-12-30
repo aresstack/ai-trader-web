@@ -29,9 +29,7 @@ final class MarketTile extends Lead {
         colour(change, line.trend());
         text(price, line.value());
         text(note, line.note());
-        if (line.course() == null) course.clear();
-        else course.show(line.course().places(), line.course().values(), line.course().reference());
-        course.setVisible(line.course() != null);
+        draw(course, line.course());
     }
 
     /** Whether a tile of this width has room for the whole name beside the change. */

@@ -45,9 +45,7 @@ final class LineView extends Lead {
         // What is no price move stands beside the value, not above it in weight.
         change.getStyleClass().remove("plain");
         if (line.trend() == TodayLine.Trend.NONE) change.getStyleClass().add("plain");
-        if (line.course() == null) course.clear();
-        else course.show(line.course().places(), line.course().values(), line.course().reference());
-        course.setVisible(line.course() != null);
+        draw(course, line.course());
         getStyleClass().remove("past");
         if (line.past()) getStyleClass().add("past");
     }
