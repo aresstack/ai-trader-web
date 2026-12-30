@@ -186,7 +186,10 @@ class PerspectiveShellTest {
             });
             assertEquals(List.of(150.0, 60.0, 1500.0, 900.0), onFx(() -> List.of(stage[0].getX(), stage[0].getY(),
                     stage[0].getWidth(), stage[0].getHeight())), "the main window starts where it was last time");
-            assertEquals("market", fx[0].activeId(), "first template active on a fresh profile");
+            assertEquals(PerspectiveTemplates.TODAY_ID, fx[0].activeId(), "first template active on a fresh profile");
+            // The start page has a test of its own; here begins the work with charts and lists.
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> "market".equals(fx[0].activeId()));
             // On Windows with the preview flag the stage is a standard window for Snap and FancyZones, unchanged in size.
             if (demo.ui.fx.window.NativeWindows.available()) {
                 long hwnd = onFx(() -> demo.ui.fx.window.NativeWindows.handle(stage[0]).orElse(0L));
@@ -519,8 +522,8 @@ class PerspectiveShellTest {
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
-            // The seven built-in templates plus the new one.
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 8);
+            // The built-in templates plus the new one.
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == PerspectiveTemplates.all().size() + 1);
             // Index browser from the integrated Informer collection, shown in its slot.
             fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);

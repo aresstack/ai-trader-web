@@ -34,7 +34,7 @@ class JsonTodayStoreTest {
         TodayLine line = TodayLine.of("DEMO1", "Demo Alpha AG").lead("Stärkster").note("Neue Zahlen").value("10,00 €")
                 .change("+2,00 %", TodayLine.Trend.UP).course(new TodayLine.Course(List.of(0.0, 0.5), List.of(9.8, 10.0), 9.8))
                 .detail("Mehr dazu").past(true).own(true)
-                .target(TodayTarget.chart(share, new Listing(new ListingId("DEMO1.DEMO"), "DEMO1", "DEMO", "Demo Börse", "EUR", BigDecimal.ONE)));
+                .to(TodayTarget.chart(share, new Listing(new ListingId("DEMO1.DEMO"), "DEMO1", "DEMO", "Demo Börse", "EUR", BigDecimal.ONE)));
         TodayContent content = new TodayContent("Heute und morgen", "Ein Satz.", head, List.of(line), "", false);
         TodayContent quiet = TodayContent.nothing("Heute nichts, was sich aufdrängt.");
         new JsonTodayStore(folder).save(Map.of("depot", new TodayStore.Stored(content, AT), "ideas", new TodayStore.Stored(quiet, AT.plusSeconds(5))));

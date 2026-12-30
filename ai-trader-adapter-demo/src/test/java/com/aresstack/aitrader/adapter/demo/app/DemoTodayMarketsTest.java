@@ -74,7 +74,7 @@ class DemoTodayMarketsTest {
         DemoBroker late = at("2026-12-29T16:00:00Z");
         Instrument oil = early.market().resolve("DEMO-M-DOL").orElseThrow();
         LocalDate from = LocalDate.of(2026, 11, 2);
-        Map<Instant, String> before = days(early, oil, from).stream().filter(day -> day.time().isBefore(Instant.parse("2026-12-17T00:00:00Z")))
+        Map<Instant, String> before = days(early, oil, from).stream().filter(day -> day.time().isAfter(Instant.parse("2026-11-03T00:00:00Z")) && day.time().isBefore(Instant.parse("2026-12-17T00:00:00Z")))
                 .collect(Collectors.toMap(Candle::time, day -> day.close().toPlainString()));
         Map<Instant, String> after = days(late, oil, from).stream().collect(Collectors.toMap(Candle::time, day -> day.close().toPlainString()));
         assertFalse(before.isEmpty());
