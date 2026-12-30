@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -24,8 +25,8 @@ import java.util.Objects;
  * <ul>
  *   <li>Cost basis = unrealised average cost × quantity × price factor, in the portfolio currency.</li>
  *   <li>The position value is the broker's {@code netValue}. Only when the broker sends none, it is
- *       calculated as quantity × last price × price factor, and only if the quote is in the
- *       portfolio currency; no currency is converted here. A calculated value is marked as such.</li>
+ *       calculated as quantity × last price × price factor; a quote in another currency is converted at
+ *       the present rate, and without a rate the value stays open. A calculated value is marked as such.</li>
  *   <li>Unrealised profit = position value − cost basis; percent relative to the cost basis.</li>
  *   <li>A quote older than {@code staleAfter} is marked stale; no quote is marked missing.</li>
  * </ul>
@@ -36,13 +37,24 @@ public final class ValueAccountPositions {
     public static final Duration DEFAULT_STALE_AFTER = Duration.ofMinutes(30);
 
     private final Duration staleAfter;
+    private final CurrencyRates rates;
 
+    /** Without exchange rates: a value in another currency stays open. */
     public ValueAccountPositions() {
         this(DEFAULT_STALE_AFTER);
     }
 
     public ValueAccountPositions(Duration staleAfter) {
+        this(staleAfter, CurrencyRates.none());
+    }
+
+    public ValueAccountPositions(CurrencyRates rates) {
+        this(DEFAULT_STALE_AFTER, rates);
+    }
+
+    public ValueAccountPositions(Duration staleAfter, CurrencyRates rates) {
         this.staleAfter = Objects.requireNonNull(staleAfter, "staleAfter");
+        this.rates = Objects.requireNonNull(rates, "rates");
     }
 
     public PositionValuation value(AccountPosition position, String portfolioCurrency, Instrument instrument,
@@ -63,10 +75,11 @@ public final class ValueAccountPositions {
 
         BigDecimal marketValue = position.netValue();
         ValueSource source = marketValue != null ? ValueSource.BROKER : ValueSource.NONE;
-        if (marketValue == null && lastPrice != null && quantity != null && factor != null && currency != null
-                && quoteListing != null && currency.equalsIgnoreCase(quoteListing.currency())) {
-            marketValue = quantity.multiply(lastPrice).multiply(factor);
-            source = ValueSource.CALCULATED;
+        if (marketValue == null && lastPrice != null && quantity != null && factor != null && currency != null && quoteListing != null) {
+            BigDecimal traded = quantity.multiply(lastPrice).multiply(factor);
+            marketValue = currency.equalsIgnoreCase(quoteListing.currency()) ? traded
+                    : rates.rate(quoteListing.currency(), currency).map(rate -> rate.convert(traded)).orElse(null);
+            if (marketValue != null) source = ValueSource.CALCULATED;
         }
 
         BigDecimal profit = marketValue != null && costBasis != null ? marketValue.subtract(costBasis) : null;

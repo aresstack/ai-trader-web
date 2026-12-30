@@ -35,8 +35,11 @@ public final class PracticeStrip extends VBox {
     /** One figure under its name. */
     private static final class Figure extends VBox {
         private final Label value = new Label("–");
+        private final Tooltip tooltip;
+        private final String explanation;
 
         Figure(String name, String id, String explanation) {
+            this.explanation = explanation;
             Label caption = new Label(name);
             caption.getStyleClass().add("caption");
             value.setId(id);
@@ -44,8 +47,13 @@ public final class PracticeStrip extends VBox {
             value.setMinWidth(Region.USE_PREF_SIZE);
             caption.setMinWidth(Region.USE_PREF_SIZE);
             getChildren().setAll(caption, value);
-            Tooltip tooltip = new Tooltip(explanation);
+            tooltip = new Tooltip(explanation);
             Tooltip.install(this, tooltip);
+        }
+
+        /** What there is to say about the present figure, below what it means; empty for nothing. */
+        void note(String text) {
+            tooltip.setText(text.isEmpty() ? explanation : explanation + "\n" + text);
         }
 
         void plain(BigDecimal amount) {
@@ -93,6 +101,11 @@ public final class PracticeStrip extends VBox {
         getChildren().setAll(top, figures, asOf);
         managedProperty().bind(visibleProperty());
         setVisible(false);
+    }
+
+    /** What the exchange rates made of the open result, as a sentence; empty when there is nothing to say. */
+    public void currency(String text) {
+        open.note(text);
     }
 
     /** @param report how the account stands; null hides the strip */
