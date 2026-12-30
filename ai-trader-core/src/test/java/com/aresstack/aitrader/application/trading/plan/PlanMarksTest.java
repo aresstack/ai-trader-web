@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.application.trading.plan.PlanMarks.Mark;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -73,6 +74,22 @@ class PlanMarksTest {
         assertEquals(of("118.00"), target.price());
         // With a stop far away that high is not worth the risk.
         assertEquals(of("125.00"), marks.target(of("100"), of("90")).price());
+    }
+
+    @Test void aPlanThatFollowsAStrategyGoesByHowItsPurchasesUsuallyWent() {
+        List<Candle> quiet = days(flat(60, 100));
+        // Winners were up to seven percent in the red on their way and brought eleven.
+        PlanMarks marks = PlanMarks.of(quiet, ZONE, 20, new TypicalTrade(9, 14, 0.11, 0.07));
+        assertEquals(of("92.00"), marks.stop(of("100")).price(), "a quarter of an ordinary day is added");
+        assertEquals("Wie bei dieser Strategie üblich", marks.stop(of("100")).name());
+        assertEquals(of("111.00"), marks.target(of("100"), of("92")).price());
+        assertEquals("Wie bei dieser Strategie üblich", marks.target(of("100"), of("92")).name());
+        assertTrue(marks.targets(of("100"), of("92")).stream().anyMatch(mark -> mark.name().equals("Zweieinhalbmal so viel Gewinn wie Verlust")), "the others are still offered");
+
+        // Winners that went up at once are no reason for a stop within ordinary days.
+        assertEquals(of("94.00"), PlanMarks.of(quiet, ZONE, 20, new TypicalTrade(9, 14, 0.11, 0.002)).stop(of("100")).price());
+        // A strategy that lets its purchases fall by half has no stop to offer.
+        assertEquals("Außerhalb der üblichen Schwankung", PlanMarks.of(quiet, ZONE, 20, new TypicalTrade(9, 14, 0.11, 0.6)).stop(of("100")).name());
     }
 
     @Test void everyListIsInOrderAndOnTheRightSideWithoutTwins() {
