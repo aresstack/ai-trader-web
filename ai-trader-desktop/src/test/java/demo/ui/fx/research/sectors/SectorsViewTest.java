@@ -240,7 +240,7 @@ class SectorsViewTest {
         await("the industry", () -> "TECHNOLOGY/Halbleiter".equals(view.table().selected().map(Row::key).orElse("")));
         // Another market has other industries: what does not exist there falls back to its sector.
         leading.open(PanelKind.SECTORS, new SectorDesk.Request(DemoMarkets.GERMAN, "INDUSTRIALS/Gibt es nicht"));
-        await("the sector of the other market", () -> view.tree().facts().code().equals(DemoMarkets.GERMAN) && "INDUSTRIALS".equals(view.table().selected().map(Row::key).orElse("")));
+        await("the sector of the other market", () -> view.tree() != null && view.tree().facts().code().equals(DemoMarkets.GERMAN) && "INDUSTRIALS".equals(view.table().selected().map(Row::key).orElse("")));
     }
 
     @Test void aWindowComesBackWithTheRowItShowedAndANarrowOneKeepsNameAndNumbers(@TempDir Path folder) throws Exception {
