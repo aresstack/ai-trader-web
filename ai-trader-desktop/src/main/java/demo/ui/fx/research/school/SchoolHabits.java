@@ -40,6 +40,7 @@ final class SchoolHabits {
     private final Map<Goal, Set<String>> before = new HashMap<>();
     private final PauseTransition later = new PauseTransition(AFTER);
     private String perspective = "";
+    private Scene window;
     private boolean more;
 
     /** @param searching called when the user opens the search for warrants */
@@ -56,6 +57,7 @@ final class SchoolHabits {
     }
 
     void follow(Scene window) {
+        this.window = window;
         window.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> pressed());
         window.addEventFilter(KeyEvent.KEY_PRESSED, event -> pressed());
     }
@@ -79,6 +81,8 @@ final class SchoolHabits {
     }
 
     private void look() {
+        // The program was closed right after the click.
+        if (window.getWindow() == null || !window.getWindow().isShowing()) return;
         // What a lesson opens is not the user's doing, and another perspective has other windows.
         if (player.running().isPresent() || !perspective.equals(perspectives.activeId())) return;
         Set<String> charts = before.get(CHARTS);

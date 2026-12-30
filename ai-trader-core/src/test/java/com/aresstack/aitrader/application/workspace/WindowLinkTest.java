@@ -164,9 +164,88 @@ class WindowLinkTest {
         click(company);
         assertEquals("SAP", shown(company), "the click into the follower changes nothing");
         run(new LinkPanel(chart, WorkspaceState.FOCUS_GROUP));
+        click(chart);
+        assertTrue(bus.leadingWindow(state()).isEmpty());
+        click(other);
         assertEquals("EOAN", shown(chart), "the chart follows the other one now");
         assertEquals("EOAN", shown(company));
         assertEquals(other, bus.leadingWindow(state()).orElseThrow().panelId());
+    }
+
+    @Test void linkingTheWindowInFrontChangesNoInstrument() {
+        start();
+        String behind = chart(eon, eonEtr);
+        String chart = chart(sap, sapEtr);
+        String company = side(PanelKind.COMPANY);
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        click(chart);
+        run(new LinkPanel(chart, WorkspaceState.FOCUS_GROUP));
+        assertEquals("SAP", shown(chart), "neither what lies behind it nor what was picked before");
+        assertEquals("SAP", shown(company));
+        click(company);
+        click(chart);
+        run(new MovePanel(chart, new PanelBounds(10, 10, 400, 300)));
+        run(new MinimizePanel(chart, true));
+        run(new MinimizePanel(chart, false));
+        assertEquals("SAP", shown(chart), "it stays until the user turns to something else");
+
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        assertEquals("BMW", shown(chart), "a list");
+        click(behind);
+        assertEquals("EOAN", shown(chart), "or a window with an instrument of its own");
+        assertEquals("EOAN", shown(company));
+    }
+
+    @Test void aWindowLinkedWithoutTheFocusShowsWhatTheOthersShow() {
+        start();
+        String chart = chart(sap, sapEtr);
+        String other = chart(eon, eonEtr);
+        run(new LinkPanel(chart, WorkspaceState.FOCUS_GROUP));
+        assertEquals("EOAN", shown(chart));
+        assertEquals(other, bus.leadingWindow(state()).orElseThrow().panelId(), "the one with the focus leads as before");
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        String third = chart(sap, sapEtr);
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        run(new LinkPanel(third, WorkspaceState.FOCUS_GROUP));
+        assertEquals("BMW", shown(third), "what was picked in a list, too");
+    }
+
+    @Test void aColouredWindowThatIsLinkedKeepsItsInstrument() {
+        start();
+        String behind = chart(eon, eonEtr);
+        String chart = chart(sap, sapEtr);
+        run(new LinkPanel(chart, YELLOW.id()));
+        run(new LinkPanel(chart, WorkspaceState.FOCUS_GROUP));
+        assertEquals("SAP", shown(chart));
+        click(behind);
+        assertEquals("EOAN", shown(chart));
+    }
+
+    @Test void aWindowThatIsUnlinkedLeadsFromThenOn() {
+        start();
+        String chart = chart(sap, sapEtr);
+        String company = side(PanelKind.COMPANY);
+        run(new LinkPanel(chart, WorkspaceState.FOCUS_GROUP));
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        assertEquals("BMW", shown(chart));
+        click(chart);
+        run(new LinkPanel(chart, null));
+        assertEquals("SAP", shown(chart), "its own instrument again");
+        assertEquals("SAP", shown(company), "the user is working with it, whatever was picked before");
+    }
+
+    @Test void theWindowsOfWarrantsFollowAChartOfItsOwnAndAList() {
+        start();
+        String chart = chart(sap, sapEtr);
+        String warrants = run(OpenPanel.fresh(PanelKind.WARRANTS)).reference();
+        String certificates = run(OpenPanel.fresh(PanelKind.CERTIFICATES)).reference();
+        assertEquals("SAP", shown(warrants));
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        assertEquals("BMW", shown(warrants));
+        assertEquals("SAP", shown(chart), "crossed out, the chart does not follow");
+        click(chart);
+        assertEquals("SAP", shown(warrants), "but it leads as soon as the user clicks into it");
+        assertEquals("SAP", shown(certificates));
     }
 
     @Test void whenTheLeadingWindowGoesTheOneBeforeTakesOver() {
@@ -237,13 +316,14 @@ class WindowLinkTest {
 
     @Test void anotherInstrumentUnlinksTheWindowAndIsRemembered() {
         start();
-        chart(sap, sapEtr);
+        String chart = chart(sap, sapEtr);
         String analysts = side(PanelKind.ANALYSTS);
         assertTrue(panel(analysts).followsFocus());
         run(AssignInstrument.of(analysts, eon, eonFra));
         assertFalse(panel(analysts).linked(), "choosing an instrument takes the window out of the link");
 
         run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        click(chart);
         assertEquals("SAP", shown(analysts));
         run(new LinkPanel(analysts, null));
         assertEquals(eonFra, state().selectionOf(analysts).orElseThrow().listing(), "back to the last one of its own");
@@ -257,13 +337,14 @@ class WindowLinkTest {
 
     @Test void unlinkingCanAlsoKeepWhatIsShown() {
         start();
-        chart(sap, sapEtr);
+        String chart = chart(sap, sapEtr);
         String analysts = side(PanelKind.ANALYSTS);
         String company = of(PanelKind.COMPANY);
         run(new LinkPanel(company, null));
         assertEquals("SAP", shown(company), "a window that never had an instrument of its own keeps the one it shows");
         run(AssignInstrument.of(analysts, eon, eonFra));
         run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        click(chart);
         run(new LinkPanel(analysts, null, true));
         assertEquals("SAP", shown(analysts));
         assertFalse(panel(analysts).linked());
@@ -271,10 +352,11 @@ class WindowLinkTest {
 
     @Test void aChoiceThatFailsLeavesTheWindowLinked() {
         start();
-        chart(sap, sapEtr);
+        String chart = chart(sap, sapEtr);
         String analysts = side(PanelKind.ANALYSTS);
         run(AssignInstrument.of(analysts, eon, eonFra));
         run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        click(chart);
         assertFalse(bus.execute(new AssignInstrument(analysts, null, null, "GIBTSNICHT")).join().ok());
         assertTrue(panel(analysts).followsFocus());
         assertEquals("SAP", shown(analysts));
