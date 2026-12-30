@@ -1,7 +1,7 @@
 package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.MarketOverview;
-import com.aresstack.aitrader.application.product.ProductLines;
+import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -130,7 +130,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
         swap.setId("product-swap-" + state.panelId());
         lead.setBeside(swap);
-        shown = new ShownInstrument(state, links, this::show, this::showInstrument);
+        shown = new ShownInstrument(state, links, panel::selectionChanged, this::showInstrument);
         if (state.kind() == PanelKind.CHART) {
             // Right-click on the chart area, wherever the chart itself has no menu of its own (drawings, buttons).
             root.setOnContextMenuRequested(event -> {
@@ -237,20 +237,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         star.selectionChanged(selected);
         shown.choose(selected);
         // Another warrant on the same share: the chart stays, its marks are others.
-        look();
+        if (state.kind() == PanelKind.CHART && shown.behind() != null) context.research().find(PriceLines.class).ifPresent(PriceLines::changed);
         showInstrument();
-    }
-
-    /** What the panel gets to show. */
-    private void show(Selection content) {
-        panel.selectionChanged(content);
-        look();
-    }
-
-    /** Strike, break-even and knock-out of the warrant somebody looks at stand in the chart of its share. */
-    private void look() {
-        if (state.kind() != PanelKind.CHART || selection == null || shown.behind() == null) return;
-        context.research().find(ProductLines.class).ifPresent(lines -> lines.look(selection.instrument()));
     }
 
     /** For a window whose content can also be narrowed, such as the news. */
