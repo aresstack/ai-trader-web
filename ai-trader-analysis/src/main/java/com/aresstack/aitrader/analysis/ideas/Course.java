@@ -149,23 +149,27 @@ final class Course {
 
     /** Wilder's relative strength index, 0 to 100. */
     static double[] strength(double[] close, int period) {
-        double[] gain = new double[close.length], loss = new double[close.length];
-        for (int i = 1; i < close.length; i++) {
-            gain[i] = Math.max(0, close[i] - close[i - 1]);
-            loss[i] = Math.max(0, close[i - 1] - close[i]);
+        double[] gain = new double[Math.max(0, close.length - 1)], loss = new double[gain.length];
+        for (int i = 0; i < gain.length; i++) {
+            gain[i] = Math.max(0, close[i + 1] - close[i]);
+            loss[i] = Math.max(0, close[i] - close[i + 1]);
         }
         double[] up = smoothed(gain, period), down = smoothed(loss, period);
         double[] result = unknown(close.length);
-        for (int i = period - 1; i < close.length; i++) result[i] = down[i] == 0 ? (up[i] == 0 ? 50 : 100) : 100 - 100 / (1 + up[i] / down[i]);
+        for (int i = period; i < close.length; i++) {
+            double risen = up[i - 1], fallen = down[i - 1];
+            result[i] = fallen == 0 ? (risen == 0 ? 50 : 100) : 100 - 100 / (1 + risen / fallen);
+        }
         return result;
     }
 
+    /** Wilder's average: the plain one of the first values, from then on each new value counts one part in {@code period}. */
     private static double[] smoothed(double[] values, int period) {
         double[] result = unknown(values.length);
-        double current = 0;
+        double sum = 0;
         for (int i = 0; i < values.length; i++) {
-            current = i == 0 ? values[0] : current + (values[i] - current) / period;
-            if (i >= period - 1) result[i] = current;
+            if (i < period) sum += values[i];
+            if (i >= period - 1) result[i] = i == period - 1 ? sum / period : result[i - 1] + (values[i] - result[i - 1]) / period;
         }
         return result;
     }

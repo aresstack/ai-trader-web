@@ -23,7 +23,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Select the rule of one tariff for one order and price it. A fee is stated only when exactly one
@@ -57,6 +60,9 @@ public final class TariffFees {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final int ENDING_SOON_DAYS = 31;
+    private static final Pattern NEITHER_LETTER_NOR_DIGIT = Pattern.compile("[^\\p{L}\\p{Nd}]");
+    private static final Map<String, List<String>> NAMES = new ConcurrentHashMap<>();
+    private static final int MOST_NAMES = 5000;
 
     private final FeeTariff tariff;
     private final Exchange exchange;
@@ -269,14 +275,9 @@ public final class TariffFees {
     /** Compare one criterion; the rule and the order may each list alternative names separated by {@code |}. */
     private static Match text(String wanted, String actual, boolean implied) {
         if (wanted.isEmpty()) return Match.YES;
-        List<String> given = new ArrayList<>();
-        for (String name : (actual == null ? "" : actual).split("\\|")) {
-            if (!normal(name).isEmpty()) given.add(normal(name));
-        }
+        List<String> given = names(actual == null ? "" : actual);
         if (given.isEmpty()) return implied ? Match.YES : Match.MAYBE;
-        for (String alternative : wanted.split("\\|")) {
-            String option = normal(alternative);
-            if (option.isEmpty()) continue;
+        for (String option : names(wanted)) {
             for (String name : given) {
                 if (name.equals(option) || option.length() >= 4 && name.contains(option)) return Match.YES;
             }
@@ -284,7 +285,17 @@ public final class TariffFees {
         return Match.NO;
     }
 
-    private static String normal(String value) {
-        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{Nd}]", "");
+    /** The alternatives in a text, as they are compared. A search asks for thousands of fees with the same few names. */
+    private static List<String> names(String text) {
+        List<String> known = NAMES.get(text);
+        if (known != null) return known;
+        List<String> names = new ArrayList<>();
+        for (String name : text.split("\\|")) {
+            String plain = NEITHER_LETTER_NOR_DIGIT.matcher(name.toLowerCase(Locale.ROOT)).replaceAll("");
+            if (!plain.isEmpty()) names.add(plain);
+        }
+        if (NAMES.size() >= MOST_NAMES) NAMES.clear();
+        NAMES.put(text, List.copyOf(names));
+        return names;
     }
 }

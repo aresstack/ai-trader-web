@@ -131,7 +131,7 @@ public final class PerspectiveTemplates {
      * perspective, and a product finder looks for products on it.
      */
     private static PanelConfiguration window(PanelKind kind, double x, double y, double width, double height) {
-        boolean follows = kind.instrumentBound() || kind == PanelKind.WARRANTS || kind == PanelKind.CERTIFICATES;
+        boolean follows = kind.instrumentBound();
         return new PanelConfiguration(kind, follows ? WorkspaceState.DEFAULT_GROUP : null, null, 0, 0,
                 PanelBounds.share(x, y, width, height), false);
     }

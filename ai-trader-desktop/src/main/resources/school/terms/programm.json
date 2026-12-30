@@ -11,11 +11,13 @@
   },
   {
     "term": "Smarte Liste",
-    "also": ["Smarte Listen", "Intelligente Liste"],
+    "also": ["Smarte Listen", "Intelligente Liste", "Automatische Liste", "Automatische Listen"],
     "short": "Eine Watchlist, die sich nach einer Regel selbst füllt.",
-    "example": "Regel „heute mehr als 5 % gefallen“: Morgens stehen fünf Aktien drin, abends vielleicht zwölf.",
+    "example": "Liste „Zahlen diese Woche“: Am Montag stehen drei deiner Aktien darin, am Freitag nur noch eine.",
     "watch": "Was darin auftaucht, ist ein Fund und noch keine Empfehlung.",
-    "related": ["Watchlist", "Screener"]
+    "show": {"window": "watchlist", "target": "Watchlist"},
+    "related": ["Watchlist", "Screener"],
+    "lesson": "programm/watchlist"
   },
   {
     "term": "Kursalarm",

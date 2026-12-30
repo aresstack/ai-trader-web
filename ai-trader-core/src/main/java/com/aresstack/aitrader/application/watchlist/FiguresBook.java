@@ -73,7 +73,7 @@ public final class FiguresBook implements AutoCloseable {
     private final Spotter spotter;
     private final Store store;
     private final Clock clock;
-    private final ListingQueue queue;
+    private final ReadingQueue<Listing> queue;
     private final Executor worker;
     private final Map<String, WatchFigures> known = new ConcurrentHashMap<>();
     private final List<Consumer<ListingId>> listeners = new CopyOnWriteArrayList<>();
@@ -88,7 +88,7 @@ public final class FiguresBook implements AutoCloseable {
         this.store = store;
         this.clock = clock;
         this.worker = worker;
-        queue = new ListingQueue(this::read, worker, clock, pause, this::save);
+        queue = new ReadingQueue<>(this::read, listing -> listing.id().value(), worker, clock, pause, this::save);
     }
 
     /** What is known at the moment, however old it is. */

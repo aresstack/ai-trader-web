@@ -1,5 +1,7 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.application.watchlist.smart.SmartList;
+import com.aresstack.aitrader.application.watchlist.smart.SmartLists;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
@@ -8,12 +10,14 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.ui.Dialogs;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.scene.Node;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextInputDialog;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -24,6 +28,9 @@ final class WatchMenus {
     /** What the menus need from their window. */
     interface Owner {
         Watchlist list();
+
+        /** The list in the window when it fills itself, so that nobody can change it; else null. */
+        SmartList automatic();
 
         List<WatchRow> marked();
 
@@ -49,11 +56,13 @@ final class WatchMenus {
 
     private final DesktopContext context;
     private final WatchEdits edits;
+    private final SmartLists automatic;
     private final Owner owner;
 
-    WatchMenus(DesktopContext context, WatchEdits edits, Owner owner) {
+    WatchMenus(DesktopContext context, WatchEdits edits, SmartLists automatic, Owner owner) {
         this.context = context;
         this.edits = edits;
+        this.automatic = automatic;
         this.owner = owner;
     }
 
@@ -82,20 +91,28 @@ final class WatchMenus {
         Supplier<Optional<WatchRow>> one = () -> owner.marked().size() == 1 ? Optional.of(owner.marked().getFirst()) : Optional.empty();
         MenuItem chart = item("Im neuen Chart zeigen", () -> one.get().ifPresent(owner::chart));
         MenuItem order = item("Order vorbereiten", () -> one.get().ifPresent(owner::order));
-        MenuItem up = item("Nach oben", () -> move(one.get(), -1));
-        MenuItem down = item("Nach unten", () -> move(one.get(), 1));
         chart.setDisable(!single);
         order.setDisable(!single);
-        up.setDisable(!single || !owner.ownOrder());
-        down.setDisable(!single || !owner.ownOrder());
-        MenuItem remove = item(marked.size() < 2 ? "Entfernen" : marked.size() + " Einträge entfernen", owner::remove);
-        ContextMenu menu = new ContextMenu(chart, order, InstrumentActions.place(), groups(marked), up, down, new SeparatorMenuItem(), remove, new SeparatorMenuItem());
+        ContextMenu menu = new ContextMenu(chart, order, InstrumentActions.place());
+        if (owner.automatic() == null) menu.getItems().addAll(changes(marked, () -> one.get()));
+        menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().addAll(owner.exports());
         InstrumentActions.attach(context.research(), menu, () -> one.get().map(row -> {
             InstrumentTransfer entry = WatchTransfers.of(row);
             return new InstrumentActions.Target(entry.instrument(), entry.listing(), null, PanelKind.WATCHLIST, at);
         }));
         return menu;
+    }
+
+    /** What can be done with entries of a list that belongs to the user. */
+    private List<MenuItem> changes(List<WatchRow> marked, Supplier<Optional<WatchRow>> one) {
+        boolean movable = marked.size() == 1 && owner.ownOrder();
+        MenuItem up = item("Nach oben", () -> move(one.get(), -1));
+        MenuItem down = item("Nach unten", () -> move(one.get(), 1));
+        up.setDisable(!movable);
+        down.setDisable(!movable);
+        MenuItem remove = item(marked.size() < 2 ? "Entfernen" : marked.size() + " Einträge entfernen", owner::remove);
+        return List.of(groups(marked), up, down, new SeparatorMenuItem(), remove);
     }
 
     private void move(Optional<WatchRow> row, int offset) {
@@ -124,6 +141,8 @@ final class WatchMenus {
     // ── Groups ─────────────────────────────────────────────────
 
     ContextMenu ofGroup(String group) {
+        MenuItem fold = item("Alle Gruppen einklappen", () -> owner.foldAll(true)), unfold = item("Alle Gruppen ausklappen", () -> owner.foldAll(false));
+        if (owner.automatic() != null) return new ContextMenu(fold, unfold);
         boolean named = !group.isEmpty() && !WatchSection.URGENT.equals(group);
         MenuItem rename = item("Gruppe umbenennen …", () -> ask("Gruppe umbenennen", "Name der Gruppe", group)
                 .ifPresent(name -> edits.change(list -> list.renameGroup(group, name))));
@@ -131,20 +150,42 @@ final class WatchMenus {
         MenuItem down = item("Gruppe nach unten", () -> edits.change(list -> list.moveGroup(group, 1)));
         MenuItem dissolve = item("Gruppe auflösen", () -> edits.change(list -> list.renameGroup(group, "")));
         for (MenuItem item : List.of(rename, up, down, dissolve)) item.setDisable(!named);
-        return new ContextMenu(rename, up, down, dissolve, new SeparatorMenuItem(),
-                item("Alle Gruppen einklappen", () -> owner.foldAll(true)), item("Alle Gruppen ausklappen", () -> owner.foldAll(false)));
+        return new ContextMenu(rename, up, down, dissolve, new SeparatorMenuItem(), fold, unfold);
     }
 
     // ── Lists ──────────────────────────────────────────────────
 
     /** What can be done with lists; the entries about index lists follow once they are read. */
     List<MenuItem> ofLists() {
-        Watchlist list = owner.list();
-        MenuItem rename = item("Umbenennen …", () -> ask("Watchlist umbenennen", "Name der Watchlist", owner.list().name()).ifPresent(edits::rename));
-        MenuItem delete = item("Löschen", edits::delete);
-        rename.setDisable(list == null);
-        delete.setDisable(list == null);
-        return List.of(item("Neue Watchlist …", () -> create(owner::show)), rename, delete);
+        List<MenuItem> items = new ArrayList<>(List.of(item("Neue Watchlist …", () -> create(owner::show))));
+        SmartList filled = owner.automatic();
+        if (filled == null) {
+            MenuItem rename = item("Umbenennen …", () -> ask("Watchlist umbenennen", "Name der Watchlist", owner.list().name()).ifPresent(edits::rename));
+            MenuItem delete = item("Löschen", edits::delete);
+            rename.setDisable(owner.list() == null);
+            delete.setDisable(owner.list() == null);
+            items.addAll(List.of(rename, delete));
+        } else {
+            items.add(item("„" + filled.name() + "“ ausblenden", () -> see(filled, false)));
+        }
+        if (!automatic.all().isEmpty()) items.addAll(List.of(new SeparatorMenuItem(), ofAutomaticLists()));
+        return items;
+    }
+
+    /** Which of the lists that fill themselves are offered; a tick for each. */
+    private Menu ofAutomaticLists() {
+        Menu menu = new Menu("Automatische Listen");
+        for (SmartList each : automatic.all()) {
+            CheckMenuItem item = new CheckMenuItem(each.name());
+            item.setSelected(automatic.visible(each.id()));
+            item.setOnAction(event -> see(each, item.isSelected()));
+            menu.getItems().add(item);
+        }
+        return menu;
+    }
+
+    private void see(SmartList list, boolean visible) {
+        context.worker().execute(() -> automatic.show(list.id(), visible));
     }
 
     void create(Consumer<String> created) {

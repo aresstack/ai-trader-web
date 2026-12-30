@@ -128,6 +128,27 @@ public final class AccountOverviewController implements AutoCloseable {
         choose(account);
     }
 
+    /**
+     * Back to what was chosen before the windows were lent a practice account for a while, e.g. by a lesson. Without a
+     * depot, or with one that is gone by now, it is the bank's depot again as soon as there is one.
+     */
+    public void restore(AccountId before) {
+        if (before != null && accounts.contains(before)) {
+            select(before);
+            return;
+        }
+        if (practice != null) practice.settings(practice.settings().selecting(null));
+        if (connection.state() == ConnectionController.State.CONNECTED) {
+            refreshAccounts();
+            return;
+        }
+        retireSubscriptions();
+        version++;
+        selected.set(null);
+        clearValues();
+        status.set(NOT_CONNECTED);
+    }
+
     private void choose(AccountId account) {
         if (!PracticeAccounts.isPractice(account)) bank.set(account);
         selected.set(account);
