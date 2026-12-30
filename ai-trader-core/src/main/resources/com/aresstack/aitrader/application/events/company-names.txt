@@ -1,0 +1,163 @@
+# Companies as people know them. The sources of the calendar write a registered name ("International Business Machines
+# Corp") or give every word one capital letter ("Unitedhealth Group Inc"). Read by CompanyNames.
+#
+#   Name               only the spelling differs: "Unitedhealth" becomes "UnitedHealth"
+#   Registered > Name  the company is known by another name; left as the source writes it, with or without its legal form
+#
+# Capital letters, spaces and punctuation do not count on the left.
+
+# --- Another name ---
+Advanced Micro Devices > AMD
+Amazon.com > Amazon
+America Movil > América Móvil
+American International > AIG
+Anheuser-Busch InBev > AB InBev
+Apollo Global Management > Apollo
+Automatic Data Processing > ADP
+Banco Bilbao Vizcaya Argentaria > BBVA
+Banco Santander (Brasil) > Santander Brasil
+Bank of New York Mellon > BNY Mellon
+Bank of Nova Scotia > Scotiabank
+BioMarin Pharmaceutical > BioMarin
+Caci International > CACI
+Cadence Design Systems > Cadence
+Capital One Financial > Capital One
+Cboe Global Markets > Cboe
+Check Point Software Technologies > Check Point
+Chipotle Mexican Grill > Chipotle
+Cisco Systems > Cisco
+Coinbase Global > Coinbase
+Costco Wholesale > Costco
+Dell Technologies > Dell
+Dupont de Nemours > DuPont
+Estee Lauder > Estée Lauder
+FactSet Research Systems > FactSet
+Fomento Economico Mexicano > FEMSA
+Ford Motor > Ford
+GE HealthCare Technologies > GE HealthCare
+Gilead Sciences > Gilead
+Hilton Worldwide > Hilton
+Honda Motor > Honda
+Honeywell International > Honeywell
+IDEXX Laboratories > IDEXX
+ING Groep > ING
+International Business Machines > IBM
+Itau Unibanco > Itaú Unibanco
+J.B. Hunt Transport Services > J.B. Hunt
+Johnson Controls International > Johnson Controls
+Koninklijke Philips > Philips
+L3Harris Technologies > L3Harris
+Lilly(Eli) > Eli Lilly
+Lloyds Banking > Lloyds
+Logitech International > Logitech
+Lululemon Athletica > Lululemon
+Marriott International > Marriott
+Marvell Technology > Marvell
+Merck & Co > Merck (USA)
+Merck & Co Inc > Merck (USA)
+Meta Platforms > Meta
+Micron Technology > Micron
+Mondelez International > Mondelez
+Monolithic Power System > Monolithic Power
+NXP Semiconductors > NXP
+On Semiconductor > onsemi
+Palantir Technologies > Palantir
+Petroleo Brasileiro S.A. Petrobras > Petrobras
+Philip Morris International > Philip Morris
+PNC Financial Services > PNC
+Regeneron Pharmaceuticals > Regeneron
+Rivian Automotive > Rivian
+Robinhood Markets > Robinhood
+Seagate Technology > Seagate
+SLB > SLB (Schlumberger)
+Sofi Technologies > SoFi
+Space Exploration Technologies > SpaceX
+Spotify Technology > Spotify
+Strategy > Strategy (MicroStrategy)
+Super Micro Computer > Supermicro
+Taiwan Semiconductor Manufacturing > TSMC
+Take-Two Interactive Software > Take-Two
+Takeda Pharmaceutical > Takeda
+Telefonaktiebolaget L M Ericsson > Ericsson
+Telefonica Brasil > Telefónica Brasil
+Telkom Indonesia (Persero) Tbk PT > Telkom Indonesia
+Teva Pharmaceutical Industries > Teva
+Thermo Fisher Scientific > Thermo Fisher
+Toyota Motor > Toyota
+Uber Technologies > Uber
+United Micro Electronics > UMC
+United Parcel Service > UPS
+Verizon Communications > Verizon
+Vertex Pharmaceuticals > Vertex
+Walt Disney > Disney
+Westinghouse Air Brake Technologies > Wabtec
+Willis Towers Watson Public > Willis Towers Watson
+
+# --- Only the spelling ---
+AbbVie
+AerCap
+AMETEK
+Amgen
+AppLovin
+argenx
+AstraZeneca
+AutoNation
+AutoZone
+BioNTech
+BlackRock
+CarMax
+CenterPoint Energy
+Coca-Cola FEMSA
+ConocoPhillips
+CoreWeave
+CoStar
+CrowdStrike
+CubeSmart
+DaVita
+DexCom
+DocuSign
+Domino's Pizza
+DoorDash
+DraftKings
+EastGroup Properties
+eBay
+FedEx
+FirstEnergy
+GameStop
+GlobalFoundries
+GoDaddy
+HEICO
+HubSpot
+ICON
+IDEX
+IonQ
+JetBlue
+KeyCorp
+KKR
+LyondellBasell
+M&T Bank
+McDonald's
+MercadoLibre
+MongoDB
+Moody's
+NetApp
+NextEra Energy
+NIO
+OGE Energy
+ONEOK
+PACCAR
+PayPal
+PepsiCo
+PulteGroup
+QuantumScape
+ResMed
+SAP
+ServiceNow
+SolarEdge
+STMicroelectronics
+Thomson Reuters
+Toronto-Dominion Bank
+TotalEnergies
+UiPath
+UnitedHealth
+XPeng

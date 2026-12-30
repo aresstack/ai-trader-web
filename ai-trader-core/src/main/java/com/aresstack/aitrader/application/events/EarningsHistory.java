@@ -210,7 +210,7 @@ public final class EarningsHistory {
             ReportReactions.Reaction reaction = reactions.reactions().stream().filter(item -> item.release().equals(release)).findFirst().orElse(null);
             reports.add(new PastReport(release.date(), release.phase(), release.period(), numbers,
                     numbers == null ? release.surprise() : ReportReactions.surprise(numbers),
-                    reaction == null ? OptionalDouble.empty() : OptionalDouble.of(reaction.percent()), reaction == null ? null : reaction.session(),
+                    reaction == null ? PastReport.told(numbers) : OptionalDouble.of(reaction.percent()), reaction == null ? null : reaction.session(),
                     reaction != null && reaction.twoDays(), release.link()));
         }
         EarningsRecord record = new EarningsRecord(subject, reports, gap(reports, bars), clock.instant());
@@ -260,8 +260,9 @@ public final class EarningsHistory {
 
     private static String gap(List<PastReport> reports, List<DailyBar> bars) {
         if (reports.isEmpty()) return "Zu früheren Berichten ist noch nichts bekannt.";
-        if (bars.isEmpty()) return "Es sind keine Tageskurse da, deshalb fehlt, wie der Kurs reagiert hat.";
-        return "";
+        if (!bars.isEmpty() || reports.stream().allMatch(report -> report.reaction().isPresent())) return "";
+        return reports.stream().anyMatch(report -> report.reaction().isPresent()) ? "Es sind keine Tageskurse da, deshalb fehlt bei früheren Berichten, wie der Kurs reagiert hat."
+                : "Es sind keine Tageskurse da, deshalb fehlt, wie der Kurs reagiert hat.";
     }
 
     private static <T> List<T> quietly(Supplier<List<T>> source) {
