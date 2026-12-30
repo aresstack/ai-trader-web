@@ -23,6 +23,12 @@ public final class HypothesisWords {
         return hypothesis.direction() == Direction.OPEN ? "Eine Richtung ist nicht festgelegt" : "Erwartet werden " + hypothesis.direction().label();
     }
 
+    /** How long it runs, e.g. "bis 2. Juni"; empty when no time was given. */
+    public static String time(HypothesisPage page, LocalDate today) {
+        if (page.hypothesis().horizon().isBlank()) return "";
+        return page.until().map(end -> (end.isBefore(today) ? "Zeitraum endete am " : "bis ") + BriefingText.day(end, today)).orElse("Zeitraum: " + page.hypothesis().horizon());
+    }
+
     /** A close with its day, e.g. "83,70 € am 24. Dezember". */
     public static String price(PriceCourse course, PriceCourse.Point point, LocalDate today) {
         return BriefingText.price(point.close(), course.currency()) + " am " + BriefingText.day(point.day(), today);
@@ -42,7 +48,7 @@ public final class HypothesisWords {
 
     /** What would refute it; one that is measured as a sentence instead of the fixed form it is entered in. */
     public static String wording(Criterion criterion) {
-        return criterion.measure() == null ? criterion.wording().replaceFirst("[.\\s]+$", "") : wording(criterion.measure(), criterion.course() == null ? "" : criterion.course().currency());
+        return criterion.measure() == null ? criterion.wording().replaceFirst("[.\\s]+$", "") : wording(criterion.measure(), criterion.currency());
     }
 
     /**
@@ -68,7 +74,7 @@ public final class HypothesisWords {
             case MET -> "eingetreten am " + BriefingText.day(criterion.met().day(), today) + " bei " + BriefingText.price(criterion.met().close(), criterion.course().currency());
             case NOT_MET -> "nicht eingetreten, zuletzt " + (criterion.measure().measure() == Threshold.Measure.PRICE
                     ? BriefingText.price(criterion.course().end().close(), criterion.course().currency()) : BriefingText.signed(criterion.now()));
-            case UNMEASURED -> "noch nicht prüfbar, weil Kurse fehlen";
+            case UNMEASURED -> "noch nicht prüfbar, seitdem liegt kein Schlusskurs vor";
             case YOURS -> "selbst zu prüfen";
         };
     }

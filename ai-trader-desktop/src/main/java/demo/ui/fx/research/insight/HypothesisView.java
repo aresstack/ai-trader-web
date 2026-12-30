@@ -2,6 +2,8 @@ package demo.ui.fx.research.insight;
 
 import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import com.aresstack.aitrader.application.briefing.BriefingText;
+import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.finder.Opinion;
 import com.aresstack.aitrader.application.insight.Assessment;
 import com.aresstack.aitrader.application.insight.Criterion;
 import com.aresstack.aitrader.application.insight.HypothesisPage;
@@ -16,6 +18,7 @@ import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import com.aresstack.aitrader.domain.insight.Report;
 import com.aresstack.aitrader.domain.insight.ReportKind;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.assistant.AdvisorComposer;
 import demo.ui.fx.assistant.Suggestions;
@@ -23,6 +26,7 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.finder.FinderDesk;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
@@ -61,6 +65,7 @@ import javafx.scene.layout.VBox;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -238,10 +243,13 @@ final class HypothesisView extends BorderPane implements Presentable {
 
     /** What is being done for the hypothesis on the page, in words; empty when nothing is. */
     void working(String words) {
+        boolean changed = words.isEmpty() != working.isEmpty();
         working = words;
         progress.setVisible(!words.isEmpty());
         renew.setDisable(!words.isEmpty());
         meta();
+        // A price that is on its way is not one that does not exist.
+        if (changed && page != null && !page.measured()) fill(true, this::cards);
     }
 
     void trouble(String text) {
@@ -267,7 +275,8 @@ final class HypothesisView extends BorderPane implements Presentable {
     private String about(HypothesisPage page) {
         Hypothesis hypothesis = page.hypothesis();
         List<String> said = new ArrayList<>(List.of(HypothesisWords.expected(hypothesis)));
-        if (!hypothesis.horizon().isBlank()) said.add("Zeitraum: " + hypothesis.horizon());
+        String time = HypothesisWords.time(page, today());
+        if (!time.isEmpty()) said.add(time);
         said.add("aufgestellt am " + BriefingText.day(page.worded(), today()));
         if (hypothesis.origin() == Hypothesis.Origin.MACHINE_SUGGESTED) said.add("Vorschlag eines Beraters");
         return String.join(" · ", said);
@@ -303,17 +312,19 @@ final class HypothesisView extends BorderPane implements Presentable {
         single = null;
         title.setText(next.hypothesis().title());
         state.setWanted(next.hypothesis().state());
-        fill(same, () -> {
-            List<Node> cards = new ArrayList<>();
-            supposed().ifPresent(cards::add);
-            cards.add(courses());
-            if (!next.supporting().isEmpty() || !next.contradicting().isEmpty() || next.sheets().stream().anyMatch(sheet -> sheet.report().kind() == ReportKind.TECHNICAL)) cards.add(weighed());
-            cards.add(criteria());
-            if (next.assessment() != null) cards.add(assessed());
-            if (!next.sheets().isEmpty()) cards.add(sheets());
-            if (!next.missing().isEmpty()) cards.add(missing());
-            return cards;
-        });
+        fill(same, this::cards);
+    }
+
+    private List<Node> cards() {
+        List<Node> cards = new ArrayList<>();
+        supposed().ifPresent(cards::add);
+        cards.add(courses());
+        if (!page.supporting().isEmpty() || !page.contradicting().isEmpty() || page.sheets().stream().anyMatch(sheet -> sheet.report().kind() == ReportKind.TECHNICAL)) cards.add(weighed());
+        cards.add(criteria());
+        if (page.assessment() != null) cards.add(assessed());
+        if (!page.sheets().isEmpty()) cards.add(sheets());
+        if (!page.missing().isEmpty()) cards.add(missing());
+        return cards;
     }
 
     /** A report that belongs to no hypothesis. */
@@ -437,13 +448,14 @@ final class HypothesisView extends BorderPane implements Presentable {
         grid.setHgap(16);
         grid.setVgap(11);
         grid.setMinWidth(0);
-        ColumnConstraints names = new ColumnConstraints(), line = new ColumnConstraints(), result = new ColumnConstraints();
+        ColumnConstraints names = new ColumnConstraints(), line = new ColumnConstraints(), result = new ColumnConstraints(), action = new ColumnConstraints();
         names.setHgrow(Priority.ALWAYS);
         names.setMinWidth(0);
         line.setPercentWidth(24);
         result.setHalignment(HPos.RIGHT);
         result.setMinWidth(Region.USE_PREF_SIZE);
-        grid.getColumnConstraints().addAll(names, line, result);
+        action.setMinWidth(Region.USE_PREF_SIZE);
+        grid.getColumnConstraints().addAll(names, line, result, action);
         int row = 0;
         for (Hypothesis.Security security : hypothesis.instruments()) {
             PriceCourse course = page.courses().stream().filter(each -> each.security().equals(security)).findFirst().orElse(null);
@@ -456,10 +468,12 @@ final class HypothesisView extends BorderPane implements Presentable {
     private void course(GridPane grid, int row, Hypothesis.Security security, PriceCourse course, Hypothesis.Direction direction) {
         VBox left = new VBox(1, name(security));
         left.setMinWidth(0);
+        products(security, direction).ifPresent(products -> grid.add(products, 3, row));
         if (course == null) {
-            left.getChildren().add(Statements.text("Noch kein Schlusskurs seitdem", "statement-source"));
+            String gap = working.isEmpty() ? "Seitdem liegt kein Schlusskurs vor" : "Kurse werden geholt …";
+            left.getChildren().add(Statements.text(gap, "statement-source"));
             grid.add(left, 0, row, 3, 1);
-            place("course-" + row, security.name() + ": noch kein Schlusskurs seitdem", left);
+            place("course-" + row, security.name() + ": " + gap, left);
             return;
         }
         String way = BriefingText.price(course.start().close(), course.currency()) + " → " + BriefingText.price(course.end().close(), course.currency());
@@ -493,6 +507,18 @@ final class HypothesisView extends BorderPane implements Presentable {
         place("course-" + row, security.name() + ": " + BriefingText.signed(course.change()) + (verdict.isEmpty() ? "" : ", " + verdict), right);
     }
 
+    /** The way to warrants that gain when it comes as supposed, until the day the hypothesis is good for; only for one that is open and expects a direction. */
+    private Optional<Node> products(Hypothesis.Security security, Hypothesis.Direction direction) {
+        FinderDesk finder = direction == Hypothesis.Direction.OPEN || page.hypothesis().state() != Hypothesis.State.OPEN ? null : context.research().find(FinderDesk.class).orElse(null);
+        if (finder == null) return Optional.empty();
+        int days = (int) Math.max(0, page.until().map(end -> ChronoUnit.DAYS.between(today(), end)).orElse(0L));
+        Opinion opinion = Opinion.usual(direction == Hypothesis.Direction.RISING ? Expectation.View.RISES : Expectation.View.FALLS).withDays(days);
+        IconButton search = AdvisorMay.press(new IconButton(Icons.WARRANT, "Optionsscheine für " + direction.label() + " suchen"));
+        search.setAccessibleText("Optionsscheine auf " + security.name() + " für " + direction.label() + " suchen");
+        search.setOnAction(event -> instrument(security, found -> finder.open(FittingProducts.Request.of(found, opinion))));
+        return Optional.of(search);
+    }
+
     /** Something the user has not said yet, and the way to say it. */
     private Node offer(String sentence, String action) {
         HBox line = new HBox(4, Statements.text(sentence, "statement-missing"), link(action, () -> host.edit(page.hypothesis())));
@@ -508,12 +534,13 @@ final class HypothesisView extends BorderPane implements Presentable {
         return new Halves(side("for", directed ? "Dafür" : "Für steigende Kurse", page.supporting()), side("against", directed ? "Dagegen" : "Für fallende Kurse", page.contradicting()), GAP);
     }
 
+    /** @param heading what the findings speak for, e.g. "Dagegen" or "Für steigende Kurse" */
     private VBox side(String id, String heading, List<HypothesisPage.Side> sides) {
         int count = HypothesisPage.count(sides);
         Label number = new Label(count == 0 ? "" : String.valueOf(count));
         number.getStyleClass().add("part-count");
         VBox card = card("hypothesis-" + id, heading, number);
-        if (count == 0) card.getChildren().add(Statements.text("Kein berechneter Befund", "statement-missing"));
+        if (count == 0) card.getChildren().add(Statements.text("In den Daten spricht nichts " + Character.toLowerCase(heading.charAt(0)) + heading.substring(1) + ".", "statement-missing"));
         int at = 0;
         for (HypothesisPage.Side side : sides) {
             VBox group = new VBox(3);
@@ -543,7 +570,8 @@ final class HypothesisView extends BorderPane implements Presentable {
             place.setMinWidth(18);
             place.setAlignment(Pos.TOP_CENTER);
             place.getStyleClass().add(met ? "criterion-met" : "criterion-open");
-            String wording = HypothesisWords.wording(criterion), stands = HypothesisWords.state(criterion, today());
+            String wording = HypothesisWords.wording(criterion);
+            String stands = criterion.state() == Criterion.State.UNMEASURED && !working.isEmpty() ? "wird geprüft …" : HypothesisWords.state(criterion, today());
             VBox words = new VBox(Statements.text(wording, "statement"), Statements.text(Character.toUpperCase(stands.charAt(0)) + stands.substring(1), met ? "criterion-met-words" : "statement-source"));
             words.setMinWidth(0);
             HBox.setHgrow(words, Priority.ALWAYS);

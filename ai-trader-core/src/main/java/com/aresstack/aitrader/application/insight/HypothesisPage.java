@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.insight;
 
+import com.aresstack.aitrader.application.finder.OpinionText;
 import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import com.aresstack.aitrader.domain.insight.Hypothesis.Direction;
@@ -13,11 +14,13 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -75,13 +78,34 @@ public record HypothesisPage(Hypothesis hypothesis, LocalDate worded, List<Price
         missing = List.copyOf(missing);
     }
 
+    /** The day the time frame ends that was given with it, counted from the day it was worded; empty when it names no single span or day. */
+    public Optional<LocalDate> until() {
+        if (hypothesis.horizon().isBlank()) return Optional.empty();
+        try {
+            return Optional.of(worded.plusDays(OpinionText.days(hypothesis.horizon(), worded)));
+        } catch (IllegalArgumentException somethingElse) {
+            return Optional.empty();
+        }
+    }
+
+    /** Whether its time is up although nobody has said yet what became of it. */
+    public boolean over(LocalDate today) {
+        return hypothesis.state() == Hypothesis.State.OPEN && until().filter(end -> end.isBefore(today)).isPresent();
+    }
+
     /** @param newest the newest version of every stored report */
     static HypothesisPage of(Insights insights, Hypothesis hypothesis, List<Report> newest) {
         LocalDate worded = LocalDate.ofInstant(insights.worded(hypothesis), ZONE);
         Map<Hypothesis.Security, PriceCourse> courses = new LinkedHashMap<>();
+        Map<Hypothesis.Security, String> currencies = new HashMap<>();
         for (Hypothesis.Security security : hypothesis.instruments()) {
-            PriceCourse course = course(insights.observations(), security, worded);
-            if (course != null) courses.put(security, course);
+            List<Observation> closes = insights.observations().read(security.subject(), "close", worded.minusDays(BEFORE).atStartOfDay().toInstant(ZoneOffset.UTC), null);
+            if (closes.isEmpty()) continue;
+            // Prices of another venue in another currency may lie beside them; the newest currency counts.
+            String currency = closes.getLast().unit();
+            currencies.put(security, currency);
+            PriceCourse.since(worded, security, currency, closes.stream().filter(close -> close.unit().equals(currency)).map(close -> new PriceCourse.Point(LocalDate.ofInstant(close.observedAt(), ZoneOffset.UTC), close.number())).toList())
+                    .ifPresent(course -> courses.put(security, course));
         }
         List<Report> mine = Insights.about(hypothesis, newest);
         List<Report> partials = mine.stream().filter(report -> RANK.contains(report.kind()) && report.kind() != ReportKind.NOTE)
@@ -94,20 +118,10 @@ public record HypothesisPage(Hypothesis hypothesis, LocalDate worded, List<Price
         mine.stream().filter(report -> report.kind() == ReportKind.REVIEW).forEach(review -> gaps(review, missing));
         partials.forEach(partial -> gaps(partial, missing));
         return new HypothesisPage(hypothesis, worded, List.copyOf(courses.values()),
-                hypothesis.refutation().stream().map(wording -> Criterion.check(wording, hypothesis.instruments(), courses::get)).toList(),
+                hypothesis.refutation().stream().map(wording -> Criterion.check(wording, hypothesis.instruments(), courses::get, currencies::get)).toList(),
                 weighing.directed(), sides(hypothesis, weighing.supporting()), sides(hypothesis, weighing.contradicting()),
                 Assessment.of(insights.versions(ReportKind.SYNTHESIS.id() + "/" + hypothesis.subject()), byId::get),
                 sheets.stream().map(report -> new Sheet(report, subject(hypothesis, report), insights.freshness(report))).toList(), List.copyOf(missing));
-    }
-
-    /** The closes in the stock since a little before the day; null when there are none after it. */
-    private static PriceCourse course(ObservationStore stock, Hypothesis.Security security, LocalDate since) {
-        List<Observation> closes = stock.read(security.subject(), "close", since.minusDays(BEFORE).atStartOfDay().toInstant(ZoneOffset.UTC), null);
-        if (closes.isEmpty()) return null;
-        // Prices of another venue in another currency may lie beside them; the newest currency counts.
-        String currency = closes.getLast().unit();
-        return PriceCourse.since(since, security, currency, closes.stream().filter(close -> close.unit().equals(currency))
-                .map(close -> new PriceCourse.Point(LocalDate.ofInstant(close.observedAt(), ZoneOffset.UTC), close.number())).toList()).orElse(null);
     }
 
     /** First what is about the hypothesis as a whole, then the securities in the order it names them. */
@@ -139,6 +153,11 @@ public record HypothesisPage(Hypothesis hypothesis, LocalDate worded, List<Price
     /** Whether something has happened that refutes it by its own measure. */
     public boolean refuted() {
         return criteria.stream().anyMatch(criterion -> criterion.state() == Criterion.State.MET);
+    }
+
+    /** Whether there is a price since for everything it is measured by. */
+    public boolean measured() {
+        return courses.size() == hypothesis.instruments().size() && criteria.stream().noneMatch(criterion -> criterion.state() == Criterion.State.UNMEASURED);
     }
 
     /** How many findings there are on one side. */

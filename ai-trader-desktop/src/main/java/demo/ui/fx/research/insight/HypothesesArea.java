@@ -1,6 +1,7 @@
 package demo.ui.fx.research.insight;
 
 import com.aresstack.aitrader.application.insight.HypothesisPage;
+import com.aresstack.aitrader.application.insight.HypothesisWords;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.insight.ReportText;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -31,6 +32,7 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -138,13 +140,17 @@ final class HypothesesArea extends StackPane implements AutoCloseable {
     private void show(Insights.Overview overview) {
         known = overview;
         if (overview.pages().isEmpty() && overview.others().isEmpty()) {
-            list.show(overview, "");
+            list.show(overview, "", today());
             view.nothing();
             return;
         }
         if (page(chosen).isEmpty() && report(chosen).isEmpty()) chosen = overview.pages().isEmpty() ? overview.others().getFirst().report().id() : overview.pages().getFirst().hypothesis().id();
-        list.show(overview, chosen);
+        list.show(overview, chosen, today());
         open();
+    }
+
+    private LocalDate today() {
+        return HypothesisWords.today(insights.now());
     }
 
     /** Shows a hypothesis, or a report that belongs to none. */

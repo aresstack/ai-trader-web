@@ -17,6 +17,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -41,6 +42,7 @@ final class HypothesisList extends VBox {
 
     private final Consumer<String> choose;
     private final ListView<Row> list = new ListView<>();
+    private LocalDate today;
     private String shown = "";
     private boolean filling;
 
@@ -72,7 +74,8 @@ final class HypothesisList extends VBox {
         getChildren().addAll(top, list);
     }
 
-    void show(Insights.Overview overview, String chosen) {
+    void show(Insights.Overview overview, String chosen, LocalDate day) {
+        today = day;
         List<Row> rows = new ArrayList<>();
         overview.pages().forEach(page -> rows.add(new Idea(page)));
         if (!overview.others().isEmpty()) rows.add(new Heading("Weitere Berichte"));
@@ -130,7 +133,13 @@ final class HypothesisList extends VBox {
         return tip;
     }
 
-    private static final class RowCell extends ListCell<Row> {
+    /** What the user should know before all else: that something speaks against it by their own measure, or that its time is up. Empty when nothing. */
+    private static String notice(HypothesisPage page, LocalDate today) {
+        if (page.hypothesis().state() != Hypothesis.State.OPEN) return "";
+        return page.refuted() ? "Ein Kriterium dagegen ist eingetreten" : page.over(today) ? "Der Zeitraum ist vorbei" : "";
+    }
+
+    private final class RowCell extends ListCell<Row> {
         RowCell() {
             setPrefWidth(0);
         }
@@ -149,25 +158,24 @@ final class HypothesisList extends VBox {
                 }
                 case Idea idea -> {
                     HypothesisPage page = idea.page();
-                    boolean open = page.hypothesis().state() == Hypothesis.State.OPEN;
-                    if (!open) getStyleClass().add("hypothesis-done");
-                    setGraphic(lines(page.hypothesis().title(), stand(page), open && page.refuted()));
+                    if (page.hypothesis().state() != Hypothesis.State.OPEN) getStyleClass().add("hypothesis-done");
+                    setGraphic(lines(page.hypothesis().title(), stand(page), notice(page, today)));
                     if (!page.hypothesis().statement().isBlank()) setTooltip(tip(page.hypothesis().statement()));
                 }
                 case Single single -> {
                     HypothesisPage.Sheet sheet = single.sheet();
-                    setGraphic(lines(sheet.subject().isEmpty() ? sheet.title() : sheet.subject(), sheet.subject().isEmpty() ? sheet.report().kind().label() : sheet.title(), false));
+                    setGraphic(lines(sheet.subject().isEmpty() ? sheet.title() : sheet.subject(), sheet.subject().isEmpty() ? sheet.report().kind().label() : sheet.title(), ""));
                     if (!sheet.report().summary().isBlank()) setTooltip(tip(sheet.report().summary()));
                 }
             }
         }
 
-        private static Node lines(String title, String below, boolean refuted) {
+        private static Node lines(String title, String below, String notice) {
             VBox box = new VBox(2, line(title, "hypothesis-name"), line(below, "hypothesis-stand"));
-            if (refuted) {
-                Label met = line("Ein Kriterium dagegen ist eingetreten", "hypothesis-met");
-                met.setGraphic(Icons.of(Icons.ALERT, 13));
-                box.getChildren().add(met);
+            if (!notice.isEmpty()) {
+                Label said = line(notice, "hypothesis-notice");
+                said.setGraphic(Icons.of(Icons.ALERT, 13));
+                box.getChildren().add(said);
             }
             return box;
         }

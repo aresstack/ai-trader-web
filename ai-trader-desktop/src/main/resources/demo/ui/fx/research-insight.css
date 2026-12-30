@@ -5,9 +5,9 @@
 .hypotheses .archive .list-cell { -fx-padding: 7 10 8 12; }
 .hypotheses .archive .list-cell.hypothesis-done { -fx-opacity: 0.6; }
 .hypotheses .hypothesis-name { -fx-font-size: 13px; -fx-text-fill: -at-text; }
-.hypotheses .hypothesis-stand, .hypotheses .hypothesis-met { -fx-font-size: 11.5px; -fx-text-fill: -at-text-muted; }
-.hypotheses .hypothesis-met { -fx-text-fill: -at-text; -fx-graphic-text-gap: 5; }
-.hypotheses .hypothesis-met .icon { -fx-stroke: -at-warn; }
+.hypotheses .hypothesis-stand, .hypotheses .hypothesis-notice { -fx-font-size: 11.5px; -fx-text-fill: -at-text-muted; }
+.hypotheses .hypothesis-notice { -fx-text-fill: -at-text; -fx-graphic-text-gap: 5; }
+.hypotheses .hypothesis-notice .icon { -fx-stroke: -at-warn; }
 
 /* Sentences and what they rest on */
 .hypotheses .supposed { -fx-font-size: 14px; }

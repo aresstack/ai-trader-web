@@ -82,7 +82,8 @@ public final class ReportText {
         LocalDate today = HypothesisWords.today(now);
         StringBuilder text = new StringBuilder(hypothesis.title()).append('\n');
         if (!hypothesis.statement().isBlank()) text.append(hypothesis.statement()).append('\n');
-        text.append(HypothesisWords.expected(hypothesis)).append(hypothesis.horizon().isBlank() ? "" : ", Zeitraum: " + hypothesis.horizon())
+        String time = HypothesisWords.time(page, today);
+        text.append(HypothesisWords.expected(hypothesis)).append(time.isEmpty() ? "" : ", " + time)
                 .append(". Aufgestellt am ").append(BriefingText.day(page.worded(), today)).append('.').append('\n');
         if (hypothesis.state() != Hypothesis.State.OPEN) text.append("Stand: ").append(hypothesis.state().label()).append('\n');
         block(text, "Kurse seither", page.courses().stream().map(course -> {

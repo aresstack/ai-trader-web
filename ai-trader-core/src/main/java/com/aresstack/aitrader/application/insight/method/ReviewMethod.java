@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -91,6 +92,7 @@ public final class ReviewMethod implements AnalysisMethod {
 
         int sessions = (int) Math.max(30, ChronoUnit.DAYS.between(since, today) + 10);
         Map<Hypothesis.Security, PriceCourse> courses = new LinkedHashMap<>();
+        Map<Hypothesis.Security, String> currencies = new HashMap<>();
         List<Finding> moves = new ArrayList<>();
         List<Observation> derived = new ArrayList<>();
         Instant dataAsOf = null;
@@ -102,6 +104,7 @@ public final class ReviewMethod implements AnalysisMethod {
             }
             Evidence.Prices prices = found.get();
             if (!sources.contains(prices.sourceId())) sources.add(prices.sourceId());
+            currencies.put(security, prices.currency());
             Optional<PriceCourse> measured = course(security, prices, since);
             if (measured.isEmpty()) {
                 gaps.add(Finding.gap("Für " + security.name() + " gibt es seit dem " + start + " noch keinen Tageskurs."));
@@ -135,7 +138,7 @@ public final class ReviewMethod implements AnalysisMethod {
 
         String summary = courses.isEmpty() ? "Noch nichts zu messen: seit dem " + start + " liegen keine Tageskurse vor." : balance(run, hypothesis, List.copyOf(courses.values()), since, start, sessions, sources, sections);
         if (!hypothesis.refutation().isEmpty()) {
-            List<Criterion> criteria = hypothesis.refutation().stream().map(wording -> Criterion.check(wording, hypothesis.instruments(), courses::get)).toList();
+            List<Criterion> criteria = hypothesis.refutation().stream().map(wording -> Criterion.check(wording, hypothesis.instruments(), courses::get, currencies::get)).toList();
             sections.add(new ReportSection("Widerlegt, wenn", criteria.stream().map(criterion -> stated(criterion, now)).toList()));
             long met = criteria.stream().filter(criterion -> criterion.state() == Criterion.State.MET).count();
             if (met > 0) summary += met == 1 ? " Ein Kriterium, das sie widerlegt, ist eingetreten." : " " + met + " Kriterien, die sie widerlegen, sind eingetreten.";
