@@ -42,7 +42,7 @@ class FittingProductsTest {
         found.put(ProductFamily.KNOCK_OUT, List.of());
         found.put(ProductFamily.WARRANT, List.of(product("A", Fit.TOO_LARGE, 0, 1)));
         found.put(ProductFamily.DISCOUNT, List.of(product("B", Fit.SUITABLE, 0, 1), product("C", Fit.SUITABLE, 1, 1)));
-        Result result = new Result(request(), State.DONE, found, null, null, null, null, 3, 3, null, Instant.EPOCH);
+        Result result = new Result(request(), State.DONE, null, found, null, null, null, null, 3, 3, null, Instant.EPOCH);
         assertEquals("B", result.best().orElseThrow().product().wkn());
         assertEquals(List.of("A", "B"), result.bestOfEach().stream().map(product -> product.product().wkn()).toList());
         assertEquals(3, result.all().size());

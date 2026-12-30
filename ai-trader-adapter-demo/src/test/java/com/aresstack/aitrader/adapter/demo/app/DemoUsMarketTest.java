@@ -2,6 +2,8 @@ package com.aresstack.aitrader.adapter.demo.app;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.application.research.history.SplitRepair;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
@@ -90,6 +92,20 @@ class DemoUsMarketTest {
         }
         earlier.shutdown();
         later.shutdown();
+    }
+
+    /** The market has its crashes, and whoever stores its days must not take one for a split. */
+    @Test void noCrashLooksLikeASplit() {
+        DemoBroker broker = at("2026-12-30T21:30:00Z");
+        double worst = 0;
+        for (DemoUsCompanies.Share share : DemoUsCompanies.shares()) {
+            List<DailyBar> bars = days(broker, share, LocalDate.of(2016, 9, 1)).stream().map(day -> new DailyBar(day.time().atZone(NEW_YORK).toLocalDate(),
+                    day.open(), day.high(), day.low(), day.close(), day.volume())).toList();
+            assertEquals(List.of(), SplitRepair.of(bars, LocalDate.MAX).splits(), share.company().instrument().name());
+            for (int i = 1; i < bars.size(); i++) worst = Math.min(worst, bars.get(i).close().doubleValue() / bars.get(i - 1).close().doubleValue() - 1);
+        }
+        assertTrue(worst < -0.15, "the worst day lost " + worst);
+        broker.shutdown();
     }
 
     @Test void theMarketKeepsNewYorksHours() {

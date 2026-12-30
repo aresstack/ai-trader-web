@@ -20,10 +20,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.DoubleUnaryOperator;
+import java.util.function.Function;
 
 /**
  * Put model figures next to the observed quote. Fit the volatility to the observed mid price where
@@ -42,12 +45,44 @@ final class Valuer {
     /** What issuers add to the interest rate for endless knock-out products, per year; a usual figure, not a term. */
     static final double FINANCING_MARGIN = 0.025;
 
+    /** Curves kept at most; a hit list of express certificates has twenty. */
+    private static final int KEPT = 200;
+
+    /** A curve with what was noticed while it was fitted. */
+    private record Kept(Optional<FittedCurve> curve, List<Finding> findings) {
+    }
+
     private final ZoneId zone;
     private final CarrySupply carry;
+    private final Map<FittedCurve.Quoted, Kept> curves = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<FittedCurve.Quoted, Kept> eldest) {
+            return size() > KEPT;
+        }
+    };
 
     Valuer(ZoneId zone, CarrySupply carry) {
         this.zone = zone;
         this.carry = carry;
+    }
+
+    /**
+     * The curve of an express certificate, whose fit takes as long as that of a hundred other products: made once
+     * for a quote, it answers for every further target and day.
+     */
+    Optional<FittedCurve> kept(FittedCurve.Quoted quoted, Function<List<Finding>, Optional<FittedCurve>> fit, List<Finding> findings) {
+        Kept kept;
+        synchronized (curves) {
+            kept = curves.get(quoted);
+        }
+        if (kept == null) {
+            List<Finding> noticed = new ArrayList<>();
+            kept = new Kept(fit.apply(noticed), List.copyOf(noticed));
+            synchronized (curves) {
+                curves.put(quoted, kept);
+            }
+        }
+        findings.addAll(kept.findings());
+        return kept.curve();
     }
 
     /**
@@ -183,6 +218,11 @@ final class Valuer {
 
     /** @param ahead whether later days are looked at, where also products without time value cost interest */
     Optional<Basis> basis(DerivativeTerms terms, MarketInputs inputs, Optional<BigDecimal> mid, boolean ahead, List<Finding> findings) {
+        return open(terms, inputs, mid, ahead, findings).map(open -> fitted(terms, open, findings));
+    }
+
+    /** Everything a valuation starts from but what the price itself says. */
+    Optional<Basis> open(DerivativeTerms terms, MarketInputs inputs, Optional<BigDecimal> mid, boolean ahead, List<Finding> findings) {
         List<Finding> gaps = PricingModel.gaps(terms);
         findings.addAll(gaps);
         if (Finding.anyBlocks(gaps)) return Optional.empty();
@@ -213,25 +253,29 @@ final class Valuer {
             rate = rate(terms, inputs, today, days == null ? 365 : Math.max(days, 1), findings);
         }
         Double given = inputs.volatility().known().filter(value -> value.signum() > 0).map(BigDecimal::doubleValue).orElse(null);
-        Basis open = new Basis(spot.get().doubleValue(), given, false, rate, fx, today, days, mid, dividends, 0);
-        if (PricingModel.converts(terms) && fx == null) return Optional.of(open);
-        if (terms.type().hasBarrier()) return Optional.of(open.withPremium(premium(terms, open)));
-        if (!PricingModel.needsVolatility(terms.type()) || days == null || days <= 0 || mid.isEmpty() || mid.get().signum() <= 0) {
-            return Optional.of(open);
-        }
-        OptionalDouble fitted = fit(terms, open, mid.get().doubleValue());
+        return Optional.of(new Basis(spot.get().doubleValue(), given, false, rate, fx, today, days, mid, dividends, 0));
+    }
+
+    /** The same with the volatility or the premium the price contains, where one explains it. */
+    Basis fitted(DerivativeTerms terms, Basis open, List<Finding> findings) {
+        if (PricingModel.converts(terms) && open.fxRate() == null) return open;
+        if (terms.type().hasBarrier()) return open.withPremium(premium(terms, open));
+        Long days = open.daysToValuation();
+        if (!PricingModel.needsVolatility(terms.type()) || days == null || days <= 0 || open.mid().isEmpty() || open.mid().get().signum() <= 0) return open;
+        Double given = open.volatility();
+        OptionalDouble fitted = fit(terms, open, open.mid().get().doubleValue());
         if (fitted.isPresent() && fitted.getAsDouble() >= MIN_PLAUSIBLE_VOLATILITY && fitted.getAsDouble() <= MAX_PLAUSIBLE_VOLATILITY) {
             if (given != null && Math.abs(given - fitted.getAsDouble()) > 0.05) {
                 findings.add(Finding.info(DerivativeCodes.VOLATILITY_DIFFERS, String.format(java.util.Locale.GERMANY,
                         "Gelieferte Volatilität %.1f %% weicht von der aus dem Kurs abgeleiteten %.1f %% ab; gerechnet wird mit der abgeleiteten.",
                         given * 100, fitted.getAsDouble() * 100)));
             }
-            return Optional.of(open.with(fitted.getAsDouble(), true));
+            return open.with(fitted.getAsDouble(), true);
         }
         findings.add(Finding.warning(DerivativeCodes.CALIBRATION_IMPLAUSIBLE, fitted.isPresent()
                 ? String.format(java.util.Locale.GERMANY, "Der beobachtete Kurs verlangt eine unplausible Volatilität von %.0f %%.", fitted.getAsDouble() * 100)
                 : "Der beobachtete Kurs lässt sich mit keiner Volatilität nachbilden."));
-        return Optional.of(open);
+        return open;
     }
 
     /**

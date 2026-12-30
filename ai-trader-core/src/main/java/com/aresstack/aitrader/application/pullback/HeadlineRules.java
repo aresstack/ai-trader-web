@@ -2,7 +2,9 @@ package com.aresstack.aitrader.application.pullback;
 
 import com.aresstack.aitrader.domain.pullback.CauseKind;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -86,7 +88,7 @@ public final class HeadlineRules {
                 |geschäftsergebnisse
                 """));
         KINDS.put(CauseKind.MANAGEMENT, words("""
-                (vorstandschef\\w*|finanzchef\\w*|konzernchef\\w*|firmenchef\\w*|\\bceo\\b|\\bcfo\\b|vorstandsvorsitzende\\w*|aufsichtsratschef\\w*|gründer\\w*|finanzvorstand).{0,70}(tritt zurück|tritt ab|rücktritt|geht\\b|verlässt|abberufen|legt .{0,30}nieder|scheidet|hört auf|wirft hin|muss gehen|entlassen|gefeuert|zurückgetreten)
+                (vorstandschef\\w*|finanzchef\\w*|konzernchef\\w*|firmenchef\\w*|\\bceo\\b|\\bcfo\\b|vorstandsvorsitzende\\w*|aufsichtsratschef\\w*|gründer\\w*|finanzvorstand).{0,70}(tritt (.{0,25} )?(zurück|ab\\b)|rücktritt|geht\\b|verlässt|abberufen|legt .{0,30}nieder|scheidet|hört auf|wirft hin|muss gehen|entlassen|gefeuert|zurückgetreten)
                 |(rücktritt|abgang|abberufung|entlassung).{0,50}(vorstand\\w*|chef\\w*|\\bceo\\b|\\bcfo\\b)|wechsel in vorstand oder aufsichtsrat
                 |(\\bceo\\b|\\bcfo\\b|\\bcoo\\b|chief (executive|financial|operating)|chairman|president|founder).{0,70}(resign\\w*|step(s|ping|ped)? down|depart\\w*|leav(es|ing)|left|exit\\w*|retir\\w*|oust\\w*|fired|replac\\w*|quit\\w*|dies|death|terminated|to go)
                 |(resign\\w*|oust\\w*|fires|replaces|departure of|exit of).{0,50}(\\bceo\\b|\\bcfo\\b|chief (executive|financial))
@@ -119,6 +121,18 @@ public final class HeadlineRules {
     private static Pattern words(String pattern) {
         // The patterns are laid out over several lines for reading; line breaks carry no meaning.
         return Pattern.compile("(?<![\\p{L}\\p{N}])(?:" + pattern.replaceAll("\\R\\s*", "") + ")", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    /** The same for a headline about this company, whose own name says nothing: what "Demo Bank shares" do is no matter of the banks. */
+    public static Reading read(String headline, String company) {
+        List<String> words = new ArrayList<>();
+        for (String part : plain(company).split(" ")) if (!part.isEmpty() && !LEGAL_FORMS.contains(part)) words.add(Pattern.quote(part));
+        if (headline == null || words.isEmpty()) return read(headline);
+        // Headlines shorten a name from its end; its first word alone may be an ordinary one.
+        boolean ordinary = words.size() > 1 && COMMON.contains(plain(company).split(" ")[0]);
+        StringBuilder name = new StringBuilder("(?<![\\p{L}\\p{N}])").append(words.getFirst());
+        for (int i = 1; i < words.size(); i++) name.append(i == 1 && ordinary ? "[\\s-]+" + words.get(i) : "(?:[\\s-]+" + words.get(i) + ")?");
+        return read(Pattern.compile(name.append("(?![\\p{L}\\p{N}])").toString(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(headline).replaceAll("…"));
     }
 
     public static Reading read(String headline) {
@@ -157,7 +171,9 @@ public final class HeadlineRules {
     /** First words that many companies share. */
     private static final java.util.Set<String> COMMON = java.util.Set.of("american", "general", "united", "first", "international", "national", "deutsche", "global",
             "advanced", "applied", "digital", "energy", "north", "south", "west", "public", "standard", "royal", "best", "home", "data", "capital", "union", "texas", "southern",
-            "norwegian", "live", "american international", "bank of", "bank", "real", "constellation", "consolidated", "universal", "delta", "target", "gap", "block", "match", "ball");
+            "norwegian", "live", "american international", "bank of", "bank", "real", "constellation", "consolidated", "universal", "delta", "target", "gap", "block", "match", "ball",
+            // The invented companies of the demo mode.
+            "demo");
 
     private static String plain(String text) {
         return text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}&]+", " ").strip();
