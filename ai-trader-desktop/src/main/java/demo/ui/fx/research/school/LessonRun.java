@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.LessonStep;
 import demo.ui.fx.present.Move;
 import demo.ui.fx.present.Narrator;
+import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.present.StepCard;
 import demo.ui.fx.present.Walkthrough;
@@ -431,6 +432,8 @@ final class LessonRun implements Runnable {
         if (turn != at || leaving) return;
         SchoolReplay replay = school.replay().orElse(null);
         if (replay == null) return;
+        // What the step before framed lies under the exercise now.
+        Spotlight.get().clear();
         at.replay = replay.open(exercise.exercise(), exercise.cases(), school.context(), perspectives.active(), () -> {
             if (turn == at) next();
         });
