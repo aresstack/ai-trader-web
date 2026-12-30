@@ -119,6 +119,8 @@ class ValueTextTest {
     @Test void sentencesAreNoValues() {
         assertEquals(List.of(), read("Die Aktie der Demo Chemie AG hat gestern nach guten Zahlen deutlich zugelegt und steht vor einem neuen Hoch."));
         assertEquals(List.of(), read("12,5\n30.12.2026\n-\n"));
+        assertEquals(List.of(), read("https://www.example.com/aktien/demo"));
+        assertEquals(List.of("Demo Chemie AG"), read("Demo Chemie AG https://example.com/demo-chemie"));
         assertEquals(List.of(), read(""));
         assertEquals(List.of(), read(null));
     }

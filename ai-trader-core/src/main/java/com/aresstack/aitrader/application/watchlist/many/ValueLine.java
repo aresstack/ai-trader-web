@@ -30,6 +30,8 @@ final class ValueLine {
     /** "Amazon.com, Inc.": behind the comma still the same name. */
     private static final Set<String> LEGAL_FORMS = Set.of("inc", "incorporated", "corp", "corporation", "co", "ltd", "limited", "llc", "lp", "plc", "ag", "se", "sa",
             "nv", "kgaa", "gmbh", "class", "cl", "a", "b", "c", "adr", "ads", "vz", "vorzugsaktien", "vorzüge", "st", "stammaktien", "na");
+    /** The address of a page says nothing about a security. */
+    private static final Pattern ADDRESS = Pattern.compile("(?i)\\S+://\\S*|www\\.\\S+");
     /** Longer than that nothing is called; it is a sentence. */
     private static final int LONGEST = 70, LONGEST_TITLE = 40;
 
@@ -138,7 +140,7 @@ final class ValueLine {
 
     /** @return null for a price, a quantity, a day and everything else that is about no security */
     static Piece piece(String part) {
-        String text = part.strip();
+        String text = ADDRESS.matcher(part).replaceAll(" ").strip();
         if (text.isEmpty() || !WKN.matcher(text).matches() && NUMBER.matcher(text).matches()) return null;
         String rest = text, isin = "", wkn = "", symbol = "";
         Matcher numbers = ISIN.matcher(rest);
