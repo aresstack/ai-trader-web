@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
 import com.aresstack.aitrader.domain.alerts.AlertNeed;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.Distance;
 import com.aresstack.aitrader.domain.alerts.Finding;
 import com.aresstack.aitrader.domain.alerts.Situation;
 
@@ -57,12 +58,13 @@ public record PriceCondition(Side side, BigDecimal price, boolean atClose) imple
             return word;
         }
 
-        static Side read(String text) {
+        /** From a setting; whatever says nothing about a side means either one. */
+        public static Side read(String text) {
             for (Side side : values()) if (side.value.equalsIgnoreCase(text)) return side;
             return REACHED;
         }
 
-        private Mark.Way way() {
+        public Mark.Way way() {
             return this == ABOVE ? Mark.Way.UP : this == BELOW ? Mark.Way.DOWN : Mark.Way.EITHER;
         }
     }
@@ -91,9 +93,13 @@ public record PriceCondition(Side side, BigDecimal price, boolean atClose) imple
         return new PriceCondition(side, price, true);
     }
 
-    /** Whether the price is already there, so that it has to come back before the alarm can go off. */
-    public boolean already(BigDecimal now) {
-        return now != null && !atClose && Mark.beyond(now, price, side.way());
+    /** At a close it counts wherever the price was before; anywhere else it has to come back first. */
+    @Override public String already(Situation now) {
+        return atClose ? "" : now.price().map(spot -> Mark.already(spot.price(), price, side.way())).orElse("");
+    }
+
+    @Override public Optional<Distance> distance(Situation now) {
+        return now.price().flatMap(spot -> atClose ? Distance.of(spot.price(), price) : Mark.distance(spot.price(), price, side.way()));
     }
 
     @Override public String kind() {

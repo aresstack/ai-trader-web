@@ -37,14 +37,16 @@ Ohne Finviz-Exportzugang arbeitet S9 also über die kopierte Liste. Die übernom
 als letzter gültiger Stand gespeichert und wird nach fünf Minuten als solcher gekennzeichnet.
 Keine Echtzeitkennzeichnung: Finviz ist eine verzögerte Quelle.
 
-Die SEC bittet automatische Abrufer um eine Kontaktangabe im Abruf. Sie wird im Insider-Fenster
-unter „SEC-Kontaktangabe …“ eingetragen, nur lokal gespeichert und nur an sec.gov gesendet. Ohne
-sie kann die SEC den Abruf ablehnen; das Fenster sagt das dann.
+Die SEC bittet automatische Abrufer um eine Kontaktangabe im Abruf. Sie wird auf der Seite „Zugänge“
+der Einstellungen eingetragen (das Insider-Fenster führt mit „SEC-Kontaktangabe …“ dorthin), nur lokal
+gespeichert und nur an sec.gov gesendet. Ohne sie lehnt die SEC Meldungstexte und Insidergeschäfte ab;
+das Fenster sagt das dann.
 
 ### Automatische Quellen ohne Abonnement
 
-Menü des Nachrichtenfensters → „Nachrichtenquellen …“ zeigt die mitgelieferten Feeds mit dem, was über ihre
-Nutzungsbedingungen bekannt ist, und nimmt eigene Adressen auf. Übernommen werden nur Überschrift, Zeit und Link;
+Menü des Nachrichtenfensters → „Feeds wählen …“ zeigt die mitgelieferten Feeds mit dem, was über ihre
+Nutzungsbedingungen bekannt ist, und nimmt eigene Adressen auf. Ob sie liefern, steht im
+[Fenster „Datenquellen“](../architecture/datenquellen.md). Übernommen werden nur Überschrift, Zeit und Link;
 der Artikel öffnet beim Herausgeber. Je Anbieter gibt es höchstens einen Abruf pro Sekunde, jede Liste wird
 frühestens nach zehn Minuten erneut gelesen. Ein nicht lesbarer Feed verdeckt die anderen nicht und wird im
 „Abgleich der Quellen“ genannt. Die kostenlose Finviz-Seite bleibt ausgenommen: Sie wird nicht automatisch
