@@ -20,6 +20,11 @@
     -at-tick-down: rgba(198, 40, 40, 0.14);
     -at-warn: #e58a00;
     -at-favourite: #e3a700;
+    /* Further lines of a chart beside the first one, which has the accent: told apart by everybody, never a rise or a fall */
+    -at-line-1: #d97706;
+    -at-line-2: #b83280;
+    -at-line-3: #0f9aa8;
+    -at-line-4: #707010;
     -at-icon: #444444;
     -at-icon-active: #000000;
     /* Chrome: metallic gradients for bars and rails */
