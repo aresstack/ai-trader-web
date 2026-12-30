@@ -39,7 +39,7 @@ Die frühere automatische Submit-Aktion wurde entfernt. Der neue Browsertest ver
 
 ## Configurable browser locators
 
-The settings dialog now has a Browser-Locatoren tab. Form, username, PIN, login action and cookie rejection are editable. Default values are centralized in LoginLocators, while LoginLocatorSettings persists only user overrides through local Java Preferences. Restoring defaults removes overrides upon saving. Each connection loads the current settings.
+The settings dialog now has a tab "Anmeldeseite". Form, username, PIN, login action and cookie rejection are editable. Default values are centralized in LoginLocators, while LoginLocatorSettings persists only user overrides through local Java Preferences. Restoring defaults removes overrides upon saving. Each connection loads the current settings.
 
 The default cookie action uses the accessible button name "Alle verweigern und Dialog schließen", observed and successfully invoked through Windows accessibility in the actual Edge window. The Playwright locator using that name is not yet verified against the real banner. The browser remains available for manual completion if the configured consent control is missing or ambiguous. The automatic bank form submission remains disabled pending live verification after cookie rejection.
 

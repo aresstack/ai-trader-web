@@ -1,7 +1,8 @@
 # Watchlist: welcher Wert braucht heute Aufmerksamkeit?
 
 Wer auf die Watchlist schaut, soll in drei Sekunden wissen, welcher seiner Werte heute wichtig ist und warum. Dafür
-steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
+steht in den zwei Zeilen unter dem Namen höchstens ein Grund, in der Tabelle ein kleines Kästchen davor, und was wichtig
+ist, steht oben.
 
 ## Was das Fenster zeigt
 
@@ -9,7 +10,7 @@ steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
 | --- | --- |
 | Leiste | Liste wählen, Lupe, Reihenfolge, Ansicht, Menü „…“; ab 700 Pixel Breite mit Worten |
 | Zeilen (schmal) | zwei Zeilen je Wert: Name und Hinweis, rechts Kurs und Veränderung, dazwischen die kleine Linie |
-| Tabelle (breit) | Name, Linie, Kurs, Prozent, Hinweis; alles Weitere als Spalte zum Einschalten |
+| Tabelle (breit) | Name, Linie, Kurs, Prozent; alles Weitere als Spalte zum Einschalten. Ein graues Kästchen am Anfang der Zeile sagt, dass es einen Grund zum Hinschauen gibt |
 | Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: Gründe als ganze Sätze, Chart, Spannen, Termin, Meldung, seit wann beobachtet |
 | Fußzeile | „12 steigen, 5 fallen, im Mittel +0,4 %“, dazu der stärkste und der schwächste Wert; ein Klick wählt ihn aus |
 
@@ -20,7 +21,13 @@ steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
   „Nächster Termin“ ändern nur den Blick; die eigene Reihenfolge wird nie überschrieben. In der Tabelle sortiert auch
   der Klick auf einen Spaltentitel.
 - **Suche:** `Strg+F` oder einfach tippen. Gesucht wird in Name, WKN, ISIN, Gruppe und Hinweis.
-- **Klick auf den Hinweis:** führt in ein Fenster zu genau diesem Wert. Zeigt schon eins dieser Art den Wert, kommt es
+- **Das graue Kästchen** (`HintBox`) steht nur vor Werten, zu denen es einen Hinweis gibt, und nur dort rückt der Text ein
+  Stück nach rechts. So kostet der Hinweis keine Spalte. Sein Bild sagt, worum es geht, orange heißt: heute wichtig. Der
+  Tooltip nennt die Gründe („Hinweis: Prognose gestern“), bis zu vier untereinander. Es steht immer in der ersten Spalte,
+  die zu sehen ist, auch wenn das die WKN oder der Kurs ist. Export und Druck schreiben die Gründe in eine letzte Spalte aus.
+- **Name, WKN, ISIN:** Jede lässt sich ausblenden, aber nie die letzte der drei, siehe
+  [Tabellen](bausteine.md#tabellen-tablecolumns). Ohne die Spalte „Name“ klappen die Gruppen in der WKN auf und zu.
+- **Klick auf den Hinweis oder das Kästchen:** führt in ein Fenster zu genau diesem Wert. Zeigt schon eins dieser Art den Wert, kommt es
   nach vorn, sonst öffnet sich ein neues (`HintOpening`). Ein Hinweis zu einer Handelsidee holt das Ideenfenster nach vorn
   und wählt dort genau diese Idee.
 - **Entfernen, Liste löschen:** geht über `WorkspaceCommand`, damit bringt `Strg+Z` alles zurück, auch in sein Fenster.
@@ -131,6 +138,8 @@ als „Übung: …“ und weiter unten.
 - **Linie des Tages** (`DayLines`): aus den Kerzen des Tages, danach verlängert jeder neue Kurs die Linie.
 - **Alle Fenster teilen sich eine Quelle** (`WatchDesk`): Zehn Watchlists fragen den Broker nicht öfter als eine.
 - **Abonnements:** Umgruppieren und Umsortieren behält sie; nur neue Werte abonnieren, entfernte kündigen.
+- **Aufleuchten:** Kommt ein Kurs, leuchtet er eine Sekunde lang auf, so wie es unter „Einstellungen > Darstellung“ gewählt
+  ist (`WatchRow.Light`, siehe [Farben und Aufleuchten](bausteine.md#farben-und-aufleuchten-der-kurse-pricemovement-und-priceglow)).
 
 ## Eine Spalte ergänzen
 
@@ -145,10 +154,11 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `WatchWindow` | setzt das Fenster zusammen, wählt die Ansicht |
 | `WatchModel` | die Werte einer Liste mit ihren Kursen, Linien und Hinweisen |
 | `WatchSection` | Abschnitte und Reihenfolge, ohne Oberfläche getestet |
-| `WatchLines`, `WatchTable` | die beiden Ansichten |
+| `WatchLines`, `WatchTable`, `WatchCells` | die beiden Ansichten, die Zellen der Tabelle |
+| `RowMark`, `HintBox`, `RowStar` | was am Anfang einer Zeile zum Anklicken steht: das Kästchen mit den Gründen und der Stern |
 | `WatchPreview`, `WatchFooter`, `WatchBar`, `WatchMenus` | Vorschau, Fußzeile, Leiste, Menüs |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
-| `ListChoice`, `RowStar` | ein Eintrag der Listenauswahl, der Stern vor einer Zeile |
+| `ListChoice` | ein Eintrag der Listenauswahl |
 | `StarLists` (Core), `Stars`, `StarButton` | welche Listen ein Stern meint, was ein Klick tut, der Stern als Knopf |
 
 ## Grenzen

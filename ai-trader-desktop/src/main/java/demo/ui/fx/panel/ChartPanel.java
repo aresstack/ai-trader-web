@@ -186,7 +186,7 @@ final class ChartPanel implements WorkspacePanel {
                 java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartRange.values()).map(com.aresstack.aitrader.domain.ChartRange::toString).toList(),
                 label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartRange.values()).filter(range -> range.toString().equals(label))
                         .findFirst().ifPresent(range -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, range, null, null, null))),
-                "Chart-Einstellungen > Zeitraum: " + now.range()));
+                "Chart-Einstellungen > Zeitraum"));
         choices.add(new demo.ui.fx.present.Presentable.Choice("Intervall", com.aresstack.aitrader.domain.ChartRange.periodLabel(now.period()),
                 now.range().periods().stream().map(com.aresstack.aitrader.domain.ChartRange::periodLabel).toList(),
                 label -> now.range().periods().stream().filter(period -> com.aresstack.aitrader.domain.ChartRange.periodLabel(period).equals(label))
@@ -249,7 +249,7 @@ final class ChartPanel implements WorkspacePanel {
         Region before = new Region(), after = new Region();
         HBox.setHgrow(before, Priority.ALWAYS);
         HBox.setHgrow(after, Priority.ALWAYS);
-        return List.of(before, view.titleQuote(), after);
+        return List.of(before, demo.ui.fx.ui.PanelHeader.orInCard(view.titleQuote(), view::cardQuote), after);
     }
 
     @Override public void apply(PanelState updated) {

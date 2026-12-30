@@ -183,19 +183,35 @@ class StoriesViewTest {
     @Test void anEmptyListSaysWhyAndLeadsOut() throws Exception {
         StoriesView view = bench.open(900, 500);
         onFx(() -> {
-            view.set(new NewsSettings(Scope.ALL));
+            view.set(new NewsSettings(Scope.IMPORTANT));
             ((SearchField) view.lookup("#news-search")).setText("Raumschiff");
             return null;
         });
         await("no story", () -> onFx(() -> list(view).getItems().isEmpty()));
-        EmptyState empty = onFx(() -> (EmptyState) list(view).getPlaceholder());
-        assertContains(text(empty), "Keine Meldung passt zu deiner Auswahl.");
+        assertContains(text(empty(view)), "Zu „Raumschiff“ gibt es hier keine Meldung.");
+        press(empty(view), "Überall suchen");
+        await("a search elsewhere", () -> text(empty(view)).contains("Thema verfolgen"));
+        assertEquals("Alles", onFx(() -> ((MenuButton) view.lookup("#news-scope")).getText()));
+
         onFx(() -> {
-            empty.lookupAll(".button").stream().map(ButtonBase.class::cast).filter(button -> button.getText().equals("Alles zeigen")).findFirst().orElseThrow().fire();
+            view.set(new NewsSettings(Scope.ALL).withThemes(Set.of("Zinsen")));
             return null;
         });
+        await("the reason", () -> text(empty(view)).contains("Keine Meldung passt zu deiner Auswahl."));
+        press(empty(view), "Alles zeigen");
         await("all stories", () -> rows(view).contains(OUTLOOK));
         assertEquals("", onFx(() -> ((SearchField) view.lookup("#news-search")).getText()));
+    }
+
+    private static EmptyState empty(StoriesView view) throws Exception {
+        return onFx(() -> (EmptyState) list(view).getPlaceholder());
+    }
+
+    private static void press(EmptyState empty, String button) throws Exception {
+        onFx(() -> {
+            empty.lookupAll(".button").stream().map(ButtonBase.class::cast).filter(one -> one.getText().equals(button)).findFirst().orElseThrow().fire();
+            return null;
+        });
     }
 
     @Test void aFailingSourceIsNamedAndTakesNothingAway() throws Exception {

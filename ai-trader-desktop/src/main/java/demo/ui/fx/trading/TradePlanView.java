@@ -9,17 +9,21 @@ import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.plan.PlanAlarms;
 import com.aresstack.aitrader.application.trading.plan.PlanBasis;
 import com.aresstack.aitrader.application.trading.plan.PlanEditor;
 import com.aresstack.aitrader.application.trading.plan.PlanHints;
 import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.application.trading.plan.PlanMarks;
 import com.aresstack.aitrader.application.trading.plan.PlanOutlook;
+import com.aresstack.aitrader.application.trading.plan.PlanProduct;
 import com.aresstack.aitrader.application.trading.plan.PlanProducts;
+import com.aresstack.aitrader.application.trading.plan.PlanSizes;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -132,6 +136,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final PlanProductsPane offered;
     private final PlanDetails details;
     private final PlanSummary summary = new PlanSummary();
+    private final PlanDeeds deeds;
     private final List<PlanStep> steps;
     private final ScrollPane scroll;
     private final BorderPane body = new BorderPane();
@@ -150,6 +155,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         if (after != null) take(after);
     };
     private final ChangeListener<AccountPortfolio> depotChanged;
+    private final ChangeListener<AccountId> bankChanged = (observable, before, after) -> fill();
 
     /** What the frame or the focus named last; the same one again changes nothing. */
     private Instrument asked;
@@ -203,12 +209,14 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         refreshing = new Async(context.worker());
         looking = new Async(context.worker());
         editor = new PlanEditor(desk.plans(), desk.environment().clock());
-        products = new PlanProducts(desk, () -> context.research().findOr(FittingProducts.class, FittingProducts.none()), this::links);
+        products = new PlanProducts(desk, () -> context.research().findOr(FittingProducts.class, FittingProducts.none()), this::links, context.listingPreference());
         events = context.research().findOr(UpcomingEvents.class, UpcomingEvents.none());
         sources = new PlanIdeaSources(context, found -> idea.ideas(found.ideas(), found.further()));
         size = new PlanSizeRow(this::depot, memory.read(UNIT, PlanSizeRow.Unit.class).orElse(PlanSizeRow.Unit.EURO), chosen -> memory.keep(UNIT, chosen), this::openProfile);
         offered = new PlanProductsPane(context.research());
         details = new PlanDetails(context, workbench, memory.read(PAGE, PlanDetails.Page.class).orElse(null), page -> memory.keep(PAGE, page));
+        deeds = new PlanDeeds(context, workspace, editor, this::save, this::say);
+        summary.actions(deeds.buttons());
         getStyleClass().add("trade-plan");
         setId("trade-plan");
 
@@ -249,7 +257,13 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         }))::close);
         context.research().find(TraderProfiles.class).ifPresent(profiles -> subscriptions.add(profiles.onChange(profile -> Async.onFx(this::profileChanged))::close));
         depotChanged = (observable, before, after) -> size.depotChanged();
-        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener(depotChanged);
+        if (context.accountOverview() != null) {
+            context.accountOverview().portfolioProperty().addListener(depotChanged);
+            context.accountOverview().bankAccountProperty().addListener(bankChanged);
+        }
+        context.research().find(PlanAlarms.class).ifPresent(alarms -> subscriptions.add(alarms.onChange(() -> Async.onFx(() -> {
+            if (!closed && editor.basis() != null) deeds.show();
+        }))::close));
         workbench.activePlanProperty().addListener(planChosen);
         workbench.planRequestProperty().addListener(planWanted);
         prices.setCycleCount(Animation.INDEFINITE);
@@ -351,7 +365,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             changed(false);
         });
         details.setOnVersion(this::showVersion);
-        details.setOnOpened(() -> javafx.application.Platform.runLater(() -> scroll.setVvalue(scroll.getVmax())));
+        details.setOnOpened(() -> javafx.application.Platform.runLater(this::revealDetails));
         details.sale().setOnTicket(this::prepareSale);
         details.amount().setOnTake(number -> {
             editor.pieces(number);
@@ -415,7 +429,14 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     public void showInstrument(Instrument selected, Listing listing) {
         if (selected == null || selected.equals(asked) && editor.basis() != null) return;
         asked = selected;
+        // The warrant this plan buys is in focus, e.g. because its order was just filled in: that is still this plan.
+        if (bought().filter(InstrumentRef.of(selected)::sameInstrument).isPresent()) return;
         load(new Wanted(selected, listing, workbench.activePlanProperty().get(), null, false, null));
+    }
+
+    /** The product of the plan on screen; empty while there is none or while another one is being read. */
+    private Optional<InstrumentRef> bought() {
+        return editor.basis() == null || busy.isVisible() ? Optional.empty() : editor.named().or(() -> editor.product().map(PlanProduct::product));
     }
 
     private void open(TradePlan plan) {
@@ -530,17 +551,12 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
                 share = desk.data().instrument(about).orElseGet(() -> ProductLinks.instrument(about));
                 venue = null;
             }
-            venue = venue(plan, desk.data().listings(about)).orElse(venue);
+            List<Listing> venues = desk.data().listings(about);
+            venue = plan.current().levels().flatMap(levels -> PlanSizes.venue(venues, levels)).orElse(venue);
         }
         if (venue == null) venue = context.listingPreference().choose(share, desk.data().listings(InstrumentRef.of(share))).orElse(null);
         PastOfSecurity read = PlanBasis.past(desk, share, venue, context.research().find(DailyHistory.class).orElse(null));
         return new Loaded(read, PlanBasis.of(desk, read), plan, product, terms);
-    }
-
-    /** Where the prices of a kept plan come from, or at least another venue in the same currency. */
-    private static Optional<Listing> venue(TradePlan plan, List<Listing> listings) {
-        return plan.current().levels().flatMap(levels -> listings.stream().filter(listing -> listing.exchangeId().equals(levels.listingId())).findFirst()
-                .or(() -> listings.stream().filter(listing -> listing.currency().equalsIgnoreCase(levels.currency())).findFirst()));
     }
 
     /** With a product the plan that buys it, without one the plan in work, else the newest that still counts. */
@@ -737,14 +753,17 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         quiet.playFromStart();
     }
 
-    private void save() {
-        if (editor.basis() == null) return;
+    /** @return whether the plan is kept as it stands on screen */
+    private boolean save() {
+        if (editor.basis() == null) return false;
+        if (!editor.changed()) return editor.plan().isPresent();
         Optional<String> missing = editor.missing();
         if (missing.isPresent()) {
             if (editor.idea().isBlank()) idea.focusSentence();
             say(missing.get(), true);
-            return;
+            return false;
         }
+        boolean done = false;
         boolean first = editor.plan().isEmpty();
         String key = draftKey();
         saving = true;
@@ -757,12 +776,14 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             workbench.activePlanProperty().set(kept.id());
             // The button itself says that it is saved.
             say("", false);
+            done = true;
         } catch (RuntimeException failure) {
             say(failure.getMessage() == null ? "Der Plan konnte nicht gespeichert werden." : failure.getMessage(), true);
         } finally {
             saving = false;
         }
         fill();
+        return done;
     }
 
     // ---- entries that are not saved yet ----
@@ -908,6 +929,16 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         return item;
     }
 
+    /** Brings the opened page into sight: all of it, or as much as there is room for below its word. */
+    private void revealDetails() {
+        if (closed || !(scroll.getContent() instanceof Region column)) return;
+        // The page came a moment ago; what the column is high with it shows only after a layout.
+        scroll.applyCss();
+        scroll.layout();
+        double hidden = column.getHeight() - scroll.getViewportBounds().getHeight();
+        if (hidden > 0) scroll.setVvalue(scroll.getVmax() * Math.min(1, details.getBoundsInParent().getMinY() / hidden));
+    }
+
     private static String day(Instant at) {
         return DAY.format(at.atZone(ZoneId.systemDefault()));
     }
@@ -957,6 +988,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         summary.save().setText(changed ? "Speichern" : "Gespeichert");
         summary.save().setDisable(!changed);
         summary.save().setVisible(!editor.readOnly());
+        deeds.show();
+        turn();
     }
 
     private void turn() {
@@ -964,6 +997,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         if (width <= 0) return;
         steps.forEach(step -> step.narrow(width < NARROW));
         boolean side = width >= BESIDE;
+        deeds.words(side || summary.room(width) >= PlanDeeds.WORDS);
         if (beside != null && beside == side) return;
         beside = side;
         body.setRight(null);
@@ -1004,7 +1038,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         stopSearching();
         workbench.activePlanProperty().removeListener(planChosen);
         workbench.planRequestProperty().removeListener(planWanted);
-        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().removeListener(depotChanged);
+        if (context.accountOverview() != null) {
+            context.accountOverview().portfolioProperty().removeListener(depotChanged);
+            context.accountOverview().bankAccountProperty().removeListener(bankChanged);
+        }
         for (AutoCloseable subscription : subscriptions) {
             try {
                 subscription.close();
@@ -1015,6 +1052,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         reading.close();
         refreshing.close();
         looking.close();
+        deeds.close();
         sources.close();
         chart.close();
         details.close();

@@ -9,9 +9,13 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.panel.InstrumentActions;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextField;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -86,6 +90,28 @@ class NewsInProgramTest {
             MarketIntel.get().sourcesChanged();
             await("every source is read again", () -> told.get() > 0 && !news().board().loading());
         }
+    }
+
+    @Test void aSecurityIsFollowedFromItsMenuWithTheNameOfTheShareBehindAWarrant() throws Exception {
+        Instrument call = desk.instrument("DEMO-OC1");
+        FollowActions following = desk.services().find(FollowActions.class).orElseThrow();
+        onFx(() -> {
+            desk.services().find(InstrumentActions.class).orElseThrow().items(new InstrumentActions.Target(call, null, null, PanelKind.WATCHLIST, desk.stage().getScene().getRoot()))
+                    .stream().filter(item -> "Thema verfolgen …".equals(item.getText())).findFirst().orElseThrow().fire();
+            return null;
+        });
+        await("the strip", () -> onFx(() -> following.showing() != null));
+        String topic = onFx(() -> ((TextField) following.showing().lookup("#follow-what")).getText());
+        assertEquals("Demo Chemie", topic, "nobody writes about a warrant");
+        onFx(() -> {
+            ((ButtonBase) following.showing().lookup("#follow-go")).fire();
+            return null;
+        });
+        await("the topic in the window", () -> onFx(() -> view().lookup("#news-scope") instanceof MenuButton scope && scope.getText().equals(topic)));
+        await("its news", () -> {
+            List<String> rows = NewsBench.rows(view());
+            return rows.size() > 1 && rows.stream().skip(1).allMatch(row -> row.contains(topic));
+        });
     }
 
     @Test void theMenuLeadsToTheWindowThatSaysWhichSourceDelivers() throws Exception {

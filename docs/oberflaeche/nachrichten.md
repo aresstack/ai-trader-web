@@ -8,7 +8,7 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
 
 | Teil | Inhalt |
 | --- | --- |
-| „Welche Nachrichten“ | Wichtiges, Alles, Meine Werte, Dieser Wert |
+| „Welche Nachrichten“ | Wichtiges, Alles, Meine Werte, Dieser Wert; darunter „Alle Abos“ und jedes Thema, das du oder ein Berater verfolgt, mit der Zahl der neuen Meldungen |
 | Themen, Regionen, Zeitraum | kein Haken heißt „alles“; im schmalen Fenster hinter dem Trichter, der leuchtet, solange etwas gefiltert ist |
 | Suchfeld | sucht beim Tippen in Überschrift (deutsch und original), Quelle und Wert |
 | Liste | Überschrift, Uhrzeit, Quelle oder „3 Quellen“, die betroffenen Werte mit ihrer Veränderung heute; ein blauer Punkt steht vor allem, was seit dem letzten Hinsehen dazukam; „Ad hoc“ kennzeichnet Pflichtmitteilungen |
@@ -18,6 +18,10 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
 - **Dieser Wert:** Das Fenster folgt dem Wertpapier im Fokus. Zuerst kommt, was direkt von ihm handelt, darunter unter
   „Erwähnt …“, was ihn nur nennt. Weggelassen wird nichts. Bei einem Optionsschein oder Zertifikat gelten die Meldungen des
   Basiswerts (`NewsFocus`).
+- **Themen verfolgen:** Das Feed-Zeichen neben der Suche, das im Artikel und „Thema verfolgen …“ im Menü einer Meldung oder
+  eines Wertpapiers öffnen denselben Streifen (`FollowInput`). Vorgeschlagen ist, was gerade gesucht wird, sonst der Wert,
+  bei einem Optionsschein der Name des Basiswerts, bei einer Meldung ihre wichtigsten Wörter (`StoryTopic`). Suchwörter oder
+  Adresse genügen, danach steht das Thema auf dem Bildschirm. Abbestellt wird am Ende derselben Liste.
 - **Ältere Meldungen** kommen von selbst dazu, sobald man das Ende der Liste erreicht: zu einem Wert die nächste Seite bei
   comdirect, sonst die nächsten 14 Tage aus dem eigenen Bestand.
 - **Wo der Artikel steht:** ab 860 Pixeln Breite rechts neben der Liste, im hohen schmalen Fenster darunter, sonst an ihrer
@@ -68,7 +72,8 @@ Subscription open = desk.onChange(() -> Platform.runLater(this::render));
 story.about(instrument.id(), isin);      // handelt sie direkt von diesem Wert?
 ```
 
-Eine einzelne Meldung öffnet `WorkspaceCommand.OpenNewsArticle` mit `story.id()`. Überschriften zeigt jedes Fenster auf
+Eine einzelne Meldung öffnet `WorkspaceCommand.OpenNewsArticle` mit `story.id()`, bestimmte Nachrichten `ShowNews` mit den
+gewünschten `NewsSettings`, etwa `NewsSettings.following("")` für alle Abos. Überschriften zeigt jedes Fenster auf
 Deutsch über `NewsInGerman`, siehe [Nachrichten auf Deutsch](../architecture/nachrichten-auf-deutsch.md).
 
 ## Dateien
@@ -78,7 +83,7 @@ Deutsch über `NewsInGerman`, siehe [Nachrichten auf Deutsch](../architecture/na
 | core `application/news/story` | `NewsDesk` (sammeln), `StoryBundler` (bündeln), `StoryFilter`, `StoryWeight`, `StoryPage` (was ein Fenster zeigt) |
 | core `application/news/PublicNews` | Anschluss für Listen, die jeder lesen kann |
 | `ai-trader-adapter-comdirect` `news/ComdirectNews` | die Nachrichtenseiten der comdirect |
-| desktop `research/news` | `StoriesView` (Fenster), `StoryList`, `StoryRow`, `StoryReader`, `NewsDeskSetup`, `NewsArchiveFiles` |
+| desktop `research/news` | `StoriesView` (Fenster), `StoryScopes` (Auswahl oben links), `FollowInput` und `FollowActions` (Thema verfolgen), `StoryList`, `StoryRow`, `StoryReader`, `NewsDeskSetup`, `NewsArchiveFiles` |
 | `research-news.css` | Aussehen |
 
 ## Offen bis zur ersten echten Anmeldung

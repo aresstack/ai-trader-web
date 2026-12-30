@@ -27,6 +27,7 @@ import demo.ui.fx.workspace.DesktopContext;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Entry point of the daily reports: the archive, the newsroom that writes them and the tools of the advisors. They are read
@@ -82,14 +83,20 @@ public final class DailyFeature {
         });
     }
 
-    /** The four reports in the search of the title bar, right after the windows. */
+    /**
+     * The reports as a whole and each of the four in the search of the title bar, right after the windows. So whoever types
+     * "Tagesberichte" gets something to read, not the page of the settings with the same name.
+     */
     private static void offer(ProgramSearch search, Newsroom room) {
-        List<ProgramEntry> entries = Arrays.stream(DailyKind.values()).map(kind -> new ProgramEntry("Bericht", kind.noun(), "Der neueste, zum Lesen und Anhören", switch (kind) {
+        ProgramEntry all = new ProgramEntry("Bericht", "Tagesberichte", "Alle Berichte, der neueste zuerst. Zum Lesen und Anhören",
+                List.of("Berichte", "Bericht des Tages"), room::show);
+        Stream<ProgramEntry> each = Arrays.stream(DailyKind.values()).map(kind -> new ProgramEntry("Bericht", kind.noun(), "Der neueste, zum Lesen und Anhören", switch (kind) {
             case MORNING -> List.of("Tagesbericht", "Frühbericht", "Morgenbriefing");
             case BEFORE_NEW_YORK -> List.of("Tagesbericht", "Vorbörse", "Bericht vor der Eröffnung");
             case EVENING -> List.of("Tagesbericht", "Tagesbilanz", "Tagesrückblick");
             case WEEK -> List.of("Wochenrückblick", "Wochenausblick");
-        }, () -> room.show(kind))).toList();
+        }, () -> room.show(kind)));
+        List<ProgramEntry> entries = Stream.concat(Stream.of(all), each).toList();
         search.register("daily-reports", 150, () -> entries);
     }
 }

@@ -77,6 +77,13 @@ final class PlanSummary extends StackPane {
         actions.getChildren().setAll(nodes);
     }
 
+    /** What a strip of this width has left for the actions, beside its figures and the button that keeps the plan. */
+    double room(double width) {
+        double taken = 20 + 16 + 6 + save.prefWidth(-1);
+        for (BigFigure figure : List.of(risk, chance, even)) taken += figure.prefWidth(-1) + 16;
+        return width - taken;
+    }
+
     /** @param side whether it stands beside the steps; otherwise it is a strip below them */
     void arrange(boolean side) {
         if (beside != null && beside == side) return;
