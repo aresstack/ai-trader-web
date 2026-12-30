@@ -55,7 +55,10 @@ public enum QuoteColumn {
     MOVE("Bewegung", "Veränderung zum Vortag, egal in welche Richtung", Kind.PERCENT, false, 60, value -> {
         BigDecimal change = changePercent(value.price());
         return change == null ? null : change.abs();
-    });
+    }),
+    /** Only to sort by, never shown: the hints that ask for attention today. All other values keep the user's order. */
+    URGENT("Wichtigkeit", "Zuerst die Werte, die heute Aufmerksamkeit brauchen", Kind.HINT, false, 60,
+            value -> value.hint().filter(WatchHint::attention).orElse(null));
 
     /** How a frontend should align and format the raw value. */
     public enum Kind { TEXT, PRICE, SIZE, CHANGE, PERCENT, FACTOR, TIME, DATE, HINT, PICTURE }
@@ -90,7 +93,7 @@ public enum QuoteColumn {
 
     /** Whether a table can show it; the others only decide an order. */
     public boolean shown() {
-        return this != MOVE;
+        return this != MOVE && this != URGENT;
     }
 
     /** Whether a list can be sorted by it; a line of prices has no order. */

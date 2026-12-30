@@ -106,6 +106,10 @@ class QuoteColumnTest {
         WatchlistSettings chosen = settings.withColumnVisible(QuoteColumn.EXCHANGE, true).withColumnVisible(QuoteColumn.HINT, false);
         WatchlistSettings again = new WatchlistSettings("w", chosen.columns(), null, true, List.of());
         assertTrue(again.visibleColumns().contains(QuoteColumn.EXCHANGE), "a choice made since then stays");
+        assertEquals("urgent", settings.sortColumn(), "unsorted was nobody's choice");
+        assertFalse(settings.sortAscending());
+        assertNull(again.sortColumn(), "now it is one");
+        assertEquals("bid", new WatchlistSettings("w", old, "bid", true, List.of()).sortColumn());
         assertEquals(chosen.visibleColumns(), again.visibleColumns());
     }
 

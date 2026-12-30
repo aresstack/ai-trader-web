@@ -62,9 +62,12 @@ class FiguresBookTest {
         assertEquals(2, read.size());
 
         FiguresBook next = book(FiguresBook.Spotter.none());
-        assertTrue(next.of(XETRA).isPresent(), "filled before anything is read");
+        told.clear();
+        next.onChange(told::add);
         next.want(List.of(XETRA));
-        assertEquals(2, read.size());
+        assertEquals("Hammer", next.of(XETRA).orElseThrow().patterns().getFirst().name(), "from the last run");
+        assertEquals(List.of(XETRA.id()), told);
+        assertEquals(2, read.size(), "still up to date, so nobody is asked again");
     }
 
     @Test void figuresOfARunningDayAreReadAgainAfterItsEnd() {

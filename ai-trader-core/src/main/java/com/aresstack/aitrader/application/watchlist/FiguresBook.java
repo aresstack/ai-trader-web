@@ -74,8 +74,12 @@ public final class FiguresBook implements AutoCloseable {
     private final Store store;
     private final Clock clock;
     private final ListingQueue queue;
+    private final Executor worker;
     private final Map<String, WatchFigures> known = new ConcurrentHashMap<>();
     private final List<Consumer<ListingId>> listeners = new CopyOnWriteArrayList<>();
+    /** What was asked for before the figures of the last run were read; null once they are. */
+    private Map<ListingId, Listing> early = new LinkedHashMap<>();
+    private boolean loading;
     private int unsaved;
 
     public FiguresBook(Source source, Spotter spotter, Store store, Clock clock, Executor worker, Duration pause) {
@@ -83,8 +87,8 @@ public final class FiguresBook implements AutoCloseable {
         this.spotter = spotter == null ? Spotter.none() : spotter;
         this.store = store;
         this.clock = clock;
+        this.worker = worker;
         queue = new ListingQueue(this::read, worker, clock, pause, this::save);
-        known.putAll(store.load());
     }
 
     /** What is known at the moment, however old it is. */
@@ -94,6 +98,7 @@ public final class FiguresBook implements AutoCloseable {
 
     /** These values are looked at: read what is missing or not up to date. Returns at once. */
     public void want(Collection<Listing> listings) {
+        if (listings.isEmpty() || waitForTheLastRun(listings)) return;
         Instant now = clock.instant();
         List<Listing> stale = new ArrayList<>();
         for (Listing listing : listings) {
@@ -101,6 +106,39 @@ public final class FiguresBook implements AutoCloseable {
             if ((figures == null || !fresh(listing, figures, now)) && !queue.pending(listing)) stale.add(listing);
         }
         queue.want(stale);
+    }
+
+    /** Before the figures of the last run are here nobody can say what is missing; they are read once, by the first question. */
+    private boolean waitForTheLastRun(Collection<Listing> listings) {
+        synchronized (this) {
+            if (early == null) return false;
+            listings.forEach(listing -> early.put(listing.id(), listing));
+            if (loading) return true;
+            loading = true;
+        }
+        try {
+            worker.execute(this::load);
+        } catch (RuntimeException refused) {
+            // The program is closing.
+        }
+        return true;
+    }
+
+    private void load() {
+        try {
+            store.load().forEach(known::putIfAbsent);
+        } catch (RuntimeException unreadable) {
+            // Everything is read anew.
+        }
+        Collection<Listing> wanted;
+        synchronized (this) {
+            wanted = early.values();
+            early = null;
+        }
+        for (Listing listing : wanted) {
+            if (known.containsKey(listing.id().value())) listeners.forEach(listener -> listener.accept(listing.id()));
+        }
+        want(wanted);
     }
 
     /** Figures of a running day hold until its end, those of a finished one until the next begins. */
@@ -114,9 +152,12 @@ public final class FiguresBook implements AutoCloseable {
 
     private boolean read(Listing listing) {
         Instant now = clock.instant();
-        LocalDate today = VenueHours.of(null, listing).dateOf(now);
+        VenueHours hours = VenueHours.of(null, listing);
+        LocalDate today = hours.dateOf(now);
         List<DailyBar> bars = source.bars(listing, today.minusDays(DAYS));
-        Optional<WatchFigures> figures = WatchFigures.of(bars, spotter.spot(bars), now);
+        // A day that still runs has no final shape: its candle may look quite different at the bell.
+        boolean open = !bars.isEmpty() && bars.getLast().session().equals(today) && now.isBefore(hours.endOf(today));
+        Optional<WatchFigures> figures = WatchFigures.of(bars, spotter.spot(open ? bars.subList(0, bars.size() - 1) : bars), now);
         if (figures.isEmpty()) return false;
         known.put(listing.id().value(), figures.get());
         synchronized (this) {

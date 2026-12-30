@@ -322,8 +322,14 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
 
         public WatchlistSettings {
             watchlistId = watchlistId == null || watchlistId.isBlank() ? null : watchlistId;
+            boolean before = beforeTheViews(columns);
             columns = normalise(columns);
             sortColumn = QuoteColumn.parse(sortColumn).filter(QuoteColumn::sortable).map(QuoteColumn::id).orElse(null);
+            if (sortColumn == null && before) {
+                // Unsorted was how a list came, not what anybody had chosen; now the urgent values come first.
+                sortColumn = QuoteColumn.URGENT.id();
+                sortAscending = false;
+            }
             collapsedGroups = collapsedGroups == null ? List.of()
                     : List.copyOf(new LinkedHashSet<>(collapsedGroups.stream().filter(Objects::nonNull).toList()));
             view = view == null ? View.AUTOMATIC : view;
@@ -336,8 +342,15 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             this(watchlistId, columns, sortColumn, sortAscending, collapsedGroups, View.AUTOMATIC, Line.DAY);
         }
 
+        /** The user's own order, but what needs attention today comes first. */
         public static WatchlistSettings defaults() {
-            return new WatchlistSettings(null, List.of(), null, true, List.of());
+            return new WatchlistSettings(null, List.of(), QuoteColumn.URGENT.id(), false, List.of());
+        }
+
+        /** Whether the layout was stored by a version that had neither views nor hints. */
+        private static boolean beforeTheViews(List<ColumnLayout> stored) {
+            return stored != null && !stored.isEmpty()
+                    && stored.stream().noneMatch(layout -> layout != null && QuoteColumn.LINE.id().equalsIgnoreCase(layout.id()));
         }
 
         /**
@@ -348,7 +361,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             List<ColumnLayout> result = new ArrayList<>();
             Set<QuoteColumn> seen = EnumSet.noneOf(QuoteColumn.class);
             boolean fresh = stored == null || stored.isEmpty();
-            boolean beforeTheViews = !fresh && stored.stream().noneMatch(layout -> layout != null && QuoteColumn.LINE.id().equalsIgnoreCase(layout.id()));
+            boolean beforeTheViews = beforeTheViews(stored);
             for (ColumnLayout layout : fresh ? List.<ColumnLayout>of() : stored) {
                 if (layout == null) continue;
                 QuoteColumn column = QuoteColumn.parse(layout.id()).orElse(null);

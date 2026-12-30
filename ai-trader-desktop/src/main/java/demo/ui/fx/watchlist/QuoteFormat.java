@@ -1,6 +1,8 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
+import com.aresstack.aitrader.application.watchlist.WatchHint;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -29,13 +31,16 @@ public final class QuoteFormat {
             var local = instant.atZone(zone);
             return local.toLocalDate().equals(LocalDate.now(zone)) ? TIME.format(local) : DATE.format(local);
         }
+        if (value instanceof WatchHint hint) return hint.text();
+        if (value instanceof NextDate date) return date.text();
         if (!(value instanceof BigDecimal number)) return value.toString();
         return switch (column.kind()) {
             case PRICE -> new DecimalFormat("#,##0.00##", GERMAN).format(number);
             case SIZE -> new DecimalFormat("#,##0", GERMAN).format(number);
             case CHANGE -> (number.signum() > 0 ? "+" : "") + new DecimalFormat(
-                    column == QuoteColumn.CHANGE_PERCENT ? "#,##0.00" : "#,##0.00##", GERMAN).format(number);
+                    column == QuoteColumn.CHANGE ? "#,##0.00##" : "#,##0.00", GERMAN).format(number);
             case PERCENT -> new DecimalFormat("0.00", GERMAN).format(number);
+            case FACTOR -> new DecimalFormat("0.0", GERMAN).format(number) + "×";
             default -> number.toPlainString();
         };
     }
