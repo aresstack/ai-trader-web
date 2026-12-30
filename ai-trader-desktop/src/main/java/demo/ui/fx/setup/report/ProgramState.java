@@ -43,13 +43,26 @@ final class ProgramState {
         state.line("Fassung", ProgramVersion.text() + (demo ? ", Demo-Modus" : ""));
         state.line("Gestartet", when(Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime())));
         state.line("Betriebssystem", property("os.name") + " " + property("os.version") + " (" + property("os.arch") + ")");
-        // Not in its whole length, "21.0.13.1" could be the address of a computer.
-        Runtime.Version java = Runtime.version();
-        state.line("Java", java.feature() + ", Stand " + java.interim() + "." + java.update() + ", von " + property("java.vendor") + ", JavaFX " + property("javafx.runtime.version"));
+        state.line("Java", version(Runtime.version()) + ", von " + property("java.vendor"));
+        state.line("JavaFX", javaFx());
         Runtime machine = Runtime.getRuntime();
         state.line("Rechner", machine.availableProcessors() + " Prozessoren, Speicher des Programms " + StateWords.size(machine.totalMemory() - machine.freeMemory())
                 + " von höchstens " + StateWords.size(machine.maxMemory()));
         return state.lines;
+    }
+
+    /** Not in its whole length: "21.0.13.1" could be the address of a computer and would be taken out. */
+    private static String version(Runtime.Version version) {
+        return version.feature() + ", Stand " + version.interim() + "." + version.update();
+    }
+
+    private static String javaFx() {
+        String version = property("javafx.runtime.version");
+        try {
+            return version(Runtime.Version.parse(version));
+        } catch (IllegalArgumentException other) {
+            return version;
+        }
     }
 
     /** What is on the screen and what the program is connected to. On the JavaFX thread. */
