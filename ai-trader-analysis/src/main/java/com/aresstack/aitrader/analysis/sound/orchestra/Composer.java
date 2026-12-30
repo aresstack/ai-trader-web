@@ -54,6 +54,8 @@ public final class Composer {
     static final long ENDING_APART = 12_000;
     /** The opening waits this long for the daily candles before it plays without them. */
     static final long OPENING_WAIT = 6_000;
+    /** After the overture the piece is silent this long before it walks through the levels. */
+    static final int AFTER_OVERTURE = 4_000;
     /** A change of where the price stands counts once it has lasted this many seconds. */
     static final int SETTLED = 3;
 
@@ -170,7 +172,7 @@ public final class Composer {
             Sentence opening = overture(known);
             overtureSaid = !opening.isEmpty();
             if (hears.test(LEVELS)) {
-                opening = opening.then(Writing.levels(known.levels()), Voicing.PAUSE * 2).then(ending(scene, 72), Voicing.PAUSE);
+                opening = opening.then(Writing.levels(known.levels()), AFTER_OVERTURE).then(ending(scene, 72), Voicing.PAUSE);
             }
             arranger.offer(opening, "opening", 90, now, 60_000, 0);
             lastLevels = now;

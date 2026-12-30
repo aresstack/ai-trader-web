@@ -152,6 +152,65 @@ class MarketMusicOrchestraTest {
         assertFalse(sent.subList(size, sent.size()).stream().anyMatch(line -> line.startsWith("on ")), "nothing comes after");
     }
 
+    /**
+     * The rule the music must never break again: no tone lies and no tone is struck again and again. Ten
+     * minutes of a restless market with everything switched on; what is sent is read as notes with a
+     * beginning and an end.
+     */
+    @Test void nothingEverLiesOrIsStruckAgainAndAgain() {
+        music.hear(MarketMusic.Part.CANDLE, true);
+        open();
+        java.util.Random random = new java.util.Random(3);
+        double price = TODAY;
+        java.util.Map<String, Integer> began = new java.util.HashMap<>();
+        java.util.Map<Integer, int[]> sounding = new java.util.TreeMap<>();
+        int beats = 0, read = 0, silent = 0, longestBusy = 0, busy = 0;
+        java.util.Map<Integer, Integer> open = new java.util.HashMap<>();
+        for (int second = 0; second < 600; second++) {
+            price *= 1 + random.nextGaussian() * 0.0006 + 0.004 * Math.sin(second / 40.0) / 40;
+            music.price(chart, price);
+            for (int i = 0; i < 10; i++) {
+                music.beat();
+                for (; read < sent.size(); read++) {
+                    String[] line = sent.get(read).split(" ");
+                    if (line[0].equals("on")) {
+                        Integer before = began.put(line[1] + " " + line[2], beats);
+                        if (before == null) open.merge(Integer.parseInt(line[1]), 1, Integer::sum);
+                    } else if (line[0].equals("off") && began.remove(line[1] + " " + line[2]) != null) {
+                        open.merge(Integer.parseInt(line[1]), -1, Integer::sum);
+                    }
+                }
+                for (java.util.Map.Entry<String, Integer> note : began.entrySet()) {
+                    assertTrue(beats - note.getValue() <= 21, "a note lies longer than two seconds: channel and note " + note.getKey()
+                            + " since beat " + note.getValue());
+                }
+                boolean any = false;
+                for (java.util.Map.Entry<Integer, Integer> channel : open.entrySet()) {
+                    if (channel.getValue() <= 0) continue;
+                    any = true;
+                    sounding.computeIfAbsent(channel.getKey(), key -> new int[1])[0]++;
+                }
+                if (any) busy++;
+                else {
+                    silent++;
+                    busy = 0;
+                }
+                longestBusy = Math.max(longestBusy, busy);
+                beats++;
+            }
+            seconds++;
+            if (seconds % 60 == 0) music.candles(chart, MINUTES, MINUTES.size(), Duration.ofMinutes(1));
+        }
+        assertTrue(count("on 0 ") > 100, "the market moved and the melody played: " + count("on 0 "));
+        for (java.util.Map.Entry<Integer, int[]> channel : sounding.entrySet()) {
+            assertTrue(channel.getValue()[0] < beats * 0.4, "channel " + channel.getKey() + " sounds "
+                    + 100 * channel.getValue()[0] / beats + " % of the time");
+        }
+        assertTrue(silent > beats * 0.35, "silence is part of the piece: only " + 100 * silent / beats + " % of it");
+        assertTrue(longestBusy <= 120, "never longer than twelve seconds without a breath: " + longestBusy / 10.0 + " s");
+        assertEquals(0, count("on 1 ") + count("on 3 "), "the channels of the old background stay silent");
+    }
+
     @Test void anotherShareBeginsThePieceAnew() {
         open();
         play(TODAY, 30);

@@ -21,8 +21,8 @@ class ArrangerTest {
         assertEquals("heavy", arranger.next(0).name());
         assertTrue(arranger.sounding(1999));
         assertFalse(arranger.sounding(2000));
-        assertNull(arranger.next(2900), "the pause after a sentence");
-        assertEquals("light", arranger.next(3000).name());
+        assertNull(arranger.next(4900), "the pause after a sentence");
+        assertEquals("light", arranger.next(5000).name());
         assertNull(arranger.next(10_000));
     }
 

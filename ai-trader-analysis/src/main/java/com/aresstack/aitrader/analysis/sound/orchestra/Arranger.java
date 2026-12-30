@@ -13,7 +13,7 @@ import java.util.Map;
  */
 public final class Arranger {
     /** The pause between two sentences. */
-    static final int BETWEEN = 1000;
+    static final int BETWEEN = 3000;
 
     private record Waiting(Sentence sentence, String key, int weight, long since, long staleAfter, long repeatAfter) {
     }

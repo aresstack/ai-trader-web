@@ -36,10 +36,10 @@ class MarketMusicListeningTest {
     @Test void rendersAStillAndAMovingMarket() throws Exception {
         File folder = new File(System.getenv("AITRADER_LISTEN"));
         folder.mkdirs();
-        render(new File(folder, "ruhig-alles.wav"), 0.00006, true);
-        render(new File(folder, "bewegt-alles.wav"), 0.0006, true);
-        render(new File(folder, "erst-ruhig-dann-bewegt-alles.wav"), -1, true);
-        render(new File(folder, "bewegt-nur-melodie.wav"), 0.0006, false);
+        render(new File(folder, "ruhig.wav"), 0.00006, true);
+        render(new File(folder, "bewegt.wav"), 0.0006, true);
+        render(new File(folder, "erst-ruhig-dann-bewegt.wav"), -1, true);
+        render(new File(folder, "bewegt-ohne-harfe.wav"), 0.0006, false);
     }
 
     /**
@@ -101,7 +101,10 @@ class MarketMusicListeningTest {
                 channels[channel].noteOn(pitch, velocity);
                 notes.append(tenth[0]).append(';').append(channel).append(';').append(pitch).append(';').append(velocity).append('\n');
             }
-            @Override public void noteOff(int channel, int pitch) { channels[channel].noteOff(pitch); }
+            @Override public void noteOff(int channel, int pitch) {
+                channels[channel].noteOff(pitch);
+                notes.append(tenth[0]).append(';').append(channel).append(';').append(pitch).append(";0\n");
+            }
             @Override public void control(int channel, int controller, int value) { channels[channel].controlChange(controller, value); }
             @Override public void close() { }
         };
@@ -110,6 +113,7 @@ class MarketMusicListeningTest {
         try {
             MarketMusic music = new MarketMusic(new SoundSwitch(store), new VoiceActivity(), () -> out,
                     SoundProfile.calm(), () -> clock[0], false);
+            // As the application plays it when nothing was chosen: the melody and the tracks, no harp at a new candle.
             music.hear(MarketMusic.Part.CANDLE, false);
             music.follow(chart);
             music.candles(chart, List.copyOf(minutes), minutes.size(), Duration.ofMinutes(1));
@@ -177,10 +181,7 @@ class MarketMusicListeningTest {
         try {
             MarketMusic music = new MarketMusic(new SoundSwitch(store), new VoiceActivity(), () -> out,
                     SoundProfile.calm(), () -> clock[0], false);
-            if (!all) {
-                music.hear(MarketMusic.Part.BACKGROUND, false);
-                music.hear(MarketMusic.Part.CANDLE, false);
-            }
+            if (!all) music.hear(MarketMusic.Part.CANDLE, false);
             Random random = new Random(11);
             List<Candle> candles = new ArrayList<>();
             double price = 26480;

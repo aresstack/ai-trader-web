@@ -1,7 +1,6 @@
 package demo.ui.fx.sound;
 
 import com.aresstack.aitrader.analysis.sound.MarketTonality;
-import com.aresstack.aitrader.analysis.sound.MarketUnrest;
 import com.aresstack.aitrader.analysis.sound.PriceMelody;
 import com.aresstack.aitrader.analysis.sound.SoundProfile;
 import com.aresstack.aitrader.analysis.sound.Tonality;
@@ -28,16 +27,15 @@ import java.util.function.Supplier;
 
 /**
  * Plays the running price of one chart as music, computed here from fixed rules: the price picks the note of
- * the melody ({@link PriceMelody}), the trend the scale ({@link MarketTonality}), the unrest of the last
- * prices the loudness of a held chord. Around that lead voice the {@link Composer} places the other tracks
+ * the melody ({@link PriceMelody}) and the trend the scale ({@link MarketTonality}). Nothing lies under it:
+ * no tone is held or struck again and again in the background. Around that lead voice the {@link Composer} places the other tracks
  * of the piece, each reserved for one kind of information and silent until it has something to say: the
  * walk through the time levels, the ending of a phrase at home or away, the events. No model is asked and
  * nothing leaves the computer.
  *
  * <p>One chart at a time is followed; following another one lets go of the first. The music is off until a
  * chart asks for it, obeys the {@link SoundSwitch} of the clock, steps back while an advisor speaks or a call
- * is running and is silent while the microphone is open for a dictation. It takes one price a second, the newest; a market that sends nothing
- * for a while fades out.
+ * is running and is silent while the microphone is open for a dictation. It takes one price a second, the newest.
  *
  * <p>{@link #follow}, {@link #stop}, {@link #price} and {@link #candles} may be called from any thread; the
  * notes are made on the music's own thread.
@@ -55,6 +53,8 @@ public final class MarketMusic {
         try {
             INSTANCE.volume = Math.max(0, Math.min(100,
                     java.util.prefs.Preferences.userNodeForPackage(MarketMusic.class).getInt(VOLUME_KEY, DEFAULT_VOLUME)));
+            // The former background of strings and bass is gone for good, and so is its remembered choice.
+            java.util.prefs.Preferences.userNodeForPackage(MarketMusic.class).remove(PART_KEY + "BACKGROUND");
             for (Part part : Part.values()) {
                 boolean on = java.util.prefs.Preferences.userNodeForPackage(MarketMusic.class)
                         .getBoolean(PART_KEY + part.name(), part == Part.MELODY);
@@ -74,7 +74,6 @@ public final class MarketMusic {
     /** What the music consists of; each part says something about the market and can be heard or left out. */
     public enum Part {
         MELODY("Kurs steigt und fällt (Melodie)"),
-        BACKGROUND("Schwankung des Marktes (Streicher und Bass im Hintergrund)"),
         CANDLE("Neue Kerze beginnt (Harfe)");
 
         private final String text;
@@ -91,9 +90,7 @@ public final class MarketMusic {
 
 
     private static final int MELODY = 0;
-    private static final int CHORD = 1;
     private static final int MARK = 2;
-    private static final int BASS = 3;
     private static final int HOME = 4;
     private static final int LEVELS = 5;
     private static final int WITNESS = 6;
@@ -101,35 +98,27 @@ public final class MarketMusic {
     private static final int THRESHOLD = 8;
     /** A phrase of the melody ends when no note follows for this long. */
     private static final int PHRASE_PAUSE_BEATS = 40;
-    /** A sustained lead instrument lets a note go after two seconds, a squeezed market plays short and dry. */
-    private static final int SUSTAINED_BEATS = Voicing.LONGEST / 100;
-    private static final int NARROW_BEATS = 2;
+    /**
+     * How long a melody note sounds, on every instrument: a third of a second as a rule, short and dry in a
+     * squeezed market, twice as long on the break-out of it. No note of the melody is held until the next.
+     */
+    private static final int USUAL_BEATS = 3, NARROW_BEATS = 1, WIDE_BEATS = 6;
+    /** The room around the melody for these three manners. */
+    private static final int USUAL_REVERB = 40, NARROW_REVERB = 8, WIDE_REVERB = 90;
     /** How much of its strike the melody keeps while a sentence of the other tracks sounds. */
     private static final double UNDER_A_SENTENCE = 0.7;
-    /** Acoustic bass, as in the listening samples. */
-    private static final int BASS_PROGRAM = 32;
-    /** The bass note: two octaves under middle c, the root of every chord. */
-    private static final int BASS_NOTE = 36;
-    /** The background starts anew this often: the strings are bowed again, and the bass sounds while the market moves. */
-    private static final int PULSE_BEATS = 40;
-    private static final int BASS_BEATS = 32;
-    /** Below this much unrest the bass stays silent. */
-    private static final double BASS_FROM = 0.15;
     private static final int VOLUME = 7;
-    private static final int EXPRESSION = 11;
     private static final int REVERB = 91;
     /** Beats a second. */
     private static final int BEATS = 10;
-    /** A melody note that nothing follows is let go after this long. */
-    private static final int HOLD_BEATS = 6 * BEATS;
-    /** Without a new price for this long the music fades out. */
+    /** Without a new price for this long the market counts as silent: the piece waits. */
     private static final int IDLE_BEATS = 15 * BEATS;
     private static final int MARK_BEATS = 15;
     private static final int[] MARK_NOTES = {60, 67};
-    private static final int CHORD_VELOCITY = 60;
     /** How much harder than a candle mark the harp is struck when the music is switched on. */
     private static final int GREETING_EXTRA = 30;
-    private static final int[] CHANNEL_VOLUME = {100, 100, 90, 84, 84, 76, 92, 100, 108};
+    /** Loudness per channel; channels 1 and 3 are free. */
+    private static final int[] CHANNEL_VOLUME = {100, 0, 90, 0, 84, 76, 92, 100, 108};
 
     private final SoundSwitch soundSwitch;
     private final VoiceActivity voices;
@@ -163,20 +152,11 @@ public final class MarketMusic {
     private Series seenSeries;
     private Tonality tonality = Tonality.NEUTRAL;
     private double usualRange;
-    private Tonality chord;
     private int held = -1;
-    /** How much the market fluctuates, 0 to 1; what the background lets be heard. */
-    private double activity;
-    private int bassBeats = -1;
-    private int pulseBeat;
     private int heldBeats;
     private int markBeats = -1;
     private int beat;
     private int lastPriceBeat;
-    private double unrest;
-    private double level;
-    private double fade = 1;
-    private int sentExpression = -1;
     private int sentShare = -1;
     private volatile int volume = DEFAULT_VOLUME;
     /** The parts that are heard; all of them unless the user chose otherwise. */
@@ -411,8 +391,6 @@ public final class MarketMusic {
             lastStruck = -1;
             startSerial = seenSerial;
             seenSeries = null;
-            unrest = 0;
-            fade = 1;
             lastPriceBeat = beat;
         }
         share();
@@ -451,24 +429,8 @@ public final class MarketMusic {
             phraseDirection = 0;
         }
         if (!hears(Part.MELODY)) release();
-        if (!hears(Part.BACKGROUND) && chord != null) {
-            for (int note : profile.chords().get(chord)) out.noteOff(CHORD, note);
-            chord = null;
-            releaseBass();
-        }
-        if (beat % BEATS == 0) activity = MarketUnrest.of(now.candles(), now.closed(), now.periodSeconds(), latestPrice);
-        if (chord != null && ++pulseBeat >= PULSE_BEATS) pulse();
-        if (bassBeats >= 0 && ++bassBeats > BASS_BEATS) releaseBass();
         if (held >= 0 && beat >= leadOwnedUntil && ++heldBeats > holdBeats()) release();
         if (markBeats >= 0 && ++markBeats > MARK_BEATS) releaseMark();
-        // The chord swells and fades with the unrest; a market that has gone quiet fades out altogether.
-        level += (activity - level) * 0.03;
-        fade += ((beat - lastPriceBeat > IDLE_BEATS ? 0 : 1) - fade) * 0.05;
-        int expression = (int) Math.round((profile.chordFloor() + profile.chordUnrest() * Math.pow(level, 0.8)) * fade);
-        if (chord != null && expression != sentExpression) {
-            out.control(CHORD, EXPRESSION, expression);
-            sentExpression = expression;
-        }
         beat++;
         state(voices.listening() ? State.MICROPHONE
                 : beat - lastPriceBeat > IDLE_BEATS || seenSerial == startSerial ? State.WAITING
@@ -483,7 +445,6 @@ public final class MarketMusic {
     }
 
     private void play(PriceMelody.Tone tone) {
-        unrest = tone.unrest();
         if (tone.newCandle()) {
             release();
             releaseMark();
@@ -491,19 +452,6 @@ public final class MarketMusic {
                 for (int note : MARK_NOTES) out.noteOn(MARK, note, profile.markVelocity());
                 markBeats = 0;
             }
-        }
-        if (hears(Part.BACKGROUND) && tone.tonality() != chord) {
-            // The new chord sounds before the old one is let go, so that the strings never break off.
-            int[] before = chord == null ? new int[0] : profile.chords().get(chord);
-            int[] after = profile.chords().get(tone.tonality());
-            if (chord == null) {
-                sentExpression = (int) Math.round((profile.chordFloor() + profile.chordUnrest() * Math.pow(level, 0.8)) * fade);
-                pulseBeat = 0;
-                out.control(CHORD, EXPRESSION, sentExpression);
-            }
-            for (int note : after) if (!contains(before, note)) out.noteOn(CHORD, note, CHORD_VELOCITY);
-            for (int note : before) if (!contains(after, note)) out.noteOff(CHORD, note);
-            chord = tone.tonality();
         }
         if (tone.strike() && hears(Part.MELODY) && beat >= leadOwnedUntil) {
             release();
@@ -570,7 +518,10 @@ public final class MarketMusic {
             };
             int on = beat + (int) Math.round(tone.at() / 100.0);
             due.add(new Due(on, channel, tone.pitch(), tone.velocity()));
-            due.add(new Due(on + Math.max(1, (int) Math.round(tone.length() / 100.0)), channel, tone.pitch(), 0));
+            // The end is rounded as a point in time, not as a length: otherwise it could fall behind the next
+            // strike of the same note and cut that one off.
+            int off = beat + (int) Math.round((tone.at() + tone.length()) / 100.0);
+            due.add(new Due(Math.max(on + 1, off), channel, tone.pitch(), 0));
         }
         if (sentence.uses(Track.LEAD)) {
             // The overture plays on the lead instrument; the running price waits until it is over.
@@ -600,7 +551,7 @@ public final class MarketMusic {
             sentProgram = program;
         }
         Manner manner = manner();
-        int reverb = manner == Manner.NARROW ? 12 : manner == Manner.WIDE ? 100 : 70;
+        int reverb = manner == Manner.NARROW ? NARROW_REVERB : manner == Manner.WIDE ? WIDE_REVERB : USUAL_REVERB;
         if (reverb != sentReverb) {
             out.control(MELODY, REVERB, reverb);
             sentReverb = reverb;
@@ -613,34 +564,8 @@ public final class MarketMusic {
 
     /** How long a melody note that nothing follows is held. */
     private int holdBeats() {
-        if (manner() == Manner.NARROW) return NARROW_BEATS;
-        return hears(Composer.INSTRUMENT) && composer.lead().sustained() ? SUSTAINED_BEATS : HOLD_BEATS;
-    }
-
-    /**
-     * Every four seconds the background begins anew, as in the listening samples: the strings are bowed again,
-     * and while the market moves the bass sounds, the harder the more it moves. On a still market neither is heard.
-     */
-    private void pulse() {
-        pulseBeat = 0;
-        int[] notes = profile.chords().get(chord);
-        for (int note : notes) out.noteOff(CHORD, note);
-        for (int note : notes) out.noteOn(CHORD, note, CHORD_VELOCITY);
-        releaseBass();
-        if (activity > BASS_FROM && fade > 0.5) {
-            out.noteOn(BASS, BASS_NOTE, (int) Math.round(30 + 30 * Math.min(1.0, activity * 1.5)));
-            bassBeats = 0;
-        }
-    }
-
-    private void releaseBass() {
-        if (bassBeats >= 0) out.noteOff(BASS, BASS_NOTE);
-        bassBeats = -1;
-    }
-
-    private static boolean contains(int[] notes, int note) {
-        for (int each : notes) if (each == note) return true;
-        return false;
+        Manner manner = manner();
+        return manner == Manner.NARROW ? NARROW_BEATS : manner == Manner.WIDE ? WIDE_BEATS : USUAL_BEATS;
     }
 
     private boolean open() {
@@ -652,9 +577,7 @@ public final class MarketMusic {
             return false;
         }
         out.program(MELODY, profile.melodyProgram());
-        out.program(CHORD, profile.chordProgram());
         out.program(MARK, profile.markProgram());
-        out.program(BASS, BASS_PROGRAM);
         out.program(HOME, Voicing.HOME_PROGRAM);
         out.program(LEVELS, Voicing.LEVELS_PROGRAM);
         out.program(WITNESS, Voicing.WITNESS_PROGRAM);
@@ -666,13 +589,10 @@ public final class MarketMusic {
         out.control(FORMATION, REVERB, 30);
         out.control(THRESHOLD, REVERB, 20);
         sentProgram = profile.melodyProgram();
-        sentReverb = 70;
-        out.control(BASS, REVERB, 40);
-        out.control(MELODY, REVERB, 70);
-        out.control(CHORD, REVERB, 90);
+        sentReverb = USUAL_REVERB;
+        out.control(MELODY, REVERB, USUAL_REVERB);
         out.control(MARK, REVERB, 85);
         sentShare = -1;
-        sentExpression = -1;
         return true;
     }
 
@@ -684,6 +604,7 @@ public final class MarketMusic {
         int sending = share * 1000 + loudness;
         if (sending == sentShare) return;
         for (int channel = 0; channel < CHANNEL_VOLUME.length; channel++) {
+            if (CHANNEL_VOLUME[channel] == 0) continue;
             out.control(channel, VOLUME, Math.min(127, CHANNEL_VOLUME[channel] * share / 100 * loudness / DEFAULT_VOLUME));
         }
         sentShare = sending;
@@ -761,15 +682,16 @@ public final class MarketMusic {
 
     private void releaseAll() {
         // What a sentence still holds is let go, what it has not struck yet stays unsaid.
-        for (Due note : due) if (note.velocity() == 0) out.noteOff(note.channel(), note.pitch());
+        // Only a note whose end comes before its next strike is sounding.
+        java.util.Map<Integer, Due> next = new java.util.HashMap<>();
+        for (Due note : due) {
+            next.merge(note.channel() * 128 + note.pitch(), note, (first, other) -> other.beat() < first.beat() ? other : first);
+        }
+        for (Due note : next.values()) if (note.velocity() == 0) out.noteOff(note.channel(), note.pitch());
         due.clear();
         leadOwnedUntil = 0;
         release();
         releaseMark();
-        releaseBass();
-        if (chord != null) for (int note : profile.chords().get(chord)) out.noteOff(CHORD, note);
-        chord = null;
-        level = 0;
     }
 
     /** Nothing sounds and the sound output is given back. */
