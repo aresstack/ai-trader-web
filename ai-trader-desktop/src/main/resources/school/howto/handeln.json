@@ -61,7 +61,7 @@
     "window": "portfolio",
     "answer": "Frag dich bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
     "steps": [
-      {"say": "Vergleich die Werte der Positionen miteinander.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Wert"}}]}
+      {"say": "Das ist dein ganzes Geld in Positionen. Wie viel davon steckt in der größten?", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
     ],
     "lesson": "risiko/klumpen-erkennen"
   },

@@ -96,7 +96,7 @@ class StrategiesViewTest {
 
     private static String text(Node root, String id) {
         Node node = root.lookup(id);
-        return node instanceof Labeled labeled ? labeled.getText() : ((TextInputControl) node).getText();
+        return (node instanceof Labeled labeled ? labeled.getText() : ((TextInputControl) node).getText()).replace('\u00a0', ' ');
     }
 
     private static void choose(ChoiceMenu<?> menu, String entry) {
@@ -173,7 +173,8 @@ class StrategiesViewTest {
                 ((ButtonBase) view.lookup("#strategy-to-plan")).fire();
                 TradingWorkbench.PlanRequest request = TradingWorkbench.of(fx.context).planRequestProperty().get();
                 assertEquals(TradingTestDesk.UNDERLYING, request.instrument());
-                assertTrue(request.event().startsWith(row.name()), request.event());
+                assertTrue(request.idea().text().startsWith(row.name()), request.idea().text());
+                assertEquals(row.strategy().id(), request.idea().entry().strategyId());
                 view.close();
                 return null;
             });

@@ -30,6 +30,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -43,6 +44,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 
@@ -69,8 +71,9 @@ class PatternsInTheChartTest {
             String panel = program.call("view_open", Map.of("kind", "chart", "instrument", "Demo Bank")).split(" ")[1];
             program.call("view_set", Map.of("panel", panel, "setting", "Zeitraum", "value", "1 Jahr"));
             // The chart the program starts with follows the new one and shows the same share, but only today.
-            HistoricalChartView view = onFx(() -> all(all(program.stage().getScene().getRoot(), PanelHost.class).getFirst().widget(panel),
-                    HistoricalChartView.class).getFirst());
+            // Every perspective that was open has a host of its own.
+            HistoricalChartView view = onFx(() -> all(all(program.stage().getScene().getRoot(), PanelHost.class).stream().map(host -> host.widget(panel))
+                    .filter(Objects::nonNull).findFirst().orElseThrow(), HistoricalChartView.class).getFirst());
             CandleChart chart = view.chart();
             await("the chart found patterns", () -> onFx(() -> !chart.patterns().isEmpty()));
             int normal = onFx(() -> chart.patterns().size());
@@ -79,6 +82,7 @@ class PatternsInTheChartTest {
             await("the list is open", () -> onFx(() -> control("pattern-strictness", ComboBox.class).isPresent()));
             Thread.sleep(200);
             picture("pattern-list.png");
+            assertEquals("54 % (52 %)", onFx(() -> control("pattern-rate-double-bottom", Label.class).orElseThrow().getText()), "every pattern of the list says it");
             choose(PatternStrictness.LOOSE);
             await("more shapes pass", () -> onFx(() -> chart.patterns().size() > normal));
             choose(PatternStrictness.STRICT);
@@ -108,7 +112,7 @@ class PatternsInTheChartTest {
             fx(() -> move(chart, symbol));
             await("the box at the symbol", () -> !said(chart).isEmpty());
             List<String> said = said(chart);
-            assertEquals("Trefferquote 54 % (sonst 52 %)", said.getLast(), said.toString());
+            assertEquals("Trefferquote 54% (sonst 52%)", said.getLast(), said.toString());
             assertTrue(said.size() <= 3, said.toString());
             program.shot("pattern-hit-rate.png");
             fx(() -> ThemeManager.get().preview(Theme.DARK));

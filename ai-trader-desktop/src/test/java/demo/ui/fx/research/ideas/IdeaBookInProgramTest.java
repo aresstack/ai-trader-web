@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.control;
@@ -95,7 +96,7 @@ class IdeaBookInProgramTest {
     /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
     private boolean settled() {
         EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        boolean calm = measured.state() == EvidenceStatus.State.READY && measured.securities() > 60 && !desk().stale() && !ideas().progress().running();
+        boolean calm = measured.state() == EvidenceStatus.State.READY && measured.securities() > 66 && desk().pending().isEmpty() && !ideas().progress().running();
         if (!calm) calmSince = 0;
         else if (calmSince == 0) calmSince = System.nanoTime();
         return calm && System.nanoTime() - calmSince > 1_200_000_000L;
@@ -145,6 +146,10 @@ class IdeaBookInProgramTest {
         program.shot("ideas-balance-metal-large.png");
         look(Theme.DARK);
         program.shot("ideas-balance-dark-large.png");
+
+        // An advisor asked how good the ideas are names the same figures.
+        String told = program.call("ideas_results", Map.of()).replace('\u00a0', ' ');
+        assertTrue(told.contains(results.all().closed() + " beendet") && told.contains("im Mittel " + percent(results.all().mean())), told);
 
         // Only the ideas of one advisor.
         IdeaResults.Line advisor = results.authors().stream().filter(line -> !line.id().equals(TradeIdea.RULES)).findFirst().orElseThrow();

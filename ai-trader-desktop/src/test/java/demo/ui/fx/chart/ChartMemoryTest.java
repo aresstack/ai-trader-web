@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,6 +60,26 @@ class ChartMemoryTest {
         var recalled = memory.recall("DE0008469008.IX", ChartRange.FIVE_DAYS, AggregationPeriod.FIFTEEN_MINUTES).orElseThrow();
         assertEquals(20, recalled.candles().size());
         assertEquals(AggregationPeriod.ONE_HOUR, recalled.delivered());
+    }
+
+    @Test void whoKnowsOnlyTheInstrumentLearnsWhereItWasShownLast(@TempDir Path home) throws Exception {
+        ChartMemory memory = ChartMemory.get();
+        assertTrue(memory.lastVenue("DE000DEMO001", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE).isEmpty(), "no place");
+        memory.install(home.resolve("not-there-yet"));
+        assertTrue(memory.lastVenue("DE000DEMO001", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE).isEmpty());
+        memory.install(home);
+        for (String venue : List.of("XETR", "TGT", "FRA")) {
+            Listing listing = new Listing(new ListingId("DE000DEMO001." + venue), "DE000DEMO001", venue, venue, "EUR", null);
+            memory.remember(new ChartMemory.State(listing, "Demo AG", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE, null, candles(3), START));
+        }
+        memory.remember(new ChartMemory.State(new Listing(new ListingId("DE000DEMO0011.XETR"), "DE000DEMO0011", "XETR", "Xetra", "EUR", null),
+                "Demo 11", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE, null, candles(3), START));
+        memory.flush();
+        Files.setLastModifiedTime(home.resolve("DE000DEMO001.XETR-TODAY-1m.json"), FileTime.from(START));
+        Files.setLastModifiedTime(home.resolve("DE000DEMO001.TGT-TODAY-1m.json"), FileTime.from(START.plusSeconds(60)));
+        Files.setLastModifiedTime(home.resolve("DE000DEMO001.FRA-TODAY-1m.json"), FileTime.from(START.plusSeconds(30)));
+        assertEquals("DE000DEMO001.TGT", memory.lastVenue("DE000DEMO001", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE).orElseThrow());
+        assertTrue(memory.lastVenue("DE000DEMO001", ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY).isEmpty(), "another range");
     }
 
     @Test void withoutAPlaceOrWithAnUnreadableFileNothingIsRecalled(@TempDir Path home) throws Exception {

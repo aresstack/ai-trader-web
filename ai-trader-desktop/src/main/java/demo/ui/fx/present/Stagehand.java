@@ -16,6 +16,7 @@ import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.application.Platform;
@@ -91,6 +92,11 @@ public final class Stagehand {
         Stagehand running = current;
         if (running == null) throw new IllegalStateException("Das Programm hat noch keine Fenster.");
         return running;
+    }
+
+    /** Whether the program has a window of this kind; the main window is always there. */
+    public boolean offers(String kind) {
+        return program(kind) || kind(kind).filter(host::offers).isPresent();
     }
 
     /** Whether controls may be set, rows selected and buttons pressed in windows of this kind. */
@@ -231,10 +237,22 @@ public final class Stagehand {
             StringBuilder text = new StringBuilder("Fenster ").append(id).append(" · ").append(panelState.kind().label());
             String title = panel.title().getValue();
             if (title != null && !title.isBlank() && !title.equals(panelState.kind().label())) text.append(" · „").append(title).append('“');
-            state.selectionOf(id).ifPresent(selection -> text.append(" · ").append(selection.instrument().name()));
+            security(state, panelState).ifPresent(name -> text.append(" · ").append(name));
             if (!onScreen(state, panelState)) text.append(" · gerade nicht zu sehen (view_open oder view_point holt es nach vorn)");
             return text.append('\n').append(look(id).describe(rows, from, containing)).toString().stripTrailing();
         });
+    }
+
+    /**
+     * The security a window is about, with the share it shows where that one is a warrant; empty for one that only stands
+     * in a group of linked windows and shows none, e.g. the map of the world. On the JavaFX thread.
+     */
+    Optional<String> security(WorkspaceState state, PanelState panel) {
+        var window = host.active().registry().existing(panel.panelId());
+        return state.selectionOf(panel.panelId()).map(selection -> selection.instrument().name()).filter(name -> panel.kind().instrumentBound()
+                || window.map(shown -> shown.title().getValue()).filter(title -> title.contains(name)).isPresent())
+                .map(name -> name + window.map(WorkspacePanel::titleLead).filter(WindowTitle.Lead.class::isInstance).map(WindowTitle.Lead.class::cast)
+                        .map(lead -> lead.subject().getValue()).filter(behind -> !behind.isEmpty()).map(behind -> " (zeigt " + behind + ")").orElse(""));
     }
 
     /** What a setting stands on; empty when the window is not open or has no such setting. */
@@ -481,6 +499,11 @@ public final class Stagehand {
 
     public Optional<String> missing(String window, String target, String table) {
         return reason(() -> lookAt(window).find(target, text(table)));
+    }
+
+    /** Whether a window has a column of this name but is too narrow to show it; {@link #maximise} makes room. */
+    public boolean cramped(String window, String column) {
+        return quietly(() -> Optional.of(lookAt(window).cramped(column))).orElse(false);
     }
 
     /** Why a setting cannot be set to a value right now, in words; empty when it can. A null value asks for the setting alone. */

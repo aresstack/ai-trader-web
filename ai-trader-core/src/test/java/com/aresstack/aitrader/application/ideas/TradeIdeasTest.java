@@ -231,6 +231,25 @@ class TradeIdeasTest {
         assertTrue(board.refused().stream().anyMatch(one -> one.rule().equals("Schon im Depot")));
     }
 
+    @Test void whatWasBoughtIsNothingToBuyAnyMore() {
+        List<HeldPosition> depot = new ArrayList<>();
+        TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT,
+                sources(), IdeaProducts.none(), () -> IdeaPreferences.of(List.of("demo")), () -> List.copyOf(depot), id -> id));
+        String id = ideas.refresh().buy().get(0).idea().id();
+
+        depot.add(new HeldPosition(A, "Demo-Call auf A", d(100), 0.0, null, null, TODAY, true, "Übungskonto"));
+        assertTrue(ideas.refreshPositions().buy().isEmpty(), "at once, without a full run");
+        assertTrue(ideas.refresh().buy().isEmpty());
+        assertTrue(ideas.book().entry(id).orElseThrow().open(), "the book still follows it");
+        ideas.putAside(id, Dislike.NOT_NOW);
+        ideas.showAgain(id);
+        assertTrue(ideas.board().buy().isEmpty());
+
+        depot.clear();
+        ideas.refreshPositions();
+        assertEquals(id, ideas.refresh().buy().get(0).idea().id(), "sold again, and the idea still stands");
+    }
+
     @Test void progressAndResultReachTheListeners() {
         TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources());
         AtomicInteger running = new AtomicInteger(), calls = new AtomicInteger();

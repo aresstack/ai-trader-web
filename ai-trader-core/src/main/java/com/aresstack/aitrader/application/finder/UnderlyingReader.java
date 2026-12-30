@@ -172,7 +172,9 @@ final class UnderlyingReader {
         // Many American companies have their seat in Ireland, Switzerland or on an island.
         if (HomeCurrency.of(underlying.isin()).isEmpty() && traded.contains("USD")) return "USD";
         Optional<String> own = unit(underlying.currency()).filter(traded::contains);
-        return own.or(() -> traded.contains("EUR") ? Optional.of("EUR") : traded.stream().findFirst()).orElse("");
+        return own.or(() -> traded.contains("EUR") ? Optional.of("EUR") : traded.stream().findFirst())
+                // Nobody trades an index: products on it pay one unit of its country's currency per point.
+                .orElseGet(() -> underlying.isIndex() ? HomeCurrency.of(underlying.isin()).orElse("EUR") : "");
     }
 
     /** The home exchange, then the venue the user looks at, then the others; those in the wanted currency before the rest. */

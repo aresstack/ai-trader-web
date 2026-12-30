@@ -57,10 +57,11 @@ public final class StoryWeight {
      * @param decided   true when a report says which way a running event goes
      * @param mandatory true when a report is a notice the company had to publish at once
      * @param routine   true when every report is an overview, an advertisement or a routine notice
+     * @param picked    true when the broker's editors chose it as one of their top news
      * @param companies the companies it concerns as far as the program knows them
      * @param move      how far the price went since the report, in percent; empty while unknown
      */
-    record Facts(Topic topic, String theme, boolean decided, boolean mandatory, boolean routine, boolean rumour, int publishers,
+    record Facts(Topic topic, String theme, boolean decided, boolean mandatory, boolean routine, boolean rumour, boolean picked, int publishers,
                  Collection<Company> companies, Set<StoryRegion> regions, Collection<Stake> stakes, Optional<Double> move) {
     }
 
@@ -84,6 +85,10 @@ public final class StoryWeight {
         if (facts.rumour()) {
             weight--;
             reasons.add("nur ein Gerücht");
+        }
+        if (facts.picked()) {
+            weight++;
+            reasons.add("Top News bei comdirect");
         }
         if (facts.publishers() > 1) {
             weight += facts.publishers() >= 8 ? 4 : facts.publishers() >= 5 ? 3 : facts.publishers() >= 3 ? 2 : 1;

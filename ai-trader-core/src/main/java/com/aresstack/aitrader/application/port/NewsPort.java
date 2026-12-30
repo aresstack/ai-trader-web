@@ -13,6 +13,14 @@ public interface NewsPort {
         return loadNews();
     }
 
+    /**
+     * The headlines on one security, which may reach further back than the general list. Empty when the provider
+     * cannot be asked for one security.
+     */
+    default List<NewsHeadline> about(String instrumentId) {
+        return List.of();
+    }
+
     /** Snapshot providers ignore periods; the application then filters locally. */
     default NewsHistoryMode historyMode() {
         return NewsHistoryMode.SNAPSHOT;

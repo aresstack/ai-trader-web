@@ -5,7 +5,6 @@ import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
@@ -221,11 +220,22 @@ public sealed interface WorkspaceCommand {
     /** Null fields stay as they are; {@code overlays} replaces the whole indicator list when given. */
     record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
                           ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
-                          Boolean contributions)
+                          Boolean contributions, Boolean productPrices)
             implements WorkspaceCommand {
         public ConfigureChart {
             if (panelId == null && group == null) throw new IllegalArgumentException("Panel or group is required.");
             overlays = overlays == null ? null : List.copyOf(overlays);
+        }
+
+        /** With a warrant or a certificate chosen: its own prices, or those of the share behind it. */
+        public static ConfigureChart productPrices(String panelId, boolean own) {
+            return new ConfigureChart(panelId, null, null, null, null, null, null, null, null, own);
+        }
+
+        public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
+                              ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
+                              Boolean contributions) {
+            this(panelId, group, range, period, style, showVolume, overlays, analysis, contributions, null);
         }
 
         public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
@@ -246,7 +256,8 @@ public sealed interface WorkspaceCommand {
 
     /**
      * Keep the settings a chart window has now, all of them at once: candles, indicators, comparisons and
-     * patterns. What the window around it decides stays: the multi-timeframe analysis and the index contributions.
+     * patterns. What the window around it decides stays: the multi-timeframe analysis, the index contributions and
+     * whether it shows a product's own prices.
      */
     record KeepChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
         public KeepChart {
@@ -255,16 +266,11 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    /** Change filters of one news panel; null values keep the current setting. */
-    record ConfigureNews(String panelId, Boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
-                         Set<String> countries) implements WorkspaceCommand {
+    /** Change what one news window shows. */
+    record ConfigureNews(String panelId, PanelSettings.NewsSettings settings) implements WorkspaceCommand {
         public ConfigureNews {
-            sources = sources == null ? null : Set.copyOf(sources);
-            countries = countries == null ? null : Set.copyOf(countries);
-        }
-
-        public ConfigureNews(String panelId, boolean onlySelectedInstrument) {
-            this(panelId, onlySelectedInstrument, null, null, null);
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
         }
     }
 
@@ -389,6 +395,7 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Shows a report for reading in the news window, which is opened or brought to the front for it. */
     record OpenNewsArticle(String articleId) implements WorkspaceCommand { }
 
     record Connect() implements WorkspaceCommand { }

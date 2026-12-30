@@ -110,6 +110,17 @@
     "lesson": "order/handelsplatz"
   },
   {
+    "id": "volatilitaet-ansehen",
+    "question": "Wie sehe ich, wie stark ein Kurs schwankt?",
+    "also": ["Volatilität anzeigen", "implizite Volatilität", "sind Optionsscheine gerade teuer", "wie unruhig ist die Aktie"],
+    "window": "volatility",
+    "answer": "Öffne im Menü unter „Kurse und Charts“ das Fenster „Volatilität“. Es zeigt immer den Wert, den du gerade ansiehst.\nLinks steht, womit der Markt rechnet, rechts, wie stark der Kurs zuletzt geschwankt hat.",
+    "steps": [
+      {"say": "Links die erwartete Schwankung, rechts die tatsächliche. Ist die erwartete viel höher, sind Optionsscheine teuer.", "do": [{"open": {"window": "volatility"}}, {"point": {"window": "volatility", "target": "Erwartet"}}]}
+    ],
+    "lesson": "derivate/erwartete-schwankung"
+  },
+  {
     "id": "handelsplatz-wechseln",
     "question": "Wie wechsle ich den Handelsplatz?",
     "also": ["andere Börse wählen", "Tradegate statt Xetra", "Kurs aus New York", "Börse umstellen"],
@@ -138,7 +149,7 @@
     "window": "exchanges",
     "answer": "Setz im Menü „…“ des Fensters „Börsenplätze“ den Haken bei „Nur Plätze mit aktuellem Kurs“. Dann verschwinden alle Plätze, an denen gerade niemand handelt.\nAuch ohne den Haken stehen sie immer unten.",
     "steps": [
-      {"say": "Wie alt ein Kurs ist, steht in der Spalte Stand. Den Haken zum Ausblenden findest du oben im Menü mit den drei Punkten.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Stand"}}]}
+      {"say": "Hinter den drei Punkten steckt der Haken, der die Liste aufräumt.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Nur Plätze mit aktuellem Kurs"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -193,7 +204,7 @@
     "question": "Wie nehme ich eine Aktie in die Watchlist auf?",
     "also": ["Wert merken", "Aktie beobachten", "Stern", "zur Watchlist hinzufügen", "Aktie aus der Watchlist entfernen"],
     "window": "watchlist",
-    "answer": "Klick im Chart auf den Stern neben dem Namen. Er kommt in die Liste, die du oben in der Watchlist ausgewählt hast.\nNoch ein Klick nimmt den Wert wieder heraus.",
+    "answer": "Klick im Chart auf den Stern neben dem Namen, dann steht der Wert auf deiner ersten Liste. Noch ein Klick nimmt ihn wieder heraus.\nFür eine andere Liste klick mit der rechten Maustaste auf den Wert und setz unter „Watchlist“ den Haken.",
     "steps": [
       {"say": "Hier steht alles, was du beobachtest. Hinein kommt ein Wert mit dem Stern neben seinem Namen.", "do": [{"open": {"window": "watchlist"}}]}
     ],
@@ -222,6 +233,17 @@
     "lesson": "programm/watchlist"
   },
   {
+    "id": "automatische-listen",
+    "question": "Welche Watchlists füllen sich von selbst?",
+    "also": ["automatische Listen", "Mein Depot in der Watchlist", "zuletzt angesehene Aktien", "Zahlen diese Woche", "Liste ausblenden", "smarte Liste"],
+    "window": "watchlist",
+    "answer": "„Mein Depot“, „Zuletzt angesehen“, „Größte Bewegung“, „Zahlen diese Woche“ und „Ideen und Rücksetzer“. Du findest sie oben in der Auswahl unter deinen eigenen Listen.\nEin Klick auf den Stern vor einem Wert holt ihn auf deine erste Liste. Brauchst du eine der fünf nicht, blendest du sie im Menü mit den drei Punkten aus.",
+    "steps": [
+      {"say": "Hier wählst du die Liste. Die mit den kleinen Bildern füllen sich von selbst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
     "id": "index-als-watchlist",
     "question": "Wie bekomme ich alle Aktien eines Index in eine Watchlist?",
     "also": ["DAX-Werte als Liste", "Index-Watchlist", "Mitglieder eines Index", "alle 40 Aktien aus dem DAX"],
@@ -237,20 +259,34 @@
     "question": "Wie setze ich einen Kursalarm?",
     "also": ["Alarm bei Kurs", "Benachrichtigung bei 40 Euro", "Preisalarm", "sag mir Bescheid, wenn die Aktie fällt", "Alarm anlegen"],
     "window": "alerts",
-    "answer": "Klick mit der rechten Maustaste auf den Wert und wähl „Alarm“. Dann trägst du den Kurs ein.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. Das Programm muss dafür laufen; war es aus, erfährst du nach dem Start, was du verpasst hast.",
+    "answer": "Klick mit der rechten Maustaste auf den Wert, in einer Liste oder im Chart, und wähl „Alarm …“. Ein guter Vorschlag steht schon im Feld, und darunter siehst du, wann der Alarm käme.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. War das Programm aus, erfährst du beim nächsten Start, was du verpasst hast.",
     "steps": [
-      {"say": "In diesem Fenster stehen alle deine Alarme, der nächste zuerst.", "do": [{"open": {"window": "alerts"}}]}
+      {"say": "Am schnellsten geht es im Chart. Klick mit rechts genau auf die Höhe, die dich interessiert, und nimm den Alarm bei diesem Kurs.", "do": [{"open": {"window": "chart"}}]},
+      {"say": "In der Watchlist klickst du mit rechts auf die Zeile und wählst Alarm.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Alarm …"}}]},
+      {"say": "Und hier stehen alle deine Alarme, der nächste zuerst.", "do": [{"open": {"window": "alerts"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   },
   {
     "id": "alarm-aendern",
     "question": "Wie ändere oder lösche ich einen Alarm?",
-    "also": ["Alarm löschen", "Alarm bearbeiten", "Alarm verschieben", "Alarm ausschalten"],
+    "also": ["Alarm löschen", "Alarm bearbeiten", "Alarm verschieben", "Alarm ausschalten", "Linie des Alarms"],
     "window": "alerts",
-    "answer": "Öffne das Fenster „Kursalarme“ und klick den Alarm an. Dort änderst du ihn oder nimmst ihn weg.\nIst der Kurs an der Marke vorbei und du willst nichts mehr davon hören, lösch ihn gleich. Alte Alarme stumpfen ab.",
+    "answer": "Im Chart ist jeder Kursalarm eine Linie. Zieh sie an eine andere Stelle, oder lösch sie mit einem Rechtsklick.\nAlle zusammen stehen im Fenster „Kursalarme“. Nimm weg, was dich nicht mehr interessiert, denn alte Alarme stumpfen ab.",
     "steps": [
-      {"say": "Such dir hier den Alarm heraus, den du ändern willst.", "do": [{"open": {"window": "alerts"}}]}
+      {"say": "Zieh die Linie des Alarms im Chart dorthin, wo du sie haben willst. Mit einem Rechtsklick auf die Linie löschst du ihn.", "do": [{"open": {"window": "chart"}}]},
+      {"say": "Oder such dir den Alarm hier aus der Liste heraus.", "do": [{"open": {"window": "alerts"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-arten",
+    "question": "Worauf kann ein Alarm noch warten?",
+    "also": ["Alarm bei fünf Prozent", "Alarm bei Nachrichten", "Alarm vor Quartalszahlen", "nachziehender Alarm", "Alarm bei neuem Hoch", "Alarm beim Knock-out"],
+    "window": "alerts",
+    "answer": "Nicht nur auf einen Kurs. Er meldet sich auch bei einem kräftigen Tag, bei einem neuen Hoch oder Tief, bei auffällig viel Volumen, bei Nachrichten oder kurz vor einem Termin.\nBei einem Knock-out wählst du am besten den Abstand zur Schwelle, dann kommt die Warnung rechtzeitig.",
+    "steps": [
+      {"say": "Die Art wählst du ganz oben, wenn du einen Alarm anlegst. Hier siehst du danach, worauf jeder einzelne wartet.", "do": [{"open": {"window": "alerts"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   },
@@ -259,7 +295,10 @@
     "question": "Wo sehe ich, welche Meldungen ich verpasst habe?",
     "also": ["verpasste Alarme", "Glocke oben", "Verlauf der Meldungen", "Meldung noch einmal lesen"],
     "window": "alerts",
-    "answer": "Klick oben in der Titelleiste auf die Glocke. Dort stehen alle Meldungen noch einmal, die neueste zuerst.",
+    "answer": "Klick oben in der Titelleiste auf die Glocke. Dort stehen alle Meldungen noch einmal, die neueste zuerst.\nEin Punkt an der Glocke heißt: Es gibt etwas, das du noch nicht gelesen hast.",
+    "steps": [
+      {"say": "Hinter dieser Glocke steht alles, was sich gemeldet hat.", "do": [{"point": {"window": "main", "target": "Meldung"}}]}
+    ],
     "lesson": "programm/alarm-setzen"
   },
   {

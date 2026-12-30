@@ -94,9 +94,14 @@ public final class NewsLook {
         return Optional.ofNullable(state.before());
     }
 
-    public synchronized boolean isNew(NewsStory story) {
+    /** Whether a story came in after the last look, also when it was opened since. */
+    public synchronized boolean arrived(NewsStory story) {
         Instant before = state.before();
-        if (before == null || !story.seen().isAfter(before) || story.time().isBefore(before.minus(LATE))) return false;
-        return story.reports().stream().noneMatch(report -> state.opened().contains(report.id()));
+        return before != null && story.seen().isAfter(before) && !story.time().isBefore(before.minus(LATE));
+    }
+
+    /** Whether a story came in after the last look and was not opened yet. */
+    public synchronized boolean isNew(NewsStory story) {
+        return arrived(story) && story.reports().stream().noneMatch(report -> state.opened().contains(report.id()));
     }
 }

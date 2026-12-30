@@ -6,6 +6,7 @@ import com.aresstack.aitrader.adapter.windows.NativeWindowSupport;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
@@ -55,6 +56,10 @@ public final class User32Windows implements NativeWindowSupport {
     private static final int SM_CXICON = 11;
     private static final int SM_CXSMICON = 49;
     private static final int ICON_VERSION = 0x00030000;
+    private static final int MONITOR_DEFAULTTOPRIMARY = 1;
+    private static final int MDT_EFFECTIVE_DPI = 0;
+    private static final double DPI_AT_100_PERCENT = 96;
+    private static final MemoryLayout POINT = MemoryLayout.structLayout(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT);
     private static final int DWMWA_BORDER_COLOR = 34;
     private static final int DWMWA_COLOR_NONE = 0xFFFFFFFE;
 
@@ -82,6 +87,8 @@ public final class User32Windows implements NativeWindowSupport {
     private MethodHandle createIconFromResource;
     private MethodHandle setClassLongPtr;
     private MethodHandle getSystemMetrics;
+    private MethodHandle monitorFromPoint;
+    private MethodHandle getDpiForMonitor;
 
     public User32Windows() {
         String failure = "";
@@ -126,6 +133,14 @@ public final class User32Windows implements NativeWindowSupport {
                         ValueLayout.ADDRESS));
             } catch (RuntimeException noShell) {
                 setAppUserModelId = null;
+            }
+            try {
+                SymbolLookup shcore = SymbolLookup.libraryLookup("shcore.dll", arena);
+                monitorFromPoint = bind(user32, "MonitorFromPoint", FunctionDescriptor.of(ValueLayout.ADDRESS, POINT, ValueLayout.JAVA_INT));
+                getDpiForMonitor = bind(shcore, "GetDpiForMonitor", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS,
+                        ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+            } catch (RuntimeException noScale) {
+                getDpiForMonitor = null;
             }
         } catch (RuntimeException | LinkageError problem) {
             failure = "Win32-Funktionen nicht gebunden: " + problem;
@@ -246,6 +261,20 @@ public final class User32Windows implements NativeWindowSupport {
             return result == 0;
         } catch (Throwable failure) {
             return false;
+        }
+    }
+
+    @Override public double mainScreenScale() {
+        if (!available() || getDpiForMonitor == null) return 0;
+        try (Arena local = Arena.ofConfined()) {
+            // The point 0, 0 lies on the main screen.
+            MemorySegment monitor = (MemorySegment) monitorFromPoint.invokeExact(local.allocate(POINT), MONITOR_DEFAULTTOPRIMARY);
+            MemorySegment across = local.allocate(ValueLayout.JAVA_INT);
+            MemorySegment down = local.allocate(ValueLayout.JAVA_INT);
+            int result = (int) getDpiForMonitor.invokeExact(monitor, MDT_EFFECTIVE_DPI, across, down);
+            return result == 0 ? across.get(ValueLayout.JAVA_INT, 0) / DPI_AT_100_PERCENT : 0;
+        } catch (Throwable failure) {
+            return 0;
         }
     }
 

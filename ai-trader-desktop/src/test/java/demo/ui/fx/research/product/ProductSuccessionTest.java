@@ -3,6 +3,7 @@ package demo.ui.fx.research.product;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.product.ProductSuccessors.Successor;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
@@ -26,6 +27,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -115,6 +117,22 @@ class ProductSuccessionTest {
             onFx(() -> {
                 assertTrue(control("order-buy", ToggleButton.class).orElseThrow().isSelected());
                 assertFalse(typed("order-limit").isEmpty());
+                return null;
+            });
+
+            // Three are not enough: the window of the search has all of them, limited the same way.
+            card(desk, ending);
+            await("the way to the search", () -> onFx(() -> control("product-more", Button.class).isPresent()));
+            press("product-more");
+            await("the window of the search", () -> onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WARRANTS).isPresent()));
+            String window = onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WARRANTS).orElseThrow().panelId());
+            await("it looks for the same", () -> {
+                String read = desk.call("view_read", Map.of("panel", window));
+                return read.contains("Instrument = Demo Chemie AG") && read.matches("(?s).*(Ersatz|Nachfolger) für Demo Call.*");
+            });
+            assertTrue(onFx(() -> control("product-more", Button.class).isEmpty()), "the card gives way");
+            onFx(() -> {
+                UiPreview.write(desk.stage().getScene().getRoot(), "product-succession-more.png");
                 return null;
             });
         }

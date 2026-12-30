@@ -99,10 +99,7 @@ final class SearchRun {
 
     /** Why a kind cannot be looked for at all. */
     private static Optional<String> refusal(ProductFamily family, Request request) {
-        if (family == ProductFamily.BASKET) return Optional.of("Ein Basket enthält mehrere Aktien und lässt sich nicht nach einer einzelnen suchen.");
-        if (family == ProductFamily.INDEX && !request.underlying().isIndex()) return Optional.of("Index-Zertifikate gibt es nur auf ganze Indizes.");
-        if (family.type(request.view()).isPresent()) return Optional.empty();
-        return Optional.of(family.plural() + " verdienen nicht an " + (request.view() == View.FALLS ? "fallenden" : "ruhigen") + " Kursen.");
+        return family.refusal(request.view(), request.underlying().isIndex());
     }
 
     /**
@@ -172,23 +169,13 @@ final class SearchRun {
     private boolean adopt(Market now) {
         market = now;
         if (volatility == 0) volatility = now.fluctuation().orElse(UsualExpectation.ASSUMED_VOLATILITY);
-        Expectation wanted = request.expectation();
-        if (wanted == null) {
-            expectation = UsualExpectation.of(profile, now.price().value(), now.fluctuation().orElse(0), request.view());
-        } else {
-            BigDecimal target = level(wanted.target());
-            BigDecimal stop = wanted.stop() == null ? null : level(wanted.stop());
-            expectation = target == null ? null : new Expectation(wanted.view(), target, wanted.days(), wanted.stake(), wanted.maxLoss(), stop);
-        }
+        Optional<Opinion> opinion = request.currency().isBlank() ? Optional.of(request.opinion())
+                : request.opinion().converted(level -> sources.currencies().convert(level, request.currency(), now.currency()));
+        expectation = opinion.map(wanted -> wanted.at(profile, now.price().value(), now.fluctuation().orElse(0))).orElse(null);
         String foreign = expectation == null ? request.currency() : now.currency();
         if (expectation != null && (foreign.equals("EUR") || sources.currencies().perEuro(foreign).isPresent())) return true;
         trouble = sources.currencies().missingRate(foreign);
         return false;
-    }
-
-    /** A level of the request in the currency of the products; {@code null} without a rate. */
-    private BigDecimal level(BigDecimal wanted) {
-        return request.currency().isBlank() ? wanted : sources.currencies().convert(wanted, request.currency(), market.currency());
     }
 
     private void look(ProductFamily family) {
@@ -312,7 +299,7 @@ final class SearchRun {
     }
 
     private Conditions conditions() {
-        return new Conditions(volatility, sources.currencies().perEuro(market.currency()).orElse(null));
+        return new Conditions(volatility, sources.currencies().perEuro(market.currency()).orElse(null), request.underlying().isIndex());
     }
 
     /** The share for the same money; {@code null} for an index, which nobody can buy. */

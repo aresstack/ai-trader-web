@@ -28,18 +28,17 @@ und fragen nichts nach außen.
 | GDELT | kostenlos | keiner | Überschrift, Verlag, Link aus Nachrichtenseiten weltweit, drei Monate zurück | kennt keine Börsensymbole: gesucht wird der Firmenname, Treffer sind deshalb „unbestätigt“; eine Abfrage alle fünf Sekunden |
 | Marketaux | kostenlos 25 Abfragen am Tag mit je 3 Artikeln, danach 29 $ im Monat (24 $ bei Jahreszahlung) | KeePass-Eintrag „Marketaux“ | Finanznachrichten mit Auszug und gemessener Stimmung je Unternehmen | im kostenlosen Zugang sehr wenig; das Programm fragt die allgemeine Liste höchstens alle drei, ein Unternehmen alle sechs Stunden und zählt die Abfragen des Tages mit |
 | Finnhub | kostenloser Zugang für private Nutzung, laut Anbieter 60 Abfragen je Minute | KeePass-Eintrag „Finnhub“ | Nachrichten zu nordamerikanischen Unternehmen mit Kurzfassung, dazu Ergebnisse gegen Schätzungen, Empfehlungen, Zahlentermine | welche Teile der kostenlose Zugang einschließt, zeigt erst ein echter Schlüssel; ein gesperrter Teil fällt allein aus |
-| SEC EDGAR | kostenlos | keiner, aber Kontaktangabe | Pflichtmeldungen im Original mit Text | die SEC lehnt Abrufe ohne Kontaktangabe ab („SEC-Kontaktangabe …“ im Nachrichtenfenster) |
+| SEC EDGAR | kostenlos | keiner, aber Kontaktangabe | Pflichtmeldungen im Original mit Text | Meldungstexte und Insidergeschäfte gibt die SEC nur mit Kontaktangabe heraus (Seite „Zugänge“); Geschäftszahlen und das Verzeichnis der Meldungen kommen auch ohne |
 | US-Finanzministerium | kostenlos | keiner | tägliche Renditekurve | - |
 | Federal Reserve Bank of New York | kostenlos | keiner | effektiver Leitzins, SOFR | die Bank verlangt einen Hinweis bei jeder Wiedergabe; das Werkzeug gibt ihn mit |
 | Argos | eigener Dienst | KeePass-Eintrag „Argos“, falls Argos eine Anmeldung verlangt | Text eines einzelnen Artikels | nur frei lesbare Seiten, siehe unten |
 
 Die Schlüssel liegen ausschließlich in KeePass, der Schlüssel jeweils als Passwort des Eintrags
 (siehe [zugangsdaten.md](../zugangsdaten.md)). Ohne Eintrag bleibt der Anbieter still und meldet, welcher
-Eintrag fehlt. Unter „Nachrichtenquellen …“ steht bei Finnhub und Marketaux ein Schlüsselfeld: Ein dort eingefügter
-Schlüssel wird in KeePass gespeichert, und solange keiner da ist, führt ein Link darunter auf die Seite des
-Anbieters, auf der man ihn anlegt. Denselben Link zeigen die „Sprachmodelle der Berater“ und der
-Finviz-Exportzugang (`demo.ui.fx.ui.KeyPage`). Ein- und ausgeschaltet werden die Anbieter im Nachrichtenfenster unter „Nachrichtenquellen …“;
-dort steht auch die Adresse, unter der Argos läuft. Gespeichert wird das in `research/news/context.json`.
+Eintrag fehlt. Eingetragen werden Schlüssel, Kontaktangabe und die Adresse von Argos nur auf der Seite „Zugänge“ der
+Einstellungen. Ausschalten lassen sich Finnhub, Marketaux und GDELT im Fenster „Datenquellen“, die beiden ersten auch auf der
+Seite „Zugänge“. Gespeichert wird die Auswahl in `research/news/context.json`. Ob ein Anbieter gerade liefert, zeigt
+[das Fenster „Datenquellen“](../architecture/datenquellen.md).
 
 Geprüft und nicht verwendet: FRED (die Nutzungsbedingungen untersagen Speichern, Zwischenspeichern und die
 Nutzung für maschinelles Lernen; die Zinsen kommen deshalb von den Herausgebern selbst). EODHD (kostenlos
@@ -86,11 +85,18 @@ Zinsen und Kennzahlen eine Stunde), damit ein Gespräch ein kleines Tageskonting
 
 ## Stand der Prüfung
 
-Alle Anbieter sind gegen nachgebaute Antworten im dokumentierten Format getestet. Gegen die echten Dienste ist
-noch nichts gelaufen: Aus der Entwicklungsumgebung sind sie nicht erreichbar, und Schlüssel gibt es nur auf dem
-Rechner des Nutzers. Am wenigsten gesichert sind das Antwortformat von GDELT und der New York Fed (aus der
-Erinnerung an deren Dokumentation, die Seiten ließen sich nicht vollständig lesen), die Dateinamen der
-Pressemitteilungen bei der SEC und die Anmeldung an einem Argos, das hinter der zentralen Anmeldung läuft.
+Alle Anbieter sind gegen nachgebaute Antworten im dokumentierten Format getestet. Am 30.12.2026 lief das Programm
+in der Entwicklungsumgebung gegen die echten Dienste:
 
-Offen: Termine aus dem Ereigniskalender als Werkzeug (bisher über das Kalenderfenster lesbar), Bilanzzahlen
-aus den XBRL-Daten der SEC, Stimmungsverlauf aus GDELT, europäische Werte mit eigenen kostenlosen Quellen.
+| Ergebnis | Anbieter |
+| --- | --- |
+| geprüft, liefert | US-Finanzministerium (Renditen, Zinskurve für die Bewertung), New York Fed, EZB (Leitzinsen, Wechselkurse, Zinskurve), SEC EDGAR (Geschäftszahlen, Quartale, Berichtstage, Verzeichnis der Meldungen), Finviz-Kalender (Konjunkturdaten, Quartalszahlen) |
+| nur mit Schlüssel prüfbar | Finnhub, Marketaux, Finviz Elite |
+| nur mit Kontaktangabe prüfbar | SEC: Meldungstexte, Insidergeschäfte, Pressemitteilungen als Feed |
+| aus der Entwicklungsumgebung nicht erreichbar | GDELT, comdirect, Feeds von Federal Reserve, EZB, Bundesbank und Destatis |
+| eigener Dienst | Argos, auch die Anmeldung an einem Argos hinter der zentralen Anmeldung |
+
+Was davon auf dem Rechner des Nutzers liefert, sagt das Fenster „Datenquellen“ und das Protokoll. Am wenigsten gesichert ist das
+Antwortformat von GDELT und von Finnhub, die noch niemand mit einer echten Antwort gesehen hat.
+
+Offen: Stimmungsverlauf aus GDELT, europäische Werte mit eigenen kostenlosen Nachrichtenquellen.

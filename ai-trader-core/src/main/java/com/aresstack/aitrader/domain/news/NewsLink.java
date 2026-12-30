@@ -3,7 +3,7 @@ package com.aresstack.aitrader.domain.news;
 /**
  * Link of an item to a company, a sector or the market.
  *
- * @param key     ticker symbol for {@link NewsScope#COMPANY}, sector or industry name for
+ * @param key     ticker symbol for {@link NewsScope#COMPANY}, or the ISIN where the source goes by it; sector or industry name for
  *                {@link NewsScope#SECTOR}; for {@link NewsScope#MARKET} the ISO country code of the market the
  *                source's general list is about (e.g. {@code US}), empty when the source does not say
  * @param certain false when the link rests on an ambiguous short symbol or an unverified mapping

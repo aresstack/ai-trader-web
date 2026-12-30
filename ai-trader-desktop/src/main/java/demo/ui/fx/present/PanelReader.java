@@ -36,6 +36,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.ToolBar;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeTableView;
@@ -49,6 +50,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -56,6 +58,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Reads and operates any window through what it is built of, so a window needs no code of its own for an
@@ -77,9 +81,16 @@ public final class PanelReader {
     private static final int LONGEST_PLAIN = 44;
     /** So long the first line of a tooltip may be to go before the words that stand in an empty field. */
     private static final int LONGEST_WITH_PROMPT = 32;
+    /** The address of a page: a link that shows nothing else has no name of its own. */
+    private static final Pattern ADDRESS = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*://\\S+");
+    /** Buttons that say how far back something reaches, e.g. "Heute", "5 Tage", "1 Jahr". */
+    private static final Pattern SPAN = Pattern.compile("(?i)heute|gestern|max(imum|\\.)?|alles|gesamt|seit jahresanfang|(1|\\d+|ein|eine) ?"
+            + "(t|w|m|j|min|std|minuten?|stunden?|tage?|wochen?|monate?|quartale?|jahre?)\\.?");
 
     private final List<Grid> grids = new ArrayList<>();
     private final List<Setting> settings = new ArrayList<>();
+    /** The buttons of which one is pressed at a time: read as one setting, and each still found by its own name. */
+    private final List<Setting> members = new ArrayList<>();
     private final List<Press> presses = new ArrayList<>();
     /** The labels and texts outside tables and controls, in the order the window is built. */
     private final List<Node> words = new ArrayList<>();
@@ -176,14 +187,19 @@ public final class PanelReader {
     /** The control with exactly this name, or with this tooltip, prompt or id. */
     Optional<Setting> settingNamed(String name) {
         String wanted = name == null ? "" : name.strip();
-        return settings.stream().filter(setting -> setting.name().equalsIgnoreCase(wanted)).findFirst()
-                .or(() -> settings.stream().filter(setting -> setting.aliases().stream().anyMatch(wanted::equalsIgnoreCase)).findFirst());
+        return each().filter(setting -> setting.name().equalsIgnoreCase(wanted)).findFirst()
+                .or(() -> each().filter(setting -> setting.aliases().stream().anyMatch(wanted::equalsIgnoreCase)).findFirst());
     }
 
     /** As {@link #settingNamed}, or else the only control whose name contains the words. */
     public Optional<Setting> setting(String name) {
         Optional<Setting> exact = settingNamed(name);
-        return exact.isPresent() ? exact : onlyOne(settings, name, setting -> setting.name() + " " + String.join(" ", setting.aliases()));
+        return exact.isPresent() ? exact : onlyOne(each().toList(), name, setting -> setting.name() + " " + String.join(" ", setting.aliases()));
+    }
+
+    /** Every control, also the single buttons of those that are read as one. */
+    private Stream<Setting> each() {
+        return Stream.concat(settings.stream(), members.stream());
     }
 
     /** The button, link or menu with exactly this name. */
@@ -220,10 +236,10 @@ public final class PanelReader {
             setting(node);
         } else if (node instanceof MenuButton menu) {
             // A menu that holds a choice is a setting; a menu of commands is a row of buttons.
-            if (menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) setting(menu);
+            if (AdvisorMay.choice(menu) != null || menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) setting(menu);
             else press(menu);
         } else if (node instanceof ValueChip chip) {
-            if (!Setting.choices(chip.items()).isEmpty()) setting(chip);
+            if (!new MenuChoice(chip.items()).isEmpty()) setting(chip);
             else press(chip);
         } else if (node instanceof ToggleButton || node instanceof CheckBox || node instanceof InstrumentCodeLink
                 || AdvisorMay.choice(node) != null) {
@@ -314,6 +330,7 @@ public final class PanelReader {
         }
         unique = unique(nodes, names);
         for (int i = 0; i < settings.size(); i++) settings.get(i).name(unique.get(i));
+        join();
 
         nodes.clear();
         names.clear();
@@ -323,6 +340,48 @@ public final class PanelReader {
         }
         unique = unique(nodes, names);
         for (int i = 0; i < presses.size(); i++) presses.get(i).name(unique.get(i));
+    }
+
+    /** Buttons of which one is pressed at a time become one setting, in the place of the first of them. */
+    private void join() {
+        Map<ToggleGroup, List<Setting>> groups = new LinkedHashMap<>();
+        for (Setting setting : settings) {
+            if (setting.node() instanceof ToggleButton button && button.getToggleGroup() != null) {
+                groups.computeIfAbsent(button.getToggleGroup(), key -> new ArrayList<>()).add(setting);
+            }
+        }
+        groups.values().removeIf(group -> group.size() < 2);
+        if (groups.isEmpty()) return;
+        List<Node> nodes = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        Map<Setting, Setting> joined = new LinkedHashMap<>();
+        groups.forEach((buttons, group) -> {
+            Setting whole = new Setting(group);
+            whole.name(nameOfGroup(buttons, group));
+            for (Setting member : group) joined.put(member, whole);
+            members.addAll(group);
+        });
+        List<Setting> read = new ArrayList<>(new LinkedHashSet<>(settings.stream().map(setting -> joined.getOrDefault(setting, setting)).toList()));
+        settings.clear();
+        settings.addAll(read);
+        for (Setting setting : settings) {
+            nodes.add(setting.node());
+            names.add(setting.name());
+        }
+        List<String> unique = unique(nodes, names);
+        for (int i = 0; i < settings.size(); i++) settings.get(i).name(unique.get(i));
+    }
+
+    /** What is chosen with a row of buttons: as the window or the label before it says, or else what the buttons have in common. */
+    private String nameOfGroup(ToggleGroup buttons, List<Setting> group) {
+        String told = AdvisorMay.name(buttons);
+        if (told != null) return told;
+        Captions.Caption caption = Captions.of(group.get(0).node());
+        if (caption != null) {
+            captions.addAll(caption.labels());
+            return caption.text();
+        }
+        return group.stream().allMatch(member -> SPAN.matcher(member.name()).matches()) ? "Zeitraum" : "Auswahl";
     }
 
     private String nameOfSetting(Node node) {
@@ -350,8 +409,22 @@ public final class PanelReader {
 
     private static String nameOfButton(ButtonBase button) {
         // A value on a button, e.g. "5 min", says what is chosen and not what the button is for.
-        String own = button instanceof ValueChip ? null : spoken(button.getText());
+        String own = button instanceof ValueChip ? null : spoken(AdvisorMay.words(button));
+        // "https://www.example.com/aktien/…" is an address nobody says aloud: the tooltip or the site names the link.
+        if (own != null && ADDRESS.matcher(own.strip()).matches()) {
+            return firstNonBlank(address(tip(button)) ? null : tip(button), address(button.getAccessibleText()) ? null : button.getAccessibleText(), site(own));
+        }
         return firstNonBlank(own, tip(button), button.getAccessibleText(), button.getText(), readable(button.getId()));
+    }
+
+    private static boolean address(String text) {
+        return text != null && ADDRESS.matcher(text.strip()).matches();
+    }
+
+    /** "Quelle example.com" for the address of a page there. */
+    private static String site(String address) {
+        String host = address.strip().replaceFirst("^[a-zA-Z][a-zA-Z0-9+.-]*://", "").replaceFirst("[/?#].*$", "").replaceFirst("^www\\.", "");
+        return "Quelle " + host;
     }
 
     /** A text that says something: not a lone sign such as "+" or an arrow. */

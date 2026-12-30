@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
-import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
@@ -49,8 +48,6 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** The central area of every perspective that was on screen, by perspective id. */
     private final Map<String, CentralWindows.Area> areas = new ConcurrentHashMap<>();
     private volatile CentralWindows.Area lastArea;
-    /** The central window the user worked in last, by perspective id. */
-    private final Map<String, String> lastWindow = new ConcurrentHashMap<>();
     /** The ids of the perspectives that keep their instruments to themselves, see {@link CreatePerspective}. */
     private final Set<String> apart = ConcurrentHashMap.newKeySet();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
@@ -143,9 +140,10 @@ public final class WorkspaceCommandBus implements CommandBus {
         var step = wayBack.before(command);
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
-        Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
+        // Windows that were not the user's own, such as those of a lesson, do not come back.
+        boolean lent = command instanceof ClosePerspective close && apart.contains(close.perspectiveId());
+        if (!lent) Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
         rememberFocus(command, result);
-        rememberWindow(command, result);
         Workspace shown = workspace();
         if (command instanceof ActivatePerspective || command instanceof CreatePerspective || command instanceof ClosePerspective) {
             if (shown != before) takeAlong(before, shown);
@@ -174,8 +172,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                     (version, panel) -> new PanelMoved(version, panel));
             case SnapPanel snap -> updatePanel(workspace(), snap.panelId(),
                     panel -> panel.withMaximized(false).withBounds(snap.bounds()), (version, panel) -> new PanelMoved(version, panel));
-            case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
-                    panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
+            case MaximizePanel maximize -> maximizePanel(workspace(), maximize);
             case MinimizePanel minimize -> minimizePanel(workspace(), minimize);
             case LinkPanel link -> linkPanel(workspace(), link);
             case AssignInstrument assign -> assignInstrument(workspace(), assign);
@@ -186,7 +183,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case KeepChart keep -> updatePanel(workspace(), keep.panelId(),
                     panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(keep.settings()
-                            .withAnalysis(current.analysis()).withContributions(current.contributions())) : panel,
+                            .withAnalysis(current.analysis()).withContributions(current.contributions())
+                            .withProductPrices(current.productPrices())) : panel,
                     (version, panel) -> new PanelConfigured(version, panel));
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
@@ -234,7 +232,12 @@ public final class WorkspaceCommandBus implements CommandBus {
             case Undo ignored -> perspectives.history().undo().map(step -> CommandResult.ok(workspace().state()))
                     .orElseGet(() -> CommandResult.failed(workspace().state(), "Es gibt nichts mehr, was sich rückgängig machen lässt."));
             case PrepareOrder prepare -> prepareOrder(workspace(), prepare);
-            case OpenNewsArticle open -> emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
+            case OpenNewsArticle open -> {
+                // An article needs the window it is read in: one that is put away comes back, and without any there is a new one.
+                CommandResult window = openPanel(workspace(), OpenPanel.of(PanelKind.NEWS));
+                emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
+                yield window;
+            }
             case Connect ignored -> { connection.connect(); yield CommandResult.ok(workspace().state()); }
             case Disconnect ignored -> { connection.disconnect(); yield CommandResult.ok(workspace().state()); }
         };
@@ -944,24 +947,25 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult arrangeWindows(Workspace workspace, ArrangeWindows command) {
         return CommandResult.ok(workspace.update(current -> {
             List<WorkspaceEvent> events = new ArrayList<>();
-            WorkspaceState updated = CentralWindows.arrange(current, command.arrangement(), lastWindow.get(current.perspectiveId()),
-                    areaOrUsual(current.perspectiveId()), events);
+            // The window the user turned to last is the main one.
+            WorkspaceState updated = CentralWindows.arrange(current, command.arrangement(),
+                    current.frontWindow().map(PanelState::panelId).orElse(null), areaOrUsual(current.perspectiveId()), events);
             return events.isEmpty() ? Workspace.Transition.unchanged(current) : new Workspace.Transition(updated, events);
         }));
     }
 
-    /** The window the user worked in last is the main one when all windows are put in order. */
-    private void rememberWindow(WorkspaceCommand command, CommandResult result) {
-        String panelId = switch (command) {
-            case FocusPanel focus -> focus.panelId();
-            case OpenPanel open -> result.reference();
-            case OpenInstrumentPanel open -> result.reference();
-            case MovePanel move -> move.panelId();
-            case SnapPanel snap -> snap.panelId();
-            default -> null;
-        };
-        WorkspaceState state = workspace().state();
-        if (panelId != null && state.panel(panelId).isPresent() && state.inCenter(panelId)) lastWindow.put(state.perspectiveId(), panelId);
+    /** A window that fills the area is the one in front. */
+    private static CommandResult maximizePanel(Workspace workspace, MaximizePanel command) {
+        WorkspaceState next = workspace.update(current -> {
+            PanelState panel = current.panel(command.panelId()).orElse(null);
+            if (panel == null || panel.maximized() == command.maximized()) return Workspace.Transition.unchanged(current);
+            PanelState changed = panel.withMaximized(command.maximized());
+            WorkspaceState updated = current.withPanel(changed);
+            if (changed.maximized()) updated = updated.withInFront(changed.panelId());
+            return new Workspace.Transition(updated, List.of(new PanelMoved(updated.version(), changed)));
+        });
+        return next.panel(command.panelId()).isPresent() ? CommandResult.ok(next)
+                : CommandResult.failed(next, "Panel nicht gefunden: " + command.panelId());
     }
 
     private CommandResult configureChart(Workspace workspace, ConfigureChart command) {
@@ -998,25 +1002,14 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (command.overlays() != null) updated = updated.withOverlays(command.overlays());
         if (command.analysis() != null) updated = updated.withAnalysis(command.analysis());
         if (command.contributions() != null) updated = updated.withContributions(command.contributions());
+        if (command.productPrices() != null) updated = updated.withProductPrices(command.productPrices());
         return updated;
     }
 
     private CommandResult configureNews(Workspace workspace, ConfigureNews command) {
         return updatePanel(workspace, command.panelId(), panel -> panel.kind() == PanelKind.NEWS
-                        ? panel.withSettings(configured(panel.settings(), command)) : panel,
+                        ? panel.withSettings(command.settings()) : panel,
                 (version, panel) -> new PanelConfigured(version, panel));
-    }
-
-    private static NewsSettings configured(PanelSettings current, ConfigureNews command) {
-        NewsSettings updated = current instanceof NewsSettings news ? news
-                : (NewsSettings) PanelSettings.defaultsFor(PanelKind.NEWS);
-        if (command.onlySelectedInstrument() != null) {
-            updated = updated.withOnlySelectedInstrument(command.onlySelectedInstrument());
-        }
-        if (command.period() != null) updated = updated.withPeriod(command.period());
-        if (command.sources() != null) updated = updated.withSources(command.sources());
-        if (command.countries() != null) updated = updated.withCountries(command.countries());
-        return updated;
     }
 
     private CommandResult configureTimeAndSales(Workspace workspace, ConfigureTimeAndSales command) {

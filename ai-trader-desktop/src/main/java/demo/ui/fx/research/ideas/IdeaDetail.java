@@ -1,10 +1,8 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaText;
-import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
@@ -92,6 +90,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private final Supplier<TraderProfile> profile;
     private final Function<String, Double> euros;
     private final Function<HeldPosition, Optional<HeldPositions.Paper>> held;
+    private final Function<PositionAdvice, String> atStop;
     private final MarketProducts market;
 
     private final Label name = IdeaList.sentence("", "title-large");
@@ -121,10 +120,12 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     /**
      * @param euros  what one unit of a currency is worth in euros; {@code null} when unknown
      * @param held   what stands behind a position, the share itself or the warrant on it
+     * @param atStop what that warrant is worth with the share at the suggested stop, as a sentence
      * @param market the products an idea can be followed with now
      */
     IdeaDetail(ResearchServices services, IdeaActions actions, Courses courses, Supplier<LocalDate> today, Supplier<TraderProfile> profile,
-               Function<String, Double> euros, Function<HeldPosition, Optional<HeldPositions.Paper>> held, MarketProducts market) {
+               Function<String, Double> euros, Function<HeldPosition, Optional<HeldPositions.Paper>> held, Function<PositionAdvice, String> atStop,
+               MarketProducts market) {
         this.services = services;
         this.actions = actions;
         this.courses = courses;
@@ -132,6 +133,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         this.profile = profile;
         this.euros = euros;
         this.held = held;
+        this.atStop = atStop;
         this.market = market;
         getStyleClass().add("idea-detail");
         name.setId("idea-name");
@@ -372,26 +374,14 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         show(what, !what.getText().isEmpty());
         sentence.setText(IdeaList.glue(advice.title() + ": " + advice.sentence()));
         held.apply(advice.position()).filter(paper -> advice.position().derivative()).ifPresent(paper -> {
-            stopOfTheProduct(advice, paper.instrument());
+            String worth = atStop.apply(advice);
+            if (!worth.isEmpty()) body.getChildren().add(IdeaList.sentence(worth, "muted"));
             if (situation == null) situation = ProductView.of(services, ProductView.Size.SMALL);
             situation.show(paper.instrument());
             body.getChildren().add(situation);
         });
         body.getChildren().add(reasons(advice.reasons(), advice.objections()));
         dates(advice.dates());
-    }
-
-    /** The marks are prices of the share; whoever holds a warrant on it sets the stop at the price of the warrant. */
-    private void stopOfTheProduct(PositionAdvice advice, Instrument product) {
-        if (advice.stop() == null) return;
-        try {
-            services.find(ProductSituations.class).map(situations -> situations.now(product))
-                    .flatMap(now -> now.priceAt(advice.stop(), now.today()).map(price -> IdeaText.price(price, now.currency())))
-                    .ifPresent(price -> body.getChildren().add(IdeaList.sentence("Steht die Aktie bei " + IdeaText.price(advice.stop(), advice.position().security().currency())
-                            + ", ist das Papier etwa " + price + " wert.", "muted")));
-        } catch (RuntimeException unknown) {
-            // Without the terms of the product nothing is said about its price.
-        }
     }
 
     // ---- a condition

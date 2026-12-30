@@ -11,11 +11,11 @@
     {"say": "Die dritte Möglichkeit ist eine Marke, die zurückerobert wird. War sie Unterstützung und ist der Kurs wieder darüber, haben die Verkäufer dort die Kontrolle verloren.", "picture": "zurueckerobert.svg"},
     {"ask": "Du wartest auf einen Schlusskurs über vierzig Euro. Um elf Uhr steht die Aktie bei vierzig Euro zwanzig, was machst du?", "choices": ["Bis zum Abend warten", "Sofort kaufen, sie ist ja drüber", "Den Plan auf 41 Euro ändern"], "right": 0, "because": ["Genau. Es ist erst entschieden, wenn der Tag vorbei ist.", "Bis zum Abend kann sie zehnmal wieder darunter sein.", "Wer seinen Plan bei jedem Kurs ändert, hat keinen."]},
     {"say": "Ein Auslöser zwingt dich übrigens zu nichts. Kommt er nicht, hast du nichts verloren, außer etwas Geduld."},
-    {"say": "Und du musst nicht danebensitzen und starren. Setz einen Alarm, dann meldet sich das Programm bei dir.", "do": [{"open": {"window": "alerts"}}]},
+    {"say": "Und du musst nicht danebensitzen und starren. Setz einen Alarm zum Tagesschluss, dann meldet sich das Programm bei dir.", "do": [{"open": {"window": "alerts"}}]},
     {"say": "Ein Alarm ist kein Kauf. Er sagt nur: Schau jetzt hin."},
     {"ask": "Der Alarm klingelt, die Aktie ist über deine Marke gestiegen. Was kommt zuerst?", "choices": ["Nachsehen, ob der Grund für den Kauf noch stimmt", "Sofort kaufen, dafür war der Alarm ja da", "Die Marke noch höher setzen"], "right": 0, "because": ["Richtig. Vielleicht gibt es heute eine Nachricht, die alles ändert.", "Der Alarm weckt dich, er denkt aber nicht für dich.", "Dann hättest du nie eine Marke gebraucht."]},
     {"say": "Schreib den Auslöser am besten auf, bevor du kaufst. Ein Satz genügt: Ich kaufe, wenn der Schlusskurs über vierzig Euro liegt."},
-    {"task": "Jetzt du: Setz einen Alarm auf den Kurs, bei dem du wirklich handeln würdest.", "until": {"alarm": {}}, "hint": "Die Kursalarme stehen im Menü unter Fenster öffnen in der Gruppe Kurse und Charts. Dort gibst du den Kurs ein."}
+    {"task": "Jetzt du: Setz einen Alarm auf den Kurs, bei dem du wirklich handeln würdest.", "until": {"alarm": {}}, "hint": "Klick mit der rechten Maustaste in den Chart oder auf einen Wert in der Watchlist und wähl Alarm. Der Kurs steht schon im Feld."}
   ],
   "remember": "Leg den Auslöser fest, bevor du kaufst: Schlusskurs, höheres Tief oder zurückeroberte Marke. Alles andere ist Hoffnung.",
   "next": ["ruecksetzer/plan-vor-dem-kauf", "programm/alarm-setzen"],

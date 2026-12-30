@@ -14,7 +14,7 @@
     {"say": "Bei Konflikten kommt der Schreck sofort und lässt oft wieder nach. Öl steigt dann meistens zuerst, und Fluggesellschaften fallen, weil ihr Treibstoff teurer wird."},
     {"say": "Es gibt eine alte Faustregel: Politische Börsen haben kurze Beine. Sie stimmt oft, aber nicht, wenn sich Kosten oder Lieferketten wirklich dauerhaft ändern."},
     {"say": "Frag deshalb am Schluss: Ändert das den Gewinn der Firma in den nächsten zwei Jahren? Wenn nicht, ist es eine Chance oder ein Grund, gar nichts zu tun."},
-    {"task": "Jetzt du: Such eine politische Schlagzeile von heute und beantworte die drei Fragen für eine Aktie aus deiner Liste.", "until": {"opened": {"window": "news"}}, "hint": "Öffne die Nachrichten und schalte sie auf alle Meldungen, dann findest du auch die aus der Politik."}
+    {"task": "Jetzt du: Such eine politische Schlagzeile von heute und beantworte die drei Fragen für eine Aktie aus deiner Liste.", "until": {"opened": {"window": "news"}}, "hint": "Öffne die Nachrichten, wähl oben links „Alles“ und bei den Themen „Politik“."}
   ],
   "remember": "Wer zahlt, wie lange, und ist es schon im Kurs? Drei Fragen genügen für fast jede politische Meldung.",
   "next": ["nachrichten/weltlage-kugel"],

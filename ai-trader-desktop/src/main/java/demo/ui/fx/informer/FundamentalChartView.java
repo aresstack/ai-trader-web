@@ -175,8 +175,7 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
     public String readout(int year) {
         List<String> parts = new ArrayList<>();
         for (FundamentalHistory.Series series : selected()) {
-            series.point(year).ifPresent(point -> parts.add(series.label() + " " + point.rawText()
-                    + (unitSuffix(series, point).isEmpty() ? "" : " " + unitSuffix(series, point))
+            series.point(year).ifPresent(point -> parts.add(series.label() + " " + stated(series, point)
                     + (point.estimate() ? " (Schätzung des Anbieters)" : "")
                     + ", gelesen seit " + DAY.format(point.knownSince())));
         }
@@ -632,10 +631,14 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
         return format.format(value);
     }
 
-    /** The unit to say after the provider's cell text, unless the cell already names it. */
-    private static String unitSuffix(FundamentalHistory.Series series, FundamentalHistory.Point point) {
-        String unit = series.unit();
-        return unit.isEmpty() || point.rawText().contains(unit) ? "" : unit;
+    /**
+     * The value as the provider wrote it, "34,2 Mrd. EUR". A cell with nothing but a number leaves out what it is counted
+     * in, so "5506" of a row in millions reads "5,51 Mrd. EUR".
+     */
+    private static String stated(FundamentalHistory.Series series, FundamentalHistory.Point point) {
+        boolean bare = point.rawText().codePoints().noneMatch(sign -> Character.isLetter(sign) || sign == '%');
+        String text = bare ? compact(point.value().doubleValue()) : point.rawText();
+        return series.unit().isEmpty() || text.contains(series.unit()) ? text : text + " " + series.unit();
     }
 
     @Override public void close() {

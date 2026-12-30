@@ -5,14 +5,11 @@ laufen die comdirect-Nachrichten und alle übrigen Fenster unverändert weiter.
 
 ## Bedienung
 
-- **Nachrichten** (Menü „Fenster öffnen“ → „Nachrichten“): neuer Filter „Alle“, „Zusätzlich über
-  Finviz“, „comdirect“ links in der Filterzeile, neue Spalte „Herkunft“. Ein Artikel, den nur die
-  Zusatzquelle führt, zeigt beim Anklicken seine Nachweise mit Link; der Link öffnet den Artikel
-  beim Herausgeber im Browser. Ist „Nur Nachrichten zum ausgewählten Instrument“ aktiv, lassen sich
-  Branchen- und Marktmeldungen über zwei Schalter rechts getrennt zuschalten.
-  Fenstermenü: „Finviz-Marktnachrichten aus der Zwischenablage einfügen“, „Finviz-Nachrichten zu
-  SYMBOL … einfügen“, „Finviz-Seite im Browser öffnen“, „US-Symbol zuordnen …“, „Abgleich mit
-  Finviz anzeigen …“.
+- **Nachrichten** (Menü „Fenster öffnen“ → „Nachrichten“): Meldungen aller Quellen stehen in einer
+  Liste, das Fenster beschreibt [Nachrichten](../oberflaeche/nachrichten.md). Melden mehrere Quellen
+  dasselbe, steht es einmal da, und der Artikel nennt jede mit ihrem Link. Fenstermenü „…“ →
+  „Quellen“: die eigenen Feeds, das Einfügen kopierter Finviz-Listen, „US-Symbol zuordnen …“ und der
+  Abgleich der Quellen.
 - **Insidergeschäfte** (Menü „Fenster öffnen“ → „Insidergeschäfte“, außerdem Abschnitt im Fenster
   „Aktienüberblick“): Meldungen zur ausgewählten Aktie, lädt von selbst. Zeitraum 30 Tage, 90 Tage,
   1 Jahr, Alle. Doppelklick auf eine Zeile öffnet die Originalmeldung. Fenstermenü:
@@ -37,14 +34,16 @@ Ohne Finviz-Exportzugang arbeitet S9 also über die kopierte Liste. Die übernom
 als letzter gültiger Stand gespeichert und wird nach fünf Minuten als solcher gekennzeichnet.
 Keine Echtzeitkennzeichnung: Finviz ist eine verzögerte Quelle.
 
-Die SEC bittet automatische Abrufer um eine Kontaktangabe im Abruf. Sie wird im Insider-Fenster
-unter „SEC-Kontaktangabe …“ eingetragen, nur lokal gespeichert und nur an sec.gov gesendet. Ohne
-sie kann die SEC den Abruf ablehnen; das Fenster sagt das dann.
+Die SEC bittet automatische Abrufer um eine Kontaktangabe im Abruf. Sie wird auf der Seite „Zugänge“
+der Einstellungen eingetragen (das Insider-Fenster führt mit „SEC-Kontaktangabe …“ dorthin), nur lokal
+gespeichert und nur an sec.gov gesendet. Ohne sie lehnt die SEC Meldungstexte und Insidergeschäfte ab;
+das Fenster sagt das dann.
 
 ### Automatische Quellen ohne Abonnement
 
-Menü des Nachrichtenfensters → „Nachrichtenquellen …“ zeigt die mitgelieferten Feeds mit dem, was über ihre
-Nutzungsbedingungen bekannt ist, und nimmt eigene Adressen auf. Übernommen werden nur Überschrift, Zeit und Link;
+Menü des Nachrichtenfensters → „Feeds wählen …“ zeigt die mitgelieferten Feeds mit dem, was über ihre
+Nutzungsbedingungen bekannt ist, und nimmt eigene Adressen auf. Ob sie liefern, steht im
+[Fenster „Datenquellen“](../architecture/datenquellen.md). Übernommen werden nur Überschrift, Zeit und Link;
 der Artikel öffnet beim Herausgeber. Je Anbieter gibt es höchstens einen Abruf pro Sekunde, jede Liste wird
 frühestens nach zehn Minuten erneut gelesen. Ein nicht lesbarer Feed verdeckt die anderen nicht und wird im
 „Abgleich der Quellen“ genannt. Die kostenlose Finviz-Seite bleibt ausgenommen: Sie wird nicht automatisch
@@ -104,17 +103,14 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 
 | Test | Nachweis |
 |---|---|
-| T06 | `NewsMergerTest.sameArticleThroughTwoSourcesAppearsOnceWithBothProofs`, `NewsSourcesInteractionTest` (Fenster) |
-| T07 | `NewsMergerTest.comdirectOutageProducesNoExclusiveArticles`, `…anEmptyComdirectAnswerIsNoProofOfExclusivityEither`, `…outageOfTheAdditionalSourceLeavesComdirectUntouchedAndClaimsNothing`, `NewsSourcesInteractionTest` |
+| T06 | `NewsMergerTest.sameArticleThroughTwoSourcesAppearsOnceWithBothProofs`, `StoriesViewTest` (Fenster) |
+| T07 | `NewsMergerTest.comdirectOutageProducesNoExclusiveArticles`, `…anEmptyComdirectAnswerIsNoProofOfExclusivityEither`, `…outageOfTheAdditionalSourceLeavesComdirectUntouchedAndClaimsNothing`, `StoriesViewTest` |
 | T12 | `InsiderLedgerTest.twoPurchasesOfOnePersonAnExerciseAndAPlannedSaleGiveOneBuyerAndNoSale`, `SecReportsTest.readsPurchasesExerciseAndProposedSaleFromTheOriginalForms`, `FinvizInsiderTableTest`, `InsiderViewInteractionTest` |
 | T13 | `InsiderLedgerTest.aReportPublishedThreeDaysLaterIsMissingOnTheTransactionDay` |
-| T14 | `CombinedNewsTest.failingSourceLeavesTheBrokerHeadlinesUntouched`, `NewsSourcesInteractionTest`, `InsiderViewInteractionTest`; zusätzlich fängt `ResearchAssembly` einen Startfehler des Pakets ab |
+| T14 | `CombinedNewsTest.failingSourceLeavesTheBrokerHeadlinesUntouched`, `StoriesViewTest`, `InsiderViewInteractionTest`; zusätzlich fängt `ResearchAssembly` einen Startfehler des Pakets ab |
 
 ## Offene Datenlücken
 
-- Branchenmeldungen: Finviz ordnet Nachrichten keiner Branche zu. Der Schalter ist vorhanden und
-  zeigt Meldungen, sobald eine Quelle Branchenbezüge liefert.
-- Der Quellenfilter des Nachrichtenfensters wird noch nicht mit dem Arbeitsbereich gespeichert.
 - Korrekturen sind nur über die SEC erkennbar (Form 4/A mit Einreichungstag des Originals), nicht
   aus der Finviz-Tabelle.
 - Insidermeldungen nach deutschem Recht (Directors' Dealings) sind nicht angebunden.
@@ -132,4 +128,4 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 | `ai-trader-adapter-feeds` | RSS- und Atom-Leser, mitgelieferte Feed-Liste, `FeedNews` |
 | `ai-trader-adapter-sec` | EDGAR-Abruf und Formularleser, Symbolvorschlag über den Firmennamen |
 | desktop `research/news` | `NewsFeature`, Insider-Fenster, Nachweisbereich, lokale Ablage unter `~/.ai-trader/research/news/` |
-| desktop `LiveNewsView` | Quellenfilter, Spalte „Herkunft“, Menüeinträge |
+| desktop `research/news/StoriesView` | das Nachrichtenfenster, siehe [Nachrichten](../oberflaeche/nachrichten.md) |

@@ -4,6 +4,8 @@ import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.application.news.story.StoryFilter;
+import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
@@ -106,11 +108,13 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
      *
      * @param analysis true while the window shows the multi-timeframe analysis instead of the chart;
      *                 the chart's own settings stay untouched meanwhile
+     * @param productPrices with a warrant or a certificate chosen the window shows its own prices; otherwise those of
+     *                 the share behind it, which are longer and without gaps
      */
     record ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
                          List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
                          boolean contributions, List<String> patterns, boolean patternsHidden, String patternFilter,
-                         int patternLines) implements PanelSettings {
+                         int patternLines, boolean productPrices) implements PanelSettings {
         public ChartSettings {
             range = range == null ? ChartRange.DEFAULT : range;
             period = period != null && range.periods().contains(period) ? period
@@ -121,6 +125,14 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
                     ? comparisons.subList(0, ComparisonSpec.MOST) : comparisons);
             patterns = patterns == null ? null : List.copyOf(patterns);
             patternLines = Math.max(0, Math.min(100, patternLines));
+        }
+
+        /** With the share behind a warrant or a certificate. */
+        public ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
+                             List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
+                             boolean contributions, List<String> patterns, boolean patternsHidden, String patternFilter, int patternLines) {
+            this(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter,
+                    patternLines, false);
         }
 
         /** With the lines of formations left out until the mouse points at them. */
@@ -169,39 +181,39 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
 
         public ChartSettings withRange(ChartRange value) {
-            return new ChartSettings(value, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(value, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         public ChartSettings withPeriod(AggregationPeriod value) {
-            return new ChartSettings(range, value, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, value, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         public ChartSettings withStyle(ChartStyle value) {
-            return new ChartSettings(range, period, value, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, period, value, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         public ChartSettings withShowVolume(boolean value) {
-            return new ChartSettings(range, period, style, value, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, period, style, value, overlays, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         /** Replace the indicator list; the analysis module interprets the specs. */
         public ChartSettings withOverlays(List<OverlaySpec> value) {
-            return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         /** Replace the securities drawn over the candles in percent. */
         public ChartSettings withComparisons(List<ComparisonSpec> value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, value, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, period, style, showVolume, overlays, value, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         /** Switch the window between chart and multi-timeframe analysis. */
         public ChartSettings withAnalysis(boolean value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, value, contributions, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, value, contributions, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         /** Show or hide the index contributions under the chart of an index. */
         public ChartSettings withContributions(boolean value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, value, patterns, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, value, patterns, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         /**
@@ -209,17 +221,17 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
          * default selection, an empty list switches the recognition off.
          */
         public ChartSettings withPatterns(List<String> value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, value, patternsHidden, patternFilter, patternLines);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, value, patternsHidden, patternFilter, patternLines, productPrices);
         }
 
         /** Hide every pattern at once without losing the selection, or show them again. */
         public ChartSettings withPatternsHidden(boolean value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, value, patternFilter, patternLines);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, value, patternFilter, patternLines, productPrices);
         }
 
         /** Which formations are drawn by their state; null draws all of them. */
         public ChartSettings withPatternFilter(String value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, value, patternLines);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden, value, patternLines, productPrices);
         }
 
         /**
@@ -228,40 +240,36 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
          */
         public ChartSettings withPatternLines(int value) {
             return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden,
-                    patternFilter, value);
+                    patternFilter, value, productPrices);
+        }
+
+        /** Show the prices of a warrant or a certificate itself, or those of the share behind it. */
+        public ChartSettings withProductPrices(boolean value) {
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns, patternsHidden,
+                    patternFilter, patternLines, value);
         }
     }
 
     /**
-     * Filters of one news panel. Empty source or country sets mean "all"; an empty string inside a set
-     * selects headlines without that metadata.
+     * What a news window shows.
+     *
+     * @param scope   whose news: what matters, everything, the user's own securities, or the one in the window
+     * @param sources publishers to show; empty for all
+     * @param themes  themes to show, as {@code NewsStory} names them; empty for all
+     * @param regions parts of the world to show; empty for all
      */
-    record NewsSettings(boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
-                        Set<String> countries) implements PanelSettings {
+    record NewsSettings(StoryFilter.Scope scope, NewsPeriod period, Set<String> sources, Set<String> themes,
+                        Set<StoryRegion> regions) implements PanelSettings {
         public NewsSettings {
+            scope = scope == null ? StoryFilter.Scope.THIS : scope;
             period = period == null ? NewsPeriod.ALL : period;
             sources = sources == null ? Set.of() : Set.copyOf(sources);
-            countries = countries == null ? Set.of() : Set.copyOf(countries);
+            themes = themes == null ? Set.of() : Set.copyOf(themes);
+            regions = regions == null ? Set.of() : Set.copyOf(regions);
         }
 
-        public NewsSettings(boolean onlySelectedInstrument) {
-            this(onlySelectedInstrument, NewsPeriod.ALL, Set.of(), Set.of());
-        }
-
-        public NewsSettings withOnlySelectedInstrument(boolean value) {
-            return new NewsSettings(value, period, sources, countries);
-        }
-
-        public NewsSettings withPeriod(NewsPeriod value) {
-            return new NewsSettings(onlySelectedInstrument, value, sources, countries);
-        }
-
-        public NewsSettings withSources(Set<String> value) {
-            return new NewsSettings(onlySelectedInstrument, period, value, countries);
-        }
-
-        public NewsSettings withCountries(Set<String> value) {
-            return new NewsSettings(onlySelectedInstrument, period, sources, value);
+        public NewsSettings(StoryFilter.Scope scope) {
+            this(scope, NewsPeriod.ALL, Set.of(), Set.of(), Set.of());
         }
     }
 
@@ -480,7 +488,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
     static PanelSettings defaultsFor(PanelKind kind) {
         return switch (kind) {
             case CHART -> ChartSettings.defaults();
-            case NEWS -> new NewsSettings(true);
+            case NEWS -> new NewsSettings(StoryFilter.Scope.THIS);
             case TIME_AND_SALES -> TimeAndSalesSettings.defaults();
             case WATCHLIST -> WatchlistSettings.defaults();
             default -> NoSettings.INSTANCE;

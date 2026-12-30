@@ -323,7 +323,8 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     }
 
     /** A value as a tool takes it: a list as its entries, anything else that is not simple as JSON text. */
-    private static Object value(com.google.gson.JsonElement value, DeskTool.Kind kind) {
+    private static Object value(com.google.gson.JsonElement given, DeskTool.Kind kind) {
+        com.google.gson.JsonElement value = kind == DeskTool.Kind.LIST ? list(given) : given;
         if (value.isJsonArray() && kind == DeskTool.Kind.LIST) {
             List<Object> entries = new ArrayList<>();
             for (var entry : value.getAsJsonArray()) entries.add(entry.isJsonObject() ? arguments(entry.getAsJsonObject(), List.of()) : value(entry, null));
@@ -333,6 +334,16 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
         if (value.getAsJsonPrimitive().isNumber()) return value.getAsDouble();
         return value.getAsString();
+    }
+
+    /** Some models write a list as its text; then the list in it is meant. */
+    private static com.google.gson.JsonElement list(com.google.gson.JsonElement given) {
+        if (!given.isJsonPrimitive() || !given.getAsString().strip().startsWith("[")) return given;
+        try {
+            return com.google.gson.JsonParser.parseString(given.getAsString());
+        } catch (com.google.gson.JsonParseException noList) {
+            return given;
+        }
     }
 
     private static java.util.Map<String, Object> arguments(com.google.gson.JsonObject given, List<DeskTool.Parameter> parameters) {

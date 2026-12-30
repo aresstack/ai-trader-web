@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.workspace;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,9 +13,13 @@ import java.util.Optional;
  *
  * <p>Holds references (instruments, listings, panel settings, tool arrangement) but no market
  * data. The {@code version} increases with every change so projections can discard stale updates.
+ *
+ * @param panels the windows in the order they were opened, which the task bar shows
+ * @param stack  the windows the user has turned to, by id, the last one at the end: it lies in front.
+ *               One that is not in here lies behind them
  */
 public record WorkspaceState(String perspectiveId, String name, ToolArrangement tools,
-                             Map<String, Selection> selections, List<PanelState> panels,
+                             Map<String, Selection> selections, List<PanelState> panels, List<String> stack,
                              ConnectionState connection, long version) {
     /** What was picked last in a list: watchlist, search, depot, finders. The order ticket follows it. */
     public static final String DEFAULT_GROUP = "A";
@@ -31,11 +36,13 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         tools = tools == null ? ToolArrangement.empty() : tools;
         selections = Map.copyOf(selections == null ? Map.of() : selections);
         panels = List.copyOf(panels == null ? List.of() : panels);
+        List<String> open = panels.stream().map(PanelState::panelId).toList();
+        stack = stack == null ? List.of() : stack.stream().filter(open::contains).toList();
         connection = connection == null ? ConnectionState.DISCONNECTED : connection;
     }
 
     public static WorkspaceState empty(String perspectiveId, String name) {
-        return new WorkspaceState(perspectiveId, name, ToolArrangement.empty(), Map.of(), List.of(),
+        return new WorkspaceState(perspectiveId, name, ToolArrangement.empty(), Map.of(), List.of(), List.of(),
                 ConnectionState.DISCONNECTED, 0);
     }
 
@@ -74,19 +81,42 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return panels.stream().filter(panel -> group != null && group.equals(panel.group())).toList();
     }
 
+    /** The windows as they lie over each other, the one in front last. */
+    public List<PanelState> fromBackToFront() {
+        return panels.stream().sorted(Comparator.comparingInt(panel -> stack.indexOf(panel.panelId()))).toList();
+    }
+
+    /** The window of the centre the user turned to last and that is on screen; empty while they have not turned to any. */
+    public Optional<PanelState> frontWindow() {
+        return stack.stream().flatMap(id -> panel(id).stream()).filter(panel -> inCenter(panel.panelId()) && !panel.minimized())
+                .reduce((back, front) -> front);
+    }
+
+    /**
+     * The window lies in front from now on. No change of what any window shows, so the version stays: the event
+     * that brings the window forward says it.
+     */
+    WorkspaceState withInFront(String panelId) {
+        if (!stack.isEmpty() && stack.getLast().equals(panelId)) return this;
+        List<String> updated = new ArrayList<>(stack);
+        updated.remove(panelId);
+        updated.add(panelId);
+        return new WorkspaceState(perspectiveId, name, tools, selections, panels, updated, connection, version);
+    }
+
     // ── Transitions (each bumps the version) ───────────────────
 
     WorkspaceState withSelection(String group, Selection selection) {
         Map<String, Selection> updated = new LinkedHashMap<>(selections);
         updated.put(group, selection);
-        return new WorkspaceState(perspectiveId, name, tools, updated, panels, connection, version + 1);
+        return new WorkspaceState(perspectiveId, name, tools, updated, panels, stack, connection, version + 1);
     }
 
     WorkspaceState withoutSelection(String group) {
         if (!selections.containsKey(group)) return this;
         Map<String, Selection> updated = new LinkedHashMap<>(selections);
         updated.remove(group);
-        return new WorkspaceState(perspectiveId, name, tools, updated, panels, connection, version + 1);
+        return new WorkspaceState(perspectiveId, name, tools, updated, panels, stack, connection, version + 1);
     }
 
     /** Selection a panel shows: its linked group's or its own. */
@@ -95,7 +125,7 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
     }
 
     WorkspaceState withPanels(List<PanelState> updated) {
-        return new WorkspaceState(perspectiveId, name, tools, selections, updated, connection, version + 1);
+        return new WorkspaceState(perspectiveId, name, tools, selections, updated, stack, connection, version + 1);
     }
 
     WorkspaceState withPanel(PanelState updated) {
@@ -107,18 +137,18 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
     }
 
     WorkspaceState withTools(ToolArrangement updated) {
-        return new WorkspaceState(perspectiveId, name, updated, selections, panels, connection, version + 1);
+        return new WorkspaceState(perspectiveId, name, updated, selections, panels, stack, connection, version + 1);
     }
 
     WorkspaceState withName(String updated) {
-        return new WorkspaceState(perspectiveId, updated, tools, selections, panels, connection, version + 1);
+        return new WorkspaceState(perspectiveId, updated, tools, selections, panels, stack, connection, version + 1);
     }
 
     WorkspaceState withConnection(ConnectionState state) {
-        return new WorkspaceState(perspectiveId, name, tools, selections, panels, state, version + 1);
+        return new WorkspaceState(perspectiveId, name, tools, selections, panels, stack, state, version + 1);
     }
 
     WorkspaceState withLayout(ToolArrangement newTools, Map<String, Selection> newSelections, List<PanelState> newPanels) {
-        return new WorkspaceState(perspectiveId, name, newTools, newSelections, newPanels, connection, version + 1);
+        return new WorkspaceState(perspectiveId, name, newTools, newSelections, newPanels, stack, connection, version + 1);
     }
 }

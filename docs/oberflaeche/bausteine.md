@@ -129,6 +129,14 @@ Knopf zum Kopieren, bei einem Schein auch Art, Basiswert, Basispreis und Laufzei
 `context.research()`. In der Titelleiste jedes Fensters ist sie schon da. Die Karte steht unter dem Feld, bei wenig Platz darüber,
 und bleibt immer ganz auf dem Bildschirm.
 
+## Karte am Fensternamen: `titleCard`
+
+Was man nur ab und zu wissen will, muss nicht dauernd im Fenster stehen. `WorkspacePanel.titleCard()` gibt den Inhalt
+einer Karte, die unter dem Fensternamen aufklappt, solange die Maus dort oder auf der Karte ruht. Sie wird bei jedem
+Öffnen neu gefragt; `null` heißt nichts. Dahinter steht `HoverIntent`: öffnet nach der eingestellten Tooltip-Wartezeit,
+überbrückt den Weg vom Auslöser zur Karte und schließt, wenn die Maus beides verlassen hat. Für alles andere, das nur
+unter der Maus aufgehen soll, ist es ebenfalls gedacht (Karte eines Landes auf der Weltkugel).
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei
@@ -139,4 +147,19 @@ Wahl gibt es `CompactComboBox` und `ChoiceMenu`.
 var markets = new MultiChoiceMenu<Market>("Wo gesucht wird", "Alle Märkte").add(Market.USA, "USA").add(Market.GERMANY, "Deutschland");
 markets.setChosen(profile.markets());
 markets.setOnChosen(chosen -> …);
+```
+
+Für einen Filter mit vielen Einträgen gibt es `narrowing()`: Kein Haken heißt dann „alles“, und der Nutzer hakt an, was er
+sehen will, statt alles andere abzuwählen. Der erste Eintrag nimmt alle Haken weg, `divide()` setzt eine Trennlinie.
+`group(titel, einträge)` hängt eine zweite Auswahl als Untermenü an und darf jederzeit neu gerufen werden: Ist die Liste
+gerade offen, kommen die neuen Einträge, sobald sie zugeht. Was `setChosen` nennt, bevor es den Eintrag gibt, bleibt
+vorgemerkt.
+
+Damit ein Berater eine solche Auswahl liest und einstellt („Zinsen, Unternehmen“, „nur Zinsen“, „Zinsen aus“), nennt das
+Fenster sie einmal: `AdvisorMay.choose(themes, themes::choices)`.
+
+In allen Menüs heißt ein eckiges Kästchen „mehrere möglich“ und ein runder Punkt „genau eins“.
+
+```java
+var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowing().add("Zinsen", "Zinsen").add("Chips", "Chips");
 ```

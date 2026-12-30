@@ -176,6 +176,7 @@ class PerspectiveShellTest {
                 var context = new DesktopContext(overview, new LiveNews(() -> headlines), new ReadNewsArticle(id -> "Artikeltext"),
                         watchlists, accountOverview, connection[0], ListingPreference.first(), worker, indices,
                         demo.ui.fx.informer.InformerFixtures.securityInformation(home), demo.ui.fx.informer.InformerFixtures.derivativeFinder());
+                context.research().provide(com.aresstack.aitrader.application.news.story.NewsDesk.class, demo.ui.fx.research.news.NewsDesks.of(context.news()));
                 host[0] = new PerspectiveHost(context, fx[0]);
                 stage[0] = new Stage();
                 // Where the window was last time; the screen of this test still shows that place.
@@ -186,7 +187,10 @@ class PerspectiveShellTest {
             });
             assertEquals(List.of(150.0, 60.0, 1500.0, 900.0), onFx(() -> List.of(stage[0].getX(), stage[0].getY(),
                     stage[0].getWidth(), stage[0].getHeight())), "the main window starts where it was last time");
-            assertEquals("market", fx[0].activeId(), "first template active on a fresh profile");
+            assertEquals(PerspectiveTemplates.TODAY_ID, fx[0].activeId(), "first template active on a fresh profile");
+            // The start page has a test of its own; here begins the work with charts and lists.
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> "market".equals(fx[0].activeId()));
             // On Windows with the preview flag the stage is a standard window for Snap and FancyZones, unchanged in size.
             if (demo.ui.fx.window.NativeWindows.available()) {
                 long hwnd = onFx(() -> demo.ui.fx.window.NativeWindows.handle(stage[0]).orElse(0L));
@@ -279,8 +283,8 @@ class PerspectiveShellTest {
             });
 
             // One panel system: the news instance leaves its slot, floats in the centre, and docks again.
-            awaitTrue(() -> stage[0].getScene().lookup("#news-table") != null);
-            javafx.scene.Node newsNode = onFx(() -> stage[0].getScene().lookup("#news-table"));
+            awaitTrue(() -> stage[0].getScene().lookup("#news-list") != null);
+            javafx.scene.Node newsNode = onFx(() -> stage[0].getScene().lookup("#news-list"));
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
@@ -289,7 +293,7 @@ class PerspectiveShellTest {
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
-            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
+            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-list")), "same instance re-parented");
             Thread.sleep(300);
             onFx(() -> {
                 stage[0].getScene().getRoot().applyCss();
@@ -299,7 +303,7 @@ class PerspectiveShellTest {
             });
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
-            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
+            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-list")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 
             // Minimize: two chart windows park in the middle of the status bar and come back unchanged.
@@ -519,8 +523,8 @@ class PerspectiveShellTest {
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
-            // The seven built-in templates plus the new one.
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 8);
+            // The built-in templates plus the new one.
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == PerspectiveTemplates.all().size() + 1);
             // Index browser from the integrated Informer collection, shown in its slot.
             fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);
@@ -849,7 +853,8 @@ class PerspectiveShellTest {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         try {
-            return task.get(10, TimeUnit.SECONDS);
+            // The whole program gets its other look and is drawn, twice in one go: that takes a busy machine a while.
+            return task.get(30, TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException timeout) {
             Thread.getAllStackTraces().forEach((thread, stack) -> {
                 if (thread.getName().contains("JavaFX Application")) {

@@ -76,6 +76,8 @@ class AdvisorPresentationTest {
             await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));
             DeskToolbox tools = application.toolbox();
 
+            // Not beside the wide page the program starts with: a narrow chart hides its row of ranges.
+            application.workspaces().execute(new WorkspaceCommand.ActivatePerspective("market")).get(20, TimeUnit.SECONDS);
             // A chart, its patterns, and one of them framed.
             String opened = call(tools, "view_open", Map.of("kind", "chart", "instrument", "Demo Bank"));
             log.append(opened).append("\n\n");
@@ -109,10 +111,14 @@ class AdvisorPresentationTest {
             // The chart's range is a setting like any other.
             assertTrue(chart.contains("Zeitraum = 1 Jahr"), chart);
 
-            // Where it is set: the menu opens with the entry marked, and closes again with the frame.
-            String where = call(tools, "view_point", Map.of("panel", chartId, "target", "Zeitraum"));
+            // Where it is set: the row of buttons below the chart is framed as one.
+            String buttons = call(tools, "view_point", Map.of("panel", chartId, "target", "Zeitraum"));
+            log.append(buttons).append("\n\n");
+            assertTrue(buttons.startsWith("Hervorgehoben: die Einstellung „Zeitraum“ (steht auf „1 Jahr“)"), buttons);
+            // What only a menu offers: it opens with the entry marked, and closes again with the frame.
+            String where = call(tools, "view_point", Map.of("panel", chartId, "target", "Darstellung"));
             log.append(where).append("\n\n");
-            assertTrue(where.startsWith("Geöffnet: das Menü „Chart-Einstellungen“, hervorgehoben darin: Zeitraum: 1 Jahr"), where);
+            assertTrue(where.startsWith("Geöffnet: das Menü „Chartstil") && where.contains("hervorgehoben darin: Kerzen"), where);
             shot(stage, "advisor-opens-chart-settings.png");
             String keys = call(tools, "view_point", Map.of("panel", chartId, "target", "Chart-Einstellungen > Maus und Tasten"));
             log.append(keys).append("\n\n");

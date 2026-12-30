@@ -110,6 +110,7 @@ public final class AiTraderApplication extends Application {
     @Override public void start(Stage stage) {
         // Own icon in every window, and on Windows an own task bar button instead of Java's; both before the first window.
         demo.ui.fx.window.NativeWindows.identifyProcess();
+        demo.ui.fx.theme.ProgramSize.started();
         demo.ui.fx.ui.AppIcon.install();
         // The advisors appear as their portraits; during a call the one on the phone stands there as a live figure.
         demo.ui.fx.assistant.AdvisorFigure.install();
@@ -184,7 +185,10 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         // An invented watchlist first: its first entry is what the perspectives start with.
-        if (demoMode) DemoMode.fillWatchlist(watchlists, sources.demo());
+        if (demoMode) {
+            DemoMode.fillWatchlist(watchlists, sources.demo());
+            DemoMode.fillDepot(sources.demo());
+        }
         perspectives.load(watchlists.firstEntry().map(entry -> new com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference(
                 entry.listing().instrumentId(), entry.instrumentName(), entry.listing().id().value()))
                 .orElse(com.aresstack.aitrader.application.workspace.StartInstrument.DAX));
@@ -214,7 +218,7 @@ public final class AiTraderApplication extends Application {
         // Exchange rates for every window and calculation: the pairs of the connection, else the reference rates of the ECB.
         var tradingHome = home.resolve("trading");
         var tradingEnvironment = demoMode ? sources.demo().environment() : TradingDeskAssembly.environment(worker);
-        var rates = com.aresstack.aitrader.adapter.local.currency.CurrencyStorage.rates(tradingHome, tradingEnvironment);
+        var rates = demo.ui.fx.research.sources.RateReaders.exchange(tradingHome, tradingEnvironment);
         if (demoMode) {
             trading = TradingDeskAssembly.create(tradingEnvironment, tradingHome,
                     TradingDeskAssembly.quoting(rates, sources.demo().tradingData()), rates);
@@ -250,7 +254,7 @@ public final class AiTraderApplication extends Application {
         // A practice account has a counter of its own at this desk, which reaches the practice broker alone.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
         OrderDesk orderDesk = (demoMode
-                ? OrderDesk.simulated(sources.orderCosts(), sources.orderTrading(), depot, DemoMode.clock())
+                ? OrderDesk.simulated(sources.orderCosts(), sources.demo().orderTradingPort(), depot, DemoMode.clock())
                 : OrderDesk.locked(sources.orderCosts(), sources.orderTrading(), depot, java.time.Clock.systemDefaultZone(),
                         "Orderaufgabe gesperrt")).withPractice(practice, practiceClock);
         research.provide(OrderDesk.class, orderDesk);
@@ -309,6 +313,7 @@ public final class AiTraderApplication extends Application {
         });
         research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
         research.find(com.aresstack.aitrader.application.product.ProductMemory.class).ifPresent(settingsPages::products);
+        research.find(demo.ui.fx.research.daily.Newsroom.class).ifPresent(room -> settingsPages.daily(room.preferences(), () -> room.reports().quote(room.reports().fitting())));
         research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
                 notices.settings(() -> settingsWindow.show(stage, "advisors/background-cents")));
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
