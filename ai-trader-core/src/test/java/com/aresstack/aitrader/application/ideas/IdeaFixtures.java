@@ -65,7 +65,7 @@ public final class IdeaFixtures {
         return bars;
     }
 
-    static IdeaReason reason(String source, ReasonOrigin origin, String text, int points) {
+    public static IdeaReason reason(String source, ReasonOrigin origin, String text, int points) {
         return new IdeaReason(source, origin, text, "Tageskurse", points);
     }
 
@@ -111,13 +111,13 @@ public final class IdeaFixtures {
     }
 
     /** Markets held in memory; bars can be changed between two runs. */
-    static class Markets implements IdeaMarkets {
-        final Map<String, List<DailyBar>> bars = new HashMap<>();
+    public static class Markets implements IdeaMarkets {
+        public final Map<String, List<DailyBar>> bars = new HashMap<>();
         final Map<String, IdeaSecurity> securities = new LinkedHashMap<>();
-        List<DailyBar> index = List.of();
+        public List<DailyBar> index = List.of();
         double turnoverFactor = 1;
 
-        Markets with(IdeaSecurity security, List<DailyBar> days) {
+        public Markets with(IdeaSecurity security, List<DailyBar> days) {
             securities.put(security.key(), security);
             bars.put(security.key(), days);
             return this;

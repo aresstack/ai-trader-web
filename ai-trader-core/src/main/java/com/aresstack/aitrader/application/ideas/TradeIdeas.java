@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
+import com.aresstack.aitrader.application.ideas.depots.DepotReplay;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
@@ -15,11 +17,13 @@ import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -150,6 +154,16 @@ public final class TradeIdeas {
     /** What the ideas achieved so far, by source and by author. */
     public IdeaResults results() {
         return IdeaResults.of(book.entries(), this::sourceName, parts.authorName());
+    }
+
+    /**
+     * What each advisor made of the same play money with the ideas of the book. Reads prices, so not on the thread of a window.
+     *
+     * @param product what they buy when an idea offers it
+     * @param zone    decides which day it is
+     */
+    public AdvisorDepots depots(TraderProfile.Product product, ZoneId zone) {
+        return DepotReplay.of(book.entries(), parts.markets(), parts.facts(), product, zone);
     }
 
     /** What the user calls a source; ideas of a source that no longer exists keep its id. */
