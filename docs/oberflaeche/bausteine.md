@@ -140,7 +140,8 @@ Die Reihenfolge steht in `PanelHeader.decide`, das Verteilen der Breite in `BarF
 ## Namen und Werte: `Facts` und `RangeBar`
 
 `Facts` setzt Paare aus Name und Wert so in Spalten, wie das Fenster Platz hat: breit mehrere nebeneinander, schmal
-untereinander. Kein Wert wird gekürzt. `RangeBar` zeigt, wo ein Wert zwischen zwei Grenzen liegt, etwa der Kurs
+untereinander. In einer Seitenspalte, die für eine gemeinsame Flucht zu schmal ist, stehen die Werte am rechten Rand.
+Kein Wert wird gekürzt. `RangeBar` zeigt, wo ein Wert zwischen zwei Grenzen liegt, etwa der Kurs
 zwischen Tagestief und Tageshoch.
 
 ```java
