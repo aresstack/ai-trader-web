@@ -36,7 +36,7 @@ public final class StockInstruments {
 
     /** The windows that follow the selection, and the other views of whole markets, look at this share now. */
     public static void select(StockFacts stock, DesktopContext context, FxWorkspace workspace) {
-        if (workspace != null) workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, stock.instrumentId()));
+        if (workspace != null) workspace.pick(stock.instrumentId());
         if (context != null && context.research() != null) context.research().focus().symbol(stock.symbol());
     }
 

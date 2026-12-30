@@ -155,6 +155,20 @@ public final class FxWorkspace implements AutoCloseable {
         return execute(WorkspaceCommand.SelectInstrument.byId(WorkspaceState.DEFAULT_GROUP, instrumentId).from(panelId));
     }
 
+    /** What was picked last in this window's list or in one that shares its picks. */
+    public Optional<Selection> picked() {
+        return selection(pickGroup());
+    }
+
+    /** Whether a selection under this key is a pick this window's list shares, to mark its row. */
+    public boolean picksInto(String key) {
+        return pickGroup().equals(key);
+    }
+
+    private String pickGroup() {
+        return panelId().flatMap(state.get()::panel).filter(panel -> panel.kind().lists()).map(PanelState::pickGroup).orElse(WorkspaceState.DEFAULT_GROUP);
+    }
+
     /**
      * The user narrowed this window to a place; the windows linked with it are narrowed too, as far as they can
      * be. This window hears of it like the others, through {@code WorkspacePanel.scopeChanged}.

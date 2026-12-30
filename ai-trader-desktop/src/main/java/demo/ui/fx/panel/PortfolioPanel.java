@@ -48,10 +48,15 @@ final class PortfolioPanel implements WorkspacePanel {
             context.research().find(DepotCurrency.class).ifPresent(view::attachCurrency);
             view.attachProduct(demo.ui.fx.research.product.ProductView.of(context.research(), demo.ui.fx.research.product.ProductView.Size.SMALL));
         }
-        view.setOnPosition(this::select);
+        view.setOnPosition(this::pick);
     }
 
-    /** Commands run independently; anything depending on the selection must wait for this result. */
+    private void pick(PositionValuation position) {
+        if (position.instrument() != null) workspace.pick(position.instrument(), position.listing());
+        else workspace.pick(position.position().instrumentId());
+    }
+
+    /** For the order window, whatever chain this one has. Commands run independently; anything depending on the selection must wait for this result. */
     private CompletableFuture<CommandResult> select(PositionValuation position) {
         String group = WorkspaceState.DEFAULT_GROUP;
         if (position.instrument() != null) {

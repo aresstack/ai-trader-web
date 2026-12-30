@@ -247,7 +247,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
         list = next == null || automatic != null ? null : own.stream().filter(each -> each.id().equals(next.id())).findFirst().orElse(null);
         fill();
-        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing(), !another));
+        workspace.picked().ifPresent(selection -> highlight(selection.listing(), !another));
         // Another list begins with what matters most on it, wherever the last one stood.
         if (another && view != null) view.toTop();
     }
@@ -286,7 +286,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     }
 
     private void onEvent(WorkspaceEvent event) {
-        if (event instanceof WorkspaceEvent.InstrumentSelected selected && WorkspaceState.DEFAULT_GROUP.equals(selected.group())) {
+        if (event instanceof WorkspaceEvent.InstrumentSelected selected && workspace.picksInto(selected.group())) {
             highlight(selected.selection().listing(), true);
         }
     }
@@ -433,7 +433,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         lined();
         arrange();
         view.mark(marked, true);
-        if (marked.isEmpty()) workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing(), false));
+        if (marked.isEmpty()) workspace.picked().ifPresent(selection -> highlight(selection.listing(), false));
     }
 
     private void lined() {
@@ -592,7 +592,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
 
         @Override public void order(WatchRow row) {
-            actions.chosen(row);
+            // The order ticket gets the value whatever chain this list has.
+            InstrumentTransfer entry = WatchTransfers.of(row);
+            workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, entry.instrument(), entry.listing()));
             workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
         }
 
@@ -628,7 +630,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final class Actions implements WatchActions {
         /**
          * A click hands the value to the linked windows and to the order ticket; windows with an instrument of their own or
-         * a colour stay as they are.
+         * a colour stay as they are. When this list wears a colour itself, it is the other way round.
          */
         @Override public void chosen(WatchRow row) {
             preview.hide();
@@ -642,7 +644,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
         private CompletableFuture<CommandResult> select(WatchRow row) {
             InstrumentTransfer entry = WatchTransfers.of(row);
-            return workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, entry.instrument(), entry.listing()));
+            return workspace.pick(entry.instrument(), entry.listing());
         }
 
         /** Two clicks: a new, independent chart on the venue of the entry. */

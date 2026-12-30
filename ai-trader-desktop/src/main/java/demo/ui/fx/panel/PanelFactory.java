@@ -67,7 +67,7 @@ public final class PanelFactory {
             }
             case ORDERS -> context.orders() == null
                     ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")
-                    : new OrdersPanel(state, context, workspace);
+                    : new OrdersPanel(context, workspace);
             case TIMEFRAMES -> new TimeframePanel(context);
             case WORLD -> demo.ui.fx.world.WorldFeature.panel(context, workspace)
                     .orElseGet(() -> placeholder("Weltlage", "Die Weltlage ist in dieser Umgebung nicht verfügbar."));

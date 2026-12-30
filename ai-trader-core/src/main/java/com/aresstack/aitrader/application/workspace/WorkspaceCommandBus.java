@@ -461,9 +461,9 @@ public final class WorkspaceCommandBus implements CommandBus {
      */
     private static WorkspaceCommand addressed(WorkspaceState state, WorkspaceCommand command) {
         if (!(command instanceof SelectInstrument pick) || !WorkspaceState.DEFAULT_GROUP.equals(pick.group())) return command;
-        PanelState list = window(state, pick.sourcePanelId()).filter(panel -> panel.kind().lists() && !panel.followsFocus()).orElse(null);
-        return list == null ? pick
-                : new SelectInstrument(list.selectionGroup(), pick.instrument(), pick.listing(), pick.instrumentId(), pick.sourcePanelId());
+        return window(state, pick.sourcePanelId()).filter(panel -> panel.kind().lists())
+                .<WorkspaceCommand>map(list -> new SelectInstrument(list.pickGroup(), pick.instrument(), pick.listing(), pick.instrumentId(), pick.sourcePanelId()))
+                .orElse(pick);
     }
 
     /** The window with this id, also for one of the views it hosts as a tab: those add their name after a colon. */

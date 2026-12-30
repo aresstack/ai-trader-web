@@ -77,6 +77,14 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         return group != null ? group : ownGroup(panelId);
     }
 
+    /**
+     * Key under which a pick in this panel's list is kept: the one all lists with a plain chain share, which the
+     * order ticket goes by too, or that of the panel's colour, or its own.
+     */
+    public String pickGroup() {
+        return followsFocus() ? WorkspaceState.DEFAULT_GROUP : selectionGroup();
+    }
+
     public Optional<String> groupIfLinked() {
         return Optional.ofNullable(group);
     }

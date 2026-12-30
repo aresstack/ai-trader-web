@@ -7,8 +7,6 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -677,7 +675,7 @@ final class AlertsPanel implements WorkspacePanel {
 
     private void select(Alert alert) {
         if (alert.instrument() == null) return;
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, alert.instrument(), alert.listing()));
+        workspace.pick(alert.instrument(), alert.listing());
     }
 
     private List<Row> selected() {

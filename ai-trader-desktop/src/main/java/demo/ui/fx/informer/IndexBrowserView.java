@@ -3,6 +3,7 @@ package demo.ui.fx.informer;
 import com.aresstack.aitrader.application.IndexAutoUpdate;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.MarketMap;
+import com.aresstack.aitrader.application.OverviewScope;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -11,6 +12,7 @@ import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketGeography;
 import com.aresstack.aitrader.domain.MarketIndex;
+import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
@@ -22,10 +24,12 @@ import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.ObservableMap;
 import javafx.collections.transformation.SortedList;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -46,20 +50,26 @@ import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.text.NumberFormat;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -68,6 +78,9 @@ import java.util.function.Function;
  * filtered together by text, region, country and sector. Opening it is enough: missing data is
  * loaded automatically, stored data shows at once and old data is refreshed in the background
  * ({@link IndexAutoUpdate}); the refresh button only forces an update now.
+ *
+ * <p>Region, country and sector, and an index the user clicks, hold for the windows linked with this one, and
+ * what is chosen in one of those holds here ({@link OverviewScope}); the text is the window's own.
  */
 public final class IndexBrowserView extends BorderPane implements AutoCloseable {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault());
@@ -94,6 +107,9 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     private final IndexAutoUpdate updates;
     private MarketMap market = MarketMap.empty();
     private MarketMap.Filter filter = MarketMap.Filter.ALL;
+    /** What the windows linked with this one are narrowed to, as far as this one has heard. */
+    private MarketScope scope = MarketScope.ALL;
+    private final ObservableMap<MarketScope.Part, String> gaps = FXCollections.observableMap(new EnumMap<>(MarketScope.Part.class));
     private Mode mode = Mode.INDEXES;
 
     private final ObservableList<MarketMap.IndexEntry> indexRows = FXCollections.observableArrayList();
@@ -126,6 +142,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     private final IconButton watchlist = new IconButton(Icons.STAR, "Mitglieder als Index-Watchlist anlegen oder abgleichen (Brokerverbindung nötig)");
     private final Subscription events;
     private final Subscription updateEvents;
+    private final PauseTransition stopped = new PauseTransition(Duration.millis(300));
     private boolean updatingChoices;
     private boolean rebuildRunning;
     private boolean rebuildAgain;
@@ -162,19 +179,19 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
             if (updatingChoices) return;
             MarketMap.Filter next = filter.withRegion(value);
             if (next.country() != null && !market.countries(next.region()).contains(next.country())) next = next.withCountry(null);
-            setFilter(next);
+            choose(next);
         });
         countryChoice.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updatingChoices) setFilter(filter.withCountry(value));
+            if (!updatingChoices) choose(filter.withCountry(value));
         });
         sectorChoice.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updatingChoices) setFilter(filter.withSector(value));
+            if (!updatingChoices) choose(filter.withSector(value));
         });
         resetFilters.getStyleClass().add("link-button");
         resetFilters.setId("market-reset");
         resetFilters.setOnAction(event -> {
             search.textProperty().set("");
-            setFilter(MarketMap.Filter.ALL);
+            choose(MarketMap.Filter.ALL);
         });
         FlowPane filters = new FlowPane(6, 4, regionChoice, countryChoice, sectorChoice, resetFilters);
         filters.getStyleClass().add("market-filters");
@@ -298,11 +315,22 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                 .explain(count, "So viele Werte des Index nennt Comdirect.").explain(stamp, "Von diesem Tag ist die Liste der Werte. Sie erneuert sich jede Woche von selbst.")
                 .install();
         indexTable.setRowFactory(table -> new TableRow<>() {
+            {
+                setOnMouseClicked(event -> {
+                    if (event.getButton() == MouseButton.PRIMARY && getItem() != null) choose(getItem());
+                });
+            }
+
             @Override protected void updateItem(MarketMap.IndexEntry item, boolean empty) {
                 super.updateItem(item, empty);
                 setTooltip(empty || item == null ? null : new Tooltip(indexTooltip(item)));
             }
         });
+        // With the arrow keys the user passes many rows; the one where they stop is meant.
+        indexTable.addEventHandler(KeyEvent.KEY_RELEASED, event -> {
+            if (event.getCode().isNavigationKey()) stopped.playFromStart();
+        });
+        stopped.setOnFinished(event -> Optional.ofNullable(indexTable.getSelectionModel().getSelectedItem()).ifPresent(this::choose));
         indexTable.setPlaceholder(new EmptyState(Icons.SEARCH, "Kein Index passt zu dieser Auswahl."));
         indexTable.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, value) -> {
             showMembers(value);
@@ -394,9 +422,9 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
             TreeItem<TreeRow> item = tree.getSelectionModel().getSelectedItem();
             if (item == null) return;
             TreeRow row = item.getValue();
-            if (row.index() != null) showIndex(row.index().index().isin());
+            if (row.index() != null) showIndex(row.index());
             else if (row.drill() != null) {
-                setFilter(row.drill());
+                choose(row.drill());
                 selectMode(Mode.COMPANIES);
             }
         });
@@ -494,6 +522,10 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
     private void apply(MarketMap next) {
         market = next;
+        // Which countries and sectors there are, only the data tells.
+        OverviewScope words = new OverviewScope(market);
+        filter = words.show(words.show(filter, scope.place()), scope.branch());
+        sayWhatIsMissing(words);
         refreshChoices();
         refreshViews();
         showUpdate(updates == null ? IndexAutoUpdate.Status.IDLE : updates.status());
@@ -506,12 +538,59 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         refreshViews();
     }
 
+    // -------------------------------------------------------------------------- linked windows
+
+    /** The user chose something here: it is shown at once and holds for the windows linked with this one. */
+    private void choose(MarketMap.Filter next) {
+        MarketScope before = OverviewScope.of(filter);
+        MarketScope chosen = OverviewScope.of(next);
+        setFilter(next);
+        if (workspace == null) return;
+        if (!Objects.equals(before.place(), chosen.place())) workspace.showPlace(chosen.place());
+        if (!Objects.equals(before.branch(), chosen.branch())) workspace.showBranch(chosen.branch());
+    }
+
+    /** An index the user clicked: its companies are meant. */
+    private void choose(MarketMap.IndexEntry entry) {
+        MarketIndex index = entry.index();
+        String name = context.overview() == null ? index.name()
+                : context.overview().commonName(new Instrument(index.isin(), index.name(), "", "", index.isin(), "", null, List.of()));
+        choose(filter.withPlace(entry.place(name)));
+    }
+
+    /**
+     * What the windows linked with this one are narrowed to now. Only what is new changes the choice here, so a region
+     * the user chose stays when another window chooses a line of business.
+     */
+    public void show(MarketScope next) {
+        MarketScope before = scope;
+        scope = next;
+        OverviewScope words = new OverviewScope(market);
+        MarketMap.Filter shown = filter;
+        if (!Objects.equals(before.place(), next.place())) shown = words.show(shown, next.place());
+        if (!Objects.equals(before.branch(), next.branch())) shown = words.show(shown, next.branch());
+        sayWhatIsMissing(words);
+        setFilter(shown);
+        filter.index().ifPresent(place -> select(place.index()));
+    }
+
+    /** What the overview cannot be narrowed to as things stand, each with the reason. */
+    public ObservableMap<MarketScope.Part, String> gaps() {
+        return gaps;
+    }
+
+    private void sayWhatIsMissing(OverviewScope words) {
+        Map<MarketScope.Part, String> missing = words.gaps(scope);
+        gaps.keySet().retainAll(missing.keySet());
+        gaps.putAll(missing);
+    }
+
     private void refreshChoices() {
         updatingChoices = true;
         try {
-            setChoices(regionChoice, market.regions(), filter.region());
-            setChoices(countryChoice, market.countries(filter.region()), filter.country());
-            setChoices(sectorChoice, market.sectors(), filter.sector());
+            setChoices(regionChoice, market.regions(), filter.area().map(MarketScope.Place::name).orElse(filter.region()));
+            setChoices(countryChoice, market.countries(filter), filter.country());
+            setChoices(sectorChoice, market.sectors(), filter.more().branch() == null ? filter.sector() : filter.more().branch().name());
             resetFilters.setVisible(filter.narrowing());
             resetFilters.setManaged(filter.narrowing());
         } finally {
@@ -519,17 +598,20 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         }
     }
 
+    /** @param selected stands at the end of the list where another window chose what has no name here */
     private static void setChoices(CompactComboBox<String> box, List<String> values, String selected) {
         List<String> items = new ArrayList<>();
         items.add(ALL);
         items.addAll(values);
+        if (selected != null && !values.contains(selected)) items.add(selected);
         if (!box.getItems().equals(items)) box.getItems().setAll(items);
-        box.setValue(selected == null || !values.contains(selected) ? ALL : selected);
+        box.setValue(selected == null ? ALL : selected);
     }
 
     private void refreshViews() {
         String selected = selectedIndex().map(MarketIndex::isin).orElse(null);
-        indexRows.setAll(market.indexes(filter));
+        List<MarketMap.IndexEntry> rows = market.indexes(filter);
+        if (!rows.equals(indexRows)) indexRows.setAll(rows);
         if (selected != null) {
             indexRows.stream().filter(entry -> entry.index().isin().equals(selected)).findFirst()
                     .ifPresentOrElse(entry -> indexTable.getSelectionModel().select(entry), () -> showMembers(null));
@@ -541,7 +623,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         updateStatus();
         if (mode == Mode.COMPANIES) loadMissingMembers();
         // A region or country choice needs to know where sector indexes belong: their members tell.
-        if (updates != null && (filter.region() != null || filter.country() != null)) {
+        if (updates != null && (filter.region() != null || filter.country() != null || filter.area().isPresent())) {
             List<String> unplaced = market.unplaced().stream().map(entry -> entry.index().isin()).toList();
             if (!unplaced.isEmpty()) context.worker().execute(() -> updates.ensureMembers(unplaced));
         }
@@ -583,10 +665,10 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     }
 
     private void updateCompaniesCaption() {
-        List<MarketMap.IndexEntry> missing = market.withoutMembers(filter.withText(null));
+        List<MarketMap.IndexEntry> missing = market.withoutMembers(filter);
         String text = NumberFormat.getIntegerInstance(Locale.GERMANY).format(companyRows.size()) + " Unternehmen";
-        if (filter.sector() != null) text += " · Branche aus der Zugehörigkeit zu Branchenindizes";
-        if (filter.country() != null || filter.region() != null) text += " · Land = Sitzland laut ISIN";
+        if (filter.sector() != null || filter.more().branch() != null) text += " · Branche aus der Zugehörigkeit zu Branchenindizes";
+        if (filter.country() != null || filter.region() != null || filter.area().isPresent()) text += " · Land = Sitzland laut ISIN";
         if (!missing.isEmpty()) text += " · Mitglieder von " + missing.size() + " Indizes fehlen noch";
         companiesCaption.setText(text);
     }
@@ -600,7 +682,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         int shown = mode == Mode.COMPANIES ? companyRows.size() : indexRows.size();
         int total = mode == Mode.COMPANIES ? market.companies().size() : market.indexes().size();
         String what = mode == Mode.COMPANIES ? " Unternehmen" : " Indizes";
-        status.setText((filter.narrowing() ? number.format(shown) + " von " : "") + number.format(total) + what
+        status.setText((shown < total ? number.format(shown) + " von " : "") + number.format(total) + what
                 + " · Indexliste vom " + STAMP.format(market.catalog().collectedAt()) + " · " + market.catalog().source());
     }
 
@@ -611,7 +693,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
      */
     private void loadMissingMembers() {
         if (updates == null) return;
-        List<String> isins = market.indexes(filter.withText(null)).stream().map(entry -> entry.index().isin()).toList();
+        List<String> isins = market.behindCompanies(filter).stream().map(entry -> entry.index().isin()).toList();
         context.worker().execute(() -> updates.ensureMembers(isins));
     }
 
@@ -701,14 +783,18 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         if (next == Mode.COMPANIES) loadMissingMembers();
     }
 
-    /** Switch to the index list and select one index, clearing filters that would hide it. */
-    private void showIndex(String isin) {
-        if (market.indexes(filter).stream().noneMatch(entry -> entry.index().isin().equals(isin))) {
-            search.textProperty().set("");
-            setFilter(MarketMap.Filter.ALL);
-        }
+    /** The user wants to see the members of one index: in the index list, where it is selected. */
+    private void showIndex(MarketMap.IndexEntry entry) {
+        choose(entry);
         selectMode(Mode.INDEXES);
-        indexRows.stream().filter(entry -> entry.index().isin().equals(isin)).findFirst().ifPresent(entry -> {
+        select(entry.index().isin());
+    }
+
+    /** Selects an index in the list; a text the user searched for gives way when it would hide it. */
+    private void select(String isin) {
+        if (selectedIndex().filter(index -> index.isin().equalsIgnoreCase(isin)).isPresent()) return;
+        if (filter.text() != null && indexRows.stream().noneMatch(entry -> entry.index().isin().equalsIgnoreCase(isin))) search.textProperty().set("");
+        indexRows.stream().filter(entry -> entry.index().isin().equalsIgnoreCase(isin)).findFirst().ifPresent(entry -> {
             indexTable.getSelectionModel().select(entry);
             indexTable.scrollTo(entry);
         });
@@ -796,6 +882,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
     @Override public void close() {
         closed = true;
+        stopped.stop();
         events.close();
         updateEvents.close();
     }

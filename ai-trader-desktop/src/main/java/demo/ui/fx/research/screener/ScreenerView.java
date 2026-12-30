@@ -362,7 +362,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, hit) -> {
             // One selected hit sets the instrument of the linked windows: chart, news and finders follow.
             if (hit != null && hit.link != null && workspace != null && table.getSelectionModel().getSelectedItems().size() == 1) {
-                workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, hit.link.instrumentId()));
+                workspace.pick(hit.link.instrumentId());
             }
             // The other research views (sectors, map, calendar) follow the selected stock.
             if (hit != null && context != null && context.research() != null) context.research().focus().symbol(hit.row.symbol());
