@@ -296,7 +296,7 @@ public final class InstrumentFinder {
         Keys keys = wanted;
         forget();
         list(offered.isEmpty() ? null : text, HitRow.join(List.of(), null, offered));
-        boolean lacking = signedOut.isVisible();
+        boolean lacking = signedOut.lacking();
         say(lacking ? "" : InstrumentText.failure(failure), "");
         login.setVisible(lacking);
         take(named(offered), keys);

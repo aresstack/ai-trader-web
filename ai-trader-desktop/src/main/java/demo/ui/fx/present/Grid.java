@@ -267,13 +267,13 @@ public final class Grid {
 
     /**
      * Gives a column the room the window has none for, at the cost of less important ones, or brings back one that is
-     * switched off.
+     * switched off. A table that is scrolled sideways keeps the column in sight.
      *
      * @return takes it back; null when the column is on screen anyway
      */
     Runnable lend(TableColumnBase<?, ?> column) {
         TableColumns arranged = TableColumns.on(control);
-        if (column == null || arranged == null || shows(column)) return null;
+        if (column == null || arranged == null || shows(column) && !arranged.isScrolled()) return null;
         arranged.prefer(column, true);
         return () -> arranged.prefer(column, false);
     }
@@ -298,6 +298,9 @@ public final class Grid {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void scrollTo(TableColumnBase<?, ?> column) {
+        TableColumns arranged = TableColumns.on(control);
+        // Such a table has seen to it when the column was lent its room.
+        if (arranged != null && arranged.isScrolled()) return;
         if (control instanceof TableView table) table.scrollToColumn((TableColumn) column);
         else if (control instanceof TreeTableView tree) tree.scrollToColumn((TreeTableColumn) column);
     }

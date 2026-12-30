@@ -1,7 +1,9 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.application.watchlist.Personal;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.watchlist.WishPrice;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
@@ -46,5 +48,12 @@ final class Rows {
 
     static WatchRow row(String name, String group, String last, String before) {
         return row(name, group, last, before, 0, "");
+    }
+
+    /** The same row with what its user has written down. @param wish the price he waits for; null without one */
+    static WatchRow noted(WatchRow row, String note, String wish) {
+        Watched value = row.value();
+        WishPrice price = wish == null ? null : new WishPrice(value.key(), row.entry().instrumentName(), new BigDecimal(wish), "EUR", value.last().orElseThrow(), EVENING.toInstant());
+        return new WatchRow(value.noted(new Personal(note, price, false)), Map.of());
     }
 }

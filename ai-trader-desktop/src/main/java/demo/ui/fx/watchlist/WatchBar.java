@@ -44,6 +44,9 @@ final class WatchBar extends VBox {
 
         void order(WatchOrder order);
 
+        /** Whether anything on the list in the window has what decides this order. */
+        boolean known(WatchOrder order);
+
         void view(View view);
 
         void line(Line line);
@@ -92,6 +95,7 @@ final class WatchBar extends VBox {
         });
         for (WatchOrder each : WatchOrder.values()) order.add(each, each.label());
         order.setOnChosen(handler::order);
+        order.explain(WatchOrder::about, each -> each.missing() == null || handler.known(each) ? null : each.missing());
         view.add(View.AUTOMATIC, View.AUTOMATIC.label()).add(View.LINES, View.LINES.label()).add(View.TABLE, View.TABLE.label());
         view.setOnChosen(handler::view);
         Map<Line, String> labels = new LinkedHashMap<>();

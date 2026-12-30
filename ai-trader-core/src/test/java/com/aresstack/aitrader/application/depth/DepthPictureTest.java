@@ -118,7 +118,7 @@ class DepthPictureTest {
 
     @Test void aStepIsReadOut() {
         DepthPicture picture = picture(List.of(entry(BookSide.BID, "25.13", 400, 1, NOON), entry(BookSide.BID, "25.12", 1300, 12, NOON)), List.of(ask(null, 80)));
-        assertEquals("Geld 25,13 €: 400 Stück, 1 Auftrag", DepthText.step(picture.bids().getFirst(), "EUR"));
+        assertEquals("Geld 25,13 €: 400 Stück, 1 Order", DepthText.step(picture.bids().getFirst(), "EUR"));
         assertEquals("Brief ohne Limit: 80 Stück", DepthText.step(picture.asks().getFirst(), "EUR"));
         assertEquals("Bis hier 1.700 Stück, im Schnitt 25,12 USD", DepthText.upTo(picture.bids().getLast(), "USD"));
         assertTrue(DepthText.step(book().bids().getLast(), "EUR").endsWith("2.400 Stück, auffällig groß"));

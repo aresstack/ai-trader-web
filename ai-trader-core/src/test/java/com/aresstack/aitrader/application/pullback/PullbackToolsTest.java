@@ -208,6 +208,18 @@ class PullbackToolsTest {
         assertEquals("Zu „Unbekannt“ finde ich keine Aktie.", refused("pullback_explain", Map.of("security", "Unbekannt")));
     }
 
+    @Test void anInsolvencyIsNotComparedWithOrdinaryFalls() {
+        CauseFinding lost = CauseFinding.of(List.of(new PullbackCause(CauseKind.INSOLVENCY, "", List.of(CauseReport.at("r2", "Halden Micro files for bankruptcy", "Demo Wire",
+                Instant.parse("2026-03-16T12:05:00Z"), BERLIN, "", "en", true)), 0.9)), List.of(), List.of(), NOW);
+        Pullback row = fall("Halden Micro", -8, lost, null, null);
+        known = Optional.of(new PullbackCase(row, List.of(), null, null, List.of(), List.of(), Map.of(PullbackSpan.TODAY, -8.0), NOW));
+        String text = call("pullback_explain", Map.of("security", "Halden"));
+        assertTrue(text.contains("  Insolvenz oder Geldnot; „Halden Micro files for bankruptcy“"), text);
+        assertTrue(text.contains("Ähnliche Fälle und ein Einstieg: keine Angabe, mit einem gewöhnlichen Rückgang ist das nicht zu vergleichen."), text);
+        assertFalse(text.contains("Einstiegszone") || text.contains("noch nicht ausgewertet"), text);
+        assertFalse(PullbackReport.line(row).contains("Ähnliche Fälle"), PullbackReport.line(row));
+    }
+
     @Test void aWarrantIsAnsweredForTheShareBehindIt() {
         assertTrue(call("pullback_explain", Map.of("security", "DEMOWS")).startsWith("„Demo-Schein“ bezieht sich auf Halden Micro; betrachtet wird diese Aktie.\nHalden Micro ("));
     }

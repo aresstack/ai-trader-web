@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.pullback.PullbackText;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.PriceAdjustment;
+import com.aresstack.aitrader.domain.pullback.PullbackCause;
 import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackFacts;
 import com.aresstack.aitrader.domain.pullback.PullbackNature;
@@ -23,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Weighs what is known about a fall. Every argument names the figure it rests on, and the verdict
@@ -48,8 +50,17 @@ final class Judge {
     /** Everything a judgement can rest on; each part but the fall and its span may be null while it is not known. */
     record Facts(PullbackSpan span, PullbackDrop drop, String currency, PullbackParts parts, PriceAdjustment adjustment, PullbackTrend trend, PullbackPlan plan,
                  SimilarCases cases, CauseFinding finding, PullbackFacts company, LocalDate today) {
+        /** The kind of reason that decides: one over which everything may be lost, otherwise the most convincing one; null without any. */
         CauseKind cause() {
-            return finding == null ? null : finding.leading().map(cause -> cause.kind()).orElse(null);
+            return deciding().map(PullbackCause::kind).orElse(null);
+        }
+
+        Optional<PullbackCause> deciding() {
+            return finding == null ? Optional.empty() : finding.grave().or(finding::leading);
+        }
+
+        boolean grave() {
+            return finding != null && finding.grave().isPresent();
         }
 
         /** The kind of reason that changes what the company is worth for longer; null without one. */
@@ -85,6 +96,7 @@ final class Judge {
         if (facts.adjustment() != null && facts.adjustment().explains(facts.drop().percent())) {
             return new PullbackVerdict(Stance.NO_LOSS, facts.adjustment().kind().label());
         }
+        if (facts.grave()) return grave(facts.cause());
         if (facts.trend() == null) return null;
         Turn turn = facts.trend().turn();
         Double distance = facts.distance();
@@ -107,6 +119,11 @@ final class Judge {
         if (later != null && later.edge() >= EDGE && !below) return look("im Aufwärtstrend, ähnliche Fälle holten auf");
         if (turn == Turn.FALLING) return wait(below ? "fällt noch, unter dem 200-Tage-Schnitt" : "fällt noch");
         return wait("unter dem 200-Tage-Schnitt");
+    }
+
+    /** Where shareholders may end up with nothing no chart makes a good moment to buy. */
+    private static PullbackVerdict grave(CauseKind kind) {
+        return avoid(kind.label() + (kind == CauseKind.INSOLVENCY ? ", für Aktionäre bleibt oft nichts übrig" : ", auf die Zahlen ist gerade kein Verlass"));
     }
 
     private static PullbackVerdict look(String reason) {
@@ -134,6 +151,8 @@ final class Judge {
         cases(facts, points);
         cause(facts, points);
         company(facts, points);
+        // No chart and no figure of last year speaks for a company that may be lost.
+        if (facts.grave()) points.removeIf(PullbackPoint::speaksFor);
         points.sort(Comparator.comparingInt(PullbackPoint::weight).reversed());
         return points;
     }
@@ -193,15 +212,37 @@ final class Judge {
             points.add(PullbackPoint.contra(3, lasting.label() + switch (lasting) {
                 case GUIDANCE -> ": Die Firma selbst rechnet mit weniger";
                 case CAPITAL -> ": Der Gewinn verteilt sich auf mehr Aktien";
+                case INSOLVENCY -> ": Für Aktionäre bleibt dabei oft nichts übrig";
+                case ACCOUNTS -> ": Auf die Zahlen der Firma ist gerade kein Verlass";
+                case DRUG -> ": Einnahmen, mit denen viele rechneten, kommen später oder nie";
+                case ORDER_LOST -> ": Dieser Umsatz fehlt auch in den nächsten Quartalen";
+                case DIVIDEND_CUT -> ": Die Firma braucht das Geld selbst";
                 default -> ": Ausgang und Kosten sind offen";
             }, source(facts)));
+        } else if (facts.cause() != null) {
+            PullbackPoint point = passing(facts.cause(), source(facts));
+            if (point != null) points.add(point);
         } else if (facts.finding() != null && facts.finding().state() == CauseFinding.State.NONE && facts.drop().percent() <= -4) {
             points.add(PullbackPoint.contra(1, "Kein Grund gefunden, der Rückgang ist nicht erklärt", ""));
         }
     }
 
+    /** What to keep in mind about a reason that goes by; null when the headline says it all. */
+    private static PullbackPoint passing(CauseKind kind, String source) {
+        return switch (kind) {
+            case SHORT_SELLER -> PullbackPoint.contra(2, "Leerverkäufer verdienen an fallenden Kursen, ob ihre Vorwürfe stimmen, ist offen", source);
+            case INCIDENT -> PullbackPoint.contra(1, kind.label() + ": Was das kostet, steht noch nicht fest", source);
+            case DELAY -> PullbackPoint.contra(1, kind.label() + ": Einnahmen kommen später als gedacht", source);
+            case PURCHASE -> PullbackPoint.contra(1, kind.label() + ": Er kostet erst einmal Geld, ob er sich lohnt, zeigt sich später", source);
+            case WRITE_DOWN -> PullbackPoint.pro(1, kind.label() + ": Sie senkt den Gewinn einmal, Geld fließt dabei nicht ab", source);
+            case INDEX_EXIT -> PullbackPoint.pro(1, kind.label() + ": Fonds müssen verkaufen, am Geschäft ändert sich nichts", source);
+            case SPIN_OFF -> PullbackPoint.pro(2, kind.label() + ": Steht der neue Teil schon als eigene Aktie im Handel, ist der Abschlag dafür kein Verlust", source);
+            default -> null;
+        };
+    }
+
     private static String source(Facts facts) {
-        return facts.finding().leading().flatMap(cause -> cause.report()).map(report -> report.source()).orElse("");
+        return facts.deciding().flatMap(PullbackCause::report).map(report -> report.source()).orElse("");
     }
 
     private static void company(Facts facts, List<PullbackPoint> points) {

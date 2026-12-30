@@ -12,6 +12,7 @@ import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ListChangeListener;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
@@ -27,6 +28,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -52,6 +54,10 @@ public final class WatchTable implements WatchView {
     private final TableColumns fit;
     private final WatchLayout layout;
     private final WatchActions actions;
+    /** The columns for what the user writes himself that he has switched on although nothing is written yet. */
+    private final Set<QuoteColumn> asked = EnumSet.noneOf(QuoteColumn.class);
+    /** Those in which something is written on the list on screen. */
+    private final Set<QuoteColumn> written = EnumSet.noneOf(QuoteColumn.class);
     /** Whether the list has groups at all. */
     private boolean grouped;
     /** The table follows its window at the moment; what it reports meanwhile is not the user's doing. */
@@ -92,8 +98,30 @@ public final class WatchTable implements WatchView {
         } finally {
             following = false;
         }
+        showPersonal();
+        fit.onUserChange(this::showPersonal);
         table.getVisibleLeafColumns().addListener((ListChangeListener<TreeTableColumn<WatchRow, ?>>) change -> arrangeCells());
         arrangeCells();
+    }
+
+    /** A column for what the user writes himself only takes room once he has written something, or while he wants to. */
+    private void showPersonal() {
+        boolean before = following;
+        following = true;
+        try {
+            columns.forEach((quote, column) -> {
+                if (quote.personal()) fit.show(column, written.contains(quote) || asked.contains(quote));
+            });
+        } finally {
+            following = before;
+        }
+    }
+
+    /** @param rows all of the list, also those a search hides: a column does not come and go with every letter */
+    void noted(Collection<WatchRow> rows) {
+        written.clear();
+        for (QuoteColumn quote : columns.keySet()) if (quote.personal() && rows.stream().anyMatch(row -> row.raw(quote) != null)) written.add(quote);
+        showPersonal();
     }
 
     /** The boxes stand at the left edge, whichever column is there. Groups fold in the name, or in the number that stands for it. */
@@ -110,7 +138,7 @@ public final class WatchTable implements WatchView {
         TableColumns fitted = TableColumns.of(table, new Memory()).fills(columns.get(QuoteColumn.NAME))
                 .names(of(QuoteColumn.NAME, QuoteColumn.WKN, QuoteColumn.ISIN))
                 .always(of(QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT))
-                .optional(of(QuoteColumn.CHANGE, QuoteColumn.LINE, QuoteColumn.ALERT, QuoteColumn.NEXT_DATE, QuoteColumn.TIME,
+                .optional(of(QuoteColumn.CHANGE, QuoteColumn.WISH, QuoteColumn.LINE, QuoteColumn.ALERT, QuoteColumn.NOTE, QuoteColumn.NEXT_DATE, QuoteColumn.TIME,
                         QuoteColumn.SINCE_ADDED, QuoteColumn.YEAR_RANGE, QuoteColumn.BID, QuoteColumn.ASK, QuoteColumn.SPREAD,
                         QuoteColumn.HIGH, QuoteColumn.LOW, QuoteColumn.PREVIOUS_CLOSE, QuoteColumn.OPEN, QuoteColumn.VOLUME_RATIO, QuoteColumn.VOLUME,
                         QuoteColumn.BID_SIZE, QuoteColumn.ASK_SIZE, QuoteColumn.EXCHANGE, QuoteColumn.VENUE, QuoteColumn.WKN,
@@ -152,6 +180,7 @@ public final class WatchTable implements WatchView {
         } finally {
             following = false;
         }
+        showPersonal();
         showOrder();
     }
 
@@ -323,6 +352,10 @@ public final class WatchTable implements WatchView {
         if (item != null && visible(item)) flow.reveal(table.getRow(item));
     }
 
+    @Override public Optional<Node> place(WatchRow row) {
+        return flow.cell(row);
+    }
+
     private boolean visible(TreeItem<WatchRow> item) {
         TreeItem<WatchRow> parent = item.getParent();
         while (parent != null && parent != table.getRoot()) {
@@ -367,19 +400,19 @@ public final class WatchTable implements WatchView {
             WatchlistSettings settings = layout.now();
             List<String> order = new ArrayList<>();
             Map<String, Double> widths = new HashMap<>();
-            Set<String> hidden = new LinkedHashSet<>(), asked = new LinkedHashSet<>();
+            Set<String> hidden = new LinkedHashSet<>(), on = new LinkedHashSet<>();
             for (ColumnLayout column : settings.columns()) {
                 QuoteColumn quote = QuoteColumn.parse(column.id()).orElseThrow();
                 if (!quote.shown()) continue;
                 String name = COLUMN_ID + quote.id();
                 order.add(name);
                 if (quote != QuoteColumn.NAME && Math.abs(column.width() - quote.defaultWidth()) > 0.5) widths.put(name, column.width());
-                if (column.visible() && !quote.defaultVisible()) asked.add(name);
+                if (column.visible() && (!quote.defaultVisible() || asked.contains(quote))) on.add(name);
                 if (!column.visible() && quote.defaultVisible()) hidden.add(name);
             }
             List<ColumnMemory.Sort> sort = QuoteColumn.parse(settings.sortColumn()).filter(QuoteColumn::shown)
                     .map(quote -> List.of(new ColumnMemory.Sort(COLUMN_ID + quote.id(), !settings.sortAscending()))).orElse(List.of());
-            return new ColumnMemory.Layout(order, widths, hidden, asked, sort);
+            return new ColumnMemory.Layout(order, widths, hidden, on, sort);
         }
 
         @Override public void save(ColumnMemory.Layout chosen) {
@@ -389,6 +422,8 @@ public final class WatchTable implements WatchView {
             List<ColumnLayout> next = new ArrayList<>();
             for (QuoteColumn quote : order) {
                 String name = COLUMN_ID + quote.id();
+                if (quote.personal() && chosen.shown().contains(name)) asked.add(quote);
+                else asked.remove(quote);
                 boolean visible = chosen.shown().contains(name) || quote.defaultVisible() && !chosen.hidden().contains(name);
                 next.add(new ColumnLayout(quote.id(), visible, chosen.widths().getOrDefault(name, quote.defaultWidth())));
             }
