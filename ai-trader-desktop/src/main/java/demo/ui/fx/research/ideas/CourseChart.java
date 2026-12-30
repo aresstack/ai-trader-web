@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.DoubleFunction;
+import java.util.function.Function;
 
 /**
  * How a few sums developed over the same days: a line for each, with its name and its newest value at the right end.
@@ -49,6 +50,8 @@ final class CourseChart extends Region implements Presentable {
 
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM", Locale.GERMANY);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
+    /** The height of a picture beside a name. */
+    static final double SIGN = 16;
     private static final double TOP = 6, BOTTOM = 16, GAP = 6, LABEL = 15;
 
     private final String heading;
@@ -60,10 +63,20 @@ final class CourseChart extends Region implements Presentable {
     private Scale scale;
     private String pointed;
     private Painted painted;
+    private final Function<String, Node> signs;
+    /** The height a name takes, with its picture. */
+    private final double label;
 
     /** @param heading what the lines are, for the advisors */
     CourseChart(String heading) {
+        this(heading, null);
+    }
+
+    /** @param signs a small picture beside the name of a line, {@value #SIGN} pixels high, found by the line's id; {@code null} for no pictures */
+    CourseChart(String heading, Function<String, Node> signs) {
         this.heading = heading;
+        this.signs = signs == null ? id -> null : signs;
+        label = signs == null ? LABEL : SIGN + 2;
         getStyleClass().add("course-chart");
         pointer.getStyleClass().add("pointer");
         pointer.setVisible(false);
@@ -121,6 +134,7 @@ final class CourseChart extends Region implements Presentable {
         for (Course course : courses) {
             Label name = new Label(course.name() + " " + words.apply(course.steps().getLast().value()));
             name.getStyleClass().addAll("course-name", course.style());
+            name.setGraphic(signs.apply(course.id()));
             add(name);
             names.add(name);
         }
@@ -182,9 +196,9 @@ final class CourseChart extends Region implements Presentable {
         order.sort(Comparator.comparingDouble(i -> scale.y(courses.get(i).steps().getLast().value())));
         double free = 0;
         for (int i : order) {
-            double top = Math.max(free, Math.min(getHeight() - LABEL * (order.size() - order.indexOf(i)), scale.y(courses.get(i).steps().getLast().value()) - LABEL / 2));
+            double top = Math.max(free, Math.min(getHeight() - label * (order.size() - order.indexOf(i)), scale.y(courses.get(i).steps().getLast().value()) - label / 2));
             place(names.get(i), x, top);
-            free = top + LABEL;
+            free = top + label;
         }
     }
 
@@ -242,7 +256,7 @@ final class CourseChart extends Region implements Presentable {
     private Bounds spot(String id) {
         return courses.stream().filter(course -> course.id().equals(id)).findFirst().map(course -> {
             Step last = course.steps().getLast();
-            return (Bounds) new BoundingBox(scale.x(last.day()) - 30, scale.y(last.value()) - LABEL / 2, getWidth() - scale.x(last.day()) + 30, LABEL);
+            return (Bounds) new BoundingBox(scale.x(last.day()) - 30, scale.y(last.value()) - label / 2, getWidth() - scale.x(last.day()) + 30, label);
         }).orElse(null);
     }
 

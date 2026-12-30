@@ -1,6 +1,7 @@
 package demo.ui.fx.ui;
 
 import demo.ui.fx.toolwindow.Icons;
+import javafx.beans.value.ChangeListener;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckBox;
@@ -46,6 +47,7 @@ public final class ControlMenu {
         if (!control.isManaged()) return;
         switch (control) {
             case ToggleSwitch toggle -> items.add(tick(toggle.text(), toggle.isSelected(), toggle, () -> toggle.setSelected(!toggle.isSelected())));
+            case NotedComboBox<?> choice -> items.add(noted(choice));
             case ComboBox<?> choice -> items.add(choice(choice));
             case ChoiceBox<?> choice -> items.add(choice(choice));
             case ValueChip chip -> {
@@ -77,15 +79,38 @@ public final class ControlMenu {
         return item;
     }
 
-    private static <T> MenuItem choice(ComboBox<T> choice) {
+    private static <T> Menu choice(ComboBox<T> choice) {
         return values(name(choice), choice.getItems(), choice.getValue(), choice.getConverter(), choice, choice::setValue);
+    }
+
+    /** While the values are on screen each says what the choice knows about it. */
+    private static <T> MenuItem noted(NotedComboBox<T> choice) {
+        Menu menu = choice((ComboBox<T>) choice);
+        List<T> values = List.copyOf(choice.getItems());
+        ChangeListener<Object> write = (observable, before, now) -> {
+            for (int k = 0; k < values.size(); k++) {
+                String words = choice.note(values.get(k)).words();
+                // Two spaces end the name, so an advisor finds the entry by its name alone.
+                menu.getItems().get(k).setText(words(values.get(k), choice.getConverter()) + (words.isEmpty() ? "" : "  ·  " + words));
+            }
+        };
+        menu.setOnShowing(event -> {
+            choice.notesProperty().addListener(write);
+            choice.inMenu(true);
+            write.changed(null, null, null);
+        });
+        menu.setOnHidden(event -> {
+            choice.notesProperty().removeListener(write);
+            choice.inMenu(false);
+        });
+        return menu;
     }
 
     private static <T> MenuItem choice(ChoiceBox<T> choice) {
         return values(name(choice), choice.getItems(), choice.getValue(), choice.getConverter(), choice, choice::setValue);
     }
 
-    private static <T> MenuItem values(String name, List<T> values, T chosen, StringConverter<T> words, Control control, Consumer<T> choose) {
+    private static <T> Menu values(String name, List<T> values, T chosen, StringConverter<T> words, Control control, Consumer<T> choose) {
         Menu menu = new Menu(chosen == null ? name : name + ": " + words(chosen, words));
         for (T value : values) {
             RadioMenuItem item = new RadioMenuItem(words(value, words));

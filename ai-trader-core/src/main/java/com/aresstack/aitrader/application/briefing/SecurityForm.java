@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.briefing;
 
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.product.ProductKinds;
 
 import java.util.Locale;
 
@@ -40,12 +41,11 @@ public enum SecurityForm {
     public static SecurityForm of(Instrument instrument) {
         if (instrument == null) return OTHER;
         if (instrument.isIndex()) return INDEX;
+        if (ProductKinds.derived(instrument)) return DERIVATIVE;
         String type = instrument.type().strip().toLowerCase(Locale.ROOT);
-        if (type.contains("schein") || type.contains("zertifikat") || type.contains("warrant") || type.contains("certificate")
-                || type.contains("knock") || type.contains("turbo") || type.contains("hebelprodukt")) return DERIVATIVE;
         if (type.contains("etf") || type.contains("fonds") || type.contains("fund") || type.contains("etc") || type.contains("etn")) return FUND;
         if (type.isEmpty() || type.contains("aktie") || type.contains("stock") || type.contains("share") || type.contains("equity")
-                || type.contains("adr") || type.contains("gdr")) return STOCK;
+                || type.contains("adr") || type.contains("gdr") || type.contains("genuss") || type.contains("partizipation")) return STOCK;
         return OTHER;
     }
 }
