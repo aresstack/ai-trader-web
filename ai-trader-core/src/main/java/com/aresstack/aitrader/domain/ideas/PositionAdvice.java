@@ -20,6 +20,8 @@ public record PositionAdvice(HeldPosition position, Action action, String senten
         /** Said first because it cannot wait. */
         EXIT("Aussteigen"),
         TAKE_PARTIAL("Teilgewinn mitnehmen"),
+        /** The share is worth keeping, the warrant is not: it runs out of time. */
+        SWITCH("Schein wechseln"),
         TRAIL_STOP("Stopp nachziehen"),
         LET_RUN("Laufen lassen"),
         /** Without prices nothing is said rather than guessed. */
@@ -43,6 +45,11 @@ public record PositionAdvice(HeldPosition position, Action action, String senten
         reasons = List.copyOf(reasons);
         objections = List.copyOf(objections);
         dates = dates == null ? List.of() : List.copyOf(dates);
+    }
+
+    /** What to do in a few words. */
+    public String title() {
+        return action == Action.TRAIL_STOP && position.stop() == null ? "Stopp setzen" : action.label();
     }
 
     /** Distance of the suggested stop from the price, in percent of the price; empty without one of them. */

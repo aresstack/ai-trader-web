@@ -1,5 +1,8 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -12,9 +15,13 @@ import com.aresstack.aitrader.domain.PositionValuation.ValueSource;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,6 +78,36 @@ class ValueAccountPositionsTest {
         assertNull(dollar.unrealisedProfit());
         assertEquals("USD", dollar.priceCurrency());
         assertEquals(0, new BigDecimal("80").compareTo(dollar.costBasis()));
+    }
+
+    /** One dollar is 0.80 euros and one pound 1.25. */
+    @Test void aCalculatedValueInAnotherCurrencyIsConverted() {
+        ValueAccountPositions converting = new ValueAccountPositions(new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB",
+                List.of(LocalDate.of(2026, 12, 18)), Map.of("USD", new double[] {1.25}, "GBP", new double[] {0.80}))), Clock.fixed(NOW, ZoneOffset.UTC), Runnable::run));
+        AccountPosition noValue = position("SYN-2", "4", "15", null);
+
+        PositionValuation dollar = converting.value(noValue, "EUR", instrument("SYN-2", "1"), null, quote("SYN-2", "USD", "25", NOW), NOW);
+        assertEquals(ValueSource.CALCULATED, dollar.valueSource());
+        assertEquals(0, new BigDecimal("80").compareTo(dollar.marketValue()), "100 dollars: " + dollar.marketValue());
+        assertEquals(0, new BigDecimal("20").compareTo(dollar.unrealisedProfit()));
+        assertEquals(new BigDecimal("33.33"), dollar.unrealisedProfitPercent());
+        assertEquals("EUR", dollar.currency());
+        assertEquals("USD", dollar.priceCurrency(), "the price itself stays as the venue quotes it");
+
+        PositionValuation pence = converting.value(noValue, "EUR", instrument("SYN-2", "1"), null, quote("SYN-2", "GBX", "1600", NOW), NOW);
+        assertEquals(0, new BigDecimal("80").compareTo(pence.marketValue()), "64 pounds: " + pence.marketValue());
+
+        PositionValuation unknown = converting.value(noValue, "EUR", instrument("SYN-2", "1"), null, quote("SYN-2", "CHF", "25", NOW), NOW);
+        assertEquals(ValueSource.NONE, unknown.valueSource(), "without a rate nothing is guessed");
+
+        PositionValuation broker = converting.value(position("SYN-2", "4", "15", "79.50"), "EUR", instrument("SYN-2", "1"), null, quote("SYN-2", "USD", "25", NOW), NOW);
+        assertEquals(ValueSource.BROKER, broker.valueSource(), "the bank's own figure wins");
+        assertEquals(new BigDecimal("79.50"), broker.marketValue());
+
+        PositionValuation atBid = converting.value(position("SYN-2", "4", "15", "76.80"), "EUR", instrument("SYN-2", "1"), null,
+                bidAsk("SYN-2", "USD", "24.50", "24", "25"), NOW);
+        assertEquals(java.util.Set.of(PositionValuation.BasisPrice.BID), atBid.basis().matches(), "96 dollars at the bid");
+        assertEquals(new BigDecimal("80.00"), atBid.basis().atAsk());
     }
 
     @Test void marksOldOrUntimedQuotesAsStale() {

@@ -70,3 +70,24 @@
 .button.alert-offer:hover { -fx-background-color: -at-hover; -fx-border-color: -at-accent; }
 .alert-other { -fx-padding: 3 0 2 0; -fx-border-color: -at-border transparent transparent transparent; }
 .alert-other .icon-button { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
+
+/* ── The window of the alarms ── */
+.alerts .table-cell.alert-state { -fx-padding: 0; -fx-alignment: center; }
+.alerts .alert-state .icon-button { -fx-min-width: 22; -fx-pref-width: 22; -fx-max-width: 22; -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20; }
+.alerts .table-row-cell.alert-fresh .table-cell { -fx-font-weight: bold; }
+.alerts .table-row-cell.alert-fresh .alert-state .icon { -fx-stroke: -at-warn; -fx-stroke-width: 2.2; }
+.alerts .table-row-cell.alert-proposed .alert-state .icon { -fx-stroke: -at-accent; }
+.alerts .table-row-cell.alert-quiet .table-cell { -fx-text-fill: -at-text-faint; }
+.alerts .table-row-cell.alert-quiet .icon, .alerts .table-row-cell.alert-quiet .alert-course { -fx-opacity: 0.55; }
+.alerts .table-cell.alert-close { -fx-font-weight: bold; }
+.alerts .table-cell.alert-stand { -fx-graphic-text-gap: 4; }
+.alerts .alert-answers { -fx-alignment: center-right; }
+.alerts .alert-answers .icon-button { -fx-min-width: 20; -fx-pref-width: 20; -fx-max-width: 20; -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20; }
+/* Without room for the column "Alarm" it stands below the name. */
+.alerts .two-lines .table-row-cell { -fx-cell-size: 38; }
+.alerts .alert-both { -fx-alignment: center-left; }
+.alerts .alert-about { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.alerts .table-row-cell.alert-quiet .label { -fx-text-fill: -at-text-faint; }
+.alert-course .way { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.2; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; -fx-fill: null; }
+.alert-course .end { -fx-fill: -at-text-muted; -fx-stroke: null; }
+.alert-course .mark { -fx-stroke: -at-warn; -fx-stroke-width: 1; -fx-stroke-dash-array: 2 2; }

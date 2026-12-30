@@ -105,7 +105,7 @@ public final class FallSource implements IdeaSource {
             case PASSING -> idea.because(new IdeaReason(ID, cause.kind() == CauseKind.SECTOR ? ReasonOrigin.SECTOR : ReasonOrigin.NEWS,
                     cause.kind() == CauseKind.SECTOR ? "Gefallen ist die ganze Branche, nicht nur diese Aktie." : "Gefallen ist der ganze Markt, nicht nur diese Aktie.",
                     basis, 12, link));
-            case COMPANY -> idea.but(new IdeaReason(ID, ReasonOrigin.NEWS, "Grund des Rückgangs: " + cause.kind().label() + ". „" + cause.text() + "“", basis, 6, link));
+            case COMPANY -> idea.but(new IdeaReason(ID, ReasonOrigin.NEWS, "Grund des Rückgangs, " + cause.kind().label() + ": „" + cause.text() + "“", basis, 6, link));
             case LASTING -> idea.but(new IdeaReason(ID, ReasonOrigin.NEWS, "Der Rückgang hat einen bleibenden Grund, " + cause.kind().label() + ": „" + cause.text() + "“", basis, 13, link));
             case NONE -> { }
         }

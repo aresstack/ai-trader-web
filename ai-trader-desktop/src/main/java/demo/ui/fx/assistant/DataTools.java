@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.data.CalendarTools;
+import com.aresstack.aitrader.application.tools.data.EarningsTools;
 import com.aresstack.aitrader.application.tools.data.NamedSecurities;
 import com.aresstack.aitrader.application.tools.data.PlanTools;
 import com.aresstack.aitrader.application.tools.data.QuoteTools;
@@ -46,6 +47,7 @@ public final class DataTools {
                 context.worker(), clock, zone).register(toolbox);
         new CalendarTools(securities, () -> services.find(CalendarReader.class), () -> services.findOr(UpcomingEvents.class, UpcomingEvents.none()), clock, zone)
                 .register(toolbox);
+        new EarningsTools(securities, () -> services.findOr(UpcomingEvents.class, UpcomingEvents.none()), clock, zone).register(toolbox);
         new PlanTools(securities, context.overview(), context.listingPreference(), context.trading(),
                 () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard), rates, links, products, clock, zone)
                 .register(toolbox);

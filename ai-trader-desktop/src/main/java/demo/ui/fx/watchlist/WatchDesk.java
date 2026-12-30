@@ -1,0 +1,245 @@
+package demo.ui.fx.watchlist;
+
+import com.aresstack.aitrader.adapter.local.watchlist.JsonFiguresStore;
+import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.briefing.NewsRanking;
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.application.watchlist.AlarmHints;
+import com.aresstack.aitrader.application.watchlist.DayLines;
+import com.aresstack.aitrader.application.watchlist.FiguresBook;
+import com.aresstack.aitrader.application.watchlist.HoldingHints;
+import com.aresstack.aitrader.application.watchlist.NextDate;
+import com.aresstack.aitrader.application.watchlist.PriceHints;
+import com.aresstack.aitrader.application.watchlist.WatchDates;
+import com.aresstack.aitrader.application.watchlist.WatchFigures;
+import com.aresstack.aitrader.application.watchlist.WatchHints;
+import com.aresstack.aitrader.application.watchlist.WatchNews;
+import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.domain.AccountPortfolio;
+import com.aresstack.aitrader.domain.AccountPosition;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.events.EventKind;
+import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.workspace.DesktopContext;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.stream.Stream;
+
+/**
+ * What all watchlist windows share: the daily figures and the small lines of the values, their dates and news, and the hints
+ * everybody contributes. There is one for the whole program, so ten windows ask the broker no more than one. The windows get
+ * it from {@link #of}; without the feature, e.g. in tests, they get one that knows nothing and asks nobody.
+ */
+public final class WatchDesk {
+    /** The broker dates its daily candles in its own time zone, whatever the venue. */
+    private static final ZoneId BROKER_ZONE = ZoneId.of("Europe/Berlin");
+    /** Requests in a row leave the broker room for what the user does meanwhile. */
+    private static final Duration PAUSE = Duration.ofMillis(40);
+    private static final Duration NEWS_EVERY = Duration.ofMinutes(4);
+    /** The calendar is filled this far ahead when nobody has opened it yet. */
+    private static final int CALENDAR_DAYS = 8;
+
+    private final DesktopContext context;
+    private final Clock clock;
+    private final WatchHints hints;
+    private final FiguresBook figures;
+    private final DayLines lines;
+    private final boolean complete;
+    private WatchDates dates;
+    private WatchNews news;
+    private boolean opened;
+
+    private WatchDesk(DesktopContext context, Clock clock, WatchHints hints, FiguresBook figures, DayLines lines, boolean complete) {
+        this.context = context;
+        this.clock = clock;
+        this.hints = hints;
+        this.figures = figures;
+        this.lines = lines;
+        this.complete = complete;
+    }
+
+    /** The one of the running program. */
+    static WatchDesk of(ResearchSetup setup) {
+        DesktopContext context = setup.context();
+        Clock clock = setup.environment().clock();
+        Path folder = setup.folder("watchlist");
+        FiguresBook figures = new FiguresBook((listing, from) -> daily(context.overview(), listing, from), new WatchPatterns(),
+                new JsonFiguresStore(folder.resolve("cache").resolve("figures.json")), clock, context.worker(), PAUSE);
+        DayLines lines = new DayLines((listing, request) -> context.overview().history(listing, request).candles(), clock, context.worker(), PAUSE);
+        WatchHints hints = setup.services().find(WatchHints.class).orElseGet(WatchHints::new);
+        setup.services().provide(WatchHints.class, hints);
+        return new WatchDesk(context, clock, hints, figures, lines, true);
+    }
+
+    /** What the windows of this program share. */
+    public static WatchDesk of(DesktopContext context) {
+        WatchDesk desk = context.research().find(WatchDesk.class).orElse(null);
+        if (desk == null) {
+            Clock clock = Clock.systemUTC();
+            Executor nobody = task -> { };
+            desk = new WatchDesk(context, clock, context.research().find(WatchHints.class).orElseGet(WatchHints::new),
+                    new FiguresBook((listing, from) -> List.of(), null, FiguresBook.Store.inMemory(), clock, nobody, Duration.ZERO),
+                    new DayLines((listing, request) -> List.of(), clock, nobody, Duration.ZERO), false);
+        }
+        desk.open();
+        return desk;
+    }
+
+    /** The first window finds every other part of the program installed, whatever the order they were started in. */
+    private void open() {
+        if (opened || !complete) return;
+        opened = true;
+        context.research().find(EventCalendar.class).ifPresent(calendar -> {
+            dates = new WatchDates(calendar, context.worker());
+            hints.register(dates);
+            fill(calendar);
+        });
+        LiveNews feed = context.news();
+        if (feed != null) {
+            news = new WatchNews(feed::load, clock, context.worker(), NEWS_EVERY);
+            NewsInGerman german = german();
+            news.language(german::shown);
+            german.onChange(() -> news.language(german::shown));
+            hints.register(news);
+        }
+        hints.register(new PriceHints(dates, news, context.research().find(Evidence.class).orElse(null)));
+        context.research().find(AlertDesk.class).ifPresent(desk -> hints.register(new AlarmHints(desk)));
+        holdings();
+        ConnectionController connection = context.connection();
+        if (connection == null) return;
+        connection.stateProperty().addListener((observable, before, state) -> connected(state));
+        connected(connection.state());
+    }
+
+    private void connected(ConnectionController.State state) {
+        boolean online = state == ConnectionController.State.CONNECTED;
+        figures.online(online);
+        lines.online(online);
+        if (news != null) news.online(online);
+    }
+
+    /** The calendar only knows what somebody has looked up; a list wants to know the next days without being asked. */
+    private void fill(EventCalendar calendar) {
+        if (!calendar.hasSources()) return;
+        LocalDate today = clock.instant().atZone(ZoneId.systemDefault()).toLocalDate();
+        // One day back: figures of last night are the reason for this morning's move.
+        context.worker().execute(() -> calendar.refresh(EventQuery.between(today.minusDays(1), today.plusDays(CALENDAR_DAYS))
+                .ofKinds(Set.of(EventKind.EARNINGS_RELEASE, EventKind.EX_DIVIDEND))));
+    }
+
+    private void holdings() {
+        AccountOverviewController accounts = context.accountOverview();
+        if (accounts == null) return;
+        HoldingHints held = new HoldingHints();
+        accounts.portfolioProperty().addListener((observable, before, portfolio) -> held.held(positions(portfolio)));
+        held.held(positions(accounts.portfolioProperty().get()));
+        hints.register(held);
+    }
+
+    private static Map<String, HoldingHints.Holding> positions(AccountPortfolio portfolio) {
+        Map<String, HoldingHints.Holding> positions = new HashMap<>();
+        if (portfolio == null) return positions;
+        for (AccountPosition position : portfolio.positions()) {
+            if (position.instrumentId() == null || position.quantity() == null) continue;
+            positions.put(position.instrumentId(), new HoldingHints.Holding(position.quantity(), position.averageCost(),
+                    portfolio.currency() == null ? "" : portfolio.currency()));
+        }
+        return positions;
+    }
+
+    private static List<DailyBar> daily(MarketOverview overview, Listing listing, LocalDate from) {
+        List<DailyBar> bars = new ArrayList<>();
+        for (Candle candle : overview.history(listing, new HistoryRequest(from, AggregationPeriod.ONE_DAY)).candles()) {
+            if (candle.time() == null || candle.close() == null || candle.close().signum() <= 0) continue;
+            bars.add(new DailyBar(candle.time().atZone(BROKER_ZONE).toLocalDate(), candle.open(), candle.high(), candle.low(),
+                    candle.close(), candle.volume()));
+        }
+        return bars;
+    }
+
+    /** Whether figures, lines and hints will come at all; false without the feature. */
+    boolean complete() {
+        return complete;
+    }
+
+    WatchHints hints() {
+        return hints;
+    }
+
+    FiguresBook figures() {
+        return figures;
+    }
+
+    DayLines lines() {
+        return lines;
+    }
+
+    /** The dates of the values; empty without a calendar. */
+    Optional<WatchDates> dates() {
+        return Optional.ofNullable(dates);
+    }
+
+    /** The headlines about the values; empty without a feed. */
+    Optional<WatchNews> news() {
+        return Optional.ofNullable(news);
+    }
+
+    /**
+     * The headlines about a value in German; nobody is asked about one that nobody reads, so only a card that shows them
+     * wishes for them.
+     */
+    void wishGerman(WatchlistEntry entry) {
+        if (news == null) return;
+        // The heaviest one stands in a hint, the newest one below.
+        german().wish(Stream.concat(news.about(entry).stream().limit(1), news.latest(entry).stream()).map(NewsRanking.Ranked::headline).distinct().toList());
+    }
+
+    private NewsInGerman german() {
+        return context.research().findOr(NewsInGerman.class, NewsInGerman.none());
+    }
+
+    ZonedDateTime now() {
+        return clock.instant().atZone(ZoneId.systemDefault());
+    }
+
+    /**
+     * Everything known about a value at this moment, its hints included. From memory, so it may be asked at any time.
+     *
+     * @param before what was known until now; null for a value that has just come. Its price stays, one that was only
+     *               remembered is looked up again
+     */
+    Watched look(WatchlistEntry entry, Watched before) {
+        ZonedDateTime now = now();
+        NextDate next = dates == null ? null : dates.next(entry, now).orElse(null);
+        WatchFigures known = figures.of(entry.listing()).orElse(null);
+        boolean delivered = before != null && before.price() != null && !before.remembered();
+        MarketDataSnapshot price = delivered ? before.price() : known == null ? null : known.remembered(entry.listing());
+        Watched value = new Watched(entry, price, known, next, List.of(), now);
+        return value.withHints(hints.of(value));
+    }
+}

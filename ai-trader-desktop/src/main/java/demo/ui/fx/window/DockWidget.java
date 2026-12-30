@@ -88,6 +88,7 @@ public class DockWidget extends Region {
 
     private Runnable onClose;
     private Runnable onRefresh;
+    private Runnable onOptions;
 
     // undock state
     private boolean undocked = false;
@@ -147,7 +148,10 @@ public class DockWidget extends Region {
         optionsLabel = icon(demo.ui.fx.toolwindow.Icons.MORE, "Optionen");
         maximizeLabel = icon(demo.ui.fx.toolwindow.Icons.EXPAND, "Maximieren");
         maximizeLabel.setOnAction(e -> toggleMaximized());
-        optionsLabel.setOnAction(e -> optionsMenu.show(optionsLabel, Side.BOTTOM, 0, 0));
+        optionsLabel.setOnAction(e -> {
+            options();
+            optionsMenu.show(optionsLabel, Side.BOTTOM, 0, 0);
+        });
         minimizeLabel = icon(demo.ui.fx.toolwindow.Icons.MINIMIZE, "Minimieren (in die Statusleiste)");
         minimizeLabel.setId("window-minimize");
         minimizeLabel.setOnAction(e -> {
@@ -407,6 +411,17 @@ public class DockWidget extends Region {
      */
     public ContextMenu getOptionsMenu() {
         return optionsMenu;
+    }
+
+    /** @param onOptions fills the options menu; asked every time, because what a window offers depends on what it shows */
+    public void setOnOptions(Runnable onOptions) {
+        this.onOptions = onOptions;
+    }
+
+    /** What the options menu offers right now. */
+    public java.util.List<javafx.scene.control.MenuItem> options() {
+        if (onOptions != null) onOptions.run();
+        return optionsMenu.getItems();
     }
 
     public void setOnClose(Runnable onClose) {

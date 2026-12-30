@@ -5,19 +5,24 @@ import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.practice.PracticeInstrument;
 import demo.ui.fx.account.OrderText;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.workspace.DesktopContext;
 import javafx.scene.control.MenuItem;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
- * "Im Übungskonto kaufen" and "verkaufen" in the right-click menu of every security. Both open the order
- * ticket and never send by themselves. In a chart the price under the pointer goes along: a purchase waits
- * for it, a sale takes the profit above the present price and limits the loss below it.
+ * "Im Übungskonto kaufen" and "verkaufen" in the right-click menu of every security, and for a share or an index the
+ * products that fit it ({@link ProductMenu}). All of them open the order ticket and never send by themselves. In a
+ * chart the price under the pointer goes along: a purchase waits for it, a sale takes the profit above the present
+ * price and limits the loss below it.
  */
 final class PracticeActions {
     /** Comes first in the common menu, see {@link InstrumentActions#register}. */
@@ -26,15 +31,20 @@ final class PracticeActions {
     private PracticeActions() {
     }
 
-    static void register(PracticeDesk desk, InstrumentActions actions) {
-        actions.register("practice", ORDER, target -> items(desk, target));
+    /** @param problem told in German why a product could not be put into the ticket */
+    static void register(PracticeDesk desk, InstrumentActions actions, DesktopContext context, Consumer<String> problem) {
+        actions.register("practice", ORDER, target -> {
+            List<MenuItem> items = new ArrayList<>(items(desk, target));
+            // An index cannot be bought, only products on it.
+            ProductMenu.on(target, desk, context, problem).ifPresent(products -> items.add(items.isEmpty() ? 0 : 1, products));
+            return items;
+        });
     }
 
-    static List<MenuItem> items(PracticeDesk desk, InstrumentActions.Target target) {
+    private static List<MenuItem> items(PracticeDesk desk, InstrumentActions.Target target) {
         Instrument instrument = target.instrument();
-        // An index cannot be bought, only products on it.
         if (instrument.isIndex()) return List.of();
-        BigDecimal price = target.listing() == null ? null : target.price();
+        BigDecimal price = target.listing() == null || target.price() == null ? null : AlertText.rounded(target.price());
         MenuItem buy = new MenuItem("Im Übungskonto kaufen" + (price == null ? "" : " zu " + OrderText.price(price)));
         buy.setId("practice-buy");
         buy.setOnAction(event -> desk.prepare(new PracticeTicket(instrument, target.listing(), OrderDraft.Side.BUY, null, price, null, null, "")));
