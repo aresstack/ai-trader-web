@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.local.product.JsonProductLinkStore;
 import com.aresstack.aitrader.adapter.local.product.JsonProductMemoryStore;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.chart.PriceLines;
+import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.finder.FittingProducts;
@@ -17,22 +18,27 @@ import com.aresstack.aitrader.application.product.ProductLookup;
 import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.product.ProductSuccessors;
+import com.aresstack.aitrader.application.product.ProductTools;
 import com.aresstack.aitrader.application.product.ProductWatch;
 import com.aresstack.aitrader.application.research.ResearchServices;
-import com.aresstack.aitrader.application.trading.data.TradingData;
+import com.aresstack.aitrader.application.tools.data.NamedSecurities;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
+import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * Entry point of everything that ties a warrant, knock-out or certificate to its underlying: which security
@@ -69,20 +75,39 @@ public final class ProductFeature {
         services.provide(ProductDesk.class, products);
         services.provide(ProductMemory.class, memory);
         ProductActions.install(products, lines, services);
-        services.provide(ProductWatch.class, watch(setup, products, memory, connected));
+        List<ProductWatch.Depot> depots = depots(context);
+        services.provide(ProductWatch.class, watch(setup, products, depots, memory, connected));
+        tools(setup, products, depots, holdings);
     }
 
-    /** What the user hears of the products in their depot and in their practice accounts. */
-    private static ProductWatch watch(ResearchSetup setup, ProductDesk products, ProductMemory memory, AtomicBoolean connected) {
-        DesktopContext context = setup.context();
-        ResearchServices services = setup.services();
-        TradingData data = context.trading().data();
-        List<ProductWatch.Depot> depots = new ArrayList<>(List.of(new ProductWatch.Depot("", Holdings.of(data))));
+    /** The depot of the bank and, by its name, the money the user practises with. */
+    private static List<ProductWatch.Depot> depots(DesktopContext context) {
+        List<ProductWatch.Depot> depots = new ArrayList<>(List.of(new ProductWatch.Depot("", Holdings.of(context.trading().data()))));
         if (context.accountOverview() != null) {
             context.accountOverview().practice().ifPresent(practice -> depots.add(new ProductWatch.Depot("Übung", new PracticeHoldings(practice))));
         }
-        ProductWatch watch = new ProductWatch(products.links(), products.situations(), depots, () -> services.find(UpcomingEvents.class).orElseGet(UpcomingEvents::none),
-                data, connected::get, new KnockOutAlarms(() -> services.find(AlertDesk.class), memory), memory, setup.environment(),
+        return List.copyOf(depots);
+    }
+
+    /** What the advisors read and calculate; of the user's depots the one the windows show comes first. */
+    private static void tools(ResearchSetup setup, ProductDesk products, List<ProductWatch.Depot> depots, Holdings chosen) {
+        DesktopContext context = setup.context();
+        ResearchServices services = setup.services();
+        Supplier<NamedSecurities> securities = () -> new NamedSecurities(context.overview(), services.findOr(SecurityLookup.class, new SecurityLookup(List.of(), null)));
+        Supplier<List<ProductWatch.Depot>> own = () -> chosen.account().map(AccountId::new).filter(PracticeAccounts::isPractice).isPresent() ? depots.reversed() : depots;
+        new ProductTools(securities, products.links(), products.situations(), products.successors(), own, events(services),
+                (product, successors) -> Platform.runLater(() -> ProductCard.beside(services, product, successors)), setup.environment()).register(setup.tools());
+    }
+
+    /** Asked every time: the calendar is installed later than this. */
+    private static Supplier<UpcomingEvents> events(ResearchServices services) {
+        return () -> services.find(UpcomingEvents.class).orElseGet(UpcomingEvents::none);
+    }
+
+    /** What the user hears of the products in their depot and in their practice accounts. */
+    private static ProductWatch watch(ResearchSetup setup, ProductDesk products, List<ProductWatch.Depot> depots, ProductMemory memory, AtomicBoolean connected) {
+        ResearchServices services = setup.services();
+        ProductWatch watch = new ProductWatch(products.links(), products.situations(), depots, events(services), setup.context().trading().data(), connected::get, new KnockOutAlarms(() -> services.find(AlertDesk.class), memory), memory, setup.environment(),
                 new ProductNotices(services.findOr(Notifications.class, new Notifications()), services, setup.environment().clock()));
         everyMinute(watch::look);
         return watch;

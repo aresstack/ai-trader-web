@@ -3,6 +3,7 @@ package demo.ui.fx.research.lab;
 import com.aresstack.aitrader.application.python.Calculation;
 import com.aresstack.aitrader.application.python.PythonReport;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.ui.Ui;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Bounds;
 import javafx.geometry.Orientation;
@@ -31,7 +32,10 @@ import java.util.Optional;
 import java.util.function.IntConsumer;
 import java.util.regex.Pattern;
 
-/** A result as the user reads it: texts, tables and charts below each other, in the order in which the script showed them. */
+/**
+ * A result as the user reads it: texts, tables and charts below each other, in the order in which the script showed them.
+ * What a script says first is its answer and stands out.
+ */
 final class LabPage extends ScrollPane implements Presentable {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm");
     /** Charts are drawn with two dots per unit of the screen, so that they stay sharp on a fine one. */
@@ -42,6 +46,11 @@ final class LabPage extends ScrollPane implements Presentable {
     /** Lines whose words stand apart to be below those of the next line, or that rule off a table. */
     private static final Pattern COLUMNS = Pattern.compile("(?m)^\\s*\\S+( \\S+)* {3,}\\S.*\\R.*\\S {3,}\\S|^[=\\-]{20,}$");
     private static final double LETTERS = 12, SMALLEST_LETTERS = 9.5;
+    /** Several lines with gaps wider than between words: laid out by hand, so every letter has to be equally wide. */
+    private static final Pattern LAID_OUT = Pattern.compile("(?m)^ {2,}\\S|\\S {2,}\\S|\\t");
+    private static final Pattern BLANK_LINES = Pattern.compile("\\R(?:[ \\t]*\\R)+");
+    /** Longer than this it is a report and no answer. */
+    private static final int ANSWER_LINES = 3, ANSWER_LETTERS = 420;
 
     /** Its fixed letter width keeps printed columns below each other. */
     private static final String FIXED = Font.font("Consolas").getFamily().equals("Consolas") ? "Consolas" : "Monospaced";
@@ -83,7 +92,7 @@ final class LabPage extends ScrollPane implements Presentable {
         setFitToHeight(alone);
         for (PythonReport.Part part : report.parts()) {
             switch (part) {
-                case PythonReport.Text text -> add("Text", text.text().strip(), text(text.text()));
+                case PythonReport.Text text -> add("Text", text.text().strip(), text(text.text(), report.ok() && shown.isEmpty()));
                 case PythonReport.Table table -> table(table, alone);
                 case PythonReport.Picture picture -> add("Diagramm" + (picture.title().isEmpty() ? "" : " „" + picture.title() + "“"),
                         picture.about(), picture(picture, images.get(picture)));
@@ -115,13 +124,39 @@ final class LabPage extends ScrollPane implements Presentable {
         if (!more.isEmpty()) page.getChildren().add(line("Nicht gezeigt: " + String.join(" und ", more), "lab-note"));
     }
 
-    private Node text(String text) {
-        Label label = line(text.stripTrailing(), "lab-text");
-        label.setStyle(MONO);
+    /** @param first whether nothing stands above it, so that its first sentences are the answer */
+    private Node text(String text, boolean first) {
         MenuItem copy = new MenuItem("Text kopieren");
         copy.setOnAction(event -> LabFiles.copy(text));
-        label.setContextMenu(new ContextMenu(copy));
-        return COLUMNS.matcher(text).find() ? columns(label) : label;
+        ContextMenu menu = new ContextMenu(copy);
+        VBox blocks = new VBox();
+        blocks.getStyleClass().add("lab-blocks");
+        for (String block : blocks(text)) {
+            boolean columns = COLUMNS.matcher(block).find(), fixed = columns || laidOut(block);
+            boolean answer = first && !fixed && blocks.getChildren().isEmpty() && block.length() <= ANSWER_LETTERS && block.lines().count() <= ANSWER_LINES;
+            Label label = line(fixed ? block : Ui.unitsKept(block), answer ? "lab-answer" : fixed ? "lab-text" : "lab-prose");
+            if (fixed) label.setStyle(MONO);
+            label.setContextMenu(menu);
+            blocks.getChildren().add(columns ? columns(label) : label);
+        }
+        return blocks;
+    }
+
+    /** The paragraphs of a text. What is laid out by hand stays together, however many empty lines are in it. */
+    private static List<String> blocks(String text) {
+        List<String> blocks = new ArrayList<>();
+        boolean fixed = false;
+        for (String block : BLANK_LINES.split(text.stripTrailing().replaceFirst("^(?:[ \\t]*\\R)+", ""))) {
+            boolean laidOut = COLUMNS.matcher(block).find() || laidOut(block);
+            if (laidOut && fixed) blocks.add(blocks.removeLast() + "\n\n" + block);
+            else blocks.add(block);
+            fixed = laidOut;
+        }
+        return blocks;
+    }
+
+    private static boolean laidOut(String block) {
+        return block.lines().count() > 1 && LAID_OUT.matcher(block).find();
     }
 
     /** Text laid out in columns is unreadable once its lines break: it gets smaller letters, and what is still too wide is scrolled to. */

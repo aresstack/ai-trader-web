@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorMessage;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.advisors.AdvisorVoice;
+import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.present.WalkthroughPlayer;
@@ -12,9 +13,11 @@ import demo.ui.fx.tool.AssistantTool;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,8 @@ import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** An advisor shows something in several steps: its sentences, its voice and the windows keep pace. */
@@ -126,6 +131,71 @@ class AdvisorStepsTest {
         assertFalse(onFx(() -> Spotlight.get().showing()));
     }
 
+    private static void fire(Stage window, String text) throws Exception {
+        onFx(() -> {
+            window.getScene().getRoot().lookupAll(".button").stream().map(Button.class::cast).filter(button -> text.equals(button.getText()))
+                    .findFirst().orElseThrow().fire();
+            return null;
+        });
+    }
+
+    /** The settings stand beside the desk; the card goes with the frame, and the user alone enters and saves something. */
+    @Test void theStepsLeadThroughTheSettings() throws Exception {
+        AdvisorReplies replies = showing(List.of(
+                Map.of("say", "Hier steht der Ton der Alarme.", "window", "einstellungen", "point", "Meldungen > Ton"),
+                Map.of("say", "Nimm einmal die Harfe.", "set", "Meldungen > Ton", "value", "Harfe", "user", true),
+                Map.of("say", "Und jetzt speichern.", "press", "Speichern", "user", true),
+                Map.of("say", "Weiter geht es im Chart.", "window", "chart", "point", "Chart-Einstellungen")));
+        conversations.ask("handel", "Wie ändere ich den Alarmton?");
+        CompletableFuture<AdvisorMessage> answer = CompletableFuture.supplyAsync(() -> replies.answer("handel", null));
+
+        await("the setting is framed beside the desk", () -> says().startsWith("Hier steht der Ton") && onFx(() -> Spotlight.get().bounds() != null));
+        Stage settings = onFx(() -> (Stage) DemoDesk.control("notice-sound", ComboBox.class).orElseThrow().getScene().getWindow());
+        assertNotSame(desk.stage(), settings);
+        Node card = card();
+        assertSame(settings, onFx(() -> card.getScene().getWindow()), "the card stands beside the frame");
+        assertFalse(onFx(() -> card.localToScene(card.getLayoutBounds()).intersects(Spotlight.get().bounds())));
+        assertTrue(desk.call("view_list", Map.of()).contains("„Einstellungen“ heißt einstellungen und ist offen"));
+        press("#step-next");
+
+        await("the user's turn", () -> says().startsWith("Nimm einmal"));
+        onFx(() -> {
+            @SuppressWarnings("unchecked") ComboBox<Object> sound = DemoDesk.control("notice-sound", ComboBox.class).orElseThrow();
+            Object harp = sound.getItems().stream().filter(item -> sound.getConverter().toString(item).equals("Harfe")).findFirst().orElseThrow();
+            sound.getSelectionModel().select(harp);
+            return null;
+        });
+        await("it goes on once it is chosen", () -> says().startsWith("Und jetzt speichern.") && onFx(() -> Spotlight.get().target() instanceof Button));
+        fire(settings, "Speichern");
+        await("the desk again", () -> says().startsWith("Weiter geht es"));
+        assertFalse(onFx(settings::isShowing));
+        Node there = card();
+        assertSame(desk.stage(), onFx(() -> there.getScene().getWindow()));
+        answer.get(20, TimeUnit.SECONDS);
+        assertTrue(told.startsWith("Alle 4 Schritte sind gezeigt."), told);
+        assertFalse(told.contains("Übersprungen"), told);
+        assertEquals("harfe", NoticeSettings.get().current().sound());
+
+        // Nothing is entered for the user, and a choice there is not is said before the sentence.
+        String refused = desk.call("view_steps", Map.of("steps", List.of(Map.of("say", "Ich stelle ihn um.", "window", "einstellungen",
+                "set", "Meldungen > Ton", "value", "Glocke"))));
+        assertTrue(refused.contains("stellt nur der Nutzer selbst etwas ein"), refused);
+        String unknown = desk.call("view_steps", Map.of("steps", List.of(Map.of("say", "Nimm das Nebelhorn.", "window", "einstellungen",
+                "set", "Meldungen > Ton", "value", "Nebelhorn", "user", true))));
+        assertTrue(unknown.contains("„Ton“ kennt „Nebelhorn“ nicht. Zur Wahl: Kein Ton, "), unknown);
+
+        // Whoever closes the settings is done with them; nobody waits for a choice in a window that is gone.
+        desk.call("view_steps", Map.of("steps", List.of(Map.of("say", "Nimm die Glocke.", "window", "einstellungen",
+                "set", "Meldungen > Ton", "value", "Glocke", "user", true))));
+        await("the user's turn", () -> onFx(() -> Spotlight.get().target() != null));
+        fire(onFx(() -> (Stage) DemoDesk.control("notice-sound", ComboBox.class).orElseThrow().getScene().getWindow()), "Abbrechen");
+        await("over", () -> desk.call("view_steps", Map.of()).equals("Der Schritt ist gezeigt. Übersprungen, ohne es selbst zu tun, hat er Schritt 1."));
+        desk.call("view_point", Map.of("panel", "einstellungen", "target", "Ton"));
+        // Nobody touched it: shown on the desk again, the settings make room.
+        desk.call("view_point", Map.of("panel", "chart", "target", "Chart-Einstellungen"));
+        assertTrue(onFx(() -> DemoDesk.control("notice-sound", ComboBox.class).isEmpty()));
+    }
+
     @Test void aStepThatDoesNotWorkIsNotSaidAndTheModelLearnsWhy() throws Exception {
         AdvisorReplies replies = showing(List.of(
                 Map.of("say", "Der Chart.", "window", "chart", "instrument", "Demo Bank AG"),
@@ -163,7 +233,7 @@ class AdvisorStepsTest {
         assertTrue(outside.startsWith("Die Schritte laufen"), outside);
         await("it waits for the user", () -> desk.call("view_steps", Map.of()).startsWith("Schritt 2 von 2 wartet"));
         press("#step-end");
-        await("over", () -> desk.call("view_steps", Map.of()).startsWith("Es läuft gerade nichts"));
+        await("over, and it learns how", () -> desk.call("view_steps", Map.of()).startsWith("Der Nutzer hat bei Schritt 2 von 2 beendet."));
         await("the card goes with it", () -> card() == null);
     }
 

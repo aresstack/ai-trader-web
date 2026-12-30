@@ -180,13 +180,22 @@
   },
   {
     "term": "Forschungsberater",
-    "also": ["Forschungslabor", "Labor"],
     "short": "Der Berater zum Nachrechnen. Er prüft eine Vermutung an alten Kursen, statt darüber zu philosophieren.",
     "example": "„Steigen Aktien nach einem Minus von 5 % am nächsten Tag?“ Als Antwort kommen eine Quote und eine Fallzahl.",
     "watch": "Frag immer nach der Zahl der Fälle und nach dem Vergleich mit einem beliebigen Tag.",
     "show": {"window": "lab", "target": "Forschungslabor"},
-    "related": ["Rücktest", "Fallzahl", "Überanpassung"],
+    "related": ["Forschungslabor", "Rücktest", "Fallzahl", "Überanpassung"],
     "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "term": "Forschungslabor",
+    "also": ["Labor"],
+    "short": "Das Fenster, das nachrechnet, was eine Aktie früher gemacht hat: fertige Fragen mit einem Klick, eigene über den Forschungsberater.",
+    "example": "„Wie tief fällt der Kurs, bevor er dreht?“ Als Antwort kommt zum Beispiel: Fällt er um mindestens 12 %, ist üblicherweise nach 22 % Schluss.",
+    "watch": "Alte Kurse sagen, was üblich war, und nicht, was kommt. Schau immer auch auf die Zahl der Fälle.",
+    "show": {"window": "lab", "target": "Forschungslabor"},
+    "related": ["Forschungsberater", "Fallzahl", "Vergleichswert"],
+    "lesson": "pruefen/fallzahl-und-zufall"
   },
   {
     "term": "Bericht des Beraters",
@@ -251,7 +260,7 @@
     "short": "Der Kreis von Aktien, aus dem das Programm auswählt oder rechnet, zum Beispiel alle Werte eines Index.",
     "example": "S&P 500: gut 500 Aktien. DAX: 40.",
     "watch": "Eine Suche findet nur, was in diesem Kreis steckt. Fehlt eine Aktie, stell ihn um.",
-    "show": {"window": "market_map", "target": "Aktienuniversum"},
+    "show": {"window": "market_map", "target": "Markt"},
     "related": ["Screener", "Marktkarte", "Index"]
   },
   {

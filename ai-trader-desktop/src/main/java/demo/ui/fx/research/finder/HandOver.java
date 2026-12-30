@@ -14,10 +14,12 @@ import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.research.alerts.AlertActions;
 import demo.ui.fx.research.news.MarketIntelUi;
+import demo.ui.fx.watchlist.StarButton;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -31,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Takes a product from the list on to where something is done with it: the order window, the practice account, the
@@ -108,11 +111,9 @@ final class HandOver {
         return price.setScale(price.compareTo(BigDecimal.ONE) < 0 ? 3 : 2, RoundingMode.HALF_UP);
     }
 
-    void watch(FittingProduct product, Instrument underlying) {
-        with(product, underlying, (instrument, listing) -> {
-            if (listing == null) say.accept("Für " + instrument.name() + " ist kein Handelsplatz bekannt.");
-            else workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), listing, instrument.isin(), instrument.wkn()));
-        });
+    /** The star of the product that is shown; it asks for the product whenever it is drawn or clicked. */
+    StarButton star(Supplier<InstrumentTransfer> product) {
+        return new StarButton(context, workspace, product);
     }
 
     boolean alarms() {

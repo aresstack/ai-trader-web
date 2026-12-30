@@ -3,14 +3,18 @@ package com.aresstack.aitrader.analysis.evidence;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.ExpectedFluctuation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.Situation;
+import com.aresstack.aitrader.domain.evidence.TypicalWarrant;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Compares what the price did after a signal with what comparable shares without it did over the same
@@ -31,6 +35,9 @@ import java.util.List;
  *     whole table about one false alarm is to be expected; the narrower the situation, the more of them
  *     there are to try and the higher it gets.
  * </ul>
+ *
+ * <p>Every purchase, after a signal or without one, is also reckoned with a {@link TypicalWarrant} on the share. Whether a
+ * signal is worth anything is decided by the share alone; the warrant only shows what would have been left of it.
  *
  * <p>Prepared once and then asked by several threads, each with a {@link Workspace} of its own.
  */
@@ -60,6 +67,8 @@ final class Measurement {
     private static final int BINS = 2000;
     private static final double BIN = 0.1;
 
+    private static final TypicalWarrant[] WARRANTS = Arrays.stream(HORIZONS).mapToObj(TypicalWarrant::new).toArray(TypicalWarrant[]::new);
+
     private final List<ShareSignals> shares;
     private final double costs;
     private final int firstDay;
@@ -72,9 +81,10 @@ final class Measurement {
     /** Per share and day the group of comparable shares it belongs to. */
     private final byte[][] cells;
     private final byte[][] phases = new byte[MARKETS][];
-    private final int[] allCount;
-    private final double[] allSum;
-    private final double[] allHigher;
+    /** Per share and day how much it was expected to fluctuate, which is what a warrant is priced by; NaN before there are enough days. */
+    private final float[][] fluctuation;
+    /** What every purchase brought, signal or not, per group of comparable shares, holding time and day. */
+    private final Purchases all;
     private final double[][] anyDay = new double[SITUATIONS][HORIZONS.length];
     private final int[] securities = new int[MARKETS];
     private final int[] from = new int[MARKETS];
@@ -120,10 +130,50 @@ final class Measurement {
         for (int market = 0; market < MARKETS; market++) border[market] = border(prices[market]);
         for (int market = 0; market < MARKETS; market++) phases[market] = phases(market);
         cells = cells();
-        allCount = new int[CELLS * HORIZONS.length * dates];
-        allSum = new double[allCount.length];
-        allHigher = new double[allCount.length];
+        fluctuation = this.shares.stream().map(share -> ExpectedFluctuation.of(share.close())).toArray(float[][]::new);
+        all = new Purchases(CELLS * HORIZONS.length * dates);
         everyDay();
+    }
+
+    /** Purchases added up under a number each: how many there were, what the share did and what a warrant on it brought. */
+    private static final class Purchases {
+        final int[] count;
+        final double[] move;
+        final double[] higher;
+        /** The ones a warrant could be reckoned for. */
+        final int[] priced;
+        final double[] result;
+        final int[] gains;
+
+        Purchases(int size) {
+            count = new int[size];
+            move = new double[size];
+            higher = new double[size];
+            priced = new int[size];
+            result = new double[size];
+            gains = new int[size];
+        }
+
+        /**
+         * @param before how much the share was expected to fluctuate at the purchase, and after that at the sale
+         * @return whether it is the first one under this number
+         */
+        boolean add(int key, double move, TypicalWarrant warrant, float before, float after) {
+            this.move[key] += move;
+            higher[key] += Measurement.higher(move);
+            if (!Float.isNaN(before + after)) {
+                double result = warrant.result(move, before, after);
+                priced[key]++;
+                this.result[key] += result;
+                if (result > 0) gains[key]++;
+            }
+            return count[key]++ == 0;
+        }
+
+        void clear(int key) {
+            count[key] = priced[key] = gains[key] = 0;
+            move[key] = higher[key] = result[key] = 0;
+        }
     }
 
     private void count(int market, ShareSignals share, int[] prices) {
@@ -280,10 +330,7 @@ final class Measurement {
                 int phase = phases[market][date];
                 for (int h = 0; h < HORIZONS.length && i + HORIZONS[h] < share.size(); h++) {
                     double move = move(share, i, HORIZONS[h]);
-                    int key = key(cell, h, date);
-                    allCount[key]++;
-                    allSum[key] += move;
-                    allHigher[key] += higher(move);
+                    all.add(key(cell, h, date), move, WARRANTS[h], fluctuation[s][i], fluctuation[s][i + HORIZONS[h]]);
                     for (int m = 0; m <= 1; m++) for (int t = 0; t <= 1; t++) for (int p = 0; p <= 1; p++) {
                         if (m == 1 && market == 0 || t == 1 && trend == 0 || p == 1 && phase == 0) continue;
                         int situation = situation(m * market, t * trend, p * phase);
@@ -308,10 +355,9 @@ final class Measurement {
 
     /** The arrays one thread needs to measure signals one after the other. */
     final class Workspace {
-        private final int[] count = new int[allCount.length];
-        private final double[] sum = new double[allCount.length];
-        private final double[] higher = new double[allCount.length];
-        private final double[] usual = new double[allCount.length];
+        private final Purchases own = new Purchases(all.count.length);
+        /** The usual move next to these purchases; NaN where nothing could be compared. */
+        private final double[] usual = new double[all.count.length];
         private int[] touched = new int[4096];
         private int touches;
         private final int[] perDate = new int[SITUATIONS * dates];
@@ -335,15 +381,9 @@ final class Measurement {
         Outcome[][] outcomes = new Outcome[SITUATIONS][HORIZONS.length];
         for (int h = 0; h < HORIZONS.length; h++) {
             collect(subject.id(), h, w);
-            double[] usualSum = new double[SITUATIONS];
-            double[] usualHigher = new double[SITUATIONS];
-            double[] sum = new double[SITUATIONS];
-            double[] higher = new double[SITUATIONS];
-            compare(h, w, sum, higher, usualSum, usualHigher);
+            Compared[] compared = compare(h, w);
             count(subject.id(), h, w);
-            for (int situation = 0; situation < SITUATIONS; situation++) {
-                outcomes[situation][h] = outcome(situation, h, w, sum[situation], higher[situation], usualSum[situation], usualHigher[situation]);
-            }
+            for (int situation = 0; situation < SITUATIONS; situation++) outcomes[situation][h] = outcome(situation, h, w, compared[situation]);
             clear(w);
         }
         List<EvidenceReport> reports = new ArrayList<>();
@@ -369,17 +409,29 @@ final class Measurement {
             if (indices == null) continue;
             for (int i : indices) {
                 if (i + days >= share.size()) break;
-                double move = move(share, i, days);
                 int key = key(cells[s][i], h, at(share, i));
-                if (w.count[key]++ == 0) w.touch(key);
-                w.sum[key] += move;
-                w.higher[key] += higher(move);
+                if (w.own.add(key, move(share, i, days), WARRANTS[h], fluctuation[s][i], fluctuation[s][i + days])) w.touch(key);
             }
         }
     }
 
+    /** What the purchases of one situation add up to, and what as many with comparable shares had brought. */
+    private static final class Compared {
+        double move, higher, usualMove, usualHigher;
+        /** The same for the warrants. */
+        int priced;
+        double result, gains, usualResult, usualGains;
+
+        Optional<WarrantOutcome> warrant() {
+            return priced == 0 ? Optional.empty() : Optional.of(new WarrantOutcome(priced, result / priced, 100 * gains / priced, usualResult / priced,
+                    100 * usualGains / priced));
+        }
+    }
+
     /** Sets each group against the comparable shares without the signal and spreads the result over the situations. */
-    private void compare(int h, Workspace w, double[] sum, double[] higher, double[] usualSum, double[] usualHigher) {
+    private Compared[] compare(int h, Workspace w) {
+        Compared[] compared = new Compared[SITUATIONS];
+        for (int situation = 0; situation < SITUATIONS; situation++) compared[situation] = new Compared();
         for (int k = 0; k < w.touches; k++) {
             int key = w.touched[k];
             int date = key % dates;
@@ -387,44 +439,63 @@ final class Measurement {
             int trendCell = cell - cell % VOLATILITIES;
             int marketCell = cell - cell % (TRENDS * VOLATILITIES);
             // Fewer alike shares than needed that day: take those with any volatility, then with any trend.
-            double[] usual = others(w, h, date, cell, 1);
+            Usual usual = others(w, h, date, cell, 1);
             if (usual == null) usual = others(w, h, date, trendCell, VOLATILITIES);
             if (usual == null) usual = others(w, h, date, marketCell, TRENDS * VOLATILITIES);
             if (usual == null) {
                 w.usual[key] = Double.NaN;
                 continue;
             }
-            w.usual[key] = usual[0];
+            w.usual[key] = usual.move();
             int market = cell / (TRENDS * VOLATILITIES);
             int trend = cell / VOLATILITIES % TRENDS;
             int phase = phases[market][date];
-            int count = w.count[key];
-            double difference = w.sum[key] - count * usual[0];
+            int count = w.own.count[key];
+            int priced = usual.priced() ? w.own.priced[key] : 0;
+            double difference = w.own.move[key] - count * usual.move();
             for (int m = 0; m <= 1; m++) for (int t = 0; t <= 1; t++) for (int p = 0; p <= 1; p++) {
                 if (m == 1 && market == 0 || t == 1 && trend == 0 || p == 1 && phase == 0) continue;
                 int situation = situation(m * market, t * trend, p * phase);
                 w.perDate[situation * dates + date] += count;
                 w.difference[situation * dates + date] += difference;
-                sum[situation] += w.sum[key];
-                higher[situation] += w.higher[key];
-                usualSum[situation] += count * usual[0];
-                usualHigher[situation] += count * usual[1];
+                Compared here = compared[situation];
+                here.move += w.own.move[key];
+                here.higher += w.own.higher[key];
+                here.usualMove += count * usual.move();
+                here.usualHigher += count * usual.higher();
+                if (priced == 0) continue;
+                here.priced += priced;
+                here.result += w.own.result[key];
+                here.gains += w.own.gains[key];
+                here.usualResult += priced * usual.result();
+                here.usualGains += priced * usual.gains();
             }
         }
+        return compared;
     }
 
-    /** Average move and share that rose among the shares of some groups without the signal; null when there are too few. */
-    private double[] others(Workspace w, int h, int date, int firstCell, int cells) {
-        int count = 0;
-        double sum = 0;
-        double higher = 0;
+    /**
+     * What a purchase without the signal brought on average that day.
+     *
+     * @param priced whether enough of them were old enough to reckon a warrant for
+     */
+    private record Usual(double move, double higher, boolean priced, double result, double gains) {
+    }
+
+    /** The purchases in the shares of some groups without the signal; null when there are too few. */
+    private Usual others(Workspace w, int h, int date, int firstCell, int cells) {
+        int count = 0, priced = 0, gains = 0;
+        double move = 0, higher = 0, result = 0;
         for (int cell = firstCell; cell < firstCell + cells; cell++) {
             int key = key(cell, h, date);
-            count += allCount[key] - w.count[key];
-            sum += allSum[key] - w.sum[key];
-            higher += allHigher[key] - w.higher[key];
+            count += all.count[key] - w.own.count[key];
+            move += all.move[key] - w.own.move[key];
+            higher += all.higher[key] - w.own.higher[key];
+            priced += all.priced[key] - w.own.priced[key];
+            result += all.result[key] - w.own.result[key];
+            gains += all.gains[key] - w.own.gains[key];
         }
-        return count < COMPARED ? null : new double[] {sum / count, higher / count};
+        return count < COMPARED ? null : new Usual(move / count, higher / count, priced >= COMPARED, result / Math.max(1, priced), gains / (double) Math.max(1, priced));
     }
 
     /** Counts the moves per tenth of a percent, for the median; only the cases that could be compared. */
@@ -467,9 +538,7 @@ final class Measurement {
     private void clear(Workspace w) {
         for (int k = 0; k < w.touches; k++) {
             int key = w.touched[k];
-            w.count[key] = 0;
-            w.sum[key] = 0;
-            w.higher[key] = 0;
+            w.own.clear(key);
             w.usual[key] = 0;
         }
         w.touches = 0;
@@ -493,7 +562,7 @@ final class Measurement {
         }
     }
 
-    private Outcome outcome(int situation, int h, Workspace w, double sum, double higher, double usualSum, double usualHigher) {
+    private Outcome outcome(int situation, int h, Workspace w, Compared compared) {
         int days = HORIZONS[h];
         Difference all = difference(w, situation, 0, dates, days);
         if (all.cases() == 0) return new Outcome(days, 0, 0, 0, 0, 0, 0, 0, 0, 0, anyDay[situation][h], 0, 0, Verdict.TOO_FEW);
@@ -503,9 +572,9 @@ final class Measurement {
         Difference check = difference(w, situation, border, dates, days);
         double reach = all.stretches() > 1 ? Student.limit(0.025, all.stretches() - 1) * all.error() : Double.POSITIVE_INFINITY;
         double n = all.cases();
-        return new Outcome(days, all.cases(), all.dates(), sum / n, median(w.bins, situation * BINS, all.cases()), 100 * higher / n,
-                usualSum / n, 100 * usualHigher / n, all.mean() - reach, all.mean() + reach, anyDay[situation][h], check.cases(),
-                check.mean(), verdict(situation, all, find, check, reach));
+        return new Outcome(days, all.cases(), all.dates(), compared.move / n, median(w.bins, situation * BINS, all.cases()), 100 * compared.higher / n,
+                compared.usualMove / n, 100 * compared.usualHigher / n, all.mean() - reach, all.mean() + reach, anyDay[situation][h], check.cases(),
+                check.mean(), verdict(situation, all, find, check, reach), compared.warrant());
     }
 
     private static Verdict verdict(int situation, Difference all, Difference find, Difference check, double reach) {

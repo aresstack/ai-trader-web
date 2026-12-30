@@ -136,6 +136,23 @@ class TableColumnsTest {
         assertEquals(List.of("Name", "Handelsplatz", "Kurs", "Veränderung", "Volumen", "Zeit"), fx(this::titles));
     }
 
+    @Test void oneOfTheColumnsThatNameARowAlwaysStays() throws Exception {
+        fx(() -> {
+            columns.names(time, name);
+            return null;
+        });
+        width(200);
+        assertTrue(fx(time::isVisible), "the first named one stays although it was optional");
+        fx(() -> {
+            columns.choose(false, time);
+            columns.choose(false, name);
+            return null;
+        });
+        settle();
+        assertFalse(fx(time::isVisible));
+        assertTrue(fx(name::isVisible), "the last one cannot be switched off");
+    }
+
     @Test void figuresStandRightAlignedBelowTheirTitle() throws Exception {
         assertEquals("CENTER_RIGHT", fx(() -> cells(price).get(0).getAlignment().name()));
         assertEquals("CENTER_LEFT", fx(() -> cells(name).get(0).getAlignment().name()));

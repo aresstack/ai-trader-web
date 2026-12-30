@@ -4,6 +4,9 @@ Der Forschungsberater beantwortet Fragen, die sich ausrechnen lassen, mit Python
 rechnet es und zeigt Tabellen, Texte und Diagramme im Fenster „Forschungslabor“. Der Nutzer kann jedes Skript ansehen,
 ändern und selbst rechnen. Zu installieren ist nichts, gebraucht wird nur ein Browser (Edge ist auf jedem Windows da).
 
+Wer kein Python kann und keinen Berater fragen will, klickt auf eine der [fertigen Fragen](#fertige-fragen): Sie rechnen
+ohne Sprachmodell und ohne Schlüssel und antworten in Sätzen.
+
 ## Wie es zusammenhängt
 
 ```
@@ -18,13 +21,51 @@ Fenster (LabPanel) ───┘       │              ▲                      
 | `PythonRoom` | Kern, `application.python` | Der austauschbare Rechenraum. Alles andere kennt nur dieses Interface. |
 | `PythonData` | Kern | Was ein Skript vom Programm erfragen darf. Es gibt keine Frage nach Konten, Orders oder Zugangsdaten. |
 | `Calculations` | Kern | Rechnet nacheinander, behält die letzten 100 Auswertungen, sagt den Fenstern Bescheid. |
-| `PythonTools` | Kern | `python_run`, `python_help`, `python_results` für die Berater. Die Anleitung ist `python-guide.md` daneben. |
+| `ReadyQuestion` | Kern | Die fertigen Fragen. Jede ist ein Skript unter `resources/…/python/questions/`. |
+| `PythonTools` | Kern | `python_run`, `python_question`, `python_help`, `python_results` für die Berater. Die Anleitung ist `python-guide.md` daneben. |
 | `BrowserPythonRoom` | `ai-trader-adapter-python` | Python als WebAssembly (Pyodide) in einer Seite des gewählten Browsers. |
 | `WebBrowser`, `BrowserChoice` | `ai-trader-adapter-browser` | Edge oder Chrome hinter einem Interface, für Anmeldung, Informer und Python. |
-| `LabData`, `LabPanel`, `CalculationFiles` | Oberfläche, `demo.ui.fx.research.lab` | Daten des Programms, Fenster, Ablage unter `research/lab/<Nummer>.json`. |
+| `LabData`, `LabPanel`, `QuestionPage`, `CalculationFiles` | Oberfläche, `demo.ui.fx.research.lab` | Daten des Programms, Fenster, Seite mit den Fragen, Ablage unter `research/lab/<Nummer>.json`. |
 
 Welcher Rechenraum gilt, entscheidet nur `LabFeature`. Ein anderer Weg (ein installiertes Python, ein Dienst) ist eine
 weitere Umsetzung von `PythonRoom`; Werkzeuge, Fenster und Daten bleiben, wie sie sind.
+
+## Fertige Fragen
+
+Das leere Fenster und das Plus zeigen Fragen, die schon ausprobiert sind. Ein Klick rechnet, die Antwort beginnt mit einem
+Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
+
+| Kennung | Frage | Worüber |
+|---|---|---|
+| `setbacks` | Wie tief fällt der Kurs, bevor er dreht? | alles mit einem Kurs |
+| `moves` | Wie weit bewegt sich der Kurs in einer Woche, einem Monat, drei Monaten? | alles mit einem Kurs |
+| `earnings` | Was geschah nach den letzten Quartalszahlen? | Aktien |
+| `slump` | Wie ging es nach einem Tag mit starkem Minus weiter? | alles mit einem Kurs |
+| `volatility` | Schwankt der Kurs zurzeit stärker als üblich? | alles mit einem Kurs |
+| `hours` | Wann bewegt sich der Kurs am meisten? | alles mit einem Kurs |
+| `market` | Kommt die Bewegung vom Markt oder von der Aktie selbst? | Aktien |
+| `together` | Laufen die Werte im Gleichschritt? | Depot, Watchlists, kleine Indizes |
+
+- **Wovon sie handeln**, steht über den Fragen: das Wertpapier, das der Nutzer gerade ansieht. Der Name ist der Link zur
+  Suche, und jedes Wertpapier lässt sich auf die Seite ziehen. Bei einem Schein oder Zertifikat zählt die Aktie dahinter
+  (`ProductLinks`), auch im Depot.
+- **Dieselbe Frage zum selben Wert** ersetzt ihre frühere Antwort. Diese steht sofort da, bis die neue kommt.
+- **Was gerade nicht geht**, ist grau, und der Tooltip nennt den Grund.
+- **Berater** stellen dieselben Fragen mit `python_question`, das kostet kein selbst geschriebenes Skript. Ihre Antwort
+  erscheint wie jede andere im Fenster.
+- Hinter jeder Antwort steht ihr Skript. Wer mag, ändert es und rechnet es als eigenes.
+
+### Eine Frage ergänzen
+
+1. `questions/<kennung>.py`: Die erste Zeile ist die Frage, der Kommentar darunter der Tooltip (was gerechnet wird, aus
+   welcher Zeit), `wert = "…"` oder `liste = "…"` das, worum es geht.
+2. `ReadyQuestion`: eine Konstante mit demselben Namen. Ihre Stelle in der Liste ist ihre Stelle im Fenster.
+3. `QuestionPage.icon`: ihr Symbol.
+4. `ReadyQuestionsTest`: die Frage an einen erfundenen Markt, dessen Antwort man kennt, und an die Ränder: ein neuer Wert
+   mit wenigen Tagen, einer, der sich kaum bewegt, einer, der nur fällt.
+
+So antwortet ein Skript: zuerst der Satz mit der Antwort, dann, wie viele Fälle dahinterstehen. „Üblicherweise“ heißt
+Median. Sind es zu wenige Fälle, sagt es das (`desk.DataError`) und rät nicht. Es beschreibt, was war, und empfiehlt nichts.
 
 ## Abgeschottet
 
@@ -52,7 +93,11 @@ Vier Stellen, alle klein:
    der Anleitung laufen als Test.
 4. `LabDataTest`.
 
-Nie hinein gehören Konten, Orders, Zugangsdaten und Dateien des Nutzers.
+Nie hinein gehören Konten, Orders, Zugangsdaten und Dateien des Nutzers. Vom Depot erfährt ein Skript nur, welche Aktien
+darin liegen (`desk.members("Mein Depot")`), nie Stückzahl, Wert oder Konto.
+
+Womit eine Aktie verglichen wird, sagt `desk.prices(…).attrs["index"]`: derselbe Index wie in Chart und Beraterbericht
+(`ComparisonPartners`).
 
 ## Was aus den Gewohnheiten der Sprachmodelle wird
 
@@ -75,7 +120,8 @@ statt es in der Anleitung zu verbieten:
 - `ai-trader-adapter-python`: rechnet in Edge oder Chrome; ohne beide nennt `AITRADER_BROWSER=/pfad/zu/chromium` einen anderen.
   Der Bau bei GitHub nimmt so das Chrome seines Linux-Rechners, weil dessen Edge ohne die Rechte für die eigene Sandbox
   installiert ist und deshalb nicht startet.
-- `demo.ui.fx.research.lab.LabApplicationTest`: ein Berater rechnet im zusammengesetzten Demo-Programm, das Ergebnis steht
-  im Fenster. Bilder davon liegen danach unter `build/ui-preview/lab-*.png`.
+- `ReadyQuestionsTest` dort: alle fertigen Fragen in echtem Python, mit einem erfundenen Markt.
+- `demo.ui.fx.research.lab.LabApplicationTest`: Im zusammengesetzten Demo-Programm beantwortet ein Klick eine Frage, und ein
+  Berater rechnet; beides steht im Fenster. Bilder davon liegen danach unter `build/ui-preview/lab-*.png`.
 
 Die mitgelieferten Dateien von Pyodide und ihre Lizenzen: [UPSTREAM.md](../../ai-trader-adapter-python/UPSTREAM.md).

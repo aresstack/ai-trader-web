@@ -70,9 +70,9 @@
     "question": "Welche Branche läuft gerade am besten?",
     "also": ["Sektoren vergleichen", "stärkste Branche", "schwächste Branche", "Technologie oder Energie"],
     "window": "sectors",
-    "answer": "Das Fenster „Branchen“ vergleicht sie für einen Tag, eine Woche oder einen Monat.\nEin Tag ist oft Zufall. Schau auf den Monat, wenn du eine Richtung suchst.",
+    "answer": "Im Fenster „Branchen“ steht die stärkste des letzten Monats oben.\nUnter „Zum Markt“ liest du, wie viele Prozentpunkte eine Branche besser oder schlechter war als alle Aktien zusammen. Ein Tag ist oft Zufall, der Monat zeigt eher eine Richtung.",
     "steps": [
-      {"say": "Stell hier um, ob du den Tag, die Woche oder den Monat sehen willst.", "do": [{"open": {"window": "sectors"}}, {"point": {"window": "sectors", "target": "1 Monat"}}]}
+      {"say": "Ganz oben steht die stärkste Branche des letzten Monats. Ein Klick auf eine Spalte sortiert nach einer anderen Zeit.", "do": [{"open": {"window": "sectors"}}, {"point": {"window": "sectors", "target": "Branche"}}]}
     ],
     "lesson": "usa/elf-branchen"
   },
@@ -81,9 +81,9 @@
     "question": "Wie sehe ich, ob nur meine Aktie fällt oder die ganze Branche?",
     "also": ["fällt der ganze Markt", "Aktie gegen Branche", "liegt es an der Firma", "Vergleich mit der Branche"],
     "window": "sectors",
-    "answer": "Vergleich die Aktie mit ihrer Branche im Fenster „Branchen“ und mit dem Index in der Marktübersicht.\nFällt nur sie, steckt etwas in der Firma. Fallen alle, liegt es am Markt, und die Aktie kann mit ihm zurückkommen.",
+    "answer": "Klick die Aktie an und schau ins Fenster „Branchen“: Dort stehen sie, ihre Branche und der ganze Markt untereinander, für heute, die Woche, den Monat und das Quartal.\nFällt nur sie, steckt etwas in der Firma. Fallen alle, liegt es am Markt, und die Aktie kann mit ihm zurückkommen.",
     "steps": [
-      {"say": "Hier steht, wie die Branche heute läuft.", "do": [{"open": {"window": "sectors"}}]}
+      {"say": "Dieses Fenster geht von selbst zu der Aktie, die du dir gerade ansiehst, und stellt sie neben ihre Branche.", "do": [{"open": {"window": "sectors"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -92,9 +92,9 @@
     "question": "Wie sehe ich auf einen Blick, was heute fällt?",
     "also": ["Heatmap", "bunte Karte", "Verlierer des Tages", "welche Aktien fallen heute", "Marktkarte"],
     "window": "market_map",
-    "answer": "Die Marktkarte zeigt jede Aktie eines Index als Kachel: je größer die Firma, desto größer die Fläche, rot heißt gefallen.\nOben wählst du den Index und ob ein Tag, eine Woche oder ein Monat gezeigt wird.",
+    "answer": "Die Marktkarte zeigt jede Aktie eines Index als Kachel: je größer die Firma, desto größer die Fläche, rot heißt gefallen.\nBleib mit der Maus auf einer Kachel, und du siehst den Kursverlauf. Ein Klick öffnet den Chart, ein Klick auf den Namen einer Branche holt sie groß heran.",
     "steps": [
-      {"say": "Rot ist gefallen, grün ist gestiegen, und große Kacheln sind große Firmen.", "do": [{"open": {"window": "market_map"}}, {"point": {"window": "market_map", "target": "Aktienuniversum"}}]}
+      {"say": "Rot ist gefallen, grün ist gestiegen, und große Kacheln sind große Firmen.", "do": [{"open": {"window": "market_map"}}, {"point": {"window": "market_map", "target": "Marktkarte"}}]}
     ],
     "lesson": "usa/elf-branchen"
   },

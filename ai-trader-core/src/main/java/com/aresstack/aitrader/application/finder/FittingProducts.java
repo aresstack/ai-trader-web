@@ -151,6 +151,7 @@ public interface FittingProducts {
      * @param done        kinds looked at so far
      * @param total       kinds that are looked at
      * @param message     what is going on or what went wrong, a sentence for the user; may be empty
+     * @param at          when the oldest of the lists behind the products was read
      */
     record Result(Request request, State state, Expectation expectation, Map<ProductFamily, List<FittingProduct>> products, FittingProduct share,
                   List<Gap> gaps, MarketInputs inputs, String currency, int done, int total, String message, Instant at) {

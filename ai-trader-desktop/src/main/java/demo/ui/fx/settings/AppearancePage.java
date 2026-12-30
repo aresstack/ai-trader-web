@@ -106,6 +106,10 @@ final class AppearancePage extends SettingsPage {
         if (chosen) layout.setValue(own);
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void shown() {
         size.measure();
     }

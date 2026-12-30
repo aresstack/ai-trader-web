@@ -40,6 +40,10 @@ final class GeneralPage extends SettingsPage {
                 + "ersten Start. Was du hier geändert hast, wird vorher gespeichert.", again);
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         search.setGrows(grows.isSelected());
         // A number that was typed and not confirmed counts as well.

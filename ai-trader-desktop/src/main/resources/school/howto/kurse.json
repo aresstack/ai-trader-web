@@ -218,9 +218,31 @@
     "question": "Wie nehme ich eine Aktie in die Watchlist auf?",
     "also": ["Wert merken", "Aktie beobachten", "Stern", "zur Watchlist hinzufügen", "Aktie aus der Watchlist entfernen"],
     "window": "watchlist",
-    "answer": "Klick im Chart auf den Stern neben dem Namen, dann steht der Wert auf deiner ersten Liste. Noch ein Klick nimmt ihn wieder heraus.\nFür eine andere Liste klick mit der rechten Maustaste auf den Wert und setz unter „Watchlist“ den Haken.",
+    "answer": "Klick im Chart auf den Stern neben dem Namen, dann steht der Wert auf der Liste, die du offen hast. Noch ein Klick nimmt ihn wieder heraus.\nSind mehrere Listen offen, zeigt der Klick alle zum Ankreuzen. Ein schraffierter Stern heißt: Der Wert steht nur auf einigen davon.",
     "steps": [
       {"say": "Hier steht alles, was du beobachtest. Hinein kommt ein Wert mit dem Stern neben seinem Namen.", "do": [{"open": {"window": "watchlist"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "standardliste",
+    "question": "Wie lege ich fest, auf welche Watchlist der Stern geht?",
+    "also": ["Standardliste", "Standard festlegen", "Standard aufheben", "Stern immer dieselbe Liste", "Stern schraffiert", "halber Stern"],
+    "window": "watchlist",
+    "answer": "Wähl die Liste aus, klick auf die drei Punkte und dann auf „Als Standard festlegen“. Ab da meint jeder Stern im Programm diese Liste, auch wenn sie gerade nirgends offen ist.\n„Nicht mehr Standard“ im selben Menü hebt das wieder auf. In der Auswahl erkennst du die Standardliste am kleinen Stern.",
+    "steps": [
+      {"say": "Im Menü mit den drei Punkten legst du die Liste als Standard fest, die gerade ausgewählt ist.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "wert-verschieben",
+    "question": "Wie verschiebe ich einen Wert in eine andere Watchlist?",
+    "also": ["Aktie verschieben", "in andere Liste", "Verschieben nach", "mehrere Werte verschieben", "Wert kopieren"],
+    "window": "watchlist",
+    "answer": "Klick mit der rechten Maustaste auf die Zeile und wähl unter „Verschieben nach“ die Liste. Mehrere markierte Zeilen gehen zusammen mit.\nSoll der Wert auf beiden Listen stehen, setz stattdessen unter „Watchlist“ den Haken. Strg+Z macht alles rückgängig.",
+    "steps": [
+      {"say": "Ein Rechtsklick auf eine Zeile zeigt „Watchlist“ zum Ankreuzen und „Verschieben nach“ zum Umziehen.", "do": [{"open": {"window": "watchlist"}}]}
     ],
     "lesson": "programm/watchlist"
   },
@@ -251,7 +273,7 @@
     "question": "Welche Watchlists füllen sich von selbst?",
     "also": ["automatische Listen", "Mein Depot in der Watchlist", "zuletzt angesehene Aktien", "Zahlen diese Woche", "Liste ausblenden", "smarte Liste"],
     "window": "watchlist",
-    "answer": "„Mein Depot“, „Zuletzt angesehen“, „Größte Bewegung“, „Zahlen diese Woche“ und „Ideen und Rücksetzer“. Du findest sie oben in der Auswahl unter deinen eigenen Listen.\nEin Klick auf den Stern vor einem Wert holt ihn auf deine erste Liste. Brauchst du eine der fünf nicht, blendest du sie im Menü mit den drei Punkten aus.",
+    "answer": "„Mein Depot“, „Zuletzt angesehen“, „Größte Bewegung“, „Zahlen diese Woche“ und „Ideen und Rücksetzer“. Du findest sie oben in der Auswahl unter deinen eigenen Listen.\nEin Klick auf den Stern vor einem Wert holt ihn auf deine eigene Liste. Brauchst du eine der fünf nicht, blendest du sie im Menü mit den drei Punkten aus.",
     "steps": [
       {"say": "Hier wählst du die Liste. Die mit den kleinen Bildern füllen sich von selbst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist"}}]}
     ],
