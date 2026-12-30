@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.pullback.PullbackStore;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
 import com.aresstack.aitrader.domain.Instrument;
@@ -248,6 +249,31 @@ class LocalPullbackRadarTest {
         assertEquals(first.rows().size(), again.rows().size());
         assertEquals(requests, asked.size());
         assertEquals(again.rows().size(), radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 10).rows().size());
+    }
+
+    @Test void whoeverWantsMoreRowsLaterGetsThem() {
+        PullbackList few = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 2, LONG);
+        assertEquals(2, few.rows().size());
+        assertEquals(STOCKS, few.fallen());
+        assertEquals(8, radar.await(PullbackUniverse.USA, PullbackSpan.TODAY, 8, LONG).rows().size());
+        assertEquals(2, radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 2).rows().size(), "and nobody gets more than asked for");
+        PullbackList soon = radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 12);
+        assertFalse(soon.progress().settled(), "the missing rows are on their way");
+        assertEquals(12, until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 12), list -> list.rows().size() == 12).rows().size());
+    }
+
+    @Test void aCollectorThatHasNotNoticedTheConnectionYetIsStillAtWork() {
+        assertTrue(LocalPullbackRadar.collecting(null, true), "it has not looked at the market yet");
+        assertFalse(LocalPullbackRadar.collecting(null, false));
+        assertTrue(LocalPullbackRadar.collecting(progress(HistoryKeeper.State.LOADING, 12), false));
+        assertTrue(LocalPullbackRadar.collecting(progress(HistoryKeeper.State.OFFLINE, 0), false));
+        assertFalse(LocalPullbackRadar.collecting(progress(HistoryKeeper.State.LOADING, 58), true), "all that can be had is there");
+        assertFalse(LocalPullbackRadar.collecting(progress(HistoryKeeper.State.WAITING, 0), true), "the source does not answer");
+        assertFalse(LocalPullbackRadar.collecting(progress(HistoryKeeper.State.READY, 58), true));
+    }
+
+    private static HistoryKeeper.Progress progress(HistoryKeeper.State state, int current) {
+        return new HistoryKeeper.Progress("sp500", "S&P 500", state, 60, current, current, 0, 2);
     }
 
     @Test void oneStockIsExplainedWithEverythingThereIs() {
