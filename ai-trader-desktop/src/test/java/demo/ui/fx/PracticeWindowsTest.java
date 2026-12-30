@@ -64,7 +64,7 @@ class PracticeWindowsTest {
             String before = shown(desk);
             click("Demo Chemie AG", 1);
             Thread.sleep(300);
-            assertEquals(before, shown(desk));
+            assertEquals(before, shown(desk), "one click only marks");
             click("Demo Chemie AG", 2);
             await("the windows beside follow", () -> "DEMO-C".equals(shown(desk)));
             // While the prices run it stays marked, and nothing is taken away from the user again and again.
@@ -132,14 +132,17 @@ class PracticeWindowsTest {
                 .filter(row -> !row.isEmpty() && row.getItem().displayName().equals(name)).findFirst().orElse(null);
     }
 
-    /** What clicks with the left button do: they choose the row, then the row hears of them. */
+    /** What clicks with the left button do: they choose the row, then the row hears of each of them. */
     private static void click(String name, int times) throws Exception {
+        await(name + " is in the depot", () -> onFx(() -> row(name) != null));
         onFx(() -> {
             TableRow<PositionValuation> row = row(name);
             depot().getSelectionModel().select(row.getIndex());
             Bounds at = row.localToScene(row.getBoundsInLocal());
-            Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, at.getMinX() + 5, at.getMinY() + 5, 0, 0, MouseButton.PRIMARY, times,
-                    false, false, false, false, true, false, false, true, false, true, null));
+            for (int count = 1; count <= times; count++) {
+                Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, at.getMinX() + 5, at.getMinY() + 5, 0, 0, MouseButton.PRIMARY, count,
+                        false, false, false, false, true, false, false, true, false, true, null));
+            }
             return null;
         });
     }
