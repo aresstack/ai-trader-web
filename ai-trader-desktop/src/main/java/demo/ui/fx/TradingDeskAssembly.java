@@ -17,6 +17,8 @@ import com.aresstack.aitrader.analysis.evaluation.EvaluationModule;
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
 import com.aresstack.aitrader.analysis.strategy.StrategyModule;
 import com.aresstack.aitrader.application.OwnOrderFeed;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.trading.cost.CostModule;
@@ -55,14 +57,22 @@ final class TradingDeskAssembly {
         return "demo".equals(System.getProperty("aitrader.trading"));
     }
 
-    /** The desk for the running application. */
-    static TradingDesk create(Path directory, Executor worker, ComdirectConnection connection,
+    /** Mode, clock and worker of the running application's desk. */
+    static TradingEnvironment environment(Executor worker) {
+        return new TradingEnvironment(demo() ? TradingMode.DEMO : TradingMode.LIVE, Clock.systemUTC(), worker);
+    }
+
+    /**
+     * The desk for the running application.
+     *
+     * @param rates the application's exchange rates; they take in the currency pairs of the connection here
+     */
+    static TradingDesk create(TradingEnvironment environment, Path directory, SharedCurrencyRates rates, ComdirectConnection connection,
                               Supplier<AccountId> selectedAccount, OwnOrderFeed ownOrders, SecurityInfoPort securityInfo,
                               DerivativeFinderPort finders, SecurityInformation companyData) {
-        TradingMode mode = demo() ? TradingMode.DEMO : TradingMode.LIVE;
-        TradingEnvironment environment = new TradingEnvironment(mode, Clock.systemUTC(), worker);
-        TradingData data = demo() ? DemoTradingData.create(environment)
-                : ComdirectTradingData.create(environment, connection, selectedAccount, ownOrders, securityInfo, finders);
+        TradingData data = demo() ? quoting(rates, DemoTradingData.create(environment))
+                : ComdirectTradingData.create(environment, connection, selectedAccount, ownOrders, securityInfo, finders,
+                        pairs -> rates.complete(pairs, connection::isConnected));
         // Interest rates from the public reference publications, dividends from the event calendar and the stored company data.
         CarrySupply carry = new CarrySupply().rates(CarryStorage.rates(directory, environment));
         if (!demo() && companyData != null) {
@@ -70,16 +80,27 @@ final class TradingDeskAssembly {
                     // Calendar sources that know a share by its exchange symbol only are matched through the screener's assignment.
                     isin -> demo.ui.fx.research.screener.ScreenerDesk.get().screeners().symbolOf(isin, isin)));
         }
-        return create(environment, directory, data, carry);
+        return create(environment, directory, data, carry, rates);
+    }
+
+    /** Lets the exchange rates know the pairs a data supply quotes that needs no completion, e.g. the demo's. */
+    static TradingData quoting(SharedCurrencyRates rates, TradingData data) {
+        rates.complete(data::fxRate, () -> true);
+        return data;
     }
 
     /** The desk on a given data supply, e.g. the demo data with a fixed clock in a test. */
     static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data) {
-        return create(environment, directory, data, new CarrySupply());
+        return create(environment, directory, data, CurrencyRates.none());
     }
 
-    /** The desk with given sources for interest rates and dividends. */
-    static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data, CarrySupply carry) {
+    /** The desk on a given data supply that converts between currencies. */
+    static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data, CurrencyRates rates) {
+        return create(environment, directory, data, new CarrySupply(), rates);
+    }
+
+    /** The desk with given sources for interest rates, dividends and exchange rates. */
+    static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data, CarrySupply carry, CurrencyRates rates) {
         CostPlanning costs = CostModule.create(environment, CostStorage.tariffs(directory));
         DerivativeAnalysis derivatives = DerivativeModule.create(environment, costs, carry);
         StrategyAnalysis strategies = StrategyModule.create(environment, new Ta4jIndicatorEngine());
