@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.local.watchlist;
 
 import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
+import com.aresstack.aitrader.application.watchlist.WishPrice;
 import com.aresstack.aitrader.application.watchlist.smart.EntryFinder;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -72,12 +73,23 @@ class JsonWatchMemoryTest {
         assertEquals(Optional.empty(), JsonWatchMemory.standard(file).load());
     }
 
+    @Test void aWishComesBackWithTheMomentItWasNotedDownAt() {
+        Path file = folder.resolve("wishes.json");
+        assertEquals(List.of(), JsonWatchMemory.wishes(file).load());
+        List<WishPrice> wishes = List.of(new WishPrice("XX000000000A", "Demo A", new BigDecimal("38.50"), "EUR", new BigDecimal("41.9"), NOW),
+                new WishPrice("DEMO0B", "Demo B", new BigDecimal("1.2345"), "USD", null, NOW));
+        JsonWatchMemory.wishes(file).save(wishes);
+        assertEquals(wishes, JsonWatchMemory.wishes(file).load());
+    }
+
     @Test void oneDamagedEntryIsLeftOut() {
         Path file = folder.resolve("recent.json");
         ArrayNode data = VersionedJsonFile.mapper().createArrayNode();
         data.addObject().put("name", "without a venue");
         data.addObject().put("listing", "nonsense");
+        data.addObject().put("key", "XX000000000A").put("price", "-1").put("set", NOW.toString());
         new VersionedJsonFile(file, 1, "1.0.0", null).write(data);
         assertTrue(JsonWatchMemory.recent(file).load().isEmpty());
+        assertTrue(JsonWatchMemory.wishes(file).load().isEmpty());
     }
 }
