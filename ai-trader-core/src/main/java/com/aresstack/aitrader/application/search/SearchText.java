@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * Brings names and what people type into one form, so that "Münchener Rück" and "muenchener rueck", "E.ON" and
  * "eon" or "L'Oréal" and "loreal" meet.
  */
-final class SearchText {
+public final class SearchText {
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern SEPARATORS = Pattern.compile("[^a-z0-9]+");
     /** "Johnson and Johnson" is "Johnson &amp; Johnson", "The Coca-Cola Company" is Coca-Cola. */
@@ -25,6 +25,11 @@ final class SearchText {
             "co", "company", "ltd", "limited", "plc", "nv", "sa", "spa", "asa", "ab", "oyj", "group", "holding", "holdings");
 
     private SearchText() {
+    }
+
+    /** Whether two names differ in spelling, legal form or share class only: "Allianz" and "ALLIANZ SE NA O.N.". */
+    public static boolean sameName(String left, String right) {
+        return core(words(fold(left))).equals(core(words(fold(right))));
     }
 
     /** Lower case, umlauts written out, no accents, every separator one blank. */

@@ -208,7 +208,7 @@ class RankedInstrumentSearchTest {
 
     @Test
     void knownInstrumentsAppearEvenWhenTheTextSearchFails() {
-        IllegalStateException failure = new IllegalStateException("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar.");
+        IllegalStateException failure = new IllegalStateException("Es gibt Treffer, aber der Broker liefert keine Angaben dazu.");
         var broker = new Broker() {
             @Override public InstrumentSearchResult find(String query) {
                 throw failure;

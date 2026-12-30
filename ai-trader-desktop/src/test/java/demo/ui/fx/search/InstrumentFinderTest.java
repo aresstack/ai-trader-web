@@ -1,0 +1,299 @@
+package demo.ui.fx.search;
+
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.search.InstrumentDirectory;
+import com.aresstack.aitrader.application.search.RankedInstrumentSearch;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.InstrumentSearchResult;
+import demo.ui.fx.Theme;
+import demo.ui.fx.UiPreview;
+import demo.ui.fx.theme.ThemeManager;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.VBox;
+import javafx.scene.robot.Robot;
+import javafx.stage.Popup;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The search used by the title bar and by the windows, operated with real key presses. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class InstrumentFinderTest {
+    private static final Instrument DAX = instrument("DE0008469008", "GERMANY DAX(TR)", "846900", "Index");
+    private static final Instrument MDAX = instrument("DE0008467416", "GERMANY MDAX(TR)", "846741", "Index");
+
+    /** Answers like the broker: hits in any order, some without details, well-known instruments only by their number. */
+    private final Map<String, InstrumentSearchResult> answers = new ConcurrentHashMap<>();
+    private final Map<String, CountDownLatch> held = new ConcurrentHashMap<>();
+    private final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+    private final ExecutorService worker = Executors.newCachedThreadPool();
+    private final List<String> chosen = Collections.synchronizedList(new ArrayList<>());
+    private int cancelled;
+    private TextField field;
+    private Popup popup;
+    private InstrumentFinder finder;
+    private Stage stage;
+    private Robot robot;
+
+    private static Instrument instrument(String id, String name, String wkn, String type) {
+        return new Instrument(id, name, "XTR, FRA", "", "", wkn, null, List.of("XTR", "FRA"), "", type);
+    }
+
+    private static Instrument demo(int number, String name, String type) {
+        return instrument("DEMO" + number, name, "DEMO0" + number, type);
+    }
+
+    @BeforeEach void open() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another test of this JVM started the toolkit.
+        }
+        InstrumentSearchPort broker = new InstrumentSearchPort() {
+            @Override public List<Instrument> search(String query) {
+                return find(query).instruments();
+            }
+
+            @Override public InstrumentSearchResult find(String query) {
+                asked.add(query);
+                CountDownLatch latch = held.get(query);
+                try {
+                    if (latch != null) latch.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    throw new IllegalStateException(interrupted);
+                }
+                InstrumentSearchResult answer = answers.get(query);
+                if (answer == null) throw new IllegalStateException("Keine TBMX-Verbindung.");
+                return answer;
+            }
+
+            @Override public Optional<Instrument> resolve(String instrumentId) {
+                return List.of(DAX, MDAX).stream().filter(instrument -> instrument.id().equals(instrumentId)).findFirst();
+            }
+        };
+        answers.put("dax", new InstrumentSearchResult(List.of(demo(1, "WOLKENBAU N.V.", "Aktie"), demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"),
+                demo(3, "GERMANY PRIME IG/TRANSPORT SVS", "Index"), demo(4, "TURBO LONG DAX 24.100", "Strukturiertes Produkt"),
+                demo(5, "GERMANY PRIME IG/INSURANCE", "Index"), demo(6, "GERMANY PRIME IG/MEDIA", "Index")), 10,
+                List.of("DEMO7", "DEMO8", "DEMO9", "DEMO10"), 0));
+        answers.put("daxor", InstrumentSearchResult.of(List.of(demo(11, "DAXOR BEISPIEL VORZÜGE", "Aktie"), demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
+        answers.put("DEMO02", InstrumentSearchResult.of(List.of(demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
+        answers.put("nichts", InstrumentSearchResult.of(List.of()));
+        MarketOverview overview = new MarketOverview(new RankedInstrumentSearch(broker, InstrumentDirectory.bundled()),
+                instrument -> List.of(), null, null, List::of);
+        fx(() -> {
+            field = new TextField();
+            finder = new InstrumentFinder(field, overview, worker, (shown, content) -> {
+                popup = shown;
+                content.setPrefWidth(420);
+                var bounds = field.localToScreen(field.getBoundsInLocal());
+                shown.show(field, bounds.getMinX(), bounds.getMaxY() + 4);
+            }, (instrument, shift, alt) -> chosen.add(instrument.name() + (shift ? " Umschalt" : "") + (alt ? " Alt" : "")));
+            finder.setOnCancelled(() -> cancelled++);
+            stage = new Stage();
+            stage.setScene(new Scene(new VBox(8, field, new Button("Etwas anderes")), 600, 420));
+            ThemeManager.get().style(stage.getScene());
+            stage.show();
+            stage.toFront();
+            stage.requestFocus();
+            field.requestFocus();
+            robot = new Robot();
+            return null;
+        });
+        await(() -> stage.isFocused() && field.isFocused());
+    }
+
+    @AfterEach void close() throws Exception {
+        held.values().forEach(CountDownLatch::countDown);
+        fx(() -> {
+            finder.hide();
+            stage.close();
+            return null;
+        });
+        worker.shutdownNow();
+    }
+
+    @Test void theStandardDaxIsFirstAndEnterTakesIt() throws Exception {
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        assertEquals(List.of("GERMANY DAX(TR)", "GERMANY MDAX(TR)", "TURBO LONG DAX 24.100", "DAXOR BEISPIEL CORP. DL-,01"),
+                fx(() -> finder.hits().stream().map(Instrument::name).limit(4).toList()));
+        List<String> rows = fx(this::rows);
+        assertEquals("DAX Performance-Index | Index · 846900 · GERMANY DAX(TR)", rows.get(0), "the name everybody knows, below it the broker's");
+        assertEquals("DAXOR BEISPIEL CORP. DL-,01 | Aktie · DEMO02", rows.get(3));
+        assertEquals("8 Treffer", fx(() -> status().getText()));
+        assertTrue(fx(() -> status().getTooltip().getText()).startsWith("4 weitere Treffer fehlen, weil der Broker"));
+        for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
+            fx(() -> { ThemeManager.get().preview(theme); return null; });
+            Thread.sleep(200);
+            fx(() -> { UiPreview.write(popup.getScene().getRoot(), "search-hits-" + theme.name().toLowerCase() + ".png"); return null; });
+        }
+        fx(() -> { ThemeManager.get().preview(Theme.METAL); return null; });
+
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("GERMANY DAX(TR)"), chosen);
+        assertFalse(fx(finder::isShowing));
+        assertEquals("", fx(field::getText));
+    }
+
+    @Test void theKeyboardMovesThroughTheHitsAndStaysInTheField() throws Exception {
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        press(KeyCode.DOWN);
+        press(KeyCode.DOWN);
+        press(KeyCode.UP);
+        press(KeyCode.UP);
+        press(KeyCode.UP);
+        press(KeyCode.DOWN);
+        // Typing goes on while the hits are open.
+        press(KeyCode.LEFT);
+        assertTrue(fx(field::isFocused));
+        assertEquals(2, fx(field::getCaretPosition));
+        press(KeyCode.ALT, KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("GERMANY MDAX(TR) Alt"), chosen);
+
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        for (int i = 0; i < 12; i++) press(KeyCode.DOWN);
+        press(KeyCode.SHIFT, KeyCode.ENTER);
+        await(() -> chosen.size() == 2);
+        assertEquals("WOLKENBAU N.V. Umschalt", chosen.get(1), "the last hit, reached by scrolling");
+    }
+
+    @Test void enterNeverTakesAHitOfAnotherText() throws Exception {
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        held.put("daxor", new CountDownLatch(1));
+        type("or");
+        assertTrue(fx(finder::isShowing));
+        assertEquals("GERMANY DAX(TR)", fx(() -> finder.hits().getFirst().name()), "the hits for the first letters are still there");
+        press(KeyCode.ENTER);
+        assertEquals(List.of(), chosen);
+        held.get("daxor").countDown();
+        await(() -> finder.hits().size() == 2);
+        assertEquals(List.of(), chosen, "two hits: the user decides");
+        String best = fx(() -> finder.hits().getFirst().name());
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of(best), chosen);
+    }
+
+    @Test void aNumberIsTakenAtOnceButOnlyAfterEnter() throws Exception {
+        type("DEMO02");
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("DAXOR BEISPIEL CORP. DL-,01"), chosen);
+        assertFalse(fx(finder::isShowing));
+
+        type("DEMO02");
+        await(() -> finder.isShowing() && finder.hits().size() == 1);
+        assertEquals(1, chosen.size(), "typing alone opens nothing");
+        assertEquals("1 Treffer", fx(() -> status().getText()));
+    }
+
+    @Test void escapeEndsTheSearchAndALateAnswerChangesNothing() throws Exception {
+        held.put("dax", new CountDownLatch(1));
+        type("dax");
+        await(() -> finder.isShowing() && status().getText().equals("Suche läuft …"));
+        press(KeyCode.ESCAPE);
+        await(() -> cancelled == 1);
+        assertFalse(fx(finder::isShowing));
+        assertEquals("", fx(field::getText));
+        held.get("dax").countDown();
+        Thread.sleep(500);
+        assertFalse(fx(finder::isShowing));
+        assertEquals(List.of(), chosen);
+    }
+
+    @Test void whatWentWrongIsSaidInPlace() throws Exception {
+        type("nichts");
+        await(() -> finder.isShowing() && status().getText().equals("Keine Treffer"));
+        fx(() -> { field.selectAll(); return null; });
+        type("unbekannt");
+        await(() -> finder.isShowing() && status().getText().equals("Nicht verbunden"));
+        assertNull(fx(() -> status().getTooltip()));
+        // A press elsewhere closes the hits.
+        fx(() -> { stage.getScene().lookup(".button").requestFocus(); return null; });
+        await(() -> !finder.isShowing());
+    }
+
+    private Label status() {
+        return (Label) popup.getScene().getRoot().lookup(".caption");
+    }
+
+    /** Name and second line of the visible hits, from top to bottom. */
+    private List<String> rows() {
+        Parent root = popup.getScene().getRoot();
+        root.applyCss();
+        root.layout();
+        return root.lookupAll(".search-hit").stream().map(node -> (ListCell<?>) node).filter(cell -> !cell.isEmpty())
+                .sorted(Comparator.comparingInt(ListCell::getIndex)).map(cell -> {
+                    List<Node> lines = List.copyOf(((VBox) cell.getGraphic()).getChildren());
+                    return ((Label) lines.get(0)).getText() + " | " + ((Label) lines.get(1)).getText();
+                }).toList();
+    }
+
+    private void type(String text) throws Exception {
+        for (char letter : text.toCharArray()) {
+            KeyCode code = KeyCode.getKeyCode(String.valueOf(Character.toUpperCase(letter)));
+            if (Character.isUpperCase(letter)) press(KeyCode.SHIFT, code);
+            else press(code);
+        }
+    }
+
+    /** Presses the keys one after the other and lets them go in the opposite order. */
+    private void press(KeyCode... keys) throws Exception {
+        for (KeyCode key : keys) fx(() -> { robot.keyPress(key); return null; });
+        for (int i = keys.length - 1; i >= 0; i--) {
+            KeyCode key = keys[i];
+            fx(() -> { robot.keyRelease(key); return null; });
+        }
+        Thread.sleep(30);
+        fx(() -> null);
+    }
+
+    private static void await(Callable<Boolean> condition) throws Exception {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        while (!fx(condition)) {
+            assertTrue(System.nanoTime() < end, "nothing happened in time");
+            Thread.sleep(20);
+        }
+    }
+
+    private static <T> T fx(Callable<T> operation) throws Exception {
+        FutureTask<T> task = new FutureTask<>(operation);
+        Platform.runLater(task);
+        return task.get(30, TimeUnit.SECONDS);
+    }
+}

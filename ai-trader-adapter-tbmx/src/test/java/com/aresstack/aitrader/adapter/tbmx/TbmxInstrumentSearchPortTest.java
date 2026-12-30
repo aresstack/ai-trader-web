@@ -42,6 +42,7 @@ class TbmxInstrumentSearchPortTest {
                         response = switch (request.path("text").asText()) {
                             case "index" -> "[\"MISSING\",\"VALID\",\"MISSING_OBJECT\",\"SECOND\"]";
                             case "unavailable" -> "[\"MISSING\"]";
+                            case "share" -> "[\"DE000DEMO015\"]";
                             default -> "[]";
                         };
                     } else {
@@ -49,6 +50,7 @@ class TbmxInstrumentSearchPortTest {
                         response = switch (request.path("id").asText()) {
                             case "VALID" -> "{\"id\":\"VALID\",\"name\":\"Synthetic Index\",\"wkn\":\"SYN123\",\"exchangeIds\":[\"IX\"],\"homeSymbol\":\"SYX\",\"cfi\":\"TIXXXX\"}";
                             case "SECOND" -> "{\"id\":\"SECOND\",\"name\":\"Synthetic Fund\"}";
+                            case "DE000DEMO015" -> "{\"id\":\"DE000DEMO015\",\"name\":\"Synthetic Share\"}";
                             case "MISSING_OBJECT" -> "{}";
                             default -> "null";
                         };
@@ -80,6 +82,8 @@ class TbmxInstrumentSearchPortTest {
                 assertFalse(detailed.complete());
                 // Resolved details are cached; only unavailable hits are requested again.
                 assertEquals(6, details.get());
+                assertEquals("", results.getFirst().isin(), "an id of the broker's own is no ISIN");
+                assertEquals("DE000DEMO015", search.search("share").getFirst().isin(), "the id of a security is its ISIN");
                 assertTrue(search.search("empty").isEmpty());
                 assertThrows(IllegalStateException.class, () -> search.search("unavailable"));
             }

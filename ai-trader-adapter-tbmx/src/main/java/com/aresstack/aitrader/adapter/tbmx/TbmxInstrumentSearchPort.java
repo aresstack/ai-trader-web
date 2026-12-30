@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.tbmx;
 
+import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
@@ -68,7 +69,7 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         }
         if (!requested.isEmpty() && found.isEmpty()) {
             if (firstFailure != null) throw firstFailure;
-            throw new IllegalStateException("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar.");
+            throw new IllegalStateException("Es gibt Treffer, aber der Broker liefert keine Angaben dazu.");
         }
         return new InstrumentSearchResult(found, ids.size(), unresolved, ids.size() - requested.size());
     }
@@ -158,10 +159,11 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         if (exchangeIds.isArray()) {
             for (JsonNode exchange : exchangeIds) if (exchange.isTextual()) exchanges.add(exchange.asText());
         }
-        return Optional.of(new Instrument(node.path("id").asText(), node.path("name").asText(""),
+        // The details have no field for the ISIN; the id of a security is its ISIN.
+        return Optional.of(InstrumentMasterData.withIsinFromId(new Instrument(node.path("id").asText(), node.path("name").asText(""),
                 String.join(", ", exchanges), "", node.path("isin").asText(""),
                 node.path("wkn").asText(""), decimal(node.get("priceFactor")), exchanges,
-                node.path("homeSymbol").asText(""), CfiCategory.displayName(node.path("cfi").asText(""))));
+                node.path("homeSymbol").asText(""), CfiCategory.displayName(node.path("cfi").asText("")))));
     }
 
     private JsonNode read(String payload, String message) {

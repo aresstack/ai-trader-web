@@ -284,18 +284,17 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         results.getColumns().add(actionColumn("📋", "Order vorbereiten", actions.openOrder()));
         results.getColumns().add(actionColumn("☆", "Zur Watchlist hinzufügen", actions.addToWatchlist()));
         TableColumn<Instrument, String> symbol = textColumn("Symbol", Instrument::symbol, 80);
-        TableColumn<Instrument, String> name = textColumn("Name", Instrument::name, 240);
+        TableColumn<Instrument, String> name = textColumn("Name", overview::commonName, 240);
         name.setMinWidth(110);
         TableColumn<Instrument, String> wkn = textColumn("WKN", Instrument::wkn, 70);
         wkn.setMinWidth(62);
         TableColumn<Instrument, String> isin = textColumn("ISIN", Instrument::isin, 110);
-        TableColumn<Instrument, String> id = textColumn("Kennung", Instrument::id, 115);
         TableColumn<Instrument, String> type = textColumn("Typ", Instrument::type, 110);
         TableColumn<Instrument, String> venues = textColumn("Handelsplätze", Instrument::venue, 150);
-        results.getColumns().addAll(List.of(symbol, name, wkn, isin, id, type, venues));
+        results.getColumns().addAll(List.of(symbol, name, wkn, isin, type, venues));
         results.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         // A narrow tool window shows actions, name and WKN; details return once there is room.
-        List<TableColumn<Instrument, String>> details = List.of(symbol, isin, id, type, venues);
+        List<TableColumn<Instrument, String>> details = List.of(symbol, isin, type, venues);
         results.widthProperty().addListener((observable, oldValue, width) -> {
             boolean wide = width.doubleValue() >= 640;
             for (TableColumn<Instrument, String> column : details) column.setVisible(wide);
@@ -451,9 +450,9 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         } else {
             SelectionDefaults.instrument(outcome.instruments(), lastQuery).ifPresent(results.getSelectionModel()::select);
         }
-        status.setText(InstrumentText.searchStatus(outcome));
-        status.setTooltip(lastResult.unresolvedIds().isEmpty() ? null
-                : new Tooltip("Ohne Details: " + String.join(", ", lastResult.unresolvedIds())));
+        status.setText(InstrumentText.hitCount(outcome));
+        String missing = InstrumentText.missingHits(lastResult);
+        status.setTooltip(missing.isEmpty() ? null : new Tooltip(missing));
         updatePlaceholder(outcome);
     }
 
@@ -468,7 +467,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
                     + " zu den Filtern (" + InstrumentText.filterSummary(outcome.filter()) + ").";
             offerReset = true;
         } else if (outcome.checked() == 0 && outcome.unchecked() > 0) {
-            text = "Treffer gefunden, aber keine Instrumentdetails verfügbar.";
+            text = "Es gibt Treffer, aber der Broker liefert keine Angaben dazu.";
         } else {
             text = "Keine Treffer für „" + lastQuery + "“.";
         }

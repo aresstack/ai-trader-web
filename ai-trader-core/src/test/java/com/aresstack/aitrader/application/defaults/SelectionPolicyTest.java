@@ -65,6 +65,40 @@ class SelectionPolicyTest {
         assertEquals("FRA", disabled.chooseListing(share, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
     }
 
+    @Test void thePreferredVenueComesBeforeTheRulesButAfterAChoiceByHand() {
+        SelectionPolicy rules = SelectionPolicy.defaults("FRA");
+        SelectionPolicy policy = rules.withPreferredExchange("TDG");
+        Instrument share = instrument("SHARE", "Aktie", "", "XTR", "FRA", "TDG");
+        List<Listing> listings = List.of(listing("SHARE", "XTR"), listing("SHARE", "FRA"), listing("SHARE", "TDG"));
+        assertEquals("FRA", rules.chooseListing(share, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId(), "nothing set: the rule for shares");
+        assertEquals("TDG", policy.chooseListing(share, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
+        assertEquals("TDG", policy.chooseListing(share, listings, Purpose.TRADING, null).orElseThrow().exchangeId(), "an order as well");
+        assertEquals("FRA", policy.chooseListing(share, listings.subList(0, 2), Purpose.MARKET_DATA, null).orElseThrow().exchangeId(),
+                "not listed there: the rules decide");
+        assertEquals("XTR", policy.remember("SHARE", "XTR").chooseListing(share, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
+        assertEquals("FRA", policy.withPreferredExchange("").chooseListing(share, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
+        assertEquals("TDG", policy.withGlobalExchange("MUN").withRules(List.of()).withPerspectiveExchange("p", "MUN").remember("OTHER", "FRA")
+                .withChartVenuePreselection(true, null).withRememberManualChoice(false).preferredExchange(), "other changes keep it");
+    }
+
+    @Test void aRuleMeetsTheExchangeUnderTheCodeTheBrokerUses() {
+        SelectionPolicy policy = SelectionPolicy.defaults("FRA");
+        Instrument fund = instrument("ETF", "Fonds", "", "FRA", "XTR");
+        assertEquals("XTR", policy.chooseListing(fund, List.of(listing("ETF", "FRA"), listing("ETF", "XTR")), Purpose.MARKET_DATA, null)
+                .orElseThrow().exchangeId(), "ETR in the rule is Xetra");
+        Instrument warrant = instrument("WRT", "Optionsschein", "", "FRA", "STG");
+        assertEquals("STG", policy.chooseListing(warrant, List.of(listing("WRT", "FRA"), listing("WRT", "STG")), Purpose.MARKET_DATA, null)
+                .orElseThrow().exchangeId(), "STU in the rule is Stuttgart");
+    }
+
+    @Test void aChartFollowsThePreferredVenueBeforeItsOwnOrder() {
+        List<Listing> listings = List.of(listing("SHARE", "XTR"), listing("SHARE", "TDG"), listing("SHARE", "STG"));
+        SelectionPolicy policy = SelectionPolicy.defaults("FRA").withPreferredExchange("STG");
+        assertEquals("STG", policy.chartListing(listings).orElseThrow().exchangeId());
+        assertEquals("XTR", policy.chartListing(listings.subList(0, 2)).orElseThrow().exchangeId(), "not listed there: the most liquid one");
+        assertTrue(policy.withChartVenuePreselection(false, null).chartListing(listings).isEmpty(), "switched off: the chart keeps the venue it was given");
+    }
+
     @Test void chartVenuePreselectionPicksTheFirstLiquidVenueAndCanBeSwitchedOff() {
         SelectionPolicy policy = SelectionPolicy.defaults("FRA");
         assertTrue(policy.preselectChartVenue(), "on by default");

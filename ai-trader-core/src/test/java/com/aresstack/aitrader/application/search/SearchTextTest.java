@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SearchTextTest {
     @Test
@@ -42,6 +44,14 @@ class SearchTextTest {
 
     private static List<String> core(String name) {
         return SearchText.core(SearchText.words(SearchText.fold(name)));
+    }
+
+    @Test
+    void twoNamesOfOneCompanyAreTheSame() {
+        assertTrue(SearchText.sameName("Allianz", "ALLIANZ SE NA O.N."));
+        assertTrue(SearchText.sameName("Münchener Rück", "MUENCHENER RUECK"));
+        assertFalse(SearchText.sameName("DAX", "GERMANY DAX(TR)"));
+        assertFalse(SearchText.sameName("Porsche AG", "Porsche Automobil Holding SE"));
     }
 
     @Test

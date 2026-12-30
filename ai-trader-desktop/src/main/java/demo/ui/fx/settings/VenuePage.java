@@ -1,51 +1,89 @@
 package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.application.defaults.Defaults;
+import com.aresstack.aitrader.application.defaults.ListingRule;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
-import demo.ui.fx.SelectionDefaults;
+import com.aresstack.aitrader.domain.TradingVenue;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 /** "Handelsplatz": the preferred venue, and the one a chart starts with. */
 final class VenuePage extends SettingsPage {
+    /** Entry of the choice that leaves the venue to the rules. */
+    private static final String AUTOMATIC = "";
+
     private final Defaults defaults;
-    private final TextField preferred = new TextField(SelectionDefaults.preferredExchange());
+    private final ComboBox<String> preferred = new ComboBox<>();
     private final CheckBox chartVenue = new CheckBox("Beim Öffnen eines Instruments den liquidesten Handelsplatz vorwählen");
     private final TextField chartExchanges = new TextField();
 
-    /** @param defaults the venue rules, or null when this run has none; the chart's venue is then not stored */
+    /** @param defaults the venue rules, or null when this run has none; nothing is stored then */
     VenuePage(Defaults defaults) {
         super("venue", "Handelsplatz", Icons.EXCHANGE);
         this.defaults = defaults;
+        SelectionPolicy policy = defaults == null ? SelectionPolicy.defaults("") : defaults.policy();
         preferred.setId("preferred-exchange");
-        preferred.setMaxWidth(120);
-        section("Auswahl").row("Bevorzugter Handelsplatz", "Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz "
-                + "nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.", preferred);
+        Controls.named(preferred, code -> code.equals(AUTOMATIC) ? "Automatisch" : TradingVenue.nameOf(code));
+        preferred.getItems().setAll(venues(policy.preferredExchange()));
+        preferred.setValue(stored(policy.preferredExchange()));
+        section("Auswahl").row("Bevorzugter Handelsplatz", "Mit diesem Handelsplatz öffnet sich ein Wertpapier, egal ob aus der "
+                + "Suche, einer Liste oder einem Fenster. Wird es dort nicht gehandelt, gilt „Automatisch“.\n\n"
+                + "„Automatisch“ richtet sich nach der Art des Wertpapiers: " + rules(policy) + "\n\n"
+                + "Hast du bei einem Wertpapier den Handelsplatz von Hand gewechselt, bleibt es außerhalb des Charts dabei.", preferred);
 
-        SelectionPolicy policy = defaults == null ? null : defaults.policy();
         chartVenue.setId("chart-venue-preselect");
-        chartVenue.setSelected(policy == null || policy.preselectChartVenue());
+        chartVenue.setSelected(policy.preselectChartVenue());
         chartExchanges.setId("chart-exchanges");
-        chartExchanges.setText(String.join(", ", policy == null ? SelectionPolicy.DEFAULT_CHART_EXCHANGES : policy.chartExchanges()));
+        chartExchanges.setText(String.join(", ", policy.chartExchanges()));
         chartExchanges.setMaxWidth(200);
         chartExchanges.disableProperty().bind(chartVenue.selectedProperty().not());
         section("Chart")
-                .check(chartVenue, "Nur das Handelsplatz-Dropdown des Charts: Beim Öffnen eines Instruments steht der erste "
-                        + "verfügbare Platz dieser Liste vorgewählt darin (XTR = Xetra, TDG = Tradegate), damit Kerzen und Volumen "
-                        + "durchgängig sind. Eine Änderung von Hand im Dropdown bleibt bestehen; andere Fenster und Orders behalten "
-                        + "ihren Handelsplatz. Abgeschaltet übernimmt der Chart den Handelsplatz der Auswahl.")
+                .check(chartVenue, "Ein neuer Chart nimmt den ersten Handelsplatz dieser Reihenfolge, an dem das Wertpapier "
+                        + "gehandelt wird (XTR = Xetra, TDG = Tradegate), damit Kerzen und Volumen durchgängig sind. Ein oben "
+                        + "gewählter bevorzugter Handelsplatz geht vor. Eine Änderung von Hand im Chart bleibt bestehen; andere "
+                        + "Fenster und Orders behalten ihren Handelsplatz.\n\n"
+                        + "Abgeschaltet nimmt der Chart denselben Handelsplatz wie die anderen Fenster.")
                 .row("Reihenfolge der Kennungen", chartExchanges);
     }
 
     @Override protected void save() {
-        SelectionDefaults.setPreferredExchange(preferred.getText());
         if (defaults == null) return;
-        defaults.update(defaults.policy().withChartVenuePreselection(chartVenue.isSelected(), codes(chartExchanges.getText())));
+        defaults.update(defaults.policy().withPreferredExchange(preferred.getValue())
+                .withChartVenuePreselection(chartVenue.isSelected(), codes(chartExchanges.getText())));
+    }
+
+    /** Everything that can be chosen; an exchange stored earlier stays among it even when it is none of the usual ones. */
+    private static List<String> venues(String chosen) {
+        List<String> codes = new ArrayList<>();
+        codes.add(AUTOMATIC);
+        for (TradingVenue venue : TradingVenue.values()) codes.add(venue.code());
+        if (!codes.contains(stored(chosen))) codes.add(chosen);
+        return codes;
+    }
+
+    /** The code under which the exchange stands in the list. */
+    private static String stored(String chosen) {
+        return TradingVenue.of(chosen).map(TradingVenue::code).orElse(chosen);
+    }
+
+    /** What decides without a preferred venue, for example "Aktie Frankfurt, Fonds Xetra, sonst der erste verfügbare Platz." */
+    private static String rules(SelectionPolicy policy) {
+        List<String> parts = new ArrayList<>();
+        for (ListingRule rule : policy.rules()) {
+            // An index stands on its own kind of venue only; there is nothing to choose.
+            if (rule.instrumentType().isEmpty() || TradingVenue.of(rule.exchangeId()).isEmpty()) continue;
+            parts.add(rule.instrumentType() + " " + TradingVenue.nameOf(rule.exchangeId()));
+        }
+        parts.add("sonst " + (policy.globalExchange().isEmpty() ? "" : TradingVenue.nameOf(policy.globalExchange()) + " oder ")
+                + "der erste verfügbare Platz.");
+        return String.join(", ", parts);
     }
 
     /** "xtr, tdg" as the list XTR, TDG; commas, semicolons and spaces separate alike. */
