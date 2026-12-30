@@ -106,7 +106,7 @@ final class TradingDeskAssembly {
 
     /** The desk with given sources for interest rates, dividends and exchange rates. */
     static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data, CarrySupply carry, CurrencyRates rates) {
-        CostPlanning costs = CostModule.create(environment, CostStorage.tariffs(directory));
+        CostPlanning costs = CostModule.create(environment, CostStorage.tariffs(directory), rates);
         DerivativeAnalysis derivatives = DerivativeModule.create(environment, costs, carry);
         StrategyAnalysis strategies = StrategyModule.create(environment, new Ta4jIndicatorEngine());
         TradePlans plans = PlanModule.plans(environment, PlanStorage.plans(directory), data);

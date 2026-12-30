@@ -1,7 +1,9 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Spotlight;
@@ -11,6 +13,7 @@ import javafx.scene.control.ButtonBase;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -32,9 +35,14 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     public static DemoDesk open(Path home) throws Exception {
+        return open(home, "2026-03-02T11:30:00Z");
+    }
+
+    /** At another moment, e.g. a second start over the same folder some time later. */
+    public static DemoDesk open(Path home, String time) throws Exception {
         DemoDesk desk = new DemoDesk();
         System.setProperty(DemoMode.PROPERTY, "true");
-        System.setProperty(DemoMode.TIME_PROPERTY, "2026-03-02T11:30:00Z");
+        System.setProperty(DemoMode.TIME_PROPERTY, time);
         System.setProperty("aitrader.home", home.toString());
         try {
             Platform.startup(() -> Platform.setImplicitExit(false));
@@ -60,6 +68,31 @@ public final class DemoDesk implements AutoCloseable {
 
     public Stage stage() {
         return stage;
+    }
+
+    /** A security of the demo market. */
+    public Instrument instrument(String id) {
+        return application.demoBroker().market().resolve(id).orElseThrow();
+    }
+
+    /** What a security costs on its first venue. */
+    public BigDecimal price(Instrument instrument) {
+        return application.demoBroker().market().load(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst())).last().orElseThrow().price();
+    }
+
+    /** Sets the price of a security on its first venue and tells it to everybody who follows it. */
+    public void price(Instrument instrument, String price) {
+        application.demoBroker().supply().market().quote(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst()), price, price);
+    }
+
+    /** The invented depot: orders and positions a test puts in and executes. */
+    public com.aresstack.aitrader.adapter.demo.trading.data.DemoAccount account() {
+        return application.demoBroker().supply().account();
+    }
+
+    /** What the windows of the running program work with. */
+    public demo.ui.fx.workspace.DesktopContext context() {
+        return application.context();
     }
 
     /** What the features of the running program offer each other. */

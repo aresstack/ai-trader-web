@@ -1,0 +1,267 @@
+package demo.ui.fx.research.product;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.product.ProductSituations;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.product.ProductLink.State;
+import com.aresstack.aitrader.domain.product.ProductSituation;
+import com.aresstack.aitrader.domain.product.ProductText;
+import demo.ui.fx.research.product.ProductPicture.Figure;
+import demo.ui.fx.ui.CompactComboBox;
+import demo.ui.fx.ui.Facts;
+import javafx.application.Platform;
+import javafx.css.PseudoClass;
+import javafx.geometry.HPos;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * How a warrant, knock-out or certificate stands, for any window: one sentence on the time and movement it still
+ * needs, the figures behind it and what becomes of it when its underlying moves. For the user's own pieces when there
+ * are any. A window puts it in with one line and tells it what is shown:
+ *
+ * <pre>{@code
+ * ProductView product = ProductView.of(context.research(), ProductView.Size.SMALL);
+ * column.getChildren().add(product);
+ * product.show(instrument);      // whenever another security is shown; a share leaves no gap
+ * product.close();               // with the window
+ * }</pre>
+ */
+public final class ProductView extends VBox implements AutoCloseable {
+    public enum Size {
+        /** The sentence and the figures, e.g. for the preview of a row. */
+        SMALL,
+        /** Also what the product is worth at other prices and on other days. */
+        FULL
+    }
+
+    private static final PseudoClass MISSING = PseudoClass.getPseudoClass("missing");
+
+    private final ProductLinks links;
+    private final ProductSituations situations;
+    private final Size size;
+    private final Label title = new Label();
+    private final Label sentence = new Label();
+    private final CompactComboBox<Instrument> choice = new CompactComboBox<>(ProductView::named);
+    private final VBox figures = new VBox();
+    private final GridPane outlook = new GridPane();
+    private final ProductWhatIf whatIf = new ProductWhatIf();
+    private final List<Label> values = new ArrayList<>();
+    private final List<Label> cells = new ArrayList<>();
+    private List<String> names = List.of();
+    private List<String> days = List.of();
+    private Instrument shown;
+    private ProductPicture picture;
+    private Subscription following;
+    private boolean filling;
+
+    /** The view on the services of the running program; without them it stays empty. */
+    public static ProductView of(ResearchServices services, Size size) {
+        return new ProductView(services.findOr(ProductLinks.class, ProductLinks.none()), services.find(ProductSituations.class).orElse(null), size);
+    }
+
+    ProductView(ProductLinks links, ProductSituations situations, Size size) {
+        super(6);
+        this.links = links;
+        this.situations = situations;
+        this.size = size;
+        getStyleClass().add("product-view");
+        title.setId("product-title");
+        title.getStyleClass().add("heading");
+        title.setMinHeight(Region.USE_PREF_SIZE);
+        sentence.setId("product-sentence");
+        sentence.getStyleClass().add("product-sentence");
+        sentence.setWrapText(true);
+        sentence.setMinHeight(Region.USE_PREF_SIZE);
+        choice.setPromptText("Basiswert wählen");
+        choice.setId("product-choice");
+        choice.setOnAction(event -> {
+            if (!filling && choice.getValue() != null && shown != null) links.choose(shown, choice.getValue());
+        });
+        outlook.getStyleClass().add("product-outlook");
+        getChildren().addAll(title, sentence, choice, figures);
+        if (size == Size.FULL) getChildren().addAll(outlook, whatIf);
+        gone(this);
+    }
+
+    /** Shows how this security stands, or nothing at all when it is no product; null for none. */
+    public void show(Instrument instrument) {
+        if (Objects.equals(id(instrument), id(shown))) return;
+        stop();
+        shown = instrument;
+        picture = null;
+        if (instrument == null || situations == null || links.find(instrument).state() == State.ITSELF) {
+            gone(this);
+            return;
+        }
+        following = situations.follow(instrument, situation -> {
+            ProductPicture next = ProductPicture.of(situation);
+            Platform.runLater(() -> {
+                if (shown == instrument) paint(next);
+            });
+        });
+    }
+
+    /** What is shown right now, e.g. for an advisor; null while nothing is. */
+    public ProductSituation situation() {
+        return picture == null ? null : picture.situation();
+    }
+
+    @Override public void close() {
+        stop();
+        shown = null;
+    }
+
+    private void stop() {
+        if (following != null) following.close();
+        following = null;
+    }
+
+    private static String id(Instrument instrument) {
+        return instrument == null ? null : instrument.id();
+    }
+
+    // ── Painting ────────────────────────────────────────────────
+
+    void paint(ProductPicture next) {
+        picture = next;
+        ProductLink link = next.situation().link();
+        visible(this, link.product());
+        if (!link.product()) return;
+        text(title, next.title(), next.description());
+        text(sentence, next.sentence().isEmpty() ? next.situation().gap() : next.sentence(), "");
+        offer(link);
+        visible(figures, !next.figures().isEmpty());
+        show(next.figures());
+        if (size == Size.FULL) {
+            boolean valued = !next.rows().isEmpty() && !next.situation().knockedOut();
+            visible(outlook, valued);
+            visible(whatIf, valued);
+            if (valued) {
+                show(next);
+                whatIf.show(next.situation());
+            }
+        }
+    }
+
+    /** Several underlyings fit: the user says once which one it is. */
+    private void offer(ProductLink link) {
+        boolean open = link.state() == State.AMBIGUOUS;
+        visible(choice, open);
+        if (!open || choice.getItems().equals(link.candidates())) return;
+        filling = true;
+        choice.getItems().setAll(link.candidates());
+        choice.setValue(null);
+        filling = false;
+    }
+
+    private void show(List<Figure> next) {
+        List<String> wanted = next.stream().map(Figure::name).toList();
+        if (!wanted.equals(names)) {
+            names = wanted;
+            values.clear();
+            Facts facts = new Facts();
+            for (String name : wanted) values.add(facts.add(name));
+            figures.getChildren().setAll(facts);
+        }
+        for (int k = 0; k < next.size(); k++) show(values.get(k), next.get(k));
+    }
+
+    private void show(ProductPicture next) {
+        if (!next.days().equals(days)) build(next);
+        for (int k = 0, row = 0; row < next.rows().size(); row++) {
+            cells.get(k++).setText(next.rows().get(row).underlying());
+            for (Figure value : next.rows().get(row).values()) show(cells.get(k++), value);
+        }
+    }
+
+    /** One row per move, one column per day, the numbers below each other. */
+    private void build(ProductPicture next) {
+        days = next.days();
+        cells.clear();
+        outlook.getChildren().clear();
+        outlook.getColumnConstraints().clear();
+        header(ProductText.underlying(next.situation().link().subject()).substring(4), 0, 2);
+        for (int column = 0; column < days.size(); column++) header(days.get(column), column + 2, 1);
+        for (int row = 0; row < next.rows().size(); row++) {
+            Label move = new Label(next.rows().get(row).move());
+            move.getStyleClass().add("muted");
+            place(move, 0, row + 1);
+            for (int column = 0; column <= days.size(); column++) {
+                Label cell = new Label();
+                cells.add(cell);
+                place(cell, column + 1, row + 1);
+            }
+        }
+        for (int column = 0; column < days.size() + 2; column++) {
+            ColumnConstraints constraints = new ColumnConstraints();
+            constraints.setHalignment(HPos.RIGHT);
+            constraints.setMinWidth(Region.USE_PREF_SIZE);
+            // The columns stay together; spare room stands at the right edge.
+            constraints.setHgrow(Priority.NEVER);
+            outlook.getColumnConstraints().add(constraints);
+        }
+    }
+
+    private void header(String text, int column, int span) {
+        Label header = new Label(text);
+        header.getStyleClass().add("caption");
+        place(header, column, 0);
+        GridPane.setColumnSpan(header, span);
+    }
+
+    private void place(Label cell, int column, int row) {
+        cell.setMinWidth(Region.USE_PREF_SIZE);
+        outlook.add(cell, column, row);
+    }
+
+    static void show(Label label, Figure figure) {
+        text(label, figure.text(), figure.explanation());
+        tone(label, figure.tone());
+        label.pseudoClassStateChanged(MISSING, figure.missing());
+    }
+
+    private static void tone(Label label, int tone) {
+        String wanted = tone > 0 ? "price-up" : tone < 0 ? "price-down" : "";
+        if (!wanted.isEmpty() && label.getStyleClass().contains(wanted)) return;
+        label.getStyleClass().removeAll("price-up", "price-down");
+        if (!wanted.isEmpty()) label.getStyleClass().add(wanted);
+    }
+
+    /** Changes only what is different, so that nothing is laid out again every second. */
+    private static void text(Label label, String text, String explanation) {
+        if (!text.equals(label.getText())) label.setText(text);
+        String before = label.getTooltip() == null ? "" : label.getTooltip().getText();
+        if (explanation.equals(before)) return;
+        if (explanation.isEmpty()) label.setTooltip(null);
+        else if (label.getTooltip() == null) label.setTooltip(new Tooltip(explanation));
+        else label.getTooltip().setText(explanation);
+    }
+
+    private static String named(Instrument candidate) {
+        String key = !candidate.isin().isEmpty() ? candidate.isin() : candidate.wkn();
+        return key.isEmpty() || candidate.name().contains(key) ? candidate.name() : candidate.name() + " (" + key + ")";
+    }
+
+    private static void gone(Node node) {
+        visible(node, false);
+    }
+
+    private static void visible(Node node, boolean value) {
+        node.setVisible(value);
+        node.setManaged(value);
+    }
+}

@@ -85,6 +85,11 @@ public record PanelBounds(double x, double y, double width, double height, doubl
                 && Math.min(bottom(), other.bottom()) - Math.max(y, other.y) > 0.5;
     }
 
+    /** Whether a window here hides the other one completely. */
+    public boolean covers(PanelBounds other) {
+        return other.x > x - 1.5 && other.y > y - 1.5 && other.right() < right() + 1.5 && other.bottom() < bottom() + 1.5;
+    }
+
     /** Whether both name the same place up to the rounding of a pixel. */
     public boolean near(PanelBounds other) {
         return other != null && Math.abs(x - other.x) < 1.5 && Math.abs(y - other.y) < 1.5

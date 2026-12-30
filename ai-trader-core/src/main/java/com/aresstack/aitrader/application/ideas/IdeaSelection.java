@@ -226,7 +226,8 @@ public final class IdeaSelection {
         known.sort(Comparator.comparing(IdeaDate::day));
         return Decision.yes(new TradeIdea(context.newId().apply(new TradeIdea.Key(security, draft.direction(), today)), security, carrier.horizon(),
                 context.now(), last.session(), last.close(), levels, reasons.get(0).text(), reasons, objections, lapses, known, carrier.record(),
-                sources(draft, carrier), TradeIdea.RULES, score, checks));
+                sources(draft, carrier), TradeIdea.RULES, score, checks,
+                TypicalProducts.Need.of(stock, levels, carrier.horizon(), today, context.facts()).map(TypicalProducts::all).orElse(List.of())));
     }
 
     /** The exclusions that need nothing but the stored prices and what the user said. */

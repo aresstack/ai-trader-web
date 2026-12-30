@@ -49,6 +49,8 @@ class PracticeAccountOperationTest {
         AccountId account;
         try (DemoDesk desk = DemoDesk.open(home)) {
             PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+            // The demo's account has a past; this one begins anew.
+            practice.broker().startOver(practice.broker().ownAccounts().getFirst(), new BigDecimal("10000"));
             Instrument bank = desk.application().context().overview().search("Demo Bank").getFirst();
             Listing xetra = desk.application().context().overview().listings(bank).stream()
                     .filter(listing -> listing.exchangeId().equals("XETRA")).findFirst().orElseThrow();
