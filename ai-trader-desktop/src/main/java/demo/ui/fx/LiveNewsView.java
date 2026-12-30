@@ -50,7 +50,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Filtern …", demo.ui.fx.toolwindow.Icons.FILTER);
     private final Label status = new Label();
     private final javafx.scene.control.ToggleButton filterToggle = new demo.ui.fx.ui.ToggleIconButton(
-            demo.ui.fx.toolwindow.Icons.LINK, "Nur Nachrichten zum ausgewählten Instrument");
+            demo.ui.fx.toolwindow.Icons.TARGET, "Nur Nachrichten zum ausgewählten Instrument");
     private final ChangeListener<ConnectionController.State> sessionListener;
     private Task<List<NewsHeadline>> activeTask;
     private boolean closed;

@@ -9,6 +9,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +29,9 @@ import java.util.function.Consumer;
  * executor, the newest request for a shown index goes first, and a failed item is not retried
  * automatically until {@link Freshness#retryAfterFailure()} has passed.
  *
+ * <p>Screener, sectors and index watchlists use the members of indexes nobody looks at. Whoever has a clock calls
+ * {@link #renewOne} now and then, so that these lists do not grow old either; that goes on without a word on the screen.
+ *
  * <p>Status messages are written for the user: what is loaded, how far it is, and what went wrong
  * in plain words. Stored data stays visible throughout.
  */
@@ -35,6 +40,12 @@ public final class IndexAutoUpdate {
     public record Freshness(Duration catalog, Duration members, Duration retryAfterFailure) {
         public static final Freshness DEFAULT = new Freshness(Duration.ofDays(7), Duration.ofDays(7), Duration.ofMinutes(15));
     }
+
+    /** Between two indexes that are renewed without anybody waiting for them, and until old ones are looked for again. */
+    private static final Duration NEXT_INDEX = Duration.ofMinutes(1), LOOK_AGAIN = Duration.ofHours(1);
+    /** An index the provider could not show is tried again on the next day, one without any list much later. */
+    private static final Duration AFTER_ERROR = Duration.ofDays(1), WITHOUT_LIST = Duration.ofDays(30);
+    private static final Duration LONGEST_BREAK = Duration.ofHours(4);
 
     public enum Phase { IDLE, LOADING, FAILED }
 
@@ -56,10 +67,19 @@ public final class IndexAutoUpdate {
         }
     }
 
-    private sealed interface Task {
-        record Catalog(boolean forced) implements Task { }
+    /** Somebody waits for it, somebody has asked for it whatever its age, or nobody knows of it. */
+    private enum Wish { WAITED_FOR, FORCED, QUIET }
 
-        record Members(String isin, boolean forced) implements Task { }
+    private sealed interface Task {
+        Wish wish();
+
+        record Catalog(Wish wish) implements Task { }
+
+        record Members(String isin, Wish wish) implements Task { }
+
+        default boolean quiet() {
+            return wish() == Wish.QUIET;
+        }
     }
 
     private final IndexDirectory directory;
@@ -71,6 +91,9 @@ public final class IndexAutoUpdate {
     private final Map<String, Instant> failures = new HashMap<>();
     private Task running;
     private int batchDone;
+    /** Quiet readings that failed one after the other, and whether the last one's break is still to be taken. */
+    private int quietFailures;
+    private boolean breakDue;
     private volatile Status status = Status.IDLE;
 
     public IndexAutoUpdate(IndexDirectory directory, Executor executor) {
@@ -104,19 +127,19 @@ public final class IndexAutoUpdate {
     public void ensureCatalog() {
         IndexCatalog catalog = directory.catalog();
         if (catalog.isEmpty() || age(catalog.collectedAt()).compareTo(freshness.catalog()) > 0) {
-            if (!recentlyFailed("catalog")) enqueue(new Task.Catalog(false), true);
+            if (!recentlyFailed("catalog")) enqueue(new Task.Catalog(Wish.WAITED_FOR), true);
         }
     }
 
     /** Members of an index the user is looking at: fetched first when missing or old. */
     public void ensureMembers(String isin) {
-        if (needsMembers(isin) && !recentlyFailed(isin)) enqueue(new Task.Members(isin, false), true);
+        if (needsMembers(isin) && !recentlyFailed(isin)) enqueue(new Task.Members(isin, Wish.WAITED_FOR), true);
     }
 
     /** Members of several indexes, behind anything the user is looking at. */
     public void ensureMembers(List<String> isins) {
         for (String isin : isins) {
-            if (needsMembers(isin) && !recentlyFailed(isin)) enqueue(new Task.Members(isin, false), false);
+            if (needsMembers(isin) && !recentlyFailed(isin)) enqueue(new Task.Members(isin, Wish.WAITED_FOR), false);
         }
     }
 
@@ -125,13 +148,56 @@ public final class IndexAutoUpdate {
         synchronized (this) {
             failures.clear();
         }
-        if (shownIsin != null) enqueue(new Task.Members(shownIsin, true), true);
-        enqueue(new Task.Catalog(true), true);
+        if (shownIsin != null) enqueue(new Task.Members(shownIsin, Wish.FORCED), true);
+        enqueue(new Task.Catalog(Wish.FORCED), true);
+    }
+
+    /**
+     * Renews one old list in the background: the index list itself, else the members of an index, those of {@code first}
+     * before all others and the oldest before the newer ones. Nothing happens while something is being read already.
+     *
+     * @return when to call again; longer and longer while the provider does not answer
+     */
+    public Duration renewOne(Collection<String> first) {
+        synchronized (this) {
+            if (running != null) return NEXT_INDEX;
+            if (breakDue) {
+                breakDue = false;
+                Duration pause = freshness.retryAfterFailure().multipliedBy(1L << Math.min(quietFailures - 1, 8));
+                return pause.compareTo(LONGEST_BREAK) > 0 ? LONGEST_BREAK : pause;
+            }
+        }
+        IndexCatalog catalog = directory.catalog();
+        if (catalog.isEmpty() || age(catalog.collectedAt()).compareTo(freshness.catalog()) > 0) {
+            if (!recentlyFailed("catalog")) {
+                enqueue(new Task.Catalog(Wish.QUIET), false);
+                return NEXT_INDEX;
+            }
+        }
+        Map<String, Instant> old = new HashMap<>();
+        for (MarketIndex index : catalog.indexes()) {
+            Optional<IndexComposition> last = directory.lastReading(index.isin());
+            if (last.map(reading -> age(reading.collectedAt()).compareTo(patience(reading.status())) > 0).orElse(true) && !recentlyFailed(index.isin())) {
+                old.put(index.isin(), last.map(IndexComposition::collectedAt).orElse(Instant.EPOCH));
+            }
+        }
+        Optional<String> next = old.keySet().stream()
+                .min(Comparator.comparing((String isin) -> !first.contains(isin)).thenComparing(old::get).thenComparing(Comparator.naturalOrder()));
+        next.ifPresent(isin -> enqueue(new Task.Members(isin, Wish.QUIET), false));
+        return next.isPresent() ? NEXT_INDEX : LOOK_AGAIN;
+    }
+
+    private Duration patience(IndexComposition.Status status) {
+        return switch (status) {
+            case COMPLETE, PARTIAL -> freshness.members();
+            case ERROR -> AFTER_ERROR;
+            case UNAVAILABLE -> WITHOUT_LIST;
+        };
     }
 
     /** True when the index has no members yet, they are old, or the last attempt failed long enough ago. */
     public boolean needsMembers(String isin) {
-        Optional<IndexComposition> latest = directory.composition(isin);
+        Optional<IndexComposition> latest = directory.lastReading(isin);
         if (latest.isEmpty()) return true;
         Duration limit = latest.get().status() == IndexComposition.Status.ERROR ? freshness.retryAfterFailure() : freshness.members();
         return age(latest.get().collectedAt()).compareTo(limit) > 0;
@@ -146,7 +212,7 @@ public final class IndexAutoUpdate {
     private void enqueue(Task task, boolean front) {
         boolean start;
         synchronized (this) {
-            if (same(task, running) && !forced(task)) return;
+            if (same(task, running) && task.wish() != Wish.FORCED) return;
             queue.removeIf(queued -> same(queued, task));
             if (front) queue.addFirst(task);
             else queue.addLast(task);
@@ -164,12 +230,9 @@ public final class IndexAutoUpdate {
         return a instanceof Task.Members first && b instanceof Task.Members second && first.isin().equalsIgnoreCase(second.isin());
     }
 
-    private static boolean forced(Task task) {
-        return task instanceof Task.Catalog catalog ? catalog.forced() : ((Task.Members) task).forced();
-    }
-
     private void drain() {
         String lastFailure = null;
+        boolean spoken = false;
         while (true) {
             Task task;
             synchronized (this) {
@@ -177,9 +240,17 @@ public final class IndexAutoUpdate {
             }
             if (task == null) break;
             String failure = run(task);
-            if (failure != null) lastFailure = failure;
+            if (task.quiet()) {
+                synchronized (this) {
+                    quietFailures = failure == null ? 0 : quietFailures + 1;
+                    breakDue = failure != null;
+                }
+            } else {
+                spoken = true;
+                if (failure != null) lastFailure = failure;
+            }
             synchronized (this) {
-                batchDone++;
+                if (!task.quiet()) batchDone++;
                 running = queue.pollFirst();
                 if (running == null) {
                     batchDone = 0;
@@ -187,7 +258,7 @@ public final class IndexAutoUpdate {
                 }
             }
         }
-        publish(lastFailure == null ? Status.IDLE
+        if (spoken) publish(lastFailure == null ? Status.IDLE
                 : new Status(Phase.FAILED, lastFailure + (directory.catalog().isEmpty() ? "" : " Angezeigt wird der gespeicherte Stand."), 0, 0, false));
     }
 
@@ -197,7 +268,7 @@ public final class IndexAutoUpdate {
             switch (task) {
                 case Task.Catalog catalog -> {
                     boolean first = directory.catalog().isEmpty();
-                    publish(new Status(Phase.LOADING, first ? "Indizes werden erstmals von Comdirect geladen …"
+                    if (!catalog.quiet()) publish(new Status(Phase.LOADING, first ? "Indizes werden erstmals von Comdirect geladen …"
                             : "Indexliste wird im Hintergrund aktualisiert …", 0, 0, first));
                     directory.refreshCatalog();
                     clearFailure("catalog");
@@ -208,7 +279,7 @@ public final class IndexAutoUpdate {
                     synchronized (this) {
                         total = batchDone + 1 + queue.size();
                     }
-                    publish(new Status(Phase.LOADING, "Mitglieder werden geladen: " + name, total > 1 ? batchDone + 1 : 0,
+                    if (!members.quiet()) publish(new Status(Phase.LOADING, "Mitglieder werden geladen: " + name, total > 1 ? batchDone + 1 : 0,
                             total > 1 ? total : 0, false));
                     IndexComposition composition = directory.refreshComposition(members.isin());
                     if (composition.status() == IndexComposition.Status.ERROR) {
@@ -233,7 +304,7 @@ public final class IndexAutoUpdate {
         synchronized (this) {
             task = running;
         }
-        if (!(task instanceof Task.Catalog)) return;
+        if (!(task instanceof Task.Catalog) || task.quiet()) return;
         boolean first = status.firstLoad();
         String label = progress.label();
         publish(new Status(Phase.LOADING, (first ? "Indizes werden erstmals von Comdirect geladen · " : "Indexliste wird aktualisiert · ")

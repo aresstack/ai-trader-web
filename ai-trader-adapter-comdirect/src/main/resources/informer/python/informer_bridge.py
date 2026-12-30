@@ -1,8 +1,9 @@
 """Bridge between the stock project's Comdirect collectors and the AiTrader JVM.
 
-The collector modules under ``scripts`` are taken over unchanged. They expect an Argos MCP
+The collector modules under ``scripts`` come from the stock project. They expect an Argos MCP
 client with ``call_tool``/``evaluate``; :class:`BrowserClient` offers the same surface on top of
-a Java browser object (Playwright) handed in from the JVM. The functions below reproduce the
+a Java browser object (Playwright) handed in from the JVM. Changed since: the members of an index
+are read to the last page, and a doubled or unclear row no longer costs the index its whole list. The functions below reproduce the
 orchestration of the scripts' ``main`` routines without their file archive and return JSON
 text, which Java maps onto its own records.
 """

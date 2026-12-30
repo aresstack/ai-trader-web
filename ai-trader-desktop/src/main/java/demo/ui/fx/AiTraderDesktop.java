@@ -19,6 +19,8 @@ public final class AiTraderDesktop {
         // A state put ready for bringing back takes its place now, before anything has read the data or the settings.
         boolean demoMode = DemoMode.requested(java.util.List.of(args));
         if (demoMode) DemoMode.activate();
+        // Before the first file of the program lies there: a folder without anything of the user's is a new installation.
+        if (!demoMode) demo.ui.fx.setup.FirstStart.look(AiTraderApplication.dataDirectory());
         DiagnosticLog.install(AiTraderApplication.dataDirectory());
         demo.ui.fx.setup.BackupDesk.open(AiTraderApplication.dataDirectory(), demoMode);
         // Only a real start of the program offers the desk's tools over MCP; the smoke test must end by itself.
