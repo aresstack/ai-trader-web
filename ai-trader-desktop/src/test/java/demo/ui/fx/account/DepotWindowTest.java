@@ -55,6 +55,9 @@ class DepotWindowTest {
             await("the day is known", () -> text(view, "portfolio-today").contains("%"));
             await("the warrants are worked out", () -> onFx(() -> cell(view, "DEMO06", "Restlaufzeit").endsWith("Tage")));
             await("the risk is told", () -> onFx(() -> !view.lookupAll(".risk-line").isEmpty()));
+            // The state of a product and the table read the price of its share one after the other.
+            await("the price behind the turbo is there", () -> onFx(() -> cell(view, "DEMO04", "Kurs Basiswert").contains("(")
+                    && cell(view, "DEMO04", "Abstand").startsWith("Knock-out ")));
             onFx(() -> {
                 assertEquals("17.500,40 EUR", ((Label) view.lookup("#portfolio-total")).getText());
                 assertEquals("23 %", cell(view, "DEMOC1", "Anteil"));

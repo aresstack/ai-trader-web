@@ -51,6 +51,22 @@ Es läuft immer nur ein Nachschlagen, denn eine Produktseite wird mit einem unsi
 wird für immer gemerkt (`research/product/links.json`), die Bedingungen werden aufgefrischt: täglich bei Produkten ohne
 Ende, weil der Emittent Basispreis und Barriere jeden Tag anpasst, sonst wöchentlich, nach dem Verfall gar nicht mehr.
 
+## Was im Protokoll steht
+
+In der Demo ist alles sofort da. Ob es mit den echten Scheinen genauso geht, zeigt nach dem Login das Protokoll
+(`~/.ai-trader/logs/aitrader-0.log`). Diese Zeilen schreibt `ProductLog`; was der Nutzer besitzt und was es wert ist, steht nie
+darin.
+
+| Zeile | Was sie sagt |
+|---|---|
+| `Demo Call (DEMOW1): Basiswert Demo Corp (DEMOA1), Call, Basispreis 110 USD, bis 19.06.2026, Kurs von Nasdaq (nach 3,4 s)` | Nachgeschlagen und vollständig: einmal je Schein, danach nur beim Auffrischen |
+| `…, es fehlt: Börsenplatz, ISIN (nach 3,4 s)` | Ohne ISIN bleiben Analysten und Unternehmen leer, ohne Börsenplatz fehlt der Kurs der Aktie |
+| `…: Basiswert nicht gefunden (nach 8,1 s), nächster Versuch in 2 min` | Weder der Broker noch die Produktseite nennt ihn |
+| `…: Lage berechnet (nach 1,2 s)` | So lange dauerte es vom Klick bis zum Satz und zu den Zahlen, beim ersten Mal |
+| `…: Für das Papier gibt es gerade keinen Kurs.` | Was der Rechnung fehlt, jeder Grund einmal |
+| `Demo Corp (DEMOA1): Kurs von Tradegate, am eigenen Börsenplatz gibt es keinen aktuellen (nach 0,9 s)` | Ein anderer Handelsplatz springt ein, solange die Heimatbörse geschlossen ist |
+| `…: 3 Nachfolger (nach 2,0 s)` | So lange suchte das Programm nach einem Ersatz |
+
 ## Wie es um einen Schein steht
 
 `ProductSituations` (`application/product`) rechnet aus dem Kurs des Scheins, dem Kurs des Basiswerts und dem
