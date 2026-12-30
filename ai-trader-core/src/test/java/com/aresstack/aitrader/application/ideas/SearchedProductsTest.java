@@ -53,7 +53,7 @@ class SearchedProductsTest {
     }
 
     private static FittingProducts.Result result(FittingProducts.Request request, FittingProducts.State state, ProductAnswer.Fit fit) {
-        return new FittingProducts.Result(request, state, Map.of(ProductFamily.WARRANT, List.of(new FittingProduct(ProductFamily.WARRANT, answer(fit), List.of(), ""))),
+        return new FittingProducts.Result(request, state, request.expectation(), Map.of(ProductFamily.WARRANT, List.of(new FittingProduct(ProductFamily.WARRANT, answer(fit), List.of(), ""))),
                 null, List.of(), null, "EUR", 1, 1, "", Instant.EPOCH);
     }
 
@@ -80,6 +80,7 @@ class SearchedProductsTest {
         assertEquals(42, expectation.days());
         assertEquals(TraderProfile.standard().stakePerTrade(), expectation.stake());
         assertEquals(ProductFamily.WARRANT, asked.get(0).families().get(0));
+        assertEquals("EUR", asked.get(0).currency(), "the levels of the idea are in its own currency");
         IdeaProduct product = found.get(0).orElseThrow();
         assertFalse(product.typical());
         assertEquals("Demobank", product.terms().issuer());
