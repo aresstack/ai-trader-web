@@ -59,5 +59,5 @@ kostet, und eine am Tag, wenn die Grenze erreicht ist. Beide führen zu den Eins
 Gespräche mit den Beratern laufen nicht über diesen Dienst, werden aber mitgezählt (`note`) und nie gestoppt. Das Werkzeug
 `ai_costs` lässt einen Berater die Frage „Was hat mich die KI heute gekostet?“ beantworten; die Grenze ändert nur der Nutzer.
 
-Gespeichert wird unter `research/background/`: die Grenze und die Kosten der letzten 60 Tage in `spending.json`, die Antworten in
-`answers/`.
+Gespeichert wird unter `research/background/`: die Grenze und die Kosten der letzten 60 Tage in `spending.json` (gehört zur
+Sicherung), die Antworten in `cache/` (gehören nicht dazu).

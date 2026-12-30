@@ -36,9 +36,11 @@ public final class BackgroundFeature {
         BackgroundNotices notices = new BackgroundNotices(setup.services().findOr(Notifications.class, new Notifications()), setup.environment().clock());
         Path folder = setup.folder("background");
         OpenAiCompatiblePlainModel chosen = model();
+        // Whatever lies in a folder "cache" stays out of a backup: answers can be asked for again.
+        AnswerFiles answers = new AnswerFiles(folder.resolve("cache"));
         // A day is a day on the user's calendar.
         BackgroundModel background = new BackgroundModel(DemoMode.active() ? PlainModel.none("Im Demo-Modus antwortet kein Sprachmodell.") : chosen,
-                new JsonSpendingStore(folder.resolve("spending.json")), new AnswerFiles(folder.resolve("answers")), notices,
+                new JsonSpendingStore(folder.resolve("spending.json")), answers, notices,
                 setup.environment().clock().withZone(ZoneId.systemDefault()));
         // Closed with the other research services.
         setup.services().provide(BackgroundModel.class, background);
