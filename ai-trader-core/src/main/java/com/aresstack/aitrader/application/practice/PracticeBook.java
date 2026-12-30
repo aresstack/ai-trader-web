@@ -1,0 +1,537 @@
+package com.aresstack.aitrader.application.practice;
+
+import com.aresstack.aitrader.application.port.OrderTradingPort.OrderRejectedException;
+import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.OrderChange;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.practice.OrderConditions;
+import com.aresstack.aitrader.domain.practice.PracticeAccount;
+import com.aresstack.aitrader.domain.practice.PracticeAccounts;
+import com.aresstack.aitrader.domain.practice.PracticeBooking;
+import com.aresstack.aitrader.domain.practice.PracticeDay;
+import com.aresstack.aitrader.domain.practice.PracticeFees;
+import com.aresstack.aitrader.domain.practice.PracticeInstrument;
+import com.aresstack.aitrader.domain.practice.PracticeLedger;
+import com.aresstack.aitrader.domain.practice.PracticeOrder;
+import com.aresstack.aitrader.domain.practice.PracticeOrder.State;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
+import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
+import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+
+/**
+ * Money, pieces and orders of one practice account, and the rules they obey: nothing is bought
+ * beyond the cash that is there, nothing is sold that is not held. Knows no clock and no thread
+ * and asks nobody for a price; {@link PracticeBroker} calls it under its lock.
+ */
+final class PracticeBook {
+    /** Prices and terms an order needs to be booked; answers at once from what is already known. */
+    interface Pricing {
+        Optional<BigDecimal> perEuro(String currency);
+
+        FeeQuote fee(FeeRequest request);
+
+        String feeGroup(com.aresstack.aitrader.domain.Instrument instrument);
+
+        TradingCalendar calendar(String exchangeId);
+    }
+
+    /** An execution in euros. */
+    record Charge(BigDecimal value, BigDecimal fee, boolean assumed, BigDecimal perEuro) {
+    }
+
+    private final AccountId id;
+    private String name;
+    private Instant opened;
+    private BigDecimal startCapital;
+    private PracticeFees fees;
+    private final List<PracticeBooking> bookings = new ArrayList<>();
+    private final Map<String, PracticeOrder> orders = new LinkedHashMap<>();
+    private final Map<String, PracticeInstrument> instruments = new LinkedHashMap<>();
+    private final TreeMap<LocalDate, BigDecimal> days = new TreeMap<>();
+    private PracticeLedger ledger;
+    private int lastNumber;
+
+    PracticeBook(PracticeAccount stored) {
+        this.id = stored.accountId();
+        this.name = stored.name();
+        this.opened = stored.opened();
+        this.startCapital = stored.startCapital();
+        this.fees = stored.fees();
+        bookings.addAll(stored.bookings());
+        stored.orders().forEach(order -> orders.put(order.id(), order));
+        instruments.putAll(stored.instruments());
+        stored.days().forEach(day -> days.put(day.day(), day.value()));
+        ledger = PracticeLedger.of(bookings);
+        lastNumber = stored.lastNumber();
+    }
+
+    PracticeAccount snapshot() {
+        return new PracticeAccount(id.value(), name, opened, startCapital, fees, bookings, List.copyOf(orders.values()), instruments,
+                days(), lastNumber);
+    }
+
+    // ── Reading ─────────────────────────────────────────────────
+
+    AccountId id() { return id; }
+    String name() { return name; }
+    Instant opened() { return opened; }
+    BigDecimal startCapital() { return startCapital; }
+    PracticeFees fees() { return fees; }
+    PracticeLedger ledger() { return ledger; }
+    List<PracticeBooking> bookings() { return List.copyOf(bookings); }
+    List<PracticeOrder> orders() { return List.copyOf(orders.values()); }
+    Optional<PracticeOrder> order(String orderId) { return Optional.ofNullable(orders.get(orderId)); }
+    Optional<PracticeInstrument> instrument(String instrumentId) { return Optional.ofNullable(instruments.get(instrumentId)); }
+
+    Optional<PracticeOrder> byRequest(String requestId) {
+        return orders.values().stream().filter(order -> !order.requestId().isEmpty() && order.requestId().equals(requestId)).findFirst();
+    }
+
+    List<PracticeOrder> workingOrders() {
+        return orders.values().stream().filter(PracticeOrder::working).toList();
+    }
+
+    /** Instruments with open pieces or open orders: the ones whose prices matter. */
+    List<PracticeInstrument> watched() {
+        return instruments.values().stream().filter(entry -> held(entry.instrument().id()).signum() > 0
+                || orders.values().stream().anyMatch(order -> order.open() && instrumentOf(order).equals(entry.instrument().id()))).toList();
+    }
+
+    BigDecimal held(String instrumentId) {
+        return ledger.quantity(instrumentId);
+    }
+
+    /** Pieces no open sale has claimed yet. */
+    BigDecimal free(String instrumentId, String exceptOrder) {
+        BigDecimal claimed = orders.values().stream().filter(order -> order.working() && !order.id().equals(exceptOrder)
+                        && order.terms().side() == OrderDraft.Side.SELL && instrumentOf(order).equals(instrumentId))
+                .map(order -> order.terms().quantity()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return held(instrumentId).subtract(claimed);
+    }
+
+    /** Money the open purchases will need, fees included, as far as their price can be told. */
+    BigDecimal reserved(Pricing pricing, String exceptOrder) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (PracticeOrder order : orders.values()) {
+            if (!order.working() || order.terms().side() != OrderDraft.Side.BUY || order.id().equals(exceptOrder)) continue;
+            PracticeInstrument instrument = instruments.get(instrumentOf(order));
+            BigDecimal price = expectedPrice(order.conditions(), instrument == null || instrument.price() == null ? null : instrument.price().bid());
+            if (instrument == null || price == null) continue;
+            Optional<Charge> charge = charge(order.terms(), instrument, price, order.since(), pricing);
+            if (charge.isPresent()) sum = sum.add(charge.get().value()).add(charge.get().fee());
+        }
+        return sum;
+    }
+
+    private static String instrumentOf(PracticeOrder order) {
+        return order.terms().listing().instrumentId();
+    }
+
+    private static BigDecimal expectedPrice(OrderConditions conditions, BigDecimal market) {
+        return conditions.purchasePrice() == null ? market : conditions.purchasePrice();
+    }
+
+    /** What an execution at a price means in euros; empty while the exchange rate is unknown. */
+    Optional<Charge> charge(PracticeOrder.Terms terms, PracticeInstrument instrument, BigDecimal price, Instant at, Pricing pricing) {
+        String currency = instrument.currency();
+        BigDecimal perEuro = currency.equals("EUR") ? BigDecimal.ONE : pricing.perEuro(currency).orElse(null);
+        if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
+        BigDecimal volume = terms.quantity().multiply(price).multiply(instrument.factor());
+        BigDecimal value = euros(volume, perEuro);
+        FeeQuote quote = pricing.fee(new FeeRequest("", "", terms.listing().exchangeId(), instrument.instrument().issuer(),
+                pricing.feeGroup(instrument.instrument()), terms.side(), terms.type(), terms.quantity(), new Money(volume, currency), at, 1));
+        Money stated = quote.total().orElse(null);
+        if (stated == null) return Optional.of(new Charge(value, fees.of(value), true, perEuro));
+        BigDecimal rate = stated.currency().equals("EUR") ? BigDecimal.ONE
+                : stated.currency().equals(currency) ? perEuro : pricing.perEuro(stated.currency()).orElse(null);
+        return Optional.of(rate == null ? new Charge(value, fees.of(value), true, perEuro)
+                : new Charge(value, euros(stated.amount(), rate), false, perEuro));
+    }
+
+    static BigDecimal euros(BigDecimal amount, BigDecimal perEuro) {
+        return amount.divide(perEuro, MathContext.DECIMAL64).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    // ── What the user does ──────────────────────────────────────
+
+    /**
+     * Accept a new order.
+     *
+     * @param market the price an execution now would have; {@code null} when none is known
+     * @throws OrderRejectedException with the reason in plain German; nothing is stored then
+     */
+    PracticeOrder place(String requestId, OrderDraft draft, PracticeInstrument known, BigDecimal market, Instant now, Pricing pricing) {
+        PracticeOrder.Terms terms = PracticeOrder.Terms.of(draft);
+        if (known.instrument().isIndex()) {
+            throw new OrderRejectedException("Einen Index kann man nicht handeln. Es gibt ETFs, Optionsscheine und Zertifikate darauf.");
+        }
+        TradingCalendar calendar = pricing.calendar(terms.listing().exchangeId());
+        checkValidity(terms, now, calendar);
+        if (terms.restriction() != OrderDraft.Restriction.NONE && !calendar.inSession(now)) {
+            throw new OrderRejectedException("Eine Order, die sofort ausgeführt werden soll, geht nur während der Handelszeit.");
+        }
+        PracticeInstrument instrument = instruments.getOrDefault(known.instrument().id(), known);
+        // The position is valued at the venue it was bought at; an order elsewhere does not move it yet.
+        PracticeInstrument traded = instrument.at(terms.listing());
+        cover(terms, OrderConditions.of(draft), traded, market, now, pricing, "");
+        PracticeOrder order = new PracticeOrder(nextId(), requestId, "", terms, State.WORKING, null, false, now, now, now, now,
+                expiry(terms, now, calendar), List.of(), "");
+        orders.put(order.id(), order);
+        instruments.putIfAbsent(known.instrument().id(), traded);
+        if (draft.followUp() != null) {
+            PracticeOrder.Terms next = PracticeOrder.Terms.of(draft.followUp());
+            PracticeOrder dormant = new PracticeOrder(nextId(), "", order.id(), next, State.DORMANT, null, false, now, now, now, now,
+                    null, List.of(), "");
+            orders.put(dormant.id(), dormant);
+        }
+        return order;
+    }
+
+    PracticeOrder change(String orderId, OrderChange change, BigDecimal market, Instant now, Pricing pricing) {
+        PracticeOrder order = openOrder(orderId);
+        PracticeOrder.Terms old = order.terms();
+        if (change.stop() != null && old.type() == OrderDraft.Type.TRAILING_STOP) {
+            throw new OrderRejectedException("Der Stop einer Trailing-Order folgt dem Kurs von selbst. Für einen anderen Abstand bitte streichen und neu anlegen.");
+        }
+        PracticeOrder.Terms next;
+        try {
+            next = new PracticeOrder.Terms(old.listing(), old.side(), old.type(),
+                    change.quantity() == null ? old.quantity() : change.quantity(),
+                    change.limit() == null ? old.limit() : change.limit(), change.stop() == null ? old.stop() : change.stop(),
+                    old.trailingOffset(), change.validUntil() == null ? old.validity() : OrderDraft.Validity.GOOD_TILL_DATE,
+                    change.validUntil() == null ? old.validUntil() : change.validUntil(), old.restriction());
+            next.draft();
+        } catch (IllegalArgumentException contradictory) {
+            throw new OrderRejectedException("Diese Werte passen nicht zusammen: Bei einer OCO-Order liegt der Stop auf der anderen Seite des Kurses als das Limit.");
+        }
+        TradingCalendar calendar = pricing.calendar(next.listing().exchangeId());
+        checkValidity(next, now, calendar);
+        PracticeOrder changed = order.changed(next, now, change.validUntil() == null ? order.expiresAt() : expiry(next, now, calendar));
+        if (order.working()) cover(next, changed.conditions(), instruments.get(instrumentOf(order)), market, now, pricing, order.id());
+        orders.put(orderId, changed);
+        return changed;
+    }
+
+    PracticeOrder cancel(String orderId, Instant now) {
+        PracticeOrder cancelled = openOrder(orderId).waitingFor("").with(State.CANCELLED, now);
+        orders.put(orderId, cancelled);
+        dropFollowUps(cancelled, now, "Die Order davor wurde gestrichen.");
+        return cancelled;
+    }
+
+    private PracticeOrder openOrder(String orderId) {
+        PracticeOrder order = orders.get(orderId);
+        if (order == null) throw new OrderRejectedException("Diese Order gibt es im Übungskonto nicht.");
+        if (!order.open()) throw new OrderRejectedException("Diese Order ist nicht mehr offen.");
+        return order;
+    }
+
+    private static void checkValidity(PracticeOrder.Terms terms, Instant now, TradingCalendar calendar) {
+        if (terms.validUntil() != null && !calendar.sessionEnd(terms.validUntil()).isAfter(now)) {
+            throw new OrderRejectedException("Der letzte Gültigkeitstag ist schon vorbei.");
+        }
+    }
+
+    /** Refuse an order the account cannot pay for or has no pieces for. */
+    private void cover(PracticeOrder.Terms terms, OrderConditions conditions, PracticeInstrument instrument, BigDecimal market,
+                       Instant now, Pricing pricing, String exceptOrder) {
+        String instrumentId = terms.listing().instrumentId();
+        if (terms.side() == OrderDraft.Side.SELL) {
+            BigDecimal held = held(instrumentId);
+            if (held.signum() <= 0) {
+                throw new OrderRejectedException("Dieses Wertpapier liegt nicht im Übungskonto. Verkaufen kann man nur, was man vorher gekauft hat.");
+            }
+            BigDecimal free = free(instrumentId, exceptOrder);
+            if (terms.quantity().compareTo(free) > 0) {
+                throw new OrderRejectedException(free.compareTo(held) == 0
+                        ? "Im Übungskonto liegen davon nur " + PracticeText.pieces(held) + "."
+                        : "Von " + PracticeText.pieces(held) + " sind nur noch " + PracticeText.pieces(free.max(BigDecimal.ZERO))
+                                + " frei, der Rest steckt in offenen Verkaufsorders.");
+            }
+            return;
+        }
+        BigDecimal price = expectedPrice(conditions, market);
+        if (price == null) return;
+        Optional<Charge> charge = charge(terms, instrument, price, now, pricing);
+        if (charge.isEmpty()) return;
+        BigDecimal needed = charge.get().value().add(charge.get().fee());
+        BigDecimal available = ledger.cash().subtract(reserved(pricing, exceptOrder)).max(BigDecimal.ZERO);
+        if (needed.compareTo(available) > 0) {
+            throw new OrderRejectedException("Dafür reicht das Übungsgeld nicht: Nötig sind etwa " + PracticeText.euros(needed)
+                    + ", frei sind " + PracticeText.euros(available) + ".");
+        }
+    }
+
+    /** End of an order's validity at its venue; {@code null} when it stays until cancelled. */
+    static Instant expiry(PracticeOrder.Terms terms, Instant from, TradingCalendar calendar) {
+        LocalDate today = calendar.dayOf(from);
+        return switch (terms.validity()) {
+            case GOOD_TILL_CANCELLED -> null;
+            case GOOD_TILL_DATE -> calendar.sessionEnd(terms.validUntil());
+            case GOOD_FOR_DAY -> calendar.sessionEnd(sessionDay(today, from, calendar));
+            case END_OF_MONTH -> {
+                LocalDate first = sessionDay(today, from, calendar);
+                LocalDate last = first.withDayOfMonth(first.lengthOfMonth());
+                while (!calendar.tradingDay(last)) last = last.minusDays(1);
+                yield calendar.sessionEnd(last);
+            }
+        };
+    }
+
+    /** The day whose session an order placed now takes part in: today, or the next trading day after the close. */
+    private static LocalDate sessionDay(LocalDate today, Instant from, TradingCalendar calendar) {
+        boolean stillOpen = calendar.tradingDay(today) && from.isBefore(calendar.sessionEnd(today));
+        return stillOpen ? today : calendar.plusTradingDays(today.plusDays(1), 0);
+    }
+
+    // ── What the market does ────────────────────────────────────
+
+    void put(PracticeOrder order) {
+        orders.put(order.id(), order);
+    }
+
+    void put(PracticeInstrument instrument) {
+        instruments.put(instrument.instrument().id(), instrument);
+    }
+
+    /**
+     * Book an execution, or refuse the order when money or pieces no longer cover it.
+     *
+     * @param quantity pieces executed; less than ordered only for an immediate order, whose rest then expires
+     */
+    List<PracticeEvent> execute(PracticeOrder order, BigDecimal quantity, BigDecimal price, Instant time, boolean caughtUp, String note,
+                                Pricing pricing) {
+        PracticeInstrument instrument = instruments.get(instrumentOf(order)).at(order.terms().listing());
+        PracticeOrder.Terms part = new PracticeOrder.Terms(order.terms().listing(), order.terms().side(), order.terms().type(), quantity,
+                order.terms().limit(), order.terms().stop(), order.terms().trailingOffset(), order.terms().validity(),
+                order.terms().validUntil(), order.terms().restriction());
+        Optional<Charge> priced = charge(part, instrument, price, time, pricing);
+        if (priced.isEmpty()) {
+            put(order.waitingFor("Wartet auf den Wechselkurs für " + instrument.currency() + "."));
+            return List.of();
+        }
+        Charge charge = priced.get();
+        boolean buy = order.terms().side() == OrderDraft.Side.BUY;
+        if (buy && charge.value().add(charge.fee()).compareTo(ledger.cash()) > 0) {
+            return refuse(order, time, "Das Übungsgeld reicht nicht mehr: Nötig wären "
+                    + PracticeText.euros(charge.value().add(charge.fee())) + ", da sind " + PracticeText.euros(ledger.cash()) + ".");
+        }
+        if (!buy && held(instrumentOf(order)).compareTo(quantity) < 0) {
+            return refuse(order, time, "Die Stücke sind nicht mehr im Übungskonto.");
+        }
+        PracticeBooking booking = new PracticeBooking(nextId(), buy ? PracticeBooking.Kind.BUY : PracticeBooking.Kind.SELL, time,
+                instrumentOf(order), order.id(), quantity, price, instrument.currency(), charge.perEuro(),
+                buy ? charge.value().add(charge.fee()).negate() : charge.value().subtract(charge.fee()), charge.fee(), charge.assumed(),
+                caughtUp, note);
+        book(booking);
+        // A position lives at the venue of its last purchase; a sale elsewhere leaves it there.
+        if (buy) put(instrument.price() == null ? instrument.priced(new PracticeInstrument.Price(price, price, time, charge.perEuro())) : instrument);
+        State next = quantity.compareTo(order.terms().quantity()) < 0 ? State.EXPIRED_IMMEDIATE : State.FILLED;
+        PracticeOrder done = order.filled(new PracticeOrder.Fill(booking.id(), quantity, price, time), next);
+        put(done);
+        List<PracticeEvent> events = new ArrayList<>();
+        events.add(event(PracticeEvent.Kind.EXECUTED, done, booking));
+        if (next == State.FILLED) events.addAll(wakeFollowUps(done, time, pricing)); else dropFollowUps(done, time, "Die Order davor wurde nicht ganz ausgeführt.");
+        return events;
+    }
+
+    /** End an order without an execution. */
+    List<PracticeEvent> expire(PracticeOrder order, State state, Instant at, String reason) {
+        PracticeOrder ended = order.waitingFor(reason).with(state, at);
+        put(ended);
+        dropFollowUps(ended, at, "Die Order davor ist abgelaufen.");
+        return List.of(event(PracticeEvent.Kind.EXPIRED, ended, null));
+    }
+
+    private List<PracticeEvent> refuse(PracticeOrder order, Instant at, String reason) {
+        PracticeOrder refused = order.waitingFor(reason).with(State.REJECTED, at);
+        put(refused);
+        dropFollowUps(refused, at, "Die Order davor wurde nicht ausgeführt.");
+        return List.of(event(PracticeEvent.Kind.REFUSED, refused, null));
+    }
+
+    private List<PracticeEvent> wakeFollowUps(PracticeOrder parent, Instant at, Pricing pricing) {
+        List<PracticeEvent> events = new ArrayList<>();
+        for (PracticeOrder dormant : followUps(parent)) {
+            PracticeOrder.Terms terms = dormant.terms();
+            Instant expires = terms.validity() == OrderDraft.Validity.GOOD_TILL_DATE && !pricing.calendar(terms.listing().exchangeId())
+                    .sessionEnd(terms.validUntil()).isAfter(at) ? at : expiry(terms, at, pricing.calendar(terms.listing().exchangeId()));
+            PracticeOrder awake = dormant.awake(at, expires);
+            put(awake);
+            try {
+                cover(terms, awake.conditions(), instruments.get(instrumentOf(awake)).at(terms.listing()), null, at, pricing, awake.id());
+            } catch (OrderRejectedException uncovered) {
+                events.addAll(refuse(awake, at, uncovered.getMessage()));
+            }
+        }
+        return events;
+    }
+
+    private void dropFollowUps(PracticeOrder parent, Instant at, String reason) {
+        for (PracticeOrder dormant : followUps(parent)) put(dormant.waitingFor(reason).with(State.CANCELLED, at));
+    }
+
+    private List<PracticeOrder> followUps(PracticeOrder parent) {
+        return orders.values().stream().filter(order -> order.state() == State.DORMANT && order.parentId().equals(parent.id())).toList();
+    }
+
+    /** Pieces that were in the account at a moment. */
+    BigDecimal heldAt(String instrumentId, Instant moment) {
+        BigDecimal held = BigDecimal.ZERO;
+        for (PracticeBooking booking : bookings) {
+            if (!booking.instrumentId().equals(instrumentId) || !booking.time().isBefore(moment)) continue;
+            if (booking.kind() == PracticeBooking.Kind.BUY) held = held.add(booking.quantity());
+            if (booking.kind().removesPieces()) held = held.subtract(booking.quantity());
+        }
+        return held;
+    }
+
+    boolean dividendBooked(String instrumentId, LocalDate exDay, ZoneId zone) {
+        return bookings.stream().anyMatch(booking -> booking.kind() == PracticeBooking.Kind.DIVIDEND
+                && booking.instrumentId().equals(instrumentId) && LocalDate.ofInstant(booking.time(), zone).equals(exDay));
+    }
+
+    /** A dividend for the pieces held; nothing when there are none. */
+    Optional<PracticeEvent> dividend(PracticeInstrument instrument, BigDecimal pieces, PracticeMarket.Dividend dividend, Instant at, Pricing pricing) {
+        String currency = dividend.currency().isBlank() ? instrument.currency() : dividend.currency();
+        BigDecimal perEuro = currency.equals("EUR") ? BigDecimal.ONE : pricing.perEuro(currency).orElse(null);
+        if (perEuro == null || pieces.signum() <= 0) return Optional.empty();
+        PracticeBooking booking = new PracticeBooking(nextId(), PracticeBooking.Kind.DIVIDEND, at, instrument.instrument().id(), "", pieces,
+                dividend.amount(), currency, perEuro, euros(pieces.multiply(dividend.amount()), perEuro), null, false, false,
+                "Vor Steuern, gebucht am Ex-Tag.");
+        book(booking);
+        return Optional.of(new PracticeEvent(id, PracticeEvent.Kind.DIVIDEND, instrument.instrument(), Optional.empty(), Optional.of(booking)));
+    }
+
+    /**
+     * The end of a product: every piece leaves the account for what it pays, and its open orders are dropped.
+     *
+     * @param payout amount per piece in euros; zero after a knock-out without a residual value
+     */
+    List<PracticeEvent> end(PracticeInstrument instrument, PracticeBooking.Kind kind, BigDecimal payout, Instant at, String note) {
+        String instrumentId = instrument.instrument().id();
+        for (PracticeOrder order : orders()) {
+            if (order.open() && instrumentOf(order).equals(instrumentId)) {
+                put(order.waitingFor("Das Produkt ist beendet.").with(State.CANCELLED, at));
+            }
+        }
+        BigDecimal pieces = held(instrumentId);
+        if (pieces.signum() <= 0) return List.of();
+        PracticeBooking booking = new PracticeBooking(nextId(), kind, at, instrumentId, "", pieces, payout, "EUR", BigDecimal.ONE,
+                pieces.multiply(payout).setScale(2, RoundingMode.HALF_UP), null, false, false, note);
+        book(booking);
+        return List.of(new PracticeEvent(id, PracticeEvent.Kind.PRODUCT_ENDED, instrument.instrument(), Optional.empty(), Optional.of(booking)));
+    }
+
+    private void book(PracticeBooking booking) {
+        ledger.add(booking);
+        bookings.add(booking);
+    }
+
+    private PracticeEvent event(PracticeEvent.Kind kind, PracticeOrder order, PracticeBooking booking) {
+        return new PracticeEvent(id, kind, instruments.get(instrumentOf(order)).instrument(), Optional.of(order), Optional.ofNullable(booking));
+    }
+
+    private String nextId() {
+        return PracticeAccounts.numberOf(id) + "-" + ++lastNumber;
+    }
+
+    // ── Value ───────────────────────────────────────────────────
+
+    /** What a sale of the open pieces would bring at the last known bid, before its fee, in euros. */
+    BigDecimal value(PracticeLedger.Holding holding, Pricing pricing) {
+        PracticeInstrument instrument = instruments.get(holding.instrumentId());
+        PracticeInstrument.Price price = instrument == null ? null : instrument.price();
+        if (price == null) return holding.cost();
+        BigDecimal perEuro = instrument.currency().equals("EUR") ? BigDecimal.ONE
+                : pricing.perEuro(instrument.currency()).orElse(price.perEuro());
+        if (perEuro == null || perEuro.signum() <= 0) return holding.cost();
+        return euros(holding.quantity().multiply(price.bid()).multiply(instrument.factor()), perEuro);
+    }
+
+    BigDecimal positionsValue(Pricing pricing) {
+        return ledger.holdings().values().stream().map(holding -> value(holding, pricing)).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    List<PracticeDay> days() {
+        return days.entrySet().stream().map(entry -> new PracticeDay(entry.getKey(), entry.getValue())).toList();
+    }
+
+    /** Remember what the account is worth on a day; the last value of a day stays. */
+    boolean day(LocalDate day, BigDecimal value) {
+        BigDecimal before = days.put(day, value);
+        return before == null || before.compareTo(value) != 0;
+    }
+
+    PracticeReport report(LocalDate today, Pricing pricing) {
+        BigDecimal positions = positionsValue(pricing);
+        BigDecimal total = ledger.cash().add(positions);
+        BigDecimal result = total.subtract(startCapital);
+        Map.Entry<LocalDate, BigDecimal> previous = days.lowerEntry(today);
+        BigDecimal yesterday = previous == null ? startCapital : previous.getValue();
+        BigDecimal todayResult = total.subtract(yesterday);
+        Instant oldest = ledger.holdings().keySet().stream().map(instruments::get)
+                .filter(entry -> entry != null && entry.price() != null && entry.price().time() != null)
+                .map(entry -> entry.price().time()).min(Comparator.naturalOrder()).orElse(null);
+        TreeMap<LocalDate, BigDecimal> history = new TreeMap<>(days);
+        history.put(today, total);
+        return new PracticeReport(id, name, opened, startCapital, ledger.cash(), reserved(pricing, "").min(ledger.cash()), positions, total,
+                result.subtract(ledger.realised()), ledger.realised(), result, percent(result, startCapital), todayResult,
+                percent(todayResult, yesterday), ledger.fees(), ledger.dividends(), oldest,
+                history.entrySet().stream().map(entry -> new PracticeDay(entry.getKey(), entry.getValue())).toList());
+    }
+
+    /** Value at the end of a day in the past from the books and that day's closing prices; empty when a price is missing. */
+    Optional<BigDecimal> valueAt(LocalDate day, ZoneId zone, java.util.function.BiFunction<PracticeInstrument, LocalDate, Optional<BigDecimal>> close,
+                                 Pricing pricing) {
+        Instant end = day.plusDays(1).atStartOfDay(zone).toInstant();
+        PracticeLedger then = new PracticeLedger();
+        for (PracticeBooking booking : bookings.stream().filter(entry -> entry.time().isBefore(end))
+                .sorted(Comparator.comparing(PracticeBooking::time)).toList()) {
+            try {
+                then.add(booking);
+            } catch (RuntimeException outOfOrder) {
+                return Optional.empty();
+            }
+        }
+        BigDecimal sum = then.cash();
+        for (PracticeLedger.Holding holding : then.holdings().values()) {
+            PracticeInstrument instrument = instruments.get(holding.instrumentId());
+            Optional<BigDecimal> price = instrument == null ? Optional.empty() : close.apply(instrument, day);
+            BigDecimal perEuro = instrument == null ? null : instrument.currency().equals("EUR") ? BigDecimal.ONE
+                    : pricing.perEuro(instrument.currency()).orElse(null);
+            if (price.isEmpty() || perEuro == null) return Optional.empty();
+            sum = sum.add(euros(holding.quantity().multiply(price.get()).multiply(instrument.factor()), perEuro));
+        }
+        return Optional.of(sum);
+    }
+
+    private static BigDecimal percent(BigDecimal part, BigDecimal whole) {
+        return whole.signum() == 0 ? BigDecimal.ZERO : part.movePointRight(2).divide(whole, 2, RoundingMode.HALF_UP);
+    }
+
+    // ── The account itself ──────────────────────────────────────
+
+    void rename(String value) {
+        if (value != null && !value.isBlank()) name = value.strip();
+    }
+
+    void fees(PracticeFees value) {
+        fees = value;
+    }
+}
