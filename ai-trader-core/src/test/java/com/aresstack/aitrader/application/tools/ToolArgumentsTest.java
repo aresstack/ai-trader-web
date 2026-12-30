@@ -51,6 +51,15 @@ class ToolArgumentsTest {
     }
 
     @Test
+    void everyEntryOfAListIsReadLikeACallOfItsOwn() {
+        ToolArguments arguments = ToolArguments.of(Map.of("steps", List.of(Map.of("say", " Hier. ", "price", "1.234,5"), Map.of("say", "Da.")), "broken", "Hier."));
+        assertEquals(List.of("Hier.", "Da."), arguments.entries("steps").stream().map(entry -> entry.text("say")).toList());
+        assertEquals(new BigDecimal("1234.5"), arguments.entries("steps").get(0).number("price").orElseThrow());
+        assertEquals(List.of(), arguments.entries("missing"));
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> arguments.entries("broken")).getMessage().startsWith("broken ist eine Liste"));
+    }
+
+    @Test
     void wholeNumbersStayWithinTheirLimit() {
         assertEquals(5, ToolArguments.of(Map.of("limit", "5")).whole("limit", 20, 50));
         assertEquals(50, ToolArguments.of(Map.of("limit", 500)).whole("limit", 20, 50));

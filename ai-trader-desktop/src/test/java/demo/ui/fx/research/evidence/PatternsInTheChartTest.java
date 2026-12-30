@@ -43,6 +43,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 
@@ -69,8 +70,9 @@ class PatternsInTheChartTest {
             String panel = program.call("view_open", Map.of("kind", "chart", "instrument", "Demo Bank")).split(" ")[1];
             program.call("view_set", Map.of("panel", panel, "setting", "Zeitraum", "value", "1 Jahr"));
             // The chart the program starts with follows the new one and shows the same share, but only today.
-            HistoricalChartView view = onFx(() -> all(all(program.stage().getScene().getRoot(), PanelHost.class).getFirst().widget(panel),
-                    HistoricalChartView.class).getFirst());
+            // Every perspective that was open has a host of its own.
+            HistoricalChartView view = onFx(() -> all(all(program.stage().getScene().getRoot(), PanelHost.class).stream().map(host -> host.widget(panel))
+                    .filter(Objects::nonNull).findFirst().orElseThrow(), HistoricalChartView.class).getFirst());
             CandleChart chart = view.chart();
             await("the chart found patterns", () -> onFx(() -> !chart.patterns().isEmpty()));
             int normal = onFx(() -> chart.patterns().size());
