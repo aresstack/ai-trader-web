@@ -45,7 +45,7 @@ final class OwnData {
     private static final Map<String, BackupPart> FEATURES = Map.ofEntries(
             Map.entry("alerts", BackupPart.ALERTS), Map.entry("practice", BackupPart.PRACTICE),
             Map.entry("journal", BackupPart.JOURNAL), Map.entry("ideas", BackupPart.IDEAS),
-            Map.entry("insight", BackupPart.IDEAS), Map.entry("briefing", BackupPart.IDEAS),
+            Map.entry("insight", BackupPart.IDEAS), Map.entry("lab", BackupPart.IDEAS), Map.entry("briefing", BackupPart.IDEAS),
             Map.entry("school", BackupPart.SCHOOL), Map.entry("trader", BackupPart.SETTINGS),
             Map.entry("news", BackupPart.SETTINGS), Map.entry("today", BackupPart.SETTINGS));
     /** Collected over time and never delivered again: figures and analysts' ratings of companies. */
