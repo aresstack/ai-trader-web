@@ -279,7 +279,7 @@ public final class ProductTools {
         Meant meant = meant(given.text("security"));
         if (meant.products().isEmpty()) return meant.problem();
         LocalDate today = LocalDate.now(environment.clock());
-        LocalDate day = given.day("day", today).orElse(null);
+        LocalDate day = given.dayFrom("day", today, today).orElse(null);
         if (day != null && day.isBefore(today)) throw new IllegalArgumentException("Der Tag liegt in der Vergangenheit.");
         Move move = new Move(given.number("change_percent").orElse(null), positive(given, "price"), positive(given, "product_price"));
         if (move.percent() != null && move.percent().doubleValue() <= -100) throw new IllegalArgumentException("Um 100 % oder mehr kann eine Aktie nicht fallen.");
