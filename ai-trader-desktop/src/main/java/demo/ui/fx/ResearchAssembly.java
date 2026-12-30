@@ -42,6 +42,8 @@ final class ResearchAssembly {
                 new com.aresstack.aitrader.application.notify.Notifications());
         services.provide(com.aresstack.aitrader.application.chart.PriceLines.class,
                 new com.aresstack.aitrader.application.chart.PriceLines());
+        // Which outside sources deliver right now: every feature that reads one makes it known there.
+        services.provide(com.aresstack.aitrader.application.sources.DataSources.class, demo.ui.fx.research.news.MarketIntel.get().sources());
         return services;
     }
 
@@ -71,6 +73,8 @@ final class ResearchAssembly {
         features.put("Forschungslabor", demo.ui.fx.research.lab.LabFeature::install);
         features.put("Trading-Schule", demo.ui.fx.research.school.SchoolFeature::install);
         features.put("Heute", demo.ui.fx.research.today.TodayFeature::install);
+        // After all features that made their sources known.
+        features.put("Datenquellen", demo.ui.fx.research.sources.DataSourcesFeature::install);
         features.put("Berater fragen", all -> demo.ui.fx.assistant.AskAboutInstrument.install(all.services()));
         features.forEach((name, feature) -> {
             try {

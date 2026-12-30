@@ -48,6 +48,22 @@ der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So 
 | `news`, `insider`, `analysts`, `screener` | etwas, das einmal geschieht, siehe `AlertSource` |
 | `date`, `time` | ein Termin rückt näher, eine Uhrzeit ist da |
 
+Was die Arten vom übrigen Programm wissen müssen, holen sie über `application.alerts.sources`: Schwelle und
+Basiswert eines Knock-outs (`ProductBarriers`), Termine (`ComingDates`), offene und ausgeführte Orders
+(`OwnOrders`), Nachrichten (`Headlines`), Insidergeschäfte (`InsiderReports`) und Bewertungen
+(`AnalystRatings`). `AlertSupplies` verbindet sie mit den laufenden Diensten. Bei einem Schein zählen Nachrichten,
+Termine und Zahlen des Basiswerts, denn die bewegen ihn.
+
+Fehlt einer Bedingung etwas, sagt sie es mit `missing()` („Einstandskurs fehlt“, „noch kein Termin bekannt“);
+im Fenster steht der Alarm dann auf „wartet“.
+
+Beim ersten Start gibt es genau einen Alarm: „eine Order wird ausgeführt“. Er steht in der Liste und lässt sich
+dort ausschalten wie jeder andere.
+
+**Treffer einer gespeicherten Suche:** Wer Suchen ausführt, stellt `AlertSearches` bereit (Auswahl und Öffnen)
+und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
+`profile`.
+
 ## Regeln der Überwachung
 
 - **Nur der Wechsel zählt.** Ein Alarm löst aus, wenn der Kurs die Marke von der anderen Seite erreicht oder
@@ -68,3 +84,38 @@ der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So 
 
 Geprüft wird das ohne Oberfläche mit gestellter Uhr und gestellten Kursen: `AlertDeskTest`, `AlertReplayTest`,
 `AlertConditionsTest`.
+
+## Meldungen
+
+Was das Programm von sich aus zu sagen hat, geht über einen Weg, egal ob Alarm, ausgeführte Order, fertiger
+Bericht oder Störung:
+
+```java
+context.research().find(Notifications.class).ifPresent(meldungen -> meldungen.tell(
+        new Notice("bericht:" + tag, Notice.Kind.REPORT, "Morgenbericht ist fertig", "Drei Werte brauchen Aufmerksamkeit.",
+                wert, clock.instant(), () -> Stagehand.get().open(PanelKind.TODAY, null))
+                .offering(Notice.Action.of("Vorlesen", this::vorlesen))));
+```
+
+- Dieselbe `id` ersetzt die frühere Karte. `settle(id)` räumt sie weg, wenn die Sache anderswo erledigt wurde.
+- `open` ist der Ort, zu dem ein Klick auf die Karte führt. Er darf Zeit brauchen, der Aufruf kommt nicht aus
+  dem Oberflächen-Thread.
+- `saying` nennt die Sätze, die ein Berater ansagt, `moving` die Richtung des Kurses für den Ton, `offering`
+  kleine Knöpfe auf der Karte.
+
+Gezeigt werden sie in `demo.ui.fx.notify`: `NoticeCenter` stapelt die Karten unten rechts und führt den
+Verlauf hinter der Glocke in der Titelleiste. Alarme und Störungen bleiben stehen, bis sie jemand wegklickt,
+der Rest geht nach einigen Sekunden von selbst und zählt weiter als ungelesen.
+
+Ton, Ansage, Meldung des Betriebssystems, Wiederholen bis zur Bestätigung und Ruhezeiten stehen in
+`NoticeSettings` und auf der Seite „Meldungen“ in den Einstellungen. Ist der Ton des Programms aus
+(`SoundSwitch`), bleibt es still. Windows zeigt eine Meldung nur, wenn das Programm nicht im Vordergrund ist
+(`WindowsNotices`); geht das nicht, steht der Grund neben der Einstellung und die Karte bleibt.
+
+`AlertNotices` macht aus Alarmen Meldungen: ausgelöst, verpasst („während du weg warst“, alle auf einer Karte),
+gesetzt (mit „Rückgängig“), vorgeschlagen (mit „Setzen“ und „Ablehnen“). Karte und Alarm werden gemeinsam
+bestätigt. `AlertPlaces` weiß, wohin ein Alarm führt: zum Chart, zu den Nachrichten, zum Ereigniskalender.
+Warum ein Kurs sich bewegt, sagt `AlertReason` nur, wenn es im Ereigniskalender steht.
+
+Im ganzen Programm prüft das `AlertsInTheProgramTest`, die Karten einzeln `NoticeCenterTest` und
+`AlertNoticesTest`.

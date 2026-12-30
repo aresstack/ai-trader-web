@@ -3,6 +3,9 @@ package com.aresstack.aitrader.adapter.finviz.news;
 import com.aresstack.aitrader.adapter.finviz.shared.FinvizAccess;
 import com.aresstack.aitrader.adapter.finviz.shared.FinvizHttp;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsLink;
@@ -76,7 +79,7 @@ public final class FinvizNews implements ExternalNewsPort {
 
     private List<ExternalNewsItem> export(String query, String symbol, NewsKind kind, Instant now) {
         FinvizAccess current = access.get();
-        if (!current.available()) throw new IllegalStateException(NO_ACCESS);
+        if (!current.available()) throw SourceTrouble.waiting(SourceNeed.Kind.KEY, NO_ACCESS);
         String base = current.exportAddress().replace("/export.ashx", "/news_export.ashx");
         URI address = URI.create(base + (base.contains("?") ? "&" : "?") + query + "&auth="
                 + URLEncoder.encode(current.token(), StandardCharsets.UTF_8));
@@ -84,19 +87,19 @@ public final class FinvizNews implements ExternalNewsPort {
         try {
             response = transport.get(address);
         } catch (IOException failure) {
-            throw new IllegalStateException("Finviz ist nicht erreichbar.");
+            throw new IllegalStateException(Unreached.describe("Finviz", failure));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Der Abruf wurde abgebrochen.");
         }
         if (response.status() == 429) throw new IllegalStateException("Finviz meldet zu viele Anfragen.");
         if (response.status() == 401 || response.status() == 403) {
-            throw new IllegalStateException("Finviz lehnt den Exportzugang ab. Bitte Token und Abonnement prüfen.");
+            throw SourceTrouble.refused(SourceNeed.Kind.KEY, "Finviz lehnt den Exportzugang ab. Bitte Token und Abonnement prüfen.");
         }
         if (response.status() != 200) throw new IllegalStateException("Finviz antwortet mit Status " + response.status() + ".");
         String body = response.body() == null ? "" : response.body();
         if (body.stripLeading().startsWith("<")) {
-            throw new IllegalStateException("Finviz liefert statt des Exports eine Webseite. Bitte Token und Abonnement prüfen.");
+            throw SourceTrouble.refused(SourceNeed.Kind.KEY, "Finviz liefert statt des Exports eine Webseite. Bitte Token und Abonnement prüfen.");
         }
         return readExport(body, symbol, kind, now);
     }
