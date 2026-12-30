@@ -41,8 +41,9 @@ class ImpactTablesTest {
                 String line = set + " " + rule.target() + ": " + rule.towards();
                 boolean known = rule.everyIndustry() || industries.find(rule.target()).isPresent() || companies.find(rule.target()).isPresent();
                 assertTrue(known, line);
-                // The share of sales itself is the evidence of a rule about sales; its source stands with the share.
-                if (rule.certainty() != Certainty.GUESS && rule.reach().kind() != Reach.Kind.SALES) assertFalse(rule.sources().isEmpty(), line);
+                // The share of sales or supplies itself is the evidence of a rule about it; its source stands with the share.
+                boolean measured = rule.reach().kind() == Reach.Kind.SALES || rule.reach().kind() == Reach.Kind.SUPPLY;
+                if (rule.certainty() != Certainty.GUESS && !measured) assertFalse(rule.sources().isEmpty(), line);
                 for (CaseDirection direction : List.of(CaseDirection.TOWARDS, CaseDirection.BACK)) {
                     assertTrue(rule.reason(direction).endsWith("."), line);
                     assertTrue(rule.reason(direction).length() < 230, "a reason is one or two sentences: " + line);

@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 /** Reads the closes from the daily bars the application collects for whole markets anyway. */
 public final class StoredCasePrices implements CasePrices {
     /** The longest event plus the weeks before it that tell how restless a share usually is. */
-    static final int SESSIONS = 160;
+    public static final int SESSIONS = 160;
 
     private static final HomeMarket EUROPE = IndexUniverses.defaults().stream()
             .filter(definition -> definition.code().equals("estoxx50")).findFirst().orElseThrow().market();
@@ -37,9 +37,9 @@ public final class StoredCasePrices implements CasePrices {
     @Override public Optional<Closes> closes(Company company) {
         DailyHistory bars = history.get().orElse(null);
         if (bars == null || company.isin().isEmpty()) return Optional.empty();
-        Optional<DailySeries> series = bars.stored(company.isin(), market(company.market()));
+        Optional<DailySeries> series = bars.stored(company.isin(), market(company.market()), SESSIONS);
         // A foreign share on the own watchlist is usually read at its German listing.
-        if (series.isEmpty() && company.market() != Company.Market.DE) series = bars.stored(company.isin(), HomeMarket.GERMANY);
+        if (series.isEmpty() && company.market() != Company.Market.DE) series = bars.stored(company.isin(), HomeMarket.GERMANY, SESSIONS);
         return series.map(StoredCasePrices::newest).filter(closes -> !closes.isEmpty());
     }
 

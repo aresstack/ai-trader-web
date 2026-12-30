@@ -11,10 +11,13 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +25,8 @@ class ImpactToolsTest {
     private static final String NVIDIA = "US67066G1040", DELTA = "US2473617023";
 
     private final DeskToolbox toolbox = new DeskToolbox();
+
+    private final List<Collection<Company>> asked = new ArrayList<>();
 
     @BeforeEach
     void register() {
@@ -37,7 +42,7 @@ class ImpactToolsTest {
         List<WorldImpact.Own> own = List.of(new WorldImpact.Own(companies.find(NVIDIA).orElseThrow(), true, false),
                 new WorldImpact.Own(companies.find(DELTA).orElseThrow(), false, true));
         ImpactTools.register(toolbox, new WorldImpact(cases, new ImpactChain(ImpactRules.bundled(), companies, cases.countries(), isin -> List.of()),
-                new CaseMoves(prices, companies, clock), () -> own, words -> Optional.empty(), clock, ZoneId.of("Europe/Berlin")));
+                new CaseMoves(prices, companies, clock), () -> own, words -> Optional.empty(), asked::add, clock, ZoneId.of("Europe/Berlin")));
     }
 
     private static long day(int day) {
@@ -84,6 +89,7 @@ class ImpactToolsTest {
         assertTrue(text.contains("Kurs 92,00 USD (29.12.), seit Schluss 24.12. −8,0 %"), text);
         assertTrue(text.contains("Belege\n"), text);
         assertTrue(text.contains("https://"), text);
+        assertEquals(List.of("Nvidia"), asked.get(0).stream().map(Company::name).toList(), "recent prices are read for the own shares the event reaches");
         assertTrue(call("world_impact", Map.of("case", "Ölpreis", "assume", "opposite")).contains("(Szenario; die Meldungen zeigen auf:"));
         assertTrue(call("world_impact", Map.of("case", "Kraniche")).contains("Gerade laufen: "));
     }

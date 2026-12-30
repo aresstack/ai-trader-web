@@ -176,7 +176,8 @@ public final class ImpactTools {
                 return "Den Tag „" + sinceText.strip() + "“ verstehe ich nicht. Schreib JJJJ-MM-TT oder TT.MM.JJJJ.";
             }
         }
-        CaseMoves.Reaction reaction = impact.reaction(since.time());
+        List<CompanyStep> own = chain.own();
+        CaseMoves.Reaction reaction = impact.reaction(since.time(), own.stream().map(CompanyStep::company).toList());
         Set<Source> sources = new LinkedHashSet<>();
 
         StringBuilder text = new StringBuilder(worldCase.title()).append(" [").append(worldCase.id()).append("]\n");
@@ -199,12 +200,12 @@ public final class ImpactTools {
         for (IndustryStep step : chain.industries()) {
             CaseMoves.Average average = reaction.average(step.companies());
             text.append("  ").append(step.title()).append(" · ").append(step.effect().label()).append(" · ").append(step.certainty().label())
-                    .append(" · ").append(count(step.companies().size(), "Aktie", "Aktien")).append(", davon ").append(step.american()).append(" aus den USA: ")
+                    .append(" · ").append(count(step.companies().size(), "Aktie", "Aktien"))
+                    .append(step.american() == 0 || step.american() == step.companies().size() ? "" : ", davon " + step.american() + " aus den USA").append(": ")
                     .append(reasons(step.reasons(), sources));
             if (average.percent() != null) text.append(" Kurse seit ").append(since.label()).append(" im Schnitt ").append(percent(average.percent())).append('.');
             text.append('\n');
         }
-        List<CompanyStep> own = chain.own();
         text.append("\nEigene Werte\n");
         if (own.isEmpty()) text.append("  Keine Aktie aus Depot und Watchlists ist nach heutigem Stand betroffen.\n");
         for (CompanyStep step : own) text.append(company(step, reaction, sources));
@@ -215,7 +216,7 @@ public final class ImpactTools {
         text.append("\nKurse: ").append(prices(reaction, since)).append('\n');
         if (!sources.isEmpty()) {
             text.append("Belege\n");
-            for (Source source : sources) text.append("  ").append(source.describe()).append(" ").append(source.url()).append('\n');
+            for (Source source : sources) text.append(line(source));
         }
         return text.toString().stripTrailing();
     }
@@ -296,18 +297,22 @@ public final class ImpactTools {
             text.append("- ").append(worldCase.title()).append(" [").append(worldCase.id()).append("] · ").append(worldCase.words(entry.assumed()))
                     .append(entry.reported() ? "" : " (angenommen)").append(" · ").append(step.effect().label()).append(" · ")
                     .append(step.certainty().label()).append(": ").append(reasons(step.reasons(), sources));
-            CaseMoves.Move move = impact.reaction(impact.moments(worldCase).get(0).time()).of(company, step.effect());
+            CaseMoves.Move move = impact.reaction(impact.moments(worldCase).get(0).time(), List.of(company)).of(company, step.effect());
             if (move != null) text.append(' ').append(move(move, step.effect()));
             text.append('\n');
         }
         if (!sources.isEmpty()) {
             text.append("Belege\n");
-            for (Source source : sources) text.append("  ").append(source.describe()).append(" ").append(source.url()).append('\n');
+            for (Source source : sources) text.append(line(source));
         }
         return text.toString().stripTrailing();
     }
 
     // ── Small texts ─────────────────────────────────────────────
+
+    private static String line(Source source) {
+        return "  " + source.describe() + (source.url().isEmpty() ? "" : " " + source.url()) + "\n";
+    }
 
     private String unknownCase(String words) {
         WorldCases.Board board = impact.cases().last();

@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -62,20 +63,23 @@ public final class WorldImpact {
     private final CaseMoves moves;
     private final Supplier<List<Own>> own;
     private final Function<String, Optional<Company>> lookup;
+    private final Consumer<Collection<Company>> prices;
     private final Clock clock;
     private final ZoneId zone;
 
     /**
      * @param own    the shares in the depot and on the watchlists, those held first
      * @param lookup finds a share outside the list of known companies by ISIN, WKN, symbol or name
+     * @param prices sees to it that these shares have recent daily prices; may wait for the broker
      */
     public WorldImpact(WorldCases cases, ImpactChain chain, CaseMoves moves, Supplier<List<Own>> own,
-                       Function<String, Optional<Company>> lookup, Clock clock, ZoneId zone) {
+                       Function<String, Optional<Company>> lookup, Consumer<Collection<Company>> prices, Clock clock, ZoneId zone) {
         this.cases = cases;
         this.chain = chain;
         this.moves = moves;
         this.own = own;
         this.lookup = lookup;
+        this.prices = prices;
         this.clock = clock;
         this.zone = zone;
     }
@@ -148,8 +152,20 @@ public final class WorldImpact {
         }
     }
 
+    /** What prices did since a moment, as far as they are stored. */
     public CaseMoves.Reaction reaction(Instant since) {
         return moves.since(since, companiesOf(own()));
+    }
+
+    /**
+     * The same, with recent prices for the shares that matter most here. The application collects whole markets by
+     * itself; these few are read from the broker when they are missing or old, which may take some seconds.
+     */
+    public CaseMoves.Reaction reaction(Instant since, Collection<Company> some) {
+        if (!some.isEmpty()) prices.accept(some);
+        List<Company> all = new ArrayList<>(companiesOf(own()));
+        all.addAll(some);
+        return moves.since(since, all);
     }
 
     /**

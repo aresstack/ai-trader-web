@@ -30,4 +30,9 @@ public interface DailyHistory {
     default Optional<DailySeries> stored(String isin, HomeMarket market) {
         return Optional.empty();
     }
+
+    /** The same with the newest bars only. Whoever needs months instead of years reads a whole market much faster. */
+    default Optional<DailySeries> stored(String isin, HomeMarket market, int newest) {
+        return stored(isin, market).map(series -> series.newest(newest));
+    }
 }

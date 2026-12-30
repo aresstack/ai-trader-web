@@ -61,6 +61,7 @@ final class ResearchAssembly {
         features.put("Nachrichten und Insidergeschäfte", NewsFeature::install);
         features.put("ETF-Screener", EtfFeature::install);
         features.put("Investmentanalyse", demo.ui.fx.research.insight.InsightFeature::install);
+        features.put("Weltlage", demo.ui.fx.world.WorldFeature::install);
         features.put("Belege", demo.ui.fx.research.evidence.EvidenceFeature::install);
         features.put("Kursalarme", demo.ui.fx.research.alerts.AlertsFeature::install);
         features.put("Rücksetzer", demo.ui.fx.research.pullback.PullbackFeature::install);
