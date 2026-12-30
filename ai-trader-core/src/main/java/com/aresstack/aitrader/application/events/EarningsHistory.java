@@ -116,11 +116,7 @@ public final class EarningsHistory {
         if (subject == null || !subject.company()) return;
         synchronized (this) {
             String key = key(subject);
-            EarningsRecord record = known(subject).orElse(null);
-            // With its ticker a company is found in more sources than by its ISIN alone.
-            boolean better = record != null && !record.gap().isEmpty() && record.subject().symbol().isEmpty() && !subject.symbol().isEmpty();
-            if (record != null && !better && names(subject).stream().noneMatch(stale::contains)
-                    && clock.instant().isBefore(record.readAt().plus(record.gap().isEmpty() ? FRESH : RETRY))) return;
+            if (lately(subject).isPresent()) return;
             waiting.remove(key);
             waiting.put(key, subject);
             if (running) return;
@@ -133,6 +129,19 @@ public final class EarningsHistory {
                 running = false;
             }
         }
+    }
+
+    /** What was read not long ago and would not get better by reading it again. */
+    private synchronized Optional<EarningsRecord> lately(EventSubject subject) {
+        if (names(subject).stream().anyMatch(stale::contains)) return Optional.empty();
+        // With its ticker a company is found in more sources than by its ISIN alone.
+        return known(subject).filter(record -> record.gap().isEmpty() || !record.subject().symbol().isEmpty() || subject.symbol().isEmpty())
+                .filter(record -> clock.instant().isBefore(record.readAt().plus(record.gap().isEmpty() ? FRESH : RETRY)));
+    }
+
+    /** What is known, read now unless it was read lately. Blocking; for a worker thread. */
+    public EarningsRecord fresh(EventSubject subject) {
+        return lately(subject).orElseGet(() -> read(subject));
     }
 
     /**
