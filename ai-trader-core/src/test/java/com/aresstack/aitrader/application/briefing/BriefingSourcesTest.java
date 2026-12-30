@@ -3,7 +3,12 @@ package com.aresstack.aitrader.application.briefing;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.PastReport;
+import com.aresstack.aitrader.application.events.UpcomingEvent;
+import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.news.ExternalNewsStore;
@@ -21,18 +26,24 @@ import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -135,6 +146,44 @@ class BriefingSourcesTest {
         Instant first = facts.value(BriefingFacts.COMPANY).orElseThrow().getFirst().collectedAt();
         information.refreshFundamentals(Market.CHIP);
         assertTrue(facts.value(BriefingFacts.COMPANY).orElseThrow().getFirst().collectedAt().isAfter(first));
+    }
+
+    @Test void theCalendarKnowsTheFormerReportsAndTheNextOne() {
+        PastReport november = new PastReport(LocalDate.of(2025, 11, 6), MarketPhase.AFTER_CLOSE, "", null, ReportReactions.Surprise.BETTER, OptionalDouble.of(4), null, false, "");
+        PastReport february = new PastReport(LocalDate.of(2026, 2, 5), MarketPhase.AFTER_CLOSE, "", null, ReportReactions.Surprise.WORSE, OptionalDouble.of(-9), null, false, "");
+        CalendarEntry next = Samples.entry(EventKind.EARNINGS_RELEASE, LocalDate.of(2026, 5, 7), MarketPhase.UNKNOWN, EventStatus.ESTIMATED, null);
+        List<EarningsRecord> known = new ArrayList<>();
+        List<Runnable> listeners = new ArrayList<>();
+        services.provide(UpcomingEvents.class, new UpcomingEvents() {
+            @Override public List<UpcomingEvent> between(Instrument instrument, LocalDate from, LocalDate to) { return List.of(); }
+            @Override public Optional<UpcomingEvent> nextReport(Instrument instrument) {
+                return Optional.of(new UpcomingEvent(UpcomingEvent.Type.REPORT, next.timing().date(), null, true, "", "", null, Optional.of(next)));
+            }
+            @Override public boolean reportsKnown(Instrument instrument, LocalDate to) { return true; }
+            @Override public List<UpcomingEvent> market(LocalDate from, LocalDate to) { return List.of(); }
+            @Override public Optional<EarningsRecord> history(Instrument instrument) { return known.stream().findFirst(); }
+            @Override public Optional<EarningsRecord> readHistory(Instrument instrument) {
+                assertEquals(Market.CHIP, instrument.isin());
+                known.add(record(november));
+                return history(instrument);
+            }
+            @Override public AutoCloseable onChange(Runnable listener) {
+                listeners.add(listener);
+                return () -> { };
+            }
+        });
+        connect();
+        look(Market.share(Market.CHIP, "Demo Chip Corp"));
+        assertEquals(List.of(november), facts.value(BriefingFacts.REPORTS).orElseThrow().reports());
+        assertEquals("voraussichtlich um den 7. Mai", StockBriefing.of(subject, facts, null, CLOCK.instant()).dates().dates().getFirst().when(LocalDate.of(2026, 3, 4)));
+        // The calendar has read a new report in the meantime, for whatever window.
+        known.set(0, record(february, november));
+        listeners.forEach(Runnable::run);
+        assertEquals(List.of(february, november), facts.value(BriefingFacts.REPORTS).orElseThrow().reports());
+    }
+
+    private static EarningsRecord record(PastReport... reports) {
+        return new EarningsRecord(EventSubject.company("DMO", Market.CHIP, "Demo Chip Corp"), List.of(reports), "", CLOCK.instant());
     }
 
     @Test void anIndexReadsItsMembers() {
