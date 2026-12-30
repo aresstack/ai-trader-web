@@ -3,6 +3,7 @@ package com.aresstack.aitrader.analysis.evaluation;
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.history.HistoryFixtures;
 import com.aresstack.aitrader.analysis.derivative.DerivativeModule;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostModule;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
@@ -52,7 +53,7 @@ class HistoryWithCostsAndTermsTest {
 
     private final TestMarket market = new TestMarket();
     private final TradeHistoryStore trades = TradeHistoryStore.inMemory();
-    private final TradeHistory history = new ImportedHistory(List.of(), trades);
+    private final TradeHistory history = new ImportedHistory(List.of(), trades, CurrencyRates.none());
     private Evaluation evaluation;
 
     @BeforeEach void importThePosition() {
@@ -63,7 +64,7 @@ class HistoryWithCostsAndTermsTest {
         TradingEnvironment environment = TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock());
         CostPlanning costs = CostModule.create(environment, TradingFixtures::tariff);
         evaluation = new ReplayEvaluation(environment, RunStore.inMemory(), market, costs, DerivativeModule.create(environment, costs),
-                new TestStrategies(), TradePlans.unavailable("test"), history);
+                new TestStrategies(), TradePlans.unavailable("test"), history, CurrencyRates.none());
     }
 
     /** A discount call in EUR: strike 90, cap 110, one tenth of a share, valued on {@link #VALUATION}. */

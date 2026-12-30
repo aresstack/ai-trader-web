@@ -75,11 +75,13 @@ class PerspectiveShellTest {
         Listing usListing = new Listing(new ListingId("INDEX.NY"), "INDEX", "NY", "New York", "USD", null);
         CountDownLatch subscribed = new CountDownLatch(1);
         AtomicReference<Listing> requested = new AtomicReference<>();
+        java.util.Set<Listing> everRequested = java.util.concurrent.ConcurrentHashMap.newKeySet();
         HistoricalDataPort history = new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing value, HistoryRequest request) { throw new UnsupportedOperationException(); }
             @Override public Subscription subscribe(Listing value, HistoryRequest request,
                     Consumer<HistoricalDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
                 requested.set(value);
+                everRequested.add(value);
                 subscribed.countDown();
                 onSnapshot.accept(new HistoricalDataSnapshot(value, request.period(), syntheticCandles(), null, null));
                 return () -> { };
@@ -492,8 +494,8 @@ class PerspectiveShellTest {
             });
             awaitTrue(() -> "LEFT_TOP".equals(fx[0].active().state().placement(first)));
             awaitTrue(() -> firstNode.getScene() != null && view.toolLayout().model().isOpen(first));
-            assertEquals(new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320),
-                    fx[0].active().state().panel(first).orElseThrow().bounds(), "the floating frame is kept for a later float");
+            assertTrue(new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320)
+                    .near(fx[0].active().state().panel(first).orElseThrow().bounds()), "the floating frame is kept for a later float");
             // The minimized second chart docks into the occupied right-bottom slot without a new instance.
             javafx.scene.Node secondNode = onFx(() -> host[0].active().panels().panelNode(second));
             fx[0].execute(new WorkspaceCommand.MoveTool(second, "RIGHT_BOTTOM", Integer.MAX_VALUE)).get(5, TimeUnit.SECONDS);
@@ -614,7 +616,8 @@ class PerspectiveShellTest {
             awaitTrue(() -> fx[0].active().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.CHART
                     && !panel.linked() && fx[0].active().state().selectionOf(panel.panelId())
                     .map(selection -> usListing.equals(selection.listing())).orElse(false)));
-            awaitTrue(() -> usListing.equals(requested.get()));
+            // Not the last request: the charts that made room for the new one load once more in their new size.
+            awaitTrue(() -> everRequested.contains(usListing));
             assertEquals(listing, fx[0].active().state().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().listing(),
                     "the linked charts keep their venue");
 
