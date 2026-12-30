@@ -209,7 +209,7 @@ public final class TariffFees {
             }
         }
         if (rule.checkedAt() == null) {
-            notes.add(Finding.warning(CostCodes.RULE_UNCHECKED, "Regel " + rule.id() + " wurde noch nie mit der Quelle abgeglichen."));
+            notes.add(Finding.warning(CostCodes.RULE_UNCHECKED, "Diese Gebühr wurde noch nie mit dem Preisverzeichnis deiner Bank verglichen."));
         }
         if (rule.validTo() != null && ChronoUnit.DAYS.between(day, rule.validTo()) <= ENDING_SOON_DAYS && !continues(best.written(), request)) {
             notes.add(Finding.info(CostCodes.TARIFF_ENDS, "Regel gilt bis einschließlich " + DAY.format(rule.validTo())
@@ -219,7 +219,7 @@ public final class TariffFees {
             notes.add(Finding.info(CurrencyNotes.CONVERTED, "Der Tarif rechnet in " + best.written().currency().toUpperCase(Locale.ROOT)
                     + ": umgerechnet mit " + best.rate().describe() + ". Ein Aufschlag der Bank auf den Wechselkurs ist nicht enthalten."));
         }
-        notes.add(Finding.info(Finding.Codes.FEE_ESTIMATED, "Gebühr aus Tarifregel " + rule.id() + " geschätzt; verbindlich ist die Kosteninformation des Brokers."));
+        notes.add(Finding.info(Finding.Codes.FEE_ESTIMATED, "Die Gebühr ist geschätzt. Verbindlich ist, was deine Bank vor der Order anzeigt."));
         return new FeeQuote(FeeStatus.ESTIMATED, Optional.of(new Money(fee, currency)),
                 thirdParty == null ? Optional.empty() : Optional.of(new Money(thirdParty, currency)), tariff.version(), rule.id(), notes);
     }

@@ -1,0 +1,137 @@
+package com.aresstack.aitrader.application.today.cards;
+
+import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.ideas.TradeIdeas;
+import com.aresstack.aitrader.application.today.DayPhase;
+import com.aresstack.aitrader.application.today.TodayCard;
+import com.aresstack.aitrader.application.today.TodayContent;
+import com.aresstack.aitrader.application.today.TodayLine;
+import com.aresstack.aitrader.application.today.TodayMoment;
+import com.aresstack.aitrader.application.today.TodayTarget;
+import com.aresstack.aitrader.application.today.TodayText;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.ideas.IdeaBoard;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+/**
+ * The best ideas of the day, three at most, or the plain word that nothing suggests itself. Below them stands what the
+ * same rules say about the user's own positions, but only where something is to be done.
+ */
+public final class IdeasCard implements TodayCard {
+    public static final String KEY = "ideas";
+    private static final int MOST = 3;
+    private static final int WATCHED = 2;
+    private static final int DETAILED = 6;
+    private static final String NOTHING = "Heute nichts, was sich aufdrängt.";
+    /** Advice that asks for a decision; to keep something is no news. */
+    private static final Set<PositionAdvice.Action> PRESSING = Set.of(PositionAdvice.Action.EXIT, PositionAdvice.Action.TAKE_PARTIAL, PositionAdvice.Action.SWITCH);
+
+    /**
+     * What the ideas say right now.
+     *
+     * @param preferred what the user buys most of the time; the figures of an idea are those of such a product
+     */
+    public record Ideas(IdeaBoard board, boolean running, TraderProfile.Product preferred) {
+    }
+
+    private final Supplier<Optional<Ideas>> ideas;
+    private final TodayInstruments instruments;
+
+    /** @param ideas empty while the program has no such service */
+    public IdeasCard(Supplier<Optional<Ideas>> ideas, TodayInstruments instruments) {
+        this.ideas = Objects.requireNonNull(ideas, "ideas");
+        this.instruments = Objects.requireNonNull(instruments, "instruments");
+    }
+
+    public static Ideas of(TradeIdeas service, TraderProfile.Product preferred) {
+        return new Ideas(service.board(), service.progress().running(), preferred);
+    }
+
+    @Override public String key() { return KEY; }
+    @Override public String title() { return "Ideen"; }
+    @Override public String meaning() { return IdeaText.MEANING; }
+    @Override public TodayTarget target() { return TodayTarget.window(PanelKind.IDEAS); }
+
+    @Override public int rank(DayPhase phase) {
+        return switch (phase) {
+            case MORNING -> 20;
+            case TRADING -> 60;
+            case EVENING -> 50;
+            case WEEKEND -> 30;
+        };
+    }
+
+    @Override public TodayContent load(TodayMoment moment) {
+        Ideas now = ideas.get().orElse(null);
+        if (now == null) return TodayContent.NOTHING;
+        IdeaBoard board = now.board();
+        // Before the first run and without any prices nobody has looked, and so nobody can say that there is nothing.
+        boolean looked = board.session() != null;
+        List<TodayLine> lines = new ArrayList<>();
+        board.buy().stream().map(IdeaEntry::idea).limit(MOST).map(idea -> line(idea, now.preferred())).forEach(lines::add);
+        Optional<TodayLine> held = held(board);
+        if (lines.isEmpty()) {
+            if (looked && board.watch().isEmpty() && held.isEmpty()) return TodayContent.nothing(NOTHING);
+            if (looked) lines.add(TodayLine.of("none", NOTHING).to(target()));
+            board.watch().stream().limit(WATCHED).map(this::line).forEach(lines::add);
+        }
+        held.ifPresent(lines::add);
+        if (lines.isEmpty()) return now.running() ? TodayContent.PENDING : TodayContent.NOTHING;
+        return TodayContent.of(lines);
+    }
+
+    private TodayLine line(TradeIdea idea, TraderProfile.Product preferred) {
+        IdeaProduct product = preferred == null ? null : idea.product(preferred).orElse(null);
+        String odds = IdeaText.odds(idea.levels());
+        String detail = idea.summary() + "\n" + (product == null ? odds : "Aktie: " + odds + "\n" + IdeaText.shortly(product) + ": " + IdeaText.odds(product))
+                + "\nGedacht für " + idea.horizon().phrase() + ". Dieselbe Regel früher: " + IdeaText.brief(idea.record()) + ".";
+        TodayLine line = TodayLine.of(idea.id(), TodayText.name(idea.security().name())).lead("Kaufen").detail(detail)
+                .to(about(TodayTarget.in(PanelKind.IDEAS, idea.id()), idea.security()));
+        if (product == null) {
+            return line.note(idea.summary()).value("Chance " + IdeaText.share(idea.levels().chancePercent()))
+                    .change("Risiko " + IdeaText.share(idea.levels().riskPercent()), TodayLine.Trend.NONE);
+        }
+        return line.note(IdeaText.shortly(product) + " · " + idea.summary()).value("Chance " + Math.round(product.chancePercent()) + " %")
+                .change("Risiko " + Math.round(product.riskPercent()) + " %", TodayLine.Trend.NONE);
+    }
+
+    private TodayLine line(WatchIdea watch) {
+        return TodayLine.of("watch-" + watch.security().key(), TodayText.name(watch.security().name())).lead("Beobachten").note(IdeaText.condition(watch))
+                .detail(watch.summary()).to(about(TodayTarget.in(PanelKind.IDEAS, watch.security().key()), watch.security()));
+    }
+
+    /** The positions something is to be done about, in one line: those of the real depot before practised ones. */
+    private Optional<TodayLine> held(IdeaBoard board) {
+        List<PositionAdvice> pressing = board.positions().stream().filter(advice -> PRESSING.contains(advice.action()))
+                .sorted(Comparator.comparing((PositionAdvice advice) -> advice.position().practice())).toList();
+        if (pressing.isEmpty()) return Optional.empty();
+        PositionAdvice first = pressing.get(0);
+        boolean practice = first.position().practice();
+        List<PositionAdvice> alike = pressing.stream().filter(advice -> advice.action() == first.action() && advice.position().practice() == practice).toList();
+        String others = alike.size() == 1 ? "" : alike.size() == 2 ? " und eine weitere" : " und " + (alike.size() - 1) + " weitere";
+        String text = TodayText.name(first.position().label()) + others;
+        String detail = alike.stream().limit(DETAILED).map(advice -> TodayText.name(advice.position().label()) + ": " + advice.sentence()).collect(Collectors.joining("\n"));
+        return Optional.of(TodayLine.of("held", text).lead(first.title()).note((practice ? "Übungskonto: " : "") + first.sentence()).detail(detail).own(true)
+                .to(about(TodayTarget.in(PanelKind.IDEAS, first.position().security().key()), first.position().security())));
+    }
+
+    /** The broker's security joins as soon as it is found, so that the actions of a right click are there. */
+    private TodayTarget about(TodayTarget target, IdeaSecurity security) {
+        return instruments.byIds(List.of(security.key())).get().map(found -> target.about(found.instrument(), found.listing())).orElse(target);
+    }
+}

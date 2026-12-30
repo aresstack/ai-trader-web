@@ -4,14 +4,19 @@ import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.news.ContextSettings;
+import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.workspace.DesktopContext;
 
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -30,10 +35,13 @@ public final class DataSourcesFeature {
         DataSources sources = setup.services().find(DataSources.class).orElse(null);
         if (sources == null) return;
         ComdirectConnection broker = setup.connection();
+        SourceChecks checks = broker == null ? null : new SourceChecks(sources, setup.environment().clock());
+        setup.views().panel(PanelKind.DATA_SOURCES, (state, context, workspace) -> new DataSourcesPanel(sources,
+                context.research().find(Accesses.class).orElse(null), context.connection(), on -> gdelt(sources, on),
+                checks == null ? () -> { } : checks::opened, workspace, setup.environment().clock().withZone(ZoneId.systemDefault())));
         // The demo and tests without a broker ask nothing outside.
         if (broker == null) return;
         broker(sources, broker, setup.context());
-        SourceChecks checks = new SourceChecks(sources, setup.environment().clock());
         ConnectionController session = setup.context().connection();
         if (session != null) {
             session.stateProperty().addListener((property, before, state) -> {
@@ -42,6 +50,19 @@ public final class DataSourcesFeature {
             });
         }
         checks.started();
+    }
+
+    /** GDELT asks for nothing and has no access to set up; the user can only do without it. */
+    private static void gdelt(DataSources sources, boolean on) {
+        ContextSettings chosen = MarketIntel.get().providers();
+        if (chosen != null) {
+            chosen.enable(SourceCatalog.GDELT.id(), on);
+            MarketIntel.get().sourcesChanged();
+        } else if (on) {
+            DemoSources.setUp(sources, SourceCatalog.GDELT);
+        } else {
+            DemoSources.switchOff(sources, SourceCatalog.GDELT);
+        }
     }
 
     private static void broker(DataSources sources, ComdirectConnection broker, DesktopContext context) {

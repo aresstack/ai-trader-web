@@ -148,7 +148,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
                 return actions.source(id);
             }
         });
-        detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper,
+        detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper, desk::atStop,
                 new MarketProducts(ideas, () -> context.research().findOr(SecurityStatistics.class, SecurityStatistics.none())));
         detail.setOnAside(this::putAside);
         balance = new BalanceView(this::today, this::profile, (source, choice) -> {
@@ -305,6 +305,14 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     /** What belongs to the chosen line, on the right. */
     private void explain(BoardLine line) {
         if (line != null) chosen.put(mode.value(), line.key());
+        // An advisor who is asked about "this idea" looks here.
+        desk.viewed(switch (line) {
+            case BoardLine.Buy buy -> buy.entry().idea().id();
+            case BoardLine.Past past -> past.entry().idea().id();
+            case BoardLine.Held held -> held.advice().position().label();
+            case null -> "";
+            default -> line.security() == null ? "" : line.security().key();
+        });
         if (line instanceof BoardLine.Balance && book != null) {
             IdeaResults counted = counted(book);
             balance.show(title(), entries(book), counted, scope.equals(EVERYTHING) ? book.sources() : List.of());
@@ -395,9 +403,13 @@ final class IdeasView extends BorderPane implements AutoCloseable {
                 ? "Das Depot ist noch nicht geladen." : "";
     }
 
-    /** Chooses an idea by its id, or whatever is about a share by its ISIN; an idea that is no longer on the board is found in the book. */
+    /**
+     * Chooses an idea by its id, a position by its name, or whatever is about a share by its ISIN; an idea that is no longer on the
+     * board is found in the book.
+     */
     private void choose(String idOrIsin) {
         looking = Optional.of(line -> line.key().equals("idea:" + idOrIsin) || line.key().equals("past:" + idOrIsin)
+                || line instanceof BoardLine.Held held && held.advice().position().label().equalsIgnoreCase(idOrIsin)
                 || line.security() != null && !line.security().isin().isEmpty() && line.security().isin().equalsIgnoreCase(idOrIsin));
         mode.setWanted(Mode.IDEAS);
         read();
@@ -435,6 +447,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        desk.viewed("");
         closing.forEach(Runnable::run);
         detail.close();
     }
