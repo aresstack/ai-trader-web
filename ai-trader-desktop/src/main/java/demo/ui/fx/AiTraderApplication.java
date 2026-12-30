@@ -76,6 +76,7 @@ public final class AiTraderApplication extends Application {
             }
             perspectives.close();
         }
+        demo.ui.fx.ui.ColumnMemory.get().flush();
         if (research != null) research.close();
         if (trading != null) trading.close();
         if (ownOrders != null) ownOrders.close();
@@ -135,6 +136,7 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
         demo.ui.fx.window.SnapSettings.get().install(home.resolve("snap-layout.json"));
+        demo.ui.fx.ui.ColumnMemory.get().install(home.resolve("table-columns.json"));
         demo.ui.fx.chart.ChartMemory.get().install(home.resolve("chart-memory"));
         var watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
         // Rule-based venue and chart defaults; the former single preferred exchange seeds the global rule.
@@ -202,7 +204,8 @@ public final class AiTraderApplication extends Application {
         if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         host = new PerspectiveHost(context, fxPerspectives);
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
-                com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
+                com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
+                        kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages.shortcuts(shortcuts)::create);
         new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)

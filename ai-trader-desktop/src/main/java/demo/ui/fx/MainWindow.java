@@ -131,7 +131,8 @@ public class MainWindow {
 
     private HBox createTitleBar(Stage stage, Scene scene) {
         Button menu = iconButton(Icons.MENU, 16, "Menü");
-        ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings, shortcuts);
+        ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings, shortcuts,
+                kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind));
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
         // The menu button sits centred over the left tool rail (34 wide, bar padding 6, button 30,
         // spacing 6), so the search starts flush with the rail's right edge.
@@ -392,7 +393,7 @@ public class MainWindow {
                 .on(DeskShortcuts.WINDOW_MINIMIZE, () -> stage.setIconified(true))
                 .on(DeskShortcuts.SETTINGS, openSettings);
         for (PanelKind kind : PanelKind.values()) {
-            if (kind == PanelKind.ORDERS) continue;
+            if (shortcuts.shortcuts().action(DeskShortcuts.view(kind)).isEmpty()) continue;
             // Opening the order ticket only shows the form; sending always needs its own confirmation.
             shortcuts.on(DeskShortcuts.view(kind), () -> perspectives.execute(showView(kind)));
         }

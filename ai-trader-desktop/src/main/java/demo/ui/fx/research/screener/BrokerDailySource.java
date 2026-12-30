@@ -26,11 +26,20 @@ final class BrokerDailySource implements CachedDailyHistory.Source {
     /** The broker dates its daily bars in its own time zone, whatever the venue. */
     private static final ZoneId BROKER_ZONE = ZoneId.of("Europe/Berlin");
     private static final long PAUSE_MILLIS = 40;
+    /** Shorter ranges to ask for when the broker answers a long one with coarser candles. */
+    private static final int[] SHORTER_YEARS = {5, 3, 1};
 
     private final DesktopContext context;
+    private final long pauseMillis;
 
     BrokerDailySource(DesktopContext context) {
+        this(context, PAUSE_MILLIS);
+    }
+
+    /** @param pauseMillis how long to wait before each request; 0 where requests cost nothing */
+    BrokerDailySource(DesktopContext context, long pauseMillis) {
         this.context = context;
+        this.pauseMillis = pauseMillis;
     }
 
     @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
@@ -45,6 +54,28 @@ final class BrokerDailySource implements CachedDailyHistory.Source {
     }
 
     @Override public List<DailyBar> bars(CachedDailyHistory.Target target, LocalDate from, HomeMarket market) {
+        List<DailyBar> bars = read(target, from);
+        // The broker answers a range it finds too long with coarser candles and does not say so.
+        LocalDate today = LocalDate.now(market.zone());
+        for (int years : SHORTER_YEARS) {
+            if (!coarse(bars)) return bars;
+            if (today.minusYears(years).isAfter(from)) bars = read(target, today.minusYears(years));
+        }
+        return coarse(bars) ? List.of() : bars;
+    }
+
+    /** No two bars closer than five days: weeks or months, however seldom a security trades. */
+    static boolean coarse(List<DailyBar> bars) {
+        if (bars.size() < 8) return false;
+        List<LocalDate> days = bars.stream().map(DailyBar::session).sorted().toList();
+        for (int i = 1; i < days.size(); i++) {
+            long gap = java.time.temporal.ChronoUnit.DAYS.between(days.get(i - 1), days.get(i));
+            if (gap > 0 && gap < 5) return false;
+        }
+        return true;
+    }
+
+    private List<DailyBar> read(CachedDailyHistory.Target target, LocalDate from) {
         pause();
         List<Candle> candles = context.overview().history(target.listing(), new HistoryRequest(from, AggregationPeriod.ONE_DAY)).candles();
         List<DailyBar> bars = new ArrayList<>(candles.size());
@@ -56,9 +87,10 @@ final class BrokerDailySource implements CachedDailyHistory.Source {
         return bars;
     }
 
-    private static void pause() {
+    private void pause() {
+        if (pauseMillis <= 0) return;
         try {
-            Thread.sleep(PAUSE_MILLIS);
+            Thread.sleep(pauseMillis);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Abruf abgebrochen.");
