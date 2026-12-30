@@ -592,15 +592,18 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
         H2Copy.of(connection, FILE, target);
     }
 
-    /** Rows are only added, apart from links that are marked as retired, so counting them tells every change. */
+    /**
+     * Rows are only added, apart from links that are marked as retired. Their number tells every change of one store,
+     * and the time of the newest tells two stores apart that went separate ways and happen to hold equally much.
+     */
     @Override public synchronized String fingerprint() throws IOException {
+        StringBuilder content = new StringBuilder("analysis/").append(SCHEMA);
         try (Statement statement = connection.createStatement();
-             ResultSet counted = statement.executeQuery("SELECT (SELECT COUNT(*) FROM report), (SELECT COUNT(*) FROM hypothesis), "
-                     + "(SELECT COUNT(*) FROM observation), (SELECT COUNT(*) FROM country_link), "
-                     + "(SELECT COUNT(*) FROM country_link WHERE retired_at IS NOT NULL)")) {
-            counted.next();
-            return "analysis/" + SCHEMA + ":" + counted.getLong(1) + ":" + counted.getLong(2) + ":" + counted.getLong(3) + ":"
-                    + counted.getLong(4) + ":" + counted.getLong(5);
+             ResultSet rows = statement.executeQuery("SELECT COUNT(*), MAX(created_at) FROM report "
+                     + "UNION ALL SELECT COUNT(*), MAX(changed_at) FROM hypothesis UNION ALL SELECT COUNT(*), MAX(imported_at) FROM observation "
+                     + "UNION ALL SELECT COUNT(*), MAX(recorded_at) FROM country_link UNION ALL SELECT COUNT(retired_at), MAX(retired_at) FROM country_link")) {
+            while (rows.next()) content.append(':').append(rows.getLong(1)).append(' ').append(rows.getString(2));
+            return content.toString();
         } catch (SQLException failure) {
             throw new IOException("Der Analysespeicher lässt sich nicht lesen.", failure);
         }

@@ -15,7 +15,7 @@ public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
             NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion", CHART_EVENT = "Ereignis im Chart",
-            REPORT = "Bericht", HYPOTHESIS = "Hypothese";
+            REPORT = "Bericht", HYPOTHESIS = "Hypothese", DRAWN_TRADE = "Gezeichneter Kauf";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -42,6 +42,10 @@ public final class Suggestions {
             CHART_EVENT, List.of(
                     new Suggestion("Hat es den Kurs bewegt?", "Hat dieses Ereignis den Kurs bewegt, und warum gerade so?"),
                     new Suggestion("Was bedeutet das?", "Was bedeutet dieses Ereignis für den Kurs und für mich?")),
+            DRAWN_TRADE, List.of(
+                    new Suggestion("Ist das ein guter Kauf?", "Ist dieser Kauf gut geplant? Prüf Einstieg, Stopp, Ziel und das Papier."),
+                    new Suggestion("Was spricht dagegen?", "Was spricht gegen diesen Kauf?"),
+                    new Suggestion("Stopp richtig?", "Liegt der Stopp dort, wo er hingehört, oder würdest du ihn anders setzen?")),
             LESSON, List.of(
                     new Suggestion("Einfacher erklären", "Erklär mir das bitte noch einmal einfacher."),
                     new Suggestion("Ein Beispiel", "Gib mir ein Beispiel mit Zahlen dazu."),

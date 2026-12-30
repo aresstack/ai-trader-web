@@ -12,8 +12,9 @@
     {"say": "Umgekehrt hilft er dir genauso. Steigt die Aktie nicht, aber der Dollar um fünf Prozent, bist du trotzdem im Plus.", "picture": "waehrung.svg"},
     {"say": "Für ein paar Tage ist das meistens egal. Für ein paar Monate kann der Dollar mehr bewegen als die Aktie."},
     {"ask": "Du hältst eine US-Aktie seit einem Jahr. Sie steht genau dort, wo du gekauft hast, und du bist sechs Prozent im Plus, warum?", "choices": ["Der Dollar ist gegen den Euro gestiegen", "Die Dividende", "Eine Aktie steigt nie ohne Grund"], "right": 0, "because": ["Richtig. Verdient hat hier die Währung.", "Sie kann etwas dazugegeben haben, sechs Prozent aus der Dividende sind aber selten.", "In Dollar gerechnet ist sie ja gar nicht gestiegen."]},
+    {"say": "Im Depot trennt das Programm die beiden für dich. In dieser Spalte steht, wie viel von deinem Gewinn der Wechselkurs gemacht hat.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "davon Währung"}}]},
     {"say": "Dagegen kannst du dich absichern, das heißt dann währungsgesichert. Es kostet Geld und lohnt sich nur, wenn du es wirklich brauchst."},
-    {"say": "Und wer mehrere US-Werte hat, hat keine Streuung bei der Währung. Alle hängen am selben Dollar."},
+    {"say": "Und wer mehrere US-Werte hat, hat keine Streuung bei der Währung. Alle hängen am selben Dollar, und wo der gerade steht, siehst du immer hier oben.", "do": [{"point": {"window": "main", "target": "$"}}]},
     {"task": "Jetzt du: Schau oben in der Titelleiste nach dem Kurs von Euro zu Dollar. Wohin ging er in den letzten Monaten, und was hat das mit deinen US-Werten gemacht?"}
   ],
   "remember": "Du kaufst Aktie und Dollar zusammen. Bei kurzen Trades zählt die Aktie, bei langen beide.",

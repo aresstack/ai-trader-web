@@ -91,6 +91,19 @@ class H2WarehouseTest {
         }
     }
 
+    @Test void twoStoresWithEquallyManyRowsAreToldApart(@TempDir Path folder) throws Exception {
+        try (H2Warehouse here = H2Warehouse.open(folder.resolve("here")); H2Warehouse there = H2Warehouse.open(folder.resolve("there"))) {
+            assertEquals(here.fingerprint(), there.fingerprint());
+            here.save(thesis("Zölle", NOW));
+            there.save(thesis("Zinsen", NOW.plusSeconds(1)));
+            assertNotEquals(here.fingerprint(), there.fingerprint());
+        }
+    }
+
+    private static Hypothesis thesis(String title, Instant changed) {
+        return new Hypothesis("", 0, title, "", null, null, null, null, "", null, null, null, changed);
+    }
+
     @Test void reportsHypothesesAndValuesSurviveARestartWithAllVersions(@TempDir Path folder) {
         try (H2Warehouse store = H2Warehouse.open(folder)) {
             assertEquals(1, store.save(draft("erste", List.of())).version());

@@ -146,8 +146,10 @@ final class BackupPage extends SettingsPage {
         folder.setText(now.folder().toString());
         folder.setTooltip(new Tooltip(now.folder() + "\nÖffnet den Ordner"));
         BackupState before = states.getValue();
+        // The newest one stays the newest one: only a state somebody picked by hand is kept when another one is made.
+        boolean picked = before != null && !before.equals(states.getItems().getFirst());
         states.getItems().setAll(found);
-        states.setValue(before != null && found.contains(before) ? before : found.isEmpty() ? null : found.getFirst());
+        states.setValue(picked && found.contains(before) ? before : found.isEmpty() ? null : found.getFirst());
         BackupState newest = found.stream().filter(BackupState::own).findFirst().orElse(null);
         if (!problem.isEmpty()) say(last, problem, true);
         else if (newest == null) say(last, "noch keine", false);

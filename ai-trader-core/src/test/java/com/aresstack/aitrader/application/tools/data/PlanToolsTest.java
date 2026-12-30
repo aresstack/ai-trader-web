@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.tools.data;
 
+import com.aresstack.aitrader.application.chart.TradeActivity;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolArguments;
@@ -10,10 +11,13 @@ import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.plan.PlanModule;
 import com.aresstack.aitrader.application.trading.plan.TradePlanStore;
 import com.aresstack.aitrader.application.trading.plan.TradePlans;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.TradingMode;
+import com.aresstack.aitrader.domain.trading.cost.Holdings;
+import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.Thesis;
@@ -22,6 +26,7 @@ import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -64,12 +69,21 @@ class PlanToolsTest {
         market.priced(WARRANT, "STU", "1.20", "1.00", "1.19", "1.21");
         market.listed(INDEX, "IX", "Index", "PKT");
         market.priced(INDEX, "IX", "25000", "24900", "0", "0");
+        tools = tools(data, CostPlanning.unavailable("Kein Tarif."));
+    }
+
+    private PlanTools tools(TradingData supply, CostPlanning costs) {
         ProductSituation call = market.callNow(LocalDate.of(2026, 3, 4));
         TradingDesk none = TradingDesk.unavailable();
-        TradingDesk desk = new TradingDesk(environment, data, CostPlanning.unavailable("Kein Tarif."), none.derivatives(), none.strategies(), plans, none.monitor(),
-                none.history(), none.evaluation());
-        tools = new PlanTools(market.securities(), market.overview(), market.preference(), desk, TraderProfile::standard, SmallMarket::rates, market::links,
+        TradingDesk desk = new TradingDesk(environment, supply, costs, none.derivatives(), none.strategies(), plans, none.monitor(), none.history(), none.evaluation());
+        return new PlanTools(market.securities(), market.overview(), market.preference(), desk, TraderProfile::standard, SmallMarket::rates, market::links,
                 (Instrument asked) -> Optional.of(call).filter(situation -> situation.link().instrument().id().equals(asked.id())), CLOCK, BERLIN);
+    }
+
+    /** The same supply, but one of its answers is another one. */
+    private static <T> T answering(Class<T> type, T otherwise, String method, Object answer) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                (proxy, called, given) -> called.getName().equals(method) ? answer : called.invoke(otherwise, given)));
     }
 
     private String write(Object... given) {
@@ -94,6 +108,18 @@ class PlanToolsTest {
         assertEquals(0, new BigDecimal("26").compareTo(only().levels().orElseThrow().quantity()));
         assertEquals(Thesis.Origin.MACHINE_SUGGESTED, only().thesis().origin());
         assertEquals(ThesisState.ACTIVE, only().state());
+    }
+
+    @Test
+    void aPlanStillWaitingForItsEntryHasNotRunIntoItsStop() {
+        write("security", "DEMO85", "idea", "Ausbruch nach oben", "entry", 56, "stop", 52, "target", 65);
+        assertTrue(tools.read("DEMO85").contains("Kurs jetzt 51,00 € (Xetra): 8,9 % unter dem Einstieg, am Stopp oder darunter\n"), tools.read("DEMO85"));
+        AccountId depot = new AccountId("DEMO-DEPOT-1");
+        PlanTools empty = tools(answering(TradingData.class, data, "account", new AccountState(depot, true, List.of(), TradeActivity.OrderState.CURRENT, List.of(), NOW, 1)),
+                answering(CostPlanning.class, CostPlanning.unavailable(""), "holdings",
+                        new Holdings(depot, "DEMO85", Holdings.Status.RECONCILED, BigDecimal.ZERO, BigDecimal.ZERO, NOW, "")));
+        String text = empty.read("DEMO85");
+        assertTrue(text.contains("8,9 % unter dem Einstieg; der Stopp gilt erst nach dem Kauf\n") && text.contains("Im Depot: noch nichts davon."), text);
     }
 
     @Test

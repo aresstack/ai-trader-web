@@ -184,6 +184,7 @@ class BackupsTest {
             deleted.add(state.file());
         }
         @Override public void copy(BackupState state, Path target) { copies.add(target); }
+        @Override public void copyInto(BackupState state, Path folder) { copies.add(folder.resolve(state.file().getFileName())); }
         @Override public void prepareRestore(BackupState state, Set<BackupPart> parts) { wanted = parts; }
         @Override public Optional<RestoreResult> restored() { return Optional.empty(); }
     }
