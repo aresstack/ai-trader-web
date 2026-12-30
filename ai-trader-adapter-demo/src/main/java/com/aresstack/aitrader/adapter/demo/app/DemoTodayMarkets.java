@@ -76,6 +76,20 @@ public final class DemoTodayMarkets {
         }
     }
 
+    /** Where one of these markets closed on a day, or on the last day before without its exchange; for funds that follow it. */
+    static double close(String key, LocalDate day) {
+        return StrictMath.exp(new Walk(find(key)).close(day));
+    }
+
+    /** One of these markets as an instrument, by its key. */
+    static Instrument instrument(String key) {
+        return find(key).instrument();
+    }
+
+    private static Market find(String key) {
+        return MARKETS.stream().filter(market -> market.key().equals(key)).findFirst().orElseThrow();
+    }
+
     /** What the card "Märkte" can show in the demo, under the keys of the real markets, so that the same ones stand there at first. */
     public static List<MarketEntry> entries() {
         List<MarketEntry> entries = new ArrayList<>();
@@ -130,7 +144,7 @@ public final class DemoTodayMarkets {
     private record Walk(Market market) implements DemoMarket.Course {
         private boolean trades(LocalDate day) {
             return switch (market.hours()) {
-                case XETRA -> VenueCalendars.of("XETRA").tradingDay(day);
+                case XETRA -> VenueCalendars.of("ETR").tradingDay(day);
                 case NEW_YORK -> VenueCalendars.newYork().tradingDay(day);
                 case ASIA, AROUND_THE_CLOCK -> day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY;
             };

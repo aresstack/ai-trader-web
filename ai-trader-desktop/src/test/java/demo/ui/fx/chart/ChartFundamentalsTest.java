@@ -22,9 +22,14 @@ import demo.ui.fx.UiPreview;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.informer.JsonSecurityInfoStore;
 import javafx.application.Platform;
+import javafx.event.ActionEvent;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.TextField;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -87,6 +92,17 @@ class ChartFundamentalsTest {
             assertTrue(onFx(() -> view.fundamentals().isEmpty()), "nothing is fetched while no figure is asked for");
             assertEquals(0, onFx(() -> view.chart().lowerHeight()), 0.5);
 
+            // Whatever is known about the company, the ordinary indicators can be chosen from the list.
+            onFx(() -> {
+                ((ButtonBase) view.lookup("#chart-indicators")).fire();
+                TextField search = (TextField) popup().lookup(".text-field");
+                search.setText("rsi");
+                search.fireEvent(new ActionEvent());
+                popup().getScene().getWindow().hide();
+                return null;
+            });
+            await("the RSI", () -> onFx(() -> result(view, IndicatorType.RSI).isPresent()));
+
             // Chosen like an indicator: the figures are fetched by themselves and drawn under the price.
             onFx(() -> {
                 view.applySettings(view.settings().withOverlays(List.of(revenue.toOverlay(), cashFlow.toOverlay())));
@@ -135,6 +151,10 @@ class ChartFundamentalsTest {
             });
             broker.close();
         }
+    }
+
+    private static Parent popup() {
+        return Window.getWindows().stream().filter(window -> window.getScene().getRoot().lookup(".indicator-popup") != null).findFirst().orElseThrow().getScene().getRoot();
     }
 
     private static Optional<IndicatorResult> result(HistoricalChartView view, IndicatorType type) {

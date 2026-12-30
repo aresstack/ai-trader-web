@@ -354,7 +354,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         javafx.scene.layout.HBox.setHgrow(status, javafx.scene.layout.Priority.SOMETIMES);
         indicatorButton.setId("chart-indicators");
         indicatorPopup.setOnChange(this::indicatorsChanged);
-        indicatorPopup.setAvailable(this::fundamentalAvailable);
+        indicatorPopup.setAvailable(this::available);
         indicatorButton.setOnAction(event -> {
             loadFundamentals(false);
             indicatorPopup.show(indicatorButton, List.copyOf(indicators));
@@ -496,6 +496,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return fundamentals;
     }
 
+    /** Every indicator can be chosen; only a company figure this security does not have cannot. */
+    private boolean available(com.aresstack.aitrader.analysis.indicator.IndicatorType type) {
+        return !type.fundamental() || fundamentalAvailable(type);
+    }
+
     private boolean fundamentalAvailable(com.aresstack.aitrader.analysis.indicator.IndicatorType type) {
         return com.aresstack.aitrader.analysis.indicator.FundamentalIndicators.available(type, fundamentals);
     }
@@ -533,7 +538,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                     fundamentals = history;
                     fundamentalsLoaded = true;
                     rebuildQuickBar();
-                    indicatorPopup.setAvailable(this::fundamentalAvailable);
+                    indicatorPopup.setAvailable(this::available);
                     if (indicators.stream().anyMatch(spec -> spec.type().fundamental())) recomputeIndicators();
                 });
                 if (fetch) source.ensureFundamentals(isin);
@@ -915,6 +920,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         ask.setOnAction(event -> onAskAdvisor.accept(match));
         items.add(ask);
         if (patternRecords != null) items.add(patternRecords.item(match, candlePeriod()));
+        items.add(demo.ui.fx.ui.Terms.question(match.kind().label()));
         items.add(new SeparatorMenuItem());
         String id = demo.ui.fx.chart.PatternLayer.id(match);
         List<demo.ui.fx.chart.GlowLayer.Highlight> glowing = chart.glow().highlights().stream().filter(highlight ->
@@ -2039,6 +2045,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             // The volume has no parameters and its bars keep the colours of rising and falling candles.
             if (spec.equals(VOLUME)) menu.getItems().addAll(toggle, remove);
             else menu.getItems().addAll(edit, colour, toneMenu(spec), new javafx.scene.control.SeparatorMenuItem(), toggle, remove);
+            menu.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), demo.ui.fx.ui.Terms.question(spec.type().label()));
         };
         rebuild.run();
         menu.setOnShowing(event -> rebuild.run());

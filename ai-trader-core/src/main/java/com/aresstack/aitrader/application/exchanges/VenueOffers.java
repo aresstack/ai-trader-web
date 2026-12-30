@@ -77,10 +77,8 @@ public final class VenueOffers {
 
         /** With the issuer and the kind of a product from its terms, where the broker names neither. */
         public static Order of(ProductLink link, OrderDraft.Side side, BigDecimal quantity) {
-            Instrument instrument = link.instrument();
-            String issuer = instrument.issuer().isBlank() ? link.terms().map(DerivativeTerms::issuer).orElse("") : instrument.issuer();
-            String group = VenueOffers.productGroup(instrument);
-            return new Order(side, quantity, issuer, group.isEmpty() ? link.type().tariffGroup() : group);
+            String group = VenueOffers.productGroup(link.instrument());
+            return new Order(side, quantity, VenueOffers.issuer(link), group.isEmpty() ? link.type().tariffGroup() : group);
         }
 
         public boolean buy() {
@@ -123,6 +121,12 @@ public final class VenueOffers {
     public VenueOffers(CostPlanning costs, CurrencyRates rates) {
         this.costs = Objects.requireNonNull(costs, "costs");
         this.rates = Objects.requireNonNull(rates, "rates");
+    }
+
+    /** Who has issued a product, from its terms where the broker does not say; empty when nobody does. */
+    static String issuer(ProductLink link) {
+        String issuer = link.instrument().issuer();
+        return issuer.isBlank() ? link.terms().map(DerivativeTerms::issuer).orElse("") : issuer;
     }
 
     /** The product group of a security as fee tariffs name it, from the provider's category; empty when that does not tell. */
