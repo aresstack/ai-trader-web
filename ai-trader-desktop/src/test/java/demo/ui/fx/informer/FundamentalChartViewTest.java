@@ -146,7 +146,7 @@ class FundamentalChartViewTest {
                     assertEquals(List.of("Umsatz", "Jahresüberschuss", "Eigenkapitalquote"), view.shownFigures());
                     String year = view.readout(2024);
                     assertTrue(year.contains("Geschäftsjahr 2024") && year.contains("Umsatz 34,2 Mrd. EUR")
-                            && year.contains("Eigenkapitalquote 60,5523 %"), year);
+                            && year.contains("Eigenkapitalquote 60,55 %"), year);
                     assertEquals("", view.readout(2019), "a year nobody stated has nothing to say");
                     CheckMenuItem valuation = item(view, "KGV");
                     valuation.setSelected(true);

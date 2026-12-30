@@ -277,7 +277,7 @@
     "short": "Geld, das du sofort für einen Kauf verwenden kannst.",
     "example": "2.000 € auf dem Konto, ein offenes Kauflimit bindet 800 €: Verfügbar sind 1.200 €.",
     "watch": "Bargeld ist auch eine Position. Wer immer alles angelegt hat, kann bei einem guten Rücksetzer nur zuschauen.",
-    "show": {"window": "portfolio", "target": "Verfügbares Guthaben"},
+    "show": {"window": "portfolio", "target": "Guthaben"},
     "related": ["Depot", "Kapital", "Einsatz"],
     "lesson": "risiko/klumpen-erkennen"
   },

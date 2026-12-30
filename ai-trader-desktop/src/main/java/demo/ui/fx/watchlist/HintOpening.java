@@ -9,7 +9,9 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.research.ResearchPanels;
+import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -47,8 +49,23 @@ final class HintOpening {
             workspace.execute(wanted);
             return;
         }
+        // These two show many values in one window: it comes to the front, it is not opened once more for each of them.
+        if (panel.kind() == PanelKind.IDEAS) {
+            idea(panel.instrument());
+            return;
+        }
+        if (panel.kind() == PanelKind.PULLBACKS) {
+            workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.PULLBACKS));
+            return;
+        }
         boolean years = panel.kind() == PanelKind.CHART && LONG_TERM.contains(hint.symbol());
         selected.whenComplete((result, failure) -> Platform.runLater(() -> open(panel, years)));
+    }
+
+    /** The window with the ideas opens on the one about this share. */
+    private void idea(Instrument share) {
+        context.research().find(IdeasDesk.class).ifPresentOrElse(desk -> desk.show(workspace, share.isin().isBlank() ? share.id() : share.isin()),
+                () -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.IDEAS)));
     }
 
     private void open(WorkspaceCommand.OpenInstrumentPanel wanted, boolean years) {
