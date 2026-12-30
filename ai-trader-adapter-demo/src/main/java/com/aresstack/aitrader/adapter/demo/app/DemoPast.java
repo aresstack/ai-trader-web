@@ -23,8 +23,8 @@ import java.util.Map;
  */
 final class DemoPast {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
-    /** Calendar days that are sure to hold thirty trading days. */
-    private static final int REACH = 60;
+    /** Calendar days that are sure to hold forty trading days. */
+    private static final int REACH = 75;
     private static final LocalTime HOUR = LocalTime.of(17, 0);
 
     private final DemoAppMarket market;

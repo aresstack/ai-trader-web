@@ -17,11 +17,17 @@ public sealed interface EventDetails {
      * @param epsActual       reported earnings per share; null before the report
      * @param revenueEstimate expected revenue in {@code currency}
      * @param revenueActual   reported revenue in {@code currency}
+     * @param reaction        move of the price on the first trading day that could answer the report, in percent
      */
     record Earnings(BigDecimal epsEstimate, BigDecimal epsActual, BigDecimal revenueEstimate, BigDecimal revenueActual,
-                    String currency) implements EventDetails {
+                    String currency, BigDecimal reaction) implements EventDetails {
         public Earnings {
             currency = currency == null ? "" : currency.strip();
+        }
+
+        /** Most sources know nothing of the price. */
+        public Earnings(BigDecimal epsEstimate, BigDecimal epsActual, BigDecimal revenueEstimate, BigDecimal revenueActual, String currency) {
+            this(epsEstimate, epsActual, revenueEstimate, revenueActual, currency, null);
         }
 
         /** Reported minus expected earnings per share; empty until both are documented. */

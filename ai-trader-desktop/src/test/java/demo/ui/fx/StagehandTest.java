@@ -54,6 +54,7 @@ class StagehandTest {
         hands.open("order", "");
         hands.unpoint();
         assertEquals(Optional.empty(), hands.missing(chart, "Chart-Einstellungen > Intervall"));
+        assertEquals(Optional.empty(), hands.missing(chart, "Chart-Einstellungen > Zeitraum"));
         assertEquals(Optional.empty(), hands.missing(chart, "Indikatoren"));
         assertEquals(Optional.empty(), hands.missing("programm", "Perspektive"));
         assertEquals(Optional.empty(), hands.missing("main", "Watchlist"));

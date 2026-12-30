@@ -12,13 +12,20 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Reads what a news subscription points at: any RSS or Atom feed, and searches through the two services that
  * answer a search as a feed. Nothing but the subscribed address is ever requested, each at most about twice an
  * hour, and of an article only headline, time, link and the feed's own short teaser are taken over.
+ *
+ * <p>Somebody who wants to follow a site gives the address of any of its pages. That page is read once to find the
+ * feed it names, and never again: what is subscribed is the address of the feed.
  */
 public final class SubscribedFeeds implements SubscriptionFeeds {
     public static final String GOOGLE = "google";
@@ -40,6 +47,9 @@ public final class SubscribedFeeds implements SubscriptionFeeds {
                     "frei und ohne Schlüssel, vom Anbieter für automatische Abfragen gedacht, höchstens eine Abfrage "
                             + "alle fünf Sekunden; Nachrichtenseiten weltweit in vielen Sprachen, drei Tage zurück; nur "
                             + "Überschrift und Link"));
+
+    /** From a page over the site's list of its feeds to the feed itself; a longer way is not worth asking for. */
+    private static final int STEPS = 3;
 
     private final FeedNews.Transport transport;
 
@@ -79,10 +89,49 @@ public final class SubscribedFeeds implements SubscriptionFeeds {
         return text;
     }
 
+    @Override public Opened open(String address) {
+        Set<URI> read = new HashSet<>();
+        String next = address;
+        for (int step = 0; step < STEPS; step++) {
+            FeedNews.Response response = answer(next, transport::page);
+            Optional<String> title = FeedReader.title(response.body());
+            if (title.isPresent()) return new Feed(next, title.get(), response.body());
+            if (!FeedLinks.page(response.body())) throw new IllegalStateException("Unter der Adresse steht kein lesbarer Feed.");
+            read.add(URI.create(next));
+            if (response.from() != null) read.add(response.from());
+            Optional<URI> further = FeedLinks.in(response.body(), response.from() == null ? URI.create(next) : response.from(), read);
+            if (further.isEmpty()) break;
+            next = further.get().toString();
+        }
+        throw new IllegalStateException("Diese Seite nennt keinen Feed. Suche das Thema stattdessen mit "
+                + ENGINES.stream().map(Engine::label).collect(Collectors.joining(" oder ")) + ".");
+    }
+
+    /** A feed as it was just read. */
+    private record Feed(String address, String title, String text) implements Opened {
+        @Override public List<ExternalNewsItem> items(NewsSubscription subscription, Instant now) {
+            return headlines(text, subscription, now);
+        }
+    }
+
     @Override public List<ExternalNewsItem> read(NewsSubscription subscription, Instant now) {
+        return headlines(answer(subscription.address(), transport::get).body(), subscription, now);
+    }
+
+    private static List<ExternalNewsItem> headlines(String feed, NewsSubscription subscription, Instant now) {
+        FeedSource source = new FeedSource(subscription.id(), subscription.label(), subscription.address(), "", "", "", true);
+        return FeedReader.read(feed, subscription.address(), NewsSubscriptions.PROVIDER, source, null, now, true);
+    }
+
+    /** One of the two ways to ask for an address. */
+    private interface Request {
+        FeedNews.Response of(URI address) throws IOException, InterruptedException;
+    }
+
+    private static FeedNews.Response answer(String address, Request request) {
         FeedNews.Response response;
         try {
-            response = transport.get(URI.create(subscription.address()));
+            response = request.of(URI.create(address));
         } catch (IOException | IllegalArgumentException failure) {
             throw new IllegalStateException(Unreached.describe("Die Adresse", failure));
         } catch (InterruptedException interrupted) {
@@ -93,7 +142,6 @@ public final class SubscribedFeeds implements SubscriptionFeeds {
             throw new IllegalStateException("Der Anbieter hat den Abruf abgelehnt (HTTP " + response.status() + ").");
         }
         if (response.status() != 200) throw new IllegalStateException("Der Anbieter antwortet mit HTTP " + response.status() + ".");
-        FeedSource source = new FeedSource(subscription.id(), subscription.label(), subscription.address(), "", "", "", true);
-        return FeedReader.read(response.body(), subscription.address(), NewsSubscriptions.PROVIDER, source, null, now, true);
+        return response;
     }
 }
