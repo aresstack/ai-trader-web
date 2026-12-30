@@ -13,7 +13,7 @@ import javafx.scene.control.Label;
 import java.util.ArrayList;
 import java.util.List;
 
-/** "Chart": what new charts start with, and the timeframes of the multi-timeframe analysis. */
+/** "Chart": what new charts start with, and the timeframes of the multi-timeframe view. */
 final class ChartPage extends SettingsPage {
     private final TimeframeSettings settings;
     private final TimeframeChoice timeframes;
@@ -25,7 +25,7 @@ final class ChartPage extends SettingsPage {
         if (profiles != null) newCharts(profiles);
 
         timeframes = new TimeframeChoice(settings.preferences());
-        SettingsSection ladder = section("Zeiträume und Farben").help("Welche Zeiträume die Multi-Timeframe-Analyse lädt und in "
+        SettingsSection ladder = section("Zeiträume und Farben").help("Welche Zeiträume die Multi-Timeframe-Ansicht lädt und in "
                 + "welchen Farben; gilt nach dem Speichern sofort für alle offenen Panels. Abgeschaltete Zeiträume werden nicht "
                 + "geladen und erscheinen weder im Chart noch in der Legende. Standard ist die eingebaute Leiter 8J bis 1T.");
         for (Timeframe timeframe : Timeframe.longestFirst()) {
@@ -69,6 +69,10 @@ final class ChartPage extends SettingsPage {
         }
         section("Neue Charts").row("Indikatorprofil", "Neue Charts starten mit den Indikatoren dieses Profils. Profile legst du im "
                 + "Indikator-Popup eines Charts an; bestehende Charts bleiben unverändert.", profile).wide(feedback);
+    }
+
+    @Override protected boolean told() {
+        return true;
     }
 
     @Override protected void save() {

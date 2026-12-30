@@ -18,6 +18,7 @@ import demo.ui.fx.notify.NoticeTimes;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
@@ -137,6 +138,7 @@ final class AlertsPanel implements WorkspacePanel {
     private final ObservableList<Row> rows = FXCollections.observableArrayList();
     private final TableColumn<Row, AlertView> what = column("Alarm", "what", Comparator.comparing(view -> view.alert().text(), NAMES), () -> text((cell, view) -> {
         cell.setText(what(view));
+        Confidential.mark(!view.alert().note().isEmpty(), cell);
         cell.setTooltip(new Tooltip(all(view)));
     }));
     private final TableColumns columns;
@@ -400,6 +402,7 @@ final class AlertsPanel implements WorkspacePanel {
             if (!two) return;
             name.setText(name(view));
             about.setText(what(view));
+            Confidential.mark(!view.alert().note().isEmpty(), about);
         }
     }
 

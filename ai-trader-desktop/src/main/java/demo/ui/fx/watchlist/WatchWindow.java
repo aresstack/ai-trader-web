@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.export.CsvTable;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
+import com.aresstack.aitrader.application.watchlist.StarLists;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.application.watchlist.Watched;
 import com.aresstack.aitrader.application.watchlist.smart.SmartList;
@@ -32,6 +33,7 @@ import demo.ui.fx.export.TableData;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.InSight;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.Animation;
@@ -94,6 +96,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final WatchFooter footer;
     private final WatchPreview preview;
     private final HintOpening openings;
+    private final Stars stars;
+    private final InSight inSight;
     private final Actions actions = new Actions();
     private final EmptyState empty = new EmptyState(Icons.STAR, "").loading("Watchlist wird geladen …");
     private final StackPane body = new StackPane();
@@ -103,6 +107,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final ChangeListener<ConnectionController.State> connection = (observable, before, state) -> connectionChanged(state);
     private final Subscription changes;
     private final Subscription offers;
+    private final Subscription starred;
     private final Subscription events;
 
     private WatchTable table;
@@ -130,6 +135,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         this.context = context;
         this.workspace = workspace;
         desk = WatchDesk.of(context);
+        stars = Stars.of(context);
         layout = new WatchLayout(initial, settings -> {
             onSettingsChanged.accept(settings);
             lined();
@@ -140,7 +146,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         footer = new WatchFooter(this::reveal, () -> order(WatchOrder.URGENT));
         indices = new IndexLists(context, footer::notice, this::showList);
         edits = new WatchEdits(context, workspace, () -> automatic == null ? list : null);
-        menus = new WatchMenus(context, edits, desk.automatic(), new Menus());
+        menus = new WatchMenus(context, edits, desk.automatic(), stars, new Menus());
         preview = new WatchPreview(root, desk, model, indices::memberships);
         openings = new HintOpening(context, workspace);
 
@@ -178,6 +184,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         context.connection().stateProperty().addListener(connection);
         changes = context.watchlists().observe(all -> Platform.runLater(() -> lists(all)));
         offers = desk.automatic().onChange(() -> Platform.runLater(this::offer));
+        inSight = new InSight(root, seen -> tellShown());
+        starred = stars.onChange(this::starsChanged);
         events = workspace.onEvent(this::onEvent);
         context.worker().execute(() -> {
             List<Watchlist> all = context.watchlists().all();
@@ -209,6 +217,13 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
     // ── Lists ──────────────────────────────────────────────────
 
+    /** Another list is the standard one, or others are on screen. */
+    private void starsChanged() {
+        if (closed || !loaded) return;
+        offer(false);
+        stars();
+    }
+
     private void lists(List<Watchlist> all) {
         loaded = true;
         own = all;
@@ -217,14 +232,20 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
     /** The lists have changed, or which of those that fill themselves are to be seen. */
     private void offer() {
+        offer(true);
+    }
+
+    /** @param again whether what is on them may be different, too */
+    private void offer(boolean again) {
         if (closed || !loaded) return;
-        List<ListChoice> all = new ArrayList<>(own.stream().map(ListChoice::of).toList());
+        String standard = stars.lists().standard().map(Watchlist::id).orElse(null);
+        List<ListChoice> all = new ArrayList<>(own.stream().map(each -> ListChoice.of(each, each.id().equals(standard))).toList());
         desk.automatic().visible().forEach(each -> all.add(ListChoice.of(each)));
         // The chosen list may have been deleted and brought back; until then the window stays with the one it shows instead.
         ListChoice next = find(all, layout.now().watchlistId()).or(() -> list == null ? Optional.empty() : find(all, list.id()))
                 .orElse(own.isEmpty() ? null : all.getFirst());
         bar.lists(all, next);
-        show(next);
+        if (again) show(next);
     }
 
     private static Optional<ListChoice> find(List<ListChoice> all, String id) {
@@ -263,21 +284,24 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         refill.stop();
         if (automatic != null) list = new Watchlist(automatic.id(), automatic.name(), automatic.entries());
         model.show(list == null ? null : list.id(), list == null ? List.of() : list.entries(), automatic == null ? entry -> Set.of() : automatic::reasons);
+        tellShown();
         stars();
         indices.readMemberships();
         arrange();
     }
 
-    /** Values that are not the user's yet have a star; it speaks of the list every star of the program speaks of, the first one. */
+    /** Values the user did not put here himself have a star, on a list that fills itself and on one that follows an index. */
     private void stars() {
-        Watchlist first = automatic == null || !automatic.brings() || own.isEmpty() ? null : own.getFirst();
-        for (WatchRow row : model.rows()) row.star(first == null ? null : new WatchRow.Star(first.name(), !on(first, row.entry()).isEmpty()));
+        boolean offered = automatic != null ? automatic.brings() : list != null && list.index().isPresent();
+        for (WatchRow row : model.rows()) {
+            StarLists.Standing standing = offered ? stars.standing(WatchTransfers.of(row)) : null;
+            row.star(standing == null ? null : new WatchRow.Star(standing.look(), standing.tip()));
+        }
     }
 
-    /** Where a value stands on a list, whatever the venue. */
-    private static List<WatchlistEntry> on(Watchlist list, WatchlistEntry value) {
-        return list.entries().stream().filter(entry -> entry.listing().instrumentId().equals(value.listing().instrumentId())
-                || !entry.isin().isBlank() && entry.isin().equalsIgnoreCase(value.isin())).toList();
+    /** Every star of the program speaks of the lists that are on screen, unless the user has named another one. */
+    private void tellShown() {
+        if (stars.available()) stars.lists().shown(this, closed || !inSight.seen() || list == null || automatic != null ? null : list.id());
     }
 
     private void dropped(InstrumentTransfer value) {
@@ -529,6 +553,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         refill.stop();
         filling.close();
         offers.close();
+        starred.close();
+        inSight.close();
+        tellShown();
         preview.hide();
         footer.close();
         indices.close();
@@ -616,6 +643,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             layout.change(settings -> settings.withGroupCollapsed(group, false));
         }
 
+        @Override public List<Watchlist> others() {
+            return list == null ? List.of() : stars.lists().own().stream().filter(each -> !each.id().equals(list.id())).toList();
+        }
+
         @Override public void show(String id) {
             showList(id);
         }
@@ -671,12 +702,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             foot();
         }
 
-        @Override public void starred(WatchRow row) {
-            if (own.isEmpty()) return;
-            WatchlistEntry value = row.entry();
-            List<WatchlistEntry> there = on(own.getFirst(), value);
-            if (there.isEmpty()) workspace.execute(new WorkspaceCommand.AddToWatchlist(own.getFirst().id(), value.instrumentName(), value.listing(), value.isin(), value.wkn()));
-            for (WatchlistEntry entry : there) workspace.execute(new WorkspaceCommand.RemoveFromWatchlist(own.getFirst().id(), entry.listing().id().value()));
+        @Override public void starred(WatchRow row, Node star, boolean everyList) {
+            preview.hide();
+            if (everyList) stars.open(star, workspace, WatchTransfers.of(row));
+            else stars.click(star, workspace, WatchTransfers.of(row));
         }
 
         @Override public void remove() {

@@ -18,8 +18,19 @@
     -at-down: #e06464;
     -at-tick-up: rgba(53, 184, 138, 0.22);
     -at-tick-down: rgba(224, 100, 100, 0.22);
+    /* Rising prices for whoever has chosen red and blue (price-blue.css), and the green of what is fine. */
+    -at-up-blue: #6ea8fe;
+    -at-tick-up-blue: rgba(110, 168, 254, 0.22);
+    -at-good: #35b88a;
     -at-warn: #e0a84a;
     -at-favourite: #f5c518;
+    /* Further lines of a chart beside the first one, which has the accent: told apart by everybody, never a rise or a fall */
+    -at-line-1: #d68a2a;
+    -at-line-2: #c2508f;
+    -at-line-3: #30b0a6;
+    -at-line-4: #7d7d12;
+    /* A star that holds for some of several lists, hatched in the 24 units of an icon. */
+    -at-favourite-partly: linear-gradient(from 1px 1px to 4.5px 4.5px, repeat, -at-favourite 0%, -at-favourite 50%, transparent 50%, transparent 100%);
     -at-icon: #b4bbc6;
     -at-icon-active: #ffffff;
     /* Chrome: headers, toolbars, rails – one flat step above the window surface */
@@ -30,7 +41,10 @@
     -at-rail: linear-gradient(to right, #2a2f37, #252930);
     -at-rail-border: #3c424c;
     -at-panel-border: #3c424c;
-    -at-panel-shadow: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 10, 0, 0, 3);
+    -at-shadow-edge: rgba(0, 0, 0, 0.08);
+    -at-shadow-near: rgba(0, 0, 0, 0.09);
+    -at-shadow-wide: rgba(0, 0, 0, 0.07);
+    -at-shadow-far: rgba(0, 0, 0, 0.04);
     -at-button: linear-gradient(to bottom, #3a4049, #30353d);
     -at-button-hover: linear-gradient(to bottom, #434a54, #363c45);
     -at-button-pressed: linear-gradient(to bottom, #2a2f37, #30353d);

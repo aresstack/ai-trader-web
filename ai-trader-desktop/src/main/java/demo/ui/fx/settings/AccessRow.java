@@ -8,6 +8,7 @@ import demo.ui.fx.setup.access.Access.Step;
 import demo.ui.fx.setup.access.AccessState;
 import demo.ui.fx.setup.access.AccessState.Kind;
 import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.InfoSign;
@@ -43,7 +44,7 @@ import java.util.List;
  * them what it is good for and what it costs, and while something is missing the field for it with the way to the
  * provider's page. What is pasted there is kept at once and tried.
  */
-final class AccessRow extends VBox {
+final class AccessRow extends VBox implements SettingsSection.Described {
     private final Access access;
     private final Accesses accesses;
     private final Label name = new Label();
@@ -117,6 +118,20 @@ final class AccessRow extends VBox {
         return name.getText();
     }
 
+    /**
+     * What it is good for, what it costs, how one sets it up and whether it works. Of its state only the plain word is
+     * told: what stands in the row may name an amount.
+     */
+    @Override public SettingsSection.Entry entry() {
+        Access.Offer offer = access.offer();
+        List<String> help = new ArrayList<>(List.of(about.getText() + ".", offer.help()));
+        for (Page page : offer.pages()) help.add("Der Link „" + page.text() + "“ öffnet die Seite dafür.");
+        access.entry().ifPresent(entry -> help.add("In das Feld „" + entry.prompt() + "“ kommt, was fehlt; "
+                + (entry.secret() ? "ein eingefügter Schlüssel wird sofort in KeePass gespeichert und geprüft." : "es gilt, sobald man das Feld verlässt.")
+                + " Steht schon etwas da, kommt das Feld über „Mehr“ wieder."));
+        return new SettingsSection.Entry(title(), String.join(" ", help), this, List.of(), AccessState.of(access.state().kind()).text());
+    }
+
     /** Whoever is led here wants to enter what is missing. */
     @Override public void requestFocus() {
         if (field != null && setUp.isVisible()) field.requestFocus();
@@ -163,6 +178,7 @@ final class AccessRow extends VBox {
         name.setText(offer.name());
         about.setText(offer.purpose() + " · " + offer.price());
         state.setText(now.text());
+        Confidential.mark(amount(state), state);
         state.setTooltip(now.reason().isEmpty() ? null : new Tooltip(now.reason()));
         state.setGraphic(sign(kind));
         state.getStyleClass().remove("access-trouble");
@@ -177,6 +193,12 @@ final class AccessRow extends VBox {
         if (open && !setUp.isVisible()) setUp.getChildren().setAll(ways(offer.pages()));
         setUp.setVisible(open);
         problem.setText(!refusal.get().isEmpty() ? refusal.get() : trouble(kind) && (kind != Kind.CLOSED || field == null) ? now.reason() : "");
+        Confidential.mark(amount(problem), problem);
+    }
+
+    /** Whether it says how much money the user has at a provider. */
+    private static boolean amount(Label said) {
+        return said.getText().indexOf('$') >= 0 || said.getText().indexOf('€') >= 0;
     }
 
     /** The field with the page for the next step beside it; without a field every page. */

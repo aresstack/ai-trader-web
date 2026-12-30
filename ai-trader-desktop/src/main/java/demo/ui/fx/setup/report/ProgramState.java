@@ -1,11 +1,13 @@
 package demo.ui.fx.setup.report;
 
 import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.SourceStatus;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.Theme;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.research.sources.SourceCatalog;
 import demo.ui.fx.setup.ProgramVersion;
 import demo.ui.fx.setup.StateWords;
 import demo.ui.fx.setup.access.AccessState;
@@ -79,9 +81,17 @@ final class ProgramState {
         });
         if (sources != null) {
             state.heading("Datenquellen");
-            sources.all().forEach(source -> state.line(source.source().name(), source.text()));
+            sources.all().forEach(source -> state.line(source.source().name(), source.source().id().equals(SourceCatalog.SUBSCRIPTIONS.id()) ? subscriptions(source) : source.text()));
         }
         return state.lines;
+    }
+
+    /** Each of them bears the name of what the user wants to read about. */
+    private static String subscriptions(SourceStatus status) {
+        String text = status.text();
+        int number = 1;
+        for (SourceStatus.Part part : status.parts()) text = text.replace(part.name(), "Abo " + number++);
+        return text;
     }
 
     private void windows(FxPerspectives perspectives) {

@@ -65,6 +65,18 @@ class StockDeskTest {
         return group.members().stream().map(HistoryGroup.Member::isin).collect(Collectors.toCollection(TreeSet::new));
     }
 
+    @Test void whoAsksForAMarketNobodyHasOpenedWaitsForItsPrices() {
+        try (DemoMarkets demo = DemoMarkets.open(DemoMarkets.EVENING)) {
+            MarketFacts facts = demo.desk().await(DemoMarkets.US, PATIENCE).orElseThrow();
+            assertTrue(facts.stocks().size() >= facts.members() * 0.7, facts.stocks().size() + " of " + facts.members());
+        }
+        try (DemoMarkets offline = new DemoMarkets(DemoMarkets.EVENING, null, null, false)) {
+            long begun = System.nanoTime();
+            assertEquals(0, offline.desk().await(DemoMarkets.US, PATIENCE).map(facts -> facts.stocks().size()).orElse(0));
+            assertTrue(Duration.ofNanos(System.nanoTime() - begun).compareTo(Duration.ofSeconds(8)) < 0, "without a connection nobody waits for nothing");
+        }
+    }
+
     @Test void aWholeMarketFillsWithinSecondsAndEverySearchHasItsAnswer() throws Exception {
         try (DemoMarkets demo = DemoMarkets.open(DemoMarkets.EVENING)) {
             long started = System.nanoTime();

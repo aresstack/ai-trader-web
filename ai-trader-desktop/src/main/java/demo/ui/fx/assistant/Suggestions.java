@@ -61,7 +61,8 @@ public final class Suggestions {
             view(PanelKind.TIMEFRAMES, "Zeitebenen erklären", "Erklär mir, was die Zeitebenen in diesem Fenster zusammen aussagen."),
             view(PanelKind.QUOTE, "Kurs einordnen", "Ordne mir den Kurs in diesem Fenster ein: Wie steht der Wert heute da?"),
             view(PanelKind.NEWS, "Nachrichten zusammenfassen", "Fass mir die Nachrichten in diesem Fenster kurz zusammen."),
-            view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
+            view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?",
+                    "Kurse fallen?", "Was wird aus meinem Depot, wenn die Kurse um 5 % fallen? Rechne auch die Scheine mit."),
             view(PanelKind.ORDERS, "Orders durchgehen", "Geh mit mir meine offenen Orders durch: Passen Limit, Stopp und Laufzeit noch zum Kurs?"),
             view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
             view(PanelKind.TODAY, "Was ist heute wichtig?", "Was ist heute wichtig für mich?",
@@ -73,6 +74,11 @@ public final class Suggestions {
             view(PanelKind.IDEAS, "Was heute kaufen?", "Was könnte ich heute kaufen?",
                     "Position halten?", "Soll ich meine Position halten?",
                     "Was spricht dagegen?", "Was spricht gegen diese Idee?"),
+            view(PanelKind.STRATEGIES, "Signal erklären", "Welche Strategien schlagen in diesem Fenster gerade an, und wie gut waren sie hier bisher?"),
+            view(PanelKind.TRADE_PLAN, "Plan mit mir ausfüllen", "Füll den Handelsplan in diesem Fenster gemeinsam mit mir aus.",
+                    "Was spricht dagegen?", "Was spricht gegen diesen Handelsplan?"),
+            view(PanelKind.POSITIONS, "Was ist zu tun?", "Bei welcher meiner Positionen muss ich jetzt handeln, und warum?"),
+            view(PanelKind.EVALUATION, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster in einfachen Worten."),
             view(PanelKind.INSIGHT, "Das Wichtigste nennen", "Was ist in eurem neuesten Tagesbericht heute für mich wirklich wichtig?",
                     "Was ist eingetreten?", "Was habt ihr in euren letzten Tagesberichten vorhergesagt, und was ist davon eingetreten?"),
             view(PanelKind.JOURNAL, "Aus Trades lernen", "Schau dir mein Handelstagebuch an: Was mache ich gut, und was kostet mich Geld?"),
@@ -118,6 +124,16 @@ public final class Suggestions {
             if (found != null) return found;
         }
         return List.of();
+    }
+
+    /**
+     * What to ask about a window: first what one asks about every such window, then what the security in it brings along,
+     * then the rest. In a list the user clicked that security, so it comes before the list.
+     */
+    public static List<Suggestion> about(AdvisorComposer.View view) {
+        List<Suggestion> all = new java.util.ArrayList<>(about(view.kind()));
+        all.addAll(view.kind().instrumentBound() ? Math.min(1, all.size()) : 0, view.questions());
+        return List.copyOf(all);
     }
 
     /** What to ask about a window of this kind; empty where nothing obvious is to be asked. */

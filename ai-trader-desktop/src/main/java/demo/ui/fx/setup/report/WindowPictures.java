@@ -114,6 +114,8 @@ final class WindowPictures {
             if (why != null) cover(text.localToScene(text.getLayoutBounds()), seen, why);
         } else if (node instanceof TextInputControl field) {
             Why why = why(field.getText(), reading, false);
+            // Beside the user's money stands what the user thinks of it.
+            if (why == null && reading == Reading.NUMBERS && field.getText() != null && !field.getText().isBlank()) why = Why.PRIVATE;
             if (why != null) cover(field.localToScene(field.getLayoutBounds()), seen, why);
         } else if (node instanceof Labeled label) {
             Bounds words = words(label);
@@ -140,7 +142,7 @@ final class WindowPictures {
         if (said == null || said.isBlank()) return null;
         if (reading == Reading.ALL) return Why.PRIVATE;
         if (reading == Reading.NUMBERS && said.chars().anyMatch(Character::isDigit)) return Why.MONEY;
-        if (data.in(said, PersonalData.LOGINS)) return Why.PRIVATE;
+        if (data.in(said, PersonalData.PRIVATE)) return Why.PRIVATE;
         if (data.in(said, PersonalData.SECURITIES) || row && reading == Reading.NUMBERS) return Why.SECURITY;
         return null;
     }

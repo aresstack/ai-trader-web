@@ -18,7 +18,7 @@
     "window": "chart",
     "answer": "Unten rechts im Chart sitzt das Symbol mit den Schiebereglern. Darin wählst du den Zeitraum von heute bis zehn Jahre.\nDaneben stellst du ein, wie lang eine einzelne Kerze ist.",
     "steps": [
-      {"say": "Der Zeitraum steht in den Einstellungen des Charts. Ich stelle ihn auf ein Jahr.", "do": [{"open": {"window": "chart"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "chart", "target": "Zeitraum"}}]}
+      {"say": "Der Zeitraum steht in den Einstellungen des Charts. Ich stelle ihn auf ein Jahr.", "do": [{"open": {"window": "chart"}}, {"set": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "chart", "target": "Zeitraum"}}]}
     ],
     "lesson": "chart/zeitebenen"
   },
@@ -92,9 +92,10 @@
     "question": "Was ist der Unterschied zwischen Geld und Brief?",
     "also": ["Bid und Ask", "welchen Kurs bekomme ich", "Kaufkurs und Verkaufskurs", "Spanne"],
     "window": "quote",
-    "answer": "Brief ist der Kurs, zu dem du kaufst, Geld der, zu dem du verkaufst.\nDer Abstand dazwischen ist die Spanne. Du zahlst sie bei jedem Handel mit.",
+    "answer": "Brief ist der Kurs, zu dem du kaufst, Geld der, zu dem du verkaufst.\nDer Abstand dazwischen ist die Spanne. Du zahlst sie bei jedem Handel mit. Ein Klick auf einen der beiden Kurse trägt ihn als Limit in die Order ein, gesendet wird dabei nichts.",
     "steps": [
-      {"say": "Hier stehen beide untereinander. Du kaufst zum Brief und verkaufst zum Geld.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Brief"}}]}
+      {"say": "Links steht Geld, rechts Brief. Du kaufst zum Brief und verkaufst zum Geld.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Brief"}}]},
+      {"say": "Dazwischen steht die Spanne. So viel verlierst du je Stück, wenn du kaufst und sofort wieder verkaufst.", "do": [{"point": {"window": "quote", "target": "Spanne"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -103,9 +104,9 @@
     "question": "Woran erkenne ich, ob ein Kurs aktuell ist?",
     "also": ["ist der Kurs noch aktuell", "Kurs steht still", "Echtzeit", "verzögerter Kurs", "alter Kurs"],
     "window": "quote",
-    "answer": "Schau im Fenster „Kurse“ auf die Kurszeit und auf „Echtzeit“.\nLiegt die Zeit weit zurück, ist der Handelsplatz geschlossen, oder es wird dort gerade kaum gehandelt.",
+    "answer": "Ganz unten im Fenster „Kurse“ steht, von wann der Kurs ist und ob er in Echtzeit kommt.\nLiegt die Zeit weit zurück, ist der Handelsplatz geschlossen, oder es wird dort gerade kaum gehandelt. Ein Klick darauf zeigt, woher der Kurs kommt.",
     "steps": [
-      {"say": "Unter dem Kurs steht, von wann er ist.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Kurszeit"}}]}
+      {"say": "Hier unten steht, von wann der Kurs ist.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Kurs von"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -128,6 +129,17 @@
     "answer": "Im Fenster „Kurse“ steht oben der Handelsplatz. Klick darauf und wähl einen anderen, die verknüpften Fenster gehen mit.\nWelcher Platz von allein genommen wird, legst du in den Einstellungen unter „Handelsplatz“ fest.",
     "steps": [
       {"say": "Hier oben wechselst du die Börse.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Handelsplatz wechseln"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "kurs-farben",
+    "question": "Wie ändere ich die Farben für steigende und fallende Kurse?",
+    "also": ["Rot und Blau statt Rot und Grün", "Rotgrünschwäche", "farbenblind", "Kurse blinken", "Aufleuchten abschalten", "Kurs leuchtet auf"],
+    "window": "quote",
+    "answer": "Im Menü „…“ des Fensters „Kurse“ steht „Farben und Aufleuchten“. Dort wählst du Rot und Grün oder Rot und Blau, und das gilt sofort in allen Fenstern.\nDaneben stellst du ein, ob ein Kurs bei jeder Änderung kurz aufleuchtet, bei jedem neuen Kurs oder nie.",
+    "steps": [
+      {"say": "Hinter den drei Punkten geht es zu den Farben und zum Aufleuchten der Kurse.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Farben und Aufleuchten …"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -193,11 +205,11 @@
   {
     "id": "grosser-trend",
     "question": "Wie sehe ich mehrere Zeiträume auf einmal?",
-    "also": ["Multi-Timeframe", "großer und kleiner Trend", "acht Jahre und eine Woche zugleich", "Analyse einschalten"],
+    "also": ["Multi-Timeframe", "großer und kleiner Trend", "acht Jahre und eine Woche zugleich", "Multi-Timeframe-Ansicht einschalten", "Analyse einschalten"],
     "window": "timeframes",
-    "answer": "Schalte oben im Chart „Analyse“ ein. Dann liegen kurze und lange Zeiträume übereinander, mit Durchschnitten, Unterstützungen und Widerständen.\nNoch ein Klick, und du hast wieder den normalen Chart.",
+    "answer": "Klick oben links im Chart, gleich neben dem Volumen, auf die Multi-Timeframe-Ansicht. Dann liegen kurze und lange Zeiträume übereinander, mit Durchschnitten, Unterstützungen und Widerständen.\nNoch ein Klick, und du hast wieder den normalen Chart.",
     "steps": [
-      {"say": "Dieser Schalter legt mehrere Zeiträume übereinander.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Analyse"}}]}
+      {"say": "Dieser Knopf legt mehrere Zeiträume übereinander.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Multi-Timeframe-Ansicht"}}]}
     ],
     "lesson": "chart/zeitebenen"
   },
@@ -206,9 +218,31 @@
     "question": "Wie nehme ich eine Aktie in die Watchlist auf?",
     "also": ["Wert merken", "Aktie beobachten", "Stern", "zur Watchlist hinzufügen", "Aktie aus der Watchlist entfernen"],
     "window": "watchlist",
-    "answer": "Klick im Chart auf den Stern neben dem Namen, dann steht der Wert auf deiner ersten Liste. Noch ein Klick nimmt ihn wieder heraus.\nFür eine andere Liste klick mit der rechten Maustaste auf den Wert und setz unter „Watchlist“ den Haken.",
+    "answer": "Klick im Chart auf den Stern neben dem Namen, dann steht der Wert auf der Liste, die du offen hast. Noch ein Klick nimmt ihn wieder heraus.\nSind mehrere Listen offen, zeigt der Klick alle zum Ankreuzen. Ein schraffierter Stern heißt: Der Wert steht nur auf einigen davon.",
     "steps": [
       {"say": "Hier steht alles, was du beobachtest. Hinein kommt ein Wert mit dem Stern neben seinem Namen.", "do": [{"open": {"window": "watchlist"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "standardliste",
+    "question": "Wie lege ich fest, auf welche Watchlist der Stern geht?",
+    "also": ["Standardliste", "Standard festlegen", "Standard aufheben", "Stern immer dieselbe Liste", "Stern schraffiert", "halber Stern"],
+    "window": "watchlist",
+    "answer": "Wähl die Liste aus, klick auf die drei Punkte und dann auf „Als Standard festlegen“. Ab da meint jeder Stern im Programm diese Liste, auch wenn sie gerade nirgends offen ist.\n„Nicht mehr Standard“ im selben Menü hebt das wieder auf. In der Auswahl erkennst du die Standardliste am kleinen Stern.",
+    "steps": [
+      {"say": "Im Menü mit den drei Punkten legst du die Liste als Standard fest, die gerade ausgewählt ist.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "wert-verschieben",
+    "question": "Wie verschiebe ich einen Wert in eine andere Watchlist?",
+    "also": ["Aktie verschieben", "in andere Liste", "Verschieben nach", "mehrere Werte verschieben", "Wert kopieren"],
+    "window": "watchlist",
+    "answer": "Klick mit der rechten Maustaste auf die Zeile und wähl unter „Verschieben nach“ die Liste. Mehrere markierte Zeilen gehen zusammen mit.\nSoll der Wert auf beiden Listen stehen, setz stattdessen unter „Watchlist“ den Haken. Strg+Z macht alles rückgängig.",
+    "steps": [
+      {"say": "Ein Rechtsklick auf eine Zeile zeigt „Watchlist“ zum Ankreuzen und „Verschieben nach“ zum Umziehen.", "do": [{"open": {"window": "watchlist"}}]}
     ],
     "lesson": "programm/watchlist"
   },
@@ -239,7 +273,7 @@
     "question": "Welche Watchlists füllen sich von selbst?",
     "also": ["automatische Listen", "Mein Depot in der Watchlist", "zuletzt angesehene Aktien", "Zahlen diese Woche", "Liste ausblenden", "smarte Liste"],
     "window": "watchlist",
-    "answer": "„Mein Depot“, „Zuletzt angesehen“, „Größte Bewegung“, „Zahlen diese Woche“ und „Ideen und Rücksetzer“. Du findest sie oben in der Auswahl unter deinen eigenen Listen.\nEin Klick auf den Stern vor einem Wert holt ihn auf deine erste Liste. Brauchst du eine der fünf nicht, blendest du sie im Menü mit den drei Punkten aus.",
+    "answer": "„Mein Depot“, „Zuletzt angesehen“, „Größte Bewegung“, „Zahlen diese Woche“ und „Ideen und Rücksetzer“. Du findest sie oben in der Auswahl unter deinen eigenen Listen.\nEin Klick auf den Stern vor einem Wert holt ihn auf deine eigene Liste. Brauchst du eine der fünf nicht, blendest du sie im Menü mit den drei Punkten aus.",
     "steps": [
       {"say": "Hier wählst du die Liste. Die mit den kleinen Bildern füllen sich von selbst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist"}}]}
     ],

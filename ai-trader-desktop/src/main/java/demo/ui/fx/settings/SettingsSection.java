@@ -13,6 +13,10 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
 /**
  * One card of a settings page: a heading and its rows. The kinds of rows are fixed here, so that labels and
  * controls stand in the same place on every page: {@link #row} with the label on the left and its controls
@@ -25,11 +29,33 @@ public final class SettingsSection {
     static final double LABEL_WIDTH = 200;
     private static final double GAP = 8;
 
+    /**
+     * One thing on the card that is set or pressed, for whoever explains the settings, see {@link SettingsGuide}.
+     *
+     * @param name     what it is called, as the user reads it
+     * @param help     what the program explains about it; may be empty
+     * @param node     where it stands, the whole row
+     * @param controls what it is set with, from left to right, with the texts between them
+     * @param state    how it stands, where that is the program's own word and no setting; usually empty
+     */
+    record Entry(String name, String help, Node node, List<Node> controls, String state) {
+    }
+
+    /** Something over the whole width that is no ordinary row and says itself what it is. */
+    interface Described {
+        Entry entry();
+    }
+
+    private final String title;
     private final HBox heading;
     private final VBox rows = new VBox();
     private final VBox card;
+    /** Asked each time, because a name may change with what was chosen elsewhere. */
+    private final List<Supplier<Entry>> entries = new ArrayList<>();
+    private String help = "";
 
     SettingsSection(String title) {
+        this.title = title;
         Label name = wrapping(new Label(title));
         name.getStyleClass().add("settings-heading");
         heading = new HBox(6, name);
@@ -44,8 +70,23 @@ public final class SettingsSection {
         return card;
     }
 
+    String title() {
+        return title;
+    }
+
+    /** What the sign beside the heading explains; empty without one. */
+    String help() {
+        return help;
+    }
+
+    /** What can be set here, from top to bottom. What the user keeps in lists is not among it, see {@link #line}. */
+    List<Entry> entries() {
+        return entries.stream().map(Supplier::get).toList();
+    }
+
     /** Explains the whole card, behind an info sign beside its heading. */
     public SettingsSection help(String text) {
+        help = text;
         heading.getChildren().add(new InfoSign(text));
         return this;
     }
@@ -78,6 +119,10 @@ public final class SettingsSection {
         HBox.setHgrow(field, Priority.ALWAYS);
         HBox row = new HBox(GAP, caption, field);
         row.setAlignment(Pos.CENTER_LEFT);
+        List<Node> set = new ArrayList<>(List.of(controls));
+        // A name that is a switch itself comes first: whether it is on, then its details.
+        if (name instanceof CheckBox) set.addFirst(name);
+        record(name, help, row, set);
         return wide(row);
     }
 
@@ -86,10 +131,23 @@ public final class SettingsSection {
         HBox row = new HBox(6, wrapping(box));
         if (help != null) row.getChildren().add(new InfoSign(help));
         row.setAlignment(Pos.CENTER_LEFT);
+        record(box, help, row, List.of(box));
         return wide(row);
     }
 
-    /** One entry of a list: its text takes the room, its controls stand at the right edge. */
+    /** One of many settings of the same kind, e.g. a key: written like the entries of a list, but it is always there. */
+    public SettingsSection entry(Labeled name, Node... controls) {
+        line(name, controls);
+        record(name, null, rows.getChildren().getLast(), List.of(controls));
+        return this;
+    }
+
+    private void record(Labeled name, String help, Node node, List<Node> controls) {
+        List<Node> set = List.copyOf(controls);
+        entries.add(() -> new Entry(name.getText(), help != null ? help : name.getTooltip() == null ? "" : name.getTooltip().getText(), node, set, ""));
+    }
+
+    /** One entry of a list of the user's own: its text takes the room, its controls stand at the right edge. */
     public SettingsSection line(Labeled text, Node... controls) {
         wrapping(text).setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(text, Priority.ALWAYS);
@@ -104,17 +162,20 @@ public final class SettingsSection {
 
     /** Buttons side by side, below each other where the window is narrow. */
     public SettingsSection buttons(Node... buttons) {
+        for (Node button : buttons) if (button instanceof Labeled named) record(named, null, button, List.of(button));
         return wide(flow(buttons));
     }
 
     /** Anything that needs the whole width. */
     public SettingsSection wide(Node node) {
+        if (node instanceof Described described) entries.add(described::entry);
         rows.getChildren().add(node);
         return this;
     }
 
     /** Takes all rows out, for a list that is filled anew. */
     public SettingsSection clear() {
+        entries.clear();
         rows.getChildren().clear();
         return this;
     }

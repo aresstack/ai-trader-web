@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.domain.evidence;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * How the price had moved a number of trading days after a signal, compared with what was usual
@@ -26,15 +27,28 @@ import java.util.Objects;
  * @param anyDay         average price move after any day of the measured time in the same situation, signal or not
  * @param checkCases     cases of the later period, which was kept apart to check what the earlier one showed
  * @param checkAdvantage difference to the usual move in that later period
+ * @param warrant        what a warrant on the share had brought instead; empty where that was not calculated
  */
 public record Outcome(int days, int cases, int dates, double mean, double median, double higher, double usualMean,
                       double usualHigher, double low, double high, double anyDay, int checkCases, double checkAdvantage,
-                      Verdict verdict) {
+                      Verdict verdict, Optional<WarrantOutcome> warrant) {
     /** With fewer cases nothing is said about a signal, however clear they look. */
     public static final int FEWEST_CASES = 30;
 
     public Outcome {
         Objects.requireNonNull(verdict, "verdict");
+        Objects.requireNonNull(warrant, "warrant");
+    }
+
+    /** About the share only. */
+    public Outcome(int days, int cases, int dates, double mean, double median, double higher, double usualMean, double usualHigher,
+                   double low, double high, double anyDay, int checkCases, double checkAdvantage, Verdict verdict) {
+        this(days, cases, dates, mean, median, higher, usualMean, usualHigher, low, high, anyDay, checkCases, checkAdvantage, verdict, Optional.empty());
+    }
+
+    public Outcome with(WarrantOutcome warrant) {
+        return new Outcome(days, cases, dates, mean, median, higher, usualMean, usualHigher, low, high, anyDay, checkCases, checkAdvantage, verdict,
+                Optional.of(warrant));
     }
 
     /** Average price move beyond the usual one. */
@@ -45,6 +59,11 @@ public record Outcome(int days, int cases, int dates, double mean, double median
     /** True when there are enough cases for a statement, whatever it says. */
     public boolean enough() {
         return verdict != Verdict.TOO_FEW;
+    }
+
+    /** What a warrant had brought, where there are enough cases for a statement about it. */
+    public Optional<WarrantOutcome> warrantIfEnough() {
+        return enough() ? warrant.filter(one -> one.cases() >= FEWEST_CASES) : Optional.empty();
     }
 
     /** Share of the cases that went the expected way; for an open expectation the share that rose. */

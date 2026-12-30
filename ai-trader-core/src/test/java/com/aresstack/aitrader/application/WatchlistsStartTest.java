@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.WatchlistPlace;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -18,6 +19,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** From which day and price on a value is measured: the first price after it was added, once and for all. */
@@ -71,6 +73,33 @@ class WatchlistsStartTest {
         watchlists.update(list, current -> current.withEntries(List.of()));
         watchlists.add(list, entry("A"));
         assertTrue(watchlists.find(list).orElseThrow().entries().getFirst().since().isEmpty(), "who adds a value again starts again");
+    }
+
+    @Test void theStartGoesAlongToAnotherList() {
+        String first = watchlists.create("Erste").id(), second = watchlists.create("Zweite").id();
+        for (String name : List.of("A", "B", "C")) watchlists.add(first, entry(name));
+        watchlists.startWatching(Map.of(id("A"), new BigDecimal("50"), id("B"), new BigDecimal("60")), DAY);
+        watchlists.add(second, new WatchlistEntry("Demo B", new Listing(new ListingId("B.FRA"), "B", "FRA", "Frankfurt", "EUR", null)));
+        int writes = saved.size();
+        watchlists.move(first, second, List.of(id("B"), id("A")), null);
+        assertEquals(writes + 1, saved.size(), "both lists are written in one go");
+        assertEquals(List.of("C.ETR"), venues(first));
+        assertEquals(List.of("B.FRA", "A.ETR"), venues(second), "what stands there already is not added on another venue");
+        assertEquals(Optional.of(DAY), watchlists.find(second).orElseThrow().entries().getLast().since());
+    }
+
+    @Test void aListThatFollowsAnIndexGivesNothingAwayAndTakesNothing() {
+        String own = watchlists.create("Eigene").id(), index = watchlists.create("Index").id();
+        watchlists.update(index, current -> new Watchlist(index, "Index", List.of(entry("A"), entry("B")), new IndexWatchlistLink("XX000000IDX1", "Demo-Index", Instant.EPOCH, Instant.EPOCH)));
+        watchlists.add(own, entry("C"));
+        assertThrows(IllegalArgumentException.class, () -> watchlists.move(index, own, List.of(id("A")), null));
+        assertThrows(IllegalArgumentException.class, () -> watchlists.move(own, index, List.of(id("C")), null));
+        watchlists.move(index, index, List.of(id("B")), new WatchlistPlace("Chips", null));
+        assertEquals(List.of("B.ETR", "A.ETR"), venues(index), "it can be arranged all the same");
+    }
+
+    private List<String> venues(String list) {
+        return watchlists.find(list).orElseThrow().entries().stream().map(entry -> entry.listing().id().value()).toList();
     }
 
     @Test void membersOfAnIndexHaveNoStart() {

@@ -112,6 +112,8 @@ class ProblemReportInTheProgramTest {
                 own.add(entry.isin());
                 own.add(entry.wkn());
             });
+            // What the user has subscribed to; the invented ones of the demo.
+            own.addAll(List.of("Zölle Halbleiter", "Demo-Weltnachrichten"));
             own.removeIf(String::isBlank);
             assertTrue(own.size() > 5, own.toString());
             return own;

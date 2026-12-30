@@ -29,7 +29,8 @@ import java.util.Locale;
 final class NoticeCard extends HBox {
     static final double WIDTH = 350;
 
-    private final Notice notice;
+    private final NoticeText text;
+    private Notice notice;
 
     /**
      * @param time    when it happened, as it is shown
@@ -62,16 +63,10 @@ final class NoticeCard extends HBox {
         HBox head = new HBox(6, title, clock, close);
         head.setAlignment(Pos.TOP_LEFT);
 
-        VBox words = new VBox(2, head);
+        text = new NoticeText(notice.text());
+        keep(notice, text);
+        VBox words = new VBox(2, head, text);
         HBox.setHgrow(words, Priority.ALWAYS);
-        if (!notice.text().isEmpty()) {
-            Label text = new Label(Ui.unitsKept(notice.text()));
-            text.getStyleClass().add("notice-text");
-            text.setWrapText(true);
-            text.setMinHeight(Region.USE_PREF_SIZE);
-            keep(notice, text);
-            words.getChildren().add(text);
-        }
         if (!notice.actions().isEmpty()) {
             FlowPane actions = new FlowPane(6, 4);
             actions.getStyleClass().add("notice-actions");
@@ -98,6 +93,12 @@ final class NoticeCard extends HBox {
     /** What becomes of the user's orders, alarms and values is not shown in a problem report; what does not work is. */
     static void keep(Notice notice, Label words) {
         if (notice.kind() != Notice.Kind.PROBLEM) Confidential.mark(words);
+    }
+
+    /** More is known by now. Only the words change, so that whoever is about to press one of its buttons still does. */
+    void amend(Notice later) {
+        notice = later;
+        text.say(later.text());
     }
 
     /** The symbol of this sort of notice, in its colour. */

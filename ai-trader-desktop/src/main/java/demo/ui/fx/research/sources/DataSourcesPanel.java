@@ -15,6 +15,7 @@ import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.news.MarketIntelUi;
 import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.setup.access.KeePassAccess;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
@@ -234,7 +235,7 @@ final class DataSourcesPanel implements WorkspacePanel {
         TableColumn<Row, Seen> delivers = column("Liefert", "delivers", Comparator.comparing(seen -> seen.status().source().delivers(), NAMES),
                 () -> text("source-quiet", seen -> seen.status().source().delivers()));
         TableColumn<Row, Seen> state = column("Stand", "state", Comparator.comparing(seen -> WORST_FIRST.indexOf(seen.state())),
-                () -> text("source-state", Seen::text));
+                DataSourcesPanel::stateCell);
         TableColumn<Row, Seen> when = column("Zuletzt", "delivered", Comparator.comparing((Seen seen) -> seen.status().delivered(),
                 Comparator.nullsLast(Comparator.<Instant>naturalOrder().reversed())), () -> text("source-quiet", Seen::when));
         TableColumn<Row, Seen> step = column("Nächster Schritt", "step", Comparator.comparing((Seen seen) -> seen.way().isEmpty())
@@ -265,6 +266,14 @@ final class DataSourcesPanel implements WorkspacePanel {
             }
         };
         cell.getStyleClass().add(style);
+        return cell;
+    }
+
+    /** The parts of the subscriptions are called what the user wants to read about. */
+    private static TableCell<Row, Seen> stateCell() {
+        TableCell<Row, Seen> cell = text("source-state", Seen::text);
+        cell.itemProperty().addListener((observable, before, seen) ->
+                Confidential.mark(seen != null && seen.status().source().id().equals(SourceCatalog.SUBSCRIPTIONS.id()), cell));
         return cell;
     }
 

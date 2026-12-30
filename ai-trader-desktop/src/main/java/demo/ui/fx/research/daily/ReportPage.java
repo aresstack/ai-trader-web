@@ -490,12 +490,7 @@ final class ReportPage extends BorderPane implements Presentable {
         if (card == null) return;
         if (System.nanoTime() - scrolledAt > LEFT_ALONE) Platform.runLater(() -> bring(card, now.sentence()));
         // Whoever listens while working in another perspective does not want windows opened there.
-        if (reader.state() == ReportReader.State.READING && windows.isSelected() && !now.shown().isEmpty() && inSight()) places.follow(now.shown().getFirst());
-    }
-
-    private boolean inSight() {
-        for (Node step = this; step != null; step = step.getParent()) if (!step.isVisible()) return false;
-        return getScene() != null && getScene().getWindow() != null && getScene().getWindow().isShowing();
+        if (reader.state() == ReportReader.State.READING && windows.isSelected() && !now.shown().isEmpty() && Ui.inSight(this)) places.follow(now.shown().getFirst());
     }
 
     /** Scrolls so that a sentence stands in the upper half; one that can be read comfortably already stays where it is. */

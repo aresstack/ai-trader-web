@@ -17,6 +17,7 @@ import java.util.List;
 final class SettingsNav extends ListView<SettingsPage> {
     /** Room for the longest title in bold. */
     static final double WIDTH = 244;
+    private static final String TAB = "settings-tab-";
     private static final double ROW = 32;
     /** Room above and below the rows, see settings.css. */
     private static final double PADDING = 16;
@@ -60,6 +61,12 @@ final class SettingsNav extends ListView<SettingsPage> {
         choose(getItems().get(Math.floorMod(getSelectionModel().getSelectedIndex() + direction, count)));
     }
 
+    /** The tab of a page, once it is in sight; the whole column before. */
+    Node tab(SettingsPage page) {
+        Node tab = lookup("#" + TAB + page.id());
+        return tab == null ? this : tab;
+    }
+
     private boolean inSight(SettingsPage page) {
         Bounds list = localToScene(getLayoutBounds());
         for (Node node : lookupAll(".list-cell")) {
@@ -83,7 +90,7 @@ final class SettingsNav extends ListView<SettingsPage> {
             setText(none ? null : page.title());
             setGraphic(none ? null : Icons.of(done ? Icons.CHECK : page.icon(), 16));
             setAccessibleHelp(done ? "eingerichtet" : null);
-            setId(none ? null : "settings-tab-" + page.id());
+            setId(none ? null : TAB + page.id());
         }
     }
 }

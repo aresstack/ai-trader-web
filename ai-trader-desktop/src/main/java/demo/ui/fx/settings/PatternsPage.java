@@ -137,6 +137,10 @@ final class PatternsPage extends SettingsPage {
         return true;
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         numbers.values().forEach(Controls::commit);
         preferences.save(entered());

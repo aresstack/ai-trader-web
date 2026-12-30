@@ -101,6 +101,25 @@ class H2IdeaStoreTest {
         }
     }
 
+    @Test void whatIsWrittenAfterTheEndIsLeftOut() {
+        H2IdeaStore store = H2IdeaStore.open(folder);
+        IdeaEntry first = IdeaEntry.open(idea("a", WRITTEN));
+        store.add(first);
+        store.close();
+
+        // A run that was still at it when the program ended.
+        assertFalse(store.add(IdeaEntry.open(idea("b", WRITTEN))));
+        store.update(first.aside(Dislike.NOT_NOW, WRITTEN));
+        store.keep("board", "halb fertig");
+        assertTrue(store.value("board", String.class).isEmpty());
+
+        try (H2IdeaStore again = H2IdeaStore.open(folder)) {
+            assertEquals(List.of("a"), again.entries().stream().map(entry -> entry.idea().id()).toList());
+            assertNull(again.entries().getFirst().dislike());
+            assertTrue(again.value("board", String.class).isEmpty());
+        }
+    }
+
     @Test void theSameIdeaIsOpenOnlyOnce() {
         try (H2IdeaStore store = H2IdeaStore.inMemory("twice")) {
             IdeaEntry first = IdeaEntry.open(idea("a", WRITTEN));

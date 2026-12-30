@@ -29,6 +29,8 @@ final class StandIns {
     private static final Pattern CALLED = Pattern.compile("(?i)(?<=\\bWKN[ :=]{1,3})[A-Z0-9]{6}(?![\\p{L}\\p{N}])");
     /** Six capital letters and figures that are the name of something else. */
     private static final List<String> OTHERS = List.of("SHA256", "SHA384", "SHA512", "BASE64", "UTF16L", "UTF16B", "WGS84X");
+    /** The names of funds and of what a bank issues begin with the word of the bank or of the kind. */
+    private static final Pattern NO_COMPANY = Pattern.compile("(?i)\\d|\\b(?:etf|ucits|fonds?|funds?|index|call|put|turbo|discount|bonus|zertifikat|certificate)\\b");
     /** A shorter name also stands for a hundred other things. */
     private static final int SHORTEST = 3;
 
@@ -59,7 +61,17 @@ final class StandIns {
             name(InstrumentCode.wkn(instrument), Spelling.EXACT, security);
             name(instrument.symbol(), Spelling.EXACT, security);
         }
+        // Reports and headlines go further and say "Siemens" for "Siemens Energy". After all others: whoever is called just that comes first.
+        for (Instrument instrument : known) {
+            if (!company(instrument)) continue;
+            called(CompanyNames.firstWord(CompanyNames.shortName(instrument.name())), key(InstrumentCode.isin(instrument), InstrumentCode.wkn(instrument), instrument.id()));
+        }
         names.values().forEach(list -> list.sort(Comparator.comparingInt((Name name) -> name.text().length()).reversed()));
+    }
+
+    private static boolean company(Instrument instrument) {
+        String type = instrument.type().strip();
+        return type.isEmpty() ? instrument.name() != null && !NO_COMPANY.matcher(instrument.name()).find() : type.equalsIgnoreCase("Aktie");
     }
 
     private void called(String name, Object security) {

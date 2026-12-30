@@ -9,16 +9,10 @@ import com.aresstack.aitrader.analysis.research.screener.SearchRun;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
 import com.aresstack.aitrader.analysis.research.screener.UsualConditions;
-import com.aresstack.aitrader.application.briefing.BriefingText;
-import com.aresstack.aitrader.application.product.ProductLinks;
-import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
-import demo.ui.fx.connection.ConnectionController;
-import demo.ui.fx.panel.InstrumentActions;
-import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.screener.SearchDesk.Request;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
@@ -42,10 +36,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.ProgressBar;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -53,12 +45,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -69,7 +56,6 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
 
 /**
  * Searches through whole markets: which one, what it found, and the chart of the hit that is selected. Everything is
@@ -82,33 +68,29 @@ public final class SearchView extends BorderPane implements AutoCloseable {
     private static final double WIDE = 940, MEDIUM = 580, LOW = 420;
     /** Room for the longest name of a ready search with its two numbers. */
     private static final double NAMES = 272;
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN);
 
     private final DesktopContext context;
     private final FxWorkspace workspace;
     private final SearchDesk desk;
-    private final ViewMemory memory;
+    private final ViewMemory.Window own;
+    private final MarketChoice choice;
     private final String owner = "searches-" + UUID.randomUUID();
 
-    private final CompactComboBox<StockMarkets.Market> markets = new CompactComboBox<>(StockMarkets.Market::label);
     private final CompactComboBox<StockSearch> searches = new CompactComboBox<>();
     private final ListView<StockSearch> list = new ListView<>();
     private final ToggleIconButton bell = new ToggleIconButton(Icons.BELL, "Neue Treffer melden");
     private final IconButton edit = new IconButton(Icons.SLIDERS, "Bedingungen ansehen und ändern");
     private final IconButton create = new IconButton(Icons.PLUS, "Neue Suche");
-    private final ProgressBar progress = new ProgressBar();
-    private final Label status = new Label();
-    private final HBox standing = new HBox(6, progress, status);
     private final Label message = new Label();
     private final Hyperlink undo = new Hyperlink("Rückgängig");
     private final HBox strip = new HBox(8, message, undo);
     private final HitTable table;
     private final EmptyState empty = new EmptyState(Icons.FILTER, "");
     private final SearchEditor editor;
-    private final HitDetail detail = new HitDetail();
+    private final StockDetail detail;
     private final VBox middle;
     private final SplitPane split = new SplitPane();
+    private final SplitPlaces places;
 
     private final PauseTransition drafting = new PauseTransition(Duration.millis(200));
     private final PauseTransition picking = new PauseTransition(Duration.millis(250));
@@ -128,19 +110,6 @@ public final class SearchView extends BorderPane implements AutoCloseable {
             });
         }
     };
-    private final StockDesk.Listener followed = new StockDesk.Listener() {
-        @Override public void changed(String changed) {
-            if (changed.equals(market)) refreshLater();
-        }
-
-        @Override public void progressed(HistoryKeeper.Progress now) {
-            if (now.groupId().equals(market)) refreshLater();
-        }
-
-        @Override public void marketsChanged() {
-            work(SearchView.this::offerMarkets);
-        }
-    };
 
     private volatile String market;
     private volatile String search = ReadySearches.PULLBACK.id();
@@ -153,27 +122,24 @@ public final class SearchView extends BorderPane implements AutoCloseable {
     private SearchResult drafted;
     private int drafts;
     private String counted = "";
-    private double[] placed = {};
-    private boolean placing;
     private Runnable undoing = () -> { };
 
-    public SearchView(DesktopContext context, FxWorkspace workspace, SearchDesk desk, ViewMemory memory) {
+    /** @param panelId the window it is shown in, which keeps its own market and search; null without one */
+    public SearchView(DesktopContext context, FxWorkspace workspace, SearchDesk desk, ViewMemory memory, String panelId) {
         this.context = context;
         this.workspace = workspace;
         this.desk = desk;
-        this.memory = memory;
-        getStyleClass().add("search-view");
+        own = memory.window(panelId);
+        getStyleClass().addAll("market-view", "search-view");
         table = new HitTable(context);
         editor = new SearchEditor(this::industries);
-
-        markets.setId("search-market");
-        markets.setAccessibleText("Markt");
-        markets.setTooltip(new Tooltip("Markt, der durchsucht wird"));
-        markets.setVisibleRowCount(18);
-        markets.setCellFactory(view -> new MarketCell());
-        markets.valueProperty().addListener((observable, before, chosen) -> {
-            if (!updating && chosen != null) look(chosen.id(), search);
+        detail = new StockDetail(context, PanelKind.SCREENER, "hit", memory, null);
+        choice = new MarketChoice(context, workspace, desk.stocks(), own, "search", "Markt, der durchsucht wird");
+        choice.onMarket(() -> {
+            if (!choice.market().equals(market)) look(choice.market(), search);
         });
+        choice.onChange(this::refreshLater);
+
         searches.setId("search-choice");
         searches.setAccessibleText("Suche");
         searches.setTooltip(new Tooltip("Suche"));
@@ -187,6 +153,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
             }
         });
         searches.valueProperty().addListener((observable, before, chosen) -> {
+            Confidential.mark(own(chosen), searches);
             if (!updating && chosen != null) look(market, chosen.id());
         });
         list.setId("search-list");
@@ -209,13 +176,6 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         });
         create.setId("search-new");
         create.setOnAction(event -> edit(new StockSearch(SearchBook.newId(), "", "", List.of(UsualConditions.of(Measure.PRICE)), null, true), true));
-        progress.setPrefWidth(60);
-        progress.setMaxHeight(6);
-        progress.setPrefHeight(6);
-        status.getStyleClass().add("caption");
-        status.setId("search-status");
-        standing.setAlignment(Pos.CENTER_RIGHT);
-
         message.getStyleClass().add("caption");
         message.setMinWidth(0);
         undo.setMinWidth(Region.USE_PREF_SIZE);
@@ -226,25 +186,13 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         tell(null, null);
 
         table.setPlaceholder(empty);
-        table.onShown(row -> detail.show(row, asked()));
+        table.onShown(row -> detail.show(row.market(), row.stock(), asked()));
         table.onPicked(row -> {
-            picking.setOnFinished(event -> StockInstruments.select(row.stock(), context, workspace));
+            picking.setOnFinished(event -> StockInstruments.select(row.stock(), workspace));
             picking.playFromStart();
         });
         table.onOpened(row -> openChart(row.stock()));
         detail.onOpened(this::openChart);
-        detail.onMore(stock -> {
-            if (context == null || context.research() == null) return;
-            var at = detail.more().localToScreen(0, detail.more().getHeight() + 2);
-            InstrumentActions.show(context.research(), StockInstruments.target(stock, PanelKind.SCREENER, detail.more()), at.getX(), at.getY());
-        });
-        StockChart.Range range = StockChart.Range.of(memory.get("range").orElse(""));
-        detail.range().setWanted(range);
-        detail.chart().range(range);
-        detail.range().setOnChosen(chosen -> {
-            detail.chart().range(chosen);
-            memory.put("range", chosen.name());
-        });
 
         editor.onChanged(drafting::playFromStart);
         editor.onSaved(this::save);
@@ -258,67 +206,23 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         table.setMinHeight(80);
         middle = new VBox(editor, strip, table);
         middle.setMinWidth(200);
-        split.getStyleClass().add("search-split");
-        split.addEventHandler(MouseEvent.MOUSE_RELEASED, event -> rememberPlaces());
+        split.getStyleClass().add("market-split");
+        places = new SplitPlaces(split, memory);
         SplitPane.setResizableWithParent(list, false);
         setCenter(split);
         arrange(Mode.WIDE, false);
         widthProperty().addListener((observable, before, width) -> fit());
         heightProperty().addListener((observable, before, height) -> fit());
 
-        empty.loading("Die Märkte werden geladen …");
+        choice.waiting(empty);
         desk.listen(heard);
-        desk.stocks().listen(followed);
+        SearchDesk.Request wanted = desk.takeRequest().orElse(null);
+        search = wanted != null && wanted.search() != null ? wanted.search() : own.get("search").orElse(ReadySearches.PULLBACK.id());
         offerSearches();
-        work(this::begin);
+        choice.begin(wanted == null ? null : wanted.market());
     }
 
     // ── Which market, which search ──────────────────────────────
-
-    /** On a worker: the index files and the product behind the security in focus may have to be read. */
-    private void begin() {
-        List<StockMarkets.Market> all = desk.stocks().markets().all();
-        Request asked = desk.takeRequest().orElse(null);
-        String wanted = asked != null ? asked.market() : memory.get("market").filter(id -> all.stream().anyMatch(one -> one.id().equals(id))).orElse(null);
-        if (wanted == null) wanted = usual(all);
-        String chosen = asked != null && asked.search() != null ? asked.search() : memory.get("search").orElse(ReadySearches.PULLBACK.id());
-        String first = wanted;
-        Platform.runLater(() -> {
-            if (closed) return;
-            show(all);
-            if (first != null) look(first, chosen);
-            else refresh();
-        });
-    }
-
-    /** The market the security in focus belongs to; without one the largest there is. */
-    private String usual(List<StockMarkets.Market> all) {
-        Optional<Selection> focus = workspace == null ? Optional.empty() : workspace.focusSelection();
-        Optional<String> own = focus.map(Selection::instrument).map(instrument -> context == null || context.research() == null ? instrument
-                        : context.research().findOr(ProductLinks.class, ProductLinks.none()).subject(instrument))
-                .flatMap(instrument -> desk.stocks().markets().of(instrument.isin())).map(StockMarkets.Market::id);
-        return own.or(() -> all.stream().max(java.util.Comparator.comparingInt(one -> one.watchlist() ? 0
-                : desk.stocks().markets().group(one.id()).map(group -> group.members().size()).orElse(0))).map(StockMarkets.Market::id)).orElse(null);
-    }
-
-    private void offerMarkets() {
-        List<StockMarkets.Market> all = desk.stocks().markets().all();
-        Platform.runLater(() -> {
-            if (closed) return;
-            show(all);
-            if (market == null && !all.isEmpty()) work(this::begin);
-        });
-    }
-
-    private void show(List<StockMarkets.Market> all) {
-        updating = true;
-        try {
-            if (!markets.getItems().equals(all)) markets.getItems().setAll(all);
-            markets.setValue(all.stream().filter(one -> one.id().equals(market)).findFirst().orElse(null));
-        } finally {
-            updating = false;
-        }
-    }
 
     private void offerSearches() {
         List<StockSearch> all = desk.book().all();
@@ -329,7 +233,10 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         } finally {
             updating = false;
         }
-        if (all.stream().noneMatch(one -> one.id().equals(search))) look(market, ReadySearches.PULLBACK.id());
+        if (all.stream().noneMatch(one -> one.id().equals(search))) {
+            search = ReadySearches.PULLBACK.id();
+            look(market, search);
+        }
         else select();
         refresh();
     }
@@ -353,15 +260,9 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         boolean other = !nextMarket.equals(market);
         market = nextMarket;
         search = desk.book().find(nextSearch).isPresent() ? nextSearch : ReadySearches.PULLBACK.id();
-        memory.put("market", market);
-        memory.put("search", search);
+        own.put("search", search);
+        choice.choose(market);
         tell(null, null);
-        updating = true;
-        try {
-            markets.setValue(markets.getItems().stream().filter(one -> one.id().equals(market)).findFirst().orElse(null));
-        } finally {
-            updating = false;
-        }
         select();
         if (other) table.show(List.of());
         desk.show(owner, market, search);
@@ -418,68 +319,16 @@ public final class SearchView extends BorderPane implements AutoCloseable {
             table.show(rows);
             HitTable.Row row = table.getSelectionModel().getSelectedItem();
             if (row == null) detail.clear();
-            else if (!row.equals(detail.shown())) detail.show(row, asked());
+            else if (row.stock() != detail.shown() || facts != detail.market()) detail.show(facts, row.stock(), asked());
             else detail.ask(asked());
         } else if (facts == null) {
             table.show(List.of());
             detail.clear();
         }
-        stand(facts, result);
-    }
-
-    /** How current the numbers are, or how far the collection has come; and what stands in an empty list. */
-    private void stand(MarketFacts facts, SearchResult result) {
-        HistoryKeeper.Progress collected = desk.stocks().progress(market).orElse(null);
-        String name = markets.getValue() == null ? "" : markets.getValue().label();
-        boolean loading = collected != null && collected.state() == HistoryKeeper.State.LOADING && collected.share() < 0.97;
-        progress.setVisible(loading);
-        progress.setManaged(loading);
-        if (loading) progress.setProgress(collected.share());
-        boolean offline = collected != null && collected.state() == HistoryKeeper.State.OFFLINE;
-        if (loading) status.setText(collected.current() + " von " + collected.reachable());
-        else if (facts != null && facts.session() != null) status.setText(since(facts) + (offline ? ", ohne Verbindung" : ""));
-        else status.setText("");
-        String about = facts == null || facts.session() == null ? "" : explained(name, facts, collected);
-        status.setTooltip(about.isEmpty() ? null : tip(about));
-        // In a narrow window there is no room for the status; it can still be read here.
-        markets.setTooltip(tip("Markt, der durchsucht wird" + (about.isEmpty() ? "" : "\n" + about)));
-
-        boolean online = context == null || context.connection() == null || context.connection().state() == ConnectionController.State.CONNECTED;
-        if (facts != null && !facts.stocks().isEmpty()) {
+        if (!choice.waiting(empty)) {
             if (result == null) empty.loading("Wird gesucht …").action(null, null);
             else empty.show(Icons.FILTER, editing != null && editor.conditions().isEmpty() ? "Noch keine Bedingung." : "Kein Treffer.").action(null, null);
-        } else if (!online) {
-            empty.show(Icons.PLUG, "Nach der Anmeldung bei comdirect füllt sich die Liste von selbst.").action("Anmelden", () -> context.connection().connect());
-        } else {
-            empty.loading(name.isEmpty() ? "Die Märkte werden geladen …" : "Die Tageskurse werden gelesen: " + name).action(null, null);
         }
-    }
-
-    private static String since(MarketFacts facts) {
-        LocalDate session = facts.session();
-        String day = BriefingText.session(session, facts.today());
-        if (facts.dayOver()) return "Schluss " + day;
-        Instant read = facts.readAt().orElse(null);
-        return read == null ? "Stand " + day : "Stand " + (day.equals("heute") ? "" : day + ", ") + TIME.format(read.atZone(ZoneId.systemDefault()));
-    }
-
-    private static String explained(String name, MarketFacts facts, HistoryKeeper.Progress collected) {
-        List<String> lines = new ArrayList<>();
-        long current = facts.stocks().stream().filter(facts::current).count();
-        lines.add(name + ": " + facts.members() + " Aktien, " + (current == facts.members() ? "alle mit Kursen" : current + " davon mit Kursen") + " vom "
-                + DAY.format(facts.session()) + ".");
-        facts.readAt().ifPresent(read -> lines.add("Zuletzt gelesen um " + TIME.format(read.atZone(ZoneId.systemDefault())) + " Uhr."));
-        if (collected != null && collected.unknown() > 0) {
-            lines.add(collected.unknown() == 1 ? "Eine Aktie kennt comdirect nicht." : collected.unknown() + " Aktien kennt comdirect nicht.");
-        }
-        return String.join("\n", lines);
-    }
-
-    private static Tooltip tip(String text) {
-        Tooltip tip = new Tooltip(text);
-        tip.setWrapText(true);
-        tip.setMaxWidth(380);
-        return tip;
     }
 
     /** @param revert takes back what the message tells; null without a way back */
@@ -493,7 +342,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
     }
 
     private void openChart(StockFacts stock) {
-        StockInstruments.open(stock, PanelKind.CHART, workspace);
+        StockInstruments.chart(stock, workspace);
     }
 
     // ── Own searches ────────────────────────────────────────────
@@ -602,8 +451,13 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         return items;
     }
 
+    private boolean own(StockSearch one) {
+        return one != null && desk.book().isOwn(one.id());
+    }
+
     private SearchCell searchCell() {
         SearchCell cell = new SearchCell(this::result, one -> desk.book().own().stream().findFirst().filter(first -> first.id().equals(one.id())).isPresent());
+        cell.itemProperty().addListener((observable, before, one) -> Confidential.mark(own(one), cell));
         ContextMenu menu = new ContextMenu(new MenuItem("…"));
         menu.setOnShowing(event -> menu.getItems().setAll(cell.getItem() == null ? List.of() : actions(cell.getItem())));
         cell.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(cell.emptyProperty()).then((ContextMenu) null).otherwise(menu));
@@ -625,29 +479,29 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         Mode next = width >= WIDE ? Mode.WIDE : width >= MEDIUM ? Mode.MEDIUM : Mode.NARROW;
         boolean tight = next == Mode.NARROW && height < LOW;
         if (next != mode || tight != low) arrange(next, tight);
-        else if (moved().length == 0) place();
+        else places.resized();
     }
 
     private void arrange(Mode next, boolean tight) {
         mode = next;
         low = tight;
         // A control stands in one place only: out of the old bar first.
-        for (Node node : List.of(markets, searches, bell, edit, create, standing)) {
+        for (Node node : List.of(choice.box(), searches, bell, edit, create, choice.standing())) {
             if (node.getParent() instanceof javafx.scene.layout.Pane parent) parent.getChildren().remove(node);
         }
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
         FitRow bar = new FitRow(6);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.getChildren().addAll(markets);
+        bar.getChildren().add(choice.box());
         if (next == Mode.MEDIUM) bar.getChildren().add(searches);
         HBox icons = new HBox(2, bell, edit, create);
         icons.setAlignment(Pos.CENTER_LEFT);
         icons.setMinWidth(Region.USE_PREF_SIZE);
-        if (next == Mode.NARROW) bar.getChildren().addAll(gap, bar.givesWay(standing, 6), icons);
-        else bar.getChildren().addAll(icons, gap, bar.givesWay(standing, 6));
+        if (next == Mode.NARROW) bar.getChildren().addAll(gap, bar.givesWay(choice.standing(), 6), icons);
+        else bar.getChildren().addAll(icons, gap, bar.givesWay(choice.standing(), 6));
         VBox top = new VBox(4, bar);
-        top.getStyleClass().add("search-bar");
+        top.getStyleClass().add("market-bar");
         top.setPadding(new Insets(4, 6, 4, 6));
         if (next == Mode.NARROW) {
             HBox second = new HBox(searches);
@@ -671,22 +525,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
                 else split.getItems().setAll(middle, detail);
             }
         }
-        double[] own = moved();
-        split.setDividerPositions(own.length > 0 ? own : usual());
-        place();
-    }
-
-    /** Sets the dividers again once the panes have their size; the first layout after a change moves them. */
-    private void place() {
-        if (placing) return;
-        placing = true;
-        Platform.runLater(() -> {
-            placing = false;
-            if (closed) return;
-            double[] own = moved();
-            split.setDividerPositions(own.length > 0 ? own : usual());
-            placed = split.getDividerPositions();
-        });
+        places.arranged(next.name().toLowerCase(Locale.ROOT), this::usual);
     }
 
     /** The list gets what its names need, the hits what their usual columns need, the chart all the rest. */
@@ -701,33 +540,13 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         };
     }
 
-    /** Where the user has put the dividers; empty when he never did. */
-    private double[] moved() {
-        double[] kept = memory.get("divided-" + mode.name().toLowerCase(Locale.ROOT)).map(text -> {
-            try {
-                return Arrays.stream(text.split(";")).mapToDouble(Double::parseDouble).toArray();
-            } catch (NumberFormatException unreadable) {
-                return new double[0];
-            }
-        }).orElse(new double[0]);
-        return kept.length == split.getDividers().size() ? kept : new double[0];
-    }
-
-    /** Only what the user has moved himself is kept. */
-    private void rememberPlaces() {
-        double[] now = split.getDividerPositions();
-        if (now.length == 0 || Arrays.equals(now, placed)) return;
-        placed = now;
-        memory.put("divided-" + mode.name().toLowerCase(Locale.ROOT), Arrays.stream(now).mapToObj(place -> String.format(Locale.ROOT, "%.4f", place)).collect(Collectors.joining(";")));
-    }
-
     // ── For the window around it, and tests ─────────────────────
 
     HitTable table() {
         return table;
     }
 
-    HitDetail detail() {
+    StockDetail detail() {
         return detail;
     }
 
@@ -736,7 +555,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
     }
 
     CompactComboBox<StockMarkets.Market> markets() {
-        return markets;
+        return choice.box();
     }
 
     CompactComboBox<StockSearch> searches() {
@@ -765,17 +584,8 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         drafting.stop();
         picking.stop();
         desk.forget(heard);
-        desk.stocks().forget(followed);
         desk.hide(owner);
+        choice.close();
         detail.close();
-    }
-
-    /** An index or a watchlist, told apart by its symbol. */
-    private static final class MarketCell extends ListCell<StockMarkets.Market> {
-        @Override protected void updateItem(StockMarkets.Market one, boolean none) {
-            super.updateItem(one, none);
-            setText(none || one == null ? null : one.label());
-            setGraphic(none || one == null ? null : Icons.of(one.watchlist() ? Icons.STAR : Icons.INDEX, 13));
-        }
     }
 }

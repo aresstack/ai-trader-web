@@ -72,7 +72,7 @@ public final class PersonalData {
     /** Everything a log must not say. */
     static final Set<Kind> ALL = Set.copyOf(EnumSet.allOf(Kind.class));
     /** What of that is looked for in the words of a window. There a price is no amount of the user's, and quotation marks belong to a label. */
-    static final Set<Kind> LOGINS = Set.of(Kind.ACCESS, Kind.ACCOUNT, Kind.MAIL);
+    static final Set<Kind> PRIVATE = Set.of(Kind.ACCESS, Kind.ACCOUNT, Kind.MAIL, Kind.USER, Kind.COMPUTER);
     static final Set<Kind> SECURITIES = Set.of(Kind.SECURITY);
 
     /** What is left out finds itself in the text again: "[Zugang]", "Wertpapier 3". */

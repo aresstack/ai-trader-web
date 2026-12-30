@@ -117,7 +117,8 @@ class WindowPicturesTest {
         TableView<String[]> positions = table(List.of("Instrument", "Wert"), new String[] {"Unbekannter Schein", "1.760,00"}, new String[] {"Noch einer", "354,50"});
         Label heading = new Label("Positionswert"), value = new Label("6.948,30 EUR");
         TitledPane more = new TitledPane("2 weitere", new Label("Ohne Zahl"));
-        VBox depot = new VBox(6, heading, value, positions, more);
+        TextField thought = new TextField("Die Zahlen waren gut");
+        VBox depot = new VBox(6, heading, value, positions, more, thought);
         depot.getProperties().put(PanelKind.class, PanelKind.PORTFOLIO);
         WindowPicture picture = picture(() -> depot);
         assertNull(cover(picture, heading));
@@ -125,6 +126,7 @@ class WindowPicturesTest {
         List<TableCell<?, ?>> cells = cells(positions);
         assertEquals(4, cells.size());
         for (TableCell<?, ?> cell : cells) assertEquals(cell.getText().contains(",") ? Why.MONEY : Why.SECURITY, cover(picture, cell.lookup(".text")), cell.getText());
+        assertEquals(Why.PRIVATE, cover(picture, thought), "what the user thinks of it");
         // The part below a heading is judged by itself.
         assertNull(cover(picture, more.getContent()));
     }

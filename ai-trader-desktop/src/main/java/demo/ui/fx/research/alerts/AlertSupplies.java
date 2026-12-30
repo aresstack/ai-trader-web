@@ -21,9 +21,10 @@ import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.practice.PracticeBroker;
+import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
-import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.Instrument;
@@ -47,13 +48,11 @@ import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.workspace.DesktopContext;
-import javafx.application.Platform;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -61,40 +60,41 @@ import java.util.Optional;
  * the news. Every partner is asked at the moment it is needed, so none has to be there before the alarms.
  */
 final class AlertSupplies implements AutoCloseable {
+    /** Both kinds of depots count in euros. */
+    static final String CURRENCY = "EUR";
+
     private final DesktopContext context;
     private final ResearchServices services;
     private final Clock clock;
-    /** What was paid for each position, copied whenever the depot changes; conditions are judged on other threads. */
-    private volatile Map<String, Money> paid = Map.of();
     private volatile Subscription orders = () -> { };
 
     AlertSupplies(DesktopContext context, ResearchServices services, Clock clock) {
         this.context = context;
         this.services = services;
         this.clock = clock;
-        if (context.accountOverview() == null) return;
-        onFx(() -> {
-            context.accountOverview().portfolioProperty().addListener((observable, before, now) -> depot(now));
-            depot(context.accountOverview().portfolioProperty().get());
-        });
     }
 
-    private void depot(AccountPortfolio portfolio) {
-        // While the depot is loaded anew it is empty for a moment; what was paid has not changed by that.
-        if (portfolio == null) return;
-        Map<String, Money> prices = new HashMap<>();
-        String currency = portfolio.currency() == null || portfolio.currency().isBlank() ? "EUR" : portfolio.currency();
-        for (AccountPosition position : portfolio.positions()) {
-            if (position.averageCost() != null && position.quantity() != null && position.quantity().signum() != 0) {
-                prices.put(position.instrumentId(), new Money(position.averageCost(), currency));
-            }
-        }
-        paid = Map.copyOf(prices);
-    }
-
-    /** What the user paid for a security on average; empty when they hold none. */
+    /**
+     * What the user paid for a security on average, in the depot of the bank or else in a practice account; empty when
+     * they hold none. It does not matter which of them the windows show, or an alarm would move with that choice.
+     */
     Optional<Money> entry(Instrument instrument) {
-        return instrument == null ? Optional.empty() : Optional.ofNullable(paid.get(instrument.id()));
+        if (instrument == null) return Optional.empty();
+        return context.trading().data().account().positions().stream().filter(position -> instrument.id().equals(position.instrumentId())
+                        && position.averageCost() != null && position.quantity() != null && position.quantity().signum() != 0).findFirst()
+                .map(AccountPosition::averageCost).or(() -> practised(instrument)).map(price -> new Money(price, CURRENCY));
+    }
+
+    private Optional<BigDecimal> practised(Instrument instrument) {
+        PracticeBroker broker = practice().orElse(null);
+        if (broker == null) return Optional.empty();
+        return broker.ownAccounts().stream().flatMap(account -> broker.positions(account).stream()).filter(position -> position.instrument().id().equals(instrument.id()))
+                .findFirst().map(PracticePosition::averageCost);
+    }
+
+    /** The user's practice accounts; empty where the program has none. */
+    Optional<PracticeBroker> practice() {
+        return context.accountOverview() == null ? Optional.empty() : context.accountOverview().practice();
     }
 
     /** An amount in the currency of a venue, at the rate of now; empty while there is none. */
@@ -153,7 +153,7 @@ final class AlertSupplies implements AutoCloseable {
         orders = context.orders().feed().subscribe(state -> {
             if (state.changes().isEmpty()) return;
             // Names are looked up at the broker, and the feed must not be kept waiting.
-            context.worker().execute(() -> desk.happened(OwnOrders.executed(state, this::name, currency(), clock.instant())));
+            context.worker().execute(() -> desk.happened(OwnOrders.executed(state, this::name, CURRENCY, clock.instant())));
         });
     }
 
@@ -163,10 +163,6 @@ final class AlertSupplies implements AutoCloseable {
         } catch (RuntimeException unknown) {
             return "";
         }
-    }
-
-    private static String currency() {
-        return "EUR";
     }
 
     private List<NewsHeadline> headlines(Instant since, Instrument about) {
@@ -189,10 +185,5 @@ final class AlertSupplies implements AutoCloseable {
 
     @Override public void close() {
         orders.close();
-    }
-
-    private static void onFx(Runnable task) {
-        if (Platform.isFxApplicationThread()) task.run();
-        else Platform.runLater(task);
     }
 }

@@ -13,6 +13,13 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   zeigt den besten Schein aus bis zu drei Arten, die in „Mein Handel“ stehen, und was er am Ziel bringt und am Stopp
   kostet. Ein Klick füllt die Ordermaske mit Stückzahl, Ziel und Stopp aus. Im Chart ist der Kurs unter der Maus das Ziel,
   sonst eine übliche Bewegung.
+- **Ein anderes Wertpapier ansehen:** Die Ordermaske zeigt immer das Wertpapier, das auch Chart und Kurse zeigen. Was für ein
+  anderes schon eingetragen war, geht nicht verloren: „Angefangene Order: …“ führt dorthin zurück.
+- **Schein in Kursen der Aktie:** Neben Limit und Stop, unter Ziel und Stopp steht der passende Kurs der Aktie. Beides lässt sich
+  eintippen, siehe [In Kursen der Aktie denken](schein-und-basiswert.md#in-kursen-der-aktie-denken).
+- **Index in der Ordermaske:** Einen Index kann man nicht kaufen. Statt des Formulars stehen dort die Vorschläge aus dem
+  Menü und die Suche nach Optionsscheinen und Zertifikaten.
+- **Kleines Fenster:** Passt die Ordermaske nicht ganz hinein, bleibt „Übungsorder senden“ mit der Summe am unteren Rand.
 - **Im Depot:** Ein Klick auf eine Position zeigt sie in Chart und Nachrichten daneben. Bei einem Schein steht unter den
   Positionen, wie viel Zeit und Bewegung er noch braucht.
 - **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro.

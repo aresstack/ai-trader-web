@@ -7,10 +7,12 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.MultiTimeframeView;
-import demo.ui.fx.ui.ToggleSwitch;
+import demo.ui.fx.timeframe.TimeframeSwitch;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
@@ -22,11 +24,10 @@ import javafx.scene.layout.HBox;
 import java.util.List;
 
 /**
- * Chart following its group, with an analysis switch in its header: off shows the classic
- * chart (candles, bars, lines, areas with indicators and drawings), on shows the
- * multi-timeframe analysis of the same instrument in the same window. Instrument, venue,
- * geometry, group and the chart's own settings survive the switch; the state is part of the
- * panel's settings and therefore of the perspective.
+ * Chart following its group, with a switch beside the volume: off shows the classic chart (candles, bars, lines,
+ * areas with indicators and drawings), on shows the multi-timeframe view of the same instrument in the same
+ * window. Instrument, venue, geometry, group and the chart's own settings survive the switch; the state is part
+ * of the panel's settings and therefore of the perspective.
  */
 final class ChartPanel implements WorkspacePanel {
     private final DesktopContext context;
@@ -34,7 +35,8 @@ final class ChartPanel implements WorkspacePanel {
     private final HistoricalChartView view;
     private final demo.ui.fx.present.ChartPresentation presentation;
     private final StackPane root = new StackPane();
-    private final ToggleSwitch analysis = new ToggleSwitch("Analyse", "Multi-Timeframe-Analyse in diesem Fenster ein- oder ausschalten");
+    /** Whether the window shows the multi-timeframe view; each of the two views has a switch for it. */
+    private final BooleanProperty analysis = new SimpleBooleanProperty(this, "analysis");
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private MultiTimeframeView timeframes;
     private Selection selection;
@@ -92,18 +94,30 @@ final class ChartPanel implements WorkspacePanel {
         view.setSpotActions(price -> selection == null ? List.of() : context.research().find(InstrumentActions.class)
                 .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
                         com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));
+        view.setDrawingActions(this::drawingActions);
         context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
         context.research().find(com.aresstack.aitrader.application.chart.ChartEvents.class).ifPresent(view::setEvents);
         view.events().setOnAskAdvisor(this::askAdvisor);
         root.getChildren().add(view);
-        analysis.setId("chart-analysis-switch");
-        analysis.selectedProperty().addListener((observable, oldValue, on) -> {
+        view.setViewSwitch(new TimeframeSwitch(analysis));
+        analysis.addListener((observable, oldValue, on) -> {
             if (applying) return;
             workspace.execute(new WorkspaceCommand.ConfigureChart(this.state.panelId(), null, null, null, null, null, null, on));
         });
         view.titleProperty().addListener((observable, oldValue, value) -> retitle());
         apply(state);
         showLastState();
+    }
+
+    /** An alarm for the moment the price comes to a drawn line; a note or a circle has none. */
+    private java.util.List<javafx.scene.control.MenuItem> drawingActions(demo.ui.fx.HistoricalChartView.DrawingSpot spot) {
+        var alarms = context.research().find(demo.ui.fx.research.alerts.AlertActions.class).orElse(null);
+        if (alarms == null || selection == null || !demo.ui.fx.research.alerts.AlertActions.touchable(spot.drawing())) return java.util.List.of();
+        var item = new javafx.scene.control.MenuItem("Alarm bei Berührung …");
+        item.setId("drawing-alarm");
+        item.setOnAction(event -> alarms.onDrawing(view, spot.screenX(), spot.screenY(), selection.instrument(), selection.listing(), spot.drawing(),
+                spot.price(), view.settings().period()));
+        return java.util.List.of(item);
     }
 
     /**
@@ -156,7 +170,6 @@ final class ChartPanel implements WorkspacePanel {
         return items;
     }
 
-    /** Price and change in the middle; the switch sits right-aligned, just before the window actions. */
     /**
      * Range, interval and style, which the chart offers in its settings menu and, where the window is wide
      * enough, in its rows. They are set through the workspace like every other change of these settings.
@@ -224,17 +237,15 @@ final class ChartPanel implements WorkspacePanel {
     }
 
     @Override public demo.ui.fx.present.Presentable presentable() {
-        // The analysis mode shows several small charts without patterns; its tables and controls are read as everywhere.
-        return timeframes != null && timeframes.isVisible() ? null : presentation;
+        return timeframes != null && timeframes.isVisible() ? timeframes.presentation() : presentation;
     }
 
+    /** Price and change stand centred in the title bar; the chart's own row is free for the indicators. */
     @Override public List<Node> headerControls() {
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        Region before = new Region();
+        Region before = new Region(), after = new Region();
         HBox.setHgrow(before, Priority.ALWAYS);
-        // Price and change stand centred in the title bar; the chart's own row is free for the indicators.
-        return List.of(before, view.titleQuote(), spacer, analysis);
+        HBox.setHgrow(after, Priority.ALWAYS);
+        return List.of(before, view.titleQuote(), after);
     }
 
     @Override public void apply(PanelState updated) {
@@ -248,7 +259,7 @@ final class ChartPanel implements WorkspacePanel {
         }
         applying = true;
         try {
-            analysis.setSelected(on);
+            analysis.set(on);
         } finally {
             applying = false;
         }
@@ -261,6 +272,7 @@ final class ChartPanel implements WorkspacePanel {
         if (on) {
             if (timeframes == null) {
                 timeframes = new MultiTimeframeView(context.overview(), context.connection());
+                timeframes.setViewSwitch(new TimeframeSwitch(analysis), view.viewSwitchX());
                 root.getChildren().add(timeframes);
             }
             if (selection == null) timeframes.show(null, null);

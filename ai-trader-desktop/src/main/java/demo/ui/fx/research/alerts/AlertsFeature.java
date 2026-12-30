@@ -4,17 +4,19 @@ import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
-import com.aresstack.aitrader.application.alerts.AlertReason;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.company.SecurityLookup;
-import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.Holdings;
+import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.tools.data.NamedSecurities;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
@@ -23,12 +25,15 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.TradeTick;
+import com.aresstack.aitrader.domain.alerts.Spot;
 import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.notify.NoticeHistory;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.events.EventViews;
@@ -77,23 +82,22 @@ public final class AlertsFeature {
         AlertSupplies supplies = new AlertSupplies(context, setup.services(), clock);
         setup.services().provide(AlertSupplies.class, supplies);
         AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
-                () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class));
+                () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class), () -> setup.services().find(PracticeDesk.class));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
         Path file = folder.resolve("alerts.json");
-        AlertDesk desk = new AlertDesk(supplies.kinds(), new JsonAlertStore(file),
-                AlertMarket.of(context.overview(), context.listingPreference(), listing -> lastTrade(context.timeAndSales(), listing)),
-                clock, setup.environment().worker());
+        AlertMarket market = AlertMarket.of(context.overview(), context.listingPreference(), listing -> lastTrade(context.timeAndSales(), listing));
+        AlertDesk desk = new AlertDesk(supplies.kinds(), new JsonAlertStore(file), market, clock, setup.environment().worker());
         supplies.feed(desk);
         // An executed order is worth knowing without having to ask for it; it stands in the list like any other alarm.
         boolean first = !Files.exists(file);
         if (first) desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
-        DemoAlerts demo = setup.services().find(DemoMarket.class).map(market -> new DemoAlerts(desk, market, clock)).orElse(null);
+        DemoAlerts demo = setup.services().find(DemoMarket.class).map(prices -> new DemoAlerts(desk, prices, clock)).orElse(null);
         if (first && demo != null) demo.fill(context.connection());
         setup.services().provide(AlertDesk.class, desk);
         center.history().openWith(notice -> place(notice, desk, places));
-        AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places,
-                instrument -> AlertReason.of(setup.services().find(EventCalendar.class).orElse(null), supplies.subject(instrument), clock.instant()), clock);
+        AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places, background(context, setup.services(), supplies, market, clock),
+                setup.environment().worker(), clock);
         AlertLines lines = new AlertLines(desk, setup.services().findOr(PriceLines.class, new PriceLines()), clock);
         AlertActions actions = new AlertActions(desk, supplies, context, lines, clock);
         setup.services().provide(AlertActions.class, actions);
@@ -111,7 +115,27 @@ public final class AlertsFeature {
         setup.services().provide(AlertWatch.class, watch);
         new AlertTools(desk, new AlertUndo(desk, center::mention, clock), world(context, setup.services(), supplies), context.overview(),
                 context.listingPreference(), setup.environment().worker(), clock).register(setup.tools());
+        PositionAlarms positions = new PositionAlarms(desk, market, supplies::links, listing -> spot(context, listing).map(Spot::price),
+                () -> setup.services().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard).horizon().tradingDays(), clock);
+        setup.services().provide(PositionOffers.class, offers(context, new PositionOffers(positions, desk, center::mention, places::chart, setup.environment().worker(), clock)));
         watch.start();
+    }
+
+    /** What stands behind an alarm that has gone off, asked from the features of the program that know. */
+    private static AlertBackground background(DesktopContext context, ResearchServices services, AlertSupplies supplies, AlertMarket market, Clock clock) {
+        OwnPositions positions = new OwnPositions(Holdings.of(context.trading().data()), supplies::practice, supplies::links,
+                (product, holding) -> services.find(ProductSituations.class).map(situations -> situations.now(product, holding)), clock);
+        return new AlertBackground(services, supplies, market, listing -> spot(context, listing), positions, clock);
+    }
+
+    private static Optional<Spot> spot(DesktopContext context, Listing listing) {
+        return Spot.of(context.overview().marketData(listing));
+    }
+
+    private static PositionOffers offers(DesktopContext context, PositionOffers offers) {
+        if (context.accountOverview() != null) context.accountOverview().practice().ifPresent(offers::follow);
+        if (context.orders() != null) offers.follow(context.orders().feed(), context.trading().data(), context.overview());
+        return offers;
     }
 
     /** What the advisors' tools ask the rest of the program. */

@@ -73,8 +73,10 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 | Wo muss die Aktie stehen? | `breakEven()`, `strike()`, `barrier()`, `cap()`, je mit Kurs und Abstand vom jetzigen Kurs |
 | Was wird daraus bei −10, −5, +5, +10 %? | `outlook()` an den Tagen `outlookDays()`: heute, in zwei Wochen, am letzten Tag |
 | Aktie bei 150 $, wo steht der Schein? Und umgekehrt? | `priceAt(aktie, tag)`, `valueAt(aktie, tag)`, `underlyingAt(schein, tag)` |
+| Dasselbe für einen Kauf | `costAt(aktie, tag)`, `underlyingForCost(schein, tag)` |
 
-- Jeder Betrag ist das, was ein Verkauf bringt, also zum Geldkurs. Gebühren sind nicht abgezogen.
+- Jeder Betrag ist das, was ein Verkauf bringt, also zum Geldkurs. Nur `costAt` und `underlyingForCost` rechnen mit dem
+  Briefkurs. Gebühren sind nicht abgezogen.
 - Was nicht bekannt ist, ist leer, und `gap()` sagt in einem Satz, warum.
 - Schläft die Heimatbörse der Aktie oder liefert sie verzögert, zählt der frischeste Kurs eines anderen Handelsplatzes,
   umgerechnet in die Währung des Basispreises (`MarketDataAggregation`). Sonst passten morgens der Kurs des Emittenten
@@ -87,8 +89,14 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 - `sentence(situation)`: „Die Aktie muss bis 18. September noch 4,6 % steigen, damit du im Plus bist. Jeder Tag ohne
   Bewegung kostet dich etwa 0,96 €.“
 - `whatIf(situation, aktie, tag)`: „Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,37 € wert.“
+- `order(situation, kauf, preis, bis)`: „Der Schein kostet etwa 1,20 €, wenn die Aktie heute bei 97,60 € steht. Am 20. März
+  müsste sie dafür bei 99,10 € stehen.“
 - `brief(link)`: „Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)“, für Menüs und Listen mit mehreren Scheinen
 - `kind(link)`: nur „Discount-Call 78,00 €“, wenn Tag und WKN schon daneben stehen
+
+`ProductFigures.of(situation)` liefert dazu die benannten Zahlen („Zeitwert je Tag“, „Gewinnschwelle“, „Knock-out“, „Hebel“ …), je
+mit Text, Erklärung für den Tooltip und Vorzeichen für die Farbe. Was sich nicht berechnen lässt, steht als „–“ da und sagt im
+Tooltip, warum. Eine Tabelle oder ein Werkzeug nimmt diese Texte und schreibt keine eigenen.
 
 ## Die kleine Ansicht
 
@@ -107,6 +115,36 @@ richtigen gleich dort aus, einmal und für das ganze Programm.
 
 Als Karte neben dem Mauszeiger öffnet sie sich in jedem Rechtsklick-Menü mit „Lage des Scheins …“. Kennt niemand den
 Basiswert, sucht der Nutzer ihn dort mit dem gewohnten Suchfeld; die Lupe neben dem Titel ändert ihn später.
+
+## In Kursen der Aktie denken
+
+Wer einen Schein handelt, denkt meist an einen Kurs der Aktie. Steht irgendwo ein Preis für den Schein, gehört der Kurs der Aktie
+daneben und umgekehrt. Alles rechnet mit `ProductSituation`:
+
+- **Order:** Neben Limit und Stop steht „Aktie 67,61“, unter Ziel und Stopp eine Zeile „Aktie bei“. Tippt der Nutzer den Kurs der
+  Aktie, folgt der Preis des Scheins; tippt er den Preis, folgt der Kurs. Ein Kauf rechnet mit dem Briefkurs, ein Verkauf mit dem
+  Geldkurs. Ein eingetippter Preis ändert sich nie von selbst, auch wenn die Kurse laufen. Lässt sich nichts rechnen, ist das Feld
+  grau und der Tooltip sagt, warum. Bei einer Aktie ist davon nichts zu sehen.
+- **Alarm:** Im Hinweis unter der Eingabe steht bei einem Schein „Noch 20 %, Aktie dann bei etwa 96,23 €“ und bei einer Aktie, auf
+  die der Nutzer Scheine hält, „Noch 3,2 %, Discount-Call dann etwa 1,93 €“.
+- **Handelsplan:** `PlanSizing` und `PlanOutlook` übersetzen Einstieg, Stopp und Ziel der Aktie in Preise des Papiers, samt Stückzahl,
+  Verlust und Gewinn.
+- **Karte „Lage des Scheins“:** „was wäre, wenn“ für einen Tag nach Wahl.
+
+Zwei Bausteine nehmen einem Fenster das ab:
+
+```java
+// Felder neben den Preisen einer Order (demo.ui.fx.research.product)
+UnderlyingPrices.of(context.research()).ifPresent(prices -> {
+    row.getChildren().add(prices.beside(limit, () -> kauf));   // für jedes Feld mit einem Preis
+    prices.show(instrument);                                   // bei jedem Wechsel
+});
+
+// ein Halbsatz hinter einem Preis (application/product)
+OtherSide other = OtherSide.of(services, () -> Platform.runLater(this::refresh));
+other.show(instrument);
+other.words(preis, währung);   // „Aktie dann bei etwa 97,60 €“ oder „Discount-Call dann etwa 2,10 €“, sonst leer
+```
 
 ## Marken im Chart der Aktie
 
@@ -201,6 +239,25 @@ selbst auf und sucht, sonst mit einem Klick. Die Tabelle „was wäre, wenn“ b
 mehr bringt. „Verkaufen“ und „Kaufen“ füllen nur die Order aus, im Konto, das gerade gewählt ist (`ProductOrders`). Ist der
 alte Schein verkauft, bietet eine Meldung den Kauf des Nachfolgers an.
 „Mehr …“ öffnet das Fenster der [Suche](../oberflaeche/derivate-finden.md) mit denselben Grenzen (`ProductSuccessors.request`).
+
+## Was die Berater dazu können
+
+`ProductTools` (`application/product`) sind drei Werkzeuge des Themas `product`. Sie lesen dieselben Dienste wie die Fenster, ein
+Modell rechnet also nie selbst. Ein Papier nennen sie mit Name, WKN oder ISIN; nennt das Modell die Aktie, sind die Scheine des
+Nutzers darauf gemeint, ohne Angabe alle, auch die im Übungskonto.
+
+| Werkzeug | Antwortet auf |
+|---|---|
+| `product_read` | Wie steht mein Schein da? Bedingungen, Bestand, der Satz zur Lage, nächste Quartalszahlen, Kennzahlen, „was wäre, wenn“ |
+| `product_what_if` | Was wird daraus, wenn die Aktie 5 % fällt (`change_percent`) oder bei 95 € steht (`price`)? Und wo muss sie stehen, damit der Schein 2 € bringt (`product_price`)? |
+| `product_switch` | Halten, verkaufen oder wechseln? Die drei Wege nebeneinander, mit bis zu drei Nachfolgern und den Kosten |
+
+Mit `show` legt der Berater dem Nutzer die Karte „Lage des Scheins“ auf den Bildschirm. Keines der Werkzeuge füllt eine Order aus.
+
+Im leeren Eingabefeld des Beraterfensters stehen Fragen zu dem Schein, den der Nutzer gerade ansieht, in der Watchlist oder im
+Depot angeklickt oder mit „Berater fragen“ angehängt hat: „Aktie fällt?“ und „Halten oder wechseln?“, bei einem Schein, den er
+nicht hat, „Gibt es Besseres?“. Die Worte richten sich nach dem Papier: Bei einem Put heißt es „Aktie steigt?“, bei einem Turbo auf
+einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit der Frage die Bedingungen und die WKN.
 
 ## Hinweise zu eigenen Scheinen
 

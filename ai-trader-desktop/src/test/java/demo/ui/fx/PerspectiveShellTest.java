@@ -256,7 +256,7 @@ class PerspectiveShellTest {
                             .lookup("#chart-listings")).getValue()), "chart keeps its venue");
             assertEquals(usListing, onFx(() -> ((ComboBox<?>) stage[0].getScene().lookup("#order-listings")).getValue()));
 
-            // Search tool: ☆ adds to the watchlist; the watchlist tool shows the entry.
+            // Search tool: the star adds to the watchlist; the watchlist tool shows the entry.
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.SEARCH, true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#search-results") != null);
             onFx(() -> {
@@ -270,9 +270,9 @@ class PerspectiveShellTest {
             awaitTrue(() -> {
                 stage[0].getScene().getRoot().applyCss();
                 stage[0].getScene().getRoot().layout();
-                return findAction(stage[0].getScene().getRoot(), "☆", 1).isPresent();
+                return star(stage[0].getScene().getRoot(), 1).isPresent();
             });
-            onFx(() -> { clickAction(stage[0].getScene().getRoot(), "☆", 1); return null; });
+            onFx(() -> { star(stage[0].getScene().getRoot(), 1).orElseThrow().fire(); return null; });
             awaitTrue(() -> Files.exists(home.resolve("watchlists.xml"))
                     && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.WATCHLIST, true)).get(5, TimeUnit.SECONDS);
@@ -436,11 +436,16 @@ class PerspectiveShellTest {
                 Theme.METAL.apply(stage[0].getScene());
                 return null;
             });
-            // The bar follows the active perspective.
+            // The bar follows the active perspective; the one in the background leaves the window and comes back as it was.
+            demo.ui.fx.shell.PerspectiveView left = onFx(() -> host[0].active());
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").isEmpty());
+            assertNull(onFx(left::getScene), "a perspective nobody sees costs nothing");
+            assertSame(stage[0].getScene(), onFx(() -> host[0].active().getScene()));
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size() == 2);
+            assertSame(left, onFx(() -> host[0].active()), "nothing is built a second time");
+            assertSame(stage[0].getScene(), onFx(left::getScene));
             perspectives.saveNow();
             assertTrue(Files.readString(home.resolve("perspectives.json")).contains("\"minimized\" : true"),
                     "the minimized state is stored per perspective");
@@ -559,22 +564,22 @@ class PerspectiveShellTest {
                     .get(5, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
             // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
-            awaitTrue(() -> host[0].active().panels().lookupAll("#chart-analysis-switch").size() == 2
+            awaitTrue(() -> timeframeSwitches(host[0]).size() == 2
                     && host[0].active().panels().lookupAll(".legend-pill").size() >= 10);
             onFx(() -> {
-                // The switch in the first window turns that chart into the analysis too, and back.
-                var switches = host[0].active().panels().lookupAll("#chart-analysis-switch").stream()
-                        .map(node -> (demo.ui.fx.ui.ToggleSwitch) node).toList();
-                assertEquals(1, switches.stream().filter(demo.ui.fx.ui.ToggleSwitch::isSelected).count(), "one window in analysis mode");
-                switches.stream().filter(s -> !s.isSelected()).findFirst().orElseThrow().setSelected(true);
+                // The switch in the first window turns that chart into the multi-timeframe view too, and back.
+                var switches = timeframeSwitches(host[0]);
+                assertEquals(1, switches.stream().filter(javafx.scene.control.ToggleButton::isSelected).count(), "one window shows the other view");
+                switches.stream().filter(s -> !s.isSelected()).findFirst().orElseThrow().fire();
                 return null;
             });
             awaitTrue(() -> fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
                     .allMatch(panel -> ((com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings) panel.settings()).analysis()));
             awaitTrue(() -> host[0].active().panels().lookupAll(".legend-pill").size() >= 20);
             onFx(() -> {
-                host[0].active().panels().lookupAll("#chart-analysis-switch").stream()
-                        .map(node -> (demo.ui.fx.ui.ToggleSwitch) node).findFirst().orElseThrow().setSelected(false);
+                var switches = timeframeSwitches(host[0]);
+                assertEquals(2, switches.stream().filter(javafx.scene.control.ToggleButton::isSelected).count(), "each view has the switch, one of them is seen");
+                switches.getFirst().fire();
                 return null;
             });
             awaitTrue(() -> fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
@@ -770,17 +775,11 @@ class PerspectiveShellTest {
         return candles;
     }
 
-    private static java.util.Optional<Label> findAction(Node root, String icon, int rowIndex) {
-        return root.lookupAll(".table-action").stream().map(Label.class::cast)
-                .filter(label -> icon.equals(label.getText()))
-                .filter(label -> label.getParent() instanceof TableCell<?, ?> cell && cell.getIndex() == rowIndex)
+    /** The star in a row of the search results. */
+    private static java.util.Optional<demo.ui.fx.watchlist.StarButton> star(Node root, int rowIndex) {
+        return root.lookupAll("#search-results .watchlist-star").stream().map(demo.ui.fx.watchlist.StarButton.class::cast)
+                .filter(button -> button.getParent() instanceof TableCell<?, ?> cell && cell.getIndex() == rowIndex)
                 .findFirst();
-    }
-
-    private static void clickAction(Node root, String icon, int rowIndex) {
-        Label action = findAction(root, icon, rowIndex).orElseThrow();
-        action.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
-                false, false, false, false, true, false, false, true, false, false, null));
     }
 
     /** Task bar icons in the given state: "active", "covered" or "minimized". */
@@ -813,6 +812,14 @@ class PerspectiveShellTest {
         return new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(),
                 type == MouseEvent.MOUSE_RELEASED ? MouseButton.PRIMARY : primary ? MouseButton.PRIMARY : MouseButton.NONE, 1,
                 false, false, false, false, primary, false, secondary, false, false, false, null);
+    }
+
+    /** The switches between chart and multi-timeframe view that can be seen, one in every chart window. */
+    private static List<javafx.scene.control.ToggleButton> timeframeSwitches(PerspectiveHost host) {
+        return host.active().panels().lookupAll("#chart-timeframes").stream().filter(node -> {
+            for (javafx.scene.Node at = node; at != null; at = at.getParent()) if (!at.isVisible()) return false;
+            return true;
+        }).map(node -> (javafx.scene.control.ToggleButton) node).toList();
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {

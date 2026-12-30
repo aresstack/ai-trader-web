@@ -107,10 +107,13 @@
 .tool-split, .tool-column { -fx-background-color: -at-bg; -fx-padding: 2; }
 .tool-split > .split-pane-divider, .tool-column > .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 2 0 2; }
 .tool-column > .split-pane-divider { -fx-padding: 2 0 2 0; }
-.tool-window {
-    -fx-background-color: -at-surface;
+/* The shadow around a window is four soft edges, one inside the other. A shadow made with -fx-effect looks the same, but
+   then the whole window is painted anew and blurred whenever a single price in it changes. */
+.tool-window, .panel-frame {
+    -fx-background-color: -at-shadow-far, -at-shadow-wide, -at-shadow-near, -at-shadow-edge, -at-surface;
+    -fx-background-insets: -4 -6 -8 -6, -2 -4 -6 -4, 0 -2 -4 -2, 1 -1 -3 -1, 0;
+    -fx-background-radius: 6, 4, 2, 1, 0;
     -fx-border-color: -at-panel-border; -fx-border-width: 1;
-    -fx-effect: -at-panel-shadow;
 }
 .tool-header {
     -fx-padding: 0 3 0 8;
@@ -138,7 +141,14 @@
 .icon-button.tool-off .icon { -fx-opacity: 0.35; }
 .icon-button.drawing-active { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .icon-button.drawing-active .icon { -fx-stroke: -at-accent; }
-.icon-button.watchlist-on .icon, .icon-button.watchlist-on:hover .icon { -fx-fill: -at-warn; -fx-stroke: -at-warn; }
+/* The watchlist star: filled on every list that counts, hatched on some of them (see also .watch-star in research-watchlist.css). */
+.icon-button.watchlist-on .icon, .icon-button.watchlist-on:hover .icon { -fx-fill: -at-favourite; -fx-stroke: -at-favourite; }
+.icon-button.watchlist-partly .icon, .icon-button.watchlist-partly:hover .icon { -fx-stroke: -at-favourite; -fx-stroke-width: 1.9; -fx-fill: -at-favourite-partly; }
+/* In a table row, no higher than the text beside it. */
+.icon-button.row-button { -fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; }
+/* The menu below a star: a tick for each list. The small star beside a name marks the standard list. */
+.watch-ticks .check-box, .watch-ticks .menu-item:focused .check-box { -fx-text-fill: -at-text; -fx-graphic-text-gap: 6; -fx-content-display: right; }
+.standard-star .icon { -fx-stroke: -at-favourite; -fx-fill: -at-favourite; }
 .toolbar { -fx-padding: 0 6; -fx-spacing: 6; -fx-alignment: center-left; -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30; }
 .toolbar .combo-box-base, .toolbar .text-field, .toolbar .date-picker, .toolbar .button, .toolbar .toggle-button, .compact-combo {
     -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-font-size: 11px; }
@@ -171,11 +181,6 @@
 .compact-instrument-search { -fx-padding: 0; }
 .workspace-area > .split-pane { -fx-background-color: -at-bg; -fx-padding: 0; }
 .workspace-area .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 2 0 2; }
-.panel-frame {
-    -fx-background-color: -at-surface;
-    -fx-border-color: -at-panel-border; -fx-border-width: 1;
-    -fx-effect: -at-panel-shadow;
-}
 .panel-header {
     -fx-padding: 0 3 0 8;
     -fx-background-color: -at-chrome;
@@ -265,7 +270,20 @@
 /* On the cells, never on their .text: JavaFX would leave black writing behind once the row is no longer chosen. */
 .table-row-cell:filled:selected .table-cell, .table-row-cell:filled:selected .label,
 .list-cell:filled:selected, .list-cell:filled:selected .label { -fx-text-fill: -at-text; }
+/* Gain and loss keep their colour in the chosen row, in every table and list. */
+.table-row-cell:filled:selected .price-up,
+.list-cell:filled:selected .price-up, .list-cell:filled:selected.price-up { -fx-text-fill: -at-up; }
+.table-row-cell:filled:selected .price-down,
+.list-cell:filled:selected .price-down, .list-cell:filled:selected.price-down { -fx-text-fill: -at-down; }
 .table-cell { -fx-padding: 0 6; -fx-border-color: transparent; }
+/* What names the row stands still while the rest is scrolled sideways below it (TableColumns.scrolls). */
+.table-row-cell:filled .table-cell:pinned { -fx-background-color: -at-surface; -fx-border-color: transparent -at-border transparent transparent; }
+.table-row-cell:filled:odd .table-cell:pinned { -fx-background-color: -at-table-stripe; }
+.table-row-cell:filled:hover .table-cell:pinned { -fx-background-color: -at-surface, -at-hover; }
+.table-row-cell:filled:selected .table-cell:pinned { -fx-background-color: -at-surface, -at-selection; }
+.table-view .column-header:pinned { -fx-background-color: -at-surface, -at-table-header; }
+/* An order that is over steps back behind those that still wait. */
+.table-row-cell.order-over .table-cell { -fx-text-fill: -at-text-muted; }
 .table-view .placeholder .label, .list-view .placeholder .label { -fx-text-fill: -at-text-faint; }
 .table-view:focused, .list-view:focused { -fx-background-insets: 0; }
 /* Figures stand right-aligned below a right-aligned title (TableColumns.numbers). */
@@ -297,6 +315,8 @@
 .tree-table-row-cell:filled:hover { -fx-background-color: -at-hover; }
 .tree-table-row-cell:filled:selected { -fx-background-color: -at-selection; }
 .tree-table-row-cell:filled:selected .tree-table-cell, .tree-table-row-cell:filled:selected .label { -fx-text-fill: -at-text; }
+.tree-table-row-cell:filled:selected .price-up { -fx-text-fill: -at-up; }
+.tree-table-row-cell:filled:selected .price-down { -fx-text-fill: -at-down; }
 .tree-table-cell { -fx-padding: 0 5; -fx-border-color: transparent; -fx-text-fill: -at-text; }
 .tree-table-view .placeholder .label { -fx-text-fill: -at-text-faint; }
 .tree-table-view:focused { -fx-background-insets: 0; }

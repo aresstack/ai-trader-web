@@ -1,8 +1,6 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
-import com.aresstack.aitrader.application.evidence.Evidence;
-import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -10,6 +8,7 @@ import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.RefusedIdea;
@@ -59,7 +58,6 @@ class IdeasInProgramTest {
     private static final AccountId BANK = new AccountId("DEMO-DEPOT-1");
     @TempDir Path home;
     private DemoDesk program;
-    private long calmSince;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
@@ -119,15 +117,6 @@ class IdeasInProgramTest {
         Thread.sleep(500);
     }
 
-    /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
-    private boolean settled() {
-        EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        boolean calm = measured.state() == EvidenceStatus.State.READY && measured.securities() > 66 && desk().pending().isEmpty() && !desk().ideas().progress().running();
-        if (!calm) calmSince = 0;
-        else if (calmSince == 0) calmSince = System.nanoTime();
-        return calm && System.nanoTime() - calmSince > 1_200_000_000L;
-    }
-
     private ProductTable.Way way(TraderProfile.Product kind) throws Exception {
         return onFx(() -> control("idea-products", ProductTable.class).orElseThrow().getItems().stream().filter(way -> way.kind() == kind).findFirst().orElseThrow());
     }
@@ -173,7 +162,7 @@ class IdeasInProgramTest {
     @Test void anIdeaIsExplainedPractisedWatchedAndPutAside() throws Exception {
         program = DemoDesk.open(home);
         await("the first ideas", () -> !board().buy().isEmpty());
-        await("all prices are looked at", this::settled);
+        IdeasAtRest.await(program);
         PracticeDesk practice = program.services().find(PracticeDesk.class).orElseThrow();
         List<?> bankOrders = List.copyOf(program.account().orders(BANK));
         List<?> practiceOrders = List.copyOf(practice.broker().practiceOrders(practice.account()));
@@ -239,6 +228,37 @@ class IdeasInProgramTest {
         Thread.sleep(300);
         program.shot("ideas-dark-large.png");
 
+        // A chart that shows the same is not painted anew when the window around it is laid out.
+        onFx(() -> {
+            IdeaChart chart = (IdeaChart) program.stage().getScene().lookup(".idea-chart");
+            List<Node> painted = List.copyOf(chart.getChildrenUnmodifiable());
+            chart.requestLayout();
+            chart.layout();
+            assertTrue(painted.size() > 8 && painted.equals(chart.getChildrenUnmodifiable()), "painted anew: " + painted);
+            return null;
+        });
+
+        // Two advisors weigh it up, only when they are asked, and with nothing but the figures of the idea.
+        assertFalse(onFx(() -> control("idea-speech-pro", Label.class).isPresent()), "nobody speaks unasked");
+        press("idea-weigh");
+        await("they think about it", () -> onFx(() -> control("idea-weigh", ButtonBase.class).orElseThrow().isDisabled()));
+        program.shot("ideas-weighing.png");
+        await("both have spoken", () -> !text("idea-speech-pro").isEmpty() && !text("idea-speech-contra").isEmpty());
+        assertTrue(text("idea-speech-pro").contains(best.reasons().getFirst().text().replace('\u00a0', ' ').split("(?<=[^\\d]\\.) ")[0]), text("idea-speech-pro"));
+        IdeaProduct spoken = best.product(TraderProfile.Product.WARRANT).orElseThrow();
+        assertTrue(text("idea-speech-pro").contains("bringt dir dein Optionsschein etwa " + Math.round(spoken.chancePercent()) + " %"), text("idea-speech-pro"));
+        assertTrue(text("idea-speech-contra").contains("Am Stopp verlierst du mit dem Optionsschein etwa " + Math.round(spoken.riskPercent()) + " %"), text("idea-speech-contra"));
+        assertTrue(tool("ideas_explain", Map.of()).contains("Handel dagegen: " + text("idea-speech-contra")), "an advisor who is asked later knows what was said");
+        Thread.sleep(300);
+        program.shot("ideas-weighed-dark.png");
+        onFx(() -> {
+            ThemeManager.get().preview(Theme.METAL);
+            return null;
+        });
+        size(1366, 768);
+        program.shot("ideas-weighed-small.png");
+        size(1920, 1080);
+
         // Two clicks into the practice account: the ticket is filled in with the warrant, the user sends it.
         press("idea-practice");
         await("the ticket of the practice account", () -> text("order-practice-origin").startsWith("Idee: "));
@@ -287,6 +307,10 @@ class IdeasInProgramTest {
         String judged = tool("ideas_explain", Map.of("idea", paper.instrument().wkn()));
         assertTrue(judged.startsWith("Position " + held.position().label()) && judged.contains(held.title() + "."), judged);
         assertTrue(tool("ideas_explain", Map.of()).startsWith("Im Fenster gewählt: Position " + held.position().label()));
+        press("idea-weigh");
+        await("keep or sell", () -> !text("idea-speech-pro").isEmpty() && !text("idea-speech-contra").isEmpty());
+        Thread.sleep(300);
+        program.shot("ideas-held-weighed.png");
         press("idea-sell");
         await("the sale is filled in", () -> onFx(() -> program.context().accountOverview().practising() && control("order-sell", ToggleButton.class).orElseThrow().isSelected())
                 && number("order-quantity") != null && number("order-quantity").compareTo(IdeaActions.pieces(held)) == 0);

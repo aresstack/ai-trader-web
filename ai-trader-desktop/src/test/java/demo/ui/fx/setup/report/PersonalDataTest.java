@@ -96,6 +96,16 @@ class PersonalDataTest {
         assertEquals("WKN Wertpapier 3 und WKN Wertpapier 4", clean("WKN DEMZ77 und WKN 123456"));
     }
 
+    @Test void aCompanyIsRecognisedByItsFirstWordAsInAHeadline() {
+        PersonalData shares = new PersonalData(new Known(List.of(), List.of(new Instrument("1", "Lumoptic Devices Inc", "", "USD"),
+                new Instrument("2", "Marlowick AG", "", "EUR"), new Instrument("3", "Marlowick Motors AG", "", "EUR"),
+                new Instrument("4", "Call Pantrivo 80 September 2026", "", "EUR"), new Instrument("5", "Deutsche Demowerke AG", "", "EUR")), "", "", ""));
+        assertEquals("Wertpapier 1 hebt die Prognose an", shares.clean("Lumoptic hebt die Prognose an", true));
+        assertEquals("Wertpapier 2 und Wertpapier 3", shares.clean("Marlowick Motors und Marlowick", true));
+        // Half the list is called by its country, and what a bank issues by its kind.
+        assertEquals("Deutsche Börse: Call gekauft", shares.clean("Deutsche Börse: Call gekauft", true));
+    }
+
     @Test void securitiesStayWhenWanted() {
         assertEquals("Demo Industrie AG (" + INDUSTRY.isin() + "): Depot [Konto]", data.clean("Demo Industrie AG (" + INDUSTRY.isin() + "): Depot 7000123456", false));
     }
@@ -108,13 +118,14 @@ class PersonalDataTest {
     }
 
     @Test void theWordsOfAWindowAreJudgedByThemselves() {
-        assertTrue(data.in("Depot 7000123456", PersonalData.LOGINS));
+        assertTrue(data.in("Depot 7000123456", PersonalData.PRIVATE));
+        assertTrue(data.in("C:\\Users\\Erika\\Sicherungen", PersonalData.PRIVATE));
         assertTrue(data.in("Demo Industrie AG", PersonalData.SECURITIES));
-        assertFalse(data.in("Demo Industrie AG", PersonalData.LOGINS));
+        assertFalse(data.in("Demo Industrie AG", PersonalData.PRIVATE));
         // A price and the name of a page are nobody's secret.
-        assertFalse(data.in("97,02 €", PersonalData.LOGINS));
-        assertFalse(data.in("Einstellungen unter „Kürzel“", PersonalData.LOGINS));
-        assertFalse(data.in(null, PersonalData.LOGINS));
+        assertFalse(data.in("97,02 €", PersonalData.PRIVATE));
+        assertFalse(data.in("Einstellungen unter „Kürzel“", PersonalData.PRIVATE));
+        assertFalse(data.in(null, PersonalData.PRIVATE));
     }
 
     @Test void everyStandInIsRecognised() {

@@ -103,7 +103,8 @@ public final class SubscriptionsView extends BorderPane implements AutoCloseable
         table.setId("subscription-table");
         table.setPlaceholder(new Label(subscriptions == null ? "Nachrichten-Abos sind nicht eingerichtet." : "Es läuft kein Abo."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Name", 150, NewsSubscription::label));
+        TableColumn<NewsSubscription, String> name = column("Name", 150, NewsSubscription::label);
+        table.getColumns().add(name);
         table.getColumns().add(column("Art", 60, subscription -> subscription.kind().label()));
         table.getColumns().add(column("Von", 110, NewsSubscription::createdBy));
         table.getColumns().add(column("Seit", 70, subscription -> DAY.format(subscription.createdAt())));
@@ -113,7 +114,8 @@ public final class SubscriptionsView extends BorderPane implements AutoCloseable
         }));
         table.getColumns().add(column("Meldungen", 80, subscription -> String.valueOf(subscriptions.state(subscription.id()).items())));
         TableColumn<NewsSubscription, String> purpose = column("Wofür", 220, NewsSubscription::purpose);
-        // An advisor gives the user's own securities as the reason.
+        // What the user wants to read about, and why: an advisor gives the user's own securities as the reason.
+        Confidential.mark(name);
         Confidential.mark(purpose);
         table.getColumns().add(purpose);
         table.setRowFactory(view -> new TableRow<>() {

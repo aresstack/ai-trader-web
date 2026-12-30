@@ -164,13 +164,21 @@ woher es sein Instrument hat, und ihr Menü ändert das. Alle diese Fenster erbe
 | durchgestrichen | eigenes Instrument, gespeichert unter `"@" + panelId` | `null` |
 
 **Wer führt.** Es führt das Fenster, in dem der Nutzer zuletzt gearbeitet hat, sofern es ein eigenes Instrument oder eine
-Farbe hat, egal ob es in der Mitte oder an der Seite steht (`ActiveWindows`). Wird es geschlossen, geparkt oder selbst verknüpft,
-übernimmt das vorige. Ein verknüpftes Fenster führt nie, und ein Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts.
+Farbe hat, egal ob es in der Mitte oder an der Seite steht (`ActiveWindows`). Durchgestrichen heißt nur, dass ein Fenster nicht
+folgt; führen kann es trotzdem. Wird das führende Fenster geschlossen, geparkt oder ausgeblendet, übernimmt das vorige. Wird es selbst
+verknüpft, ändert sich nichts: Sein Instrument bleibt in ihm und in allen verknüpften Fenstern stehen, bis der Nutzer sich einem anderen
+Fenster zuwendet oder etwas in einer Liste wählt. Was dahinter liegt, spielt keine Rolle. Ein verknüpftes Fenster führt nie, und ein
+Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts.
 Nach jedem Command gibt der Bus das Instrument des führenden Fensters an die verknüpften weiter (`followFocus`).
 
 **Wahl in einer Liste.** Ein Klick in Watchlist, Depot, Suche oder Index setzt die Gruppe A (`DEFAULT_GROUP`). Sie ist keine
 Gruppe von Fenstern mehr, sondern die letzte Wahl in einer Liste. Ihr folgen auch alle Fenster mit Kette ohne Farbe, bis der
-Nutzer sich einem führenden Fenster zuwendet. Das Orderticket und die Finder hören weiter direkt auf A.
+Nutzer sich einem führenden Fenster zuwendet. Die Finder hören weiter direkt auf A.
+
+**Die Ordermaske** (`OrderPanel`) folgt wie ein Fenster mit Kette ohne Farbe, damit niemand einen Chart ansieht und ein anderes
+Papier kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der Nutzer ihn dort selbst gewählt hat; sonst gilt der
+übliche. Eingaben gehören zu ihrem Papier: Ein anderes beginnt leer, und eine angefangene Order steht wieder da, sobald ihr
+Papier zurück ist, eine halbe Stunde lang auch über den Link „Angefangene Order“. Ein `PrepareOrder` gilt der letzten Wahl in A.
 
 **Andere Perspektive.** Beim Wechsel behält eine Farbe ihr Instrument. Führt drüben kein Fenster, kommt das Instrument mit, mit dem
 der Nutzer gerade gearbeitet hat. Aus einer abgetrennten Perspektive (`CreatePerspective(name, vorlage, apart)`, so läuft eine
@@ -185,7 +193,8 @@ kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 | Instrument im Titel eingeben oder hineinziehen | ein verknüpftes Fenster wird unverknüpft, ein unverknüpftes wechselt sein Instrument, bei einer Farbe wechselt die ganze Farbe | `AssignInstrument(panelId, …)` |
 | Doppelklick auf eine Aktie, Treffer der Suche | neuer Chart mit eigenem Instrument (durchgestrichene Kette) an dem Platz, der zu Charts passt | `OpenInstrumentPanel.of(CHART, …)` |
 | Doppelklick auf einen Handelsplatz | neuer Chart an genau diesem Platz; er behält ihn auch nach einem Neustart (`Selection.venueChosen`) | `OpenInstrumentPanel.at(CHART, …)` |
-| Kette ohne Farbe oder Farbe wählen | das Fenster zeigt, was die Gruppe zeigt; das erste Fenster einer Farbe bringt sein Instrument mit | `LinkPanel(panelId, group)` |
+| Kette ohne Farbe wählen | das Fenster mit dem Fokus behält sein Instrument, bis anderswo etwas gewählt wird; ein anderes zeigt, was die verknüpften Fenster zeigen | `LinkPanel(panelId, FOKUS)` |
+| Farbe wählen | das Fenster zeigt, was die Farbe zeigt; das erste Fenster einer Farbe bringt sein Instrument mit | `LinkPanel(panelId, group)` |
 | durchgestrichene Kette wählen | das Fenster kehrt zu seinem letzten eigenen Instrument zurück; es bleibt gemerkt, solange das Fenster verknüpft ist | `LinkPanel(panelId, null)` |
 
 **Speichern.** Das eigene Instrument steht als `selection` am Fenster (`PanelConfiguration.selection`), weil Fenster-IDs bei jedem
@@ -233,7 +242,8 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `ShowExplorer` / `ShowAssistant` | `visible` | |
 | `SwitchWorkspace` | `workspaceId` | lädt gespeicherte Anordnung |
 | `SaveWorkspace` | `workspaceId`, `name` | |
-| `AddToWatchlist` / `RemoveFromWatchlist` | `watchlistId`, `listingId` | nutzt bestehende `WatchlistStore` |
+| `AddToWatchlist` / `RemoveFromWatchlist` | `watchlistId`, `listingId`, beim Hinzufügen auch `place` | nutzt bestehende `WatchlistStore`; ohne `watchlistId` gilt die Liste, von der die Sterne sprechen |
+| `MoveWatchlistEntries` | `fromId`, `toId`, `listingIds`, `place` | verschiebt Werte in eine andere Liste oder an eine andere Stelle derselben; rückgängig mit `Strg+Z` |
 | `PrepareOrder` | `group`, `side`, `type`, `quantity`, `limit`, `stop`, `validUntil` | füllt das Orderticket **unverbindlich**; keine Übermittlung |
 | `OpenNewsArticle` | `articleId` | zeigt Artikel im News-Panel |
 | `Connect` / `Disconnect` | – | Brokersitzung; `Connect` erfordert weiterhin photoTAN durch den Nutzer |
@@ -544,7 +554,7 @@ und Einstellungen (Volumen, Zurücksetzen, alle Zeiträume) als Icons. Handelspl
 Intervall werden zuerst automatisch nach den Standardregeln gewählt. Die Instrumentsuche
 erscheint nur bei unverknüpften Charts in der Kopfzeile.
 
-### Multi-Timeframe-Analyse (`ai-trader-analysis`, Paket `timeframe`)
+### Multi-Timeframe-Ansicht (`ai-trader-analysis`, Paket `timeframe`)
 
 Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikatoren
 (Ta4j), Vergleiche und Strategien. `Timeframe` ist eine Zweierpotenz-Leiter (8J, 4J, 2J, 1J,
@@ -684,10 +694,12 @@ Kennzahlen kompakt in einer Zeile über dem Chart. Die Ebenen (`AnalysisLayer`) 
 Zahnradmenü, gespeichert in den Timeframe-Präferenzen; Quelle ist die längste geladene
 Tageshistorie (8J, sonst die nächste). Relative Stärke gegen Branche oder Index fehlt noch,
 weil dafür eine Vergleichsreihe nötig ist.
-Die Analyse ist ein Modus des Chartfensters, keine eigene Fensterart: `ChartPanel` hält
-`HistoricalChartView` und (bei Bedarf) `MultiTimeframeView` übereinander und zeigt rechts in
-der Titelleiste, direkt vor den Fensteraktionen, den Umschalter „Analyse“ (`ToggleSwitch`,
-ein Schalter mit Schiebeknopf wie in Systemeinstellungen). An: Multi-Timeframe-Analyse des
+Die Multi-Timeframe-Ansicht ist ein Modus des Chartfensters, keine eigene Fensterart: `ChartPanel` hält
+`HistoricalChartView` und (bei Bedarf) `MultiTimeframeView` übereinander. Der Umschalter (`TimeframeSwitch`, ein
+Knopf mit Symbol) sitzt oben links im Chart rechts neben dem Volumen und in beiden Ansichten an derselben Stelle,
+damit ein zweiter Klick zurückführt; im Titel des Fensters steht er nicht. In sehr schmalen Fenstern bietet ihn das
+Menü der Chart-Einstellungen an. Für die Berater und die Trading-Schule heißt die Einstellung
+„Multi-Timeframe-Ansicht“ (`TimeframeSwitch.NAME`). An: alle Zeiträume des
 Instruments im selben Fenster; aus: der klassische Chart mit allen Einstellungen, Indikatoren
 und Zeichnungen, die währenddessen unangetastet bleiben. Instrument, Handelsplatz, Geometrie
 und Gruppe bleiben erhalten. Der Zustand ist `ChartSettings.analysis`, wird über

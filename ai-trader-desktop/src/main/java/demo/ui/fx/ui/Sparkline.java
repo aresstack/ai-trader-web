@@ -73,8 +73,7 @@ public final class Sparkline extends Region {
         base = reference == null ? Double.NaN : reference.doubleValue();
         double from = reference != null ? base : this.values.length == 0 ? 0 : this.values[0];
         double last = this.values.length == 0 ? 0 : this.values[this.values.length - 1];
-        getStyleClass().removeAll("up", "down", "flat");
-        getStyleClass().add(last > from ? "up" : last < from ? "down" : "flat");
+        StyleSwitch.choose(this, last > from ? "up" : last < from ? "down" : "flat", "up", "down", "flat");
         requestLayout();
     }
 

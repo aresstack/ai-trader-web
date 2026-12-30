@@ -17,6 +17,10 @@ public final class CompanyNames {
             "inhaber", "aktiengesellschaft", "vz", "vzo", "st", "na", "on", "o", "n", "reg", "class", "cl", "a", "b", "c", "common", "stock",
             "shares", "ordinary", "sponsored", "and", "&", "und", "the", "new", "del");
 
+    /** Words that name half the list, not one company. */
+    private static final Set<String> COMMON = Set.of("deutsche", "american", "united", "general", "first", "the", "demo", "bank",
+            "international", "global", "royal", "national", "european", "new", "swiss", "west", "north", "south");
+
     private static final Set<String> AMERICAN = Set.of("inc", "incorporated", "corp", "corporation");
     private static final Set<String> EUROPEAN = Set.of("ag", "aktiengesellschaft", "se", "sa", "nv", "ab", "asa", "oyj", "spa", "kgaa", "kg", "gmbh");
 
@@ -36,6 +40,12 @@ public final class CompanyNames {
         String text = String.join(" ", words);
         while (text.endsWith(",") || text.endsWith("-") || text.endsWith("&")) text = text.substring(0, text.length() - 1).strip();
         return text;
+    }
+
+    /** The first word of a short name where it stands for the company alone, e.g. "Siemens" of "Siemens Energy"; empty otherwise. */
+    public static String firstWord(String shortName) {
+        String first = shortName.split(" ")[0].replaceAll("[,.]+$", "");
+        return first.length() >= 4 && !first.equals(shortName) && !COMMON.contains(first.toLowerCase(Locale.ROOT)) ? first : "";
     }
 
     /** What to call the company of an event: its short name, else its ticker or ISIN. */

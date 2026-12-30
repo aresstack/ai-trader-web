@@ -131,6 +131,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }
     }
     private final javafx.scene.layout.HBox quick = new demo.ui.fx.ui.TrimRow(2);
+    /** Turns the window into another view of the same security; null where the chart is all there is. */
+    private javafx.scene.control.ToggleButton viewSwitch;
     private final com.aresstack.aitrader.analysis.indicator.IndicatorEngine engine =
             new com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine();
     private final demo.ui.fx.chart.IndicatorPopup indicatorPopup = new demo.ui.fx.chart.IndicatorPopup();
@@ -772,7 +774,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (getScene() != null) dialog.initOwner(getScene().getWindow());
             return dialog.showAndWait();
         });
-        chart.setOnDrawingMenu((x, y) -> withActions(drawingMenu.drawingMenu()).show(chart, x, y));
+        chart.setOnDrawingMenu((x, y) -> drawingMenu(x, y).show(chart, x, y));
         chart.setOnPatternMenu((matches, x, y) -> withActions(patternMenu(matches)).show(chart, x, y));
         chart.setOnGlowMenu((found, at) -> withActions(glowMenu(found)).show(chart, at.getX(), at.getY()));
         chart.setOnSpotMenu(spot -> spotMenu(spot).show(chart, spot.screenX(), spot.screenY()));
@@ -780,7 +782,33 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     // ── Right click and price lines ────────────────────────────
 
+    /**
+     * A drawing the user has clicked with the right button.
+     *
+     * @param price the price under the mouse, or null below the price area
+     */
+    public record DrawingSpot(com.aresstack.aitrader.analysis.drawing.Drawing drawing, java.math.BigDecimal price, double screenX, double screenY) {
+    }
+
+    private java.util.function.Function<DrawingSpot, List<MenuItem>> drawingActions = spot -> List.of();
     private java.util.function.Function<java.math.BigDecimal, List<MenuItem>> spotActions = price -> List.of();
+
+    /** What the program offers for a drawing, above the entries that change how it looks. */
+    public void setDrawingActions(java.util.function.Function<DrawingSpot, List<MenuItem>> actions) {
+        drawingActions = actions == null ? spot -> List.of() : actions;
+    }
+
+    /** The menu of the drawing that is selected. */
+    javafx.scene.control.ContextMenu drawingMenu(double screenX, double screenY) {
+        javafx.scene.control.ContextMenu menu = drawingMenu.drawingMenu();
+        List<MenuItem> actions = chart.drawings().selected()
+                .map(drawing -> drawingActions.apply(new DrawingSpot(drawing, chart.spot().price(), screenX, screenY))).orElse(List.of());
+        if (!actions.isEmpty()) {
+            menu.getItems().add(0, new SeparatorMenuItem());
+            menu.getItems().addAll(0, actions);
+        }
+        return withActions(menu);
+    }
 
     /**
      * What the program offers for the charted security at a price: the common entries every window with
@@ -1369,6 +1397,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         playMusic.setDisable(music.isDisable());
         playMusic.setOnAction(event -> music.fire());
         items.add(playMusic);
+        if (viewSwitch != null) {
+            CheckMenuItem other = new CheckMenuItem(viewSwitch.getAccessibleText());
+            other.setSelected(viewSwitch.isSelected());
+            other.setOnAction(event -> viewSwitch.fire());
+            items.add(other);
+        }
         MenuItem reset = new MenuItem("Neueste Kerzen zeigen");
         reset.setOnAction(event -> latest.fire());
         items.add(reset);
@@ -1796,7 +1830,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * colour and showing its symbol (its short name while no symbol is drawn yet). A click hides
      * or shows the indicator (a hidden one keeps its box, without the filling), a right-click
      * offers colour, parameters and removal; name and parameters are in the tooltip. Same list
-     * as the indicator popup, so there is one configuration.
+     * as the indicator popup, so there is one configuration. The switch to the other view of the window
+     * stands right of the volume.
      */
     private void rebuildQuickBar() {
         quick.getChildren().clear();
@@ -1837,9 +1872,21 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             quick.getChildren().add(box);
         }
         quick.getChildren().addAll(comparison.boxes());
+        if (viewSwitch != null) quick.getChildren().add(indicators.contains(VOLUME) ? 1 : 0, viewSwitch);
         boolean any = !quick.getChildren().isEmpty();
         quick.setVisible(any);
         quick.setManaged(any);
+    }
+
+    /** Puts the switch to another view of the window beside the volume; the settings menu offers it as well. */
+    public void setViewSwitch(javafx.scene.control.ToggleButton toggle) {
+        viewSwitch = toggle;
+        rebuildQuickBar();
+    }
+
+    /** How far from the left edge the switch stands, for its counterpart in the other view. */
+    public javafx.beans.value.ObservableNumberValue viewSwitchX() {
+        return quick.layoutXProperty().add(viewSwitch.layoutXProperty());
     }
 
     private void showReadout(Label label, String text) {

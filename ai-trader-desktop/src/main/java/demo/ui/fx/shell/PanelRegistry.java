@@ -84,7 +84,10 @@ public final class PanelRegistry implements AutoCloseable {
             case WorkspaceEvent.PanelConfigured configured -> apply(configured.panel());
             case WorkspaceEvent.PanelMoved moved -> apply(moved.panel());
             case WorkspaceEvent.PanelDockingChanged changed -> apply(changed.panel());
-            case WorkspaceEvent.InstrumentSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
+            case WorkspaceEvent.InstrumentSelected selected -> {
+                route(selected.group(), selected.selection(), selected.sourcePanelId());
+                demo.ui.fx.assistant.AdvisorComposer.get().refresh();
+            }
             case WorkspaceEvent.ListingSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
             default -> { }
         }
