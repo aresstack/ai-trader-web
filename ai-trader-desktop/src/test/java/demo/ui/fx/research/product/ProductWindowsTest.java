@@ -10,6 +10,7 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.WindowTitle;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -213,13 +214,15 @@ class ProductWindowsTest {
         desk = DemoDesk.open(home);
         try {
             size(1920, 1080);
-            open(PanelKind.CHART, PanelKind.ANALYSTS, PanelKind.COMPANY);
+            open(PanelKind.CHART, PanelKind.QUOTE, PanelKind.ANALYSTS, PanelKind.COMPANY);
             click(desk.instrument("DEMO-DC1"));
             await("the marks of the one held", () -> marked("DEMO01: "));
             assertFalse(marked("DEMO02: "));
+            await("the time and the movement it needs, below its price", () -> need().startsWith("Die Aktie darf bis 19. Juni noch "));
             await("ratings, which are found by the ISIN of the share", () -> read(PanelKind.ANALYSTS).contains("Musterbank"));
             click(desk.instrument("DEMO-DC2"));
             await("the marks of the one looked at", () -> marked("DEMO02: "));
+            await("what the one needs that nobody holds", () -> need().matches("Kaufst du jetzt, (muss|darf) die Aktie bis 19\\. Juni .*"));
             assertEquals("Chart: Demo Industrie AG", name(PanelKind.CHART));
 
             // The multi-timeframe view in the same window has the prices of the share too.
@@ -229,9 +232,17 @@ class ProductWindowsTest {
             click(desk.instrument("DEMO-OC1"));
             await("the other share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG"));
             await("its times compared", this::compared);
+            click(desk.instrument("DEMO-A"));
+            await("a share needs nothing", () -> need().isEmpty());
         } finally {
             desk.close();
         }
+    }
+
+    /** What the quote window says about the time and the movement the warrant still needs. */
+    private String need() throws Exception {
+        return onFx(() -> panel(PanelKind.QUOTE).lookup("#product-sentence") instanceof Labeled sentence && Ui.inSight(sentence)
+                ? sentence.getText().replace('\u00a0', ' ') : "");
     }
 
     private boolean compared() throws Exception {

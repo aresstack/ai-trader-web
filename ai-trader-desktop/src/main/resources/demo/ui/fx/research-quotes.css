@@ -88,6 +88,8 @@
 .quote-card .quote-underlying { -fx-padding: 3 10 3 10; -fx-background-color: -at-hover; }
 .quote-card .quote-underlying .hyperlink { -fx-font-size: 12px; -fx-padding: 0; -fx-border-width: 0; }
 .quote-card .quote-underlying .label { -fx-font-size: 12px; -fx-font-weight: bold; }
+.quote-card .product-view.product-line { -fx-padding: 4 10 4 10; }
+.quote-card:narrow .product-view.product-line { -fx-padding: 3 8 3 8; }
 .hyperlink.quote-origin { -fx-border-width: 0; -fx-underline: false; }
 .hyperlink.quote-origin:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
 
