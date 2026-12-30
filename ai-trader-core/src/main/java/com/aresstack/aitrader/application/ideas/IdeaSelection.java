@@ -41,8 +41,9 @@ import java.util.stream.Stream;
  *   <li>hard exclusions: a rule that has clearly lost money so far, too little traded, a penny stock, a quarterly
  *       report within two trading days, too wide a gap between bid and ask, a stop closer than the price moves on an
  *       ordinary day, a chance below twice the risk;</li>
- *   <li>points: reasons of different origin count fully, further ones of the same origin half; a measured
- *       advantage adds, objections subtract;</li>
+ *   <li>points: reasons of different origin count fully, each further one of the same origin half of the one before,
+ *       because five signs in one chart are not five independent signs; a measured advantage adds, objections
+ *       subtract;</li>
  *   <li>at most {@value #MOST} ideas, at most {@value #PER_SECTOR} of one branch.</li>
  * </ol>
  *
@@ -382,9 +383,9 @@ public final class IdeaSelection {
             for (int i = 0; i < reasons.size(); i++) {
                 IdeaReason reason = reasons.get(i);
                 SourceWeight weight = context.weights().apply(reason.source());
-                int points = (int) Math.round(reason.points() * weight.factor() * (i == 0 ? 1 : 0.5));
+                int points = (int) Math.round(reason.points() * weight.factor() * Math.pow(0.5, i));
                 String text = origin.label() + ": " + context.sourceName().apply(reason.source());
-                if (i > 0) text += " (weiterer Grund gleicher Art, zählt halb)";
+                if (i > 0) text += " (weiterer Grund gleicher Art, zählt " + (i == 1 ? "halb" : i == 2 ? "ein Viertel" : "kaum noch") + ")";
                 if (weight.factor() < 1) text += " (halbes Gewicht)";
                 if (points > 0) lines.add(new ScoreLine(text, points));
             }
