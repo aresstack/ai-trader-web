@@ -97,6 +97,13 @@ public final class QuoteText {
         return moment(time, now, zone);
     }
 
+    /** The same as part of a sentence, for less than an hour: "gerade eben", "vor 20 Sekunden", "vor 1 Minute", "vor 12 Minuten". */
+    public static String ago(Instant time, Instant now) {
+        long seconds = Math.max(0, Duration.between(time, now).toSeconds());
+        if (seconds < 10) return "gerade eben";
+        return seconds < 60 ? "vor " + seconds / 10 * 10 + " Sekunden" : seconds < 120 ? "vor 1 Minute" : "vor " + seconds / 60 + " Minuten";
+    }
+
     /** A time of today, or with its day. */
     public static String moment(Instant time, Instant now, ZoneId zone) {
         return (LocalDate.ofInstant(time, zone).equals(LocalDate.ofInstant(now, zone)) ? TIME : DAY_TIME).format(time.atZone(zone));
