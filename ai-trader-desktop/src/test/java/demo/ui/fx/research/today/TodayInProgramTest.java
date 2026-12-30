@@ -181,6 +181,11 @@ class TodayInProgramTest {
     }
 
     @Test void aHeadlineAndAnAlarmLeadToTheirRows() throws Exception {
+        // With the chart of another security in front, the news window would show the news of that one only.
+        TodayLine news = lines(NewsCard.KEY).getFirst();
+        TodayLine other = lines(MoversCard.KEY).stream().filter(line -> !line.target().instrument().equals(news.target().instrument())).findFirst().orElseThrow();
+        clickLine(MoversCard.KEY, other.key());
+        await("the chart is open", () -> open(PanelKind.CHART));
         for (Map.Entry<String, String> place : Map.of(NewsCard.KEY, "news", AlertsCard.KEY, "alerts").entrySet()) {
             TodayLine line = lines(place.getKey()).getFirst();
             clickLine(place.getKey(), line.key());

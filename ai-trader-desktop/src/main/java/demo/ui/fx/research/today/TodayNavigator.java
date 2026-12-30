@@ -75,7 +75,7 @@ final class TodayNavigator {
     // ── Charts ─────────────────────────────────────────────────
 
     private void chart(Instrument instrument, Listing venue) {
-        Listing listing = venue != null && venue.instrumentId().equals(instrument.id()) ? venue : null;
+        Listing listing = venue(instrument, venue);
         WorkspaceState state = workspace.state();
         Optional<PanelState> shows = state.panels().stream().filter(panel -> panel.kind() == PanelKind.CHART && shows(state, panel, instrument))
                 .max(Comparator.comparing((PanelState panel) -> state.inCenter(panel.panelId()) && !panel.minimized()));
@@ -100,6 +100,11 @@ final class TodayNavigator {
         return instrument != null && state.selectionOf(panel.panelId()).map(selection -> same(selection.instrument(), instrument)).orElse(false);
     }
 
+    /** The venue if it is one of this security; otherwise the program chooses. */
+    private static Listing venue(Instrument instrument, Listing venue) {
+        return venue != null && venue.instrumentId().equals(instrument.id()) ? venue : null;
+    }
+
     private static boolean same(Instrument one, Instrument other) {
         return one != null && (one.id().equals(other.id()) || !one.isin().isBlank() && one.isin().equals(other.isin()));
     }
@@ -118,7 +123,7 @@ final class TodayNavigator {
             front(id);
             if (told) return;
             if (kind == PanelKind.NEWS && !place.reference().isEmpty()) {
-                article(id, place.reference());
+                article(id, place);
             } else if (!depot && !place.reference().isEmpty() || place.instrument() != null) {
                 select(id, words, there ? 2 : TRIES);
             }
@@ -140,16 +145,31 @@ final class TodayNavigator {
         };
     }
 
-    /** A list that is still loading does not know the article yet; it is asked again until it does, or until the user has chosen another one. */
-    private void article(String window, String article) {
+    /**
+     * The article appears for reading and is selected in the list. A list that is still loading does not know it yet; it
+     * is asked again until it does, or until the user has chosen another one.
+     */
+    private void article(String window, TodayTarget place) {
+        about(window, place);
         String[] before = {null};
         repeat(attempt -> {
             String chosen = Stagehand.get().selected(window, "").orElse("");
             if (before[0] == null) before[0] = chosen;
             else if (!chosen.isEmpty() && (!chosen.equals(before[0]) || attempt > 1)) return true;
-            workspace.execute(new WorkspaceCommand.OpenNewsArticle(article));
+            workspace.execute(new WorkspaceCommand.OpenNewsArticle(place.reference()));
             return false;
         }, TRIES_FOR_NEWS);
+    }
+
+    /** A window that shows another security only, e.g. the one of the chart in front, has nothing about this one: it changes over. */
+    private void about(String window, TodayTarget place) {
+        WorkspaceState state = workspace.state();
+        Instrument instrument = place.instrument();
+        if (instrument == null || state.selectionOf(window).filter(shown -> !same(shown.instrument(), instrument)).isEmpty()) return;
+        Listing venue = venue(instrument, place.listing());
+        // A window that goes along with the others stays with them.
+        workspace.execute(state.panel(window).filter(PanelState::followsFocus).isPresent() ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.FOCUS_GROUP, instrument, venue)
+                : WorkspaceCommand.AssignInstrument.of(window, instrument, venue));
     }
 
     private void select(String window, List<String> words, int tries) {
