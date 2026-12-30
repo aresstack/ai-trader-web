@@ -688,6 +688,11 @@ public final class CandleChart extends Region {
         onEventMenu = menu == null ? clicked -> { } : menu;
     }
 
+    /** What {@link #setEvents} was told last, also what has no place in this chart. */
+    public List<com.aresstack.aitrader.application.chart.ChartEvents.Shown> events() {
+        return eventLayer.events();
+    }
+
     /** The marks of the whole chart, also those beside the part on screen. */
     public List<com.aresstack.aitrader.application.chart.EventPlaces.Mark> eventMarks() {
         current();
@@ -699,6 +704,22 @@ public final class CandleChart extends Region {
         current();
         double[] box = frame == null ? null : eventLayer.boxOf(id, plot());
         return box == null ? null : new javafx.geometry.BoundingBox(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+    }
+
+    /**
+     * An advisor points at an event: the window moves until its mark is in view, and the box beside it says what
+     * happened. {@code null} ends it; the window stays where it is then.
+     */
+    public void presentEvent(String id) {
+        eventLayer.present(id);
+        if (id != null) {
+            eventMarks().stream().filter(mark -> mark.events().stream().anyMatch(shown -> shown.event().id().equals(id))).findFirst().ifPresent(mark -> {
+                if (mark.candle() < viewport.start() + 1 || mark.candle() > viewport.start() + viewport.slots() - 2) {
+                    viewport.panCandles(mark.candle() - viewport.slots() / 2 - viewport.start());
+                }
+            });
+        }
+        draw();
     }
 
     /** An event and what the price made of it in one line. */

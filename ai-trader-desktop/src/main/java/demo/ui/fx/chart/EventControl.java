@@ -14,6 +14,8 @@ import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.ui.IconButton;
+import javafx.animation.Animation;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.CheckBox;
@@ -26,6 +28,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.util.Duration;
 
 import java.math.BigDecimal;
 import java.time.ZoneId;
@@ -34,7 +37,8 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import java.util.prefs.Preferences;
@@ -52,18 +56,29 @@ public final class EventControl implements AutoCloseable {
     private static final String HIDDEN_KEY = "chart.hiddenEvents";
     /** Every chart follows when the user shows or hides a kind in one of them. */
     private static final List<EventControl> OPEN = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** The letter in its ring, as in the chart. */
+    private static final String SIGN = "-fx-min-width: 16; -fx-min-height: 16; -fx-max-height: 16; -fx-alignment: center; -fx-font-size: 9px; -fx-font-weight: bold;"
+            + " -fx-padding: 0; -fx-border-color: -fx-text-background-color; -fx-border-radius: 8;";
     /** So much of a title fits into a menu. */
     private static final int MENU_TEXT = 70;
+    /** The sources answer from memory, so one thread is enough for all charts; the interface never waits for it. */
+    private static final ExecutorService ASKING = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "chart-events");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private final CandleChart chart;
     private final ZoneId zone;
     private final IconButton button = new IconButton(ICON, "Ereignisse an der Zeitachse");
     private final ContextMenu menu = new ContextMenu();
-    private final AtomicBoolean waiting = new AtomicBoolean();
+    /** While the program reads its calendars there is something new every moment; that is one new picture now and then. */
+    private final PauseTransition gathering = new PauseTransition(Duration.millis(250));
     private ChartEvents events;
     private Subscription news = () -> { };
     private Query query;
     private BiConsumer<ChartEvents.Event, String> onAskAdvisor;
+    private long asked;
     private boolean closed;
 
     /** @param zone the zone whose date a daily candle carries */
@@ -83,7 +98,8 @@ public final class EventControl implements AutoCloseable {
             menu.show(button, javafx.geometry.Side.BOTTOM, 0, 2);
         });
         menu.setId("chart-events-menu");
-        chart.setOnEvents(this::clicked, this::asked);
+        chart.setOnEvents(this::clicked, this::menu);
+        gathering.setOnFinished(event -> refresh());
         offer(false);
         OPEN.add(this);
     }
@@ -101,8 +117,10 @@ public final class EventControl implements AutoCloseable {
     /** Where the events come from; null takes them out of the chart. */
     public void setSource(ChartEvents next) {
         news.close();
+        if (events != null) events.showing(this, null);
         events = next;
-        news = next == null ? () -> { } : next.listen(this::soon);
+        news = next == null ? () -> { } : next.listen(() -> Platform.runLater(this::soon));
+        if (next != null) next.showing(this, query);
         offer(next != null);
         refresh();
     }
@@ -131,28 +149,41 @@ public final class EventControl implements AutoCloseable {
             return;
         }
         Query next = new Query(charted, venue, EventPlaces.from(candles, period, hours, zone), period == AggregationPeriod.ONE_DAY);
-        if (next.equals(query)) return;
-        query = next;
-        refresh();
+        if (!next.equals(query)) ask(next);
     }
 
     public void cleared() {
-        query = null;
-        chart.setEvents(List.of());
+        if (query != null || !chart.events().isEmpty()) ask(null);
     }
 
-    /** Several changes at once are one new picture. */
+    private void ask(Query next) {
+        query = next;
+        if (events != null) events.showing(this, next);
+        refresh();
+    }
+
     private void soon() {
-        if (waiting.getAndSet(true)) return;
-        Platform.runLater(() -> {
-            waiting.set(false);
-            refresh();
-        });
+        if (gathering.getStatus() != Animation.Status.RUNNING) gathering.playFromStart();
     }
 
     private void refresh() {
+        long number = ++asked;
         if (closed) return;
-        chart.setEvents(events == null || query == null ? List.of() : events.events(query, shown()));
+        if (events == null || query == null) {
+            chart.setEvents(List.of());
+            return;
+        }
+        ChartEvents from = events;
+        Query about = query;
+        Set<Kind> kinds = shown();
+        ASKING.execute(() -> {
+            List<Shown> found = from.events(about, kinds);
+            Platform.runLater(() -> {
+                if (closed || number != asked) return;
+                chart.setEvents(found);
+                if (menu.isShowing()) counts();
+            });
+        });
     }
 
     // ── Which kinds ─────────────────────────────────────────────
@@ -189,7 +220,7 @@ public final class EventControl implements AutoCloseable {
             CheckBox box = new CheckBox(kind.label());
             box.setId("chart-event-" + kind.name().toLowerCase(java.util.Locale.ROOT));
             Label sign = new Label(kind.sign());
-            sign.getStyleClass().add("event-sign");
+            sign.setStyle(SIGN);
             box.setGraphic(sign);
             box.setGraphicTextGap(6);
             box.setFocusTraversable(false);
@@ -206,7 +237,8 @@ public final class EventControl implements AutoCloseable {
             count.setUserData(kind);
             HBox row = new HBox(10, box, space, count);
             row.setAlignment(Pos.CENTER_LEFT);
-            row.setMinWidth(260);
+            // A menu gives its rows no more than they ask for; the counts stand below each other at the right.
+            row.setPrefWidth(300);
             if (!reason.isEmpty()) Tooltip.install(row, new Tooltip(reason));
             CustomMenuItem item = new CustomMenuItem(row, false);
             item.setId("chart-event-row-" + kind.name().toLowerCase(java.util.Locale.ROOT));
@@ -257,7 +289,7 @@ public final class EventControl implements AutoCloseable {
         choice.show(chart, spot.screenX(), spot.screenY());
     }
 
-    private void asked(CandleChart.EventSpot spot) {
+    private void menu(CandleChart.EventSpot spot) {
         ContextMenu choice = new ContextMenu();
         List<Shown> there = spot.mark().events();
         for (Shown shown : there) {
@@ -314,6 +346,8 @@ public final class EventControl implements AutoCloseable {
         closed = true;
         OPEN.remove(this);
         news.close();
+        gathering.stop();
+        if (events != null) events.showing(this, null);
         menu.hide();
     }
 }

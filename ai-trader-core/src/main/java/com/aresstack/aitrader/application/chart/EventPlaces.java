@@ -148,11 +148,15 @@ public final class EventPlaces {
     }
 
     private String when(int first, int last, Instant at, Instant now) {
+        Instant start = candles.get(first).time();
         boolean newest = last == candles.size() - 1;
-        if (daily()) return newest && !hours.over(dateHere(candles.get(last).time()), now) ? "seitdem" : "an diesem Tag";
-        Instant begin = candles.get(first).time().isAfter(at) ? candles.get(first).time() : at;
+        // Published after the close, on a weekend: the box beside the mouse names that day, but another one answered.
+        boolean nextDay = (daily() ? dateHere(start) : hours.dateOf(start)).isAfter(dateHere(at));
+        if (daily()) return newest && !hours.over(dateHere(candles.get(last).time()), now) ? "seitdem" : nextDay ? "am nächsten Handelstag" : "an diesem Tag";
+        Instant begin = start.isAfter(at) ? start : at;
         if (newest && Duration.between(begin, now).compareTo(ANSWER) < 0) return "seitdem";
-        return period.length().compareTo(ANSWER) > 0 ? "in der Stunde danach" : "in der halben Stunde danach";
+        String time = period.length().compareTo(ANSWER) > 0 ? "Stunde" : "halben Stunde";
+        return nextDay ? "in der ersten " + time + " des nächsten Handelstags" : "in der " + time + " danach";
     }
 
     /** The middle one of the moves over the same time in the whole chart, in percent. */

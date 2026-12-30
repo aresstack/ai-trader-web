@@ -49,6 +49,7 @@ final class EventLayer {
     private List<Candle> placedFor = List.of();
     private List<Mark> marks = List.of();
     private Mark pointed;
+    private String presented;
     private HoverCard card;
 
     /** @return whether the picture changes */
@@ -154,15 +155,24 @@ final class EventLayer {
         return Optional.ofNullable(nearest);
     }
 
-    /** @return whether something is pointed at */
-    boolean point(double x, double y, ChartPlot plot) {
-        pointAt(at(x, y, plot).orElse(null));
-        return pointed != null;
-    }
-
     void pointAt(Mark mark) {
         if (mark != pointed) card = null;
         pointed = mark;
+    }
+
+    /** Shows an event as if the mouse were on its mark, until null; the mouse itself goes first. */
+    void present(String id) {
+        presented = id;
+        card = null;
+    }
+
+    private Mark presentedMark() {
+        if (presented == null) return null;
+        return marks.stream().filter(mark -> holds(mark, presented)).findFirst().orElse(null);
+    }
+
+    private static boolean holds(Mark mark, String id) {
+        return mark.events().stream().anyMatch(shown -> shown.event().id().equals(id));
     }
 
     Mark pointed() {
@@ -176,7 +186,7 @@ final class EventLayer {
     /** Where the mark of this event lies: left, top, right, bottom; null while the picture does not show it. */
     double[] boxOf(String id, ChartPlot plot) {
         for (Mark mark : marks) {
-            if (!seen(mark, plot) || mark.events().stream().noneMatch(shown -> shown.event().id().equals(id))) continue;
+            if (!seen(mark, plot) || !holds(mark, id)) continue;
             double x = plot.x(mark.candle());
             double y = middle(plot);
             return new double[] {x - RADIUS, y - RADIUS, x + RADIUS, y + RADIUS};
@@ -186,16 +196,17 @@ final class EventLayer {
 
     /** The mark pointed at stands out, a line leads to its candle, and beside the mouse it says what happened. */
     void drawHover(GraphicsContext graphics, ChartPlot plot, double mouseX, double mouseY) {
-        if (pointed == null || !seen(pointed, plot)) return;
+        Mark mark = pointed != null ? pointed : presentedMark();
+        if (mark == null || !seen(mark, plot)) return;
         graphics.setStroke(plot.colours().text().deriveColor(0, 1, 1, 0.55));
         graphics.setLineWidth(1);
         graphics.setLineDashes(3, 3);
-        double x = ChartPlot.snap(plot.x(pointed.candle()));
+        double x = ChartPlot.snap(plot.x(mark.candle()));
         graphics.strokeLine(x, plot.top(), x, plot.bottom());
         graphics.setLineDashes((double[]) null);
-        draw(graphics, plot, pointed, true);
-        if (card == null) card = card(pointed);
-        card.draw(graphics, plot, mouseX, Math.min(mouseY, plot.bottom()) - 8);
+        draw(graphics, plot, mark, true);
+        if (card == null) card = card(mark);
+        card.draw(graphics, plot, mark == pointed ? mouseX : x, Math.min(mark == pointed ? mouseY : plot.bottom(), plot.bottom()) - 8);
         graphics.setFont(CandleChart.LABEL);
     }
 

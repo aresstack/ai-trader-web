@@ -44,6 +44,9 @@ final class ResearchAssembly {
                 new com.aresstack.aitrader.application.notify.Notifications());
         services.provide(com.aresstack.aitrader.application.chart.PriceLines.class,
                 new com.aresstack.aitrader.application.chart.PriceLines());
+        // What happened to a security, for the marks at the time axis of its charts.
+        services.provide(com.aresstack.aitrader.application.chart.ChartEvents.class,
+                new com.aresstack.aitrader.application.chart.ChartEvents());
         // Why a watched value deserves a look: whoever knows a reason tells it there.
         services.provide(com.aresstack.aitrader.application.watchlist.WatchHints.class,
                 new com.aresstack.aitrader.application.watchlist.WatchHints());
@@ -83,6 +86,8 @@ final class ResearchAssembly {
         features.put("Trading-Schule", demo.ui.fx.research.school.SchoolFeature::install);
         features.put("Watchlist", demo.ui.fx.watchlist.WatchlistFeature::install);
         features.put("Heute", demo.ui.fx.research.today.TodayFeature::install);
+        // After all features that know when something happened to a security.
+        features.put("Ereignisse im Chart", demo.ui.fx.chart.events.ChartEventsFeature::install);
         // After all features that made their sources known.
         features.put("Datenquellen", demo.ui.fx.research.sources.DataSourcesFeature::install);
         features.put("Berater fragen", all -> demo.ui.fx.assistant.AskAboutInstrument.install(all.services()));

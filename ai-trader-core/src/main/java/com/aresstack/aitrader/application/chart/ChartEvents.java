@@ -8,8 +8,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -17,8 +19,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * news, the user's own purchases and sales, dates of the economy. A part of the program that knows such events registers
  * a {@link Source}; the charts ask here and draw. So neither side knows the other.
  *
- * <p>Thread-safe. The charts ask on the thread of the interface: a source answers from memory, reads what is missing in
- * the background and calls {@link #changed()} when there is more.
+ * <p>Thread-safe. The charts ask on a thread of their own, never on that of the interface. All of them share it, so a
+ * source answers from memory, reads what is missing somewhere else and calls {@link #changed()} when there is more.
  */
 public final class ChartEvents {
     /** In the order the user reads them, the most telling first. */
@@ -88,7 +90,7 @@ public final class ChartEvents {
     }
 
     public interface Source {
-        /** What it can tell about at all. */
+        /** What it can tell about at all; it is asked only while a chart shows one of these kinds. */
         Set<Kind> kinds();
 
         List<Event> events(Query query);
@@ -112,6 +114,7 @@ public final class ChartEvents {
 
     private final List<Source> sources = new CopyOnWriteArrayList<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final Map<Object, Query> charts = new ConcurrentHashMap<>();
 
     public Subscription register(Source source) {
         sources.add(Objects.requireNonNull(source, "source"));
@@ -131,6 +134,20 @@ public final class ChartEvents {
     public Subscription listen(Runnable listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
+    }
+
+    /** A chart tells what it shows, and null once it shows nothing any more. */
+    public void showing(Object chart, Query query) {
+        if (query == null) charts.remove(chart);
+        else charts.put(chart, query);
+    }
+
+    /**
+     * Whether a chart shows this security at this moment. A source that has to read pages about a company waits a little
+     * and asks here again, so that leafing through a list reads nothing.
+     */
+    public boolean onScreen(Instrument instrument) {
+        return charts.values().stream().anyMatch(query -> query.instrument().id().equals(instrument.id()));
     }
 
     /** The events of these kinds, earliest first; a source that fails is left out. */
