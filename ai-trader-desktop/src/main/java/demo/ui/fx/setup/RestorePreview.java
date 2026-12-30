@@ -208,7 +208,7 @@ public final class RestorePreview {
             } catch (IOException | RuntimeException impossible) {
                 java.util.logging.Logger.getLogger(RestorePreview.class.getName())
                         .log(java.util.logging.Level.WARNING, "No restart.", impossible);
-                Platform.runLater(() -> message("Der Stand liegt bereit. Bitte beenden Sie das Programm und starten Sie es neu.", false));
+                Platform.runLater(() -> message("Der Stand liegt bereit. Bitte beende das Programm und starte es neu.", false));
             }
         });
     }

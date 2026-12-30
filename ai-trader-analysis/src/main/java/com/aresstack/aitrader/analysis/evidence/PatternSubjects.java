@@ -50,7 +50,7 @@ public final class PatternSubjects implements SignalSource {
     }
 
     /** These occur in both directions and show theirs as soon as they are recognised. */
-    private static boolean directedFromStart(PatternKind kind) {
+    static boolean directedFromStart(PatternKind kind) {
         return kind == PatternKind.AUTO_TREND || kind == PatternKind.ELLIOTT_WAVE;
     }
 

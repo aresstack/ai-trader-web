@@ -14,7 +14,6 @@ import com.aresstack.aitrader.domain.trading.Money;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +73,7 @@ public record EntryCondition(boolean below, BigDecimal percent, Entries entries)
 
     private BigDecimal markOf(BigDecimal entry) {
         BigDecimal share = percent.divide(BigDecimal.valueOf(100), MathContext.DECIMAL64);
-        return entry.multiply(below ? BigDecimal.ONE.subtract(share) : BigDecimal.ONE.add(share)).setScale(4, RoundingMode.HALF_UP);
+        return AlertText.rounded(entry.multiply(below ? BigDecimal.ONE.subtract(share) : BigDecimal.ONE.add(share)));
     }
 
     @Override public String text(Alert alert) {
@@ -133,7 +132,7 @@ public record EntryCondition(boolean below, BigDecimal percent, Entries entries)
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return entries.entry(instrument).isEmpty() ? Optional.of("Von diesem Wert ist nichts im Depot.") : Optional.empty();
+            return entries.entry(instrument).isEmpty() ? Optional.of("nichts im Depot") : Optional.empty();
         }
 
         @Override public AlertCondition read(Map<String, String> settings) {

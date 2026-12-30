@@ -19,7 +19,8 @@ import java.util.List;
  * taking turns, a slow rise and fall of each share, its own unrest, and events. Every trading day at least one share
  * falls sharply on heavy volume and recovers over the following weeks or does not, every other day a slide of nine
  * days begins, and every share reports its quarterly figures once a quarter. A search for fallen, oversold or busy
- * shares therefore finds something on every day the demo is started.
+ * shares therefore finds something on every day the demo is started. On the day a share trades without its dividend it
+ * is cheaper by that much.
  */
 final class DemoUsPrices {
     static final ZoneId ZONE = ZoneId.of("America/New_York");
@@ -34,6 +35,8 @@ final class DemoUsPrices {
     private static final int SLIDE_DAYS = 9;
     /** A share that has just fallen is left alone for so many trading days. */
     private static final int REST = 26;
+    /** Trading days in which most of a dividend is back in the price. */
+    private static final int EARNED_AGAIN = 40;
 
     private static volatile DemoUsPrices current;
 
@@ -179,9 +182,28 @@ final class DemoUsPrices {
                 unrest = 0.994 * unrest + 0.62 * share.volatility() * gauss(seed, t, NOISE);
                 close[t] = share.beta() * market[t] + own[t] + swing * wave(t / period + phase) + drift * t + unrest + events[i][t];
             }
-            double shift = StrictMath.log(Double.parseDouble(share.company().open())) - close[reference];
-            for (int t = 0; t < count; t++) close[t] += shift;
+            anchor(share, close, reference);
+            if (share.yield() > 0) {
+                payOut(share, i, close);
+                anchor(share, close, reference);
+            }
             closes[i] = close;
+        }
+    }
+
+    private static void anchor(DemoUsCompanies.Share share, double[] close, int reference) {
+        double shift = StrictMath.log(Double.parseDouble(share.company().open())) - close[reference];
+        for (int t = 0; t < close.length; t++) close[t] += shift;
+    }
+
+    /** What a share pays out is missing in its price from that day on; over the following weeks it is earned again. */
+    private void payOut(DemoUsCompanies.Share share, int index, double[] close) {
+        double[] before = close.clone();
+        for (LocalDate day : DemoEventCalendar.exDays(index, days[1], last())) {
+            int at = from(day);
+            double part = StrictMath.log(1 - share.dividend(day.getYear()).doubleValue() / 4 / StrictMath.exp(before[at - 1]));
+            shocks[index][at] += (float) part;
+            for (int k = 0; at + k < close.length && k < 5 * EARNED_AGAIN; k++) close[at + k] += part * StrictMath.exp(-k / (double) EARNED_AGAIN);
         }
     }
 

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,5 +55,16 @@ class PullbackTypesTest {
         assertTrue(dividend.explains(-2.9));
         assertFalse(dividend.explains(-7));
         assertFalse(dividend.explains(1));
+    }
+
+    @Test
+    void whoAsksWhyAStockHasFallenMeansTheSpanOverWhichItDid() {
+        assertEquals(PullbackSpan.TODAY, PullbackSpan.notable(Map.of(PullbackSpan.TODAY, -4.0, PullbackSpan.WEEK, -9.0)));
+        assertEquals(PullbackSpan.WEEK, PullbackSpan.notable(Map.of(PullbackSpan.TODAY, -0.4, PullbackSpan.THREE_DAYS, -3.0, PullbackSpan.WEEK, -7.0, PullbackSpan.MONTH, -12.0)));
+        assertEquals(PullbackSpan.HIGH, PullbackSpan.notable(Map.of(PullbackSpan.TODAY, 0.4, PullbackSpan.MONTH, 2.0, PullbackSpan.HIGH, -30.0)));
+        assertEquals(PullbackSpan.TODAY, PullbackSpan.notable(Map.of(PullbackSpan.TODAY, 0.4, PullbackSpan.HIGH, -3.0)));
+        assertEquals(PullbackSpan.TODAY, PullbackSpan.notable(Map.of()));
+        assertTrue(PullbackSpan.TODAY.slight(-0.9) && !PullbackSpan.TODAY.slight(-1.1));
+        assertTrue(PullbackSpan.MONTH.slight(-2.9) && !PullbackSpan.MONTH.slight(-3.1), "what is much in a day is little in a month");
     }
 }

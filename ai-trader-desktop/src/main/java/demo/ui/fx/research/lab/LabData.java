@@ -58,6 +58,7 @@ final class LabData implements PythonData {
     private final LabPrices prices;
     private final LabSignals signals;
     private final LabMarkets markets;
+    private final LabVoices voices;
     private final Function<String, Optional<SecurityFundamentals>> bySymbol;
 
     /**
@@ -74,6 +75,7 @@ final class LabData implements PythonData {
         prices = new LabPrices(context, services, names, clock);
         signals = new LabSignals(services, names);
         markets = new LabMarkets(services);
+        voices = new LabVoices(context, services, names, clock);
     }
 
     @Override public PythonFrame answer(String source, Map<String, Object> question) {
@@ -88,6 +90,8 @@ final class LabData implements PythonData {
             case "patterns" -> prices.patterns(name, period, days);
             case "fundamentals" -> fundamentals(name, text(question, "by", "year"));
             case "dividends" -> dividends(name);
+            case "analysts" -> voices.analysts(name);
+            case "insiders" -> voices.insiders(name, days);
             case "members" -> members(text(question, "index", ""));
             case "market" -> markets.market(text(question, "name", ""));
             case "news" -> news(text(question, "text", ""), days, number(question, "limit", 300));
@@ -178,17 +182,26 @@ final class LabData implements PythonData {
         if (kept.isPresent() && !information.fundamentalsStale(found.isin())) return kept.get();
         CompletableFuture<SecurityFundamentals> reading = CompletableFuture.supplyAsync(() -> information.refreshFundamentals(found.isin()), context.worker());
         if (kept.isPresent()) return kept.get();
+        SecurityFundamentals read = patiently(reading, "Die Geschäftszahlen zu " + found.described());
+        if (read != null && read.available()) return read;
+        throw new Missing("Zu " + found.described() + " gibt es keine Geschäftszahlen" + (read == null || read.error() == null ? "." : ": " + read.error()));
+    }
+
+    /**
+     * Waits for something that is being read, as long as a script can wait for it.
+     *
+     * @param what what is read, in the plural and with its article, for the sentence that says why it is not there
+     */
+    static <T> T patiently(CompletableFuture<T> reading, String what) {
         try {
-            SecurityFundamentals read = reading.get(PAGE_SECONDS, TimeUnit.SECONDS);
-            if (read != null && read.available()) return read;
-            throw new Missing("Zu " + found.described() + " gibt es keine Geschäftszahlen" + (read == null || read.error() == null ? "." : ": " + read.error()));
+            return reading.get(PAGE_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException slow) {
-            throw new Missing("Die Geschäftszahlen zu " + found.described() + " werden noch geladen. Versuch es gleich noch einmal.");
+            throw new Missing(what + " werden noch geladen. Versuch es gleich noch einmal.");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new Missing("Abgebrochen.");
         } catch (ExecutionException failure) {
-            throw new Missing("Die Geschäftszahlen zu " + found.described() + " waren nicht zu lesen: " + reason(failure.getCause()));
+            throw new Missing(what + " waren nicht zu lesen: " + reason(failure.getCause()));
         }
     }
 

@@ -1,0 +1,340 @@
+package com.aresstack.aitrader.application.finder;
+
+import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
+import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.analysis.derivative.DerivativeModule;
+import com.aresstack.aitrader.analysis.derivative.FixtureCosts;
+import com.aresstack.aitrader.application.DerivativeFinder;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.finder.FittingProducts.Limits;
+import com.aresstack.aitrader.application.finder.FittingProducts.Request;
+import com.aresstack.aitrader.application.finder.FittingProducts.Result;
+import com.aresstack.aitrader.application.finder.FittingProducts.State;
+import com.aresstack.aitrader.application.port.DerivativeFinderPort;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.trading.derivative.CarrySupply;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
+import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
+import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.finder.FinderForm;
+import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.finder.FinderOption;
+import com.aresstack.aitrader.domain.finder.FinderQuery;
+import com.aresstack.aitrader.domain.finder.FinderResultPage;
+import com.aresstack.aitrader.domain.finder.ProductFamily;
+import com.aresstack.aitrader.domain.finder.ProductRules;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.DataQuality;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.Sourced;
+import com.aresstack.aitrader.domain.trading.TradingMode;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** An expectation in, products out: the search goes the whole way over the invented products, whose finders behave like the real ones. */
+class ProductSearchTest {
+    private static final String EURO_SHARE = "DEMOA1";
+    private static final String DOLLAR_SHARE = "DMARVX";
+
+    private final TradingEnvironment environment = TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock());
+    private final DemoBroker broker = DemoBroker.create(environment);
+    /** The finders are public pages; the prices of the broker need a login. */
+    private final DemoBroker offline = DemoBroker.create(environment);
+    private final DerivativeAnalysis analysis = DerivativeModule.create(environment, new FixtureCosts(TradingFixtures.tariff()),
+            new CarrySupply().rates((currency, on, days) -> Sourced.of(new BigDecimal(currency.equals("USD") ? "0.04" : "0.02"), TradingFixtures.NOW, "Test", DataQuality.LIVE)));
+    private final Provider provider = new Provider();
+    private TraderProfile profile = TraderProfile.standard();
+    private String issuer = "";
+    private Executor worker = Runnable::run;
+
+    /** The invented finders, with a record of what they were asked. */
+    private final class Provider implements DerivativeFinderPort {
+        final List<FinderQuery> asked = new ArrayList<>();
+        final List<String> resolved = new ArrayList<>();
+        String failure = "";
+
+        @Override public FinderForm form(FinderKind kind, String productType) {
+            FinderForm form = broker.derivativeFinderPort().form(kind, productType);
+            // Forms are kept by the real time of day.
+            return new FinderForm(form.kind(), form.productType(), form.productTypes(), form.fields(), Instant.now(), form.source(), form.sourceUrl());
+        }
+
+        @Override public FinderResultPage search(FinderQuery query) {
+            asked.add(query);
+            return failure.isEmpty() ? broker.derivativeFinderPort().search(query)
+                    : new FinderResultPage(query, List.of(), Map.of(), "", List.of(), 1, 0, 0, TradingFixtures.NOW, "Test", "", failure);
+        }
+
+        @Override public List<FinderOption> underlyings(FinderKind kind, String text) {
+            resolved.add(kind + " " + text);
+            return broker.derivativeFinderPort().underlyings(kind, text);
+        }
+    }
+
+    @AfterEach void close() {
+        broker.shutdown();
+        offline.shutdown();
+    }
+
+    @BeforeEach void connect() {
+        broker.connect();
+    }
+
+    private ProductSearch search() {
+        return search(broker);
+    }
+
+    private ProductSearch search(DemoBroker prices) {
+        return new ProductSearch(new DerivativeFinder(provider), prices.tradingData(), analysis, CurrencyRates::none, () -> profile, ListingPreference.first(),
+                () -> issuer, chosen -> issuer = chosen, environment.clock(), worker, Duration.ZERO);
+    }
+
+    private Instrument instrument(String key) {
+        return broker.instrumentSearchPort().search(key).getFirst();
+    }
+
+    private static List<Result> all(FittingProducts search, Request request) {
+        List<Result> heard = new ArrayList<>();
+        search.search(request, heard::add);
+        return heard;
+    }
+
+    @ParameterizedTest
+    @CsvSource({EURO_SHARE + ",RISES", DOLLAR_SHARE + ",RISES", DOLLAR_SHARE + ",FALLS", EURO_SHARE + ",SIDEWAYS"})
+    void somebodyWhoOnlyNamesAShareGetsTheBestProductOfEveryKind(String key, View view) {
+        ProductSearch search = search();
+        List<Result> heard = all(search, Request.usual(instrument(key), view));
+        Result first = heard.getFirst();
+        assertEquals(State.SEARCHING, first.state());
+        assertNotNull(first.expectation(), "price, target and stop are there before the first product");
+        assertNotNull(first.share());
+        assertFalse(first.message().isBlank());
+
+        Result last = heard.getLast();
+        assertEquals(State.DONE, last.state());
+        assertEquals(last.total(), last.done());
+        List<ProductFamily> expected = ProductFamily.suitedTo(view).stream().filter(family -> family != ProductFamily.INDEX && family != ProductFamily.BASKET).toList();
+        assertEquals(List.of(), last.gaps());
+        assertEquals(java.util.Set.copyOf(expected), last.products().keySet());
+        assertEquals(key.equals(EURO_SHARE) ? "EUR" : "USD", last.currency());
+        for (FittingProduct product : last.all()) {
+            assertEquals(product.family().type(view).orElseThrow(), product.answer().terms().type(), product.product().name());
+            assertTrue(product.answer().terms().underlying().isPresent() && !product.product().name().isBlank());
+        }
+        for (FittingProduct best : last.bestOfEach()) assertTrue(best.broken().isEmpty() || !best.answer().suitable(), best.product().name() + " " + best.broken());
+        // The bad case never costs more than the profile allows.
+        assertTrue(last.all().stream().filter(product -> product.answer().suitable())
+                .allMatch(product -> product.answer().badCaseLoss().compareTo(Money.eur("100")) <= 0));
+        FittingProduct best = last.best().orElseThrow();
+        assertTrue(best.recommended(), best.product().name());
+        if (view != View.SIDEWAYS) assertEquals(ProductFamily.WARRANT, best.family(), "the user prefers warrants");
+    }
+
+    @Test void aSuggestedWarrantIsAmongTheBestOfAllThereAre() {
+        ProductSearch search = search();
+        Instrument share = instrument(DOLLAR_SHARE);
+        Result result = all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast();
+        FinderRows everything = new FinderRows(new DerivativeFinder(provider), analysis, () -> { }, environment.clock());
+        FinderForm form = everything.form(ProductFamily.WARRANT).orElseThrow();
+        FinderQuery calls = ProductQueries.query(ProductFamily.WARRANT, form, everything.underlying(share, FinderKind.WARRANTS).orElseThrow(),
+                new ProductQueries.Aim(result.inputs().underlyingPrice().value().doubleValue(), 5, result.expectation(), LocalDate.now(environment.clock()), Limits.NONE), "", "", true).orElseThrow();
+        List<FinderRows.Row> rows = new ArrayList<>();
+        FinderRows.Fetched page;
+        do {
+            page = everything.fetch(calls, result.best().orElseThrow().answer().terms().type(), share, "", result.inputs().underlyingPrice(), result.currency());
+            rows.addAll(page.rows());
+            calls = calls.withPage(calls.page() + 1);
+        } while (page.more());
+        ProductEvaluation evaluation = new ProductEvaluation(analysis, new UnderlyingReader(broker.tradingData(), CurrencyRates::none, ListingPreference.first(), environment.clock()), environment.clock());
+        List<FittingProduct> order = evaluation.evaluate(ProductFamily.WARRANT, rows, List.of(),
+                new ProductEvaluation.Conditions(result.inputs().volatility().value().doubleValue(), result.inputs().fxRate()), result.expectation(), Limits.NONE);
+        int place = order.stream().map(FittingProduct::product).toList().indexOf(result.best().orElseThrow().product());
+        assertTrue(rows.size() > 200 && place >= 0 && place < order.size() / 10, "Platz " + (place + 1) + " von " + order.size());
+    }
+
+    @Test void theSecondSearchAsksNothingTheFirstOneAnswered() {
+        ProductSearch search = search();
+        Request request = Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT, ProductFamily.KNOCK_OUT);
+        assertTrue(search.known(request).isEmpty());
+        Result first = all(search, request).getLast();
+        int asked = provider.asked.size();
+        List<Result> again = all(search, request);
+        assertEquals(asked, provider.asked.size());
+        assertEquals(2, again.getFirst().products().size(), "what was found is there at once");
+        assertEquals(names(first), names(again.getLast()));
+
+        // Another target needs no new question at all.
+        Expectation higher = first.expectation().withTarget(first.expectation().target().multiply(new BigDecimal("1.1")));
+        Result known = search.known(Request.of(request.underlying(), higher).of(ProductFamily.WARRANT)).orElseThrow();
+        assertTrue(known.finished());
+        assertEquals(asked, provider.asked.size());
+        BigDecimal before = first.best().orElseThrow().answer().atTarget().percent();
+        assertTrue(known.best().orElseThrow().answer().atTarget().percent().compareTo(before) > 0);
+        assertEquals(List.of("WARRANTS", "CERTIFICATES"), provider.resolved.stream().map(question -> question.split(" ")[0]).distinct().toList());
+        assertEquals(provider.resolved.stream().distinct().toList(), provider.resolved, "the share is looked up once per finder");
+    }
+
+    private static List<String> names(Result result) {
+        return result.all().stream().map(product -> product.product().wkn()).toList();
+    }
+
+    @Test void theUsualIssuerComesFirstAndOthersFillItsGaps() {
+        ProductSearch search = search();
+        Instrument share = instrument(EURO_SHARE);
+        all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT));
+        assertTrue(search.issuers().size() > 2);
+        String chosen = search.issuers().stream().filter(name -> !name.equals("Demo Emittent")).findFirst().orElseThrow();
+        search.chooseIssuer(chosen);
+        assertEquals(chosen, search.usualIssuer());
+        Result usual = all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast();
+        assertTrue(usual.all().stream().allMatch(product -> product.answer().terms().issuer().equals(chosen)), usual.all().toString());
+        // Its volatility was compared with that of the others all the same.
+        assertTrue(usual.best().orElseThrow().checks().stream().anyMatch(check -> check.rule() == ProductRules.Rule.VOLATILITY));
+
+        // A saved default criterion is the provider's own key; the user reads the name.
+        FinderOption option = provider.form(FinderKind.WARRANTS, "").field("ID_GROUP_ISSUER").orElseThrow().options().stream().filter(offered -> offered.label().startsWith(chosen)).findFirst().orElseThrow();
+        issuer = option.value();
+        assertEquals(chosen, search.usualIssuer());
+        assertEquals(names(usual), names(all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast()));
+        issuer = "4711";
+        assertEquals("", search.usualIssuer(), "a key without a name is nothing to read");
+
+        issuer = "Unbekannte Bank";
+        assertFalse(all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast().all().isEmpty());
+        // Whoever asks for exactly this issuer is told that it has none.
+        Result none = all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT).from("Unbekannte Bank")).getLast();
+        assertTrue(none.all().isEmpty());
+        assertEquals("Keine passenden Optionsscheine von Unbekannte Bank gefunden.", none.gaps().getFirst().reason());
+    }
+
+    @Test void aTargetDrawnInEuroIsMeantInEuro() {
+        ProductSearch search = search();
+        Instrument share = instrument(DOLLAR_SHARE);
+        Expectation dollars = all(search, Request.usual(share, View.RISES).of(ProductFamily.KNOCK_OUT)).getLast().expectation();
+        BigDecimal rate = new BigDecimal(TradingFixtures.USD_PER_EUR);
+        Expectation euro = new Expectation(View.RISES, dollars.target().divide(rate), dollars.days(), dollars.stake(), dollars.maxLoss(), dollars.stop().divide(rate));
+        Result result = all(search, Request.of(share, euro).in("EUR").of(ProductFamily.KNOCK_OUT)).getLast();
+        assertEquals("USD", result.currency());
+        assertEquals(0, result.expectation().target().compareTo(dollars.target()));
+        assertEquals(0, result.expectation().stop().compareTo(dollars.stop()));
+    }
+
+    @Test void aSuccessorKeepsItsLimits() {
+        ProductSearch search = search();
+        LocalDate end = LocalDate.of(2026, 9, 18);
+        Result result = all(search, Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT, ProductFamily.KNOCK_OUT).within(new Limits(end, 8.0, 0.2))).getLast();
+        assertEquals(2, result.bestOfEach().size(), result.gaps().toString());
+        for (FittingProduct product : result.all()) {
+            LocalDate last = product.answer().terms().valuationDate();
+            assertTrue(last == null || last.isAfter(end), product.product().name());
+            assertTrue(product.answer().leverage().doubleValue() <= 8, product.product().name());
+            product.answer().barrierDistance().ifPresent(distance -> assertTrue(distance.doubleValue() >= 0.2, product.product().name()));
+        }
+    }
+
+    @Test void theLatestSearchGoesFirstAndAClosedOneStaysSilent() {
+        Deque<Runnable> waiting = new ArrayDeque<>();
+        worker = waiting::add;
+        ProductSearch search = search();
+        List<String> order = new ArrayList<>();
+        Subscription closed = search.search(Request.usual(instrument(EURO_SHARE), View.SIDEWAYS).of(ProductFamily.DISCOUNT), result -> order.add("closed"));
+        List<Subscription> later = new ArrayList<>();
+        search.search(Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT, ProductFamily.KNOCK_OUT), result -> {
+            // While the first one is on its way, somebody asks for something else.
+            if (later.isEmpty()) later.add(search.search(Request.usual(instrument(DOLLAR_SHARE), View.FALLS).of(ProductFamily.WARRANT), more -> order.add("second " + more.finished())));
+            order.add("first " + result.finished());
+        });
+        closed.close();
+        assertEquals(1, waiting.size(), "one worker is enough");
+        waiting.poll().run();
+        assertFalse(order.contains("closed"));
+        assertTrue(order.indexOf("second true") < order.indexOf("first true"), order.toString());
+        assertEquals(1, order.stream().filter("first true"::equals).count());
+    }
+
+    @Test void aProviderThatDoesNotAnswerIsAskedTwiceAndNotElevenTimes() {
+        ProductSearch search = search();
+        provider.failure = "comdirect ist gerade nicht erreichbar.";
+        Result result = all(search, Request.usual(instrument(EURO_SHARE), View.RISES)).getLast();
+        assertEquals(State.FAILED, result.state());
+        assertEquals("comdirect ist gerade nicht erreichbar.", result.message());
+        assertEquals(2, provider.asked.size());
+        provider.failure = "";
+        assertEquals(State.DONE, all(search, Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT)).getLast().state());
+    }
+
+    @Test void whatWasFoundStaysWhenTheProviderFailsLater() {
+        ProductSearch search = search();
+        Request request = Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT);
+        Result before = all(search, request).getLast();
+        provider.failure = "comdirect ist gerade nicht erreichbar.";
+        Result after = all(search, Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT, ProductFamily.BONUS)).getLast();
+        assertEquals(State.DONE, after.state());
+        assertEquals(names(before), names(after));
+        assertEquals("comdirect ist gerade nicht erreichbar.", after.gaps().getFirst().reason());
+    }
+
+    @Test void withoutALoginTheProviderNamesThePriceItself() {
+        Instrument share = instrument(EURO_SHARE);
+        Result result = all(search(offline), Request.usual(share, View.RISES).of(ProductFamily.WARRANT, ProductFamily.DISCOUNT)).getLast();
+        assertEquals(State.DONE, result.state(), result.message());
+        assertEquals("comdirect", result.inputs().underlyingPrice().source());
+        assertTrue(result.best().orElseThrow().recommended());
+    }
+
+    @Test void withoutAnExchangeRateNothingIsPretended() {
+        Instrument share = instrument(DOLLAR_SHARE);
+        Result result = all(search(offline), Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast();
+        assertEquals(State.FAILED, result.state());
+        assertTrue(result.message().contains("Wechselkurs"), result.message());
+        assertNull(result.share());
+    }
+
+    @Test void whatCannotBeLookedForIsNamedWithItsReason() {
+        ProductSearch search = search();
+        Result result = all(search, Request.usual(instrument(EURO_SHARE), View.FALLS).of(ProductFamily.DISCOUNT, ProductFamily.INDEX, ProductFamily.BASKET)).getLast();
+        assertTrue(result.finished() && result.all().isEmpty());
+        assertEquals(3, result.gaps().size());
+        assertEquals("Discount-Zertifikate verdienen nicht an fallenden Kursen.", result.gaps().stream().filter(gap -> gap.family() == ProductFamily.DISCOUNT).findFirst().orElseThrow().reason());
+    }
+
+    @Test void onlyWhatTheUserTradesIsSuggestedAndThePreferredKindFirst() {
+        Request request = Request.usual(instrument(EURO_SHARE), View.RISES);
+        profile = TraderProfile.standard().withProducts(List.of(TraderProfile.Product.SHARE, TraderProfile.Product.KNOCK_OUT, TraderProfile.Product.WARRANT)).withPreferred(TraderProfile.Product.KNOCK_OUT);
+        assertEquals(List.of(ProductFamily.KNOCK_OUT, ProductFamily.WARRANT, ProductFamily.DISCOUNT_WARRANT), SearchRun.families(request, profile));
+        // Somebody who only trades shares and opens the search all the same sees every kind.
+        assertEquals(11, SearchRun.families(request, TraderProfile.standard().withProducts(List.of(TraderProfile.Product.SHARE))).size());
+    }
+
+    @Test void anIndexHasCertificatesOfItsOwn() {
+        ProductSearch search = search();
+        Instrument index = broker.instrumentSearchPort().search("DAX").stream().filter(Instrument::isIndex).findFirst().orElse(null);
+        if (index == null) return;
+        Result result = all(search, Request.usual(index, View.RISES).of(ProductFamily.INDEX, ProductFamily.WARRANT)).getLast();
+        assertNull(result.share(), "nobody can buy an index itself");
+        assertTrue(result.finished());
+    }
+}
