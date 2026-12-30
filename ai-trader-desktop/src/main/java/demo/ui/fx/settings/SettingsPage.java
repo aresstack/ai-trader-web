@@ -4,6 +4,7 @@ import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.scene.Node;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.Region;
@@ -141,6 +142,18 @@ public abstract class SettingsPage {
     /** Brings one of the page's sheets to the front, for example the one an error message is about. */
     final void select(int sheet) {
         if (tabs != null) tabs.getSelectionModel().select(sheet);
+    }
+
+    /** Brings the node with this id into sight and gives it the focus; nothing happens when the page has none. */
+    final void point(String nodeId) {
+        for (int sheet = 0; sheet < sheets.size(); sheet++) {
+            Node node = sheets.get(sheet).find(nodeId);
+            if (node == null) continue;
+            select(sheet);
+            sheets.get(sheet).reveal(node);
+            node.requestFocus();
+            return;
+        }
     }
 
     /** The height at which the whole page is visible at this width; styles have to be applied before. */

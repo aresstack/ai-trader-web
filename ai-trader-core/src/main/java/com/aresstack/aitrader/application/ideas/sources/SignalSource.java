@@ -117,10 +117,11 @@ public final class SignalSource implements IdeaSource {
 
     private static IdeaReason reason(Judged one, LocalDate today, int points) {
         Outcome outcome = one.outcome();
-        String text = "Signal „" + one.report().subject().label() + "“ vom " + IdeaText.day(one.signal().day(), today) + ": Danach standen Kurse nach "
-                + EvidenceText.tradingDays(outcome.days()) + " im Mittel " + IdeaText.percent(outcome.mean()) + ", vergleichbare Aktien "
-                + IdeaText.percent(outcome.usualMean()) + ".";
-        String basis = IdeaText.number(outcome.cases(), 0) + " frühere Fälle, " + EvidenceText.basis(one.report());
+        TrackRecord record = record(one.report());
+        String text = "Signal „" + one.report().subject().label() + "“ vom " + IdeaText.day(one.signal().day(), today) + ": Danach blieben bisher im Mittel "
+                + IdeaText.percent(record.mean()) + ", sonst waren es " + IdeaText.percent(record.usual()) + ".";
+        String basis = IdeaText.number(outcome.cases(), 0) + " frühere Fälle, jeweils nach " + EvidenceText.tradingDays(outcome.days()) + " und nach Kosten, "
+                + EvidenceText.basis(one.report()) + ". Zum Vergleich ähnliche Aktien in derselben Zeit.";
         return new IdeaReason(ID, ReasonOrigin.CHART, text, basis, points);
     }
 

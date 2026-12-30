@@ -90,8 +90,17 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
     }
 
     @Override public void prepare(Instrument instrument) {
-        if (history == null || instrument == null) return;
-        nextReport(instrument).flatMap(UpcomingEvent::entry).ifPresent(entry -> history.request(entry.subject()));
+        if (history != null && instrument != null) history.request(company(instrument));
+    }
+
+    @Override public Optional<EarningsRecord> history(Instrument instrument) {
+        return history == null || instrument == null ? Optional.empty() : history.known(company(instrument));
+    }
+
+    /** As the calendar names it, because that is how it is looked for elsewhere, completed by what the security itself tells. */
+    private EventSubject company(Instrument instrument) {
+        EventSubject company = links.company(instrument);
+        return nextReport(instrument).flatMap(UpcomingEvent::entry).map(entry -> entry.subject().completedBy(company)).orElse(company);
     }
 
     /** "Quartalszahlen am Donnerstag, 15. Januar, nach Börsenschluss (ab 22:00 Uhr). Üblich sind danach ±6 %." */

@@ -54,6 +54,7 @@ public final class Suggestions {
             view(PanelKind.QUOTE, "Kurs einordnen", "Ordne mir den Kurs in diesem Fenster ein: Wie steht der Wert heute da?"),
             view(PanelKind.NEWS, "Nachrichten zusammenfassen", "Fass mir die Nachrichten in diesem Fenster kurz zusammen."),
             view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
+            view(PanelKind.ORDERS, "Orders durchgehen", "Geh mit mir meine offenen Orders durch: Passen Limit, Stopp und Laufzeit noch zum Kurs?"),
             view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
             view(PanelKind.TODAY, "Was ist heute wichtig?", "Was ist heute wichtig für mich?",
                     "Warum bewegt sich der Markt?", "Warum steigt oder fällt der Markt heute?"),

@@ -18,6 +18,11 @@ public record SourceWeight(double factor, String why, boolean chosen) {
         return factor == 0;
     }
 
+    /** Whether the user wants the ideas of the source whatever its results are. */
+    public boolean insisted() {
+        return chosen && factor == 1;
+    }
+
     /** @param line the source's results so far; {@code null} before its first idea */
     static SourceWeight of(IdeaResults.Line line, SourceChoice choice) {
         return switch (choice) {

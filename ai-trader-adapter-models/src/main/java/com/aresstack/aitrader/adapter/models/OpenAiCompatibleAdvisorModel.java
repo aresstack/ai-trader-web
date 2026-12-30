@@ -135,8 +135,8 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         List<Turn> turns = request.turns();
         Access now = access.get();
         if (now == null || now.baseUrl().isEmpty() || now.model().isEmpty()) {
-            throw new AdvisorModelException("Es ist noch kein Sprachmodell eingerichtet. Über das Zahnrad oben "
-                    + "im Assistenten wählst du Adresse und Modell.");
+            throw new AdvisorModelException("Es ist noch kein Sprachmodell eingerichtet. Das geht in den "
+                    + "Einstellungen unter „Zugänge“.");
         }
         List<ModelMessage> messages = new ArrayList<>();
         messages.add(ModelMessage.system(brief));
@@ -416,15 +416,15 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     static String explain(ProviderException failure, Access access) {
         String message = failure.getMessage() == null ? "" : failure.getMessage();
         if (message.contains("no API key is set")) {
-            return "Der Dienst verlangt einen Schlüssel, und in KeePass habe ich keinen gefunden. Lege ihn über das "
-                    + "Zahnrad oben im Assistenten ab oder entsperre KeePass.";
+            return "Der Dienst verlangt einen Schlüssel, und in KeePass habe ich keinen gefunden. Öffne KeePass oder füge "
+                    + "ihn in den Einstellungen unter „Zugänge“ ein.";
         }
         if (message.contains("refused the API key")) {
-            return "Der Dienst lehnt den Schlüssel ab. Prüfe den Eintrag in KeePass.";
+            return "Der Dienst lehnt den Schlüssel ab. Einen neuen fügst du in den Einstellungen unter „Zugänge“ ein.";
         }
         if (message.contains("HTTP 404")) {
-            return "Der Dienst kennt die Adresse oder das Modell „" + access.model() + "“ nicht. Prüfe beides über "
-                    + "das Zahnrad oben im Assistenten.";
+            return "Der Dienst kennt die Adresse oder das Modell „" + access.model() + "“ nicht. Prüfe beides im "
+                    + "Menü „…“ der Berater unter „Einstellungen“.";
         }
         if (message.contains("rate limiting")) return "Der Dienst bremst gerade (zu viele Anfragen). Versuch es gleich noch einmal.";
         if (message.contains("aborted")) return "Die Antwort wurde abgebrochen.";

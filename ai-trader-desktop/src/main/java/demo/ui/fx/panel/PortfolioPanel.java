@@ -1,5 +1,7 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.DepotCurrency;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
@@ -36,11 +38,13 @@ final class PortfolioPanel implements WorkspacePanel {
     PortfolioPanel(DesktopContext context, FxWorkspace workspace) {
         this.workspace = workspace;
         valuation = new PositionValuationModel(context.accountOverview(), context.overview(),
-                context.listingPreference(), context.worker(), Clock.systemUTC());
+                context.listingPreference(), context.worker(), Clock.systemUTC(),
+                context.research() == null ? CurrencyRates.none() : context.research().findOr(CurrencyRates.class, CurrencyRates.none()));
         view = new PortfolioView(context.accountOverview(), valuation, new PortfolioView.Actions(
                 this::openChart, this::openNews, this::addToWatchlist, this::prepareOrder, this::prepareSale));
         if (context.research() != null) {
             context.research().find(demo.ui.fx.practice.PracticeDesk.class).ifPresent(view::attachPractice);
+            context.research().find(DepotCurrency.class).ifPresent(view::attachCurrency);
             view.attachProduct(demo.ui.fx.research.product.ProductView.of(context.research(), demo.ui.fx.research.product.ProductView.Size.SMALL));
         }
         view.setOnPosition(this::select);

@@ -10,14 +10,18 @@ import com.aresstack.aitrader.application.trading.OrderSubmission;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TrailingOffset;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.practice.PracticeBooking;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation;
+import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import demo.ui.fx.account.OrderText;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +33,8 @@ import java.util.stream.Collectors;
 public final class PracticeWords {
     private static final DecimalFormatSymbols GERMAN = DecimalFormatSymbols.getInstance(Locale.GERMANY);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
+    private static final DateTimeFormatter MONTH_AND_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
 
     private PracticeWords() {
     }
@@ -54,6 +60,36 @@ public final class PracticeWords {
 
     public static String pieces(BigDecimal quantity) {
         return OrderText.quantity(quantity) + " Stück";
+    }
+
+    /** Money that is only an estimate, without cents; small amounts keep them. */
+    private static String about(BigDecimal amount) {
+        boolean small = amount.abs().compareTo(BigDecimal.TEN) < 0;
+        return new DecimalFormat(small ? "#,##0.00" : "#,##0", GERMAN).format(amount.abs()) + " €";
+    }
+
+    /** What a product was chosen for, e.g. "Steigt Demo Bank AG bis 30. März auf 22,00 €". */
+    static String expectation(String share, Expectation expectation, String currency, LocalDate today) {
+        LocalDate day = today.plusDays(expectation.days());
+        String when = (day.getYear() == today.getYear() ? MONTH : MONTH_AND_YEAR).format(day);
+        return switch (expectation.view()) {
+            case RISES -> "Steigt " + share + " bis " + when + " auf " + AlertText.price(expectation.target(), currency);
+            case FALLS -> "Fällt " + share + " bis " + when + " auf " + AlertText.price(expectation.target(), currency);
+            case SIDEWAYS -> "Bleibt " + share + " bis " + when + " um " + AlertText.price(expectation.target(), currency);
+        };
+    }
+
+    /** What the purchase costs, brings and may lose, e.g. "Für 1.230 €: am Ziel etwa +410 €, am Stopp bei 18,50 € etwa −98 €". */
+    static String outcome(ProductAnswer answer, String currency) {
+        ProductAnswer.Outcome bad = answer.badCase();
+        String worse = answer.atStop().isPresent() ? "am Stopp bei " + AlertText.price(bad.underlying(), currency)
+                : "bei " + Expectation.BAD_CASE_PERCENT + " % in die falsche Richtung";
+        return "Für " + about(answer.invested().amount()) + ": am Ziel etwa " + result(answer.atTarget()) + ", " + worse + " etwa " + result(bad);
+    }
+
+    private static String result(ProductAnswer.Outcome outcome) {
+        BigDecimal amount = outcome.result().amount();
+        return (amount.signum() < 0 ? "−" : "+") + about(amount);
     }
 
     static String price(BigDecimal value, String currency) {
