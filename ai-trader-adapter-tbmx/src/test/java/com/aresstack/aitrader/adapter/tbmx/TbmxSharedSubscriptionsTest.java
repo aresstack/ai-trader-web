@@ -2,10 +2,8 @@ package com.aresstack.aitrader.adapter.tbmx;
 
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
-import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +19,7 @@ class TbmxSharedSubscriptionsTest {
         CountDownLatch started = new CountDownLatch(1);
         List<String> subscriptions = new CopyOnWriteArrayList<>();
         LinkedBlockingQueue<String> unsubscriptions = new LinkedBlockingQueue<>();
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {
@@ -73,7 +71,7 @@ class TbmxSharedSubscriptionsTest {
         CountDownLatch started = new CountDownLatch(1);
         java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.atomic.AtomicReference<String> state = new java.util.concurrent.atomic.AtomicReference<>("one");
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {
@@ -118,7 +116,7 @@ class TbmxSharedSubscriptionsTest {
     @Test void aBrokenDeltaDoesNotFreezeTheStream() throws Exception {
         CountDownLatch started = new CountDownLatch(1);
         java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {
@@ -154,7 +152,7 @@ class TbmxSharedSubscriptionsTest {
     @Test void aRejectedRequestReachesTheListenerInsteadOfBeingAskedForever() throws Exception {
         CountDownLatch started = new CountDownLatch(1);
         java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {
