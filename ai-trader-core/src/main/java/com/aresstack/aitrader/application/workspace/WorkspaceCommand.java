@@ -202,8 +202,10 @@ public sealed interface WorkspaceCommand {
     /**
      * Link a window to the one with the focus ({@link WorkspaceState#FOCUS_GROUP}), to a colour
      * ({@link ColourGroup#id()}), or to none. The first window of a colour gives it its instrument, the
-     * others take the colour's. Without a link ({@code group == null}) the window goes back to the last
-     * instrument of its own; one that never had any keeps what it shows. The window stays where it is.
+     * others take the colour's. A window that leads the linked ones and is linked itself keeps its instrument, and
+     * so do they, until the user turns to another window or picks an instrument. Without a link
+     * ({@code group == null}) the window goes back to the last instrument of its own; one that never had any keeps
+     * what it shows. The window stays where it is.
      *
      * @param keepShown unlinking keeps the instrument shown now, also when the window remembers one of its own
      */

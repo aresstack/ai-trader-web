@@ -164,8 +164,11 @@ woher es sein Instrument hat, und ihr Menü ändert das. Alle diese Fenster erbe
 | durchgestrichen | eigenes Instrument, gespeichert unter `"@" + panelId` | `null` |
 
 **Wer führt.** Es führt das Fenster, in dem der Nutzer zuletzt gearbeitet hat, sofern es ein eigenes Instrument oder eine
-Farbe hat, egal ob es in der Mitte oder an der Seite steht (`ActiveWindows`). Wird es geschlossen, geparkt oder selbst verknüpft,
-übernimmt das vorige. Ein verknüpftes Fenster führt nie, und ein Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts.
+Farbe hat, egal ob es in der Mitte oder an der Seite steht (`ActiveWindows`). Durchgestrichen heißt nur, dass ein Fenster nicht
+folgt; führen kann es trotzdem. Wird das führende Fenster geschlossen, geparkt oder ausgeblendet, übernimmt das vorige. Wird es selbst
+verknüpft, ändert sich nichts: Sein Instrument bleibt in ihm und in allen verknüpften Fenstern stehen, bis der Nutzer sich einem anderen
+Fenster zuwendet oder etwas in einer Liste wählt. Was dahinter liegt, spielt keine Rolle. Ein verknüpftes Fenster führt nie, und ein
+Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts.
 Nach jedem Command gibt der Bus das Instrument des führenden Fensters an die verknüpften weiter (`followFocus`).
 
 **Wahl in einer Liste.** Ein Klick in Watchlist, Depot, Suche oder Index setzt die Gruppe A (`DEFAULT_GROUP`). Sie ist keine
@@ -185,7 +188,8 @@ kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 | Instrument im Titel eingeben oder hineinziehen | ein verknüpftes Fenster wird unverknüpft, ein unverknüpftes wechselt sein Instrument, bei einer Farbe wechselt die ganze Farbe | `AssignInstrument(panelId, …)` |
 | Doppelklick auf eine Aktie, Treffer der Suche | neuer Chart mit eigenem Instrument (durchgestrichene Kette) an dem Platz, der zu Charts passt | `OpenInstrumentPanel.of(CHART, …)` |
 | Doppelklick auf einen Handelsplatz | neuer Chart an genau diesem Platz; er behält ihn auch nach einem Neustart (`Selection.venueChosen`) | `OpenInstrumentPanel.at(CHART, …)` |
-| Kette ohne Farbe oder Farbe wählen | das Fenster zeigt, was die Gruppe zeigt; das erste Fenster einer Farbe bringt sein Instrument mit | `LinkPanel(panelId, group)` |
+| Kette ohne Farbe wählen | das Fenster mit dem Fokus behält sein Instrument, bis anderswo etwas gewählt wird; ein anderes zeigt, was die verknüpften Fenster zeigen | `LinkPanel(panelId, FOKUS)` |
+| Farbe wählen | das Fenster zeigt, was die Farbe zeigt; das erste Fenster einer Farbe bringt sein Instrument mit | `LinkPanel(panelId, group)` |
 | durchgestrichene Kette wählen | das Fenster kehrt zu seinem letzten eigenen Instrument zurück; es bleibt gemerkt, solange das Fenster verknüpft ist | `LinkPanel(panelId, null)` |
 
 **Speichern.** Das eigene Instrument steht als `selection` am Fenster (`PanelConfiguration.selection`), weil Fenster-IDs bei jedem

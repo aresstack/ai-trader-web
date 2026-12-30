@@ -501,6 +501,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             case SelectInstrument select -> activeWindows.worked(state, select.group(), select.sourcePanelId());
             case SelectListing select -> activeWindows.worked(state, select.group(), select.sourcePanelId());
             case AssignInstrument assign -> workedIn(state, assign.panelId());
+            case LinkPanel link -> linked(state, link.panelId());
             case OpenInstrumentPanel open -> workedIn(state, result.reference());
             case OpenPanel open -> workedIn(state, result.reference());
             case FocusPanel focus -> workedIn(state, focus.panelId());
@@ -513,6 +514,13 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private void workedInCentre(WorkspaceState state, String reference) {
         resolvePanel(state, reference).map(PanelState::panelId).filter(state::inCenter).ifPresent(id -> workedIn(state, id));
+    }
+
+    /** A window with an instrument or a colour of its own from now on has the focus; one that follows changes nothing. */
+    private void linked(WorkspaceState state, String panelId) {
+        boolean follows = state.panel(panelId).filter(PanelState::followsFocus).isPresent();
+        if (follows) activeWindows.follows(state.perspectiveId(), panelId);
+        else workedIn(state, panelId);
     }
 
     private void workedIn(WorkspaceState state, String panelId) {
