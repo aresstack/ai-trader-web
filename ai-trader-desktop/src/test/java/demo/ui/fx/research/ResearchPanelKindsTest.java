@@ -20,7 +20,8 @@ class ResearchPanelKindsTest {
             assertFalse(PerspectiveView.icon(kind).isBlank(), kind.name());
             assertNotNull(PerspectiveTemplates.defaultPlacement(kind), kind.name());
         }
-        assertEquals(18, handled);
+        // At least so many, not exactly: a new window must not turn this red, it is checked above like the others.
+        assertTrue(handled >= 19, handled + " kinds");
     }
 
     /** A window that is still being built is offered nowhere, so nobody opens an empty one. */

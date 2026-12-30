@@ -119,10 +119,44 @@ public final class PositionAlarms {
     public Optional<Offer> after(Purchase purchase) {
         Position position = new Position(purchase.practice(), purchase.security().id());
         if (purchase.stop() && purchase.target() || !asked.add(position)) return Optional.empty();
-        Optional<Offer> offer = offer(purchase, position);
+        Optional<Offer> offer = offer(purchase, position, false);
         // Without a price nobody was asked, so the next purchase may.
         if (offer.isEmpty()) asked.remove(position);
         return offer;
+    }
+
+    /**
+     * Where the stop of a position could lie, for a user who asks for it; empty without a price.
+     *
+     * @param practice the practice account it lies in; null for the depot of the bank
+     * @param listing  the venue it was bought at; null for the usual one
+     */
+    public Optional<Offer> stopFor(AccountId practice, Instrument security, Listing listing) {
+        return offer(new Purchase(practice, security, listing, false, true), new Position(practice, security.id()), true);
+    }
+
+    /** Where its target could lie; see {@link #stopFor}. */
+    public Optional<Offer> targetFor(AccountId practice, Instrument security, Listing listing) {
+        return offer(new Purchase(practice, security, listing, true, false), new Position(practice, security.id()), true);
+    }
+
+    /** What was offered is watched from now on. */
+    public void set(Offer offer) {
+        desk.addAll(offer.alarms());
+    }
+
+    /**
+     * The stop of a position lies at this price from now on, wherever it was before.
+     *
+     * @param security what is held
+     * @param about    what is watched: the same, or what moves it
+     * @param listing  the venue the price is one of
+     * @param rising   whether the position gains while that price rises
+     * @param until    end of the watch; null for none
+     */
+    public Alert stopAt(AccountId practice, Instrument security, Instrument about, Listing listing, BigDecimal price, boolean rising, Instant until) {
+        Purchase held = new Purchase(practice, security, listing, false, true);
+        return desk.add(request(about, listing, new Level(price, ""), rising, "Stopp", held, new Position(practice, security.id()).key() + STOP, until));
     }
 
     /** The position is gone: whatever still waits for its stop and its target goes too. */
@@ -149,9 +183,15 @@ public final class PositionAlarms {
         return Optional.of(new Position(PracticeAccounts.isPractice(place) ? new AccountId(place) : null, position.substring(end + 1)));
     }
 
+    /** Whether such an alarm is the stop of its position and not the target. */
+    public static boolean stop(Alert alert) {
+        return of(alert).isPresent() && alert.key().endsWith(STOP);
+    }
+
     // ── Where they could lie ───────────────────────────────────
 
-    private Optional<Offer> offer(Purchase purchase, Position position) {
+    /** @param wanted the user asks for it, so an alarm of another kind close by is no reason to leave it out */
+    private Optional<Offer> offer(Purchase purchase, Position position, boolean wanted) {
         ProductLink link = links.get().await(purchase.security(), PATIENCE);
         // Nobody knows what moves it, or whether it gains from rising or from falling prices.
         if (link.product() && (!link.known() || link.type() == ProductType.UNKNOWN)) return Optional.empty();
@@ -176,8 +216,8 @@ public final class PositionAlarms {
         List<AlertRequest> alarms = new ArrayList<>();
         List<String> words = new ArrayList<>();
         Instant until = product ? link.lastDay().map(day -> day.plusDays(1).atStartOfDay(clock.getZone()).toInstant()).orElse(null) : null;
-        boolean wantsStop = !purchase.stop() && !covered(about, listing, now, stop.price());
-        boolean wantsTarget = !purchase.target() && !covered(about, listing, now, target.price());
+        boolean wantsStop = !purchase.stop() && (wanted || !covered(about, listing, now, stop.price()));
+        boolean wantsTarget = !purchase.target() && (wanted || !covered(about, listing, now, target.price()));
         if (wantsStop) add(alarms, words, about, listing, now, stop, rising, "Stopp", purchase, position.key() + STOP, until);
         if (wantsTarget) add(alarms, words, about, listing, now, target, !rising, "Ziel", purchase, position.key() + TARGET, until);
         if (alarms.isEmpty()) return Optional.empty();
@@ -189,11 +229,15 @@ public final class PositionAlarms {
                             boolean below, String name, Purchase purchase, String key, Instant until) {
         double way = level.price().doubleValue() / now.doubleValue() * 100 - 100;
         words.add((below ? "unter " : "über ") + AlertText.price(level.price(), listing.currency()) + " (" + AlertText.signedPercent(way) + ")");
+        alarms.add(request(about, listing, level, below, name, purchase, key, until));
+    }
+
+    private static AlertRequest request(Instrument about, Listing listing, Level level, boolean below, String name, Purchase purchase, String key, Instant until) {
         boolean product = !about.id().equals(purchase.security().id());
         String note = name + (product ? " für " + purchase.security().name() : " deiner Position") + (purchase.practice() == null ? "" : " im Übungskonto")
                 + (level.reason().isEmpty() ? "" : ", " + level.reason());
-        alarms.add((below ? AlertRequest.below(about, listing, level.price()) : AlertRequest.above(about, listing, level.price()))
-                .note(note + ".").key(key).until(until));
+        return (below ? AlertRequest.below(about, listing, level.price()) : AlertRequest.above(about, listing, level.price()))
+                .note(note + ".").key(key).until(until);
     }
 
     /** A knock-out ends at its barrier; a stop close to it or beyond would never be told in time. */

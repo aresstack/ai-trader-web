@@ -40,6 +40,8 @@ final class ChartPanel implements WorkspacePanel {
     private final BooleanProperty analysis = new SimpleBooleanProperty(this, "analysis");
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private MultiTimeframeView timeframes;
+    /** What a trade drawn in the chart comes to; null without a trading desk. */
+    private demo.ui.fx.trading.TradeCard trade;
     private Selection selection;
     private PanelState state;
     private boolean applying;
@@ -99,6 +101,11 @@ final class ChartPanel implements WorkspacePanel {
                 .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
                         com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));
         view.setDrawingActions(this::drawingActions);
+        if (context.trading() != null) {
+            trade = new demo.ui.fx.trading.TradeCard(context, workspace, view.chart(), view::instrument, view::listing,
+                    () -> workspace.selection(this.state.selectionGroup()).map(Selection::instrument).orElse(null));
+            view.chart().setCompanion(trade);
+        }
         context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
         context.research().find(com.aresstack.aitrader.application.chart.ChartEvents.class).ifPresent(view::setEvents);
         view.events().setOnAskAdvisor(this::askAdvisor);
@@ -115,6 +122,7 @@ final class ChartPanel implements WorkspacePanel {
 
     /** An alarm for the moment the price comes to a drawn line; a note or a circle has none. */
     private java.util.List<javafx.scene.control.MenuItem> drawingActions(demo.ui.fx.HistoricalChartView.DrawingSpot spot) {
+        if (com.aresstack.aitrader.analysis.drawing.ChanceRiskTool.ID.equals(spot.drawing().tool())) return tradeActions(spot.drawing());
         var alarms = context.research().find(demo.ui.fx.research.alerts.AlertActions.class).orElse(null);
         if (alarms == null || selection == null || !demo.ui.fx.research.alerts.AlertActions.touchable(spot.drawing())) return java.util.List.of();
         var item = new javafx.scene.control.MenuItem("Alarm bei Berührung …");
@@ -122,6 +130,18 @@ final class ChartPanel implements WorkspacePanel {
         item.setOnAction(event -> alarms.onDrawing(view, spot.screenX(), spot.screenY(), selection.instrument(), selection.listing(), spot.drawing(),
                 spot.price(), view.settings().period()));
         return java.util.List.of(item);
+    }
+
+    /** A drawn trade goes on in the trade plan, in the practice account or with the advisor. */
+    private java.util.List<javafx.scene.control.MenuItem> tradeActions(com.aresstack.aitrader.analysis.drawing.Drawing drawing) {
+        java.util.List<javafx.scene.control.MenuItem> items = new java.util.ArrayList<>(trade == null ? java.util.List.of() : trade.menuItems());
+        MenuItem ask = new MenuItem("Berater fragen");
+        ask.setId("trade-ask-advisor");
+        ask.setOnAction(event -> demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
+                demo.ui.fx.assistant.Suggestions.DRAWN_TRADE, "Chance und Risiko", shown().append(view.chart().companionWords(drawing)).append("\nZeichnung ")
+                        .append(drawing.id()).append(" · chart_read liest sie mit ihren Kursen, view_point mit dieser Id als target zeigt sie.").toString())));
+        items.add(ask);
+        return items;
     }
 
     /**
@@ -167,7 +187,7 @@ final class ChartPanel implements WorkspacePanel {
         });
         items.add(new javafx.scene.control.SeparatorMenuItem());
         items.add(thesis);
-        MenuItem legend = new MenuItem(view.signalMarks().isEmpty() ? "Keine Signale des Handelsplans für dieses Instrument"
+        MenuItem legend = new MenuItem(view.signalMarks().isEmpty() ? "Keine Signale des Handelsplans für dieses Wertpapier"
                 : view.signalMarks().size() + " Signale des Handelsplans: Raute = bestätigt, Punkt = ausgeführt");
         legend.setDisable(true);
         items.add(legend);
@@ -339,6 +359,7 @@ final class ChartPanel implements WorkspacePanel {
     }
 
     @Override public void close() {
+        if (trade != null) trade.close();
         view.close();
         if (timeframes != null) timeframes.close();
     }

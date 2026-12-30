@@ -4,6 +4,8 @@ Was die Fenster zeigen, woher die Zahlen kommen und wo man weiterbaut. Die Regel
 [p4-strategien.md](packages/p4-strategien.md), der Rechenkern der Auswertung in
 [p5-historie.md](packages/p5-historie.md).
 
+Was aus einem Kauf wird, zeigt die [Positionsüberwachung](positionsueberwachung.md).
+
 Beide Fenster stehen zusammen in der Perspektive „Handel planen“, mit Watchlist, Screener und Chart auf derselben Kette
 ([fensterplaetze.md](../oberflaeche/fensterplaetze.md)).
 
@@ -179,3 +181,8 @@ eingetragen ist.
 Eine Idee (`PlanIdea`) darf Preise mitbringen. Sie gelten in der Währung des Plans: Handelsideen in Dollar rechnet
 `PlanIdeas` mit dem Kurs aus `CurrencyRates` um; ohne Kurs kommt die Idee ohne Preise. Eine Idee mit Strategie bringt
 statt fester Preise das übliche Verhalten der Strategie mit (`usual`).
+
+Aus dem Chart kommt „Chance und Risiko“ (`TradeCard`, siehe `docs/architecture/chart-drawings.md`): eine Idee der Art
+`COURSE` mit allen drei Kursen und der Haltedauer (`PlanIdea.days`). Weil der Nutzer diese Kurse selbst gezeichnet hat,
+gelten sie auch in einem Plan, in dem schon andere stehen (`PlanEditor.prices`, alle drei oder keiner). Rechnet der Plan
+in einer anderen Währung als der Chart, behält er seine Kurse und sagt das.

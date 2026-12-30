@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.world.WorldMarkets;
 import com.aresstack.aitrader.application.world.WorldSituation;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import com.aresstack.aitrader.domain.world.MarketCentre;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -82,6 +83,14 @@ final class GlobePane extends BorderPane {
 
         String icon() {
             return icon;
+        }
+
+        String label() {
+            return label;
+        }
+
+        String hint() {
+            return hint;
         }
     }
 
@@ -180,7 +189,7 @@ final class GlobePane extends BorderPane {
     }
 
     private void buildModes() {
-        ToggleGroup group = new ToggleGroup();
+        ToggleGroup group = AdvisorMay.name(new ToggleGroup(), "Karte");
         ToggleGroup menuGroup = new ToggleGroup();
         for (Mode value : Mode.values()) {
             ToggleButton button = new ToggleButton();
@@ -250,7 +259,7 @@ final class GlobePane extends BorderPane {
         return modeButtons.get(value);
     }
 
-    /** For tests: what the tooltip of a grey button says. */
+    /** Why a mode cannot be chosen right now, as the tooltip of its grey button says it. */
     String reason(Mode value) {
         return modeReasons.get(value).getText();
     }
@@ -258,6 +267,30 @@ final class GlobePane extends BorderPane {
     /** The mode that is shown. */
     Mode mode() {
         return available.contains(wanted) ? wanted : Mode.CASES;
+    }
+
+    /** What the user wants to see; another one is shown while there is no data for it. */
+    Mode wanted() {
+        return wanted;
+    }
+
+    /** Whose countries are coloured strongly while the map shows events; empty for none. */
+    String about() {
+        return marks.about();
+    }
+
+    /** The moment shown while it is not now, as it stands on the globe. */
+    String moment() {
+        return time.live() ? "" : WorldText.shown(time.moment(), clock.instant(), zone, false);
+    }
+
+    boolean available(Mode value) {
+        return available.contains(value);
+    }
+
+    /** The data of a mode that cannot be chosen yet are on their way. */
+    boolean coming(Mode value) {
+        return reading(value);
     }
 
     void choose(Mode value) {
@@ -344,7 +377,7 @@ final class GlobePane extends BorderPane {
      * the live view; at now there is nothing to say.
      */
     private void showMoment() {
-        globe.showMoment(time.live() ? "" : WorldText.shown(time.moment(), clock.instant(), zone, false));
+        globe.showMoment(moment());
     }
 
     private LocalDate day() {

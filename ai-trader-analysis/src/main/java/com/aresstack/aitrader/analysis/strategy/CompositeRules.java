@@ -22,7 +22,7 @@ final class CompositeRules {
     static final int VARIANT_IMMEDIATE = 0;
     static final int VARIANT_CONFIRMED = 1;
     static final int VARIANT_RETEST = 2;
-    private static final String[] VARIANT_NAMES = {"Sofortiger Einstieg", "Einstieg nach Chartbestätigung", "Einstieg nach Rücktest"};
+    private static final String[] VARIANT_NAMES = {"Sofortiger Einstieg", "Einstieg nach Chartbestätigung", "Einstieg nach Rücklauf"};
 
     private CompositeRules() {
     }

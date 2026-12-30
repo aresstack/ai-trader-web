@@ -63,8 +63,9 @@ final class LineView extends Lead {
         return Math.max(width(value), width(change));
     }
 
+    /** Whether there is a course to draw; the card decides whether it has room for it. */
     boolean drawn() {
-        return course.isVisible();
+        return line() != null && line().course() != null;
     }
 
     /** The columns are as wide as the widest line of the card needs them, so that they stand below each other. */
@@ -91,6 +92,7 @@ final class LineView extends Lead {
             // A line without a number uses the place of the others' for its words.
             if (value.isVisible() || change.isVisible()) right -= numbers + GAP;
         }
+        course.setVisible(courseColumn > 0 && drawn());
         if (courseColumn > 0) {
             double tall = Math.min(height - 12, 34);
             course.resizeRelocate(snapPositionX(right - courseColumn), snapPositionY((height - tall) / 2), courseColumn, tall);

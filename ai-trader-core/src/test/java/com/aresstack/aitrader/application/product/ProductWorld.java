@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPosition;
+import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -24,6 +25,7 @@ import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
@@ -47,28 +49,28 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /** For tests: a warrant in euros on a share in dollars that also trades in Germany, with prices set by hand. */
-final class ProductWorld {
-    static final Instant NOW = Instant.parse("2026-03-02T08:30:00Z");
-    static final Instrument WARRANT = product("DEMO-W", "Demo Call", "DEMOW1");
-    static final Instrument SHARE = new Instrument("DEMO-A", "Demo Corp", "", "USD", "", "DEMOA1", null, List.of(), "", "Aktie");
-    static final Listing WARRANT_VENUE = venue("DEMO-W", "STU", "EUR");
-    static final Listing HOME = venue("DEMO-A", "NAS", "USD");
-    static final Listing GERMANY = venue("DEMO-A", "GAT", "EUR");
+public final class ProductWorld {
+    public static final Instant NOW = Instant.parse("2026-03-02T08:30:00Z");
+    public static final Instrument WARRANT = product("DEMO-W", "Demo Call", "DEMOW1");
+    public static final Instrument SHARE = new Instrument("DEMO-A", "Demo Corp", "", "USD", "", "DEMOA1", null, List.of(), "", "Aktie");
+    public static final Listing WARRANT_VENUE = venue("DEMO-W", "STU", "EUR");
+    public static final Listing HOME = venue("DEMO-A", "NAS", "USD");
+    public static final Listing GERMANY = venue("DEMO-A", "GAT", "EUR");
 
-    final Map<String, QuoteSnapshot> quotes = new ConcurrentHashMap<>();
-    final Map<String, Consumer<QuoteSnapshot>> streams = new ConcurrentHashMap<>();
+    public final Map<String, QuoteSnapshot> quotes = new ConcurrentHashMap<>();
+    public final Map<String, Consumer<QuoteSnapshot>> streams = new ConcurrentHashMap<>();
     final List<String> read = new ArrayList<>();
     final Map<String, BigDecimal> rates = new HashMap<>(Map.of("EURUSD", new BigDecimal("1.10")));
     final List<MarketInputs> valued = new ArrayList<>();
     /** By the id of the product. */
-    final Map<String, ProductLink> links = new ConcurrentHashMap<>(Map.of("DEMO-W", call(WARRANT, "110")));
+    public final Map<String, ProductLink> links = new ConcurrentHashMap<>(Map.of("DEMO-W", call(WARRANT, "110")));
     Consumer<ProductLink> linked = changed -> { };
     Consumer<AccountState> account = state -> { };
     List<AccountPosition> positions = List.of();
-    AccountId depot = new AccountId("DEMO-DEPOT");
+    public AccountId depot = new AccountId("DEMO-DEPOT");
     TradingCalendar calendar = TradingData.unavailable(TradingMode.DEMO, "").calendar("");
     /** What the analysis answers; without one no product can be valued. */
-    ProductCurve curve;
+    public ProductCurve curve;
     /** The same for single products, by their WKN. */
     final Map<String, ProductCurve> curves = new HashMap<>();
 
@@ -93,7 +95,7 @@ final class ProductWorld {
         return ProductLink.searching(product).withTerms(terms, Optional.empty(), NOW).to(SHARE, Optional.of(HOME));
     }
 
-    static QuoteSnapshot quote(Listing listing, String bid, String ask, String last, DataQuality quality, Instant at) {
+    public static QuoteSnapshot quote(Listing listing, String bid, String ask, String last, DataQuality quality, Instant at) {
         return new QuoteSnapshot(listing, value(bid, quality, at), value(ask, quality, at), value(last, quality, at), null, null);
     }
 
@@ -102,7 +104,7 @@ final class ProductWorld {
     }
 
     /** Worth a hundredth of the share's price, less one, on every day but the last; then a tenth of what lies above the strike. */
-    static ProductCurve straight(DerivativeTerms terms) {
+    public static ProductCurve straight(DerivativeTerms terms) {
         return new ProductCurve() {
             @Override public DerivativeTerms terms() { return terms; }
             @Override public double start() { return 100; }
@@ -149,23 +151,25 @@ final class ProductWorld {
         return new FittingProducts.Result(request, state, null, Map.of(request.families().getFirst(), List.of(products)), null, List.of(), inputs, "USD", 1, 1, message, NOW);
     }
 
-    AccountState state() {
+    public AccountState state() {
         return new AccountState(depot, depot != null, positions, TradeActivity.OrderState.CURRENT, List.of(), NOW, 1);
     }
 
-    void holds(String id, String quantity, String cost) {
+    public void holds(String id, String quantity, String cost) {
         List<AccountPosition> all = new ArrayList<>(positions);
         all.add(new AccountPosition(id, new BigDecimal(quantity), cost == null ? null : new BigDecimal(cost), null));
         positions = List.copyOf(all);
         account.accept(state());
     }
 
-    void tradedNow() {
+    public void tradedNow() {
         quotes.put("STU", quote(WARRANT_VENUE, "1.20", "1.22", null, DataQuality.LIVE, NOW));
         quotes.put("NAS", quote(HOME, "99.9", "100.1", "100", DataQuality.LIVE, NOW.minusSeconds(20)));
     }
 
-    final TradingData data = (TradingData) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {TradingData.class}, (proxy, method, arguments) -> switch (method.getName()) {
+    public final TradingData data = (TradingData) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {TradingData.class}, (proxy, method, arguments) -> switch (method.getName()) {
+        case "instrument" -> java.util.stream.Stream.concat(java.util.stream.Stream.of(SHARE), links.values().stream().map(ProductLink::instrument))
+                .filter(one -> one.id().equals(((InstrumentRef) arguments[0]).instrumentId())).findFirst();
         case "listings" -> ((InstrumentRef) arguments[0]).instrumentId().equals("DEMO-A") ? List.of(HOME, GERMANY)
                 : List.of(venue(((InstrumentRef) arguments[0]).instrumentId(), "STU", "EUR"));
         case "quote" -> {
@@ -186,6 +190,8 @@ final class ProductWorld {
         }
         case "account" -> state();
         case "productSheet" -> Optional.empty();
+        case "bars" -> TradingData.unavailable(TradingMode.DEMO, "").bars((Listing) arguments[0], (HistoryRequest) arguments[1]);
+        case "underlying" -> UnderlyingLink.unknown((InstrumentRef) arguments[0], "Test");
         case "calendar" -> calendar;
         case "fxRate" -> {
             BigDecimal rate = rates.get("" + arguments[0] + arguments[1]);
@@ -203,7 +209,7 @@ final class ProductWorld {
         default -> throw new AssertionError(method.getName());
     });
 
-    final ProductLinks service = new ProductLinks() {
+    public final ProductLinks service = new ProductLinks() {
         @Override public ProductLink find(Instrument instrument) {
             return links.getOrDefault(instrument.id(), ProductLink.itself(instrument));
         }
@@ -223,7 +229,7 @@ final class ProductWorld {
         @Override public void choose(Instrument product, Instrument underlying) { }
     };
 
-    TradingEnvironment environment(Clock clock) {
+    public TradingEnvironment environment(Clock clock) {
         return TradingEnvironment.forTest(TradingMode.DEMO, clock);
     }
 
@@ -231,7 +237,7 @@ final class ProductWorld {
         return situations(Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
-    ProductSituations situations(Clock clock) {
+    public ProductSituations situations(Clock clock) {
         TradingEnvironment environment = environment(clock);
         return new ProductSituations(service, Holdings.of(data), data, analysis, MarketDataModule.create(environment, data), ListingPreference.first(), environment);
     }

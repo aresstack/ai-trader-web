@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.LessonStep;
 import demo.ui.fx.present.Move;
 import demo.ui.fx.present.Narrator;
+import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.present.StepCard;
 import demo.ui.fx.present.Walkthrough;
@@ -212,7 +213,7 @@ final class LessonRun implements Runnable {
         int from = 1;
         while (true) {
             WalkthroughPlayer now = new WalkthroughPlayer(tour, voice).onChange(this::changed);
-            StepCard.showBeside(now, card::show);
+            StepCard.showBeside(now, card::show, card::speaker);
             synchronized (lock) {
                 if (ended) return;
                 player = now;
@@ -289,6 +290,8 @@ final class LessonRun implements Runnable {
         turn = new Turn(part);
         Turn begun = turn;
         if (part.watch() != null) part.watch().begin();
+        // The frame belongs to the step that set it; a step that shows something else replaces it itself.
+        if (part.step().moves().stream().allMatch(move -> move instanceof Move.Open || move instanceof Move.Close || move instanceof Move.Run)) hands.unpoint();
         stage.look();
         if (part.last() && script.lesson() != null && !finished) {
             finished = true;
@@ -429,6 +432,8 @@ final class LessonRun implements Runnable {
         if (turn != at || leaving) return;
         SchoolReplay replay = school.replay().orElse(null);
         if (replay == null) return;
+        // What the step before framed lies under the exercise now.
+        Spotlight.get().clear();
         at.replay = replay.open(exercise.exercise(), exercise.cases(), school.context(), perspectives.active(), () -> {
             if (turn == at) next();
         });

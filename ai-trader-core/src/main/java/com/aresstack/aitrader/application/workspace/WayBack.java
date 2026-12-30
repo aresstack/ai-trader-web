@@ -50,6 +50,7 @@ final class WayBack {
     /** @return to be asked for the step once the command has succeeded; it gives null when nothing was taken away */
     Supplier<Step> before(WorkspaceCommand command) {
         return switch (command) {
+            case ClosePanel close when close.forgotten() -> () -> null;
             case ClosePanel close -> closing(perspectives.active(), close.panelId());
             case ArrangeWindows ignored -> rearranging(perspectives.active(), "Fenster neu angeordnet");
             case ResetPerspective reset -> perspectives.workspace(reset.perspectiveId())
