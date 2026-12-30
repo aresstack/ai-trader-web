@@ -17,7 +17,6 @@ import com.aresstack.aitrader.application.today.TodayLine.Trend;
 import com.aresstack.aitrader.application.today.TodayMoment;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.today.TodayText;
-import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -91,11 +90,6 @@ public final class MoversCard implements TodayCard {
         }
     }
 
-    /** When prices are made at a venue: in dollars that is New York's day, wherever the broker sends them from. */
-    private static TradingCalendar hours(Listing listing) {
-        return "USD".equalsIgnoreCase(listing.currency()) ? TodayMoment.newYork() : VenueCalendars.of(listing.exchangeId());
-    }
-
     @Override public TodayContent load(TodayMoment moment) {
         OwnValues.Values mine = values.values();
         List<OwnValues.Own> own = mine.own();
@@ -107,13 +101,15 @@ public final class MoversCard implements TodayCard {
             own = standIn.shares();
             index = standIn.index();
         }
-        List<Listing> listings = new ArrayList<>();
+        List<TodayInstruments.Found> papers = new ArrayList<>();
         for (OwnValues.Own value : own) {
-            if (value.listing() != null) listings.add(value.listing());
-            if (value.behind() != null && value.behind().listing() != null) listings.add(value.behind().listing());
+            if (value.listing() != null) papers.add(value.paper());
+            if (value.subject() != value && value.subject().listing() != null) papers.add(value.subject().paper());
         }
-        Map<ListingId, MarketDataSnapshot> prices = quotes.want(KEY, listings);
-        boolean pending = mine.pending() || quotes.pending(listings);
+        List<Listing> listings = papers.stream().map(TodayInstruments.Found::listing).toList();
+        Map<ListingId, MarketDataSnapshot> asked = quotes.want(KEY, listings);
+        Map<ListingId, MarketDataSnapshot> prices = moment.weekend() ? asked : courses.settled(papers, asked);
+        boolean pending = mine.pending() || quotes.pending(listings) || !moment.weekend() && courses.settling(papers);
 
         List<Moved> moves = new ArrayList<>();
         for (OwnValues.Own value : own) {
@@ -127,8 +123,7 @@ public final class MoversCard implements TodayCard {
             }
             OptionalDouble change = TodayQuotes.change(quote);
             if (change.isEmpty()) continue;
-            LocalDate day = TodayQuotes.time(quote).map(at -> at.atZone(TodayMoment.ZONE).toLocalDate()).orElse(moment.lastTradingDay());
-            moves.add(new Moved(value, change.getAsDouble(), price, day, null));
+            moves.add(new Moved(value, change.getAsDouble(), price, DayCourses.day(value.paper(), quote).orElse(moment.lastTradingDay()), null));
         }
         // Once there is something of today, yesterday's moves are over.
         LocalDate newest = moves.stream().map(Moved::day).max(Comparator.naturalOrder()).orElse(moment.today());
@@ -141,7 +136,7 @@ public final class MoversCard implements TodayCard {
         }
         // Only what is shown needs its course through the day.
         if (!moment.weekend()) {
-            shown = shown.stream().map(move -> move.with(courses.day(move.own().listing(), hours(move.own().listing()), prices.get(move.own().listing().id())).orElse(null))).toList();
+            shown = shown.stream().map(move -> move.with(courses.course(move.own().paper(), prices.get(move.own().listing().id())).orElse(null))).toList();
             pending |= shown.stream().anyMatch(move -> courses.dayPending(move.own().listing()));
         }
         List<NewsEntry> news = moment.weekend() ? List.of() : headlines.recent();
@@ -165,7 +160,9 @@ public final class MoversCard implements TodayCard {
         BigDecimal close = null;
         if (subject != value) {
             MarketDataSnapshot quote = subject.listing() == null ? null : prices.get(subject.listing().id());
-            OptionalDouble behind = TodayQuotes.change(quote);
+            // What the share did on another day does not explain this one.
+            boolean same = quote != null && DayCourses.day(subject.paper(), quote).map(move.day()::equals).orElse(true);
+            OptionalDouble behind = same ? TodayQuotes.change(quote) : OptionalDouble.empty();
             String name = TodayText.name(subject.instrument().name());
             note.add(name + (behind.isPresent() && !moment.weekend() ? " " + TodayText.percent(behind.getAsDouble()) : ""));
             detail.add("Der Schein folgt dem Kurs von " + name + ".");

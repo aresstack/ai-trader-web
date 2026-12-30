@@ -41,7 +41,7 @@ class DepotCardTest {
     }
 
     private DepotCard card(DepotSource.Depot depot) {
-        return new DepotCard(() -> Optional.ofNullable(depot), market.instruments(), market.quotes(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
+        return new DepotCard(() -> Optional.ofNullable(depot), market.instruments(), market.quotes(), market.courses(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
     }
 
     private static DepotSource.Depot depot(List<AccountPosition> positions, BrokerOrder... orders) {
@@ -131,6 +131,13 @@ class DepotCardTest {
         TodayContent content = card(depot(List.of(TodayMarket.position(ALPHA, 10, 90)))).load(market.moment());
         assertEquals("gestern", content.head().lead());
         assertEquals("", line(content, "best").lead());
+        // The broker measures the new day already: "gestern" stays what yesterday brought.
+        market.price(ALPHA, 102, 102, "2026-03-04T17:35:00");
+        market.closes(ALPHA, LocalDate.of(2026, 3, 4), 99, 100, 102);
+        content = card(depot(List.of(TodayMarket.position(ALPHA, 10, 90)))).load(market.moment());
+        assertEquals("gestern", content.head().lead());
+        assertEquals("+20,00 € (+2,00 %)", content.head().change());
+        assertEquals("+2,00 %", line(content, "best").change());
     }
 
     /** A practice account that began with 10,000, was worth 10,200 on Tuesday and holds ten shares now. */
@@ -139,7 +146,7 @@ class DepotCardTest {
                 new PracticeDay(LocalDate.of(2026, 3, 4), BigDecimal.valueOf(now))));
         DepotSource.Depot depot = new DepotSource.Depot("Spielgeld", "EUR", BigDecimal.valueOf(now), List.of(TodayMarket.position(ALPHA, 10, 90)),
                 List.of(order(BETA, OrderDraft.Side.BUY, 45.0, null)), List.of(new TodayInstruments.Found(market.instrument(ALPHA), market.listings.get(ALPHA))), course);
-        return DepotCard.practice(() -> Optional.of(depot), market.instruments(), market.quotes(), Underlyings.none());
+        return DepotCard.practice(() -> Optional.of(depot), market.instruments(), market.quotes(), market.courses(), Underlyings.none());
     }
 
     @Test
@@ -175,7 +182,7 @@ class DepotCardTest {
 
     @Test
     void aPracticeAccountNobodyUsesHasNoCard() {
-        TodayContent content = DepotCard.practice(() -> Optional.of(DepotSource.Depot.UNUSED), market.instruments(), market.quotes(), Underlyings.none()).load(market.moment());
+        TodayContent content = DepotCard.practice(() -> Optional.of(DepotSource.Depot.UNUSED), market.instruments(), market.quotes(), market.courses(), Underlyings.none()).load(market.moment());
         assertFalse(content.visible());
         assertFalse(content.pending());
     }

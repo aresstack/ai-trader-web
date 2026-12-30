@@ -98,6 +98,9 @@ class MoversCardTest {
         assertEquals("+20,00 %", line.change());
         assertEquals("Demo Chip Corp. +2,54 %: Demo Chip hebt Prognose für das Jahr an", line.note());
         assertTrue(line.detail().contains("Der Schein folgt dem Kurs von Demo Chip Corp."), line.detail());
+        // What the share did the day before is not what it does today.
+        market.price(SHARE, 121, 118, "2026-03-03T21:59:00");
+        assertEquals("Demo Chip Corp.: Demo Chip hebt Prognose für das Jahr an", card().load(market.moment()).lines().get(0).note());
     }
 
     @Test
@@ -110,6 +113,20 @@ class MoversCardTest {
         content = card().load(market.moment());
         assertEquals("Meine Werte in Bewegung", content.title());
         assertEquals(List.of("Demo Gamma AG"), content.lines().stream().map(TodayLine::text).toList());
+    }
+
+    @Test
+    void whatYesterdayBroughtStaysWhenTheBrokerAlreadyMeasuresTheNextDay() {
+        market.now = TodayMarket.berlin("2026-03-05T07:30:00");
+        for (String isin : List.of(ALPHA, BETA, GAMMA)) {
+            double last = market.prices.get(market.listings.get(isin).id()).last().orElseThrow().price().doubleValue();
+            double before = market.prices.get(market.listings.get(isin).id()).previousClose().orElseThrow().doubleValue();
+            market.closes(isin, LocalDate.of(2026, 3, 4), before, last);
+            market.price(isin, last, last, "2026-03-04T17:35:00");
+        }
+        TodayContent content = card().load(market.moment());
+        assertEquals("Meine Werte gestern", content.title());
+        assertEquals(List.of("Demo Beta AG −8,00 %", "Demo Alpha AG +6,00 %"), content.lines().stream().map(line -> line.text() + " " + line.change()).toList());
     }
 
     @Test

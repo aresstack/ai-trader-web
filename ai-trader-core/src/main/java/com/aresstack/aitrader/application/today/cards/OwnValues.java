@@ -30,6 +30,11 @@ public final class OwnValues {
      * @param behind  what a derivative follows; null for a share, and as long as it is not known
      */
     public record Own(Instrument instrument, Listing listing, boolean held, Underlyings.Behind behind) {
+        /** The paper at its venue; null when none is known. */
+        TodayInstruments.Found paper() {
+            return listing == null ? null : new TodayInstruments.Found(instrument, listing);
+        }
+
         /** The security that news and dates are about: the one behind a product, otherwise this one. */
         Own subject() {
             return behind == null || behind.instrument() == null ? this : new Own(behind.instrument(), behind.listing(), held, null);

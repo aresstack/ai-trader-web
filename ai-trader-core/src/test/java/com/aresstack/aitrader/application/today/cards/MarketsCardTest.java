@@ -82,6 +82,15 @@ class MarketsCardTest {
         TodayMarket market = market("2026-03-04T08:00:00");
         market.price(DAX, 24120, 24000, "2026-03-03T17:35:00");
         assertEquals(List.of("Demo-DAX 24.120,00 +0,50 % gestern"), texts(card(market).load(market.moment())));
+        // The broker measures the new day already: "gestern" stays what yesterday brought.
+        market.price(DAX, 24120, 24120, "2026-03-03T17:35:00");
+        TodayContent unknown = card(market).load(market.moment());
+        assertEquals(List.of("Demo-DAX 24.120,00  gestern"), texts(unknown));
+        assertFalse(unknown.sentence().contains("Europa"), unknown.sentence());
+        market.closes(DAX, LocalDate.of(2026, 3, 3), 23900, 24000, 24120);
+        TodayContent content = card(market).load(market.moment());
+        assertEquals(List.of("Demo-DAX 24.120,00 +0,50 % gestern"), texts(content));
+        assertTrue(content.lines().get(0).detail().contains("Vortag 24.000,00"), content.lines().get(0).detail());
     }
 
     @Test

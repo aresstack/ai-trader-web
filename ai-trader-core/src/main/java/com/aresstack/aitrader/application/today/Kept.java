@@ -22,6 +22,7 @@ public final class Kept<T> {
     private boolean answered;
     private boolean due = true;
     private long askAt;
+    private long askedAt;
 
     /**
      * @param worker runs the fetch
@@ -67,6 +68,11 @@ public final class Kept<T> {
         due = true;
     }
 
+    /** The next reading asks again if the last answer came longer ago than this: something newer is known to exist. */
+    public synchronized void notOlderThan(Duration age) {
+        if (answered && nanos.getAsLong() - askedAt > age.toNanos()) due = true;
+    }
+
     private void run() {
         T fetched = null;
         boolean good = false;
@@ -85,6 +91,7 @@ public final class Kept<T> {
         running = false;
         answered = true;
         due = false;
-        askAt = nanos.getAsLong() + (good ? every : retry);
+        askedAt = nanos.getAsLong();
+        askAt = askedAt + (good ? every : retry);
     }
 }

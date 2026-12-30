@@ -176,7 +176,7 @@ public final class MarketsCard implements TodayCard.Selectable {
         LocalDate day = TodayQuotes.time(snapshot).map(at -> calendar == null ? at.atZone(TodayMoment.ZONE).toLocalDate() : calendar.dayOf(at))
                 .orElseGet(() -> calendar == null ? moment.today() : begun(calendar, moment.now()));
         boolean live = day.equals(moment.today()) && (calendar == null || calendar.inSession(moment.now()));
-        return Optional.of(line(entry, moment, found, snapshot, live ? State.LIVE : State.CLOSED, day));
+        return Optional.of(line(entry, moment, found, moment.weekend() ? snapshot : courses.settled(found, snapshot), live ? State.LIVE : State.CLOSED, day));
     }
 
     private Priced line(MarketEntry entry, TodayMoment moment, TodayInstruments.Found found, MarketDataSnapshot snapshot, State state, LocalDate day) {
@@ -194,14 +194,15 @@ public final class MarketsCard implements TodayCard.Selectable {
                     new Move(entry.group(), change, entry.tech(), State.CLOSED, week.get().to()), false);
         }
         String when = state == State.EARLY ? "vorbörslich" : state == State.LIVE || day.equals(moment.today()) ? "" : TodayText.ago(day, moment.today());
-        Course course = courses.day(listing, state == State.EARLY ? null : calendar(entry.hours()), snapshot).orElse(null);
+        Course course = courses.course(found, snapshot).orElse(null);
+        boolean pending = courses.dayPending(listing) || courses.settling(List.of(found));
         OptionalDouble change = TodayQuotes.change(snapshot);
         if (change.isEmpty()) change = DayCourses.change(course);
         detail.append(details(entry, moment, snapshot, state));
         line = line.note(when).course(course).detail(detail.toString());
-        if (change.isEmpty()) return new Priced(line, null, courses.dayPending(listing));
+        if (change.isEmpty()) return new Priced(line, null, pending);
         return new Priced(line.change(TodayText.percent(change.getAsDouble()), Trend.of(change.getAsDouble())),
-                new Move(entry.group(), change.getAsDouble(), entry.tech(), state, day), courses.dayPending(listing));
+                new Move(entry.group(), change.getAsDouble(), entry.tech(), state, day), pending);
     }
 
     private static String details(MarketEntry entry, TodayMoment moment, MarketDataSnapshot snapshot, State state) {
