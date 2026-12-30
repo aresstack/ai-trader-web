@@ -30,8 +30,8 @@ public enum Timeframe {
     /** The last trading day: a few days are requested and trimmed to the latest session present. */
     ONE_DAY("1T", "Letzter Handelstag", null, AggregationPeriod.ONE_MINUTE, "#FF4A3D");
 
-    /** Days requested for the last trading day so a weekend or a holiday still yields a session. */
-    private static final Period LAST_SESSION_LOOKBACK = Period.ofDays(6);
+    /** Days requested for the last trading day so a weekend still yields a session; more come back in quarter hours. */
+    private static final Period LAST_SESSION_LOOKBACK = Period.ofDays(4);
 
     private final String abbreviation;
     private final String label;

@@ -133,8 +133,15 @@ class ChartAxisTest {
         TimeTicks.Tick boundary = ticks.stream().filter(TimeTicks.Tick::newDay).findFirst().orElseThrow();
         assertEquals(100, boundary.index());
         assertEquals("16.12. 09:00", boundary.label());
-        assertTrue(ticks.stream().anyMatch(tick -> tick.label().equals("10:55")));
+        assertTrue(ticks.stream().anyMatch(tick -> tick.label().equals("12:00")));
         assertEquals("16.12.26", TimeTicks.select(candles, 100, 1, 10, 90, true, BERLIN).get(0).label());
+        // Between the first candle in view and the next day the labels stand at round times.
+        List<Candle> minutes = new ArrayList<>();
+        for (int i = 0; i < 510; i++) minutes.add(candle(Instant.parse("2026-12-15T08:07:00Z").plusSeconds(60L * i)));
+        assertEquals(List.of("15.12. 09:07", "12:00", "14:00", "16:00"),
+                TimeTicks.select(minutes, 0, 510, 0.9, 90, false, BERLIN).stream().map(TimeTicks.Tick::label).toList());
+        assertEquals(List.of("15.12. 09:12", "09:30", "09:45", "10:00"),
+                TimeTicks.select(minutes, 5, 60, 8, 90, false, BERLIN).stream().map(TimeTicks.Tick::label).toList());
     }
 
     @Test void includesSecondsOnAxisAndCrosshair() {

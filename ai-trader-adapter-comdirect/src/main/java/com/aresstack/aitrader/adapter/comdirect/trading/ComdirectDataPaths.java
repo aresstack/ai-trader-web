@@ -45,9 +45,10 @@ final class ComdirectDataPaths {
                 new DataPath(DataPath.UNDERLYING_LINKS, "Basiswert-Zuordnung", Verification.UNVERIFIED,
                         "Aus Stammdaten des Brokers (Typ) und dem Feld „Basiswert“ des Produktblatts über die Brokersuche; "
                                 + "mehrere Treffer bleiben mehrdeutig. Live nicht geprüft."),
-                new DataPath(DataPath.FX_RATES, "Wechselkurse", Verification.UNVERIFIED,
-                        "Kurs eines Währungspaars aus der Brokersuche („EUR/USD“). Ob und unter welchem Namen der Zugang "
-                                + "Devisenpaare führt, ist nicht belegt; ohne Treffer gibt es keinen Kurs."),
+                new DataPath(DataPath.FX_RATES, "Wechselkurse", Verification.LIVE_PROVEN,
+                        "EUR/USD in angemeldeter Sitzung gelesen (2026-12-29): Suche nach der WKN 965275, Treffer „FX Cross Rate EUR/USD“ "
+                                + "am Platz FX. Andere Paare sind unbelegt; für sie und ohne Verbindung gilt der Referenzkurs der EZB "
+                                + "(docs/domain/waehrungen.md)."),
                 new DataPath(DataPath.PRICE_GRIDS, "Preisraster", Verification.MISSING,
                         "Ordermöglichkeiten des Handelsplatzes (createCaps/tradeExchanges) sind nicht bestätigt; das Raster "
                                 + "bleibt unbekannt und Limits werden nicht geprüft."),
