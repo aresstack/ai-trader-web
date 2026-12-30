@@ -38,42 +38,19 @@ public final class EventsFeature {
         EventCalendar calendar = EventCalendarHome.install(setup.folder("events").resolve("calendar.json"), setup.environment().clock());
         setup.services().provide(EventCalendar.class, calendar);
         setup.services().provide(EventWatch.class, EventCalendarHome.watch());
-        // Sources such as Finviz name US tickers only, readers ask by ISIN: the ticker assigned by hand
-        // or linked by the screener bridges the two. An unconfirmed proposal is not used.
-        calendar.setTickerOfIsin(isin -> {
-            var assigned = setup.services().find(com.aresstack.aitrader.application.news.SymbolLookup.class)
-                    .map(lookup -> lookup.symbolOf(new com.aresstack.aitrader.domain.Instrument(isin, "", "", "", isin, "", null, List.of(), "", "")))
-                    .filter(match -> match != null && match.known() && match.certain())
-                    .map(com.aresstack.aitrader.application.news.SymbolMatch::symbol);
-            return assigned.isPresent() ? assigned
-                    : setup.services().find(Screeners.class).flatMap(screeners -> screeners.symbolOf(isin, isin));
-        });
-        var accounts = setup.context().accountOverview();
-        var trading = setup.context().trading();
-        if (accounts != null || trading != null) {
-            // A position counts by its own identifier and by its underlying, resolved by the trading data
-            // on the worker: a certificate on a share shows the share's report date.
-            PositionSubjects subjects = new PositionSubjects(
-                    product -> trading == null ? null : trading.data().underlying(product),
-                    setup.environment().worker(), setup.environment().clock(), calendar::groupsChanged);
-            calendar.registerGroup(POSITIONS, () -> {
-                List<AccountPosition> positions = new ArrayList<>();
-                AccountPortfolio portfolio = accounts == null ? null : accounts.portfolioProperty().get();
-                if (portfolio != null) positions.addAll(portfolio.positions());
-                if (trading != null) {
-                    var account = trading.data().account();
-                    if (account != null && account.positionsKnown()) positions.addAll(account.positions());
-                }
-                Set<String> keys = subjects.keys(positions);
-                // The screener knows the ticker of instruments it assigned: events that carry a ticker only match as well.
-                setup.services().find(Screeners.class).ifPresent(screeners -> {
-                    for (String key : List.copyOf(keys)) screeners.symbolOf(key, key).ifPresent(keys::add);
-                });
-                return keys;
-            });
-        }
+        boolean demo = "demo".equals(System.getProperty("aitrader.events"));
+        EventDesk desk = new EventDesk(setup.context(), calendar, setup.environment().worker(), demo ? DemoEvents.sources(setup) : sources(setup));
+        setup.services().provide(UpcomingEvents.class, desk.upcoming());
+        setup.services().provide(EarningsHistory.class, desk.history());
+        // Sources such as Finviz name US tickers only, readers ask by ISIN: what the desk knows bridges the two.
+        calendar.setTickerOfIsin(isin -> desk.links().of(new Instrument(isin, "", "", "", isin, "", null, List.of())).keys().stream()
+                .filter(key -> !key.equalsIgnoreCase(isin)).findFirst());
+        // A position counts by its own identifier and by its underlying: a certificate on a share shows the share's report.
+        calendar.registerGroup(POSITIONS, desk::positionKeys);
+        // Known from the exchanges' own calendars, so they are there without any provider.
+        calendar.addSource(new ExpiryDays(VenueCalendars.newYork(), VenueCalendars.of("ETR"), calendar.clock()));
         // Synthetic events for UI work; never mixed into a normal start.
-        if ("demo".equals(System.getProperty("aitrader.events"))) {
+        if (demo) {
             calendar.addSource(new com.aresstack.aitrader.adapter.demo.DemoEventCalendar(calendar.clock()));
         } else {
             boolean finviz = !"off".equals(System.getProperty("aitrader.events.finviz"));
@@ -114,5 +91,28 @@ public final class EventsFeature {
                 @Override public void close() { view.close(); }
             };
         });
+    }
+
+    /** What the program reads for the real calendar. */
+    private static EventDesk.Sources sources(ResearchSetup setup) {
+        ResearchServices services = setup.services();
+        ReportDays official = (symbol, most) -> MarketIntel.get().companyReports().resultReports(symbol, most).stream()
+                .map(report -> new ReportDays.ReportDay(report.published(), report.form(), report.url())).toList();
+        TickerNumbers numbers = new TickerNumbers(() -> MarketIntel.get().companyReports().listed().stream()
+                .collect(Collectors.toMap(SecCompanies.Listed::symbol, SecCompanies.Listed::isin, (one, other) -> one)));
+        return new EventDesk.Sources(
+                instrument -> {
+                    Set<String> tickers = new LinkedHashSet<>();
+                    services.find(SymbolLookup.class).map(lookup -> lookup.symbolOf(instrument)).filter(match -> match != null && match.known())
+                            .ifPresent(match -> tickers.add(match.symbol()));
+                    services.find(Screeners.class).flatMap(screeners -> screeners.symbolOf(instrument.id(), instrument.isin())).ifPresent(tickers::add);
+                    return tickers;
+                },
+                numbers::isinOf,
+                () -> services.findOr(ReportDays.class, official),
+                () -> services.findOr(PastFigures.class, PastFigures.none()),
+                () -> services.findOr(DailyHistory.class, null),
+                (isin, name, sessions) -> services.find(DailyHistory.class).flatMap(history -> history.series(isin, name, INDEXES, sessions))
+                        .map(DailySeries::bars).orElse(List.of()));
     }
 }

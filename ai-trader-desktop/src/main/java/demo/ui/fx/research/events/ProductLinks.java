@@ -10,15 +10,16 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
-import java.util.function.Function;
 
 /**
  * Whose dates concern a security. A share stands for its company; a warrant or certificate for the company
@@ -46,25 +47,29 @@ final class ProductLinks implements InstrumentLinks {
     /**
      * What is known about one product.
      *
-     * @param name name of the underlying as the source writes it; empty when unknown
+     * @param underlyings what the product depends on; the security itself when it is a share
      */
-    record Resolved(Link link, String name, Instant at) {
+    record Resolved(Link link, List<Instrument> underlyings, Instant at) {
+        /** Name of the underlying as the source writes it; empty when unknown. */
+        String name() {
+            return underlyings.isEmpty() ? "" : underlyings.get(0).name();
+        }
     }
 
     private final Products products;
-    private final Function<Instrument, Set<String>> tickers;
+    private final UsTickers tickers;
     private final Executor worker;
     private final Clock clock;
     private final Map<String, Resolved> known = new HashMap<>();
     private final Set<String> pending = new LinkedHashSet<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
-    /** @param tickers US tickers known for a security, without asking anybody outside; may be empty */
-    ProductLinks(Products products, Function<Instrument, Set<String>> tickers, Executor worker, Clock clock) {
+    ProductLinks(Products products, UsTickers tickers, Executor worker, Clock clock) {
         this.products = products;
         this.tickers = tickers;
         this.worker = worker;
         this.clock = clock;
+        tickers.onReady(this::tell);
     }
 
     static boolean product(Instrument instrument) {
@@ -73,23 +78,16 @@ final class ProductLinks implements InstrumentLinks {
 
     @Override public Link of(Instrument instrument) {
         if (instrument == null) return new Link(Set.of(), null, false, true);
-        if (!product(instrument)) return new Link(share(instrument), null, false, true);
+        if (!product(instrument)) return share(instrument);
         if (instrument.id().isBlank() && instrument.isin().isBlank() && instrument.wkn().isBlank()) return new Link(Set.of(), null, true, true);
         return resolved(InstrumentRef.of(instrument)).link();
     }
 
-    private Set<String> share(Instrument instrument) {
+    private Link share(Instrument instrument) {
         Set<String> keys = new LinkedHashSet<>(InstrumentLinks.keys(instrument));
-        keys.addAll(tickers(instrument));
-        return keys;
-    }
-
-    private Set<String> tickers(Instrument instrument) {
-        try {
-            return tickers.apply(instrument);
-        } catch (RuntimeException unavailable) {
-            return Set.of();
-        }
+        Optional<Set<String>> found = tickers.of(instrument);
+        found.ifPresent(keys::addAll);
+        return new Link(keys, null, false, found.isPresent());
     }
 
     /** What is known now about a position or product; asks for the rest on the worker. */
@@ -109,8 +107,24 @@ final class ProductLinks implements InstrumentLinks {
                     pending.remove(id);
                 }
             }
+            // A worker that runs at once has the answer by now.
+            synchronized (this) {
+                answer = known.get(id);
+            }
         }
-        return answer != null ? answer : new Resolved(new Link(own(product), null, true, false), "", Instant.EPOCH);
+        return answer != null ? withTickers(answer) : new Resolved(new Link(own(product), null, true, false), List.of(), Instant.EPOCH);
+    }
+
+    private Resolved withTickers(Resolved answer) {
+        if (answer.underlyings().isEmpty()) return answer;
+        Set<String> keys = new LinkedHashSet<>(answer.link().keys());
+        boolean settled = answer.link().settled();
+        for (Instrument underlying : answer.underlyings()) {
+            Optional<Set<String>> found = tickers.of(underlying);
+            found.ifPresent(keys::addAll);
+            settled &= found.isPresent();
+        }
+        return new Resolved(new Link(keys, answer.link().expiry(), answer.link().product(), settled), answer.underlyings(), answer.at());
     }
 
     private static Set<String> own(InstrumentRef product) {
@@ -122,8 +136,8 @@ final class ProductLinks implements InstrumentLinks {
 
     private void resolve(InstrumentRef product) {
         Set<String> keys = own(product);
+        List<Instrument> underlyings = new ArrayList<>();
         LocalDate end = null;
-        String name = "";
         boolean settled = false, derived = true;
         try {
             UnderlyingLink link = products.underlying(product);
@@ -136,25 +150,29 @@ final class ProductLinks implements InstrumentLinks {
                     if (underlying == null) continue;
                     add(keys, underlying.isin());
                     add(keys, underlying.instrumentId());
-                    if (name.isEmpty()) name = underlying.name();
                     // A share in the depot is its own underlying.
                     if (underlying.sameInstrument(product)) derived = false;
-                    keys.addAll(tickers(new Instrument(underlying.instrumentId(), underlying.name(), "", "", underlying.isin(), underlying.wkn(), null, List.of())));
+                    underlyings.add(new Instrument(underlying.instrumentId(), underlying.name(), "", "", underlying.isin(), underlying.wkn(), null, List.of()));
                 }
-                settled = link.resolution() != UnderlyingLink.Resolution.UNKNOWN;
             }
             if (derived) end = products.end(product);
+            // Settled last: when the end cannot be read, the product is asked again after the pause, too.
+            settled = link != null && link.resolution() != UnderlyingLink.Resolution.UNKNOWN;
         } catch (RuntimeException failure) {
-            // Asked again after the pause; the position keeps counting by its own identifier.
+            // Asked again after the pause; until then the product counts with what was found so far.
         }
-        Resolved fresh = new Resolved(new Link(keys, end, derived, settled), name, clock.instant());
+        Resolved fresh = new Resolved(new Link(keys, end, derived, settled), List.copyOf(underlyings), clock.instant());
         boolean news;
         synchronized (this) {
             Resolved before = known.put(product.key(), fresh);
             pending.remove(product.key());
             news = before == null ? settled || end != null : !before.link().equals(fresh.link());
         }
-        if (news) for (Runnable listener : listeners) listener.run();
+        if (news) tell();
+    }
+
+    private void tell() {
+        for (Runnable listener : listeners) listener.run();
     }
 
     private static void add(Set<String> keys, String text) {
