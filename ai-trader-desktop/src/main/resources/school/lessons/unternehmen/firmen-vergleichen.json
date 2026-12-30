@@ -7,6 +7,7 @@
   "opening": "Zwei Firmen, eine Entscheidung. Wir vergleichen so, dass nicht die mit dem schöneren Namen gewinnt.",
   "steps": [
     {"say": "Vergleich nur, was zusammengehört: dieselbe Branche und denselben Zeitraum. Ein Supermarkt gegen eine Softwarefirma ist kein Vergleich, sondern ein Witz."},
+    {"say": "Fällt dir keine zweite Firma ein? Der Aktienüberblick nennt dir welche aus derselben Branche.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Ähnliche Werte"}}]},
     {"say": "Dann stellst du beiden dieselben fünf Fragen. Wie schnell wächst sie, was bleibt hängen, wie viele Schulden hat sie, was kostet sie, und wohin läuft der Kurs?"},
     {"say": "Ein Beispiel: Firma Nord wächst um fünfzehn Prozent im Jahr und kostet dreißig Jahresgewinne. Firma Süd wächst um fünf Prozent und kostet zwölf."},
     {"ask": "Welche der beiden ist die bessere Aktie?", "choices": ["Das hängt davon ab, was ich vorhabe", "Nord, sie wächst schneller", "Süd, sie ist billiger"], "right": 0, "because": ["Genau. Für ein paar Jahre Wachstum eher Nord, für Ruhe und Dividende eher Süd.", "Dafür bezahlst du auch zweieinhalbmal so viel. Bleibt das Wachstum aus, fällt sie tiefer.", "Billig hat fast immer einen Grund. Den willst du kennen, bevor du kaufst."]},

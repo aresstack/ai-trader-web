@@ -445,7 +445,7 @@
   },
   {
     "term": "Handelszeiten",
-    "also": ["Börsenzeiten", "Öffnungszeiten"],
+    "also": ["Börsenzeiten", "Öffnungszeiten", "Handel"],
     "short": "Die Stunden, in denen eine Börse geöffnet ist. New York handelt von 15:30 bis 22 Uhr deutscher Zeit, Xetra von 9 bis 17:30 Uhr.",
     "example": "Um 10 Uhr morgens bewegt sich eine US-Aktie kaum. Um 15:30 Uhr geht es los.",
     "watch": "Zweimal im Jahr verschiebt sich New York wegen der Zeitumstellung um eine Stunde. Und an US-Feiertagen steht alles.",
@@ -514,7 +514,7 @@
     "short": "Ein Tag, an dem die Börse geschlossen bleibt. In den USA sind das andere Tage als bei uns.",
     "example": "2027 schließt New York zum Beispiel am 18. Januar, am 5. Juli und am 25. November, während hier gearbeitet wird.",
     "watch": "Auch am Tag davor und danach ist oft wenig los. Kurse springen dann leichter.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Handelszeiten", "Liquidität"],
     "lesson": "usa/wann-ist-was-offen",
     "sources": [
@@ -602,7 +602,7 @@
     "short": "Viermal im Jahr laufen am selben Freitag Optionen und Terminkontrakte aus. An diesem Tag wird viel gehandelt, und Kurse zucken ohne Nachricht.",
     "example": "2027 sind das der 19. März, der 18. Juni, der 17. September und der 17. Dezember. Im Juni sind die USA schon einen Tag früher dran.",
     "watch": "Ein großes Volumen an diesem Tag heißt nichts. Vergleich es nicht mit normalen Tagen.",
-    "show": {"window": "event_calendar", "target": "Datum"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Volumen", "Option", "Termingeschäft"],
     "lesson": "chart/volumen",
     "sources": [
@@ -616,7 +616,7 @@
     "short": "Was eine Firma an der Börse insgesamt wert ist: Kurs mal Zahl aller Aktien.",
     "example": "100 Millionen Aktien zu 50 € sind 5 Milliarden Euro.",
     "watch": "Vergleich Firmen damit und nie mit dem Kurs einer einzelnen Aktie.",
-    "show": {"window": "event_calendar", "target": "Marktkap."},
+    "show": {"window": "market_map", "target": "Fläche"},
     "related": ["Aktie", "Streubesitz", "Nebenwert"],
     "lesson": "usa/us-werte-finden"
   },

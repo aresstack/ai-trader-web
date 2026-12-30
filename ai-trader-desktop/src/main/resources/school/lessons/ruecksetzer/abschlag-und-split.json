@@ -14,8 +14,8 @@
     {"say": "Aus der Ferne sieht das aus wie minus fünfundsiebzig Prozent. Viele Charts rechnen den Split heraus, aber nicht alle und nicht immer sofort.", "picture": "split.svg"},
     {"ask": "Du hattest zehn Aktien zu vierhundert Euro, nach dem Split vier für eins hast du vierzig. Was ist dein Depot jetzt wert?", "choices": ["Genauso viel wie vorher, 4.000 Euro", "Ein Viertel, 1.000 Euro", "Viermal so viel, 16.000 Euro"], "right": 0, "because": ["Richtig, 40-mal 100 Euro.", "Dann hätte dir jemand die anderen Aktien geklaut.", "Schön wäre es."]},
     {"say": "Es geht auch andersherum, dann werden aus zehn Aktien eine. Machen das Firmen mit sehr kleinem Kurs, ist es oft ein Warnzeichen, denn sie wollen damit nur besser aussehen oder an der Börse bleiben."},
-    {"say": "Beide Termine stehen im Ereigniskalender. Ein kurzer Blick dorthin erspart dir den falschen Alarm.", "do": [{"open": {"window": "event_calendar"}}]},
-    {"task": "Jetzt du: Öffne den Ereigniskalender und such eine Dividende in den nächsten Wochen.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben gibt es einen Knopf für Dividenden."}
+    {"say": "Beide Termine stehen im Ereigniskalender. Ein kurzer Blick dorthin erspart dir den falschen Alarm.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Dividenden"}}]},
+    {"task": "Jetzt du: Öffne den Ereigniskalender und such eine Dividende in den nächsten Wochen.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben wählst du Dividenden, und mit dem Pfeil blätterst du weiter."}
   ],
   "remember": "Bevor du einen Sturz kaufst, schau nach Dividende und Split. Beides sieht schlimm aus und ist es nicht.",
   "next": ["ruecksetzer/messer-oder-erholung", "usa/quartalszahlen"],

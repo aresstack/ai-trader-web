@@ -1,20 +1,22 @@
 {
   "id": "programm/alarm-setzen",
   "title": "Einen Alarm setzen, statt zu starren",
-  "minutes": 3,
+  "minutes": 4,
   "advisor": "handel",
   "needs": ["programm/watchlist"],
   "opening": "Wer den Kurs anstarrt, macht ihn nicht schneller. Setz dir einen Alarm und geh spazieren.",
   "steps": [
-    {"say": "Der kürzeste Weg ist die rechte Maustaste. Ein Klick auf einen Wert, dann auf Alarm, und im Chart steht der Kurs unter der Maus schon drin."},
-    {"say": "Hier siehst du alle deine Alarme, sortiert nach dem Abstand zum aktuellen Kurs. Ganz oben steht der, der als Nächstes klingelt.", "do": [{"open": {"window": "alerts"}}]},
-    {"say": "Am häufigsten brauchst du drei Arten: Der Kurs steigt über etwas, er fällt unter etwas, oder er bewegt sich heute stärker als gewohnt."},
-    {"ask": "Du willst eine Aktie kaufen, sobald sie über vierzig Euro schließt. Welcher Alarm passt?", "choices": ["Kurs über 40 Euro, und am Abend auf den Schluss schauen", "Kurs unter 40 Euro", "Kurs bei genau 40,00 Euro"], "right": 0, "because": ["Genau. Der Alarm weckt dich, den Schlusskurs prüfst du selbst.", "Der klingelt genau dann, wenn du nicht kaufen willst.", "Ein Kurs springt gern über so eine Zahl hinweg."]},
+    {"say": "Der kürzeste Weg ist die rechte Maustaste. Klick im Chart genau auf die Höhe, die dich interessiert, und nimm den Alarm bei diesem Kurs.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}]},
+    {"say": "Danach liegt der Alarm als Linie im Chart. Du kannst sie mit der Maus verschieben, und mit einem Rechtsklick löschst du sie wieder."},
+    {"say": "Auch in jeder Liste geht es mit der rechten Maustaste. Die Watchlist hat sogar eine eigene Spalte, die dir den nächsten Alarm zu jedem Wert zeigt.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Alarm"}}]},
+    {"say": "Hier siehst du alle deine Alarme auf einmal. Ganz oben steht der, der als Nächstes klingelt.", "do": [{"open": {"window": "alerts"}}]},
+    {"say": "Ein Alarm kann auf mehr warten als auf einen Kurs. Zum Beispiel auf einen Tag mit fünf Prozent minus, auf ein neues Hoch oder auf den Abend vor den Quartalszahlen."},
+    {"ask": "Du willst eine Aktie kaufen, sobald sie über vierzig Euro schließt. Welcher Alarm passt?", "choices": ["Steigt über 40 Euro, zum Tagesschluss", "Steigt über 40 Euro, sofort", "Fällt unter 40 Euro"], "right": 0, "because": ["Genau. Dann meldet er sich erst, wenn der Schlusskurs wirklich darüber liegt.", "Der klingelt schon am Vormittag, und bis zum Abend kann die Aktie wieder darunter stehen.", "Der klingelt genau dann, wenn du nicht kaufen willst."]},
     {"say": "Setz den Alarm nicht auf jeden kleinen Zuck. Zehn Alarme am Tag sind keine Hilfe, sondern Lärm."},
     {"say": "Und schreib den Grund dazu. In drei Wochen erinnerst du dich sonst nur an den Kurs und nicht mehr an die Idee."},
     {"ask": "Der Alarm klingelt, du stehst an der Kasse im Supermarkt. Was ist jetzt richtig?", "choices": ["In Ruhe bezahlen und später nachsehen", "Schnell auf dem Handy kaufen", "Den Alarm löschen"], "right": 0, "because": ["Genau. Ein Alarm ist eine Einladung, keine Verpflichtung.", "Käufe im Gehen sind selten die besten.", "Er hat nur seine Arbeit getan."]},
     {"say": "Auch für die Verluste sind Alarme gut. Leg einen knapp über deinen Stopp, dann bist du vorbereitet und nicht überrascht."},
-    {"task": "Jetzt du: Setz einen Alarm auf einen Kurs, bei dem du wirklich etwas tun würdest.", "until": {"alarm": {}}, "hint": "Die Kursalarme stehen im Menü unter Panel öffnen in der Gruppe Kurse und Charts. Dort gibst du den Kurs ein."}
+    {"task": "Jetzt du: Setz einen Alarm auf einen Kurs, bei dem du wirklich etwas tun würdest.", "until": {"alarm": {}}, "hint": "Klick mit der rechten Maustaste in den Chart oder auf einen Wert in der Watchlist und wähl Alarm. Der Kurs steht schon im Feld."}
   ],
   "remember": "Ein Alarm mit Grund ersetzt zehnmal nachsehen. Und wenn er klingelt, entscheidest immer noch du.",
   "next": ["ruecksetzer/worauf-warten", "programm/seite-heute"],

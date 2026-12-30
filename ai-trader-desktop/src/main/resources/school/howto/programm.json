@@ -165,7 +165,7 @@
     "id": "anmelden",
     "question": "Wie melde ich mich bei comdirect an?",
     "also": ["Verbindung herstellen", "einloggen", "keine Kurse", "Verbindung weg", "nicht verbunden"],
-    "answer": "Klick oben links auf das Menü und dann auf „Mit comdirect verbinden“.\nBricht die Verbindung ab, versucht es das Programm von selbst wieder. Bis dahin sind die Kurse alt, und das steht auch dabei.",
+    "answer": "Klick oben links auf das Menü und dann auf „Mit comdirect verbinden“. Wartet ein Fenster auf Kurse, steht dort auch gleich „Anmelden“.\nBricht die Verbindung ab, versucht es das Programm von selbst wieder. Bis dahin sind die Kurse alt, und das steht auch dabei.",
     "steps": [
       {"say": "Der erste Punkt in diesem Menü stellt die Verbindung her.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
     ],
@@ -175,8 +175,26 @@
     "id": "automatisch-anmelden",
     "question": "Wie melde ich mich automatisch an?",
     "also": ["KeePass koppeln", "Passwort speichern", "ohne Eintippen anmelden", "Autologin"],
-    "answer": "In den Einstellungen unter „Anmeldung“ koppelst du KeePass. Deine Zugangsdaten bleiben dort und stehen nirgends sonst im Programm.\nDanach reicht ein Klick, oder es geht beim Start von allein.",
+    "answer": "Koppel zuerst KeePass, das geht in den Einstellungen unter „Zugänge“. Unter „Anmeldung“ wählst du dann den Eintrag für comdirect und ob sich das Programm beim Start von selbst anmeldet.\nDeine Zugangsdaten bleiben in KeePass und stehen nirgends sonst im Programm.",
     "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "zugang-einrichten",
+    "question": "Wie richte ich einen Zugang oder Schlüssel ein?",
+    "also": ["API-Schlüssel eintragen", "Schlüssel für die Berater", "Sprachmodell einrichten", "OpenRouter einrichten", "Finnhub einrichten", "Zugänge"],
+    "answer": "Öffne in den Einstellungen die Seite „Zugänge“ und koppel zuerst KeePass, denn dort liegen alle Schlüssel. Bei jedem Anbieter steht, wofür er gut ist und was er kostet.\nDer Link neben dem Feld führt zur Seite des Anbieters. Füg den Schlüssel ein, und das Programm prüft ihn sofort.",
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "berater-antwortet-nicht",
+    "question": "Warum antwortet der Berater nicht?",
+    "also": ["Berater stumm", "ohne Sprachmodell", "Guthaben leer", "Berater funktioniert nicht", "keine Antwort"],
+    "window": "assistant",
+    "answer": "Meistens fehlt der Zugang zum Sprachmodell. Dann steht über dem Eingabefeld „Einrichten“, und ein Klick führt an die richtige Stelle.\nSteht dort nichts, ist vielleicht das Guthaben leer. Kurse, Charts und die Trading-Schule gehen auch ohne Berater.",
+    "steps": [
+      {"say": "Wenn etwas fehlt, steht es hier über dem Eingabefeld.", "do": [{"open": {"window": "assistant"}}]}
+    ],
+    "lesson": "programm/berater"
   },
   {
     "id": "tabelle-speichern",

@@ -114,6 +114,14 @@
     "related": ["TAN"]
   },
   {
+    "term": "Zugang",
+    "also": ["Zugänge", "API-Schlüssel", "API-Key", "Zugangsschlüssel"],
+    "short": "Damit holt das Programm Daten bei einem Anbieter. Meistens ist das ein langer Schlüssel aus Buchstaben und Zahlen.",
+    "example": "Du kopierst den Schlüssel von der Seite des Anbieters in die Einstellungen unter „Zugänge“. Kurz darauf steht dort „funktioniert“.",
+    "watch": "Ein Schlüssel ist wie ein Passwort. Gib ihn niemandem, auch nicht in einem Chat.",
+    "related": ["KeePass", "Sprachmodell"]
+  },
+  {
     "term": "TAN",
     "also": ["photoTAN", "Transaktionsnummer"],
     "short": "Die Nummer, mit der du bei deiner Bank bestätigst, dass wirklich du es bist.",
@@ -137,6 +145,15 @@
     "watch": "Er kann sich irren und weiß nichts über die Zukunft. Frag nach der Quelle und nach dem, was dagegen spricht.",
     "show": {"window": "assistant", "target": "Nachricht an den Berater"},
     "related": ["Handelsberater", "Politikberater", "Forschungsberater"],
+    "lesson": "programm/berater"
+  },
+  {
+    "term": "Sprachmodell",
+    "also": ["KI-Modell", "LLM"],
+    "short": "Das steckt hinter den Beratern: ein Computerprogramm, das Texte versteht und selbst schreibt.",
+    "example": "Du fragst, warum die Aktie fällt. Das Sprachmodell liest Kurs und Nachrichten und schreibt dir die Antwort.",
+    "watch": "Es kann sich irren und klingt dabei trotzdem sicher. Frag nach, woher eine Zahl kommt.",
+    "related": ["Berater", "Zugang"],
     "lesson": "programm/berater"
   },
   {
@@ -304,7 +321,7 @@
     "short": "Zeigt, wann Quartalszahlen, Dividenden, Notenbanken und Wirtschaftsdaten anstehen.",
     "example": "Kauf am Montag geplant, Quartalszahlen am Dienstag: Gut, dass du nachgesehen hast.",
     "watch": "Schau vor jedem Kauf nach, was in deiner Haltedauer ansteht.",
-    "show": {"window": "event_calendar", "target": "Ereignis"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Quartalszahlen", "Ex-Tag", "Konjunkturdaten"],
     "lesson": "usa/quartalszahlen"
   },
