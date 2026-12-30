@@ -37,6 +37,15 @@ public interface PracticeMarket {
         }
     }
 
+    /**
+     * A product as it is known now.
+     *
+     * @param terms      kind, strike, barrier and dates; the issuer moves the barrier of a product without end every day
+     * @param underlying where what moves the product is quoted, comparable with strike and barrier; empty while nobody knows
+     */
+    record Product(DerivativeTerms terms, Optional<Listing> underlying) {
+    }
+
     Optional<Instrument> instrument(String instrumentId);
 
     QuoteSnapshot quote(Listing listing);
@@ -53,8 +62,13 @@ public interface PracticeMarket {
     /** Trading hours of a venue. Does not block. */
     TradingCalendar calendar(String exchangeId);
 
-    /** Units of a currency per euro; empty while no rate is known. */
+    /** Units of a currency per euro now; empty while no rate is known. */
     Optional<BigDecimal> perEuro(String currency);
+
+    /** Units of a currency per euro on a day in the past, for what is booked afterwards; empty when nobody knows. Does not block. */
+    default Optional<BigDecimal> perEuro(String currency, LocalDate day) {
+        return Optional.empty();
+    }
 
     /** The fee by the user's tariff. Does not block. */
     FeeQuote fee(FeeRequest request);
@@ -62,14 +76,11 @@ public interface PracticeMarket {
     /** The product group a tariff knows an instrument by; empty when it cannot be told. Does not block. */
     String feeGroup(Instrument instrument);
 
-    /** Contract terms of a product; empty for a share and while they cannot be read. */
-    Optional<DerivativeTerms> terms(Instrument instrument);
+    /** What is known about a product; empty for a share and while its terms are not known. */
+    Optional<Product> product(Instrument instrument);
 
-    /** A listing of the product's underlying in the currency of its terms, to watch a barrier with. */
-    Optional<Listing> underlying(DerivativeTerms terms);
-
-    /** What a product pays per piece in its settlement currency when it ends at this price of the underlying. */
-    Optional<BigDecimal> payout(DerivativeTerms terms, BigDecimal underlyingPrice);
+    /** What a product pays per piece in its settlement currency when it ends on a day at this price of the underlying. */
+    Optional<BigDecimal> payout(DerivativeTerms terms, BigDecimal underlyingPrice, LocalDate day);
 
     /** Dividends with an ex-day after {@code after} up to and including {@code until}, only those a source states. */
     List<Dividend> dividends(Instrument instrument, String currency, LocalDate after, LocalDate until);

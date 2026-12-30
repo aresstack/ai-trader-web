@@ -129,7 +129,7 @@ class PatternSignalsTest {
         for (StrategySignal signal : signals) {
             String why = String.join(" ", signal.explanation());
             expected.get(signal.confirmedAt()).forEach(name -> assertTrue(why.contains(name), why + " does not name " + name));
-            assertTrue(why.contains(", Schluss "), why);
+            assertTrue(why.endsWith(id.equals(CANDLES) ? " erkannt." : " verlassen."), why);
         }
     }
 

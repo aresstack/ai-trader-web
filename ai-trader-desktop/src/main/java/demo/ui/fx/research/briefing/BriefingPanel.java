@@ -3,12 +3,14 @@ package demo.ui.fx.research.briefing;
 import com.aresstack.aitrader.application.briefing.BriefingCard;
 import com.aresstack.aitrader.application.briefing.BriefingFacts;
 import com.aresstack.aitrader.application.briefing.BriefingLayout;
+import com.aresstack.aitrader.application.briefing.PageCurrency;
 import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
 import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -79,11 +81,12 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
     private final ChangeListener<BriefingFiles.View> arranged = (property, before, now) -> arrange();
     private final ChangeListener<ConnectionController.State> connected = (property, before, now) -> connection();
 
-    private final Subscription links;
+    private final Subscription links, rates, german;
     private PanelState state;
     private Selection selection;
     private Subscription watching = () -> { };
     private StockBriefing shown;
+    private PageCurrency currency = PageCurrency.NONE;
     /** Counts the securities shown, so that nothing of the one before arrives late. */
     private long page;
     private long asked, answered;
@@ -97,7 +100,9 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
         grid = new CardGrid(this::move);
         venue = new VenueChoice(desk.context(), workspace, () -> this.state, chosen -> { });
         own = new LiveQuote(desk.context(), snapshot -> {
-            head.price(snapshot);
+            // With the first price of a venue abroad the whole page speaks its currency at once.
+            if (shown != null && !worth(shown).currency().equals(currency.currency())) show(shown);
+            else head.price(snapshot);
             if (priced.getStatus() != javafx.animation.Animation.Status.RUNNING) priced.playFromStart();
         });
         home = new LiveQuote(desk.context(), snapshot -> {
@@ -120,6 +125,8 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
         desk.viewProperty().addListener(arranged);
         desk.context().connection().stateProperty().addListener(connected);
         links = desk.links().onChange(link -> Platform.runLater(() -> linked(link)));
+        rates = desk.rates().onChange(() -> Platform.runLater(this::again));
+        german = desk.german().onChange(() -> Platform.runLater(this::again));
     }
 
     // ── The security ──────────────────────────────────────────
@@ -222,15 +229,19 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
 
     /** Looking at Tradegate, one still wants to know what the share does in New York: its price runs along unseen. */
     private void followHome(Known now) {
+        home.follow(atHome(now) ? null : now.facts().value(BriefingFacts.PRICES).map(DailySeries::listing).orElse(null));
+    }
+
+    /** Whether the user looks at the very market the daily prices come from, so that his price goes on with them. */
+    private static boolean atHome(Known now) {
         Subject subject = now.subject();
-        Listing at = now.facts().value(BriefingFacts.PRICES).map(series -> series.listing()).orElse(null);
-        home.follow(subject.atHome() && subject.company() == subject.instrument() ? null : at);
+        if (!subject.atHome() || subject.company() != subject.instrument()) return false;
+        String kept = now.facts().value(BriefingFacts.PRICES).map(series -> series.listing().currency()).orElse("");
+        return kept.isBlank() || subject.listing().currency().isBlank() || kept.equalsIgnoreCase(subject.listing().currency());
     }
 
     private StockBriefing.Quote quote(Known now) {
-        Subject subject = now.subject();
-        boolean direct = subject.atHome() && subject.company() == subject.instrument();
-        MarketDataSnapshot last = direct ? own.last() : home.last();
+        MarketDataSnapshot last = atHome(now) ? own.last() : home.last();
         if (last == null || last.last().isEmpty()) return null;
         return new StockBriefing.Quote(last.last().get().price(), last.previousClose().orElse(null), last.listing().currency(), last.last().get().time(), true);
     }
@@ -239,10 +250,22 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
         // What a product asks about depends on its underlying, which may be found only now.
         boolean first = shown == null || !BriefingCard.of(shown.subject()).equals(BriefingCard.of(briefing.subject()));
         shown = briefing;
+        currency = worth(briefing);
         head.show(briefing, own.last());
         if (first) arrange();
         else for (BriefingCard kind : desk.layout().visible(briefing.subject())) card(kind).show(briefing);
         grid.setVisible(true);
+    }
+
+    private PageCurrency worth(StockBriefing briefing) {
+        MarketDataSnapshot last = own.last();
+        boolean live = last != null && last.last().isPresent();
+        return PageCurrency.of(briefing, live ? last.last().get().price() : null, live ? last.listing().currency() : "", desk.rates());
+    }
+
+    /** An exchange rate or a translation has arrived. */
+    private void again() {
+        if (!closed && shown != null) show(shown);
     }
 
     private void connection() {
@@ -284,6 +307,10 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
 
     @Override public BriefingDesk desk() {
         return desk;
+    }
+
+    @Override public PageCurrency currency() {
+        return currency;
     }
 
     @Override public void hide(BriefingCard card) {
@@ -419,6 +446,8 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
         home.close();
         head.close();
         links.close();
+        rates.close();
+        german.close();
         venue.close();
         cards.values().forEach(Card::close);
         desk.viewProperty().removeListener(arranged);

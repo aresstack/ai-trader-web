@@ -144,7 +144,21 @@ class WorldToolsTest {
         assertFalse(us.contains("Einzelhandel"), us);
         String topic = call(toolbox, "world_events", Map.of("topic", "einzelhandel"));
         assertTrue(topic.contains("Do. 31.12.2026 ohne Uhrzeit | Deutschland | Einzelhandelsumsatz"), topic);
-        assertTrue(call(toolbox, "world_events", Map.of("place", "Japan")).contains("weltweit 2 Wirtschaftstermine"));
+        assertTrue(call(toolbox, "world_events", Map.of("place", "Japan")).contains("weltweit 2 Termine"));
+    }
+
+    @Test void aFigureOfTheCalendarIsCalledByItsGermanNameAndPeriod() throws Exception {
+        calendar.record(List.of(MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("USA"),
+                        EventTiming.at(TODAY.plusDays(1), LocalTime.of(8, 30), ZoneId.of("America/New_York")), EventStatus.CONFIRMED, EventSource.of("Finviz", NOW))
+                .withPeriod("Nov 2026").withDetails(new EventDetails.Economic("Core Inflation Rate MoM",
+                        new EventDetails.Reading(new BigDecimal("0.3"), "%", "Oct 2026"),
+                        new EventDetails.Reading(new BigDecimal("0.2"), "%", "Nov 2026"), null))));
+        DeskToolbox toolbox = toolbox();
+        String found = call(toolbox, "world_events", Map.of("topic", "Inflation"));
+        assertTrue(found.contains("US-Inflation, "), found);
+        assertTrue(found.contains(" (November) | erwartet 0,2 %, zuvor 0,3 % | "), found);
+        assertFalse(found.contains("Nov 2026"), found);
+        assertEquals(found.lines().skip(1).toList(), call(toolbox, "world_events", Map.of("topic", "Core Inflation Rate")).lines().skip(1).toList(), "the source's own words find it too");
     }
 
     @Test void overviewPutsEverythingOnOnePage() throws Exception {
@@ -154,7 +168,7 @@ class WorldToolsTest {
         assertTrue(text.contains("Leitindizes · 2 von 4 mit Kurs"), text);
         assertTrue(text.contains("stärkste: Japan Nikkei 225 +1,00 %"), text);
         assertTrue(text.contains("Meldungen der letzten 3 Tage · 4, am meisten über Vereinigte Staaten 2"), text);
-        assertTrue(text.contains("Wirtschaftstermine der nächsten 7 Tage · 0"), text);
+        assertTrue(text.contains("Termine der nächsten 7 Tage · 0"), text);
     }
 
     @Test void placesAreUnderstoodByNameCodeAndRegion() {

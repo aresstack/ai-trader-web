@@ -56,6 +56,17 @@ class ReferenceAnalysisTest {
         assertEquals(1, levels.yearsOfHistory());
     }
 
+    @Test void theOldYearStaysUntilTheNewOneHasATradingDay() {
+        ReferenceAnalysis analysis = new ReferenceAnalysis(new com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine(), UTC);
+        // 1 January: no price of the new year yet, so the figure is that of the whole old year, not an empty one.
+        List<Candle> old = daily(LocalDate.of(2026, 12, 31), 400, i -> 1000 + i, 1000);
+        double before = 1399 - 365, close = 1399;
+        assertEquals((close / before - 1) * 100, analysis.compute(old).orElseThrow().ytdPercent(), 1e-9);
+        List<Candle> begun = new ArrayList<>(old);
+        begun.addAll(daily(LocalDate.of(2027, 1, 4), 1, i -> 1413, 1000));
+        assertEquals((1413 / close - 1) * 100, analysis.compute(begun).orElseThrow().ytdPercent(), 1e-9, "from its first day on the new year counts");
+    }
+
     @Test void findsTheLastGoldenOrDeathCross() {
         LocalDate end = LocalDate.of(2026, 12, 18);
         // Falling for 300 days, then rising for 150: the 50-day line crosses above the 200-day line late in the rise.

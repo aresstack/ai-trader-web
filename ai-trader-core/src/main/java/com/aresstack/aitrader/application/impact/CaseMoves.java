@@ -124,6 +124,11 @@ public final class CaseMoves {
         kept.keySet().removeAll(isins);
     }
 
+    /** Those of them that had no prices are looked up again with the next question, because they may have some by now. */
+    void lookAgain(Collection<Company> shares) {
+        for (Company share : shares) kept.computeIfPresent(share.isin(), (isin, known) -> known.closes() == null ? null : known);
+    }
+
     /**
      * The moves since a moment. The first call reads the closes of all companies from disk: call from a worker.
      *

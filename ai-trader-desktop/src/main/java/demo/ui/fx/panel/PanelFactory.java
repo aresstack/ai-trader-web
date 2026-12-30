@@ -47,7 +47,8 @@ public final class PanelFactory {
                 yield simple("Order", order.node(), order);
             }
             case ASSISTANT -> {
-                AssistantTool assistant = new AssistantTool(workspace);
+                AssistantTool assistant = new AssistantTool(owner -> context.research().find(demo.ui.fx.settings.SettingsWindow.class)
+                        .ifPresent(settings -> settings.show(owner, "advisors")));
                 yield new WorkspacePanel() {
                     @Override public Node node() { return assistant.node(); }
                     @Override public ObservableValue<String> title() { return assistant.title(); }
@@ -64,7 +65,8 @@ public final class PanelFactory {
                     ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")
                     : new OrdersPanel(state, context, workspace);
             case TIMEFRAMES -> new TimeframePanel(context);
-            case WORLD -> new demo.ui.fx.world.WorldPanel(context);
+            case WORLD -> demo.ui.fx.world.WorldFeature.panel(context, workspace)
+                    .orElseGet(() -> placeholder("Weltlage", "Die Weltlage ist in dieser Umgebung nicht verfügbar."));
             // The market overview hosts the research tabs (screener, sectors, map, calendar) once installed.
             case INDICES -> demo.ui.fx.research.ResearchPanels.overview(new IndexBrowserPanel(context, workspace),
                     state, context, workspace);

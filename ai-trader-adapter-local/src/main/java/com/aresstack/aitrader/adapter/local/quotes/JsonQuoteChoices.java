@@ -22,7 +22,7 @@ public final class JsonQuoteChoices implements QuoteChoices.Store {
     @Override public Optional<QuoteChoices.Values> load() {
         return file.read().filter(JsonNode::isObject).map(data -> new QuoteChoices.Values(
                 "SELL".equals(data.path("side").asText()) ? Side.SELL : Side.BUY, amount(data), data.path("currentOnly").asBoolean(false),
-                data.path("depthTimes").asBoolean(false), data.path("depthOrders").asBoolean(false)));
+                data.path("depthSums").asBoolean(false), data.path("depthOrders").asBoolean(false), data.path("depthTimes").asBoolean(false)));
     }
 
     @Override public void save(QuoteChoices.Values values) {
@@ -33,8 +33,9 @@ public final class JsonQuoteChoices implements QuoteChoices.Store {
             data.put("unit", amount.unit().name());
         });
         data.put("currentOnly", values.currentOnly());
-        data.put("depthTimes", values.depthTimes());
+        data.put("depthSums", values.depthSums());
         data.put("depthOrders", values.depthOrders());
+        data.put("depthTimes", values.depthTimes());
         file.write(data);
     }
 

@@ -77,6 +77,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     /** An interruption up to this length is bridged by the next quote. */
     static final Duration UNWATCHED = Duration.ofMinutes(3);
     static final Duration RETRY = Duration.ofMinutes(1);
+    private static final Duration RATE_RETRY = Duration.ofSeconds(10);
     /** How often a missing history is asked for while quotes do arrive; then the gap is left open. */
     static final int HISTORY_ATTEMPTS = 3;
     /** An immediate order that sees no fresh quote for so long has found no match. */
@@ -103,7 +104,8 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     private final Map<String, Subscription> followed = new HashMap<>();
     private final Set<String> quoted = ConcurrentHashMap.newKeySet();
     private final Map<String, BigDecimal> rates = new ConcurrentHashMap<>();
-    private final Map<String, Instant> rateRead = new HashMap<>();
+    /** When a rate is worth asking for again. */
+    private final Map<String, Instant> rateDue = new HashMap<>();
     private final Map<String, Instant> retryAt = new HashMap<>();
     private final Map<String, Integer> attempts = new HashMap<>();
     private final AtomicBoolean arrived = new AtomicBoolean();
@@ -121,6 +123,13 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     private final PracticeBook.Pricing pricing = new PracticeBook.Pricing() {
         @Override public Optional<BigDecimal> perEuro(String currency) {
             return Optional.ofNullable(rates.get(currency));
+        }
+
+        @Override public Optional<BigDecimal> perEuro(String currency, Instant at) {
+            LocalDate day = LocalDate.ofInstant(at, clock.getZone());
+            PracticeMarket current = market;
+            if (current == null || !day.isBefore(today())) return perEuro(currency);
+            return current.perEuro(currency, day).filter(rate -> rate.signum() > 0).or(() -> perEuro(currency));
         }
 
         @Override public FeeQuote fee(FeeRequest request) {
@@ -176,6 +185,21 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     public void attach(PracticeMarket source) {
         market = Objects.requireNonNull(source, "market");
         execute(this::tick);
+    }
+
+    /**
+     * The market may know more than before: a connection is there or exchange rates have arrived. What was looked for
+     * in vain is looked for at once instead of after a pause.
+     */
+    public void lookAgain() {
+        synchronized (rateDue) {
+            rateDue.clear();
+        }
+        execute(() -> {
+            retryAt.clear();
+            upkeep.lookAgain();
+            tick();
+        });
     }
 
     private void execute(Runnable task) {
@@ -367,8 +391,9 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         return new AccountPortfolio(sum, "EUR", positions);
     }
 
+    /** As at the bank: what a purchase can use, without the money open purchases hold. */
     @Override public synchronized List<AccountCash> cash(AccountId account) {
-        return List.of(new AccountCash("EUR", book(account).ledger().cash()));
+        return List.of(new AccountCash("EUR", available(account)));
     }
 
     @Override public synchronized List<BrokerOrder> orders(AccountId account) {
@@ -606,10 +631,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
 
     /** Look at the market once before answering, so an order that can be executed now already is. */
     private BrokerOrder settled(AccountId account, PracticeOrder order, PracticeMarket source) {
-        List<PracticeEvent> events = new ArrayList<>(process(account, order.id(), source, true));
-        // The answer itself reports this order; only what it set off besides is news.
-        events.removeIf(event -> event.order().filter(own -> own.id().equals(order.id())).isPresent());
-        publish(Set.of(account), events);
+        publish(Set.of(account), process(account, order.id(), source, true));
         execute(this::evaluate);
         return order(account, order.id()).orElseThrow();
     }
@@ -756,17 +778,27 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         }
     }
 
+    /** Units of a currency per euro at a moment, also of a currency no position is quoted in. For the worker only. */
+    Optional<BigDecimal> rate(PracticeMarket source, String currency, Instant at) {
+        readRate(source, currency, clock.instant());
+        return pricing.perEuro(currency, at);
+    }
+
     private void readRate(PracticeMarket source, String currency, Instant now) {
         if (currency.equals("EUR")) return;
-        synchronized (rateRead) {
-            Instant read = rateRead.get(currency);
-            if (read != null && Duration.between(read, now).compareTo(rates.containsKey(currency) ? RETRY : Duration.ofSeconds(10)) < 0) return;
-            rateRead.put(currency, now);
+        synchronized (rateDue) {
+            if (rateDue.getOrDefault(currency, Instant.MIN).isAfter(now)) return;
+            rateDue.put(currency, now.plus(RATE_RETRY));
         }
         try {
-            source.perEuro(currency).filter(rate -> rate.signum() > 0).ifPresent(rate -> rates.put(currency, rate));
+            source.perEuro(currency).filter(rate -> rate.signum() > 0).ifPresent(rate -> {
+                rates.put(currency, rate);
+                synchronized (rateDue) {
+                    rateDue.put(currency, now.plus(RETRY));
+                }
+            });
         } catch (RuntimeException unreachable) {
-            // The last known rate stays.
+            // The last known rate stays, and is asked for again soon.
         }
     }
 

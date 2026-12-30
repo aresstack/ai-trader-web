@@ -221,8 +221,7 @@ final class Look {
             return choice.name() + " steht jetzt auf „" + option + "“.";
         }
         Setting setting = needed(settingName);
-        setting.set(value);
-        return setting.name() + " steht jetzt auf „" + shorten(setting.value(), 160) + "“.";
+        return setting.name() + " steht jetzt auf „" + shorten(setting.set(value), 160) + "“.";
     }
 
     private static String option(Presentable.Choice choice, String value) {
@@ -531,7 +530,7 @@ final class Look {
             return () -> rightClick(row, entries);
         }
         // Of the frame's buttons only this one opens a menu; the others close or minimise the window when pressed.
-        Optional<Press> own = reader.press(first).filter(Press::opensMenu);
+        Optional<Press> own = reader.press(first).filter(Press::opensMenu).or(() -> reader.setting(first).flatMap(Setting::opener));
         Press press = own.or(() -> frame == null ? Optional.empty() : frame.pressNamed(first).filter(button -> button.name().equals(OPTIONS)))
                 .orElseThrow(() -> new IllegalArgumentException("Ein Menü „" + first + "“ finde ich in diesem Fenster nicht."));
         List<MenuItem> known = own.isPresent() ? press.items() : menu;

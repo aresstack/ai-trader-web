@@ -33,7 +33,7 @@ final class OwnData {
             "keepass", "logs", "demo", "sound", "chart-memory", ZipBackupStore.DEFAULT_FOLDER, PreparedRestore.FOLDER,
             "informer/index-memberships", "informer/python", "research/history", "research/evidence", "research/briefing/headlines");
     private static final Set<String> FILES_LEFT_OUT = Set.of(
-            "mcp-token.txt", "mcp-endpoint.txt", "launcher.properties", ZipBackupStore.SETTINGS_FILE,
+            "mcp-token.txt", "mcp-endpoint.txt", "launcher.properties", "setup.json", ZipBackupStore.SETTINGS_FILE,
             "research/etf/etf-pages.json", "research/etf/etf-master-data.json", "trading/exchange-rates.json");
     /** Working files, earlier versions, locks, and counters of what a provider was asked for. */
     private static final List<String> ENDINGS_LEFT_OUT = List.of(".tmp", ".part", ".bak", ".lck", ".lock", ".log", ".trace.db",

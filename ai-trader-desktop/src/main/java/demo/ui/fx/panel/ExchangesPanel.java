@@ -14,7 +14,6 @@ import com.aresstack.aitrader.application.exchanges.VenueOffers;
 import com.aresstack.aitrader.application.exchanges.VenueQuote;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
-import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -25,11 +24,8 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft.Side;
-import com.aresstack.aitrader.domain.AccountPortfolio;
-import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.product.ProductLink;
-import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
 import demo.ui.fx.InstrumentText;
@@ -38,7 +34,6 @@ import demo.ui.fx.connection.Offline;
 import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.trading.TariffView;
-import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -100,28 +95,22 @@ final class ExchangesPanel implements WorkspacePanel {
     private final SpreadMemory spreads;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.EXCHANGES.label());
     private final BorderPane root = new BorderPane();
-    private final ChoiceMenu<Side> side = new ChoiceMenu<Side>("Kaufen oder verkaufen").add(Side.BUY, "Kaufen").add(Side.SELL, "Verkaufen");
-    private final AmountField amount = new AmountField("Für wie viel die Handelsplätze verglichen werden", 72);
-    private final ChoiceMenu<OrderAmount.Unit> unit = new ChoiceMenu<OrderAmount.Unit>("Betrag in Euro oder Stückzahl")
-            .add(OrderAmount.Unit.MONEY, "€").add(OrderAmount.Unit.PIECES, "Stück");
+    private final OrderQuestion question;
     private final CheckMenuItem onlyCurrent = new CheckMenuItem("Nur Plätze mit aktuellem Kurs");
     private final EmptyState empty = new EmptyState(Icons.EXCHANGE, "Noch kein Wert gewählt.");
-    private final VenueAnswerCard card = new VenueAnswerCard(this::takeBest, this::orderBest, this::confirmFees, side, amount, unit);
+    private final VenueAnswerCard card;
     private final VenueTable table;
     private final Label status = new Label();
     private final Timeline ages = new Timeline(new KeyFrame(AGES, event -> lookAgain()));
     private final PauseTransition calm = new PauseTransition(CALM);
     private final List<Subscription> watching = new ArrayList<>();
     private final ChangeListener<ConnectionController.State> connectionListener = (observable, before, value) -> connectionChanged(value);
-    private final ChangeListener<AccountPortfolio> depotListener = (observable, before, value) -> amountChanged();
     private PanelState state;
     private Instrument instrument;
     /** The instrument whose prices are in the table. */
     private String shown;
     private ProductLink link;
     private ListingId groupListing;
-    /** What the user typed for selling this very security; the pieces held are only the suggestion. */
-    private OrderAmount own;
     private ExchangeComparison.Session session;
     private ExchangeBoard board;
     /** What was there before loading again; its prices fill in, as outdated, until an exchange has delivered new ones. */
@@ -144,15 +133,10 @@ final class ExchangesPanel implements WorkspacePanel {
         table = new VenueTable(empty, rowMenu(), zone);
         table.setOnTaken(offer -> take(offer.listing()));
         table.setOnOpened(this::openChart);
-        side.setId("venue-side");
-        side.setOnChosen(chosen -> {
-            own = null;
-            choices.change(values -> values.withSide(chosen));
-        });
-        amount.setId("venue-amount");
-        amount.setOnNumber(number -> choose(new OrderAmount(number, amount().unit())));
-        unit.setId("venue-unit");
-        unit.setOnChosen(this::changeUnit);
+        question = new OrderQuestion(context, choices, "venue", "Für wie viel die Handelsplätze verglichen werden",
+                () -> result == null ? null : result.answer().order().quantity(),
+                side -> board == null ? Optional.empty() : offers.piece(board, side).map(Money::amount), this::amountChanged);
+        card = new VenueAnswerCard(this::takeBest, this::orderBest, this::confirmFees, question.controls());
         onlyCurrent.setOnAction(event -> choices.change(values -> values.withCurrentOnly(onlyCurrent.isSelected())));
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
@@ -164,9 +148,7 @@ final class ExchangesPanel implements WorkspacePanel {
         watching.add(choices.onChange(values -> Platform.runLater(() -> { if (!closed) followChoices(); })));
         watching.add(rates.onChange(() -> Platform.runLater(this::ask)));
         watching.add(links.onChange(found -> Platform.runLater(() -> linked(found))));
-        context.research().find(TraderProfiles.class).ifPresent(profiles -> watching.add(profiles.onChange(profile -> Platform.runLater(this::amountChanged))));
         context.connection().stateProperty().addListener(connectionListener);
-        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener(depotListener);
         ages.setCycleCount(Timeline.INDEFINITE);
         ages.play();
         followChoices();
@@ -198,7 +180,7 @@ final class ExchangesPanel implements WorkspacePanel {
             return;
         }
         instrument = next;
-        own = null;
+        question.about(next);
         link = next == null ? null : links.focus(next);
         amountChanged();
         restart();
@@ -210,58 +192,17 @@ final class ExchangesPanel implements WorkspacePanel {
 
     // ── What is asked for ──────────────────────────────────────
 
-    /** The user's side and amount have changed, here or in another window of this kind. */
+    /** Which venues are listed may have changed, here or in another window of this kind. */
     private void followChoices() {
         QuoteChoices.Values values = choices.current();
-        side.setWanted(values.side());
         onlyCurrent.setSelected(values.currentOnly());
         table.setFilter(values.currentOnly() ? offer -> offer.quote().freshness().usable() : offer -> true);
-        amountChanged();
         showStatus();
     }
 
-    /** What the order is about: what was typed for this sale, the pieces held, the user's amount or the usual stake. */
-    private OrderAmount amount() {
-        if (own != null) return own;
-        QuoteChoices.Values values = choices.current();
-        Optional<OrderAmount> held = values.side() == Side.SELL ? held().map(OrderAmount::pieces) : Optional.empty();
-        return held.or(values::amount).orElseGet(() -> OrderAmount.money(context.research().find(TraderProfiles.class)
-                .map(profiles -> profiles.current().stakePerTrade()).orElse(TraderProfile.standard().stakePerTrade()).amount()));
-    }
-
-    private Optional<BigDecimal> held() {
-        AccountPortfolio depot = context.accountOverview() == null ? null : context.accountOverview().portfolioProperty().get();
-        if (depot == null || instrument == null) return Optional.empty();
-        return depot.positions().stream().filter(position -> instrument.id().equals(position.instrumentId())).map(AccountPosition::quantity)
-                .filter(quantity -> quantity != null && quantity.signum() > 0).reduce(BigDecimal::add);
-    }
-
-    /** An amount for selling what is held is meant for this security alone; every other one stays for the next security too. */
-    private void choose(OrderAmount chosen) {
-        if (choices.current().side() == Side.SELL && held().isPresent()) {
-            own = chosen;
-            amountChanged();
-        } else {
-            choices.change(values -> values.withAmount(chosen));
-        }
-    }
-
-    /** The order stays the same: 2.000 € become the pieces they pay for, and the other way round. */
-    private void changeUnit(OrderAmount.Unit chosen) {
-        OrderAmount now = amount();
-        if (now.unit() == chosen) return;
-        Optional<Money> piece = board == null ? Optional.empty() : offers.piece(board, choices.current().side());
-        BigDecimal quantity = result == null ? null : result.answer().order().quantity();
-        if (chosen == OrderAmount.Unit.PIECES) choose(OrderAmount.pieces(quantity != null ? quantity : now.at(piece.map(Money::amount).orElse(null), null)));
-        else choose(OrderAmount.money(piece.map(price -> price.amount().multiply(now.value()).setScale(0, java.math.RoundingMode.CEILING))
-                .filter(value -> value.signum() > 0).orElse(now.value())));
-    }
-
+    /** Another side or amount is answered at once. */
     private void amountChanged() {
         if (closed) return;
-        OrderAmount now = amount();
-        amount.show(now.value());
-        unit.setWanted(now.unit());
         calm.stop();
         ask();
     }
@@ -382,16 +323,16 @@ final class ExchangesPanel implements WorkspacePanel {
         asked = false;
         if (closed || board == null) return;
         answering = true;
-        QuoteChoices.Values values = choices.current();
-        OrderAmount wanted = amount();
+        Side side = question.side();
+        OrderAmount wanted = question.amount();
         // The number of pieces stays while it still fits the sum, so that the figures can be read.
-        BigDecimal same = result != null && result.answer().instrument().id().equals(board.instrument().id()) && result.answer().order().side() == values.side()
+        BigDecimal same = result != null && result.answer().instrument().id().equals(board.instrument().id()) && result.answer().order().side() == side
                 ? result.answer().order().quantity() : null;
-        Question question = new Question(version, board, values.side(), wanted, same, link == null ? ProductLink.itself(board.instrument()) : link, groupListing);
+        Question asking = new Question(version, board, side, wanted, same, link == null ? ProductLink.itself(board.instrument()) : link, groupListing);
         context.worker().execute(() -> {
             Result found = null;
             try {
-                found = compare(question);
+                found = compare(asking);
             } catch (RuntimeException failure) {
                 System.getLogger(ExchangesPanel.class.getName()).log(System.Logger.Level.WARNING, "Handelsplätze nicht verglichen", failure);
             }
@@ -399,7 +340,7 @@ final class ExchangesPanel implements WorkspacePanel {
             Platform.runLater(() -> {
                 answering = false;
                 if (closed) return;
-                if (latest != null && question.version() == version) show(latest);
+                if (latest != null && asking.version() == version) show(latest);
                 calm.playFromStart();
             });
         });
@@ -411,9 +352,7 @@ final class ExchangesPanel implements WorkspacePanel {
         BigDecimal price = offers.piece(rows, question.side()).map(Money::amount).orElse(null);
         VenueOffers.Answer answer = offers.compare(rows, VenueOffers.Order.of(question.link(), question.side(), question.amount().at(price, question.before())));
         ProductLink about = question.link();
-        // What moves a product decides when it is quoted closely; while that is unknown nothing can be said.
-        Optional<HomeExchange> home = about.product() && !about.known() ? Optional.empty()
-                : HomeExchange.of(about.subject(), about.product() ? about.listing().stream().toList() : rows.rows().stream().map(VenueQuote::listing).toList(), now);
+        Optional<HomeExchange> home = HomeExchange.of(about, rows.rows().stream().map(VenueQuote::listing).toList(), now);
         home.ifPresent(exchange -> answer.rows().stream().filter(offer -> offer.standing() == VenueOffer.Standing.NOW || offer.standing() == VenueOffer.Standing.PARTLY)
                 .forEach(offer -> remember(offer, !exchange.closed(), now)));
         return new Result(answer, VenueAnswer.of(answer, question.chosen(), about, home, spreads, zone));
@@ -496,7 +435,7 @@ final class ExchangesPanel implements WorkspacePanel {
     /** A new, independent chart window of this instrument on the chosen venue; no other window changes. */
     private void openChart(VenueOffer offer) {
         if (instrument != null && workspace != null) {
-            workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, offer.listing()));
+            workspace.execute(WorkspaceCommand.OpenInstrumentPanel.at(PanelKind.CHART, instrument, offer.listing()));
         }
     }
 
@@ -510,7 +449,7 @@ final class ExchangesPanel implements WorkspacePanel {
         order.setOnAction(event -> table.clicked().ifPresent(this::prepare));
         chart.setOnAction(event -> table.clicked().ifPresent(this::openChart));
         menu.getItems().addAll(order, chart);
-        menu.setOnShowing(event -> order.setText(choices.current().side() == Side.BUY ? "Kauf hier vorbereiten" : "Verkauf hier vorbereiten"));
+        menu.setOnShowing(event -> order.setText(question.side() == Side.BUY ? "Kauf hier vorbereiten" : "Verkauf hier vorbereiten"));
         InstrumentActions.attach(context.research(), menu, () -> table.clicked().filter(offer -> instrument != null)
                 .map(offer -> new InstrumentActions.Target(instrument, offer.listing(), offer.price().map(Quote::price).orElse(null), PanelKind.EXCHANGES, root)));
         return menu;
@@ -523,7 +462,7 @@ final class ExchangesPanel implements WorkspacePanel {
         calm.stop();
         watching.forEach(Subscription::close);
         context.connection().stateProperty().removeListener(connectionListener);
-        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().removeListener(depotListener);
+        question.close();
         retire();
     }
 }

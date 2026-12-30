@@ -21,8 +21,8 @@ import java.util.Optional;
 /**
  * Horizontal price lines other parts of the program show in the chart: an alarm, an order, entry, stop
  * and target of a plan, the barrier of a knock-out ({@link PriceLines}). A thin line with a small tag at
- * its right end and the price on the axis; a line outside the visible prices leaves its tag at the edge
- * it lies behind.
+ * its right end and the price on the axis. Of the lines outside the visible prices the nearest leaves its
+ * tag at the edge it lies behind; the others are counted beside it, and the mouse on that number lists all.
  *
  * <p>A line its owner lets move is taken with the mouse, at the line or at its tag. Meanwhile it is drawn
  * on the layer that follows the mouse, so the picture below stands still. The new price counts once the line
@@ -33,19 +33,31 @@ final class PriceLineLayer {
     private static final double TAG_HEIGHT = 15;
     /** How near the mouse has to be to a line, in pixels. */
     private static final double GRAB = 4;
-    /** Tags of lines outside the visible prices per edge; more are counted in one. */
-    private static final int AT_EDGE = 3;
+    private static final double GAP = 3;
 
     /** A line and the price the user has brought it to. */
     record Moved(Shown shown, BigDecimal price) {
     }
 
-    /** A line as the last pass drew it; {@code tag} is left, top, right, bottom. */
+    /** A line as the last pass drew it; {@code tag} is left, top, right, bottom, or null where there was no room for it. */
     private record Placed(Shown shown, double y, double[] tag, boolean outside) {
+        private boolean tagged(double x, double y) {
+            return tag != null && inside(tag, x, y);
+        }
+    }
+
+    /** Several lines behind one edge of the picture: the box that counts them, and the list under the mouse. */
+    private record Edge(boolean top, double[] count, double[] list, List<Placed> rows) {
+        private boolean holds(double x, double y) {
+            return inside(count, x, y) || inside(list, x, y);
+        }
     }
 
     private List<Shown> lines = List.of();
     private final List<Placed> placed = new ArrayList<>();
+    private final List<Edge> edges = new ArrayList<>();
+    /** The edge whose lines are listed right now, as long as the mouse stays on the list. */
+    private Edge open;
     private Shown pointed;
     private Shown dragged;
     private BigDecimal draggedTo;
@@ -58,7 +70,7 @@ final class PriceLineLayer {
         if (next.equals(lines)) return false;
         lines = next;
         if (dragged != null && next.stream().noneMatch(shown -> same(shown, dragged))) dragged = null;
-        pointed = null;
+        leave();
         return true;
     }
 
@@ -80,6 +92,7 @@ final class PriceLineLayer {
      */
     void draw(GraphicsContext graphics, ChartPlot plot, List<double[]> taken, List<Double> axis) {
         placed.clear();
+        edges.clear();
         if (lines.isEmpty() || plot.priceBottom() - plot.top() < 3 * TAG_HEIGHT) return;
         List<Shown> shown = lines.stream().filter(line -> dragged == null || !same(line, dragged))
                 .sorted(Comparator.comparing((Shown line) -> line.line().price()).reversed()).toList();
@@ -88,24 +101,26 @@ final class PriceLineLayer {
         List<Shown> below = new ArrayList<>();
         for (Shown line : shown) {
             double y = plot.y(line.line().price().doubleValue());
-            if (y < plot.top()) above.addFirst(line);
+            if (y < plot.top()) above.add(line);
             else if (y > plot.priceBottom()) below.add(line);
-            else {
-                double[] tag = place(boxes, plot, y, tagWidth(line.line(), text(line.line())));
-                placed.add(new Placed(line, y, tag, false));
-            }
+            else placed.add(new Placed(line, y, place(boxes, plot, y, tagWidth(line.line(), fitting(line.line(), text(line.line()), plot))), false));
         }
         // First every line, then every tag: no line runs through the text of another one.
         for (Placed line : placed) stroke(graphics, plot, line.shown().line(), line.y(), 0.75, 1);
         for (Placed line : placed) {
-            tag(graphics, plot, line.shown().line(), text(line.shown().line()), line.tag(), false, 1);
+            if (line.tag() != null) tag(graphics, plot, line.shown().line(), fitting(line.shown().line(), text(line.shown().line()), plot), line.tag(), false, 1);
             if (axis.stream().noneMatch(other -> Math.abs(other - line.y()) < TAG_HEIGHT)) {
                 axisLabel(graphics, plot, line.shown().line().price(), line.y(), colour(line.shown().line().kind(), plot.dark()));
                 axis.add(line.y());
             }
         }
-        edge(graphics, plot, above, plot.top() + TAG_HEIGHT / 2 + 1, boxes);
-        edge(graphics, plot, below, plot.priceBottom() - TAG_HEIGHT / 2 - 1, boxes);
+        if (!above.isEmpty()) edge(graphics, plot, above, true, boxes);
+        if (!below.isEmpty()) edge(graphics, plot, below, false, boxes);
+        // A list under the mouse goes along when the prices move below it.
+        if (open != null) {
+            boolean top = open.top();
+            open = edges.stream().filter(edge -> edge.top() == top).findFirst().orElse(null);
+        }
         graphics.setFont(CandleChart.LABEL);
     }
 
@@ -117,54 +132,95 @@ final class PriceLineLayer {
             stroke(graphics, plot, line, y, 1, 1.5);
             tag(graphics, plot, line, text(line), place(new ArrayList<>(), plot, y, tagWidth(line, text(line))), true, 1);
             axisLabel(graphics, plot, draggedTo, y, colour(line.kind(), plot.dark()));
+        } else if (open != null) {
+            list(graphics, plot, open);
         } else if (pointed != null) {
             for (Placed line : placed) {
                 if (!same(line.shown(), pointed)) continue;
                 if (!line.outside()) stroke(graphics, plot, pointed.line(), line.y(), 1, 1.5);
-                tag(graphics, plot, pointed.line(), line.outside() ? outsideText(pointed.line(), plot) : text(pointed.line()), line.tag(), true, 1);
+                String text = fitting(pointed.line(), line.outside() ? outsideText(pointed.line(), plot) : text(pointed.line()), plot);
+                double[] box = line.tag() != null ? line.tag() : place(new ArrayList<>(), plot, line.y(), tagWidth(pointed.line(), text));
+                tag(graphics, plot, pointed.line(), text, box, true, 1);
             }
         }
         graphics.setFont(CandleChart.LABEL);
     }
 
-    /** The nearest lines beyond an edge, side by side from the right; the rest as a number. */
-    private void edge(GraphicsContext graphics, ChartPlot plot, List<Shown> lines, double y, List<double[]> boxes) {
-        for (int i = 0; i < lines.size(); i++) {
-            Shown shown = lines.get(i);
-            boolean rest = i == AT_EDGE && lines.size() > AT_EDGE + 1;
-            String text = rest ? "+" + (lines.size() - AT_EDGE) : outsideText(shown.line(), plot);
-            double[] box = place(boxes, plot, y, rest ? width(text) + 10 : tagWidth(shown.line(), text));
-            if (rest) {
-                Line several = new Line("", Kind.IDEA, shown.line().price(), text, false);
-                tag(graphics, plot, several, text, box, false, 0.8);
-                return;
-            }
-            placed.add(new Placed(shown, y, box, true));
-            tag(graphics, plot, shown.line(), text, box, false, 0.8);
+    /** The line nearest to an edge with its tag there, and beside it how many more lie behind it. */
+    private void edge(GraphicsContext graphics, ChartPlot plot, List<Shown> lines, boolean top, List<double[]> boxes) {
+        double y = top ? plot.top() + TAG_HEIGHT / 2 + 1 : plot.priceBottom() - TAG_HEIGHT / 2 - 1;
+        Shown nearest = top ? lines.getLast() : lines.getFirst();
+        String more = lines.size() > 1 ? "+" + (lines.size() - 1) : "";
+        double counted = more.isEmpty() ? 0 : width(more) + 10 + GAP;
+        String text = fitting(nearest.line(), outsideText(nearest.line(), plot), room(plot) - counted);
+        double[] box = place(boxes, plot, y, tagWidth(nearest.line(), text));
+        if (box != null) {
+            placed.add(new Placed(nearest, y, box, true));
+            tag(graphics, plot, nearest.line(), text, box, false, 1);
+        }
+        if (more.isEmpty()) return;
+        double[] count = place(boxes, plot, y, counted - GAP);
+        if (count == null) return;
+        tag(graphics, plot, new Line("", Kind.IDEA, nearest.line().price(), more, false), more, count, false, 1);
+        edges.add(listed(plot, lines, top, count));
+    }
+
+    /** Where the list of an edge lies: all its lines by price, the nearest at the edge, over the row of the tags. */
+    private static Edge listed(ChartPlot plot, List<Shown> lines, boolean top, double[] count) {
+        double row = TAG_HEIGHT + 2;
+        int room = Math.max(1, (int) ((plot.priceBottom() - plot.top() - 8) / row));
+        // The far ones are left out where the picture is too low for all.
+        List<Shown> shown = lines.size() <= room ? lines : top ? lines.subList(lines.size() - room, lines.size()) : lines.subList(0, room);
+        double widest = shown.stream().mapToDouble(line -> tagWidth(line.line(), fitting(line.line(), outsideText(line.line(), plot), plot))).max().orElse(0);
+        double right = plot.right() - 1;
+        double left = Math.min(count[0] - 2, right - widest - 6);
+        double height = shown.size() * row + 4;
+        double from = top ? plot.top() : plot.priceBottom() - height;
+        List<Placed> rows = new ArrayList<>();
+        for (int i = 0; i < shown.size(); i++) {
+            double y = from + 3 + i * row;
+            Line line = shown.get(i).line();
+            double width = tagWidth(line, fitting(line, outsideText(line, plot), plot));
+            rows.add(new Placed(shown.get(i), y + TAG_HEIGHT / 2, new double[] {right - 3 - width, y, right - 3, y + TAG_HEIGHT}, true));
+        }
+        return new Edge(top, count, new double[] {left, from, right, from + height}, rows);
+    }
+
+    private void list(GraphicsContext graphics, ChartPlot plot, Edge edge) {
+        double[] box = edge.list();
+        graphics.setFill(plot.colours().background());
+        graphics.fillRoundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 6, 6);
+        graphics.setStroke(colour(Kind.IDEA, plot.dark()));
+        graphics.setLineWidth(1);
+        graphics.strokeRoundRect(box[0] + 0.5, box[1] + 0.5, box[2] - box[0] - 1, box[3] - box[1] - 1, 6, 6);
+        for (Placed row : edge.rows()) {
+            Line line = row.shown().line();
+            tag(graphics, plot, line, fitting(line, outsideText(line, plot), plot), row.tag(), pointed != null && same(row.shown(), pointed), 1);
         }
     }
 
-    /** The first free place for a tag at this height, from the right edge leftwards. */
+    /** The first free place for a tag at this height, from the right edge leftwards; null where the row is full. */
     private static double[] place(List<double[]> boxes, ChartPlot plot, double y, double width) {
         double top = Math.max(plot.top(), Math.min(plot.priceBottom() - TAG_HEIGHT, y - TAG_HEIGHT / 2));
-        double right = plot.right() - 3;
+        double right = plot.right() - GAP;
         boolean moved = true;
         while (moved) {
             moved = false;
             for (double[] box : boxes) {
                 boolean beside = box[3] <= top || box[1] >= top + TAG_HEIGHT || box[2] <= right - width || box[0] >= right;
                 if (beside) continue;
-                right = box[0] - 3;
+                right = box[0] - GAP;
                 moved = true;
             }
-            if (right - width < plot.left()) {
-                right = plot.right() - 3;
-                break;
-            }
+            if (right - width < plot.left()) return null;
         }
         double[] tag = {right - width, top, right, top + TAG_HEIGHT};
         boxes.add(tag);
         return tag;
+    }
+
+    private static boolean inside(double[] box, double x, double y) {
+        return x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
     }
 
     private static void stroke(GraphicsContext graphics, ChartPlot plot, Line line, double y, double opacity, double width) {
@@ -288,6 +344,23 @@ final class PriceLineLayer {
         return Math.max(plot.format().getMaximumFractionDigits(), Math.max(2, Math.min(4, price.stripTrailingZeros().scale())));
     }
 
+    private static double room(ChartPlot plot) {
+        return plot.right() - plot.left();
+    }
+
+    private static String fitting(Line line, String text, ChartPlot plot) {
+        return fitting(line, text, room(plot));
+    }
+
+    /** A text wider than a narrow chart ends in dots. */
+    private static String fitting(Line line, String text, double room) {
+        double most = room - 2 * GAP;
+        if (tagWidth(line, text) <= most) return text;
+        int length = text.length();
+        while (length > 1 && tagWidth(line, text.substring(0, length).strip() + "…") > most) length--;
+        return text.substring(0, length).strip() + "…";
+    }
+
     private static double tagWidth(Line line, String text) {
         return width(text) + 10 + (line.kind() == Kind.ALARM ? 12 : 0);
     }
@@ -302,34 +375,47 @@ final class PriceLineLayer {
 
     /** The line under the mouse: its tag first, then the nearest line. */
     Optional<Shown> at(double x, double y) {
+        return placeAt(x, y).map(Placed::shown);
+    }
+
+    private Optional<Placed> placeAt(double x, double y) {
+        // The open list covers what lies below it.
+        if (open != null) return open.rows().stream().filter(row -> row.tagged(x, y)).findFirst();
         Placed nearest = null;
         for (Placed line : placed) {
-            if (x >= line.tag()[0] && x <= line.tag()[2] && y >= line.tag()[1] && y <= line.tag()[3]) return Optional.of(line.shown());
+            if (line.tagged(x, y)) return Optional.of(line);
             if (line.outside() || Math.abs(line.y() - y) > GRAB) continue;
             if (nearest == null || Math.abs(line.y() - y) < Math.abs(nearest.y() - y)) nearest = line;
         }
-        return Optional.ofNullable(nearest).map(Placed::shown);
+        return Optional.ofNullable(nearest);
     }
 
     /** The mouse moved without a button; returns whether it can take a line here. */
     boolean hover(double x, double y) {
-        pointed = at(x, y).filter(shown -> shown.line().movable()).orElse(null);
-        return pointed != null;
+        if (open != null && !open.holds(x, y)) open = null;
+        if (open == null) open = edges.stream().filter(edge -> inside(edge.count(), x, y)).findFirst().orElse(null);
+        pointed = at(x, y).orElse(null);
+        return pointed != null && pointed.line().movable();
     }
 
     void leave() {
         pointed = null;
+        open = null;
+    }
+
+    /** Whether the lines behind an edge are listed right now. */
+    boolean listing() {
+        return open != null;
     }
 
     /** Takes a movable line under the mouse. */
     boolean press(double x, double y) {
-        Shown found = at(x, y).filter(shown -> shown.line().movable()).orElse(null);
-        if (found == null) return false;
-        Placed place = placed.stream().filter(line -> line.shown() == found).findFirst().orElseThrow();
-        dragged = found;
-        draggedTo = found.line().price();
+        Placed place = placeAt(x, y).filter(line -> line.shown().line().movable()).orElse(null);
+        if (place == null) return false;
+        dragged = place.shown();
+        draggedTo = dragged.line().price();
         grip = y - place.y();
-        pointed = null;
+        leave();
         return true;
     }
 
@@ -382,9 +468,15 @@ final class PriceLineLayer {
         return rounded.setScale(Math.max(2, Math.min(decimals, Math.max(0, rounded.stripTrailingZeros().scale()))), RoundingMode.HALF_UP);
     }
 
-    /** Where a line lies in the picture: the middle of its tag, null when it is not there; for tests and for pointing at it. */
+    /** The tag of a line in the picture or in the open list, null when it has none; for tests and for pointing at it. */
     double[] tagOf(String id) {
-        for (Placed line : placed) if (line.shown().line().id().equals(id)) return line.tag();
-        return null;
+        List<Placed> all = new ArrayList<>(open == null ? List.of() : open.rows());
+        all.addAll(placed);
+        return all.stream().filter(line -> line.tag() != null && line.shown().line().id().equals(id)).map(Placed::tag).findFirst().orElse(null);
+    }
+
+    /** The box that counts the lines behind an edge, null without one; for tests. */
+    double[] countAt(boolean top) {
+        return edges.stream().filter(edge -> edge.top() == top).map(Edge::count).findFirst().orElse(null);
     }
 }

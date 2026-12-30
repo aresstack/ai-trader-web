@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.world;
 
 import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EconomicFigures;
+import com.aresstack.aitrader.application.events.EconomicTopics;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
@@ -98,14 +100,14 @@ public final class WorldTools {
                 arguments -> DeskToolResult.text(tools.news(string(arguments, "place"), string(arguments, "topic"),
                         string(arguments, "from"), string(arguments, "to"), number(arguments, "limit", 20)))));
         toolbox.register(new DeskTool("world_events",
-                "Economic releases by country as the application's calendar holds them (e.g. inflation, labour "
-                        + "market, central bank decisions), earliest first, each with day, time, country, the "
-                        + "previous, expected and published value where known, and its source.",
+                "Dates by country as the application's calendar holds them: economic releases (inflation, labour market), "
+                        + "central bank decisions and politics (elections, summits, tariff deadlines), earliest first, each "
+                        + "with day, time, country, the previous, expected and published value where known, and its source.",
                 List.of(text("place", place, false),
                         text("topic", "Words the title must contain, e.g. Inflation; several alternatives separated by commas.", false),
                         text("from", day + " Default: today.", false),
                         text("to", day + " Default: " + EVENT_DAYS + " days after the start.", false),
-                        new DeskTool.Parameter("limit", "Most releases to return, default 30.", DeskTool.Kind.NUMBER, false)),
+                        new DeskTool.Parameter("limit", "Most dates to return, default 30.", DeskTool.Kind.NUMBER, false)),
                 arguments -> DeskToolResult.text(tools.events(string(arguments, "place"), string(arguments, "topic"),
                         string(arguments, "from"), string(arguments, "to"), number(arguments, "limit", 30)))));
         toolbox.register(new DeskTool("world_markets",
@@ -179,7 +181,7 @@ public final class WorldTools {
         if (!news.sources().isEmpty()) text.append("  Quellen: ").append(String.join("; ", news.sources())).append('\n');
 
         WorldSituation.Releases releases = situation.releases(day, day.plusDays(EVENT_DAYS));
-        text.append("Wirtschaftstermine der nächsten ").append(EVENT_DAYS).append(" Tage · ");
+        text.append("Termine der nächsten ").append(EVENT_DAYS).append(" Tage · ");
         if (!releases.calendar()) {
             text.append("kein Kalender eingerichtet\n");
         } else {
@@ -270,7 +272,7 @@ public final class WorldTools {
                 + (report.url().isBlank() ? "" : " | " + report.url());
     }
 
-    // ── Economic releases ───────────────────────────────────────
+    // ── Dates ───────────────────────────────────────
 
     String events(String placeText, String topic, String fromText, String toText, int limit) {
         WorldCountries.Place place = countries.place(placeText);
@@ -286,7 +288,7 @@ public final class WorldTools {
         }
         if (to.isBefore(from)) to = from;
         WorldSituation.Releases releases = situation.releases(from, to);
-        StringBuilder text = new StringBuilder("Wirtschaftstermine · " + place.label() + " · " + DAY.format(from) + " bis "
+        StringBuilder text = new StringBuilder("Termine · " + place.label() + " · " + DAY.format(from) + " bis "
                 + DAY.format(to) + (topic.isBlank() ? "" : " · Thema „" + topic + "“")).append('\n');
         if (!releases.calendar()) return text.append("Im Programm ist kein Kalender eingerichtet.").toString();
         for (String problem : releases.problems()) text.append("Quelle ").append(problem).append('\n');
@@ -294,12 +296,12 @@ public final class WorldTools {
         List<WorldSituation.Release> found = new ArrayList<>();
         for (WorldSituation.Release release : releases.releases()) {
             if (!place.everywhere() && release.countries().stream().noneMatch(place::holds)) continue;
-            if (!matches(wanted, title(release.entry()) + " " + release.entry().subject().country())) continue;
+            if (!matches(wanted, words(release.entry()))) continue;
             found.add(release);
         }
         if (found.isEmpty()) {
             return text.append("Dazu steht im Kalender des Programms kein Termin. Im Zeitraum stehen dort weltweit ")
-                    .append(releases.releases().size()).append(" Wirtschaftstermine.").toString();
+                    .append(releases.releases().size()).append(" Termine.").toString();
         }
         int shown = Math.max(1, Math.min(limit, MAX_LINES));
         text.append(found.size()).append(found.size() == 1 ? " Termin" : " Termine")
@@ -308,9 +310,28 @@ public final class WorldTools {
         return text.toString().stripTrailing();
     }
 
-    private static String title(CalendarEntry entry) {
+    private static String sourceTitle(CalendarEntry entry) {
         return entry.details() instanceof EventDetails.Economic economic && !economic.title().isEmpty()
                 ? economic.title() : entry.kind().label();
+    }
+
+    private static Optional<EconomicTopics.Topic> known(CalendarEntry entry) {
+        return EconomicTopics.standard().of(entry.kind(), sourceTitle(entry), entry.subject().country());
+    }
+
+    /** What the calendar window calls the release and its row; a row the program does not know keeps the source's words. */
+    private static String title(CalendarEntry entry) {
+        String title = sourceTitle(entry);
+        return known(entry).map(topic -> {
+            String row = topic.rowName(title);
+            return row.equals(title) || topic.namedByRow() ? row : topic.name(entry.subject().country()) + ", " + row;
+        }).orElse(title);
+    }
+
+    /** Everything a release is known by: the German name of what is measured, the row and the source's words. */
+    private static String words(CalendarEntry entry) {
+        return title(entry) + " " + known(entry).map(topic -> topic.name(entry.subject().country())).orElse("") + " " + sourceTitle(entry)
+                + " " + entry.subject().country();
     }
 
     private String line(WorldSituation.Release release) {
@@ -321,22 +342,17 @@ public final class WorldTools {
         List<String> names = release.countries().stream().map(countries::name).sorted().toList();
         String where = names.isEmpty() ? (entry.subject().country().isBlank() ? "Land unbekannt" : entry.subject().country())
                 : names.size() > 4 ? entry.subject().country() : String.join(", ", names);
-        StringBuilder line = new StringBuilder(when + " | " + where + " | " + title(entry));
+        String period = EconomicFigures.period(entry.period(), entry.timing().date());
+        StringBuilder line = new StringBuilder(when + " | " + where + " | " + title(entry) + (period.isEmpty() ? "" : " (" + period + ")"));
         if (entry.details() instanceof EventDetails.Economic economic) {
             List<String> values = new ArrayList<>();
-            if (economic.actual() != null) values.add("veröffentlicht " + reading(economic.actual()));
-            if (economic.consensus() != null) values.add("erwartet " + reading(economic.consensus()));
-            if (economic.previous() != null) values.add("zuvor " + reading(economic.previous()));
+            if (economic.actual() != null) values.add("veröffentlicht " + EconomicFigures.value(economic.actual()));
+            if (economic.consensus() != null) values.add("erwartet " + EconomicFigures.value(economic.consensus()));
+            if (economic.previous() != null) values.add("zuvor " + EconomicFigures.value(economic.previous()));
             if (!values.isEmpty()) line.append(" | ").append(String.join(", ", values));
         }
         line.append(" | ").append(entry.status().label()).append(" | Quelle ").append(entry.source().name());
         return line.toString();
-    }
-
-    private static String reading(EventDetails.Reading reading) {
-        return reading.value().stripTrailingZeros().toPlainString().replace('.', ',')
-                + (reading.unit().isEmpty() ? "" : " " + reading.unit())
-                + (reading.period().isEmpty() ? "" : " (" + reading.period() + ")");
     }
 
     // ── Lead indexes ────────────────────────────────────────────

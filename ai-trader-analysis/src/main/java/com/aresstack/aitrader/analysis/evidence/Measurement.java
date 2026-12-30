@@ -23,8 +23,10 @@ import java.util.List;
  * <li>Hundreds of shares move together and long holding times overlap, so a thousand cases are far
  *     fewer independent observations. The uncertainty is computed from whole trading days, with the
  *     overlap taken into account, and demands more the fewer separate stretches of time there are.
- * <li>The first two thirds of the time are for finding a difference, the last third for checking it.
+ * <li>The older two thirds of the prices are for finding a difference, the newest third for checking it.
  *     Only what shows in both is called measurable. Cases that reach across the border count in neither.
+ *     Counted are prices and not years: while only some shares have their older years, those years hold
+ *     little, and a border in the middle of them would leave nothing to find anything in.
  * <li>Many signals are tried, and some look good by luck. The hurdle for finding is set so that in the
  *     whole table about one false alarm is to be expected; the narrower the situation, the more of them
  *     there are to try and the higher it gets.
@@ -48,7 +50,8 @@ final class Measurement {
     /** Shares without the signal that are needed to say what was usual on a day. */
     private static final int COMPARED = 5;
     private static final double FEWEST_STRETCHES = 10;
-    private static final double FIND_SHARE = 2.0 / 3;
+    /** This many of so many parts of the prices are for finding, the rest is for checking. */
+    private static final int FIND_PARTS = 2, PARTS = 3;
     /** Chance of a false find per signal, holding time and direction; the check lets one in twenty of these through. */
     private static final double FIND_CHANCE = 0.005;
     private static final double CHECK_CHANCE = 0.05;
@@ -64,7 +67,8 @@ final class Measurement {
     /** Position of a day in the calendar, by days since {@link #firstDay}. */
     private final int[] position;
     private final int dates;
-    private final int split;
+    /** The first day of a market that checks what the days before it showed. */
+    private final int[] border = new int[MARKETS];
     /** Per share and day the group of comparable shares it belongs to. */
     private final byte[][] cells;
     private final byte[][] phases = new byte[MARKETS][];
@@ -105,14 +109,15 @@ final class Measurement {
         }
         calendar = Arrays.copyOf(days, count);
         dates = count;
-        split = (int) Math.round(dates * FIND_SHARE);
         Arrays.fill(from, Integer.MAX_VALUE);
         Arrays.fill(to, -1);
+        int[][] prices = new int[MARKETS][dates];
         for (ShareSignals share : this.shares) {
             if (share.size() == 0) continue;
-            count(0, share);
-            if (market(share) != 0) count(market(share), share);
+            count(0, share, prices[0]);
+            if (market(share) != 0) count(market(share), share, prices[market(share)]);
         }
+        for (int market = 0; market < MARKETS; market++) border[market] = border(prices[market]);
         for (int market = 0; market < MARKETS; market++) phases[market] = phases(market);
         cells = cells();
         allCount = new int[CELLS * HORIZONS.length * dates];
@@ -121,10 +126,19 @@ final class Measurement {
         everyDay();
     }
 
-    private void count(int market, ShareSignals share) {
+    private void count(int market, ShareSignals share, int[] prices) {
         securities[market]++;
         from[market] = Math.min(from[market], at(share, 0));
         to[market] = Math.max(to[market], at(share, share.size() - 1));
+        for (int i = 0; i < share.size(); i++) prices[at(share, i)]++;
+    }
+
+    private static int border(int[] prices) {
+        long all = Arrays.stream(prices).asLongStream().sum();
+        long before = 0;
+        int date = 0;
+        while (before * PARTS < all * FIND_PARTS) before += prices[date++];
+        return date;
     }
 
     private int at(ShareSignals share, int index) {
@@ -336,7 +350,7 @@ final class Measurement {
         for (int situation = 0; situation < SITUATIONS; situation++) {
             if (situation != 0 && Arrays.stream(outcomes[situation]).allMatch(outcome -> outcome.cases() == 0)) continue;
             int market = situation / (TRENDS * PHASES);
-            reports.add(new EvidenceReport(subject, situation(situation), securities[market], day(from[market]), day(split), day(to[market]),
+            reports.add(new EvidenceReport(subject, situation(situation), securities[market], day(from[market]), day(border[market]), day(to[market]),
                     costs, List.of(outcomes[situation])));
         }
         return reports;
@@ -484,8 +498,9 @@ final class Measurement {
         Difference all = difference(w, situation, 0, dates, days);
         if (all.cases() == 0) return new Outcome(days, 0, 0, 0, 0, 0, 0, 0, 0, 0, anyDay[situation][h], 0, 0, Verdict.TOO_FEW);
         // Holidays differ between markets, so a little more than the holding time is kept clear before the border.
-        Difference find = difference(w, situation, 0, Math.max(0, split - days - days / 10 - 1), days);
-        Difference check = difference(w, situation, split, dates, days);
+        int border = this.border[situation / (TRENDS * PHASES)];
+        Difference find = difference(w, situation, 0, Math.max(0, border - days - days / 10 - 1), days);
+        Difference check = difference(w, situation, border, dates, days);
         double reach = all.stretches() > 1 ? Student.limit(0.025, all.stretches() - 1) * all.error() : Double.POSITIVE_INFINITY;
         double n = all.cases();
         return new Outcome(days, all.cases(), all.dates(), sum / n, median(w.bins, situation * BINS, all.cases()), 100 * higher / n,

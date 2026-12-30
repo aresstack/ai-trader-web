@@ -39,6 +39,14 @@ public record Instrument(String id, String name, String venue, String currency,
         this(id, name, venue, currency, "", "", BigDecimal.ONE, List.of());
     }
 
+    /** Whether both are the same paper, whatever else is known about them: same provider id or same ISIN. */
+    public boolean sameAs(Instrument other) {
+        if (other == null) return false;
+        if (id != null && id.equals(other.id)) return true;
+        String known = InstrumentCode.isin(this);
+        return !known.isEmpty() && known.equals(InstrumentCode.isin(other));
+    }
+
     /**
      * Whether the instrument is an index (DAX, S&amp;P 500 …): the provider calls it so, it is quoted in
      * points, or only on the index pseudo venue. Indices have no analysts, company profile or orders.
