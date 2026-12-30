@@ -92,6 +92,11 @@ public final class ProductSituation {
         return new ProductSituation(link, holding, Prices.NONE, null, "Die Kurse werden geladen.", true, today);
     }
 
+    /** The same product for another holding of it; {@code null} for one piece bought now. */
+    public ProductSituation of(Holding other) {
+        return new ProductSituation(link, other, prices, curve, gap, loading, today);
+    }
+
     public ProductLink link() {
         return link;
     }
