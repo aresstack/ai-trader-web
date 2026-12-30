@@ -1,0 +1,74 @@
+# Einstellungsfenster
+
+Stand: 2026-12-30. Paket `demo.ui.fx.settings` in `ai-trader-desktop`.
+
+Die Hauptreiter stehen links untereinander, rechts steht die gewählte Seite, unten „Abbrechen“ und
+„Speichern“. Jede Seite erbt von derselben Klasse `SettingsPage`. Darum sehen alle gleich aus und verhalten sich
+gleich.
+
+## Eine Einstellung ergänzen
+
+```java
+final class ExamplePage extends SettingsPage {
+    private final Spinner<Integer> days = Controls.number(0, 365, stored(), 1);
+
+    ExamplePage() {
+        super("example", "Beispiel", Icons.SLIDERS);      // Id, Reiter links, Symbol
+        section("Aktualisieren")                          // eine Karte mit Überschrift
+                .row("Wenn älter als", "Erklärung, steht nur hinter dem kleinen i.", days, new Label("Tage"))
+                .check(box, "Erklärung oder null");
+    }
+
+    @Override protected void save() { store(Controls.commit(days)); }
+}
+```
+
+Eine neue Seite braucht dazu eine Zeile in `SettingsPages.create()`. Mehr ist nicht nötig: Rahmen, Beschriftungsspalte,
+Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekommt eine Id und steht in
+`SettingsWindowTest.everySettingHasItsPlace`.
+
+| Baustein | Aufgabe |
+|---|---|
+| `SettingsPage` | Elternklasse: `section(…)` legt Karten an, `sheet(…)` beginnt einen weiteren Reiter innerhalb der Seite, `problem(…)` meldet, was das Speichern verhindert, `save()` speichert |
+| `SettingsSection` | eine Karte mit den erlaubten Zeilenarten: `row`, `check`, `choice`, `line`, `buttons`, `wide` |
+| `InfoSign` | das kleine i: Tooltip beim Zeigen, sofort beim Klick |
+| `SettingsNav` | die Reiter links |
+| `SettingsWindow` | das Fenster; `show(owner, "login")` öffnet eine bestimmte Seite |
+| `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
+| `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
+
+## Regeln
+
+- Jede Seite liegt in genau einem Rollbereich. Er rollt nur senkrecht, der Balken erscheint nur, wenn das Fenster
+  zu niedrig ist. Seitlich rollt nichts: Was zu breit ist, bricht um.
+- Das Fenster öffnet so hoch wie seine höchste Seite, nie größer als der Bildschirm. Eine lange Liste
+  (`longList()`, zurzeit nur die Tastenkombinationen) zählt dabei nicht mit und rollt.
+- Das Fenster lässt sich an jedem Rand ziehen, kleinstens 700 × 320. Größe und zuletzt gewählte Seite bleiben gemerkt.
+- Keine Erklärtexte auf der Fläche, nur hinter dem i. Was nicht möglich ist, ist grau.
+- „Speichern“ prüft zuerst alle Seiten. Meldet eine ein Problem, kommt sie nach vorn, die Meldung steht unten, und
+  nichts wird gespeichert. „Abbrechen“ lässt die gespeicherten Werte, wie sie sind. Ausnahmen gelten sofort, weil man
+  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät.
+- Tasten: Pfeile in der Reiterliste, Strg+Tab und Strg+Bild↑/Bild↓ von überall, Esc bricht ab.
+
+## Was wo steht
+
+| Reiter | Inhalt | gespeichert in |
+|---|---|---|
+| Allgemein | Wartezeit der Tooltips | Preferences |
+| Darstellung | Thema, Fensterraster | Preferences, `snap-layout.json` |
+| Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
+| Handelsplatz | bevorzugter Platz, Handelsplatz des Charts | Preferences, `defaults.json` |
+| Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
+| Ton | Ausgabegerät | Preferences |
+| Berater | Rechte im Chart | Preferences |
+| Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
+| Anmeldung / KeePass | Kopplung, automatische Anmeldung, Browser, Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
+
+Die Zeiträume und Farben bearbeitet auch der Dialog am Zahnrad des Multi-Timeframe-Fensters; beide verwenden
+`TimeframeChoice`. Die dort gewählten Bezugslinien bleiben beim Speichern erhalten.
+
+## Tests
+
+`SettingsWindowTest` (mit `AITRADER_FX_TEST=1`) prüft jede Seite bei großem, kleinem und kleinstem Fenster: Balken nur
+bei Bedarf, nichts abgeschnitten, das Ende erreichbar. Dazu Speichern und Wiederlesen aller Werte, Abbrechen,
+Meldungen, Tasten und das Ziehen an den Rändern. `MemoryPreferences` hält die Preferences des Rechners aus den Tests heraus.

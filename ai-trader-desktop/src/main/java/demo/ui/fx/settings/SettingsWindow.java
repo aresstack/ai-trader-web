@@ -20,6 +20,7 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -118,8 +119,9 @@ public final class SettingsWindow {
                 if (page != null) turnTo(page);
             });
             nav.choose(find(pageId, find(store.get(PAGE, ""), pages.get(0))));
-            dialog.setOnShown(event -> {
-                Stage stage = (Stage) pane.getScene().getWindow();
+            Stage stage = (Stage) pane.getScene().getWindow();
+            // Not the dialog's own "shown": a dialog that waits for its end sends that before the window has a size.
+            stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> {
                 stage.setMinWidth(Math.min(MIN_WIDTH, stage.getWidth()));
                 stage.setMinHeight(Math.min(MIN_HEIGHT, stage.getHeight()));
                 // Over an owner that lies partly outside, the window itself still stays on the screen.
@@ -211,12 +213,17 @@ public final class SettingsWindow {
             deck.getChildren().clear();
             deck.setPrefHeight(tallest);
             double height = pane.prefHeight(width);
-            width = store.getDouble(SIZE_WIDTH, width);
-            height = store.getDouble(SIZE_HEIGHT, height);
+            width = remembered(SIZE_WIDTH, width);
+            height = remembered(SIZE_HEIGHT, height);
             pane.setMinSize(0, 0);
             pane.setPrefSize(Math.min(Math.max(width, MIN_WIDTH), screen.getWidth() - 2 * SCREEN_MARGIN),
                     Math.min(Math.max(height, MIN_HEIGHT), screen.getHeight() - 2 * SCREEN_MARGIN));
         }
+    }
+
+    private double remembered(String key, double otherwise) {
+        double value = store.getDouble(key, otherwise);
+        return Double.isFinite(value) ? value : otherwise;
     }
 
     /** The part of the screen that is free for windows, of the screen the owner stands on. */

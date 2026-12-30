@@ -19,6 +19,7 @@ import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.ui.TooltipDelay;
 import demo.ui.fx.window.SnapSettings;
 import javafx.application.Platform;
+import javafx.event.EventType;
 import javafx.geometry.Bounds;
 import javafx.geometry.Orientation;
 import javafx.geometry.Rectangle2D;
@@ -38,9 +39,12 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -351,6 +355,7 @@ class SettingsWindowTest {
         settle();
         Label message = control("settings-message");
         assertTrue(message.isVisible() && message.getText().startsWith("Strg+K ist mehrfach belegt"), message.getText());
+        assertNotEquals(this.<Label>control("settings-tab-general").getTextFill(), message.getTextFill(), "it stands out");
         onFx(() -> {
             UiPreview.write(dialog.getDialogPane(), "settings-problem.png");
             return null;
@@ -434,6 +439,31 @@ class SettingsWindowTest {
         assertEquals("sound", nav().chosen().id(), "a caller can ask for a page");
     }
 
+    /** Opened as the menu does it. The window has no frame of the system, so its own edges have to work. */
+    @Test void theWindowIsResizedAtItsEdgesAndKeepsItsSize() throws Exception {
+        Stage stage = show();
+        double width = stage.getWidth();
+        double height = stage.getHeight();
+        double left = stage.getX();
+        double top = stage.getY();
+        assertTrue(width >= SettingsWindow.MIN_WIDTH && height >= SettingsWindow.MIN_HEIGHT, width + " x " + height);
+        drag(stage, width - 2, height - 2, 60, -90);
+        assertEquals(List.of(left, top, width + 60, height - 90), bounds(stage), "the lower right corner");
+        drag(stage, 1, 200, -40, 25);
+        assertEquals(List.of(left - 40, top, width + 100, height - 90), bounds(stage), "the left edge moves only sideways");
+        drag(stage, 200, 100, 50, 50);
+        assertEquals(List.of(left - 40, top, width + 100, height - 90), bounds(stage), "nothing happens inside");
+        drag(stage, 1, 1, 2000, 2000);
+        assertEquals(List.of(left + width + 60 - SettingsWindow.MIN_WIDTH, top + height - 90 - SettingsWindow.MIN_HEIGHT,
+                SettingsWindow.MIN_WIDTH, SettingsWindow.MIN_HEIGHT), bounds(stage), "never smaller than its pages need");
+        drag(stage, SettingsWindow.MIN_WIDTH - 1, 100, 75, 0);
+        close(stage);
+
+        Stage again = show();
+        assertEquals(List.of(SettingsWindow.MIN_WIDTH + 75, SettingsWindow.MIN_HEIGHT), bounds(again).subList(2, 4), "it comes back in this size");
+        close(again);
+    }
+
     @Test void everyPageInBothThemes() throws Exception {
         for (Theme theme : Theme.values()) {
             onFx(() -> {
@@ -466,6 +496,46 @@ class SettingsWindowTest {
             return built;
         });
         settle();
+    }
+
+    /** Through the call that waits until the window is closed; it answers once the window stands on the screen. */
+    private Stage show() throws Exception {
+        Platform.runLater(() -> new SettingsWindow(stores.pages()::create).show(null, "general"));
+        settle();
+        return onFx(() -> Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                .filter(stage -> "Einstellungen".equals(stage.getTitle())).findFirst().orElseThrow());
+    }
+
+    private static void close(Stage stage) throws Exception {
+        onFx(() -> {
+            stage.close();
+            return null;
+        });
+        settle();
+    }
+
+    private static List<Double> bounds(Stage stage) {
+        return List.of(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight());
+    }
+
+    /** Presses at a point of the window, moves by this much and lets go. */
+    private static void drag(Stage stage, double x, double y, double dx, double dy) throws Exception {
+        double screenX = stage.getX() + x;
+        double screenY = stage.getY() + y;
+        onFx(() -> {
+            Node root = stage.getScene().getRoot();
+            root.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, x, y, screenX, screenY));
+            root.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, x + dx / 2, y + dy / 2, screenX + dx / 2, screenY + dy / 2));
+            root.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, x + dx, y + dy, screenX + dx, screenY + dy));
+            root.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, x + dx, y + dy, screenX + dx, screenY + dy));
+            return null;
+        });
+        settle();
+    }
+
+    private static MouseEvent mouse(EventType<MouseEvent> type, double x, double y, double screenX, double screenY) {
+        return new MouseEvent(type, x, y, screenX, screenY, MouseButton.PRIMARY, 1, false, false, false, false,
+                type != MouseEvent.MOUSE_RELEASED, false, false, false, false, false, null);
     }
 
     private void save() throws Exception {

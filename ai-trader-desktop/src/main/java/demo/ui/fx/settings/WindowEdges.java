@@ -74,18 +74,15 @@ final class WindowEdges {
 
     private void dragged(MouseEvent event) {
         if (!dragging) return;
-        double dx = event.getScreenX() - pressX;
-        double dy = event.getScreenY() - pressY;
-        if (horizontal != 0) {
-            double width = Math.max(stage.getMinWidth(), startWidth + horizontal * dx);
-            if (horizontal < 0) stage.setX(startX + startWidth - width);
-            stage.setWidth(width);
-        }
-        if (vertical != 0) {
-            double height = Math.max(stage.getMinHeight(), startHeight + vertical * dy);
-            if (vertical < 0) stage.setY(startY + startHeight - height);
-            stage.setHeight(height);
-        }
+        double width = horizontal == 0 ? startWidth
+                : Math.max(stage.getMinWidth(), startWidth + horizontal * (event.getScreenX() - pressX));
+        double height = vertical == 0 ? startHeight
+                : Math.max(stage.getMinHeight(), startHeight + vertical * (event.getScreenY() - pressY));
+        if (horizontal < 0) stage.setX(startX + startWidth - width);
+        if (vertical < 0) stage.setY(startY + startHeight - height);
+        // Always both: GTK forgets the new size when only one of them comes together with a new place.
+        stage.setWidth(width);
+        stage.setHeight(height);
         event.consume();
     }
 
