@@ -7,6 +7,7 @@ import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Level;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Row;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.research.screener.StockInstruments;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
@@ -74,7 +75,7 @@ final class SectorTable extends TreeTableView<Row> {
         for (Period period : Period.values()) {
             String id = period.name().toLowerCase(java.util.Locale.ROOT);
             TreeTableColumn<Row, Row> change = column("sector-change-" + id, Texts.title(period), Comparator.comparingDouble(row -> known(row.change(period))));
-            change.setCellFactory(cells -> new TextCell(row -> Double.isNaN(row.change(period)) ? "" : Texts.percent(row.change(period), 2), row -> "",
+            change.setCellFactory(cells -> new TextCell(row -> Double.isNaN(row.change(period)) ? "" : Change.percent(row.change(period), 2), row -> "",
                     row -> row.change(period)));
             changes.put(period, change);
             TreeTableColumn<Row, Row> lead = column("sector-lead-" + id, Texts.title(period), Comparator.comparingDouble(row -> known(row.lead(period))));
@@ -350,7 +351,7 @@ final class SectorTable extends TreeTableView<Row> {
             setText(none ? null : text.apply(row));
             String more = none ? "" : tip.apply(row);
             setTooltip(more.isBlank() ? null : new Tooltip(more));
-            if (change != null) Texts.colour(this, none ? Double.NaN : change.applyAsDouble(row));
+            if (change != null) Change.colour(this, none ? Double.NaN : change.applyAsDouble(row), 2);
         }
     }
 
@@ -359,7 +360,7 @@ final class SectorTable extends TreeTableView<Row> {
         private final Period period;
 
         LeadCell(Period period) {
-            super(row -> row.level() == Level.MARKET || Double.isNaN(row.lead(period)) ? "" : Texts.signed(row.lead(period), 1), row -> "", null);
+            super(row -> row.level() == Level.MARKET || Double.isNaN(row.lead(period)) ? "" : Change.signed(row.lead(period), 1), row -> "", null);
             this.period = period;
             getStyleClass().add("lead");
             widthProperty().addListener((observable, before, width) -> bar());

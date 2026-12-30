@@ -281,6 +281,12 @@ public final class TableColumns {
 
     // ---- sideways ----
 
+    /**
+     * The width a column of JavaFX begins with. A table with such a column builds the cells of its first thirty rows when it is
+     * first shown, only to find a width that is replaced here at once.
+     */
+    private static final double UNSET = 80;
+
     private static final PseudoClass PINNED = PseudoClass.getPseudoClass("pinned");
     private static final String PINNED_STYLE = "pinned";
 
@@ -513,6 +519,7 @@ public final class TableColumns {
         for (TableColumnBase<?, ?> column : grid.leaves()) {
             Spec spec = spec(column);
             if (watched.put(column, true) == null) {
+                if (column.getPrefWidth() == UNSET) column.setPrefWidth(Math.nextUp(UNSET));
                 column.visibleProperty().addListener((observable, before, visible) -> visibility(column, visible));
                 if (column.getContextMenu() == null) column.setContextMenu(titleMenu());
             }

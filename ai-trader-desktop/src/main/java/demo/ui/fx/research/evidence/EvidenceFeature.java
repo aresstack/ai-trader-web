@@ -15,6 +15,7 @@ import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.research.ResearchSetup;
@@ -60,6 +61,8 @@ public final class EvidenceFeature {
         setup.services().provide(Following.class, new Following(PatternRules.observe(() -> lab.use(SignalCatalog.standard()))));
         EvidenceTools.register(setup.tools(), lab, reader);
         setup.tools().register(show(setup, lab));
+        setup.services().provide(HitRateDesk.class, new HitRateDesk());
+        setup.views().panel(PanelKind.HIT_RATES, HitRatePanel::new);
         setup.services().find(HistoryKeeper.class).ifPresent(keeper -> follow(keeper, setup, prices, lab));
         lab.start();
     }

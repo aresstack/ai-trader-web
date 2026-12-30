@@ -844,7 +844,6 @@
     "short": "Ein Angebot deines Brokers, bei dem der Handel mit bestimmten Papieren weniger Gebühr kostet oder keine.",
     "example": "10 € Gebühr gespart auf 500 € Einsatz sind 2 %. Kostet das Papier dafür 3 % mehr Spanne, war es kein gutes Geschäft.",
     "watch": "Oft gilt sie nur für bestimmte Emittenten und ab einem Mindestbetrag. Bringt der Verkauf weniger ein, zahlst du dort wieder Gebühr.",
-    "show": {"window": "etf_screener", "target": "Aktion"},
     "related": ["Gebühren", "Spanne", "Emittent"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },

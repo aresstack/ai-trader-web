@@ -37,12 +37,21 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
     private final EventCalendar calendar;
     private final InstrumentLinks links;
     private final EarningsHistory history;
+    private final ReportForecast forecast;
 
-    /** @param history knows the usual move after a report; null when there is none */
-    public CalendarUpcomingEvents(EventCalendar calendar, InstrumentLinks links, EarningsHistory history) {
+    /**
+     * @param history  knows the usual move after a report; null when there is none
+     * @param forecast estimates the report no source names; null when there is none
+     */
+    public CalendarUpcomingEvents(EventCalendar calendar, InstrumentLinks links, EarningsHistory history, ReportForecast forecast) {
         this.calendar = calendar;
         this.links = links == null ? InstrumentLinks.direct() : links;
         this.history = history;
+        this.forecast = forecast;
+    }
+
+    public CalendarUpcomingEvents(EventCalendar calendar, InstrumentLinks links, EarningsHistory history) {
+        this(calendar, links, history, null);
     }
 
     private LocalDate today() {
@@ -60,10 +69,17 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
             // The dividend goes to the holder of the share, not to the holder of a warrant on it.
             events.add(company(entry, moment, link.product()));
         }
+        estimate(instrument, link).filter(event -> !event.day().isBefore(from) && !event.day().isAfter(to)).ifPresent(events::add);
         LocalDate expiry = link.expiry();
         if (expiry != null && !expiry.isBefore(from) && !expiry.isAfter(to)) events.add(expiry(expiry));
         events.sort(ORDER);
         return List.copyOf(events);
+    }
+
+    /** The next report as former ones let expect it, while no source names its day. */
+    private Optional<UpcomingEvent> estimate(Instrument instrument, InstrumentLinks.Link link) {
+        if (forecast == null || !links.reports(instrument)) return Optional.empty();
+        return forecast.next(links.company(instrument)).map(entry -> company(entry, GermanMoment.of(entry.timing()).orElseThrow(), link.product()));
     }
 
     private List<CalendarEntry> entries(Set<String> keys, Set<EventKind> kinds, LocalDate from, LocalDate to) {
@@ -133,7 +149,9 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
     private static String report(CalendarEntry entry, GermanMoment moment, LocalDate today, boolean estimated, OptionalDouble usual, boolean product) {
         boolean over = entry.details() instanceof EventDetails.Earnings earnings && earnings.epsActual() != null;
         String what = product ? "Quartalszahlen von " + CompanyNames.of(entry.subject()) : "Quartalszahlen";
-        String text = estimated ? what + " voraussichtlich " + EventPhrases.on(moment.day(), today) + ", der Tag ist noch nicht bestätigt."
+        String text = ReportForecast.made(entry) ? what + " voraussichtlich " + EventPhrases.around(moment.day(), today) + ", vor einem Jahr kamen sie am "
+                + ReportForecast.yearBefore(entry) + "."
+                : estimated ? what + " voraussichtlich " + EventPhrases.on(moment.day(), today) + ", der Tag ist noch nicht bestätigt."
                 : over ? "Die " + what + " kamen " + EventPhrases.on(moment.day(), today) + "." : what + " " + EventPhrases.on(moment, today) + ".";
         return usual.isEmpty() ? text : text + " Üblich sind danach ±" + BriefingText.percent(usual.getAsDouble()) + (product ? " bei der Aktie." : ".");
     }
@@ -161,6 +179,11 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
 
     @Override public List<UpcomingEvent> warnings(Instrument instrument, LocalDate from, LocalDate to) {
         List<UpcomingEvent> own = UpcomingEvents.super.warnings(instrument, from, to);
+        if (instrument != null) {
+            // An estimated report may come some days earlier, and then it falls into the days asked for.
+            own = Stream.concat(own.stream(), between(instrument, to.plusDays(1), to.plusDays(ReportRhythm.AROUND_DAYS)).stream()
+                    .filter(event -> event.type() == UpcomingEvent.Type.REPORT && event.estimated())).toList();
+        }
         if (instrument == null || links.reports(instrument) || !links.of(instrument).product() && !instrument.isIndex()) return own;
         // Every month has several such dates; whoever buys now is surprised by the next ones only.
         LocalDate next = from.plusDays(1);
@@ -175,6 +198,8 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
         LocalDate today = today();
         // A known next report also says that none comes before it.
         if (entries(link.keys(), EnumSet.of(EventKind.EARNINGS_RELEASE), today, today.plusDays(AHEAD_DAYS)).stream().findAny().isPresent()) return true;
+        // So does an estimate, and a report that may come in these days is told by the warnings.
+        if (estimate(instrument, link).isPresent()) return true;
         // The market-wide lists cover US companies only; for others an empty calendar means nothing.
         boolean american = link.keys().stream().anyMatch(key -> key.startsWith("US") && key.length() == 12) || !link.product() && american(instrument);
         return american && calendar.uncovered(EventQuery.between(today, to.isBefore(today) ? today : to).ofKinds(EnumSet.of(EventKind.EARNINGS_RELEASE))).isEmpty();
@@ -200,10 +225,12 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
         AutoCloseable dates = calendar.onChange(changes -> listener.run());
         AutoCloseable underlyings = links.onChange(listener);
         AutoCloseable moves = history == null ? () -> { } : history.onChange(subject -> listener.run());
+        AutoCloseable estimates = forecast == null ? () -> { } : forecast.onChange(listener);
         return () -> {
             dates.close();
             underlyings.close();
             moves.close();
+            estimates.close();
         };
     }
 }

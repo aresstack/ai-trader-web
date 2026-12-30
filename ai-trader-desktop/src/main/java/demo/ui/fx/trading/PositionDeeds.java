@@ -20,6 +20,7 @@ import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.product.ProductView;
+import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 
@@ -56,6 +57,12 @@ final class PositionDeeds implements AutoCloseable {
         this.workspace = workspace;
         this.problem = problem;
         working = new Async(context.worker());
+    }
+
+    /** For whoever has no window of their own, e.g. a notice: everything happens on the desk in front. */
+    static PositionDeeds inFront(DesktopContext context) {
+        Supplier<FxWorkspace> desk = () -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).orElse(null);
+        return new PositionDeeds(context, desk, text -> Optional.ofNullable(desk.get()).ifPresent(workspace -> workspace.reportFailure(text)));
     }
 
     /** The same for the buttons beside one position, which is asked for with every click. */

@@ -6,7 +6,7 @@
   "needs": ["order/market-oder-limit"],
   "opening": "Dein Kaufkurs ist nicht deine Null. Bis du bei null bist, muss der Kurs erst einmal ein Stück steigen.",
   "steps": [
-    {"say": "Drei Dinge kosten bei jedem Handel: die Gebühr beim Kauf, die Gebühr beim Verkauf und die Spanne dazwischen. Was deine Bank nimmt, sagt dir dieser Knopf, lange bevor du etwas absendest.", "do": [{"open": {"window": "order", "instrument": "aktie"}}, {"point": {"window": "order", "target": "Kosten"}}]},
+    {"say": "Drei Dinge kosten bei jedem Handel: die Gebühr beim Kauf, die Gebühr beim Verkauf und die Spanne dazwischen. Sobald hier eine Menge steht, liest du darunter, was die Order kostet, lange bevor du etwas absendest.", "do": [{"open": {"window": "order", "instrument": "aktie"}}, {"point": {"window": "order", "target": "Menge"}}]},
     {"say": "Unser Beispiel: Du kaufst für fünfhundert Euro und zahlst zehn Euro für den Kauf und zehn für den Verkauf. Das sind vier Prozent, bevor irgendetwas passiert ist."},
     {"ask": "Dieselbe Gebühr, aber du kaufst für fünftausend Euro. Wie viel Prozent sind es dann?", "choices": ["0,4 Prozent", "Auch 4 Prozent", "40 Prozent"], "right": 0, "because": ["Genau. Meistens steigt die Gebühr mit dem Betrag ein wenig, aber viel langsamer als dein Einsatz.", "Die Gebühr ist hier dieselbe, aber der Einsatz ist zehnmal so groß.", "Dann würde sich wirklich niemand mehr bewegen."]},
     {"say": "Deshalb lohnen sich viele kleine Käufe selten. Und wer jede Woche hin und her handelt, arbeitet vor allem für seine Bank."},

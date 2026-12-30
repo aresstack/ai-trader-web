@@ -64,6 +64,7 @@ final class PlanSummary extends StackPane {
         status.setId("plan-status");
         status.getStyleClass().add("muted");
         actions.setAlignment(Pos.CENTER_LEFT);
+        actions.setFillHeight(false);
         setAlignment(Pos.TOP_LEFT);
         arrange(true);
     }

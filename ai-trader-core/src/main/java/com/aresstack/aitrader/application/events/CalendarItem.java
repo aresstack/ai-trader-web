@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * One thing the calendar shows: a company's report, a dividend, an economic release with all its figures, a
@@ -92,12 +93,12 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
         return (group.name() + "-" + who + "-" + first).toLowerCase(Locale.ROOT).replaceAll("[^\\p{Alnum}-]+", "-");
     }
 
-    /** The source derives the day from earlier years; the company has not announced it. */
+    /** The day is derived from earlier years; no source knows it announced. */
     public boolean estimated() {
-        return entry().status() == EventStatus.ESTIMATED;
+        return entries.stream().filter(entry -> day(entry).filter(day()::equals).isPresent()).allMatch(entry -> entry.status() == EventStatus.ESTIMATED);
     }
 
-    /** The day was another one when the calendar first heard of it. */
+    /** The day had been announced and is another one now. A guess that came out differently does not count. */
     public boolean moved() {
         return entries.stream().anyMatch(CalendarEntry::rescheduled);
     }
@@ -107,8 +108,13 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
         return entries.stream().anyMatch(CalendarEntry::conflicting) || differentDays();
     }
 
-    /** The entries lie on different days; that is so only for a report whose day one source guesses. */
+    /** The sources name different days of one report. Who only guesses the day has no say once somebody knows it. */
     boolean differentDays() {
-        return entries.stream().map(entry -> GermanMoment.of(entry.timing()).map(GermanMoment::day)).distinct().count() > 1;
+        boolean guess = estimated();
+        return entries.stream().filter(entry -> guess || entry.status() != EventStatus.ESTIMATED).map(CalendarItem::day).distinct().count() > 1;
+    }
+
+    private static Optional<LocalDate> day(CalendarEntry entry) {
+        return GermanMoment.of(entry.timing()).map(GermanMoment::day);
     }
 }

@@ -102,6 +102,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final HintOpening openings;
     private final Stars stars;
     private final WatchArrivals arrivals;
+    private final WatchPaste pasting;
     private final WatchDrop drop;
     private final WatchAdder adder;
     private final InSight inSight;
@@ -165,8 +166,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         body.setMinSize(0, 0);
         Dropping dropping = new Dropping();
         arrivals = new WatchArrivals(workspace, stars, dropping);
-        drop = new WatchDrop(body, arrivals, dropping);
-        adder = new WatchAdder(context, new Adding());
+        Adding adding = new Adding();
+        pasting = new WatchPaste(root, context, stars, arrivals, adding);
+        drop = new WatchDrop(body, arrivals, pasting, dropping);
+        adder = new WatchAdder(context, adding);
         StackPane.setAlignment(adder, Pos.TOP_LEFT);
         // Its height follows the choice for all rows of the program.
         adder.prefHeightProperty().addListener((observable, before, height) -> offerRow());
@@ -518,7 +521,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
     private void pressed(KeyEvent event) {
         boolean plain = !event.isShortcutDown() && !event.isControlDown() && !event.isAltDown() && !event.isShiftDown();
-        if (event.getCode() == KeyCode.F && event.isShortcutDown() && !event.isAltDown() && !event.isShiftDown()) bar.startSearching("");
+        boolean shortcut = event.isShortcutDown() && !event.isAltDown() && !event.isShiftDown(), typing = event.getTarget() instanceof TextInputControl;
+        if (event.getCode() == KeyCode.F && shortcut) bar.startSearching("");
+        else if (!typing && ManyValuesDialog.pastes(event)) pasting.clipboard();
+        else if (!typing && event.getCode() == KeyCode.C && shortcut && view != null) WatchPaste.copy(view.marked());
         else if (plain && adder.isVisible() && (event.getCode() == KeyCode.INSERT || event.getCode() == KeyCode.DOWN && belowAll())) adder.open(null);
         else return;
         event.consume();
@@ -700,6 +706,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             if (adder.isVisible() && list.id().equals(id) && list.entries().isEmpty()) adder.open(null);
         }
 
+        @Override public void paste() {
+            pasting.ask();
+        }
+
         @Override public boolean takes() {
             return adder.isVisible();
         }
@@ -751,13 +761,33 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             showArrived(entries);
         }
 
+        @Override public void show(String id) {
+            if (!closed) showList(id);
+        }
+
         @Override public void notice(String text) {
             footer.notice(text);
         }
     }
 
-    /** What the user types into the empty row at the end. */
-    private final class Adding implements WatchAdder.Owner {
+    /** What the user types into the empty row at the end, or brings along from elsewhere. */
+    private final class Adding implements WatchAdder.Owner, WatchPaste.Owner {
+        @Override public Watchlist list() {
+            return closedBecause() == null ? list : null;
+        }
+
+        @Override public void type(String text) {
+            adder.take(text);
+        }
+
+        @Override public void notice(String text) {
+            footer.notice(text);
+        }
+
+        @Override public boolean pasted(String group) {
+            return pasting.intoRow(group);
+        }
+
         @Override public void add(Instrument found, String group, Runnable done) {
             arrivals.typed(InstrumentTransfer.of(found), group, done);
         }

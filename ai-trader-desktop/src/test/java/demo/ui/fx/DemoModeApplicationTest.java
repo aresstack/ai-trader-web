@@ -144,6 +144,7 @@ class DemoModeApplicationTest {
             });
             demo.ui.fx.research.news.MarketIntel.get().uninstall();
             System.setProperties(before);
+            DemoDesk.settle(home);
         }
         assertEquals(List.of(), uncaught.stream().map(Throwable::toString).toList());
         assertTrue(Files.isDirectory(home.resolve("trading")) || Files.exists(home.resolve("perspectives.json")),

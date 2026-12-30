@@ -139,12 +139,13 @@ final class PlanProductsPane extends VBox {
         TableColumn<Line, BigDecimal> even = number("Gewinnschwelle", line -> line.outlook().breakEven().orElse(null), TradingText::price);
         TableColumn<Line, String> wkn = text("WKN", line -> line.product().product() == null ? "" : line.product().product().wkn());
         TableColumn<Line, String> issuer = text("Emittent", line -> line.product().terms() == null ? "" : line.product().terms().issuer());
+        // In a narrow window the table is scrolled sideways, so what decides stands first.
         table.getColumns().add(name);
         table.getColumns().add(price);
-        table.getColumns().add(until);
-        table.getColumns().add(pieces);
         table.getColumns().add(risk);
         table.getColumns().add(chance);
+        table.getColumns().add(until);
+        table.getColumns().add(pieces);
         table.getColumns().add(leverage);
         table.getColumns().add(level);
         table.getColumns().add(even);
