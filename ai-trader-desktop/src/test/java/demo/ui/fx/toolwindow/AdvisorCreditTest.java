@@ -99,7 +99,8 @@ class AdvisorCreditTest {
                 ToolWindow window = new ToolWindow("assistant", "KI-Assistent", Icons.CHAT, ToolPlacement.RIGHT_TOP,
                         tool::node, tool::options,
                         () -> new ToolHeader(tool.title(), tool.titleControls(), tool.headerCentre(), tool.headerControls()));
-                ToolWindowPane pane = new ToolWindowPane(window, tool.node(), () -> { }, () -> { });
+                ToolWindowPane pane = new ToolWindowPane(window, () -> { }, () -> { });
+                pane.fill(tool.node());
                 root = new Pane(pane) {
                     @Override protected void layoutChildren() {
                         // The test sets the window's size itself.
