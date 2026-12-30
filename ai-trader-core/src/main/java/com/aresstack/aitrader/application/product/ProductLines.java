@@ -312,6 +312,10 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
         Marks next = null;
         try {
             next = new Marks(product, holding, situations.now(product.instrument()), situations.venue(product).orElse(null), environment.clock().instant());
+            // Without prices for a while, e.g. because the connection is down, the marks stay where they are.
+            if (!priced(next.situation()) && priced(before.situation()) && before.link().equals(product) && before.holding().equals(holding) && before.situation().today().equals(today())) {
+                next = new Marks(product, holding, before.situation(), before.venue(), before.own(), before.carried(), next.at());
+            }
             for (Shown shown : ofProduct(product, next)) next.carry(shown.line().price());
         } catch (RuntimeException failure) {
             LOG.log(System.Logger.Level.DEBUG, "Marken eines Scheins nicht berechnet: {0}", failure.toString());
@@ -322,6 +326,10 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
             working.remove(key);
         }
         if (!before.own().equals(next.own()) || !before.carried().equals(next.carried())) lines.changed();
+    }
+
+    private static boolean priced(ProductSituation situation) {
+        return situation.prices().underlying() != null && (situation.prices().bid() != null || situation.prices().ask() != null);
     }
 
     private static List<Mark> marksOf(ProductSituation situation) {
