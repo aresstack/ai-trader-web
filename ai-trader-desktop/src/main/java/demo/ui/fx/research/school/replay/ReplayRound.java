@@ -82,7 +82,8 @@ final class ReplayRound extends ScrollPane {
             ReplayResult result = record.result();
             StackPane mark = new StackPane(Icons.of(result.right() ? Icons.CHECK : Icons.CLOSE, 10));
             mark.getStyleClass().addAll("replay-mark", "small", result.right() ? "right" : "wrong");
-            Label name = new Label(record.name()), when = new Label(MONTH.format(record.day())), figure = new Label();
+            String flaw = ReplayDots.flaw(result);
+            Label name = new Label(record.name()), when = new Label(MONTH.format(record.day()) + (flaw.isEmpty() ? "" : ", " + flaw)), figure = new Label();
             name.getStyleClass().add("replay-case-name");
             name.setMinWidth(0);
             when.getStyleClass().add("caption");

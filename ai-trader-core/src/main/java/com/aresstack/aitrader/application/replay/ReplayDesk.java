@@ -164,11 +164,11 @@ public final class ReplayDesk implements AutoCloseable {
         });
     }
 
-    /** Puts this exercise on the table: the case that was left, or the next one. Null clears it. */
+    /** Puts this exercise on the table: the case that was left in the middle, otherwise the next one. Null clears it. */
     public void open(ReplayExercise exercise) {
         load();
         current = exercise;
-        if (exercise != null && sessions.get(exercise) == null) next();
+        next();
         changed();
     }
 
