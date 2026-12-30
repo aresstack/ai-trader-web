@@ -3,29 +3,21 @@ package demo.ui.fx.research.evidence;
 import com.aresstack.aitrader.analysis.evidence.PriceArchive;
 import com.aresstack.aitrader.analysis.evidence.PriceHistory;
 import com.aresstack.aitrader.application.SecurityInformation;
-import com.aresstack.aitrader.application.events.CalendarEntry;
-import com.aresstack.aitrader.application.events.EventCalendar;
-import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
-import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.IndexMember;
-import com.aresstack.aitrader.domain.SecurityFundamentals;
-import com.aresstack.aitrader.domain.events.EventDetails;
-import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.evidence.Situation;
+import demo.ui.fx.research.statistics.StoredDividends;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -39,14 +31,14 @@ final class StoredPrices implements PriceArchive {
     private static final long LIST_AGE = TimeUnit.SECONDS.toNanos(30);
 
     private final ResearchServices services;
-    private final SecurityInformation companies;
+    private final StoredDividends dividends;
     private List<Listed> list;
     private long listedAt;
 
     /** @param companies stored company data with dividends; may be null */
     StoredPrices(ResearchServices services, SecurityInformation companies) {
         this.services = services;
-        this.companies = companies;
+        dividends = new StoredDividends(services, companies);
     }
 
     @Override public synchronized List<Listed> shares() {
@@ -88,34 +80,6 @@ final class StoredPrices implements PriceArchive {
     PriceHistory history(DailySeries series, String name, Situation.Market market, HomeMarket home) {
         // A bar read during trading hours is not the last word, even when the day is over by now.
         LocalDate unfinished = SessionTimes.lastFinalDay(home, series.checkedAt()).plusDays(1);
-        return PriceHistory.of(series.isin(), name, market, series.bars(), unfinished, dividends(series.isin(), home.currency()));
-    }
-
-    private List<PriceHistory.Dividend> dividends(String isin, String currency) {
-        Map<LocalDate, PriceHistory.Dividend> known = new LinkedHashMap<>();
-        try {
-            Optional<SecurityFundamentals> company = companies == null ? Optional.empty() : companies.fundamentals(isin);
-            for (DividendRecord dividend : company.map(SecurityFundamentals::dividends).orElse(List.of())) {
-                if (dividend.date() == null || dividend.amount() == null || !same(dividend.currency(), currency)) continue;
-                known.put(dividend.date(), new PriceHistory.Dividend(dividend.date(), dividend.amount().doubleValue(), false));
-            }
-            services.find(EventCalendar.class).ifPresent(calendar -> {
-                LocalDate today = LocalDate.now(calendar.clock());
-                for (CalendarEntry entry : calendar.entries(EventQuery.between(today.minusYears(2), today).ofKinds(Set.of(EventKind.EX_DIVIDEND)).forSubjects(Set.of(isin)))) {
-                    if (!(entry.details() instanceof EventDetails.Dividend dividend) || dividend.amount() == null || !same(dividend.currency(), currency)) continue;
-                    LocalDate day = entry.timing().date();
-                    // The calendar names the day itself, the company data often the payment a few days later.
-                    known.keySet().removeIf(other -> !other.isBefore(day) && !other.isAfter(day.plusDays(10)));
-                    known.put(day, new PriceHistory.Dividend(day, dividend.amount().doubleValue(), true));
-                }
-            });
-        } catch (RuntimeException unreadable) {
-            // Without dividends the prices are still right on every other day.
-        }
-        return new ArrayList<>(known.values());
-    }
-
-    private static boolean same(String currency, String home) {
-        return currency.isBlank() || home.isBlank() || currency.equalsIgnoreCase(home);
+        return PriceHistory.of(series.isin(), name, market, series.bars(), unfinished, dividends.of(series.isin(), home.currency()));
     }
 }

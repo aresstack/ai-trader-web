@@ -1,6 +1,10 @@
 package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
+import com.aresstack.aitrader.analysis.pattern.PatternTolerance;
 import com.aresstack.aitrader.analysis.reference.AnalysisLayer;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
@@ -17,6 +21,7 @@ import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.present.AdvisorRights;
+import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.timeframe.TimeframeSettings;
@@ -98,6 +103,7 @@ class SettingsWindowTest {
         onFx(() -> {
             if (dialog != null && dialog.isShowing()) dialog.close();
             ThemeManager.get().preview(Theme.METAL);
+            PatternRules.use(PatternSettings.defaults());
             return null;
         });
     }
@@ -106,7 +112,7 @@ class SettingsWindowTest {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
                 "Meldungen", "Berater", "Tastenkombinationen", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
@@ -117,6 +123,9 @@ class SettingsWindowTest {
             chart.add("timeframe-colour-" + timeframe.name());
         }
         expected.put("chart", chart);
+        List<String> patterns = new ArrayList<>(List.of("pattern-strictness", "pattern-own-none"));
+        for (PatternTolerance tolerance : PatternTolerance.values()) patterns.add("pattern-" + tolerance.id());
+        expected.put("patterns", patterns);
         expected.put("venue", List.of("preferred-exchange", "chart-venue-preselect", "chart-exchanges"));
         expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-preferred", "trader-loss",
                 "trader-stake", "trader-rising", "trader-experience"));
@@ -250,6 +259,18 @@ class SettingsWindowTest {
             this.<ColorPicker>control("timeframe-colour-ONE_DAY").setValue(Color.web("#00C853"));
             return null;
         });
+        choose("patterns");
+        onFx(() -> {
+            StrictnessChoice strictness = control("pattern-strictness");
+            strictness.setValue(strictness.getItems().stream().filter(degree -> degree.label().equals("Streng")).findFirst().orElseThrow());
+            return null;
+        });
+        select(page("patterns"), 1);
+        onFx(() -> {
+            // Typed, not confirmed with Enter.
+            this.<Spinner<Integer>>control("pattern-doji-body").getEditor().setText("12");
+            return null;
+        });
         choose("venue");
         onFx(() -> {
             ComboBox<String> preferred = control("preferred-exchange");
@@ -332,6 +353,7 @@ class SettingsWindowTest {
         assertFalse(timeframes.enabled(Timeframe.FOUR_YEARS));
         assertEquals("#00C853", timeframes.colour(Timeframe.ONE_DAY));
         assertEquals(layers.layers(), timeframes.layers(), "the reference layers chosen in the panels stay");
+        assertEquals(PatternSettings.of(PatternStrictness.STRICT).with(PatternTolerance.DOJI_BODY, 0.12), PatternRules.inForce());
         assertEquals("XTR", restarted.defaults.policy().preferredExchange());
         assertTrue(restarted.defaults.policy().preselectChartVenue());
         assertEquals(List.of("TDG", "FRA", "XTR"), restarted.defaults.policy().chartExchanges());
