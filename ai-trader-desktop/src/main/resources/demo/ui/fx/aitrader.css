@@ -343,6 +343,8 @@
 .combo-box-base .arrow-button .arrow { -fx-background-color: -at-text-muted; }
 .combo-box-popup .list-view { -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; }
 .combo-box-popup .list-view .list-cell { -fx-padding: 3 8; }
+/* What cannot be chosen now is grey; the reason stands behind its name. */
+.combo-box-popup .list-view .list-cell:disabled, .choice-popup .list-cell:disabled { -fx-opacity: 0.45; }
 .context-menu { -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-padding: 2; }
 .menu-item { -fx-padding: 4 12; }
 /* A submenu takes the colours of the marked entry it opens from, on which JavaFX writes white. */

@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.domain.alerts;
 
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
 
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,11 @@ public interface AlertKind {
     String group();
 
     List<AlertField> fields();
+
+    /** The same for one security, where the choices are its own: the lines drawn into its chart. */
+    default List<AlertField> fields(Instrument instrument, Listing listing) {
+        return fields();
+    }
 
     /**
      * Makes the condition.
@@ -48,6 +54,22 @@ public interface AlertKind {
      * @param instrument the security, or null where the kind needs none
      */
     default Optional<String> unavailable(Instrument instrument) {
+        return Optional.empty();
+    }
+
+    /** @param listing the venue that is watched, or null while it is not known */
+    default Optional<String> unavailable(Instrument instrument, Listing listing) {
+        return unavailable(instrument);
+    }
+
+    /**
+     * Why one choice does not go with the others, in a few words that stand in brackets behind it, e.g. "nur im
+     * Tageschart"; empty when it does.
+     *
+     * @param settings as they would be with this choice
+     * @param field    the setting it is about
+     */
+    default Optional<String> impossible(Map<String, String> settings, String field) {
         return Optional.empty();
     }
 
