@@ -17,11 +17,12 @@ import java.util.Set;
  * @param lossPerTrade  what one trade may lose down to its stop, fees included, in euro
  * @param stakePerTrade the most one trade may tie up, in euro
  * @param products      what the user buys; never empty
+ * @param preferred     what the user buys most of the time, always one of the products: it is suggested first
  * @param risingOnly    only trades that gain when the price rises
  * @param experience    how much an explanation may take for granted
  */
 public record TraderProfile(Set<Market> markets, Horizon horizon, Money lossPerTrade, Money stakePerTrade,
-                            Set<Product> products, boolean risingOnly, Experience experience) {
+                            Set<Product> products, Product preferred, boolean risingOnly, Experience experience) {
     /** The currency of the two amounts; prices in another currency are converted before they are compared. */
     public static final String CURRENCY = "EUR";
 
@@ -95,44 +96,53 @@ public record TraderProfile(Set<Market> markets, Horizon horizon, Money lossPerT
     public TraderProfile {
         markets = copy(markets, Market.class);
         products = copy(products, Product.class);
+        // Whoever no longer buys what they preferred has to prefer something else.
+        if (!products.contains(Objects.requireNonNull(preferred, "preferred"))) preferred = products.iterator().next();
         Objects.requireNonNull(horizon, "horizon");
         Objects.requireNonNull(experience, "experience");
         lossPerTrade = euro(lossPerTrade, "lossPerTrade");
         stakePerTrade = euro(stakePerTrade, "stakePerTrade");
     }
 
-    /** What applies until the user says otherwise: everything on offer, a few weeks, small amounts. */
+    /** What applies until the user says otherwise: everything on offer, warrants first, a few weeks, small amounts. */
     public static TraderProfile standard() {
         return new TraderProfile(EnumSet.allOf(Market.class), Horizon.WEEKS, Money.eur("100"), Money.eur("2000"),
-                EnumSet.allOf(Product.class), true, Experience.SOME);
+                EnumSet.allOf(Product.class), Product.WARRANT, true, Experience.SOME);
     }
 
     public TraderProfile withMarkets(Collection<Market> chosen) {
-        return new TraderProfile(Set.copyOf(chosen), horizon, lossPerTrade, stakePerTrade, products, risingOnly, experience);
+        return new TraderProfile(Set.copyOf(chosen), horizon, lossPerTrade, stakePerTrade, products, preferred, risingOnly, experience);
     }
 
     public TraderProfile withHorizon(Horizon chosen) {
-        return new TraderProfile(markets, chosen, lossPerTrade, stakePerTrade, products, risingOnly, experience);
+        return new TraderProfile(markets, chosen, lossPerTrade, stakePerTrade, products, preferred, risingOnly, experience);
     }
 
     public TraderProfile withLossPerTrade(Money chosen) {
-        return new TraderProfile(markets, horizon, chosen, stakePerTrade, products, risingOnly, experience);
+        return new TraderProfile(markets, horizon, chosen, stakePerTrade, products, preferred, risingOnly, experience);
     }
 
     public TraderProfile withStakePerTrade(Money chosen) {
-        return new TraderProfile(markets, horizon, lossPerTrade, chosen, products, risingOnly, experience);
+        return new TraderProfile(markets, horizon, lossPerTrade, chosen, products, preferred, risingOnly, experience);
     }
 
     public TraderProfile withProducts(Collection<Product> chosen) {
-        return new TraderProfile(markets, horizon, lossPerTrade, stakePerTrade, Set.copyOf(chosen), risingOnly, experience);
+        return new TraderProfile(markets, horizon, lossPerTrade, stakePerTrade, Set.copyOf(chosen), preferred, risingOnly, experience);
+    }
+
+    /** Prefers a product; one the user has not bought so far is added to what they buy. */
+    public TraderProfile withPreferred(Product chosen) {
+        Set<Product> bought = EnumSet.copyOf(products);
+        bought.add(chosen);
+        return new TraderProfile(markets, horizon, lossPerTrade, stakePerTrade, bought, chosen, risingOnly, experience);
     }
 
     public TraderProfile withRisingOnly(boolean chosen) {
-        return new TraderProfile(markets, horizon, lossPerTrade, stakePerTrade, products, chosen, experience);
+        return new TraderProfile(markets, horizon, lossPerTrade, stakePerTrade, products, preferred, chosen, experience);
     }
 
     public TraderProfile withExperience(Experience chosen) {
-        return new TraderProfile(markets, horizon, lossPerTrade, stakePerTrade, products, risingOnly, chosen);
+        return new TraderProfile(markets, horizon, lossPerTrade, stakePerTrade, products, preferred, risingOnly, chosen);
     }
 
     /** Whether the user buys warrants, knock-outs or certificates at all. */
