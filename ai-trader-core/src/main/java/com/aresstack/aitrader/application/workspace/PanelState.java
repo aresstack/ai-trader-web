@@ -12,6 +12,9 @@ import java.util.Optional;
  * That one is kept under {@link #ownGroup}, a private key derived from the panel's id, and is remembered
  * there while the window is linked.
  *
+ * <p>A window with a list has the same three states. They say whom a pick in the list is meant for and with whom
+ * the window shares the place and the line of business its list is narrowed to.
+ *
  * @param group  shared selection group the panel is linked to; null for an unlinked panel
  * @param row    cascade order used until the user placed the window (bounds == null)
  * @param bounds last position and size set by the user; null means "cascade"

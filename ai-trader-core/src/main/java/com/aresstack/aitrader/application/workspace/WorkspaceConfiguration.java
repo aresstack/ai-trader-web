@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.workspace;
 
 import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -10,14 +11,15 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Persistable perspective: tool arrangement, centre panels and the last selection per group.
+ * Persistable perspective: tool arrangement, centre panels, the last selection per group and what the lists of a
+ * group are narrowed to.
  *
  * <p>Runtime information such as the connection state, subscriptions or transient errors is
  * deliberately not part of the configuration.
  */
 public record WorkspaceConfiguration(String id, String name, ToolArrangement tools,
                                      List<PanelConfiguration> panels,
-                                     Map<String, SelectionReference> selections) {
+                                     Map<String, SelectionReference> selections, Map<String, MarketScope> scopes) {
     public static final int SCHEMA_VERSION = 3;
 
     /**
@@ -27,13 +29,15 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
      * @param selection the panel's own instrument: the one an unlinked panel shows, or the one a linked
      *                  panel had last and goes back to when it is unlinked; null when it never had one.
      *                  Panel ids are assigned anew on every load, so the reference travels with the panel.
+     * @param scope     what the list of an unlinked panel is narrowed to; null for nothing
      */
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
                                      PanelBounds bounds, boolean maximized, String placement, boolean open,
-                                     boolean minimized, SelectionReference selection) {
+                                     boolean minimized, SelectionReference selection, MarketScope scope) {
         /**
-         * Stored group of a side window whose own instrument the user chose deliberately, so it does
-         * not follow the focus. Older files without the marker let their side windows follow the focus.
+         * Stored group of a side window whose own instrument the user chose deliberately, and of any window
+         * with a list the user unlinked. Older files without the marker let their side windows follow the
+         * focus and know no link of lists.
          */
         public static final String PINNED = "FEST";
 
@@ -47,8 +51,15 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             }
             minimized = minimized && placement == null;
             group = PanelState.isOwnGroup(group) ? null : group;
+            scope = scope == null || scope.everything() ? null : scope;
             // Briefly released private chart groups ("panel:<id>") load as an unlinked window.
             if (group != null && group.startsWith("panel:")) group = null;
+        }
+
+        public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
+                                  PanelBounds bounds, boolean maximized, String placement, boolean open,
+                                  boolean minimized, SelectionReference selection) {
+            this(kind, group, settings, row, column, bounds, maximized, placement, open, minimized, selection, null);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -59,7 +70,7 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
 
         public PanelConfiguration withSettings(PanelSettings value) {
             return new PanelConfiguration(kind, group, value, row, column, bounds, maximized, placement, open,
-                    minimized, selection);
+                    minimized, selection, scope);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -121,6 +132,13 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
         tools = tools == null ? ToolArrangement.empty() : tools;
         panels = List.copyOf(panels == null ? List.of() : panels);
         selections = Map.copyOf(selections == null ? Map.of() : selections);
+        scopes = Map.copyOf(scopes == null ? Map.of() : scopes);
+    }
+
+    /** A perspective whose lists show everything. */
+    public WorkspaceConfiguration(String id, String name, ToolArrangement tools, List<PanelConfiguration> panels,
+                                  Map<String, SelectionReference> selections) {
+        this(id, name, tools, panels, selections, Map.of());
     }
 
     /** Capture the persistable part of a runtime state. */
@@ -140,25 +158,33 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             String slot = state.tools().slotOf(panel.panelId()).orElse(null);
             // Also for a linked window: it goes back to this instrument when it is unlinked.
             SelectionReference own = known.get(PanelState.ownGroup(panel.panelId()));
-            // An unlinked side window needs a mark: in older files such a window follows the focus.
-            boolean unlinked = slot != null && !panel.linked() && own != null && panel.kind().instrumentBound();
-            String group = unlinked ? PanelConfiguration.PINNED : panel.group();
+            // An unlinked window needs a mark where older files have such a window without one: at the side it
+            // follows the focus, and a window with a list knows no link at all.
+            boolean marked = !panel.linked() && (panel.kind().instrumentBound() ? slot != null && own != null : panel.kind().linkable());
+            String group = marked ? PanelConfiguration.PINNED : panel.group();
+            MarketScope scope = panel.linked() ? null : state.scopes().get(PanelState.ownGroup(panel.panelId()));
             panels.add(new PanelConfiguration(panel.kind(), group, panel.settings(), panel.row(), panel.column(),
-                    panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own));
+                    panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own, scope));
         }
         // Shared groups only; a panel's own instrument is stored with the panel above.
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         known.forEach((group, reference) -> {
             if (!PanelState.isOwnGroup(group)) selections.put(group, reference);
         });
-        return new WorkspaceConfiguration(state.perspectiveId(), state.name(), state.tools(), panels, selections);
+        Map<String, MarketScope> scopes = new LinkedHashMap<>();
+        state.scopes().forEach((group, scope) -> {
+            // What a colour was narrowed to that no list wears any more is of no use to the next one that takes it.
+            if (WorkspaceState.FOCUS_GROUP.equals(group)
+                    || state.panelsInGroup(group).stream().anyMatch(panel -> !panel.kind().narrowedBy().isEmpty())) scopes.put(group, scope);
+        });
+        return new WorkspaceConfiguration(state.perspectiveId(), state.name(), state.tools(), panels, selections, scopes);
     }
 
     public WorkspaceConfiguration withIdAndName(String newId, String newName) {
-        return new WorkspaceConfiguration(newId, newName, tools, panels, selections);
+        return new WorkspaceConfiguration(newId, newName, tools, panels, selections, scopes);
     }
 
     public WorkspaceConfiguration withName(String newName) {
-        return new WorkspaceConfiguration(id, newName, tools, panels, selections);
+        return new WorkspaceConfiguration(id, newName, tools, panels, selections, scopes);
     }
 }

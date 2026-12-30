@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.UnaryOperator;
 
 /**
  * Executes commands against the active perspective's {@link Workspace} on a worker executor.
@@ -53,6 +55,10 @@ public final class WorkspaceCommandBus implements CommandBus {
     private final Map<String, String> lastWindow = new ConcurrentHashMap<>();
     /** The ids of the perspectives that keep their instruments to themselves, see {@link CreatePerspective}. */
     private final Set<String> apart = ConcurrentHashMap.newKeySet();
+    /** The perspective used last that is not apart: what its groups are narrowed to holds in all the others. */
+    private volatile Workspace common;
+    /** Held while lists are narrowed, so that of two choices at a time none gets lost. */
+    private final Object scopeLock = new Object();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
     private final WayBack wayBack;
 
@@ -137,8 +143,10 @@ public final class WorkspaceCommandBus implements CommandBus {
         for (String id : perspectives.ids()) executor.execute(() -> restoreSelections(id));
     }
 
-    private CommandResult handle(WorkspaceCommand command) {
+    private CommandResult handle(WorkspaceCommand issued) {
         Workspace before = workspace();
+        if (!apart.contains(before.state().perspectiveId())) common = before;
+        WorkspaceCommand command = addressed(before.state(), issued);
         Map<String, Selection> colours = colours(before.state());
         var step = wayBack.before(command);
         CommandResult result = dispatch(command);
@@ -152,6 +160,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (command instanceof ClosePerspective close) activeWindows.forget(close.perspectiveId());
         }
         if (command instanceof Undo) joinColours(shown);
+        if (shown != before) takeScopes(shown);
         // Another venue for the picked one, e.g. in the order ticket, reaches the followers only while they show it.
         boolean picked = command instanceof SelectInstrument select && WorkspaceState.DEFAULT_GROUP.equals(select.group())
                 || command instanceof SelectListing choice && WorkspaceState.DEFAULT_GROUP.equals(choice.group())
@@ -165,6 +174,8 @@ public final class WorkspaceCommandBus implements CommandBus {
         return switch (command) {
             case SelectInstrument select -> selectInstrument(workspace(), select);
             case SelectListing select -> selectListing(workspace(), select);
+            case ShowPlace show -> narrow(workspace(), show.panelId(), scope -> scope.withPlace(show.place()));
+            case ShowBranch show -> narrow(workspace(), show.panelId(), scope -> scope.withBranch(show.branch()));
             case OpenPanel open -> openFresh(workspace(), open);
             case ClosePanel close -> closePanel(workspace(), close.panelId());
             case UndockPanel undock -> undockPanel(workspace(), undock);
@@ -444,6 +455,92 @@ public final class WorkspaceCommandBus implements CommandBus {
         show(workspace, colour.id(), selection);
     }
 
+    // ── Place and line of business of the lists ────────────────
+
+    /**
+     * Where a pick in a list is meant for: a list with a plain chain speaks to everybody, one with a colour to the
+     * windows of that colour, and an unlinked one keeps the pick to itself.
+     */
+    private static WorkspaceCommand addressed(WorkspaceState state, WorkspaceCommand command) {
+        if (!(command instanceof SelectInstrument pick) || !WorkspaceState.DEFAULT_GROUP.equals(pick.group())) return command;
+        PanelState list = window(state, pick.sourcePanelId()).filter(panel -> panel.kind().lists() && !panel.followsFocus()).orElse(null);
+        return list == null ? pick
+                : new SelectInstrument(list.selectionGroup(), pick.instrument(), pick.listing(), pick.instrumentId(), pick.sourcePanelId());
+    }
+
+    /** The window with this id, also for one of the views it hosts as a tab: those add their name after a colon. */
+    private static Optional<PanelState> window(WorkspaceState state, String panelId) {
+        if (panelId == null) return Optional.empty();
+        int view = panelId.indexOf(':');
+        return state.panel(panelId).or(() -> view < 0 ? Optional.empty() : state.panel(panelId.substring(0, view)));
+    }
+
+    /**
+     * The user chose a place or a line of business in a window: it holds for the windows linked with it. The window
+     * has the focus, so the plainly linked ones follow it also when it has a colour or is unlinked.
+     */
+    private CommandResult narrow(Workspace workspace, String panelId, UnaryOperator<MarketScope> choice) {
+        synchronized (scopeLock) {
+            WorkspaceState state = workspace.state();
+            PanelState window = window(state, panelId).orElse(null);
+            if (window == null && panelId != null) return CommandResult.failed(state, "Panel nicht gefunden: " + panelId);
+            String group = window == null ? WorkspaceState.FOCUS_GROUP : window.selectionGroup();
+            MarketScope before = state.scope(group), plain = state.scope(WorkspaceState.FOCUS_GROUP);
+            narrowed(workspace, group, choice.apply(before), panelId);
+            if (!WorkspaceState.FOCUS_GROUP.equals(group)) {
+                // The windows that followed this one also follow it back to everything.
+                if (before.equals(plain)) narrowed(workspace, WorkspaceState.FOCUS_GROUP, choice.apply(plain), panelId);
+                else leadLists(workspace, window);
+            }
+            return CommandResult.ok(workspace.state());
+        }
+    }
+
+    /** The plainly linked lists go by the list with the focus; one that shows everything leaves them as they are. */
+    private void leadLists(Workspace workspace, PanelState window) {
+        synchronized (scopeLock) {
+            WorkspaceState state = workspace.state();
+            MarketScope shown = state.scopeOf(window), plain = state.scope(WorkspaceState.FOCUS_GROUP), next = plain;
+            if (window.followsFocus() || shown.everything()) return;
+            Set<MarketScope.Part> parts = window.kind().narrowedBy();
+            if (parts.contains(MarketScope.Part.PLACE)) next = next.withPlace(shown.place());
+            if (parts.contains(MarketScope.Part.BRANCH)) next = next.withBranch(shown.branch());
+            if (!next.equals(plain)) narrowed(workspace, WorkspaceState.FOCUS_GROUP, next, window.panelId());
+        }
+    }
+
+    private static void narrowed(Workspace workspace, String group, MarketScope scope, String sourcePanelId) {
+        workspace.update(current -> {
+            WorkspaceState updated = current.withScope(group, scope);
+            return new Workspace.Transition(updated, List.of(new ScopeChanged(updated.version(), group, updated.scope(group), sourcePanelId)));
+        });
+    }
+
+    /** The lists stay narrowed to the same when the user changes the perspective; one that is apart takes and gives nothing. */
+    private void takeScopes(Workspace to) {
+        Workspace from = common;
+        if (from == null || from == to || apart.contains(to.state().perspectiveId())) return;
+        synchronized (scopeLock) {
+            List<String> shared = new ArrayList<>(List.of(WorkspaceState.FOCUS_GROUP));
+            for (ColourGroup colour : ColourGroup.values()) shared.add(colour.id());
+            for (String group : shared) {
+                MarketScope scope = from.state().scope(group);
+                if (!scope.equals(to.state().scope(group))) narrowed(to, group, scope, null);
+            }
+        }
+    }
+
+    /** Whether another window than the given one narrows its list with this colour. */
+    private boolean narrows(ColourGroup colour, String exceptPanelId) {
+        return wearing(colour, exceptPanelId).stream().flatMap(workspace -> workspace.state().panelsInGroup(colour.id()).stream())
+                .anyMatch(panel -> !panel.panelId().equals(exceptPanelId) && !panel.kind().narrowedBy().isEmpty());
+    }
+
+    /** What the lists of a colour are narrowed to; {@link MarketScope#ALL} while no window but the given one narrows its list with it. */
+    public MarketScope scopeOf(ColourGroup colour, String exceptPanelId) {
+        return narrows(colour, exceptPanelId) ? workspace().state().scope(colour.id()) : MarketScope.ALL;
+    }
+
     /**
      * What a colour shows in any perspective; empty for a colour that is free, because no window but the given
      * one wears it. A menu names it, and a window that takes the colour takes this instrument.
@@ -475,6 +572,9 @@ public final class WorkspaceCommandBus implements CommandBus {
      */
     private CommandResult openFresh(Workspace workspace, OpenPanel command) {
         boolean fresh = command.group() == null && !command.focusExisting() && command.kind().instrumentBound();
+        // The first list of a colour starts with everything, not with what the colour's last one was narrowed to.
+        ColourGroup.of(ColourGroup.current(command.group())).filter(colour -> !narrows(colour, null)
+                && !workspace.state().scope(colour.id()).everything()).ifPresent(colour -> narrowed(workspace, colour.id(), MarketScope.ALL, null));
         return openPanel(workspace, fresh ? new OpenPanel(command.kind(), WorkspaceState.FOCUS_GROUP, command.settings(), false) : command);
     }
 
@@ -513,9 +613,10 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private void workedIn(WorkspaceState state, String panelId) {
-        if (panelId == null) return;
-        state.panel(panelId).filter(panel -> panel.kind().instrumentBound())
-                .ifPresent(panel -> activeWindows.worked(state, panel.selectionGroup(), panelId));
+        PanelState panel = panelId == null ? null : state.panel(panelId).orElse(null);
+        if (panel == null) return;
+        if (panel.kind().instrumentBound()) activeWindows.worked(state, panel.selectionGroup(), panelId);
+        if (!panel.kind().narrowedBy().isEmpty()) leadLists(workspace(), panel);
     }
 
     /** A new independent window that starts with the given instrument; no other window changes. */
@@ -641,12 +742,13 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /**
      * The group a window of this kind is linked to when {@code group} is asked for. Group A holds what was
-     * picked in a list; a window that shows an instrument follows the one with the focus instead.
+     * picked in a list; a window that shows an instrument follows the one with the focus instead, and a list
+     * shares the plain chain of those windows.
      */
     private static String linkOf(PanelKind kind, String group) {
         if (group == null || group.isBlank() || PanelState.isOwnGroup(group)) return null;
         String current = ColourGroup.current(group);
-        return kind.instrumentBound() && WorkspaceState.DEFAULT_GROUP.equals(current) ? WorkspaceState.FOCUS_GROUP : current;
+        return kind.linkable() && WorkspaceState.DEFAULT_GROUP.equals(current) ? WorkspaceState.FOCUS_GROUP : current;
     }
 
     /**
@@ -670,7 +772,9 @@ public final class WorkspaceCommandBus implements CommandBus {
      */
     private CommandResult openPanel(Workspace workspace, OpenPanel command) {
         String[] reference = new String[1];
-        String group = linkOf(command.kind(), command.group());
+        String asked = linkOf(command.kind(), command.group());
+        // A list starts with the plain chain, however it is opened; only the user takes it out.
+        String group = asked == null && command.kind().linkable() && !command.kind().instrumentBound() ? WorkspaceState.FOCUS_GROUP : asked;
         WorkspaceState next = workspace.update(current -> {
             Optional<PanelState> existing = command.kind().multiInstance()
                     ? (command.focusExisting() ? existingView(current, command.kind(), group) : Optional.empty())
@@ -846,6 +950,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         String perspective = workspace.state().perspectiveId();
         Optional<ColourGroup> colour = ColourGroup.of(target);
         List<Workspace> wearing = colour.map(worn -> wearing(worn, panel.panelId())).orElse(List.of());
+        boolean firstList = !panel.kind().narrowedBy().isEmpty() && colour.isPresent() && !narrows(colour.get(), panel.panelId());
         // A colour may be worn in another perspective only. What this one still knows of it is then long gone.
         boolean here = colour.isEmpty() || wearing.contains(workspace);
         if (!here) perspectives.settlePendingSelection(perspective, target);
@@ -864,6 +969,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             boolean seeded = shown != null && !shown.equals(current.selection(target).orElse(null));
             WorkspaceState updated = (shown == null ? current.withoutSelection(target) : current.withSelection(target, shown))
                     .withPanel(changed);
+            // Likewise the first list of a colour brings along what it is narrowed to.
+            if (firstList) updated = updated.withScope(target, current.scopeOf(existing));
             List<WorkspaceEvent> events = new ArrayList<>();
             if (seeded) events.add(new InstrumentSelected(updated.version(), target, shown, null));
             events.add(new PanelConfigured(updated.version(), changed));
@@ -891,6 +998,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             Optional<Selection> shown = current.selection(existing.selectionGroup());
             boolean goesBack = !keepShown && (remembered || current.selection(own).isPresent());
             if (!goesBack && shown.isPresent()) updated = updated.withSelection(own, shown.get());
+            updated = updated.withScope(own, current.scopeOf(existing));
             return new Workspace.Transition(updated, List.of(new PanelConfigured(updated.version(), changed)));
         });
         if (remembered) {
