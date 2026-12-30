@@ -1,0 +1,472 @@
+[
+  {
+    "term": "Chartmuster",
+    "also": ["Muster", "Chartformation", "Formation", "Chartmuster und Formationen"],
+    "short": "Eine typische Form im Kursverlauf, die viele Händler kennen und nach der sie handeln. Das Programm erkennt sie und setzt ein Zeichen in den Chart.",
+    "example": "Zweimal Tief bei 45 €, dazwischen Hoch bei 50 €: Das ist ein Doppelboden. Gültig wird er erst über 50 €.",
+    "watch": "Die Lesart ist Lehrbuch und keine Vorhersage. Wie oft ein Muster wirklich recht hatte, hat das Programm nachgemessen, frag den Forschungsberater.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Bestätigung", "Übereinstimmung", "Kerzenmuster", "Trefferquote"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Kerzenmuster",
+    "also": ["Candlestick-Muster", "Umkehrkerze"],
+    "short": "Eine Form aus einer bis fünf Kerzen, die etwas über die Stimmung an diesen Tagen erzählt. Die meisten haben japanische oder englische Namen.",
+    "example": "Nach fünf roten Tagen eine Kerze mit langem unterem Docht: Verkäufer drückten den Kurs, Käufer holten ihn zurück.",
+    "watch": "Sie sagen höchstens etwas über die nächsten Tage. An einer wichtigen Marke zählen sie mehr als mitten im Nichts.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Chartmuster", "Kerze", "Bestätigung"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Übereinstimmung",
+    "also": ["Übereinstimmung mit der Lehrbuchform", "Lehrbuchform"],
+    "short": "Wie genau ein gefundenes Muster der Form im Lehrbuch entspricht, in Prozent.",
+    "example": "82 % heißt: Die Form passt gut. Es heißt nicht, dass der Kurs in 82 % der Fälle steigt.",
+    "watch": "Mit der Trefferquote hat diese Zahl nichts zu tun. Auch ein perfektes Muster kann scheitern.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Chartmuster", "Trefferquote", "Bestätigung"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Bestätigung",
+    "also": ["Bestätigt", "Gescheitert"],
+    "short": "Der Moment, in dem ein Muster gültig wird: Der Kurs schließt jenseits der Auslöselinie. Vorher ist es nur eine Vermutung.",
+    "example": "Doppelboden mit Hoch bei 50 €: Schließt der Kurs bei 50,40 €, ist er bestätigt. Fällt er unter die Tiefs, ist er gescheitert.",
+    "watch": "Ein Kurs über der Linie mitten am Tag reicht nicht. Warte auf den Schluss.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Auslöselinie", "Chartmuster", "Ausbruch"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Auslöselinie",
+    "also": ["Triggerlinie", "Nackenlinie"],
+    "short": "Die Marke, die ein Muster gültig macht, sobald der Kurs jenseits davon schließt.",
+    "example": "Beim Doppelboden ist es das Hoch zwischen den beiden Tiefs, zum Beispiel 50 €.",
+    "watch": "Hierhin gehört dein Alarm, nicht dein Kauf. Gekauft wird erst nach dem Schlusskurs.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Bestätigung", "Doppelboden", "Kursalarm"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Doppelboden",
+    "also": ["Double Bottom", "W-Formation"],
+    "short": "Der Kurs fällt zweimal auf ungefähr dieselbe Höhe und dreht beide Male nach oben. Das zweite Tief zeigt, dass dort wirklich gekauft wird.",
+    "example": "Tief 45 €, Hoch 50 €, Tief 45,30 €. Über 50 € ist er bestätigt, das rechnerische Ziel wären 55 €.",
+    "watch": "Viele zweite Tiefs werden nur ein tieferes Tief. Der Stopp gehört knapp unter beide.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doppeltop", "Auslöselinie", "Boden", "Unterstützung"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Doppeltop",
+    "also": ["Double Top", "M-Formation"],
+    "short": "Der Kurs steigt zweimal auf ungefähr dieselbe Höhe und kommt beide Male nicht darüber hinaus.",
+    "example": "Hoch 60 €, Tief 55 €, Hoch 59,80 €. Schließt der Kurs unter 55 €, ist es bestätigt.",
+    "watch": "Für dich ist es vor allem ein Hinweis, Gewinne zu sichern. Oft ist es auch nur eine Pause vor dem dritten Versuch.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doppelboden", "Widerstand", "Auslöselinie"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Dreifachboden",
+    "also": ["Triple Bottom"],
+    "short": "Drei Tiefs auf ungefähr derselben Höhe. Die Unterstützung hat also dreimal gehalten.",
+    "example": "Tiefs bei 45,00, 45,20 und 44,90 €, dazwischen Hochs um 49 €. Über 49 € gilt er als bestätigt.",
+    "watch": "Jeder weitere Test verbraucht Käufer. Beim vierten Mal bricht so eine Marke oft.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doppelboden", "Unterstützung", "Bestätigung"]
+  },
+  {
+    "term": "Dreifachtop",
+    "also": ["Triple Top"],
+    "short": "Drei Hochs auf ungefähr derselben Höhe. Der Widerstand hat dreimal gehalten.",
+    "example": "Hochs bei 60,00, 59,70 und 60,10 €, dazwischen Tiefs um 56 €. Unter 56 € gilt es als bestätigt.",
+    "watch": "Bricht der Kurs beim vierten Versuch nach oben durch, war es kein Top, sondern Anlauf.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doppeltop", "Widerstand", "Bestätigung"]
+  },
+  {
+    "term": "Kopf-Schulter-Formation",
+    "also": ["Kopf-Schulter", "SKS", "Head and Shoulders"],
+    "short": "Drei Hochs, das mittlere am höchsten. Die Käufer schaffen beim dritten Anlauf nicht mehr, was sie vorher geschafft haben.",
+    "example": "Hochs bei 56, 60 und 56,50 €, die Tiefs dazwischen bei 52 €. Unter 52 € ist sie bestätigt.",
+    "watch": "Vor dem Bruch der Linie ist sie nur eine Vermutung. Viele sehen sie überall, sobald sie den Namen kennen.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Umgekehrte Kopf-Schulter", "Auslöselinie", "Doppeltop"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Umgekehrte Kopf-Schulter",
+    "also": ["Umgekehrte Kopf-Schulter-Formation", "Inverse SKS", "Inverted Head and Shoulders"],
+    "short": "Drei Tiefs, das mittlere am tiefsten. Beim dritten Mal kommen die Käufer schon früher als vorher.",
+    "example": "Tiefs bei 44, 40 und 43,50 €, die Hochs dazwischen bei 48 €. Über 48 € ist sie bestätigt.",
+    "watch": "Für Käufer gefallener Aktien eine der nützlicheren Formen. Den Schlusskurs über der Linie musst du trotzdem abwarten.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Kopf-Schulter-Formation", "Doppelboden", "Boden"]
+  },
+  {
+    "term": "Flagge",
+    "also": ["Bullische Flagge", "Bärische Flagge", "Bullish Flag", "Bearish Flag"],
+    "short": "Eine kurze, schräge Pause nach einer schnellen Bewegung, zwischen zwei gleichlaufenden Linien. Danach geht es oft in der alten Richtung weiter.",
+    "example": "Anstieg von 50 auf 58 € in acht Tagen, dann zwei Wochen Pause zwischen 55 und 57 €. Über 57 € läuft sie weiter.",
+    "watch": "Gibt die Pause mehr als die Hälfte des Anstiegs zurück, ist es keine Flagge mehr.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Wimpel", "Ausbruch", "Trend"],
+    "lesson": "chart/muster"
+  },
+  {
+    "term": "Wimpel",
+    "also": ["Bullischer Wimpel", "Bärischer Wimpel", "Bullish Pennant", "Bearish Pennant"],
+    "short": "Wie eine Flagge, nur laufen die beiden Linien der Pause zusammen. Käufer und Verkäufer werden sich immer einiger, bis einer gewinnt.",
+    "example": "Nach einem Anstieg auf 58 € schwankt der Kurs erst zwischen 54 und 58, dann zwischen 55,50 und 56,50 €.",
+    "watch": "Je länger die Pause dauert, desto weniger Schwung bleibt übrig.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Flagge", "Dreieck", "Ausbruch"]
+  },
+  {
+    "term": "Tasse mit Henkel",
+    "also": ["Cup and Handle", "Umgekehrte Tasse mit Henkel", "Inverted Cup and Handle"],
+    "short": "Eine lange, runde Mulde und danach ein kleiner Rücksetzer am rechten Rand. Die Umkehrung steht auf dem Kopf und gilt als schlechtes Zeichen.",
+    "example": "Von 60 € langsam auf 50 € und zurück auf 60 €, dann kurz auf 57 €. Über 60 € ist sie bestätigt.",
+    "watch": "Die Mulde braucht Wochen. Ein spitzes V sieht ähnlich aus, ist aber etwas anderes.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Ausbruch", "Boden", "Widerstand"]
+  },
+  {
+    "term": "Rechteck",
+    "also": ["Rectangle", "Handelsspanne"],
+    "short": "Der Kurs pendelt zwischen einer waagerechten Linie oben und einer unten. Offen ist, auf welcher Seite er herauskommt.",
+    "example": "Zwei Hochs bei 52 €, zwei Tiefs bei 48 €. Ein Schluss über 52 € oder unter 48 € entscheidet.",
+    "watch": "Mitten im Rechteck zu kaufen lohnt sich nicht: genauso weit bis oben wie bis unten.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Seitwärtsphase", "Dreieck", "Ausbruch"]
+  },
+  {
+    "term": "Dreieck",
+    "also": ["Triangle", "Symmetrisches Dreieck", "Aufsteigendes Dreieck", "Absteigendes Dreieck"],
+    "short": "Zwei Linien laufen aufeinander zu, die Schwankungen werden immer kleiner. Danach folgt oft eine schnelle Bewegung.",
+    "example": "Hochs bei 60, 58 und 57 €, Tiefs bei 50, 52 und 54 €. Dem Kurs geht langsam der Platz aus.",
+    "watch": "Die Richtung verrät es nicht sicher. Warte, bis der Kurs außerhalb schließt.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Rechteck", "Wimpel", "Keil"]
+  },
+  {
+    "term": "Keil",
+    "also": ["Fallender Keil", "Steigender Keil", "Falling Wedge", "Rising Wedge"],
+    "short": "Zwei Linien laufen aufeinander zu und zeigen beide in dieselbe Richtung. Ein fallender gilt als gutes, ein steigender als schlechtes Zeichen.",
+    "example": "Hochs bei 60, 56 und 53 €, Tiefs bei 50, 49 und 48,50 €: Es fällt weiter, aber der Verkaufsdruck lässt nach.",
+    "watch": "Das überrascht die meisten: Beim steigenden Keil sieht alles gut aus, obwohl jeder Schritt nach oben kleiner wird.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Dreieck", "Trendlinie", "Ausbruch"]
+  },
+  {
+    "term": "Elliott-Welle",
+    "also": ["Elliott-Welle (Impuls)", "Elliott Wave", "Elliott-Wellen"],
+    "short": "Die Idee, dass sich Kurse in fünf Wellen bewegen: drei in Richtung des Trends und zwei dagegen.",
+    "example": "50 auf 55, zurück auf 52, hoch auf 62, zurück auf 58, hoch auf 64 €: Das wären fünf solche Wellen.",
+    "watch": "Zwei Fachleute zählen denselben Chart oft verschieden. Das Programm zeigt eine mögliche Zählung und kein Urteil.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Trend", "Chartmuster", "Fibonacci-Retracement"]
+  },
+  {
+    "term": "Doji",
+    "short": "Eine Kerze, die fast genau dort endet, wo sie angefangen hat. Keiner hat gewonnen, der Markt ist unentschlossen.",
+    "example": "Eröffnung 50,00 €, Hoch 51,20 €, Tief 48,90 €, Schluss 50,05 €.",
+    "watch": "Allein bedeutet er wenig und kommt sehr oft vor. Interessant ist er nach einem langen Lauf in eine Richtung.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Kerze", "Dragonfly Doji", "Gravestone Doji", "Spinning Top"]
+  },
+  {
+    "term": "Dragonfly Doji",
+    "also": ["Libellen-Doji"],
+    "short": "Ein Doji mit langem unterem und fast keinem oberen Docht. Der Kurs fiel tief und kam komplett zurück.",
+    "example": "Eröffnung 50,00 €, Hoch 50,10 €, Tief 47,50 €, Schluss 50,05 €.",
+    "watch": "Nach einem Rückgang gilt er als gutes Zeichen, mitten in einem Aufwärtstrend heißt er wenig.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doji", "Hammer", "Langer unterer Schatten"]
+  },
+  {
+    "term": "Gravestone Doji",
+    "also": ["Grabstein-Doji"],
+    "short": "Ein Doji mit langem oberem und fast keinem unteren Docht. Der Kurs stieg stark und gab alles wieder her.",
+    "example": "Eröffnung 50,00 €, Hoch 52,60 €, Tief 49,95 €, Schluss 50,00 €.",
+    "watch": "Nach einem langen Anstieg ist er eine Warnung. Der Name klingt schlimmer als das, was meistens folgt.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doji", "Shooting Star", "Langer oberer Schatten"]
+  },
+  {
+    "term": "Hammer",
+    "short": "Kleine Kerze mit langem unterem Docht nach einem Rückgang. Verkäufer drückten den Kurs, und Käufer holten ihn wieder nach oben.",
+    "example": "Eröffnung 45,00 €, Tief 42,00 €, Schluss 45,60 €, Hoch 45,80 €: Der Docht ist fünfmal so lang wie der Körper.",
+    "watch": "Warte auf den nächsten Tag. Schließt er über dem Hoch des Hammers, wird aus der Vermutung ein Zeichen.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Hanging Man", "Inverted Hammer", "Docht", "Unterstützung"]
+  },
+  {
+    "term": "Hanging Man",
+    "also": ["Hängender Mann"],
+    "short": "Dieselbe Kerze wie der Hammer, aber nach einem Anstieg. Zum ersten Mal wurde am Tag kräftig verkauft.",
+    "example": "Anstieg von 50 auf 60 €, dann ein Tag mit Tief 57,00, Schluss 60,20 € und kaum Docht oben.",
+    "watch": "Oft folgt gar nichts. Erst ein schwacher nächster Tag macht daraus eine Warnung.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Hammer", "Shooting Star", "Aufwärtstrend"]
+  },
+  {
+    "term": "Inverted Hammer",
+    "also": ["Umgekehrter Hammer"],
+    "short": "Kleine Kerze mit langem oberem Docht nach einem Rückgang. Käufer haben sich zum ersten Mal vorgewagt, konnten aber nicht halten.",
+    "example": "Nach einem Fall auf 40 €: Eröffnung 40,00, Hoch 43,00, Schluss 40,60 €, Tief 39,80 €.",
+    "watch": "Für sich allein ist er schwach. Entscheidend ist, ob der nächste Tag höher schließt.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Hammer", "Shooting Star", "Docht"]
+  },
+  {
+    "term": "Shooting Star",
+    "also": ["Sternschnuppe"],
+    "short": "Kleine Kerze mit langem oberem Docht nach einem Anstieg. Der Kurs lief hoch und wurde am selben Tag wieder verkauft.",
+    "example": "Eröffnung 60,00, Hoch 63,00, Schluss 59,40 €, Tief 59,20 €.",
+    "watch": "Ein guter Anlass, den Stopp nachzuziehen. Für einen Verkauf allein reicht er nicht.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Inverted Hammer", "Gravestone Doji", "Trailing Stop"]
+  },
+  {
+    "term": "Langer unterer Schatten",
+    "also": ["Long Lower Shadow", "Langer unterer Docht"],
+    "short": "Eine Kerze, deren unterer Docht fast die ganze Länge ausmacht. Unten war Kaufinteresse da.",
+    "example": "Hoch 50,50, Tief 47,00 €, Körper zwischen 50 und 50,40 €: 3 der 3,50 € sind Docht.",
+    "watch": "Er kommt sehr oft vor. Wichtig wird er an einer Marke, die schon öfter gehalten hat.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Docht", "Hammer", "Unterstützung"]
+  },
+  {
+    "term": "Langer oberer Schatten",
+    "also": ["Long Upper Shadow", "Langer oberer Docht"],
+    "short": "Eine Kerze, deren oberer Docht fast die ganze Länge ausmacht. Oben wurde verkauft.",
+    "example": "Hoch 53,50, Tief 50,00 €, Körper zwischen 50,10 und 50,50 €: 3 der 3,50 € sind Docht.",
+    "watch": "An einem alten Widerstand zählt er, irgendwo dazwischen nicht.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Docht", "Shooting Star", "Widerstand"]
+  },
+  {
+    "term": "Marubozu",
+    "also": ["Marubozu (weiß)", "Marubozu (schwarz)", "Marubozu White", "Marubozu Black"],
+    "short": "Eine lange Kerze fast ohne Dochte. Eine Seite hatte den ganzen Tag die Oberhand.",
+    "example": "Eröffnung 50,00 € ist zugleich das Tief, Schluss 53,00 € zugleich das Hoch.",
+    "watch": "Nach so einem Tag ist der Einstieg teuer, denn bis zum sinnvollen Stopp ist es weit.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Kerzenkörper", "Kicking", "Ausbruch"]
+  },
+  {
+    "term": "Spinning Top",
+    "also": ["Spinning Top (weiß)", "Spinning Top (schwarz)", "Kreisel"],
+    "short": "Kleiner Körper in der Mitte, Dochte auf beiden Seiten. Viel Bewegung und kein Ergebnis.",
+    "example": "Eröffnung 50,00, Hoch 51,50, Tief 48,60, Schluss 50,40 €.",
+    "watch": "Er sagt nur, dass sich beide Seiten uneinig waren. Handeln muss man deshalb nicht.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doji", "Docht", "Kerzenkörper"]
+  },
+  {
+    "term": "Engulfing",
+    "also": ["Engulfing (bullisch)", "Engulfing (bärisch)", "Umschließung", "Umfassungsmuster"],
+    "short": "Zwei Kerzen: Der Körper der zweiten umschließt den der ersten vollständig. Die Stimmung hat sich an einem Tag gedreht.",
+    "example": "Erst 46 auf 45 €, am nächsten Tag Eröffnung 44,80 und Schluss 46,70 €: Der zweite Tag schluckt den ersten.",
+    "watch": "Nach einem Rückgang gilt es als gutes Zeichen, nach einem Anstieg umgekehrt. Mitten in einer Seitwärtsphase heißt es nichts.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Harami", "Kerzenmuster", "Boden"]
+  },
+  {
+    "term": "Harami",
+    "also": ["Harami (bullisch)", "Harami (bärisch)"],
+    "short": "Zwei Kerzen: Der kleine Körper der zweiten liegt ganz im großen der ersten. Die Bewegung verliert plötzlich an Kraft.",
+    "example": "Erst 50 auf 46 €, am nächsten Tag nur zwischen 47,00 und 47,80 €.",
+    "watch": "Es ist eine Bremse und noch keine Umkehr. Warte auf einen Schluss über dem ersten Körper.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Harami Cross", "Engulfing", "Kerzenkörper"]
+  },
+  {
+    "term": "Harami Cross",
+    "also": ["Harami Cross (bullisch)", "Harami Cross (bärisch)"],
+    "short": "Wie ein Harami, nur ist die zweite Kerze ein Doji. Auf einen klaren Tag folgt völlige Unentschlossenheit.",
+    "example": "Erst 50 auf 46 €, dann Eröffnung 47,50 und Schluss 47,55 €.",
+    "watch": "Gilt als etwas stärker als der einfache Harami. Allein reicht er trotzdem nicht.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Harami", "Doji"]
+  },
+  {
+    "term": "Doji Star",
+    "also": ["Doji Star (bullisch)", "Doji Star (bärisch)"],
+    "short": "Auf eine lange Kerze folgt ein Doji, der noch ein Stück weiter in dieselbe Richtung liegt. Der Schwung ist aufgebraucht.",
+    "example": "Erst 50 auf 46 €, dann ein Doji bei 45,20 €.",
+    "watch": "Erst die dritte Kerze entscheidet. Dreht sie, wird daraus ein Morning Doji Star oder ein Evening Doji Star.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doji", "Morning Doji Star", "Evening Doji Star"]
+  },
+  {
+    "term": "Piercing",
+    "also": ["Piercing Line", "Durchstoßlinie"],
+    "short": "Nach einem langen roten Tag öffnet der Kurs tiefer und schließt über der Mitte des Vortags. Käufer haben den Tag gedreht.",
+    "example": "Vortag von 50 auf 46 €, die Mitte ist 48 €. Heute Eröffnung 45,50 und Schluss 48,60 €.",
+    "watch": "Bleibt der Schluss unter der Mitte, ist es kein Piercing. Dann hat noch keiner gewonnen.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Dark Cloud Cover", "Engulfing", "Hammer"]
+  },
+  {
+    "term": "Dark Cloud Cover",
+    "also": ["Dunkle Wolke"],
+    "short": "Nach einem langen grünen Tag öffnet der Kurs höher und schließt unter der Mitte des Vortags. Verkäufer haben den Tag gedreht.",
+    "example": "Vortag von 50 auf 54 €, die Mitte ist 52 €. Heute Eröffnung 54,50 und Schluss 51,40 €.",
+    "watch": "Nach einem langen Anstieg ist es ein Grund, den Stopp nachzuziehen.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Piercing", "Engulfing", "Trailing Stop"]
+  },
+  {
+    "term": "On-Neck",
+    "short": "Nach einem langen roten Tag erholt sich der Kurs nur bis zum Tief des Vortags. Für mehr fehlt die Kraft.",
+    "example": "Vortag von 50 auf 46 € mit Tief 45,80 €. Heute Eröffnung 45,00 und Schluss 45,80 €.",
+    "watch": "Gilt als Zeichen, dass es weiter fällt. Für Käufer heißt es: noch nicht.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Piercing", "Fallendes Messer", "Abwärtstrend"]
+  },
+  {
+    "term": "Kicking",
+    "also": ["Kicking (bullisch)", "Kicking (bärisch)"],
+    "short": "Auf eine lange Kerze ohne Dochte folgt eine lange in die Gegenrichtung, mit einer Kurslücke dazwischen. Eine Nachricht hat alles gedreht.",
+    "example": "Erst von 50 auf 47 €, am nächsten Morgen Eröffnung bei 51 und Schluss bei 54 €.",
+    "watch": "Selten, und fast immer steht eine Meldung dahinter. Lies sie, bevor du der Kerze glaubst.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Marubozu", "Kurslücke", "Überraschung"]
+  },
+  {
+    "term": "Tweezer Bottom",
+    "also": ["Pinzettenboden"],
+    "short": "Zwei Tage mit demselben Tief, der erste rot, der zweite grün. Genau dort stand ein Käufer.",
+    "example": "Tief am Montag 45,10 €, Tief am Dienstag 45,10 €, Schluss am Dienstag 46,30 €.",
+    "watch": "Dahinter kann eine einzige große Order stecken. Ist sie ausgeführt, ist auch die Stütze weg.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Tweezer Top", "Unterstützung", "Doppelboden"]
+  },
+  {
+    "term": "Tweezer Top",
+    "also": ["Pinzettentop"],
+    "short": "Zwei Tage mit demselben Hoch, der erste grün, der zweite rot. Genau dort stand ein Verkäufer.",
+    "example": "Hoch am Montag 60,20 €, Hoch am Dienstag 60,20 €, Schluss am Dienstag 58,90 €.",
+    "watch": "Merk dir die Marke. Wird sie später überschritten, war der Verkäufer fertig.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Tweezer Bottom", "Widerstand", "Doppeltop"]
+  },
+  {
+    "term": "Rising Window",
+    "also": ["Rising Window (Kurslücke aufwärts)", "Aufwärtslücke"],
+    "short": "Eine Kurslücke nach oben: Das Tief von heute liegt über dem Hoch von gestern.",
+    "example": "Gestern Hoch 50,20 €, heute Tief 51,40 €: Dazwischen fehlen 1,20 €.",
+    "watch": "Oft kommt der Kurs später noch einmal zurück in die Lücke. Wer nicht hinterherläuft, bekommt dann seine Chance.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Kurslücke", "Falling Window", "Ausbruch"]
+  },
+  {
+    "term": "Falling Window",
+    "also": ["Falling Window (Kurslücke abwärts)", "Abwärtslücke"],
+    "short": "Eine Kurslücke nach unten: Das Hoch von heute liegt unter dem Tief von gestern.",
+    "example": "Gestern Tief 50,00 €, heute Hoch 47,80 €. Ein Stopp bei 49 € wurde deutlich tiefer ausgeführt.",
+    "watch": "Such zuerst den Grund. Nach einer Gewinnwarnung schließt sich so eine Lücke oft monatelang nicht.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Kurslücke", "Rising Window", "Gewinnwarnung"]
+  },
+  {
+    "term": "Morning Star",
+    "also": ["Morgenstern"],
+    "short": "Drei Kerzen nach einem Rückgang: ein langer roter Tag, ein kleiner Tag ohne Richtung, ein kräftiger grüner Tag.",
+    "example": "Erst 50 auf 46 €, dann 45,60 auf 45,80 €, dann 46 auf 49 €. Die Mitte des ersten Tages, 48 €, ist überwunden.",
+    "watch": "Nach dem dritten Tag ist der Kurs schon ein Stück gelaufen. Prüf, ob Chance und Risiko noch passen.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Evening Star", "Morning Doji Star", "Boden"]
+  },
+  {
+    "term": "Evening Star",
+    "also": ["Abendstern"],
+    "short": "Drei Kerzen nach einem Anstieg: ein langer grüner Tag, ein kleiner Tag ohne Richtung, ein kräftiger roter Tag.",
+    "example": "Erst 50 auf 54 €, dann 54,30 auf 54,50 €, dann 54 auf 51 €. Der dritte Tag schließt unter der Mitte des ersten.",
+    "watch": "Er sagt nicht, wie tief es geht. Oft reicht es nur für einen Rücksetzer.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Morning Star", "Evening Doji Star", "Doppeltop"]
+  },
+  {
+    "term": "Morning Doji Star",
+    "short": "Ein Morning Star, bei dem der kleine Tag in der Mitte ein Doji ist. Erst Fall, dann Ratlosigkeit, dann Käufer.",
+    "example": "50 auf 46 €, Doji bei 45,50 €, dann 46 auf 49 €.",
+    "watch": "Selten, und nach einem langen Rückgang interessanter als nach zwei schlechten Tagen.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Morning Star", "Doji"]
+  },
+  {
+    "term": "Evening Doji Star",
+    "short": "Ein Evening Star, bei dem der kleine Tag in der Mitte ein Doji ist. Erst Anstieg, dann Ratlosigkeit, dann Verkäufer.",
+    "example": "50 auf 54 €, Doji bei 54,60 €, dann 54 auf 51 €.",
+    "watch": "Für dich eine Erinnerung, den Stopp zu prüfen, und noch kein Verkaufsbefehl.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Evening Star", "Doji"]
+  },
+  {
+    "term": "Abandoned Baby",
+    "also": ["Abandoned Baby (bullisch)", "Abandoned Baby (bärisch)", "Verlassenes Baby"],
+    "short": "Ein Doji, der allein zwischen zwei Kurslücken steht. Davor ging es in die eine Richtung, danach in die andere.",
+    "example": "Tief am Montag 46,00 €, der Doji am Dienstag bleibt unter 45,50 €, Tief am Mittwoch schon wieder bei 46,20 €.",
+    "watch": "Sehr selten, weil es zwei Kurslücken braucht. Im Minutenchart steckt dahinter meistens nur dünner Handel.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doji", "Kurslücke", "Morning Doji Star"]
+  },
+  {
+    "term": "Three White Soldiers",
+    "also": ["Drei weiße Soldaten"],
+    "short": "Drei lange grüne Tage hintereinander, jeder schließt höher und nahe an seinem Hoch. Käufer haben die Führung übernommen.",
+    "example": "Schlusskurse 47, 49 und 51 € nach einem Tief bei 45 €.",
+    "watch": "Nach drei solchen Tagen ist der bequeme Einstieg vorbei. Oft lohnt es sich, auf den ersten kleinen Rücksetzer zu warten.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Three Black Crows", "Aufwärtstrend", "Rücksetzer"]
+  },
+  {
+    "term": "Three Black Crows",
+    "also": ["Drei schwarze Krähen"],
+    "short": "Drei lange rote Tage hintereinander, jeder schließt tiefer und nahe an seinem Tief. Verkäufer haben die Führung übernommen.",
+    "example": "Schlusskurse 58, 56 und 54 € nach einem Hoch bei 60 €.",
+    "watch": "Noch nicht zugreifen. Such erst den Grund und dann einen Tag, an dem keiner mehr verkaufen will.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Three White Soldiers", "Fallendes Messer", "Abwärtstrend"]
+  },
+  {
+    "term": "Rising Three Methods",
+    "short": "Ein langer grüner Tag, drei kleine Tage Pause innerhalb seiner Spanne und dann wieder ein langer grüner Tag.",
+    "example": "50 auf 54 €, dann drei Tage zwischen 53 und 51 €, dann 52 auf 55 €.",
+    "watch": "Verlässt die Pause die Spanne des ersten Tages, gilt das Muster nicht mehr.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Falling Three Methods", "Flagge", "Aufwärtstrend"]
+  },
+  {
+    "term": "Falling Three Methods",
+    "short": "Ein langer roter Tag, drei kleine Tage Erholung innerhalb seiner Spanne und dann wieder ein langer roter Tag.",
+    "example": "54 auf 50 €, dann drei Tage zwischen 51 und 53 €, dann 52 auf 49 €.",
+    "watch": "Die Erholung in der Mitte lockt Käufer an. Ohne neues Hoch ist sie nur eine Pause im Fall.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Rising Three Methods", "Abwärtstrend", "Fallendes Messer"]
+  },
+  {
+    "term": "Tasuki Gap",
+    "also": ["Upside Tasuki Gap", "Downside Tasuki Gap"],
+    "short": "Zwei Kerzen mit einer Kurslücke dazwischen und eine dritte, die in die Lücke hineinläuft, sie aber nicht schließt.",
+    "example": "Lücke von 50 bis 52 €, die dritte Kerze fällt bis 51 €. Die Lücke hält zur Hälfte.",
+    "watch": "Solange die Lücke offen bleibt, gilt die alte Richtung. Wird sie geschlossen, ist das Muster hinfällig.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Kurslücke", "Rising Window", "Falling Window"]
+  },
+  {
+    "term": "Tri-Star",
+    "also": ["Tri-Star (bullisch)", "Tri-Star (bärisch)"],
+    "short": "Drei Dojis hintereinander, der mittlere etwas tiefer oder höher als die anderen. Drei Tage lang weiß keiner, wohin.",
+    "example": "Dojis bei 45,50, 45,00 und 45,60 € nach einem Rückgang.",
+    "watch": "Sehr selten. Bei Aktien mit wenig Handel entsteht es auch ganz ohne Bedeutung.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doji", "Morning Doji Star"]
+  }
+]
