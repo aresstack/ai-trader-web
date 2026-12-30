@@ -9,9 +9,11 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.ui.ChoiceMenu;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -75,6 +77,8 @@ class PositionsViewTest {
             await("the target, too", () -> window.held(SHARE).range().target() != null && window.held(SHARE).state().orElseThrow().text().contains("bis zum Ziel"));
             Alert stop = alarms.find("position:" + SHARE + ":stop").orElseThrow();
             assertEquals(0, ((PriceCondition) stop.condition()).price().compareTo(window.held(SHARE).range().stop().price()));
+            // The trade ideas and the watchlist, which write what they say, need not advise a stop any more.
+            await("the trade ideas know it", () -> advice(desk, "DEMO-G").position().stop() != null && advice(desk, "DEMO-G").action() != PositionAdvice.Action.TRAIL_STOP);
 
             // Moved or deleted elsewhere, this window follows.
             alarms.remove(stop.id());
@@ -275,6 +279,11 @@ class PositionsViewTest {
 
     private static String words(Parent card) throws Exception {
         return onFx(() -> String.join(" | ", card.lookupAll(".label").stream().map(node -> ((Labeled) node).getText()).toList()));
+    }
+
+    private static PositionAdvice advice(DemoDesk desk, String share) {
+        return desk.services().find(IdeasDesk.class).orElseThrow().ideas().board().positions().stream()
+                .filter(advice -> !advice.position().practice() && !advice.position().derivative() && advice.position().security().name().equals(desk.instrument(share).name())).findFirst().orElseThrow();
     }
 
     private static AccountId selected(DemoDesk desk) throws Exception {

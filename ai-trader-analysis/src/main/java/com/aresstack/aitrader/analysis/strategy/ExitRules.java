@@ -19,26 +19,30 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The exit rules E1 to E5. Price rules read the bars of the instrument the position's entry
  * price refers to; each watches one position from its entry and fires once.
  */
 final class ExitRules {
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
+
     private ExitRules() {
     }
 
     private static StrategyContext.Position position(Run run) {
         if (run.context.position().isEmpty()) {
             run.findings.add(Finding.blocking(StrategyCodes.POSITION_REQUIRED,
-                    "„" + definitionName(run) + "“ braucht eine offene Position mit Einstiegszeit und Einstiegskurs."));
+                    "„" + definitionName(run) + "“ lässt sich nur an einer Position prüfen, von der Kaufzeit und Kaufkurs bekannt sind."));
             return null;
         }
         StrategyContext.Position position = run.context.position().get();
         if (position.entryTime() == null || position.entryPrice() == null || position.entryPrice().signum() <= 0) {
-            run.findings.add(Finding.blocking(Finding.Codes.DATA_MISSING, "Einstiegszeit oder Einstiegskurs der Position fehlen."));
+            run.findings.add(Finding.blocking(Finding.Codes.DATA_MISSING, "Kaufzeit oder Kaufkurs der Position fehlen."));
             return null;
         }
         return position;
@@ -74,10 +78,9 @@ final class ExitRules {
         Run.Watch watch = watchPosition(run, position, from).level("targetPrice", target).level("fractionPercent", run.number("fractionPercent"));
         for (int i = from; i < run.n; i++) {
             if (run.close[i] < target) continue;
-            watch.say("Schluss " + Run.text(run.close[i]) + " erreicht das erste Ziel " + Run.text(target) + " ("
-                    + Run.text(run.number("targetPercent")) + " % über Einstieg " + Run.text(entry) + ").")
-                    .say("Teilverkauf von " + Run.text(run.number("fractionPercent"))
-                            + " % der Stücke prüfen; die Restplanung beginnt erst nach tatsächlicher Teilausführung.");
+            watch.say("Der Schlusskurs " + Run.price(run.close[i]) + " hat dein erstes Ziel bei " + Run.price(target) + " erreicht, "
+                    + Run.text(run.number("targetPercent")) + " % über dem Kauf bei " + Run.price(entry) + ".")
+                    .say("Jetzt kannst du " + Run.text(run.number("fractionPercent")) + " % der Stücke verkaufen und den Rest weiterlaufen lassen.");
             fire(run, watch, StrategySignal.Type.EXIT, OrderIntent.PARTIAL_PROFIT, i);
             return;
         }
@@ -102,8 +105,8 @@ final class ExitRules {
         for (int i = from; i < run.n; i++) {
             double loss = stake - (quantity * run.close[i] - costs);
             if (loss < limit) continue;
-            watch.level("loss", loss).say("Verlust der Gesamtposition nach Kosten " + Run.text(loss) + " € bei Schluss "
-                    + Run.text(run.close[i]) + " erreicht die Grenze von " + Run.text(limit) + " €.");
+            watch.level("loss", loss).say("Beim Schlusskurs " + Run.price(run.close[i]) + " liegst du nach Kosten " + Run.price(loss) + " € im Minus, deine Grenze waren "
+                    + Run.text(limit) + " €.");
             fire(run, watch, StrategySignal.Type.EXIT, OrderIntent.RISK_EXIT, i);
             return;
         }
@@ -118,8 +121,8 @@ final class ExitRules {
         Run.Watch watch = watchPosition(run, position, from).level("stopPrice", stop);
         for (int i = from; i < run.n; i++) {
             if (run.close[i] > stop) continue;
-            watch.say("Schluss " + Run.text(run.close[i]) + " liegt " + Run.text(run.number("lossPercent"))
-                    + " % oder mehr unter dem Einstieg " + Run.text(entry) + ".");
+            watch.say("Der Schlusskurs " + Run.price(run.close[i]) + " liegt " + Run.text(run.number("lossPercent"))
+                    + " % oder mehr unter dem Kauf bei " + Run.price(entry) + ".");
             fire(run, watch, StrategySignal.Type.EXIT, OrderIntent.RISK_EXIT, i);
             return;
         }
@@ -130,7 +133,7 @@ final class ExitRules {
         if (position == null) return;
         int strength = run.whole("swingStrength");
         if (run.n < 2 * strength + 1) {
-            run.tooShort("abgeschlossenen Kerzen für ein bestätigtes Swing-Tief", run.n, 2 * strength + 1);
+            run.tooShort("fertigen Kerzen, um ein Tief zu erkennen", run.n, 2 * strength + 1);
             return;
         }
         List<SwingPoints.Swing> lows = SwingPoints.lows(run.low, strength);
@@ -141,7 +144,7 @@ final class ExitRules {
             if (last == null) continue;
             watch.level("swingLow", last.price());
             if (run.close[i] >= last.price()) continue;
-            watch.say("Schluss " + Run.text(run.close[i]) + " unter dem zuletzt bestätigten Swing-Tief " + Run.text(last.price()) + ".");
+            watch.say("Der Schlusskurs " + Run.price(run.close[i]) + " liegt unter dem letzten Tief bei " + Run.price(last.price()) + ".");
             fire(run, watch, StrategySignal.Type.EXIT, OrderIntent.RISK_EXIT, i);
             return;
         }
@@ -153,7 +156,7 @@ final class ExitRules {
         int period = run.whole("atrPeriod");
         double multiple = run.number("atrMultiple");
         if (run.n < period + 1) {
-            run.tooShort("abgeschlossenen Kerzen für die ATR", run.n, period + 1);
+            run.tooShort("fertigen Kerzen für die übliche Tagesschwankung", run.n, period + 1);
             return;
         }
         double[] atr = run.atr(period);
@@ -163,8 +166,9 @@ final class ExitRules {
         double level = Double.NaN;
         for (int i = from; i < run.n; i++) {
             if (!Double.isNaN(level) && run.close[i] < level) {
-                watch.say("Schluss " + Run.text(run.close[i]) + " unter dem nachgezogenen Niveau " + Run.text(level)
-                        + " (höchster Schluss seit Einstieg " + Run.text(highestClose) + " minus " + Run.text(multiple) + " ATR).");
+                watch.say("Der Schlusskurs " + Run.price(run.close[i]) + " liegt unter dem mitgezogenen Stopp bei " + Run.price(level)
+                        + ". Der höchste Schlusskurs seit dem Kauf war " + Run.price(highestClose) + ", der Stopp folgt ihm im Abstand von "
+                        + Run.text(multiple) + " üblichen Tagesschwankungen.");
                 fire(run, watch, StrategySignal.Type.EXIT, OrderIntent.RISK_EXIT, i);
                 return;
             }
@@ -192,15 +196,15 @@ final class ExitRules {
         for (int i = from; i < run.n; i++) {
             best = Math.max(best, run.close[i]);
             if (best >= needed) {
-                watch.end(Observation.State.DISCARDED, "Zielbewegung erreicht (Schluss " + Run.text(best) + "); die Zeitprüfung entfällt.");
+                watch.end(Observation.State.DISCARDED, "Der Kurs ist weit genug gestiegen (Schlusskurs " + Run.price(best) + "), die Frist spielt keine Rolle mehr.");
                 return;
             }
             // Count the bar by the day it closes into; a daily bar of the due day counts once it is finished.
             LocalDate day = run.calendar.dayOf(run.bars.get(i).time());
             if (run.calendar.tradingDaysBetween(entryDay, day) < days) continue;
-            watch.say(days + " Handelstage seit Einstieg ohne Zielbewegung: höchster Schluss " + Run.text(best)
-                    + ", nötig " + Run.text(needed) + ".")
-                    .say(mandatory ? "Zwingender Zeitausstieg." : "Zeitprüfung: Position und These überprüfen, kein zwingender Verkauf.");
+            watch.say("In " + days + " Handelstagen seit dem Kauf hat sich zu wenig getan: höchster Schlusskurs " + Run.price(best)
+                    + ", nötig wären " + Run.price(needed) + ".")
+                    .say(mandatory ? "Dein Plan verkauft dann." : "Prüfe, ob der Grund für den Kauf noch gilt. Verkaufen musst du nicht.");
             fire(run, watch, mandatory ? StrategySignal.Type.EXIT : StrategySignal.Type.WARNING, OrderIntent.TIME_EXIT, i);
             return;
         }
@@ -214,7 +218,7 @@ final class ExitRules {
                 run.number("depthAtr"), run.whole("lookback"), run.whole("maxBarsAfter"));
         int need = Math.max(period + 1, 4 * settings.strength() + 3);
         if (run.n < need) {
-            run.tooShort("abgeschlossenen Kerzen für zwei bestätigte Hochs", run.n, need);
+            run.tooShort("fertigen Kerzen, um zwei Hochs zu erkennen", run.n, need);
             return;
         }
         Instant entry = run.context.position().map(StrategyContext.Position::entryTime).orElse(null);
@@ -225,27 +229,28 @@ final class ExitRules {
             if (!run.mayStart(confirmed)) continue;
             Run.Watch watch = run.watch(run.spec, run.closedAt[formation.second().index()], formation.second().index())
                     .level("firstHigh", formation.first().price()).level("secondHigh", formation.second().price())
-                    .level("neckline", formation.neckline()).level("atr", formation.atr())
-                    .say("Erstes Hoch " + Run.text(formation.first().price()) + ", zweites Hoch " + Run.text(formation.second().price())
-                            + " innerhalb von " + Run.text(settings.toleranceAtr()) + " ATR (ATR " + Run.text(formation.atr()) + ").")
-                    .say("Zwischentief " + Run.text(formation.neckline()) + " liegt mindestens " + Run.text(settings.depthAtr())
-                            + " ATR unter dem niedrigeren Hoch.")
-                    .say("Zweites Hoch mit der zweiten rechten Kerze bestätigt; der Ausbruch über das erste Hoch ist gescheitert.");
+                    .level("neckline", formation.neckline()).level("atr", formation.atr());
+            // What made the rule speak comes first, for whoever reads only one sentence.
+            if (neckline && formation.necklineBreakIndex() >= 0) {
+                watch.say("Der Schlusskurs " + Run.price(run.close[formation.necklineBreakIndex()]) + " liegt unter dem Tief zwischen zwei gleich hohen Hochs, "
+                        + Run.price(formation.neckline()) + ".");
+            }
+            watch.say("Der Kurs ist zweimal fast an derselben Stelle umgekehrt, bei " + Run.price(formation.first().price()) + " und bei "
+                    + Run.price(formation.second().price()) + ".").say("Dazwischen fiel er auf " + Run.price(formation.neckline()) + ".");
             if (!neckline) {
                 run.confirm(watch, StrategySignal.Type.WARNING, Direction.LONG, OrderIntent.PATTERN_EXIT,
                         run.closedAt[confirmed], run.close[confirmed], null);
-                if (formation.discardedIndex() >= 0) watch.say("Später Schluss über der Toleranz: Formation verworfen.");
+                if (formation.discardedIndex() >= 0) watch.say("Später schloss er doch darüber, die Warnung gilt nicht mehr.");
                 continue;
             }
             if (formation.necklineBreakIndex() >= 0) {
                 int broken = formation.necklineBreakIndex();
-                watch.say("Schluss " + Run.text(run.close[broken]) + " unter der Nackenlinie " + Run.text(formation.neckline()) + ".");
                 run.confirm(watch, StrategySignal.Type.EXIT, Direction.LONG, OrderIntent.PATTERN_EXIT,
                         run.closedAt[broken], run.close[broken], null);
             } else if (formation.discardedIndex() >= 0) {
-                watch.end(Observation.State.DISCARDED, "Schluss über dem ersten Hoch plus Toleranz: bestätigter Ausbruch, Formation verworfen.");
+                watch.end(Observation.State.DISCARDED, "Der Kurs hat beide Hochs überboten, die Gefahr ist vorbei.");
             } else if (formation.expiredIndex() >= 0) {
-                watch.end(Observation.State.EXPIRED, "Kein Bruch der Nackenlinie innerhalb von " + settings.maxBarsAfter() + " Kerzen.");
+                watch.end(Observation.State.EXPIRED, "In " + settings.maxBarsAfter() + " Kerzen fiel der Kurs nicht unter das Tief dazwischen.");
             }
         }
     }
@@ -260,7 +265,7 @@ final class ExitRules {
 
     static void thesisAndDeadline(Run run) {
         if (run.context.plan().isEmpty()) {
-            run.findings.add(Finding.blocking(StrategyCodes.THESIS_REQUIRED, "These und Frist brauchen einen Handelsplan."));
+            run.findings.add(Finding.blocking(StrategyCodes.THESIS_REQUIRED, "Dafür braucht es einen Handelsplan mit Grund und Frist."));
             return;
         }
         TradePlan plan = run.context.plan().get();
@@ -281,7 +286,7 @@ final class ExitRules {
                 since = earlier.createdAt();
             }
             Run.Watch watch = event(run, EVENT_REFUTED, since)
-                    .say("Die These wurde als widerlegt markiert" + (version.reason().isBlank() ? "." : ": " + version.reason()));
+                    .say("Du hast den Grund für den Kauf für widerlegt erklärt" + (version.reason().isBlank() ? "." : ": " + version.reason()));
             run.confirm(watch, StrategySignal.Type.EXIT, version.thesis().direction(), OrderIntent.THESIS_EXIT, since, last, null);
         }
 
@@ -292,10 +297,10 @@ final class ExitRules {
             Run.Watch watch = event(run, EVENT_DEADLINE, planStart);
             watch.endsAt = due;
             if (!now.isBefore(due)) {
-                watch.say("Die Frist der These (" + deadline + ") ist ohne Verlängerung abgelaufen; eine Verlängerung braucht eine neue Planversion mit Begründung.");
+                watch.say("Die Frist deines Plans, der " + day(deadline) + ", ist vorbei.");
                 run.confirm(watch, StrategySignal.Type.EXIT, version.thesis().direction(), OrderIntent.THESIS_EXIT, due, last, null);
             } else {
-                watch.say("Frist der These: " + deadline + ", noch " + ChronoUnit.DAYS.between(today, deadline) + " Kalendertage.");
+                watch.say("Dein Plan gilt bis zum " + day(deadline) + ", " + left(ChronoUnit.DAYS.between(today, deadline)) + ".");
             }
         }
 
@@ -310,10 +315,10 @@ final class ExitRules {
                 Run.Watch watch = event(run, EVENT_HOLDING, position.entryTime());
                 watch.endsAt = due;
                 if (!now.isBefore(due)) {
-                    watch.say("Geplante Haltedauer von " + holding + " Handelstagen seit Einstieg (" + entryDay + ") erreicht.");
+                    watch.say("Die geplante Haltedauer von " + holding + " Handelstagen seit dem Kauf am " + day(entryDay) + " ist um.");
                     run.confirm(watch, StrategySignal.Type.EXIT, version.thesis().direction(), OrderIntent.TIME_EXIT, due, last, null);
                 } else {
-                    watch.say("Geplante Haltedauer endet am " + lastDay + ".");
+                    watch.say("Die geplante Haltedauer endet am " + day(lastDay) + ".");
                 }
             }
             // Planned close before the end of the entry session.
@@ -322,7 +327,7 @@ final class ExitRules {
                 Run.Watch watch = event(run, EVENT_INTRADAY, position.entryTime());
                 watch.endsAt = due;
                 if (!now.isBefore(due)) {
-                    watch.say("Geplanter Intraday-Schluss " + run.whole("closeMinutes") + " Minuten vor Sitzungsende erreicht.");
+                    watch.say("Dein Plan verkauft am selben Tag, " + run.whole("closeMinutes") + " Minuten vor Handelsschluss.");
                     run.confirm(watch, StrategySignal.Type.EXIT, version.thesis().direction(), OrderIntent.TIME_EXIT, due, last, null);
                 }
             }
@@ -339,13 +344,20 @@ final class ExitRules {
                 long left = ChronoUnit.DAYS.between(today, valuation);
                 boolean ended = left <= 0;
                 watch.level("daysToValuation", left).say(ended
-                        ? "Der Bewertungstag (" + valuation + ") ist erreicht; das Produkt endet."
-                        : "Noch " + left + " Kalendertage bis zum Bewertungstag (" + valuation
-                        + "): Geldkurs, Break-even und Auszahlung bei mehreren Basiswertständen gegenüberstellen.");
+                        ? "Der letzte Tag des Scheins, der " + day(valuation) + ", ist erreicht."
+                        : "Der Schein läuft am " + day(valuation) + " aus, " + left(left) + ". Vergleiche, was du jetzt bekommst und was er am Ende wert wäre.");
                 run.confirm(watch, ended ? StrategySignal.Type.EXIT : StrategySignal.Type.WARNING, version.thesis().direction(),
                         OrderIntent.PRODUCT_TERMINATION, from, last, null);
             }
         }
+    }
+
+    private static String day(LocalDate day) {
+        return DAY.format(day);
+    }
+
+    private static String left(long days) {
+        return days == 1 ? "noch ein Tag" : "noch " + days + " Tage";
     }
 
     /** Each event of E5 is its own observation, told apart by the {@code event} parameter. */

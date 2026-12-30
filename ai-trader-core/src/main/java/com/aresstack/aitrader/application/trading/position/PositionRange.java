@@ -36,7 +36,7 @@ public record PositionRange(Mark stop, BigDecimal now, Mark target, BigDecimal e
     }
 
     /** Nothing is known. */
-    static PositionRange unknown() {
+    public static PositionRange unknown() {
         return new PositionRange(null, null, null, null, "", true, false);
     }
 
