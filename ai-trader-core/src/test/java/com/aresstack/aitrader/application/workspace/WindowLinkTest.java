@@ -35,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.*;
  * it shows what the colour shows, crossed out it has an instrument of its own.
  */
 class WindowLinkTest {
+    /** No template is new to the user, so what he had open last is in front. */
+    private static final List<String> INTRODUCED = PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::id).toList();
+
     private final Instrument sap = new Instrument("DE0007164600", "SAP SE", "", "", "", "716460", null, List.of("ETR"), "SAP", "Aktie");
     private final Instrument eon = new Instrument("DE000ENAG999", "E.ON SE", "", "", "", "ENAG99", null, List.of("ETR", "FRA"), "EOAN", "Aktie");
     private final Instrument bmw = new Instrument("DE0005190003", "BMW AG", "", "", "", "519000", null, List.of("ETR"), "BMW", "Aktie");
@@ -554,7 +557,7 @@ class WindowLinkTest {
                 new PanelConfiguration(PanelKind.COMPANY, "A", null, 0, 0, null, false, "RIGHT_BOTTOM", false),
                 new PanelConfiguration(PanelKind.ANALYSTS, null, null, 0, 0, null, false, "RIGHT_BOTTOM", true)),
                 Map.of("A", sapStored, "B", eonStored, "C", bmwStored));
-        saved.set(new PerspectiveSet(List.of(old), "alt"));
+        saved.set(new PerspectiveSet(List.of(old), "alt", INTRODUCED));
         start();
         bus.connectionChanged(ConnectionState.CONNECTED);
         List<PanelState> charts = state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).toList();
@@ -576,7 +579,7 @@ class WindowLinkTest {
         SelectionReference sapStored = new SelectionReference(sap.id(), "SAP SE", sapEtr.id().value());
         WorkspaceConfiguration template = PerspectiveTemplates.byId("portfolio").orElseThrow();
         saved.set(new PerspectiveSet(List.of(new WorkspaceConfiguration(template.id(), template.name(), template.tools(), template.panels(),
-                Map.of("A", sapStored))), template.id()));
+                Map.of("A", sapStored))), template.id(), INTRODUCED));
         start();
         bus.connectionChanged(ConnectionState.CONNECTED);
         String chart = of(PanelKind.CHART), news = of(PanelKind.NEWS);
