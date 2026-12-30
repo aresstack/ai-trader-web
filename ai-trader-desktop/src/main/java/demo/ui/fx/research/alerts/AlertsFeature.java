@@ -122,7 +122,7 @@ public final class AlertsFeature {
         PositionAlarms positions = new PositionAlarms(desk, market, supplies::links, listing -> spot(context, listing).map(Spot::price),
                 () -> setup.services().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard).horizon().tradingDays(), clock);
         setup.services().provide(PositionOffers.class, offers(context, new PositionOffers(positions, desk, center::mention, places::chart, setup.environment().worker(), clock)));
-        watch.start();
+        watch.start(() -> supplies.followOrders(desk));
     }
 
     /** What stands behind an alarm that has gone off, asked from the features of the program that know. */
