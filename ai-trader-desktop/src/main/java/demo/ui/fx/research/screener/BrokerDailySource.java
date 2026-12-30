@@ -8,8 +8,10 @@ import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import demo.ui.fx.workspace.DesktopContext;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -62,6 +64,14 @@ final class BrokerDailySource implements CachedDailyHistory.Source {
             if (today.minusYears(years).isAfter(from)) bars = read(target, today.minusYears(years));
         }
         return coarse(bars) ? List.of() : bars;
+    }
+
+    @Override public Optional<BigDecimal> previousClose(CachedDailyHistory.Target target, LocalDate day, HomeMarket market) {
+        pause();
+        MarketDataSnapshot quote = context.overview().marketData(target.listing());
+        boolean ofThatDay = quote.last().map(MarketDataSnapshot.Quote::time)
+                .filter(time -> time.atZone(market.zone()).toLocalDate().equals(day)).isPresent();
+        return ofThatDay ? quote.previousClose() : Optional.empty();
     }
 
     /** No two bars closer than five days: weeks or months, however seldom a security trades. */
