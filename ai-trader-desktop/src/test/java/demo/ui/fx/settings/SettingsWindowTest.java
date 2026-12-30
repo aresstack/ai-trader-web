@@ -11,7 +11,6 @@ import com.aresstack.aitrader.application.workspace.SnapLayout;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
-import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
@@ -243,7 +242,11 @@ class SettingsWindowTest {
         });
         choose("venue");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("xtr");
+            ComboBox<String> preferred = control("preferred-exchange");
+            assertEquals("Automatisch", preferred.getConverter().toString(preferred.getValue()), "nothing is preferred at first");
+            assertEquals(List.of("Automatisch", "Xetra", "Frankfurt", "Tradegate", "Stuttgart"), preferred.getItems().stream()
+                    .map(preferred.getConverter()::toString).limit(5).toList());
+            preferred.setValue("XTR");
             this.<TextField>control("chart-exchanges").setText("tdg; fra,  xtr");
             return null;
         });
@@ -307,7 +310,7 @@ class SettingsWindowTest {
         assertFalse(timeframes.enabled(Timeframe.FOUR_YEARS));
         assertEquals("#00C853", timeframes.colour(Timeframe.ONE_DAY));
         assertEquals(layers.layers(), timeframes.layers(), "the reference layers chosen in the panels stay");
-        assertEquals("XTR", SelectionDefaults.preferredExchange());
+        assertEquals("XTR", restarted.defaults.policy().preferredExchange());
         assertTrue(restarted.defaults.policy().preselectChartVenue());
         assertEquals(List.of("TDG", "FRA", "XTR"), restarted.defaults.policy().chartExchanges());
         TraderProfile trader = restarted.trader.current();
@@ -331,6 +334,7 @@ class SettingsWindowTest {
         assertEquals("Mein comdirect-Eintrag", this.<ComboBox<String>>control("keepass-entry").getEditor().getText());
         assertFalse(this.<CheckBox>control("keep-alive").isSelected());
         choose("venue");
+        assertEquals("XTR", this.<ComboBox<String>>control("preferred-exchange").getValue());
         assertEquals("TDG, FRA, XTR", this.<TextField>control("chart-exchanges").getText());
         choose("chart");
         assertFalse(this.<CheckBox>control("timeframe-enabled-FOUR_YEARS").isSelected());
@@ -341,7 +345,6 @@ class SettingsWindowTest {
 
     @Test void cancellingLeavesTheStoredValues() throws Exception {
         TimeframeSettings.get().update(TimeframePreferences.defaults());
-        SelectionDefaults.setPreferredExchange("FRA");
         BrokerLoginSettings login = stores.login;
         login.saveKeepAlive(true, 4);
         int[] reloads = new int[1];
@@ -354,7 +357,7 @@ class SettingsWindowTest {
         });
         choose("venue");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("STU");
+            this.<ComboBox<String>>control("preferred-exchange").setValue("STG");
             return null;
         });
         choose("trader");
@@ -370,7 +373,7 @@ class SettingsWindowTest {
         });
         assertFalse(dialog.isShowing());
         assertTrue(SearchFieldWidth.get().grows());
-        assertEquals("FRA", SelectionDefaults.preferredExchange());
+        assertEquals("", stores.defaults.policy().preferredExchange());
         assertEquals(4, login.keepAliveMinutes());
         assertFalse(stores.trader.chosen());
 
@@ -383,7 +386,6 @@ class SettingsWindowTest {
     }
 
     @Test void aProblemKeepsTheWindowOpenAndShowsItsPage() throws Exception {
-        SelectionDefaults.setPreferredExchange("FRA");
         open("shortcuts", LARGE);
         onFx(() -> {
             this.<TextField>control("shortcut-chart-reset").fireEvent(
@@ -401,14 +403,14 @@ class SettingsWindowTest {
         choose("venue");
         assertFalse(message.isVisible(), "another page is not blamed");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("STU");
+            this.<ComboBox<String>>control("preferred-exchange").setValue("STG");
             return null;
         });
         save();
         assertTrue(dialog.isShowing(), "nothing is lost");
         assertEquals("shortcuts", nav().chosen().id());
         assertTrue(message.isVisible());
-        assertEquals("FRA", SelectionDefaults.preferredExchange(), "nothing is stored by halves");
+        assertEquals("", stores.defaults.policy().preferredExchange(), "nothing is stored by halves");
 
         onFx(() -> {
             this.<TextField>control("shortcut-chart-reset").fireEvent(
@@ -417,7 +419,7 @@ class SettingsWindowTest {
         });
         save();
         assertFalse(dialog.isShowing());
-        assertEquals("STU", SelectionDefaults.preferredExchange());
+        assertEquals("STG", stores.defaults.policy().preferredExchange());
     }
 
     /** What cannot work is grey: the automatic login needs the coupling, the last timeframe has to stay. */

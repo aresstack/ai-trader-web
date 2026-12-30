@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.port.DisconnectReason;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
@@ -19,7 +18,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
-import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -143,7 +141,7 @@ class TbmxReconnectTest {
         assertTrue(condition.getAsBoolean());
     }
 
-    private static final class TestServer extends WebSocketServer implements AutoCloseable {
+    private static final class TestServer extends LoopbackServer implements AutoCloseable {
         private final CountDownLatch started = new CountDownLatch(1);
         private final AtomicInteger connections = new AtomicInteger();
         private final AtomicInteger nonReadFrames = new AtomicInteger();
@@ -152,7 +150,6 @@ class TbmxReconnectTest {
         private final Map<Integer, AtomicInteger> subscriptions = new java.util.concurrent.ConcurrentHashMap<>();
 
         TestServer() throws Exception {
-            super(new InetSocketAddress("127.0.0.1", 0));
             start();
             assertTrue(started.await(5, TimeUnit.SECONDS));
         }

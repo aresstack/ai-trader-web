@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.history.HistoryFixtures;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.history.Evaluation;
@@ -44,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HistoryVariantsTest {
     private final TestMarket market = new TestMarket();
     private final TradeHistoryStore trades = TradeHistoryStore.inMemory();
-    private final TradeHistory history = new ImportedHistory(List.of(), trades);
+    private final TradeHistory history = new ImportedHistory(List.of(), trades, CurrencyRates.none());
     private Evaluation evaluation;
 
     @BeforeEach void importThePosition() {
@@ -53,7 +54,8 @@ class HistoryVariantsTest {
         rows.add(HistoryFixtures.trade(source, 4, TradingFixtures.PRODUCT, OrderDraft.Side.SELL, "30", "5", HistoryFixtures.SALE.plusDays(7)));
         trades.append(rows);
         evaluation = new ReplayEvaluation(TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock()), RunStore.inMemory(), market,
-                TestMarket.flatFee("1"), DerivativeAnalysis.unavailable("test"), new TestStrategies(), TradePlans.unavailable("test"), history);
+                TestMarket.flatFee("1"), DerivativeAnalysis.unavailable("test"), new TestStrategies(), TradePlans.unavailable("test"), history,
+                CurrencyRates.none());
     }
 
     private static RunSpec spec(String variant, RunSpec.SizeRule rule, String capital, List<StrategySpec> exits) {

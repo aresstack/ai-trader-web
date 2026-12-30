@@ -127,7 +127,11 @@ public final class AiTraderApplication extends Application {
         ownOrders = new demo.ui.fx.account.OwnOrdersController(sources.accounts(), accountOverview, connection);
         // Chart markers read the same own orders as the orders panel; positions come from the depot.
         trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
-        var overview = new MarketOverview(sources.instruments(), sources.listings(),
+        // The broker lists its hits in no order and leaves well-known instruments out; the demo's are all invented.
+        var instruments = new com.aresstack.aitrader.application.search.RankedInstrumentSearch(sources.instruments(), demoMode
+                ? com.aresstack.aitrader.application.search.InstrumentDirectory::empty
+                : com.aresstack.aitrader.application.search.InstrumentDirectory::bundled);
+        var overview = new MarketOverview(instruments, sources.listings(),
                 demoMode ? sources.history() : new com.aresstack.aitrader.application.chart.IntradayHistory(
                         sources.history(), sources.ticks()), sources.quotes(), sources.news());
         DiagnosticLog.install(home);
@@ -139,10 +143,11 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.ui.ColumnMemory.get().install(home.resolve("table-columns.json"));
         demo.ui.fx.chart.ChartMemory.get().install(home.resolve("chart-memory"));
         var watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
-        // Rule-based venue and chart defaults; the former single preferred exchange seeds the global rule.
+        // The venue every window starts with: the one preferred in the settings, else by the rules; and the chart defaults.
+        String formerVenue = SelectionDefaults.formerPreferredExchange();
         var defaults = new com.aresstack.aitrader.application.defaults.Defaults(
-                new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json")),
-                com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults(SelectionDefaults.preferredExchange()));
+                new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json"), formerVenue),
+                com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults("FRA").withPreferredExchange(formerVenue));
         ListingPreference preference = defaults;
         var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
                 new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
@@ -206,6 +211,8 @@ public final class AiTraderApplication extends Application {
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
+        // "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
+        demo.ui.fx.trading.TradingActions.install(context, fxPerspectives::active);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.

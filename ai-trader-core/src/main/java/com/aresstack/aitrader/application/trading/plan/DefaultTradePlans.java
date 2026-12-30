@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.trading.TradingContracts;
 import com.aresstack.aitrader.domain.trading.UnderlyingId;
 import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
@@ -91,8 +92,15 @@ final class DefaultTradePlans implements TradePlans {
                 change.profile() != null ? Optional.of(change.profile()) : current.profile(),
                 change.entry() != null ? Optional.of(change.entry()) : current.entry(),
                 change.exits() != null ? change.exits() : current.exits(),
-                change.limits() != null ? change.limits() : current.limits(), TradingContracts.VERSION);
+                change.limits() != null ? change.limits() : current.limits(), TradingContracts.VERSION,
+                change.levels() != null ? Optional.of(change.levels()) : levels(current, change));
         return keep(plan.with(next));
+    }
+
+    /** The prices of the share stay when another product is taken; the number of pieces belonged to the old one. */
+    private static Optional<PlanLevels> levels(PlanVersion current, PlanChange change) {
+        boolean other = change.product() != null && !current.product().map(change.product()::sameInstrument).orElse(false);
+        return other ? current.levels().map(levels -> levels.withQuantity(null)) : current.levels();
     }
 
     private TradePlan keep(TradePlan plan) {

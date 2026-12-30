@@ -36,7 +36,23 @@
 
 .exit-plan .table-view { -fx-min-height: 90; }
 .trade-plan .kv-value, .positions-view .kv-value, .exit-plan .kv-value { -fx-font-weight: normal; }
-.strategies-view .list-view { -fx-background-insets: 0; -fx-padding: 0; }
+
+/* Two or three large numbers a window is opened for. */
+.big-figure { -fx-spacing: -1; }
+
+/* Strategies: the list with name and sentence, and what each says right now. */
+.strategies-view .split-pane { -fx-padding: 0; -fx-background-insets: 0; }
+.strategies-verdict { -fx-font-weight: bold; -fx-text-fill: -at-accent; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; }
+.strategies-verdict:hover { -fx-underline: true; }
+.strategies-verdict:disabled { -fx-text-fill: -at-text; -fx-opacity: 1; }
+.quiet-link { -fx-text-fill: -at-text-muted; -fx-border-color: transparent; -fx-padding: 0 0 2 0; -fx-underline: false; }
+.quiet-link:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+.strategy-table { -fx-fixed-cell-size: 38; }
+.strategy-row-name { -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.strategy-row-sentence { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.strategy-table .table-row-cell:unusable .strategy-row-name, .strategy-table .table-row-cell:unusable .strategy-row-sentence { -fx-text-fill: -at-text-faint; }
+.strategy-now { -fx-text-fill: -at-text-muted; -fx-alignment: center-left; }
+.strategy-now:signal { -fx-text-fill: -at-accent; -fx-font-weight: bold; }
 
 /* Observations of a plan: what changed after planning stands out from what was recorded. */
 .plan-observations .plan-observation-change { -fx-text-fill: -at-warn; -fx-font-weight: bold; }
