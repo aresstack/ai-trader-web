@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Outcome;
 import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.TableColumns;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -24,7 +25,6 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
-import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
@@ -65,6 +65,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private final TreeItem<ProductRow> root = new TreeItem<>();
     private final List<TreeTableColumn<ProductRow, ?>> columns = new ArrayList<>();
     private final TableColumns layout;
+    private final CellTip cellTips = new CellTip();
     private final TreeTableColumn<ProductRow, BigDecimal> barrier;
     /** The lines by their product, so that what is selected, opened and scrolled to stays when new prices come in. */
     private final Map<String, TreeItem<ProductRow>> items = new HashMap<>();
@@ -481,18 +482,18 @@ final class ProductTable extends TreeTableView<ProductRow> {
     // ── Cells ───────────────────────────────────────────────────
 
     private final class Line extends TreeTableRow<ProductRow> {
+        Line() {
+            cellTips.on(this, () -> getItem() == null ? "" : story(getItem()));
+        }
+
         @Override protected void updateItem(ProductRow row, boolean empty) {
             super.updateItem(row, empty);
             getStyleClass().removeAll("unfit", "missing", "share-itself", "rest");
-            if (empty || row == null) {
-                setTooltip(null);
-                return;
-            }
+            if (empty || row == null) return;
             if (row.more() > 0) getStyleClass().add("rest");
             else if (row.product() == null) getStyleClass().add("missing");
             else if (row.family() == ProductFamily.SHARE) getStyleClass().add("share-itself");
             else if (!row.product().answer().suitable()) getStyleClass().add("unfit");
-            setTooltip(tip(story(row)));
         }
     }
 
@@ -573,9 +574,10 @@ final class ProductTable extends TreeTableView<ProductRow> {
             setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             button.getStyleClass().setAll("ring-button");
             button.setFocusTraversable(false);
-            button.setTooltip(new Tooltip());
-            button.getTooltip().setWrapText(true);
-            button.getTooltip().setMaxWidth(320);
+            cellTips.on(button, () -> {
+                Ring now = getTableRow() == null || getTableRow().getItem() == null ? null : rings.of(getTableRow().getItem());
+                return now == null ? "" : !now.refusal().isEmpty() ? now.refusal() : now.held() ? "Aus dem Auszahlungsbild nehmen" : "Im Auszahlungsbild behalten, um es mit anderen zu vergleichen";
+            });
         }
 
         @Override protected void updateItem(String none, boolean empty) {
@@ -592,40 +594,30 @@ final class ProductTable extends TreeTableView<ProductRow> {
             if (now.slot() >= 0) ring.getStyleClass().addAll("shown", PayoffChart.slot(now.slot()));
             if (now.held()) ring.getStyleClass().add("held");
             button.setOpacity(now.refusal().isEmpty() ? 1 : 0.35);
-            button.getTooltip().setText(!now.refusal().isEmpty() ? now.refusal() : now.held() ? "Aus dem Auszahlungsbild nehmen" : "Im Auszahlungsbild behalten, um es mit anderen zu vergleichen");
             button.setOnAction(event -> {
                 if (now.refusal().isEmpty()) now.press().run();
             });
         }
     }
 
-    private interface CellTip<T> {
+    private interface Meaning<T> {
         String of(ProductRow row, T figure);
     }
 
     private final class FigureCell<T> extends TreeTableCell<ProductRow, T> {
         private final Function<T, String> text;
-        private final CellTip<T> tip;
 
-        FigureCell(Function<T, String> text, CellTip<T> tip) {
+        FigureCell(Function<T, String> text, Meaning<T> meaning) {
             this.text = text;
-            this.tip = tip;
+            cellTips.on(this, () -> {
+                ProductRow row = getTableRow() == null ? null : getTableRow().getItem();
+                return getItem() == null || row == null || row.product() == null ? "" : meaning.of(row, getItem());
+            });
         }
 
         @Override protected void updateItem(T figure, boolean empty) {
             super.updateItem(figure, empty);
             setText(empty || figure == null ? null : text.apply(figure));
-            ProductRow row = empty || getTableRow() == null ? null : getTableRow().getItem();
-            String said = figure == null || row == null || row.product() == null ? "" : tip.of(row, figure);
-            setTooltip(said == null || said.isEmpty() ? null : tip(said));
         }
-    }
-
-    private static Tooltip tip(String text) {
-        if (text.isEmpty()) return null;
-        Tooltip tip = new Tooltip(text);
-        tip.setWrapText(true);
-        tip.setMaxWidth(420);
-        return tip;
     }
 }

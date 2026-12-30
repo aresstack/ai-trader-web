@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.TableColumns;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
@@ -15,7 +16,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.control.Tooltip;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.layout.Region;
 
@@ -33,6 +33,7 @@ final class StrategyTable {
 
     private final TableView<StrategyRow> table = new TableView<>();
     private final TableColumns columns;
+    private final CellTip tips = new CellTip();
     private final Function<StrategyRow, Optional<HitRate>> hitRate;
     private final TableColumn<StrategyRow, Double> hits = new TableColumn<>("Trefferquote");
 
@@ -160,23 +161,25 @@ final class StrategyTable {
     }
 
     private final class HitsCell extends TableCell<StrategyRow, Double> {
+        HitsCell() {
+            tips.on(this, () -> rate().map(HitRate::more).orElse(""));
+        }
+
+        private Optional<HitRate> rate() {
+            return getItem() == null || getIndex() < 0 || getIndex() >= table.getItems().size() ? Optional.empty() : measured(table.getItems().get(getIndex()));
+        }
+
         @Override protected void updateItem(Double figure, boolean empty) {
             super.updateItem(figure, empty);
-            StrategyRow row = empty || getIndex() < 0 || getIndex() >= table.getItems().size() ? null : table.getItems().get(getIndex());
-            Optional<HitRate> rate = row == null || figure == null ? Optional.empty() : measured(row);
+            Optional<HitRate> rate = rate();
             pseudoClassStateChanged(OTHER_SETTINGS, rate.isPresent() && !rate.get().asSet());
             if (rate.isEmpty()) {
                 setText("");
-                setTooltip(null);
                 return;
             }
             Outcome outcome = rate.get().report().headline();
             Expectation expectation = rate.get().report().subject().expectation();
             setText(EvidenceText.share(figure) + " (sonst " + EvidenceText.share(outcome.usualHits(expectation)) + ")");
-            Tooltip tip = new Tooltip(rate.get().more());
-            tip.setWrapText(true);
-            tip.setMaxWidth(420);
-            setTooltip(tip);
         }
     }
 
@@ -248,26 +251,21 @@ final class StrategyTable {
         }
     }
 
-    private static final class Row extends TableRow<StrategyRow> {
-        private final Tooltip tip = new Tooltip();
-
+    private final class Row extends TableRow<StrategyRow> {
         Row() {
-            tip.setWrapText(true);
-            tip.setMaxWidth(420);
+            tips.on(this, () -> getItem() == null ? "" : words(getItem()));
         }
 
         @Override protected void updateItem(StrategyRow row, boolean empty) {
             super.updateItem(row, empty);
             pseudoClassStateChanged(UNUSABLE, !empty && row != null && !row.usable());
             pseudoClassStateChanged(RARE, !empty && row != null && row.rare());
-            if (empty || row == null) {
-                setTooltip(null);
-                return;
-            }
+        }
+
+        private static String words(StrategyRow row) {
             String code = row.strategy() == null || row.strategy().code().isBlank() ? "" : "\nAuch bekannt als " + row.strategy().code();
-            tip.setText(row.summary() + (row.tip().isBlank() || row.tip().equals(row.summary()) ? "" : "\n" + row.tip())
-                    + (row.doubt().isEmpty() ? "" : "\n" + row.doubt()) + code);
-            setTooltip(tip);
+            return row.summary() + (row.tip().isBlank() || row.tip().equals(row.summary()) ? "" : "\n" + row.tip())
+                    + (row.doubt().isEmpty() ? "" : "\n" + row.doubt()) + code;
         }
     }
 }
