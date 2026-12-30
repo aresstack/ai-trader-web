@@ -1,6 +1,7 @@
 package demo.ui.fx.watchlist;
 
 import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Orientation;
@@ -49,6 +50,7 @@ final class WatchLines implements WatchView {
             if (event.getCode() == KeyCode.DELETE) actions.remove();
             if (event.getCode() == KeyCode.ENTER) single().ifPresent(actions::opened);
         });
+        AdvisorMay.pick(list, () -> single().ifPresent(actions::chosen));
         InstrumentDrag.source(list, () -> single().map(WatchTransfers::of));
     }
 

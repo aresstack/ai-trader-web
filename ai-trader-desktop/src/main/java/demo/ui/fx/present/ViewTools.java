@@ -130,6 +130,7 @@ public final class ViewTools {
             for (PanelState panel : state.panels()) {
                 text.append("  ").append(panel.panelId()).append(" · ").append(panel.kind().id()).append(" · ").append(panel.kind().label());
                 hands.security(state, panel).ifPresent(name -> text.append(" · ").append(name));
+                if (panel.kind().instrumentBound()) text.append(" · ").append(link(panel));
                 text.append(Stagehand.onScreen(state, panel) ? " · zu sehen" : " · nicht zu sehen");
                 if (!Stagehand.operable(panel.kind())) text.append(" · nur zeigen");
                 text.append('\n');
@@ -141,12 +142,21 @@ public final class ViewTools {
                 if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
                 text.append('\n');
             }
-            text.append("Am Rahmen jedes Fensters stehen Verknüpfung, Optionen (ein Menü), Aktualisieren, Minimieren, Maximieren, "
+            text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Instrument, beide auch für view_set. "
+                    + "Verknüpft mit dem aktiven Fenster zeigt es das Wertpapier, mit dem der Nutzer gerade arbeitet, in einer Farbe dasselbe wie "
+                    + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Instrument eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
+            text.append("Am Rahmen jedes Fensters stehen Optionen (ein Menü), Aktualisieren, Minimieren, Maximieren, "
                     + "Abdocken und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
             text.append("Das Hauptfenster selbst (Menü, Suche, Perspektiven, Seitenleisten, Statusleiste) heißt für view_read und view_point ")
                     .append(Stagehand.PROGRAM).append('.');
             return text.toString();
         });
+    }
+
+    /** How a window with an instrument comes by it, in the words of its chain. */
+    public static String link(PanelState panel) {
+        return panel.followsFocus() ? "verknüpft mit dem aktiven Fenster"
+                : panel.colour().map(colour -> "Gruppe " + colour.label()).orElse("unverknüpft");
     }
 
     private String open(String kind, String instrument) {

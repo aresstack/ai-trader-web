@@ -3,6 +3,7 @@ package demo.ui.fx.present;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Control;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ToggleGroup;
@@ -20,12 +21,17 @@ import java.util.function.Supplier;
  * window nothing can be pressed whatever is marked there ({@link Stagehand#operable}).</p>
  *
  * <p>With {@link #open} a window names the menu behind a button, so that an advisor can say what is in it and
- * open it to show an entry. With {@link #read} a label that has room for a short form only tells the whole of it, and
- * {@link #name} says what a row of buttons chooses.</p>
+ * open it to show an entry. With {@link #choose} the menu holds one choice, which an advisor also reads and sets.
+ * With {@link #read} a label that has room for a short form only tells the whole of it, and {@link #name} says what a
+ * row of buttons chooses.</p>
+ *
+ * <p>With {@link #pick} a list says what one click on a row does besides selecting it.</p>
  */
 public final class AdvisorMay {
     private static final String PRESS = "aitrader.advisor.may-press";
     private static final String MENU = "aitrader.advisor.opens-menu";
+    private static final String CHOICE = "aitrader.advisor.chooses";
+    private static final String PICK = "aitrader.advisor.picks";
     private static final String WORDS = "aitrader.advisor.words";
     private static final String NAME = "aitrader.advisor.name";
 
@@ -67,6 +73,33 @@ public final class AdvisorMay {
 
     static String words(Labeled label) {
         return label.hasProperties() && label.getProperties().get(WORDS) instanceof String whole ? whole : label.getText();
+    }
+
+    /**
+     * Says that pressing this button opens a menu in which one entry is chosen, and does nothing else. The button's
+     * accessible text names what is chosen there.
+     */
+    public static <B extends ButtonBase> B choose(B button, Supplier<List<MenuItem>> entries) {
+        button.getProperties().put(CHOICE, Boolean.TRUE);
+        return open(button, entries);
+    }
+
+    /**
+     * What one click on a row of this list does when the selection alone does not bring it about, e.g. handing the
+     * security to the linked windows. It is done after an advisor or a lesson has selected a row.
+     */
+    public static void pick(Control list, Runnable does) {
+        list.getProperties().put(PICK, does);
+    }
+
+    /** A row of this list was selected in the user's place. */
+    static void picked(Control list) {
+        if (list.hasProperties() && list.getProperties().get(PICK) instanceof Runnable does) does.run();
+    }
+
+    /** The menu in which something is chosen as it would stand there now, or null for any other control. */
+    static List<MenuItem> choice(Node node) {
+        return node.hasProperties() && Boolean.TRUE.equals(node.getProperties().get(CHOICE)) ? menu(node) : null;
     }
 
     static boolean pressed(Node node) {

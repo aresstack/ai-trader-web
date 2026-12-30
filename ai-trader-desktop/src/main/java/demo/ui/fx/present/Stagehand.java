@@ -109,13 +109,13 @@ public final class Stagehand {
      */
     public String open(String kind, String instrument) {
         PanelKind known = kind(kind).filter(host::offers).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kind + "“."));
-        Instrument wanted = null;
-        if (instrument != null && !instrument.isBlank() && known.instrumentBound()) {
-            List<Instrument> found = overview.findInstruments(instrument).instruments();
-            wanted = SelectionDefaults.instrument(found, instrument).orElseThrow(() ->
-                    new IllegalArgumentException("Zu „" + instrument + "“ finde ich kein Wertpapier."));
-        }
-        return open(known, wanted);
+        return open(known, instrument != null && !instrument.isBlank() && known.instrumentBound() ? instrument(instrument) : null);
+    }
+
+    /** The security meant by a name, a WKN or an ISIN. */
+    private Instrument instrument(String wanted) {
+        return SelectionDefaults.instrument(overview.findInstruments(wanted).instruments(), wanted).orElseThrow(() ->
+                new IllegalArgumentException("Zu „" + wanted + "“ finde ich kein Wertpapier."));
     }
 
     /** As {@link #open(String, String)} with a security that is already known; null for whatever the window shows by itself. */
@@ -124,8 +124,10 @@ public final class Stagehand {
         // A window that already shows this security is brought to the front; nobody wants the same chart twice.
         Optional<String> shows = instrument == null ? Optional.empty() : onFx(() -> {
             WorkspaceState state = perspectives.active().state();
+            // One that has it as its own goes first: a linked window may show something else a click later.
             return state.panels().stream().filter(panel -> panel.kind() == kind && state.selectionOf(panel.panelId())
-                    .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false)).map(PanelState::panelId).findFirst();
+                            .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false))
+                    .min(java.util.Comparator.comparing(PanelState::followsFocus)).map(PanelState::panelId);
         });
         String id;
         if (shows.isPresent()) id = shows.get();
@@ -257,10 +259,27 @@ public final class Stagehand {
     public String set(String window, String setting, String value) {
         if (program(window)) return onFx(() -> lookAtProgram().set(setting, value));
         String id = panelId(window);
+        if (setting.strip().equalsIgnoreCase(Setting.INSTRUMENT) && instrumentBound(id)) return showIn(id, value.strip());
         return onFx(() -> {
             requireOperable(id);
             return look(id).set(setting, value);
         });
+    }
+
+    private boolean instrumentBound(String id) {
+        return onFx(() -> perspectives.active().state().panel(id).orElseThrow().kind().instrumentBound());
+    }
+
+    /** Names another security in the title of a window, as the user would: one that was linked keeps it as its own from then on. */
+    private String showIn(String id, String wanted) {
+        onFx(() -> {
+            requireOperable(id);
+            return null;
+        });
+        Instrument instrument = instrument(wanted);
+        done(WorkspaceCommand.AssignInstrument.of(id, instrument, null));
+        settle(id);
+        return Setting.INSTRUMENT + " steht jetzt auf „" + instrument.name() + "“.";
     }
 
     /**
@@ -571,6 +590,8 @@ public final class Stagehand {
         PanelState state = perspectives.active().state().panel(id).orElseThrow();
         WorkspacePanel panel = panel(id);
         List<Node> roots = new ArrayList<>();
+        // First what stands first in the title: how the window is linked and which instrument it shows.
+        if (panel.titleLead() != null && panel.titleLead().getScene() != null) roots.add(panel.titleLead());
         roots.add(panel.node());
         // Header controls are listed only where they stand in a window; asking for them must not build new ones into nothing.
         for (Node control : panel.headerControls()) {

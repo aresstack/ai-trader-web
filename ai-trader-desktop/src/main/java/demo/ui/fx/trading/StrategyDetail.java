@@ -51,6 +51,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     static final String HOLD_SUMMARY = "Am ersten Tag kaufen und nichts mehr tun.";
     /** Candles of the picture of a selling strategy, about a year. */
     private static final int SELLS_SHOWN = 260;
+    /** Up to this width the reason of a sale is worth more than the prices beside it. */
+    private static final double REASON = 150;
 
     /** One line of the table below the chart: a purchase of a buying strategy, or a moment a selling one said to sell. */
     private record Entry(ReviewTrade trade, StrategySignal sell) {
@@ -74,8 +76,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     private final Tab exactTab = new Tab("Genau geprüft");
     private final TableView<Entry> entries = new TableView<>();
     private final TableColumn<Entry, String> bought = new TableColumn<>("Gekauft"), buyPrice = new TableColumn<>("Kaufkurs"),
-            sold = new TableColumn<>("Verkauft"), sellPrice = new TableColumn<>("Verkaufskurs"), gain = new TableColumn<>("Ergebnis"),
-            why = new TableColumn<>("Warum verkauft");
+            whyBought = new TableColumn<>("Warum gekauft"), sold = new TableColumn<>("Verkauft"), sellPrice = new TableColumn<>("Verkaufskurs"),
+            gain = new TableColumn<>("Ergebnis"), why = new TableColumn<>("Warum verkauft");
     private final TableColumns columns;
     private final StrategyRulePane rule;
     private final StrategyExactCheck exact;
@@ -163,11 +165,12 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         entries.setId("strategy-purchases");
         entries.getColumns().add(text(bought, 80, entry -> entry.trade() == null ? "" : StrategyWords.longDay(entry.trade().boughtAt(), zone)));
         entries.getColumns().add(text(buyPrice, 80, entry -> entry.trade() == null ? "" : TradingText.price(entry.trade().buyPrice())));
+        entries.getColumns().add(text(whyBought, 150, entry -> entry.trade() == null ? "" : StrategyWords.inShort(entry.trade().buyReason())));
         entries.getColumns().add(text(sold, 80, entry -> entry.trade() == null ? StrategyWords.longDay(entry.sell().confirmedAt(), zone)
                 : entry.trade().open() ? "läuft noch" : StrategyWords.longDay(entry.trade().soldAt(), zone)));
         entries.getColumns().add(text(sellPrice, 90, entry -> TradingText.price(entry.trade() == null ? entry.sell().referencePrice() : entry.trade().sellPrice())));
         entries.getColumns().add(text(gain, 80, entry -> entry.trade() == null ? "" : TradingText.signedPercent(entry.trade().result())));
-        entries.getColumns().add(text(why, 240, entry -> entry.trade() == null ? String.join("; ", entry.sell().explanation()) : entry.trade().sellReason()));
+        entries.getColumns().add(text(why, 240, entry -> StrategyWords.inShort(entry.trade() == null ? String.join("; ", entry.sell().explanation()) : entry.trade().sellReason())));
         gain.setCellFactory(column -> new TableCell<>() {
             @Override protected void updateItem(String text, boolean empty) {
                 super.updateItem(text, empty);
@@ -198,7 +201,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
             if (!picking && !selling) chart.pick(after == null || after.trade() == null ? -1 : index(after));
         });
         entries.setPlaceholder(new Label("Kein Kauf in dieser Zeit."));
-        return TableColumns.of(entries, "strategy-purchases").always(bought, sold, gain).fills(why).optional(sellPrice, buyPrice)
+        return TableColumns.of(entries, "strategy-purchases").always(bought, sold, gain).fills(why, REASON).optional(whyBought, sellPrice, buyPrice)
                 .numbers(buyPrice, sellPrice, gain).install();
     }
 
@@ -208,12 +211,13 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     }
 
     /**
-     * @param trial  empty for a selling strategy, for the comparison with holding and before anything is checked
      * @param hold   whether this is the row for simply holding
+     * @param trial  empty for a selling strategy, for the comparison with holding and before anything is checked
+     * @param signal what it says when it says to act right now, as a sentence; empty otherwise
      * @param past   {@code null} until the prices are there
      * @param review {@code null} until they are checked
      */
-    void show(StrategyDefinition strategy, boolean hold, Optional<StrategyTrial> trial, StrategySpec spec, StrategySpec defaults,
+    void show(StrategyDefinition strategy, boolean hold, Optional<StrategyTrial> trial, String signal, StrategySpec spec, StrategySpec defaults,
               PastOfSecurity past, StrategyReview review) {
         boolean checked = review != null && review.complete() && past != null;
         zone = past == null || past.calendar() == null ? ZoneId.systemDefault() : past.calendar().zone();
@@ -226,6 +230,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         entriesTab.setText(selling ? "Verkaufssignale" : "Käufe");
         columns.show(bought, !selling);
         columns.show(buyPrice, !selling);
+        // The other rules buy for the same reason every time, and the sentence above the picture names it.
+        columns.show(whyBought, !selling && strategy != null && CatalogStrategyIds.onPatterns(strategy.id()));
         columns.show(gain, !selling);
         why.setText(selling ? "Warum" : "Warum verkauft");
         sold.setText(selling ? "Signal vom" : "Verkauft");
@@ -250,7 +256,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         }
         entries.setPlaceholder(new Label(past == null || review == null ? "" : selling ? sellerNote(strategy) : "Kein Kauf in dieser Zeit."));
         figures(hold, trial.orElse(null), checked ? review : null);
-        summary.setText(summary(strategy, hold, trial.orElse(null), checked ? review : null));
+        String outcome = summary(strategy, hold, trial.orElse(null), checked ? review : null);
+        summary.setText(signal.isBlank() || outcome.isBlank() ? signal + outcome : signal + "\n" + outcome);
         summary.setVisible(!summary.getText().isBlank());
         summary.setManaged(summary.isVisible());
         if (strategy != null) rule.show(strategy, spec, defaults, trial.map(StrategyTrial::sellRule).orElse(""));

@@ -1,5 +1,6 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.ToggleSwitch;
 import demo.ui.fx.ui.ValueChip;
 import javafx.collections.FXCollections;
@@ -16,6 +17,7 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.Tab;
@@ -31,6 +33,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -40,6 +43,8 @@ import java.util.stream.Stream;
 public final class Setting {
     /** What is said of a control that holds nothing. */
     static final String EMPTY = "leer";
+    /** What the instrument in the title of a window is called, also while the search field stands in its place. */
+    public static final String INSTRUMENT = "Instrument";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
 
     private final Node node;
@@ -118,9 +123,11 @@ public final class Setting {
         return menu != null && menu.several();
     }
 
-    /** The entries of the menu behind it when they are its choices; null for any other control. */
+    /** The menu the choice is made in, as it stands there now; null for a control without one. */
     private MenuChoice menu() {
-        return node instanceof MenuButton menu ? new MenuChoice(menu.getItems()) : node instanceof ValueChip chip ? new MenuChoice(chip.items()) : null;
+        List<MenuItem> items = node instanceof MenuButton button ? button.getItems()
+                : node instanceof ValueChip chip ? chip.items() : AdvisorMay.choice(node);
+        return items == null ? null : new MenuChoice(items);
     }
 
     /** What the program explains about it when the mouse rests on it; empty when it says nothing. */
@@ -135,12 +142,20 @@ public final class Setting {
     /** What kind of control it is, in a word a model understands. */
     public String kind() {
         if (!members.isEmpty()) return "choice";
-        if (node instanceof TextInputControl) return "text";
+        if (node instanceof TextInputControl || node instanceof InstrumentCodeLink) return "text";
         if (node instanceof DatePicker) return "date";
         if (node instanceof Slider || node instanceof Spinner) return "number";
         if (node instanceof TabPane) return "tabs";
-        if (node instanceof ComboBox || node instanceof ChoiceBox || node instanceof MenuButton || node instanceof ValueChip) return "choice";
+        if (node instanceof ComboBox || node instanceof ChoiceBox || menu() != null) return "choice";
         return "switch";
+    }
+
+    /** The button that opens the menu the choice is made in, to show the way to an entry; empty for a control without one. */
+    Optional<Press> opener() {
+        if (menu() == null) return Optional.empty();
+        Press press = new Press((ButtonBase) node, help);
+        press.name(name);
+        return Optional.of(press);
     }
 
     public String value() {
@@ -157,7 +172,8 @@ public final class Setting {
             Tab tab = tabs.getSelectionModel().getSelectedItem();
             return tab == null ? "" : title(tab);
         }
-        if (node instanceof MenuButton) return menu().value();
+        if (node instanceof InstrumentCodeLink code) return code.instrument() == null ? "" : code.instrument().name();
+        if (menu() != null) return menu().value();
         if (node instanceof TitledPane pane) return pane.isExpanded() ? "an" : "aus";
         if (node instanceof ToggleButton toggle) return toggle.isSelected() ? "an" : "aus";
         if (node instanceof CheckBox check) return check.isSelected() ? "an" : "aus";
@@ -189,10 +205,14 @@ public final class Setting {
     /**
      * Sets the control as the user would.
      *
+     * @return what it stands on from now on
      * @throws IllegalArgumentException with the choices in its message when the value is none of them
      */
-    public void set(String value) {
+    public String set(String value) {
+        // What is chosen behind a button takes effect a moment later; until then it still says what was before.
+        List<String> behind = AdvisorMay.choice(node) == null ? List.of() : options();
         ready(value).run();
+        return behind.isEmpty() ? value() : behind.get(match(behind, value.strip()));
     }
 
     /** As {@link #set} without setting anything: throws when it would. */
@@ -207,6 +227,10 @@ public final class Setting {
         boolean empty = wanted.isEmpty() || wanted.equalsIgnoreCase(EMPTY);
         if (disabled()) throw new IllegalArgumentException("„" + name + "“ ist gerade nicht wählbar.");
         if (!members.isEmpty()) return pressed(wanted);
+        // Which instrument is meant takes a search, see Stagehand.
+        if (node instanceof InstrumentCodeLink) return () -> {
+            throw new IllegalStateException("Das Instrument eines Fensters wird gesucht, nicht hier gesetzt.");
+        };
         if (node instanceof TextInputControl field) {
             return () -> {
                 // An empty field is read as "leer", so the same word empties it.
