@@ -169,9 +169,9 @@
     "question": "Wie finde ich Aktien, die gefallen sind?",
     "also": ["Rücksetzer suchen", "billige Aktien", "Aktien im Minus", "Screener benutzen", "günstig einsteigen"],
     "window": "screener",
-    "answer": "Öffne den „Screener“ und wähl oben die Suche nach Rücksetzern.\nGefallen heißt noch nicht günstig: Schau bei jedem Treffer nach, warum er gefallen ist.",
+    "answer": "Öffne den „Screener“ und nimm „Stark gefallen“ oder „Rücksetzer im Aufwärtstrend“. Unter jedem Treffer steht, warum er gefunden wurde, und rechts sein Chart.\nGefallen heißt noch nicht günstig: Schau nach, warum er gefallen ist.",
     "steps": [
-      {"say": "Oben wählst du, wonach gesucht wird, darunter stehen die Treffer.", "do": [{"open": {"window": "screener"}}]}
+      {"say": "Hier wählst du, wonach gesucht wird, daneben stehen die Treffer und der Chart dazu.", "do": [{"open": {"window": "screener"}}]}
     ],
     "lesson": "usa/us-werte-finden"
   },
@@ -180,9 +180,9 @@
     "question": "Wie finde ich gute US-Aktien?",
     "also": ["amerikanische Aktien", "große Firmen in Amerika", "S&P 500 durchsuchen", "Nasdaq-Aktien", "bekannte US-Werte"],
     "window": "screener",
-    "answer": "Fang mit den fünfhundert größten an, dem S&P 500. Da kennst du viele Firmen, ohne es zu wissen, und der Handel ist flüssig.\nDer Screener durchsucht genau diese Liste.",
+    "answer": "Fang mit den fünfhundert größten an, dem S&P 500. Da kennst du viele Firmen, ohne es zu wissen, und der Handel ist flüssig.\nDer Screener durchsucht genau diese Liste, wenn du oben den „S&P 500“ auswählst.",
     "steps": [
-      {"say": "Diese Suche läuft über die fünfhundert größten US-Firmen.", "do": [{"open": {"window": "screener"}}]}
+      {"say": "Hier wählst du den Markt, zum Beispiel die fünfhundert größten US-Firmen.", "do": [{"open": {"window": "screener"}}, {"point": {"window": "screener", "target": "Markt"}}]}
     ],
     "lesson": "usa/us-werte-finden"
   },
@@ -191,9 +191,9 @@
     "question": "Wie lege ich eine eigene Suche an?",
     "also": ["Screener-Profil", "eigene Filter", "Bedingungen festlegen", "Suche speichern"],
     "window": "screener",
-    "answer": "Kopier eine fertige Suche, ändere die Bedingungen und speichere sie unter einem eigenen Namen.\nFang mit drei Bedingungen an. Bei acht bleibt meistens nichts übrig, und das liegt dann nicht am Markt.",
+    "answer": "Klick im Screener auf das Plus und wähl eine Bedingung nach der anderen aus. Daneben steht jedes Mal, wie viele Aktien übrig bleiben. Eine fertige Suche passt du mit dem Regler neben der Glocke an.\nFang mit drei Bedingungen an. Bei acht bleibt meistens nichts übrig, und das liegt dann nicht am Markt.",
     "steps": [
-      {"say": "Hier wechselst du zwischen den gespeicherten Suchen.", "do": [{"open": {"window": "screener"}}]}
+      {"say": "Mit dem Plus beginnst du eine neue Suche.", "do": [{"open": {"window": "screener"}}, {"point": {"window": "screener", "target": "Neue Suche"}}]}
     ],
     "lesson": "usa/us-werte-finden"
   },

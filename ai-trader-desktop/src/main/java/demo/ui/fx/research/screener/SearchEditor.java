@@ -36,6 +36,7 @@ import java.util.function.Supplier;
 final class SearchEditor extends VBox {
     private final TextField name = new TextField();
     private final Button save = new Button("Speichern");
+    private final IconButton delete = new IconButton(Icons.TRASH, "Suche löschen");
     private final IconButton cancel = new IconButton(Icons.CLOSE, "Schließen, ohne zu speichern");
     private final VBox rows = new VBox(4);
     private final Button add = new Button("Bedingung");
@@ -44,6 +45,7 @@ final class SearchEditor extends VBox {
     private StockSearch start;
     private Runnable onChanged = () -> { };
     private Consumer<StockSearch> onSaved = search -> { };
+    private Runnable onDeleted = () -> { };
     private Runnable onCancelled = () -> { };
 
     SearchEditor(Supplier<Map<Sector, Set<String>>> industries) {
@@ -63,9 +65,11 @@ final class SearchEditor extends VBox {
         save.getStyleClass().add("primary");
         save.setMinWidth(Region.USE_PREF_SIZE);
         save.setOnAction(event -> save());
+        delete.setId("search-delete");
+        delete.setOnAction(event -> onDeleted.run());
         cancel.setId("search-cancel");
         cancel.setOnAction(event -> onCancelled.run());
-        HBox head = new HBox(6, name, save, cancel);
+        HBox head = new HBox(6, name, save, delete, cancel);
         head.setAlignment(Pos.CENTER_LEFT);
 
         add.setId("search-add");
@@ -104,13 +108,22 @@ final class SearchEditor extends VBox {
         onSaved = listener;
     }
 
+    void onDeleted(Runnable listener) {
+        onDeleted = listener;
+    }
+
     void onCancelled(Runnable listener) {
         onCancelled = listener;
     }
 
-    /** @param from the search to change; one of the ready ones is saved as an own search */
-    void open(StockSearch from) {
+    /**
+     * @param from the search to change; one of the ready ones is saved as an own search
+     * @param kept whether it is an own search that can be deleted
+     */
+    void open(StockSearch from, boolean kept) {
         start = from;
+        delete.setVisible(kept);
+        delete.setManaged(kept);
         name.setText(from.name());
         rows.getChildren().clear();
         from.conditions().forEach(condition -> rows.getChildren().add(row(condition)));

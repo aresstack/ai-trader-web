@@ -29,7 +29,10 @@ import com.aresstack.aitrader.domain.trading.TradingMode;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -289,6 +292,21 @@ class DemoBrokerTest {
         assertEquals(days.getLast().close(), quote.last().orElseThrow().price());
         assertEquals(0, broker.tradingData().quote(listing).last().value().compareTo(days.getLast().close()));
         broker.shutdown();
+    }
+
+    @Test void beforeTheOpeningTheFallIsStillThatOfTheLastTradingDay() {
+        for (String moment : List.of("2026-12-30T05:30:00Z", "2026-12-28T06:00:00Z", "2026-12-27T12:00:00Z")) {
+            DemoBroker broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, Clock.fixed(Instant.parse(moment), ZoneOffset.UTC)));
+            broker.connect();
+            Listing listing = xetra(DemoCompanies.byInstrumentId(DemoPullback.INSTRUMENT_ID).orElseThrow().instrument());
+            var days = broker.historicalDataPort().load(listing, new HistoryRequest(LocalDate.of(2026, 1, 1), AggregationPeriod.ONE_DAY)).candles();
+            double last = days.getLast().close().doubleValue(), before = days.get(days.size() - 2).close().doubleValue();
+            assertTrue(last / before - 1 < -0.02, moment + ": " + (last / before - 1));
+            MarketDataSnapshot quote = broker.marketDataPort().load(listing);
+            assertEquals(last, quote.last().orElseThrow().price().doubleValue(), 0.011, moment);
+            assertEquals(before, quote.previousClose().orElseThrow().doubleValue(), 0.011, moment);
+            broker.shutdown();
+        }
     }
 
     @Test void insiderReportsExistForDemoCompaniesOnlyAndNeverLieInTheFuture() {

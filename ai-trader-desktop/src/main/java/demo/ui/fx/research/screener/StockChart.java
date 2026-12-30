@@ -14,6 +14,7 @@ import demo.ui.fx.theme.ThemeManager;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -93,8 +94,9 @@ public final class StockChart extends VBox implements AutoCloseable {
         for (IndicatorSpec spec : List.of(SHORT, LONG)) {
             Line stroke = new Line(0, 0, 14, 0);
             stroke.setStrokeWidth(1.6);
-            Label name = new Label(spec.intValue("period") + "-Tage-Linie", stroke);
+            Label name = new Label(spec.intValue("period") + " Tage", stroke);
             name.getStyleClass().add("caption");
+            name.setTooltip(new Tooltip(spec.intValue("period") + "-Tage-Linie: der Durchschnitt der Schlusskurse der letzten " + spec.intValue("period") + " Handelstage"));
             name.setGraphicTextGap(5);
             labels.put(spec, name);
             strokes.put(spec, stroke);

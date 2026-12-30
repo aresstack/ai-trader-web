@@ -191,6 +191,7 @@ class SearchViewTest {
         fx(() -> {
             ((Button) view.lookup("#search-new")).fire();
             assertTrue(view.editing());
+            assertFalse(view.lookup("#search-delete").isVisible(), "there is nothing to delete yet");
             view.editor().add(UsualConditions.of(Measure.PE));
             return null;
         });
@@ -246,7 +247,10 @@ class SearchViewTest {
         // Deleted by mistake: one click brings it back.
         fx(() -> {
             view.look(DemoMarkets.US, own.id());
-            item(view.options(), "Löschen").fire();
+            assertNotNull(item(view.options(), "Löschen"));
+            ((Button) view.lookup("#search-edit")).fire();
+            ((Button) view.lookup("#search-delete")).fire();
+            assertFalse(view.editing());
             return null;
         });
         await("another search", () -> ReadySearches.PULLBACK.equals(view.asked()));

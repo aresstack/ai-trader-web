@@ -167,6 +167,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         editor = new SearchEditor(this::industries);
 
         markets.setId("search-market");
+        markets.setAccessibleText("Markt");
         markets.setTooltip(new Tooltip("Markt, der durchsucht wird"));
         markets.setVisibleRowCount(18);
         markets.setCellFactory(view -> new MarketCell());
@@ -174,6 +175,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
             if (!updating && chosen != null) look(chosen.id(), search);
         });
         searches.setId("search-choice");
+        searches.setAccessibleText("Suche");
         searches.setTooltip(new Tooltip("Suche"));
         searches.setVisibleRowCount(20);
         searches.setLabel(one -> SearchCell.text(one, result(one)));
@@ -246,6 +248,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
 
         editor.onChanged(drafting::playFromStart);
         editor.onSaved(this::save);
+        editor.onDeleted(() -> delete(editing));
         editor.onCancelled(this::closeEditor);
         editor.setVisible(false);
         editor.setManaged(false);
@@ -500,7 +503,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         tell(null, null);
         editing = from;
         drafted = null;
-        editor.open(from);
+        editor.open(from, desk.book().isOwn(from.id()));
         editor.setVisible(true);
         editor.setManaged(true);
         if (fresh || !desk.book().isOwn(from.id())) editor.name().selectAll();
