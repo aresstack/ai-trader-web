@@ -132,7 +132,6 @@
 .icon-toggle.filter-active .icon { -fx-stroke: -at-accent; }
 .icon-toggle.filter-active { -fx-border-color: -at-accent; -fx-border-radius: 3; -fx-border-width: 1; }
 .search-filter-bar { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
-.search-filter-scope { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 /* Toolbar size, for a row higher than a compact toolbar (mirrored in IconButton.LARGE): 28, icon 18 */
 .icon-button.icon-button-large { -fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-background-radius: 4; }
 /* A tool whose output is switched off as a whole, e.g. hidden patterns. */
@@ -489,6 +488,10 @@
 .search-popup .list-view { -fx-background-color: transparent; }
 .search-popup .list-cell { -fx-cell-size: 36; -fx-padding: 0 8; }
 .search-popup .caption { -fx-padding: 3 8 2 8; }
+/* A search hit: its name, below it what tells it from the others. */
+.search-popup .search-hit { -fx-alignment: center-left; }
+.search-hit .search-hit-details { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.search-hit:filled:selected .search-hit-details .text { -fx-fill: -at-text-muted; }
 /* Choice from a long list: a field that turns into a search while its list is open */
 .searchable-choice { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-padding: 0 0 0 0; }
 .searchable-choice:contains-focus { -fx-border-color: -at-accent; }

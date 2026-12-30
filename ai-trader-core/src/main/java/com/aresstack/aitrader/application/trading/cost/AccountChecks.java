@@ -3,6 +3,8 @@ package com.aresstack.aitrader.application.trading.cost;
 import com.aresstack.aitrader.application.chart.TradeActivity;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.UnderlyingId;
@@ -15,6 +17,7 @@ import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -24,8 +27,14 @@ import java.util.Optional;
  * stake per underlying. Nothing is invented: with stale, missing or contradicting data no piece
  * is free and a hard limit counts as not checkable. Limits restrict buys only; a sale is refused
  * by nothing but overselling.
+ *
+ * <p>The stake is stated in the currency of the limit. The broker keeps the depot in euros, so purchase
+ * prices are euros whatever the venue; an open order names no currency either and counts the same way.
  */
 final class AccountChecks {
+    /** Currency the broker keeps the account in. */
+    private static final String ACCOUNT = "EUR";
+
     Holdings holdings(AccountState account, String instrumentId) {
         if (account == null || account.account() == null) {
             return Holdings.unavailable(account == null ? null : account.account(), instrumentId, "Kein Konto gewählt.");
@@ -74,12 +83,12 @@ final class AccountChecks {
         return new Holdings(account.account(), instrumentId, Holdings.Status.CONFLICT, total, null, account.asOf(), note);
     }
 
-    Exposure check(PlannedOrder draft, AccountState account, List<UnderlyingLink> links, RiskLimits limits) {
+    Exposure check(PlannedOrder draft, AccountState account, List<UnderlyingLink> links, RiskLimits limits, Exchange exchange) {
         RiskLimits effective = limits == null ? RiskLimits.none() : limits;
         List<UnderlyingLink> known = links == null ? List.of() : links;
         String instrumentId = draft.draft().listing().instrumentId();
         String currency = effective.maxStakePerUnderlying() != null ? effective.maxStakePerUnderlying().currency()
-                : draft.draft().listing().currency().isBlank() ? "EUR" : draft.draft().listing().currency();
+                : effective.maxStakePerPlan() != null ? effective.maxStakePerPlan().currency() : ACCOUNT;
         List<Finding> findings = new ArrayList<>();
         Optional<UnderlyingLink> draftLink = link(known, instrumentId);
         Optional<UnderlyingId> underlying = draftLink.flatMap(UnderlyingLink::underlying);
@@ -90,6 +99,9 @@ final class AccountChecks {
         BigDecimal reservedBuys = BigDecimal.ZERO;
         List<String> uncheckable = new ArrayList<>();
         List<String> unresolved = new ArrayList<>();
+        // The rate from the account's books into the currency of the limit; none is needed when they are the same.
+        Optional<ExchangeRate> books = ACCOUNT.equals(currency) ? Optional.empty() : exchange.present(ACCOUNT, currency);
+        boolean comparable = ACCOUNT.equals(currency) || books.isPresent();
         boolean accountKnown = account != null && account.reconciled();
         if (account != null && underlying.isPresent()) {
             for (AccountPosition position : account.positions()) {
@@ -136,12 +148,27 @@ final class AccountChecks {
                 findings.add(Finding.warning(Finding.Codes.HOLDINGS_UNRELIABLE, "Freie Stücke nicht belegt"
                         + (holdings.note().isEmpty() ? "." : ": " + holdings.note()) + " Der Verkauf bleibt möglich; Bestand und offene Orders direkt beim Broker prüfen."));
             }
-            return new Exposure(underlying, new Money(held, currency), new Money(reservedBuys, currency), Money.zero(currency), limit, findings);
+            return new Exposure(underlying, booked(held, currency, books, comparable), booked(reservedBuys, currency, books, comparable), Money.zero(currency), limit, findings);
+        }
+        if (!comparable && (held.signum() > 0 || reservedBuys.signum() > 0)) {
+            uncheckable.add("Bestand in " + ACCOUNT + " ohne Wechselkurs nach " + currency);
         }
 
         BigDecimal volume = draft.plannedVolume();
+        String traded = Exchange.unit(draft.draft().listing());
+        if (volume != null && !traded.equals(currency)) {
+            Optional<ExchangeRate> rate = exchange.present(traded, currency);
+            if (rate.isPresent()) {
+                volume = rate.get().convert(volume).setScale(2, RoundingMode.HALF_UP);
+                if (!rate.get().same()) findings.add(CurrencyNotes.converted(rate.get()));
+            } else {
+                uncheckable.add("Entwurf in " + traded + " ohne Wechselkurs nach " + currency);
+                findings.add(CurrencyNotes.missing(exchange.missing(traded, currency)));
+                volume = null;
+            }
+        }
         Money draftMoney = new Money(volume == null ? BigDecimal.ZERO : volume, currency);
-        Exposure figures = new Exposure(underlying, new Money(held, currency), new Money(reservedBuys, currency), draftMoney, limit, List.of());
+        Exposure figures = new Exposure(underlying, booked(held, currency, books, comparable), booked(reservedBuys, currency, books, comparable), draftMoney, limit, List.of());
         if (underlying.isEmpty()) {
             String text = draftLink.map(link -> link.resolution() == UnderlyingLink.Resolution.AMBIGUOUS).orElse(false)
                     ? "Der Basiswert des Produkts ist mehrdeutig" : "Der Basiswert des Produkts ist unbekannt";
@@ -149,7 +176,7 @@ final class AccountChecks {
                     ? Finding.blocking(Finding.Codes.UNDERLYING_AMBIGUOUS, text + "; die Grenze je Basiswert ist nicht prüfbar, es gibt keine automatische Freigabe.")
                     : Finding.warning(Finding.Codes.UNDERLYING_AMBIGUOUS, text + "; der Einsatz je Basiswert lässt sich nicht zusammenrechnen."));
         } else if (limit.isPresent()) {
-            if (volume == null) {
+            if (draft.plannedVolume() == null) {
                 findings.add(Finding.blocking(Finding.Codes.DATA_MISSING, "Der Entwurf hat kein Limit; sein Volumen und damit die Grenze je Basiswert sind nicht prüfbar."));
             } else if (figures.total().compareTo(limit.get()) > 0) {
                 findings.add(Finding.blocking(Finding.Codes.CONCENTRATION_LIMIT, "Einsatz auf " + underlying.get() + ": Bestand " + Text.money(figures.held())
@@ -167,12 +194,21 @@ final class AccountChecks {
             findings.add(Finding.warning(Finding.Codes.UNDERLYING_AMBIGUOUS, "Nicht eindeutig einem Basiswert zugeordnet und deshalb nicht mitgezählt: "
                     + String.join(", ", unresolved) + "."));
         }
-        if (effective.maxStakePerPlan() != null && volume != null && volume.compareTo(effective.maxStakePerPlan().amount()) > 0) {
-            findings.add(Finding.warning(CostCodes.PLAN_STAKE, "Der Entwurf liegt mit " + Text.money(draftMoney) + " um "
-                    + Text.amount(volume.subtract(effective.maxStakePerPlan().amount())) + " " + currency + " über dem Richtwert je Plan von "
-                    + Text.money(effective.maxStakePerPlan()) + "."));
+        Money guide = effective.maxStakePerPlan();
+        if (guide != null && volume != null) {
+            Optional<Money> stake = guide.currency().equals(currency) ? Optional.of(draftMoney)
+                    : exchange.present(currency, guide.currency()).map(rate -> rate.convert(draftMoney).toCents());
+            stake.filter(amount -> amount.compareTo(guide) > 0).ifPresent(amount -> findings.add(Finding.warning(CostCodes.PLAN_STAKE,
+                    "Der Entwurf liegt mit " + Text.money(amount) + " um " + Text.money(amount.minus(guide)) + " über dem Richtwert je Plan von "
+                            + Text.money(guide) + ".")));
         }
         return new Exposure(underlying, figures.held(), figures.reservedBuys(), draftMoney, limit, findings);
+    }
+
+    /** An amount of the account's books in the currency of the limit; zero while no rate allows stating it, the findings say so. */
+    private static Money booked(BigDecimal amount, String currency, Optional<ExchangeRate> rate, boolean comparable) {
+        if (!comparable) return Money.zero(currency);
+        return new Money(rate.map(found -> found.convert(amount).setScale(2, RoundingMode.HALF_UP)).orElse(amount), currency);
     }
 
     private static Optional<UnderlyingLink> link(List<UnderlyingLink> links, String instrumentId) {

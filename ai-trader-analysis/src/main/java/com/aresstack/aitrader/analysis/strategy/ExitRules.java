@@ -33,7 +33,7 @@ final class ExitRules {
     private static StrategyContext.Position position(Run run) {
         if (run.context.position().isEmpty()) {
             run.findings.add(Finding.blocking(StrategyCodes.POSITION_REQUIRED,
-                    definitionName(run) + " braucht eine offene Position mit Einstiegszeit und Einstiegskurs."));
+                    "„" + definitionName(run) + "“ braucht eine offene Position mit Einstiegszeit und Einstiegskurs."));
             return null;
         }
         StrategyContext.Position position = run.context.position().get();

@@ -1,6 +1,7 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.domain.Listing;
@@ -37,6 +38,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     private Consumer<String> onStatus = text -> { };
     private long version;
     private boolean settingSelection;
+    private ListingPreference listingPreference = ListingPreference.first();
     private java.util.function.Function<List<Listing>, java.util.Optional<Listing>> venuePreselection;
     private String preselectedInstrumentId;
 
@@ -48,6 +50,12 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
         venuePreselection = rule;
     }
+
+    /** The venue of an instrument that comes without one: the choice the whole application makes, not one of its own. */
+    public void setListingPreference(ListingPreference preference) {
+        listingPreference = preference == null ? ListingPreference.first() : preference;
+    }
+
     private boolean closed;
 
     public InstrumentPicker(MarketOverview overview, String idPrefix) {
@@ -337,8 +345,6 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         }
         Instrument best = SelectionDefaults.instrument(found, text).orElse(found.get(0));
         replaceInstruments(found, best);
-        String incomplete = InstrumentText.incompleteHint(result);
-        if (!incomplete.isEmpty()) onStatus.accept(incomplete);
         loadListings(best);
     }
 
@@ -352,8 +358,8 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
                 onStatus.accept("Keine Handelsplätze gefunden.");
                 return;
             }
-            Listing preferred = SelectionDefaults.listing(found, SelectionDefaults.preferredExchange())
-                    .orElse(found.get(0));
+            Listing preferred = (venuePreselection == null ? java.util.Optional.<Listing>empty() : venuePreselection.apply(found))
+                    .or(() -> listingPreference.choose(instrument, found)).orElse(found.get(0));
             settingSelection = true;
             try {
                 listings.getItems().setAll(found);

@@ -1,0 +1,87 @@
+/* The exercises on old prices, demo.ui.fx.research.school.replay; every rule starts below .replay. */
+.replay { -fx-background-color: -at-surface; }
+.replay .replay-header { -fx-padding: 4 8 4 6; -fx-min-height: 34; -fx-border-color: transparent transparent -at-border transparent; }
+.replay .replay-scroll { -fx-background-color: transparent; -fx-padding: 0; }
+.replay .replay-page { -fx-padding: 16 18 18 18; }
+
+/* ── Dots of a round ──────────────────────────────────────── */
+.replay-dots .dot { -fx-background-radius: 20; -fx-border-radius: 20; }
+.replay-dots .dot.right { -fx-background-color: -at-accent; }
+.replay-dots .dot.wrong { -fx-background-color: transparent; -fx-border-color: -at-text-muted; -fx-border-width: 1.5; }
+.replay-dots .dot.to-come { -fx-background-color: -at-border; }
+/* The case in front of the user is a longer one. */
+.replay-dots .place:current .dot { -fx-min-width: 22; -fx-pref-width: 22; -fx-max-width: 22; }
+.replay-dots .place:current .dot.to-come { -fx-background-color: -at-accent-soft; -fx-border-color: -at-accent; -fx-border-width: 1.5; }
+.replay-dots .place:open:hover { -fx-background-color: -at-hover; -fx-background-radius: 20; }
+
+/* ── Start page ───────────────────────────────────────────── */
+.replay-welcome { -fx-text-fill: -at-text-muted; -fx-font-size: 13px; }
+.button.replay-tile {
+    -fx-background-color: -at-surface-raised; -fx-border-color: -at-border; -fx-background-radius: 6; -fx-border-radius: 6;
+    -fx-padding: 12 14 12 14; -fx-cursor: hand; -fx-background-insets: 0; -fx-effect: null;
+}
+.button.replay-tile:hover { -fx-border-color: -at-accent; -fx-background-color: -at-surface-raised; }
+.button.replay-tile:pressed { -fx-background-color: -at-accent-soft; }
+.replay-tile-title { -fx-font-size: 14px; -fx-font-weight: bold; }
+.replay-tile-text { -fx-text-fill: -at-text-muted; }
+.replay-sketch { -fx-fill: transparent; -fx-stroke: -at-accent; -fx-stroke-width: 2; -fx-stroke-line-join: round; -fx-stroke-line-cap: round; }
+.replay-sketch-beside { -fx-fill: transparent; -fx-stroke: -at-text-faint; -fx-stroke-width: 1.2; -fx-stroke-dash-array: 4 4; }
+
+/* ── The case: what stands beside the picture ─────────────── */
+.replay-side { -fx-background-color: -at-surface; -fx-border-color: transparent transparent transparent -at-border; -fx-padding: 14 14 14 14; }
+.replay-side:flat { -fx-border-color: -at-border transparent transparent transparent; -fx-padding: 10 12 10 12; }
+.replay-details { -fx-padding: 0 4 12 0; }
+.replay-question { -fx-font-size: 15px; -fx-font-weight: bold; }
+.replay-event { -fx-background-color: -at-accent-soft; -fx-background-radius: 4; -fx-padding: 5 9 5 9; }
+.replay-event:quiet { -fx-background-color: transparent; -fx-padding: 0; -fx-text-fill: -at-text-muted; }
+.replay-standing { -fx-font-size: 26px; -fx-font-weight: bold; }
+.replay-outcome { -fx-font-size: 30px; -fx-font-weight: bold; }
+.replay-standing.price-up, .replay-outcome.price-up { -fx-text-fill: -at-up; }
+.replay-standing.price-down, .replay-outcome.price-down { -fx-text-fill: -at-down; }
+.replay-euros { -fx-font-size: 14px; -fx-text-fill: -at-text-muted; }
+.replay-figures .figure { -fx-font-size: 13px; }
+.replay-name .key { -fx-min-width: 9; -fx-pref-width: 9; -fx-min-height: 3; -fx-pref-height: 3; -fx-max-height: 3; -fx-background-radius: 2; }
+/* The same colours as the lines in the picture. */
+.replay-name .key.stop { -fx-background-color: #c9743c; }
+.replay-name .key.target { -fx-background-color: #3f99b2; }
+
+.button.replay-button { -fx-min-height: 30; -fx-pref-height: 30; -fx-font-size: 13px; -fx-cursor: hand; }
+.button.replay-main { -fx-min-height: 36; -fx-pref-height: 36; -fx-font-size: 14px; -fx-font-weight: bold; }
+.button.replay-choice { -fx-min-height: 34; -fx-pref-height: 34; }
+.button.icon-button.replay-time { -fx-min-width: 34; -fx-pref-width: 34; -fx-max-width: 34; -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30;
+    -fx-background-color: -at-button; -fx-border-color: -at-button-border; -fx-border-radius: 3; -fx-background-radius: 3; }
+.button.icon-button.replay-time:hover { -fx-background-color: -at-button-hover; }
+.replay-progress { -fx-pref-height: 4; -fx-min-height: 4; -fx-max-height: 4; }
+.replay-progress > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 2; }
+.replay-progress > .bar { -fx-background-color: -at-text-muted; -fx-background-insets: 0; -fx-background-radius: 2; -fx-padding: 2; }
+
+/* ── What came of it ──────────────────────────────────────── */
+.replay-verdict { -fx-font-size: 15px; -fx-font-weight: bold; -fx-graphic-text-gap: 9; }
+.replay-mark { -fx-min-width: 22; -fx-min-height: 22; -fx-max-width: 22; -fx-max-height: 22; -fx-background-radius: 20; -fx-border-radius: 20; }
+.replay-mark.small { -fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; }
+.replay-mark.right { -fx-background-color: -at-accent; }
+.replay-mark.right .icon { -fx-stroke: white; }
+.replay-mark.wrong { -fx-border-color: -at-text-muted; -fx-border-width: 1.5; }
+.replay-mark.wrong .icon { -fx-stroke: -at-text-muted; }
+.replay-mark.hint { -fx-background-color: -at-accent-soft; }
+.replay-mark.hint .icon { -fx-stroke: -at-accent; }
+.replay-company { -fx-font-weight: bold; -fx-font-size: 13px; }
+.replay-words { -fx-line-spacing: 2; }
+.replay-warrant { -fx-padding: 6 0 6 0; -fx-border-color: -at-border transparent -at-border transparent; }
+.replay-bars .zero { -fx-background-color: -at-border-strong; }
+.replay-bars .bar.own { -fx-background-color: -at-accent; }
+.replay-bars .bar.other { -fx-background-color: -at-text-faint; }
+.replay-bars .bar.above { -fx-background-radius: 0 4 4 0; }
+.replay-bars .bar.below { -fx-background-radius: 4 0 0 4; }
+.replay-bars .own-name { -fx-font-weight: bold; }
+
+/* ── After ten cases ──────────────────────────────────────── */
+.replay-score { -fx-font-size: 28px; -fx-font-weight: bold; }
+.replay-case { -fx-padding: 5 8 5 6; -fx-background-radius: 4; }
+.replay-case.open { -fx-cursor: hand; }
+.replay-case.open:hover { -fx-background-color: -at-hover; }
+.replay-case-name { -fx-font-weight: bold; }
+
+/* ── Hint for new users, beside the line it is about ──────── */
+.replay-hint { -fx-background-color: -at-accent; -fx-text-fill: white; -fx-background-radius: 5; -fx-padding: 6 10 6 10; -fx-font-size: 12px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 8, 0, 0, 2); }
