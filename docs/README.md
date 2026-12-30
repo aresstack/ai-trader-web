@@ -23,6 +23,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Kursalarme: setzen, eigene Arten, Regeln der Überwachung](architecture/kursalarme.md)
 - [Einstellungsfenster: eine Einstellung oder Seite ergänzen, was wo steht](architecture/settings-window.md)
 - [KI im Hintergrund: wie das Programm von selbst ein Sprachmodell fragt, Tagesgrenze und Kosten](architecture/ki-im-hintergrund.md)
+- [Nachrichten auf Deutsch: der Dienst, der fremde Überschriften für alle Fenster übersetzt](architecture/nachrichten-auf-deutsch.md)
 - [Sicherung, Zurückholen, Umzug: was gesichert wird und wie ein Stand zurückkommt](architecture/sicherung.md)
 - [Trading-Schule: Aufbau, Dateiformat der Lektionen, des Lexikons und der Anleitungen](architecture/trading-schule.md)
 - [Zeitreise: üben an alten Kursen, Übungen, Regeln gegen den Blick in die Zukunft, neue Reihen](architecture/zeitreise.md)

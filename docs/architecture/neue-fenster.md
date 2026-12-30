@@ -70,6 +70,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
   gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
   meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.
+- **`application.news.NewsInGerman`**: fremde Überschriften auf Deutsch. `shown(headline)` zeigt die gespeicherte
+  Übersetzung oder das Original, `wish(…)` bittet um die sichtbaren, `onChange(…)` meldet sie
+  ([Nachrichten auf Deutsch](nachrichten-auf-deutsch.md)). Kein Fenster übersetzt selbst.
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon der [Trading-Schule](trading-schule.md); ruht die Maus auf dem Feld, zeigt eine kleine Karte
   sie, und „Mehr“ darin öffnet den ganzen Eintrag. Spaltentitel (`TableColumns`), die das Lexikon kennt, tun das von selbst.
