@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.local.watchlist;
 
 import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
+import com.aresstack.aitrader.application.watchlist.StarLists;
 import com.aresstack.aitrader.application.watchlist.smart.EntryFinder;
 import com.aresstack.aitrader.application.watchlist.smart.RecentlyViewed;
 import com.aresstack.aitrader.application.watchlist.smart.SmartLists;
@@ -26,9 +27,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * What the lists that fill themselves remember between two runs of the program, each in a JSON file of its own: the
- * securities looked at last, the lists the user has hidden, and on which venue the broker offers a security. An entry this
- * version cannot read is left out.
+ * What the watchlists remember between two runs of the program, each in a JSON file of its own: the securities looked at last,
+ * the lists the user has hidden, the standard list, and on which venue the broker offers a security. An entry this version
+ * cannot read is left out.
  */
 public final class JsonWatchMemory {
     /** A security with the venue its price comes from; the group belongs to the list and is not kept. */
@@ -100,6 +101,22 @@ public final class JsonWatchMemory {
                 ObjectNode root = MAPPER.createObjectNode();
                 ArrayNode ids = root.putArray("hidden");
                 hidden.stream().sorted().forEach(ids::add);
+                file.write(root);
+            }
+        };
+    }
+
+    /** The list every star of the program puts a value on. */
+    public static StarLists.Store standard(Path path) {
+        VersionedJsonFile file = file(path);
+        return new StarLists.Store() {
+            @Override public Optional<String> load() {
+                return file.read().map(root -> root.path("list").asText("")).filter(id -> !id.isBlank());
+            }
+
+            @Override public void save(Optional<String> id) {
+                ObjectNode root = MAPPER.createObjectNode();
+                id.ifPresent(list -> root.put("list", list));
                 file.write(root);
             }
         };

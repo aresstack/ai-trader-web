@@ -3,9 +3,6 @@ package demo.ui.fx.world;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.Watchlist;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -21,8 +18,8 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * From a share an event reaches into the rest of the program: its chart, its overview, the watchlist, and everything
- * the other features offer for a security, such as alarms, trade ideas and the advisor.
+ * From a share an event reaches into the rest of the program: its chart, its overview, and everything the other features
+ * offer for a security, such as the watchlist, alarms, trade ideas and the advisor.
  */
 final class ShareActions {
     private final WorldDesk desk;
@@ -74,7 +71,7 @@ final class ShareActions {
 
     private List<MenuItem> own(Company share) {
         return List.of(item("Chart öffnen", () -> open(PanelKind.CHART, share)),
-                item(PanelKind.STOCK_BRIEFING.label() + " öffnen", () -> open(PanelKind.STOCK_BRIEFING, share)), watch(share));
+                item(PanelKind.STOCK_BRIEFING.label() + " öffnen", () -> open(PanelKind.STOCK_BRIEFING, share)));
     }
 
     private static MenuItem item(String text, Runnable run) {
@@ -82,31 +79,5 @@ final class ShareActions {
         item.setMnemonicParsing(false);
         item.setOnAction(event -> run.run());
         return item;
-    }
-
-    // ── Watchlist ───────────────────────────────────────────────
-
-    /** Goes into the first list, as everywhere in the program. */
-    private MenuItem watch(Company share) {
-        List<Watchlist> lists = context == null || context.watchlists() == null ? List.of() : context.watchlists().all();
-        String name = lists.isEmpty() ? "Watchlist" : lists.get(0).name();
-        Instrument instrument = desk.instrument(share);
-        boolean there = !lists.isEmpty() && lists.get(0).entries().stream()
-                .anyMatch(entry -> entry.isin().equals(share.isin()) || entry.listing().instrumentId().equals(instrument.id()));
-        MenuItem item = item(there ? "Steht in „" + name + "“" : "Zu „" + name + "“ hinzufügen", () -> desk.find(share, this::watch));
-        item.setDisable(there || lists.isEmpty() || workspace == null);
-        return item;
-    }
-
-    private void watch(Instrument instrument) {
-        context.worker().execute(() -> {
-            try {
-                Optional<Listing> venue = context.listingPreference().choose(instrument, context.overview().listings(instrument));
-                if (venue.isEmpty()) workspace.reportFailure("Für " + instrument.name() + " ist kein Handelsplatz bekannt. Suche die Aktie oben in der Suche und füge sie dort hinzu.");
-                else workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), venue.get(), instrument.isin(), instrument.wkn()));
-            } catch (RuntimeException failure) {
-                workspace.reportFailure(failure.getMessage() == null ? "Handelsplätze sind gerade nicht erreichbar." : failure.getMessage());
-            }
-        });
     }
 }
