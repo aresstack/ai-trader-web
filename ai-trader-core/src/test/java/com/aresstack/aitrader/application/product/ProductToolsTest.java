@@ -142,10 +142,19 @@ class ProductToolsTest {
         world.links.put("DEMO-W", link(WARRANT, terms(WARRANT, ProductType.CLASSIC_CALL, "110", null, LocalDate.of(2026, 3, 20))));
         value("DEMO-W");
         world.holds("DEMO-W", "300", "1.60");
-        reports(LocalDate.of(2026, 3, 12));
+        reports(LocalDate.of(2026, 3, 12), null);
         says(call("product_read"), "\nVor dem letzten Tag: Quartalszahlen am 12. März.\n", "product_switch");
-        reports(LocalDate.of(2026, 3, 27));
+        reports(LocalDate.of(2026, 3, 27), null);
         keepsQuietAbout(call("product_read"), "Quartalszahlen");
+    }
+
+    @Test void theNextFiguresAreToldWithWhatTheyDoToThePrice() throws Exception {
+        world.holds("DEMO-W", "300", "1.60");
+        world.curves.put("DEMOW1", melting(world.links.get("DEMO-W").terms().orElseThrow(), 0.005));
+        world.quotes.put("STU", quote(WARRANT_VENUE, "1.00", "1.02", null, DataQuality.LIVE, NOW));
+        reports(LocalDate.of(2026, 3, 12), 6.0);
+        says(call("product_read"), "\nVor dem letzten Tag: Quartalszahlen am 12. März. Ein Verkauf bringt jetzt 300 €, danach bei +6 % etwa 303 €, ohne Bewegung etwa 285 €, "
+                + "bei −6 % etwa 267 €. Erst wenn die Aktie danach um etwa 5 % steigt, ist der Schein mehr wert als jetzt.\n");
     }
 
     @Test void whatTheUserDoesNotHoldHasAPriceInstead() throws Exception {
@@ -269,9 +278,9 @@ class ProductToolsTest {
         assertTrue(topic.guide().contains("product_what_if") && topic.guide().contains("product_switch"));
     }
 
-    private void reports(LocalDate day) {
+    private void reports(LocalDate day, Double usual) {
         UpcomingEvent report = new UpcomingEvent(UpcomingEvent.Type.REPORT, day, Optional.empty(), false, "Quartalszahlen", "Quartalszahlen am " + day.getDayOfMonth() + ". März.",
-                OptionalDouble.empty(), Optional.empty());
+                usual == null ? OptionalDouble.empty() : OptionalDouble.of(usual), Optional.empty());
         events = (UpcomingEvents) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {UpcomingEvents.class},
                 (proxy, method, arguments) -> method.getName().equals("nextReport") ? Optional.of(report) : null);
     }

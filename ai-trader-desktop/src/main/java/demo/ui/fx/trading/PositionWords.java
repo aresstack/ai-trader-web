@@ -57,7 +57,7 @@ final class PositionWords {
     }
 
     static String place(OwnPosition position) {
-        return position.practising() ? position.account().isEmpty() ? "Übungskonto" : position.account() : "Depot";
+        return position.place();
     }
 
     static String pieces(BigDecimal quantity) {

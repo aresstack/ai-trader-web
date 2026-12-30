@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.product;
 
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.finder.VariedChoice;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.cost.DirectTrading;
@@ -30,7 +31,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -57,9 +57,6 @@ public final class ProductSuccessors {
     /** Fractions of the underlying's price: a barrier that would not be called near again at once, and one nobody has to exceed. */
     private static final double FAR_ENOUGH = ProductReminders.USUAL.barrier() * 1.5 / 100;
     private static final double FAR_AWAY = 0.5;
-    /** Two products this close to each other are one suggestion, not two. */
-    private static final double SAME_LEVEL = 0.03;
-    private static final int SAME_END = 30;
     /** Kinds that trade in percent of an amount, not at a price for a piece. */
     private static final Set<ProductFamily> IN_PERCENT = Set.of(ProductFamily.REVERSE_CONVERTIBLE, ProductFamily.EXPRESS, ProductFamily.CAPITAL_PROTECTION);
     /** Fees are known in this currency only. */
@@ -199,26 +196,7 @@ public final class ProductSuccessors {
     /** The best ones that differ from each other; similar ones only fill up. */
     private static List<FittingProduct> chosen(List<FittingProduct> found, InstrumentRef old) {
         List<FittingProduct> fitting = found.stream().filter(one -> one.answer().suitable() && !one.product().sameInstrument(old)).toList();
-        List<FittingProduct> chosen = new ArrayList<>();
-        for (FittingProduct one : fitting) {
-            if (chosen.size() < MOST && chosen.stream().noneMatch(other -> alike(one.answer().terms(), other.answer().terms()))) chosen.add(one);
-        }
-        fitting.stream().filter(one -> !chosen.contains(one)).limit(MOST - chosen.size()).toList().forEach(chosen::add);
-        return fitting.stream().filter(chosen::contains).toList();
-    }
-
-    private static boolean alike(DerivativeTerms one, DerivativeTerms other) {
-        BigDecimal level = level(one);
-        BigDecimal otherLevel = level(other);
-        boolean sameLevel = level == null || otherLevel == null || otherLevel.signum() == 0 || Math.abs(level.doubleValue() / otherLevel.doubleValue() - 1) < SAME_LEVEL;
-        LocalDate end = one.valuationDate();
-        LocalDate otherEnd = other.valuationDate();
-        return sameLevel && (end == null || otherEnd == null ? end == otherEnd : Math.abs(ChronoUnit.DAYS.between(end, otherEnd)) < SAME_END);
-    }
-
-    /** The price of the underlying that tells products of one kind apart. */
-    private static BigDecimal level(DerivativeTerms terms) {
-        return terms.type().hasBarrier() ? terms.barrier() : terms.strike() == null ? terms.cap() : terms.strike();
+        return VariedChoice.of(fitting, MOST);
     }
 
     private Optional<Successor> successor(Sale sale, FittingProduct product, FittingProducts.Result result) {

@@ -551,7 +551,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
         chart.setOnAction(event -> chart());
         compare.setOnAction(event -> {
             List<DerivativeHit> several = hits.several();
-            if (!several.isEmpty()) TradingActions.compare(desk.context(), workspace, kind, subject(), several);
+            if (!several.isEmpty()) desk.compare(workspace, kind, subject(), several, page.collectedAt(), this::problem);
         });
         plan.setOnAction(event -> hits.selected().ifPresent(hit -> TradingActions.takeProduct(desk.context(), workspace, kind, hit, subject(), this::problem)));
         open.setOnAction(event -> hits.selected().ifPresent(hit -> MarketIntelUi.browse(hit.url())));
@@ -560,6 +560,8 @@ public final class CriteriaView extends Region implements AutoCloseable {
             boolean one = hits.selected().isPresent();
             buy.setDisable(!one || !hand.online());
             chart.setDisable(!one || !hand.online());
+            // Side by side stand products on one share.
+            compare.setDisable(!one || subject() == null);
             plan.setDisable(!one);
             open.setDisable(hits.selected().filter(hit -> !hit.url().isBlank()).isEmpty());
         });

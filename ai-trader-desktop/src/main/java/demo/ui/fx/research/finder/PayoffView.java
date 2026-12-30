@@ -1,14 +1,16 @@
 package demo.ui.fx.research.finder;
 
 import com.aresstack.aitrader.application.finder.AnswerText;
-import com.aresstack.aitrader.application.finder.KeyFigures;
+import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.OpinionText;
 import com.aresstack.aitrader.application.finder.Payoff;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Outcome;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable.Choice;
 import demo.ui.fx.present.Presentable.Item;
@@ -16,6 +18,7 @@ import demo.ui.fx.present.Presentable.Spot;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -39,6 +42,8 @@ import java.util.function.Consumer;
 final class PayoffView extends VBox implements AutoCloseable {
     /** The fluctuation is moved by up to this part of itself, up and down. */
     private static final double MOST_SHIFT = 0.5;
+    /** Below this height and from this width on names and lines stand beside the picture. */
+    private static final double LOW = 330, WIDE = 600, LEAST_NAMES = 270, MOST_NAMES = 380;
     private static final String BACK = "Zurück zu deiner Erwartung";
 
     /**
@@ -54,20 +59,38 @@ final class PayoffView extends VBox implements AutoCloseable {
             levels = List.copyOf(levels);
         }
 
+        /**
+         * @param frame  what was found or worked out last: expectation and prices all products are looked at with
+         * @param chosen the terms whose barrier stands in the picture; null for none
+         */
+        static Subject of(Result frame, List<Compared.Wanted> wanted, DerivativeTerms chosen, LocalDate today) {
+            double now = frame.inputs().underlyingPrice().value().doubleValue(), target = frame.expectation().target().doubleValue();
+            boolean moves = Math.abs(target / now - 1) > 0.002;
+            List<PayoffChart.Level> levels = new ArrayList<>();
+            levels.add(new PayoffChart.Level("now", moves ? "heute" : "heute und Ziel", now));
+            if (moves) levels.add(new PayoffChart.Level("target", "Ziel", target));
+            if (frame.expectation().stop() != null) levels.add(new PayoffChart.Level("stop", "Stopp", frame.expectation().stop().doubleValue()));
+            if (chosen != null && chosen.barrier() != null) levels.add(new PayoffChart.Level("barrier", barrier(chosen), chosen.barrier().doubleValue()));
+            return new Subject(wanted, frame.expectation(), frame.inputs(), frame.unit(), frame.request().underlying().isIndex() ? "Index" : "Aktie", levels, today);
+        }
+
         BigDecimal now() {
             return inputs.underlyingPrice().value();
         }
     }
 
+    /** What the barrier of a product is called. */
+    static String barrier(DerivativeTerms terms) {
+        return terms.type() == ProductType.TURBO_LONG || terms.type() == ProductType.TURBO_SHORT ? "Knock-out" : "Barriere";
+    }
+
     /** What was worked out for a subject; the lines alone change with the question. */
-    private record Worked(Subject subject, List<Compared> products, Payoff.Frame frame, List<KeyFigures.Figure> figures) {
+    private record Worked(Subject subject, List<Compared> products, Payoff.Frame frame) {
         static Worked of(Subject subject, DerivativeAnalysis analysis) {
-            List<Compared> products = Compared.of(subject.wanted(), subject.inputs(), subject.expectation(), analysis);
+            List<Compared> products = Compared.of(subject, analysis);
             BigDecimal volatility = subject.inputs().volatility().value();
             Payoff.Frame frame = products.isEmpty() ? null : Payoff.frame(products.stream().map(Compared::purchase).toList(), subject.expectation(), volatility == null ? 0 : volatility.doubleValue());
-            List<KeyFigures.Figure> figures = products.stream().filter(product -> product.chosen() && product.slot() != Compared.SHARE).findFirst()
-                    .map(product -> KeyFigures.of(product.purchase(), subject.unit(), subject.inputs().fxRate().value(), subject.today())).orElse(List.of());
-            return new Worked(subject, products, frame, figures);
+            return new Worked(subject, products, frame);
         }
 
         List<PayoffChart.Curve> curves(Payoff.Question question) {
@@ -82,7 +105,8 @@ final class PayoffView extends VBox implements AutoCloseable {
     private final Executor worker;
     private final DerivativeAnalysis analysis;
     private final Label words = new Label();
-    private final IconButton back = new IconButton(Icons.TARGET, BACK);
+    private final IconButton back = new IconButton(Icons.TARGET, BACK), compare = new IconButton(Icons.LAYERS, "");
+    private final HBox head = new HBox(4);
     private final PayoffLegend legend = new PayoffLegend();
     private final PayoffChart chart;
     private final AskLine day = new AskLine("finder-payoff-day", "Tag", "Der Tag, an dem du verkaufst. Der Zeitwert schmilzt bis zum letzten Tag, in den letzten Wochen am schnellsten."),
@@ -94,7 +118,7 @@ final class PayoffView extends VBox implements AutoCloseable {
     private Double looked;
     private String marked;
     private boolean working, again, closed;
-    private Consumer<List<KeyFigures.Figure>> figured = figures -> { };
+    private Consumer<List<Compared>> workedOut = products -> { };
 
     PayoffView(Executor worker, DerivativeAnalysis analysis) {
         super(4);
@@ -114,7 +138,11 @@ final class PayoffView extends VBox implements AutoCloseable {
         back.setId("finder-payoff-back");
         back.setOnAction(event -> expected());
         AdvisorMay.press(back);
-        HBox head = new HBox(4, words, back);
+        compare.setId("finder-payoff-compare");
+        AdvisorMay.press(compare);
+        compare.setVisible(false);
+        compare.managedProperty().bind(compare.visibleProperty());
+        head.getChildren().addAll(words, back, compare);
         head.setAlignment(Pos.CENTER_LEFT);
         head.setMinHeight(20);
         head.setPrefHeight(20);
@@ -153,9 +181,36 @@ final class PayoffView extends VBox implements AutoCloseable {
         blank();
     }
 
-    /** Told the key figures of the chosen product whenever they were worked out anew; none for the share itself. */
-    void setOnFigures(Consumer<List<KeyFigures.Figure>> listener) {
-        figured = listener;
+    /** In a low and wide place the picture stands beside its names and lines instead of between them. */
+    private boolean aside() {
+        return getHeight() > 0 && getHeight() < LOW && getWidth() >= WIDE;
+    }
+
+    @Override protected void layoutChildren() {
+        if (!aside()) {
+            super.layoutChildren();
+            return;
+        }
+        Insets edge = getInsets();
+        double left = edge.getLeft(), top = edge.getTop(), width = getWidth() - left - edge.getRight(), height = getHeight() - top - edge.getBottom(), names = Math.round(Math.max(LEAST_NAMES, Math.min(MOST_NAMES, width * 0.42))),
+                from = left + width - names, days = day.prefHeight(names), moves = fluctuation.prefHeight(names);
+        chart.resizeRelocate(left, top, width - names - 14, height);
+        head.resizeRelocate(from, top, names, head.prefHeight(-1));
+        legend.resizeRelocate(from, top + head.prefHeight(-1) + 4, names, legend.prefHeight(names));
+        fluctuation.resizeRelocate(from, top + height - moves, names, moves);
+        day.resizeRelocate(from, top + height - moves - 2 - days, names, days);
+    }
+
+    /** Told every product with the purchase its figures come from, whenever they were worked out anew. */
+    void setOnWorked(Consumer<List<Compared>> listener) {
+        workedOut = listener;
+    }
+
+    /** Offers a button beside the question that leads to the same products as a table. */
+    void setOnCompare(String text, Runnable opens) {
+        compare.setTooltipText(text);
+        compare.setOnAction(event -> opens.run());
+        compare.setVisible(true);
     }
 
     /** Told the product whose name the user clicked. */
@@ -193,7 +248,7 @@ final class PayoffView extends VBox implements AutoCloseable {
         chart.show(null);
         day.off("");
         fluctuation.off("");
-        figured.accept(List.of());
+        workedOut.accept(List.of());
     }
 
     private Payoff.Question expectation() {
@@ -251,10 +306,10 @@ final class PayoffView extends VBox implements AutoCloseable {
         if (next == null || curves.isEmpty()) {
             chart.show(null);
             legend.show(List.of());
-            figured.accept(List.of());
+            workedOut.accept(List.of());
             return;
         }
-        if (other) figured.accept(next.figures());
+        if (other) workedOut.accept(next.products());
         chart.show(new PayoffChart.Picture(next.frame(), curves, subject.levels(), subject.unit()));
         say();
     }

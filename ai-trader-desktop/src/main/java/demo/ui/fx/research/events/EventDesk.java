@@ -300,6 +300,12 @@ final class EventDesk implements CalendarReader {
         return own.values();
     }
 
+    /** What of the user moves with the figures of a company, as long as they are ahead; never blocks. */
+    List<OwnValues.Stake> stakes(CalendarItem report) {
+        if (report.group() != CalendarItem.Group.REPORT || !report.moment().ahead(calendar.clock().instant())) return List.of();
+        return ownValues.stakes(report.entries().stream().map(CalendarEntry::subject).toList());
+    }
+
     /** ISINs, identifiers and tickers of everything in the depot. */
     Set<String> positionKeys() {
         return ownValues.positionKeys();
