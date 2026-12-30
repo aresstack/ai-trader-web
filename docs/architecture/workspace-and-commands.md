@@ -179,7 +179,7 @@ im Titel eine Kette. Sie sagt, wohin der Wert geht:
 
 | Kette der Liste | Wer den Wert zeigt | Gemerkt unter |
 |---|---|---|
-| ohne Farbe | alle Fenster mit Kette ohne Farbe, bis der Nutzer sich einem führenden Fenster zuwendet, und die Ordermaske | `A` (`DEFAULT_GROUP`) |
+| ohne Farbe | alle Fenster mit Kette ohne Farbe, bis der Nutzer sich einem führenden Fenster zuwendet | `A` (`DEFAULT_GROUP`) |
 | farbig | nur die Fenster dieser Farbe | der Farbe |
 | durchgestrichen | kein anderes Fenster; es öffnet sich ein eigener Chart | `"@" + panelId` |
 
@@ -187,10 +187,13 @@ A ist keine Gruppe von Fenstern, sondern die letzte Wahl in einer Liste. Folgt d
 ein verdeckter kommt nach vorn, wenn auch sonst kein Fenster der Mitte zu sehen ist, das ihr folgt (`PickInstrument`, `Chart.THERE`).
 Was ein Fenster in sich selbst zeigt, etwa Einzelheiten neben der Liste, geht weiter nach der Markierung.
 
-**Die Ordermaske** (`OrderPanel`) folgt wie ein Fenster mit Kette ohne Farbe, damit niemand einen Chart ansieht und ein anderes
-Papier kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der Nutzer ihn dort selbst gewählt hat; sonst gilt der
-übliche. Eingaben gehören zu ihrem Papier: Ein anderes beginnt leer, und eine angefangene Order steht wieder da, sobald ihr
-Papier zurück ist, eine halbe Stunde lang auch über den Link „Angefangene Order“. Ein `PrepareOrder` gilt der letzten Wahl in A.
+**Die Ordermaske** (`OrderPanel`) hat Kette, Kürzel und Suche wie jedes Fenster mit Instrument. Was im Titel steht, ist immer das
+Papier der Order, damit niemand einen Chart ansieht und ein anderes kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der
+Nutzer ihn dort selbst gewählt hat; sonst gilt der übliche. Eingaben gehören zu ihrem Papier: Ein anderes beginnt leer, und eine
+angefangene Order steht wieder da, sobald ihr Papier zurück ist, eine halbe Stunde lang auch über den Link „Angefangene Order“.
+Bereitet ein anderes Fenster eine Order vor, nennt `PrepareOrder` das Papier gleich mit. Die Maske geht dorthin, egal welche Kette sie
+hat, behält ihre Kette und nimmt die mit ihr verknüpften Fenster mit. Erst dann bekommt sie Stückzahl und Preis
+(`OrderDraftPrepared`), so stehen diese nie neben einem anderen Papier.
 
 **Zweite Stufe: Ort und Branche.** Fenster mit Listen teilen auch, worauf sie eingegrenzt sind: auf ein Land, eine Region oder einen
 Index, und auf eine Branche (`MarketScope`). Wählt der Nutzer in einem Fenster „Japan“, zeigen alle Fenster mit derselben Kette nur noch
@@ -297,7 +300,7 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `SaveWorkspace` | `workspaceId`, `name` | |
 | `AddToWatchlist` / `RemoveFromWatchlist` | `watchlistId`, `listingId`, beim Hinzufügen auch `place` | nutzt bestehende `WatchlistStore`; ohne `watchlistId` gilt die Liste, von der die Sterne sprechen |
 | `MoveWatchlistEntries` | `fromId`, `toId`, `listingIds`, `place` | verschiebt Werte in eine andere Liste oder an eine andere Stelle derselben; rückgängig mit `Strg+Z` |
-| `PrepareOrder` | `group`, `side`, `type`, `quantity`, `limit`, `stop`, `validUntil` | füllt das Orderticket **unverbindlich**; keine Übermittlung |
+| `PrepareOrder` | `instrument` oder `instrumentId`, `listing`, `side`, `type`, `quantity`, `limit`, `stop`, `validUntil` | öffnet das Orderticket mit diesem Instrument und füllt es **unverbindlich** aus; keine Übermittlung |
 | `OpenNewsArticle` | `articleId` | zeigt Artikel im News-Panel |
 | `Connect` / `Disconnect` | – | Brokersitzung; `Connect` erfordert weiterhin photoTAN durch den Nutzer |
 
