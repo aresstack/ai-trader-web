@@ -125,7 +125,7 @@ public final class DesktopComparisons implements ComparisonSource, AutoCloseable
     }
 
     private Found underlying(Subject about) {
-        String label = ShortName.of(about.instrument());
+        String label = label(about.instrument());
         if (about.venue() != null) return Found.of(new Target(about.instrument(), about.venue(), label));
         return resolve(key(about.instrument())).flatMap(found -> at(found, null, true)).map(target -> Found.of(new Target(target.instrument(), target.listing(), label)))
                 .orElseGet(() -> Found.none("Der Broker hat keinen Kurs für " + label + "."));
@@ -198,7 +198,7 @@ public final class DesktopComparisons implements ComparisonSource, AutoCloseable
 
     private Optional<Target> at(Resolved found, Listing charted, boolean product) {
         return venue(found.instrument(), found.listings(), charted, product, context.listingPreference())
-                .map(listing -> new Target(found.instrument(), listing, ShortName.of(found.instrument())));
+                .map(listing -> new Target(found.instrument(), listing, label(found.instrument())));
     }
 
     /**
@@ -272,9 +272,15 @@ public final class DesktopComparisons implements ComparisonSource, AutoCloseable
             String subject = key(hit);
             if (subject.isEmpty() || !subjects.add(subject)) continue;
             String detail = Stream.of(hit.type(), hit.wkn()).filter(value -> !value.isBlank()).collect(Collectors.joining(" · "));
-            offers.add(new Offer(subject, hit.name(), ShortName.of(hit), detail, ""));
+            offers.add(new Offer(subject, context.overview().commonName(hit), label(hit), detail, ""));
         }
-        return new Hits(offers, offers.isEmpty() ? "Keine Treffer" : InstrumentText.incompleteHint(result));
+        return new Hits(offers, InstrumentText.hitNote(result));
+    }
+
+    /** Short, and by the name people know it by: "DAX", not "GERMANY DAX(TR)". */
+    private String label(Instrument instrument) {
+        String name = ShortName.of(context.overview().commonName(instrument));
+        return name.isEmpty() ? ShortName.of(instrument) : name;
     }
 
     // ── Changes ────────────────────────────────────────────────

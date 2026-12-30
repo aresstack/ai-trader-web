@@ -55,6 +55,7 @@ public final class ComparisonControl implements AutoCloseable {
     private final IconButton button = new IconButton(ICON, "Vergleich mit Index, Branche oder Aktie, in Prozent");
     private final ComparisonPopup popup = new ComparisonPopup(this);
     private final List<ComparisonSpec> specs = new ArrayList<>();
+    private MarketOverview overview;
     private ComparisonSource source;
     private ComparisonFeed feed;
     private Instrument instrument;
@@ -77,8 +78,9 @@ public final class ComparisonControl implements AutoCloseable {
     }
 
     /** Where the compared securities come from; null takes the comparison out of the chart. */
-    public void setSource(MarketOverview overview, ComparisonSource next) {
+    public void setSource(MarketOverview prices, ComparisonSource next) {
         if (feed != null) feed.close();
+        overview = prices;
         source = next;
         feed = next == null ? null : new ComparisonFeed(overview, next, zone, this::changed);
         offer(next != null);
@@ -238,9 +240,14 @@ public final class ComparisonControl implements AutoCloseable {
     // ── Picture ────────────────────────────────────────────────
 
     private void changed(boolean fit) {
-        ComparisonLayer.Group group = feed == null ? ComparisonLayer.Group.NONE : feed.group(ShortName.of(instrument));
+        ComparisonLayer.Group group = feed == null ? ComparisonLayer.Group.NONE : feed.group(ownName());
         if (!group.lines().isEmpty() || !chart.comparisons().lines().isEmpty()) chart.setComparisons(group, fit);
         showBoxes();
+    }
+
+    /** The charted security as the legend calls it, by the name people know it by. */
+    private String ownName() {
+        return instrument == null ? "" : ShortName.of(overview.commonName(instrument));
     }
 
     private void showBoxes() {
