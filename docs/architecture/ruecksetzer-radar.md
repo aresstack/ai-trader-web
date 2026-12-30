@@ -59,6 +59,19 @@ späterer mehr als die Hälfte dieses Tages wieder abgibt. Nach zwei Tagen ohne 
 **Einschätzung.** „einen Blick wert“, „abwarten“ oder „Finger weg“, immer mit dem Hauptgrund dahinter und nie nur als
 Farbe. Die Regeln stehen in `Judge.verdict`, die Argumente dafür und dagegen in `Judge.points`.
 
+## Der passende Schein
+
+Gesucht wird nur für die geöffnete Aktie und nur in der Art, die der Nutzer bevorzugt. Rät die Einschätzung ab, erst auf
+Klick.
+- Ziel ist der Kurs vor dem Rückgang, sofern die Aktie ihn in dieser Zeit üblicherweise schafft. Die Zeit ist die, nach der
+  die Hälfte ähnlicher Fälle den Rückgang aufgeholt hatte, mindestens aber die übliche Haltedauer (`RecoveryAim`).
+- Schein, Stückzahl, Gewinn und Verlust kommen aus der gemeinsamen Suche (`FittingProducts`). Ein laufender Kurs löst keine
+  neue Suche aus, bessere Vergleichsfälle und ein geändertes „Mein Handel“ schon.
+- Nach einem Rückgang erwartet der Markt oft viel Schwankung, und die bezahlt man mit. Ob Scheine deshalb teuer sind, sagt
+  [der Dienst für Schwankung](volatilitaet.md); was dann am Ziel übrig bleibt, wenn die Aktie wieder ruhiger ist, rechnet
+  `Dearness` mit der gemeinsamen Bewertung aus.
+- „Üben“ füllt die Ordermaske im Übungskonto aus (`PracticeDesk.prepare`). Gesendet wird erst dort und nur vom Nutzer.
+
 ## Der Grund
 
 Gründe kommen nur aus dem, was jemand veröffentlicht hat, und nur, wenn es zeitlich zum Rückgang passt. Findet sich

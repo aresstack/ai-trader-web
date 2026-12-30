@@ -48,7 +48,7 @@ public final class PracticeFeature implements AutoCloseable {
                                Supplier<TradeLayers> layers, Clock clock) {
         ResearchServices services = context.research();
         PracticeFeature feature = new PracticeFeature();
-        PracticeDesk desk = new PracticeDesk(broker, context.accountOverview(), workspace);
+        PracticeDesk desk = new PracticeDesk(broker, context.accountOverview(), workspace, services);
         services.provide(PracticeDesk.class, desk);
         services.provide(PracticeFeature.class, feature);
         Consumer<String> problem = text -> {

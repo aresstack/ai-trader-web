@@ -29,6 +29,9 @@ class NewsSubscriptionsTest {
     };
     private final Map<String, List<String>> pages = new LinkedHashMap<>();
     private final List<String> requested = new ArrayList<>();
+    /** The feed a web page names, and what every feed calls itself. */
+    private final Map<String, String> named = new LinkedHashMap<>();
+    private String title = "";
     private final SubscriptionFeeds feeds = new SubscriptionFeeds() {
         @Override public List<Engine> engines() {
             return List.of(new Engine("probe", "Probe-Suche", "nur für den Test"));
@@ -41,6 +44,15 @@ class NewsSubscriptionsTest {
         @Override public String searchAddress(String engine, String query, String language, String country) {
             if (!engine.equals("probe")) throw new IllegalArgumentException("Kein Suchdienst heißt „" + engine + "“.");
             return "https://search.example.test/rss?q=" + query.replace(' ', '+') + "&l=" + language + "&c=" + country;
+        }
+
+        @Override public Opened open(String address) {
+            Opened there = SubscriptionFeeds.super.open(named.getOrDefault(address, address));
+            return new Opened() {
+                @Override public String address() { return there.address(); }
+                @Override public String title() { return title; }
+                @Override public List<ExternalNewsItem> items(NewsSubscription subscription, Instant at) { return there.items(subscription, at); }
+            };
         }
 
         @Override public List<ExternalNewsItem> read(NewsSubscription subscription, Instant at) {
@@ -70,6 +82,31 @@ class NewsSubscriptionsTest {
         assertThrows(IllegalArgumentException.class, () -> subscriptions.subscribeFeed("http://world.example.test/rss", "", "", NewsSubscription.USER));
         assertTrue(subscriptions.list().isEmpty());
         assertTrue(store.load().isEmpty());
+    }
+
+    @Test
+    void aWebPageIsFollowedThroughTheFeedItNames() {
+        pages.put("https://world.example.test/rss", List.of("one"));
+        named.put("https://world.example.test/", "https://world.example.test/rss");
+        title = "Weltblatt - das erfundene Blatt für die ganze Welt";
+        NewsSubscriptions subscriptions = subscriptions();
+        NewsSubscription made = subscriptions.subscribeFeed("https://world.example.test/", "", "", NewsSubscription.USER);
+        assertEquals("https://world.example.test/rss", made.address(), "from now on the feed is read and never the page");
+        assertEquals("Weltblatt", made.label());
+        assertEquals(1, subscriptions.items(made.id()).size());
+        // The same feed over another way is the same order.
+        assertEquals(made, assertThrows(NewsSubscriptions.AlreadyOrdered.class,
+                () -> subscriptions.subscribeFeed("https://world.example.test/", "Noch einmal", "", NewsSubscription.USER)).subscription());
+        assertEquals(1, requested.size());
+    }
+
+    @Test
+    void theTitleOfAFeedBecomesAShortName() {
+        assertEquals("Musterblatt - Wirtschaft", NewsSubscriptions.brief(" Musterblatt - Wirtschaft "));
+        assertEquals("musterblatt.example", NewsSubscriptions.brief("musterblatt.example - die erste Adresse für erfundene Nachrichten"));
+        assertEquals("Ein Titel, der sehr lang ist und…", NewsSubscriptions.brief("Ein Titel, der sehr lang ist und nirgends eine Pause macht"));
+        assertEquals("", NewsSubscriptions.brief("RSS-Feed"));
+        assertEquals("", NewsSubscriptions.brief(""));
     }
 
     @Test
@@ -157,6 +194,65 @@ class NewsSubscriptionsTest {
         assertEquals(2, source.marketNews(now).size());
         assertEquals(1, requested.size());
         assertThrows(ExternalNewsPort.SwitchedOff.class, () -> source.companyNews("NVDA", now));
+    }
+
+    @Test
+    void everyHeadlineNamesTheOrderThatBroughtIt() {
+        pages.put("https://world.example.test/rss", List.of("one", "two"));
+        pages.put("https://search.example.test/rss?q=tariffs&l=en&c=US", List.of("two", "three"));
+        NewsSubscriptions subscriptions = subscriptions();
+        NewsSubscription world = subscriptions.subscribeFeed("https://world.example.test/rss", "Welt", "", NewsSubscription.USER);
+        now = now.plus(Duration.ofMinutes(1));
+        NewsSubscription search = subscriptions.subscribeSearch("", "tariffs", "en", "US", "", "", NewsSubscription.USER);
+        List<ExternalNewsItem> all = subscriptions.asSource().marketNews(now);
+        assertEquals(List.of("one", "two"), titles(all, world), "an article two orders brought stands there for both");
+        assertEquals(List.of("two", "three"), titles(all, search));
+        assertEquals(java.util.Set.of(world.origin(), search.origin()), subscriptions.origins());
+        assertEquals(search, subscriptions.byOrigin(search.origin()).orElseThrow());
+        assertTrue(NewsSubscription.isOrigin(world.origin()));
+        assertFalse(NewsSubscription.isOrigin(NewsSubscriptions.PROVIDER), "what an older version kept names no order");
+
+        // The number of the last one is given again; what the cancelled one brought does not become that of the new one.
+        subscriptions.unsubscribe(search.id(), NewsSubscription.USER);
+        now = now.plus(Duration.ofMinutes(1));
+        pages.put("https://search.example.test/rss?q=chips&l=en&c=US", List.of("four"));
+        NewsSubscription next = subscriptions.subscribeSearch("", "chips", "en", "US", "", "", NewsSubscription.USER);
+        assertEquals(search.id(), next.id());
+        assertNotEquals(search.origin(), next.origin());
+        assertTrue(subscriptions.byOrigin(search.origin()).isEmpty());
+    }
+
+    private static List<String> titles(List<ExternalNewsItem> items, NewsSubscription subscription) {
+        return items.stream().filter(item -> item.provider().equals(subscription.origin())).map(ExternalNewsItem::title).toList();
+    }
+
+    @Test
+    void whoOrdersTheSameAgainIsLedToWhatRuns() {
+        pages.put("https://world.example.test/rss", List.of("one"));
+        NewsSubscriptions subscriptions = subscriptions();
+        NewsSubscription world = subscriptions.subscribeFeed("https://world.example.test/rss", "Welt", "", NewsSubscription.USER);
+        var again = assertThrows(NewsSubscriptions.AlreadyOrdered.class, () -> subscriptions.subscribeFeed("https://WORLD.example.test/rss", "", "", NewsSubscription.USER));
+        assertEquals(world, again.subscription());
+        assertEquals("Das ist schon abonniert: „Welt“ [abo-1].", again.getMessage());
+    }
+
+    @Test
+    void impatientClicksDoNotAskThePublisherEachTime() {
+        pages.put("https://world.example.test/rss", List.of("one"));
+        NewsSubscriptions subscriptions = subscriptions();
+        subscriptions.subscribeFeed("https://world.example.test/rss", "Welt", "", NewsSubscription.USER);
+        assertEquals(0, subscriptions.readNow("abo-1"));
+        assertEquals(1, requested.size(), "read a moment ago");
+        now = now.plus(Duration.ofMinutes(2));
+        pages.put("https://world.example.test/rss", List.of("two", "one"));
+        assertEquals(1, subscriptions.readNow("abo-1"));
+        assertEquals(2, requested.size());
+
+        pages.remove("https://world.example.test/rss");
+        now = now.plus(Duration.ofMinutes(2));
+        assertThrows(IllegalStateException.class, () -> subscriptions.readNow("abo-1"));
+        pages.put("https://world.example.test/rss", List.of("three"));
+        assertEquals(1, subscriptions.readNow("abo-1"), "after a failure the next attempt is not held back");
     }
 
     @Test
