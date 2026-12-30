@@ -527,6 +527,23 @@ class PracticeBrokerTest {
         same("0", broker.affordable(account, now, d("0.80")).orElseThrow());
     }
 
+    /** A limit above the present price is executed at the present one, and what is bought for less may be too little to be free. */
+    @Test void aPurchaseReckonsWithTheFeeOfThePriceItIsExecutedAt() {
+        market.quote(XETRA, "0.82", "0.83");
+        market.tariff = Money.eur("9.90");
+        market.freeFrom = d("1000");
+        OrderDraft.Builder above = draft(BUY, OrderDraft.Type.LIMIT, "1195").limit(d("0.84"));
+        PracticeCheck.Costs costs = broker.check(account, above.build()).costs().orElseThrow();
+        same("1003.80", costs.value());
+        same("9.90", costs.fee());
+        same("0", broker.check(account, draft(BUY, OrderDraft.Type.LIMIT, "1205").limit(d("0.84")).build()).costs().orElseThrow().fee());
+        // What the money is said to be enough for is accepted.
+        same("1184", broker.affordable(account, above.build(), d("1005")).orElseThrow());
+        broker.place(account, "above", above.build());
+        same("9.90", broker.bookings(account).getLast().fee());
+        same("8998.25", cash());
+    }
+
     /** A purchase that waits for a higher price has to have the money for that one, not for the present one. */
     @Test void theWholeMoneyIsEnoughForThePriceThePurchaseWaitsFor() {
         for (OrderDraft.Builder waiting : List.of(draft(BUY, OrderDraft.Type.STOP, "1").stop(d("125")),

@@ -197,10 +197,26 @@ final class PracticeBook {
     }
 
     /**
+     * What an order may take at most: its highest price and, where a purchase with a limit is executed at once for less, the
+     * fee of that price. The order is worth less then and may be too small to be free.
+     *
+     * @param market the price an execution now would have; {@code null} when none is known
+     */
+    Optional<Charge> most(PracticeOrder.Terms terms, PracticeInstrument instrument, BigDecimal price, BigDecimal market, Instant at, Pricing pricing) {
+        Optional<Charge> highest = charge(terms, instrument, price, at, pricing);
+        boolean atOnce = terms.side() == OrderDraft.Side.BUY && terms.type() == OrderDraft.Type.LIMIT && market != null && market.compareTo(price) < 0;
+        if (!atOnce || highest.isEmpty()) return highest;
+        return highest.map(most -> charge(terms, instrument, market, at, pricing).filter(now -> now.fee().compareTo(most.fee()) > 0)
+                .map(now -> new Charge(most.value(), now.fee(), now.assumed(), most.perEuro())).orElse(most));
+    }
+
+    /**
      * Whole pieces that an amount in euros buys, the fee included; zero when it does not reach for one.
      * Empty while the exchange rate is unknown.
+     *
+     * @param market the price an execution now would have; {@code null} when none is known
      */
-    Optional<BigDecimal> affordable(PracticeOrder.Terms purchase, PracticeInstrument instrument, BigDecimal price, BigDecimal amount,
+    Optional<BigDecimal> affordable(PracticeOrder.Terms purchase, PracticeInstrument instrument, BigDecimal price, BigDecimal market, BigDecimal amount,
                                     Instant at, Pricing pricing) {
         BigDecimal perEuro = instrument.currency().equals("EUR") ? BigDecimal.ONE : pricing.perEuro(instrument.currency()).orElse(null);
         if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
@@ -209,20 +225,20 @@ final class PracticeBook {
         BigInteger none = BigInteger.ZERO;
         BigInteger most = amount.divide(piece, 0, RoundingMode.DOWN).toBigInteger();
         // From a certain amount on some orders cost no fee, so all of it may fit where a little less would not.
-        if (most.signum() == 0 || fits(purchase, most, instrument, price, amount, at, pricing)) return Optional.of(new BigDecimal(most));
+        if (most.signum() == 0 || fits(purchase, most, instrument, price, market, amount, at, pricing)) return Optional.of(new BigDecimal(most));
         // Otherwise the fee grows with the order, and the largest number of pieces that still fits is found by halving.
         while (none.compareTo(most) < 0) {
             BigInteger middle = none.add(most).add(BigInteger.ONE).shiftRight(1);
-            if (fits(purchase, middle, instrument, price, amount, at, pricing)) none = middle;
+            if (fits(purchase, middle, instrument, price, market, amount, at, pricing)) none = middle;
             else most = middle.subtract(BigInteger.ONE);
         }
         return Optional.of(new BigDecimal(none));
     }
 
     /** Whether an amount in euros pays for so many pieces with their fee. */
-    private boolean fits(PracticeOrder.Terms purchase, BigInteger pieces, PracticeInstrument instrument, BigDecimal price, BigDecimal amount,
-                         Instant at, Pricing pricing) {
-        return charge(purchase.pieces(new BigDecimal(pieces)), instrument, price, at, pricing)
+    private boolean fits(PracticeOrder.Terms purchase, BigInteger pieces, PracticeInstrument instrument, BigDecimal price, BigDecimal market,
+                         BigDecimal amount, Instant at, Pricing pricing) {
+        return most(purchase.pieces(new BigDecimal(pieces)), instrument, price, market, at, pricing)
                 .filter(charge -> charge.value().add(charge.fee()).compareTo(amount) <= 0).isPresent();
     }
 
@@ -389,7 +405,7 @@ final class PracticeBook {
         }
         BigDecimal price = conditions.purchasePrice(market);
         if (price == null) return;
-        Optional<Charge> charge = charge(terms, instrument, price, now, pricing);
+        Optional<Charge> charge = most(terms, instrument, price, market, now, pricing);
         if (charge.isEmpty()) return;
         BigDecimal needed = charge.get().value().add(charge.get().fee());
         BigDecimal available = available(pricing, exceptOrder);
