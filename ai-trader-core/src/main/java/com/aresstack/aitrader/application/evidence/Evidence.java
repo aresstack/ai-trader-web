@@ -63,6 +63,11 @@ public interface Evidence {
 
     EvidenceStatus status();
 
+    /** Whether the answers rest on the rules in force; false from a change of the rules until everything is measured anew. */
+    default boolean current() {
+        return true;
+    }
+
     /** Stops the measurement where it is, until {@link #resume} or the next start of the application. What is measured can still be read. */
     default void pause() {
     }

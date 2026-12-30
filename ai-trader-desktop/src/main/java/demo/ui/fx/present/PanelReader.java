@@ -409,7 +409,7 @@ public final class PanelReader {
 
     private static String nameOfButton(ButtonBase button) {
         // A value on a button, e.g. "5 min", says what is chosen and not what the button is for.
-        String own = button instanceof ValueChip ? null : spoken(button.getText());
+        String own = button instanceof ValueChip ? null : spoken(AdvisorMay.words(button));
         // "https://www.example.com/aktien/…" is an address nobody says aloud: the tooltip or the site names the link.
         if (own != null && ADDRESS.matcher(own.strip()).matches()) {
             return firstNonBlank(address(tip(button)) ? null : tip(button), address(button.getAccessibleText()) ? null : button.getAccessibleText(), site(own));
