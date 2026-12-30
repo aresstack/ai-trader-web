@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.school.Act;
@@ -56,6 +57,8 @@ final class LessonStage {
             Act.Example.SHARE, "DEMOA1", Act.Example.US_SHARE, "DEMOU1", Act.Example.INDEX, "Demo-Index 12");
     /** The colour of the frame an advisor points with, so that what is drawn reads as pointing too. */
     private static final DrawingStyle STYLE = DrawingStyle.DEFAULT.withColour("#f5a623").withWidth(2);
+    /** The width of the windows at the side as long as nobody changes it, and the one with room for a table. */
+    private static final double USUAL_SIDE = 300, WIDE_SIDE = 560;
 
     private final SchoolStore store;
     private final FxPerspectives perspectives;
@@ -69,7 +72,7 @@ final class LessonStage {
     private final Map<Act.Draw, List<String>> drawn = new HashMap<>();
     /** The user's own windows that fill the desk while something is shown in them. */
     private final Set<String> widened = new java.util.LinkedHashSet<>();
-    /** Puts an indicator back that was shown or hidden in a chart of the user's; on the JavaFX thread. */
+    /** Puts back what was changed besides settings, such as an indicator in a chart of the user's; on the JavaFX thread. */
     private final List<Runnable> undo = new ArrayList<>();
     private final Instrument worksWith;
     private String home;
@@ -225,16 +228,21 @@ final class LessonStage {
         }
     }
 
-    /** A narrow window leaves columns out. Before one of them is pointed at, its window fills the desk. */
+    /** A narrow window leaves columns out. Before one of them is pointed at, its window fills the desk or its side gets wider. */
     void makeRoom(Act.Point point) {
         String window = hands.window(point.window()).orElse("");
         if (window.isEmpty() || !hands.cramped(window, point.target())) return;
-        try {
+        ToolArrangement tools = Fx.call(() -> perspectives.active().state().tools());
+        String side = tools.slotOf(window).map(ToolArrangement::side).orElse(null);
+        if (side == null) {
             hands.maximise(window, true);
             if (!separate) widened.add(window);
-        } catch (IllegalArgumentException besideTheDesk) {
-            // A window at the side stays as narrow as the user has made it.
+            return;
         }
+        double width = tools.width(side, USUAL_SIDE);
+        if (width >= WIDE_SIDE) return;
+        execute(new WorkspaceCommand.ResizeTools(side, WIDE_SIDE, null));
+        undo.add(() -> perspectives.execute(new WorkspaceCommand.ResizeTools(side, width, null)));
     }
 
     private void restore() {

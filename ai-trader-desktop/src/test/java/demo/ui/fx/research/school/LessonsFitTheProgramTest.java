@@ -6,8 +6,6 @@ import com.aresstack.aitrader.domain.school.HowTo;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
 import demo.ui.fx.DemoDesk;
-import demo.ui.fx.present.Move;
-import demo.ui.fx.present.Stagehand;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -23,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -31,13 +28,14 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Every lesson, every instruction and the place of every term still fit the program: all of them are played through in
- * demo mode, without a voice. What a window no longer has is named with title and step, so that a renamed setting is
- * noticed here and not by whoever wants to learn.
+ * Every lesson, every instruction and the place of every term still fit the program: they are played through in demo
+ * mode, without a voice. What a window no longer has is named with title and step, so that a renamed setting is noticed
+ * here and not by whoever wants to learn.
  *
- * <p>Usually those about the same windows share a perspective, so that a window opens only once.
- * {@code -Daitrader.school.only=<ids>} plays these alone and {@code -Daitrader.school.fresh=true} all of them as the user
- * gets them, each in a new perspective; then {@code build/school-check/} also tells what was framed.</p>
+ * <p>To be quick, lessons about the same windows share a perspective, and of what instructions and terms point at it is
+ * only looked whether it is there. {@code -Daitrader.school.only=<ids>} plays these alone and
+ * {@code -Daitrader.school.fresh=true} all of them just as the user gets them; then {@code build/school-check/} also
+ * tells what was framed.</p>
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class LessonsFitTheProgramTest {
@@ -69,28 +67,18 @@ class LessonsFitTheProgramTest {
     }
 
     @Test void everyInstruction() throws Exception {
-        all("howto", school.schooling().library().howTos().stream().filter(howTo -> !howTo.steps().isEmpty()).toList(), HowTo::id, LessonScript::of);
+        looked("howto", school.schooling().library().howTos().stream().filter(howTo -> !howTo.steps().isEmpty()).toList(), HowTo::id, LessonScript::of);
     }
 
     @Test void thePlaceOfEveryTerm() throws Exception {
-        Map<String, List<GlossaryTerm>> places = new TreeMap<>();
-        for (GlossaryTerm term : school.schooling().library().terms()) {
-            if (term.show() != null && !BEING_REBUILT.contains(term.show().window())) places.computeIfAbsent(term.show().window(), window -> new ArrayList<>()).add(term);
-        }
-        Stagehand hands = Stagehand.get();
-        List<String> problems = new ArrayList<>();
-        int number = 0;
-        for (Map.Entry<String, List<GlossaryTerm>> place : places.entrySet()) {
-            if (!mine(number++, places.size(), place.getKey())) continue;
-            String window = place.getKey();
-            // The window is there once for all of its terms; only what is missing then is looked for as the user gets it.
-            problems.addAll(check.problems(new LessonScript(window, "handel", null, "", List.of(new LessonStep.Say("Auf.", List.of(new Act.Open(window, null)), "")))));
-            if (!hands.offers(window)) continue;
-            for (GlossaryTerm term : place.getValue()) {
-                if (hands.missing(Move.point(window, term.show().target(), term.show().table())).isPresent()) problems.addAll(check.problems(LessonScript.of(term)));
-            }
-        }
-        report("terms", problems, List.of());
+        looked("terms", school.schooling().library().terms().stream().filter(term -> term.show() != null && !BEING_REBUILT.contains(term.show().window())).toList(),
+                GlossaryTerm::term, LessonScript::of);
+    }
+
+    /** What only shows something need not be played one by one, unless that is wanted. */
+    private static <T> void looked(String name, List<T> things, Function<T, String> id, Function<T, LessonScript> script) throws Exception {
+        if (FRESH) all(name, things, id, script);
+        else report(name, check.problems(things.stream().map(script).toList()), List.of());
     }
 
     /** Whether this run is to play it. */

@@ -11,8 +11,15 @@ import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -69,6 +76,68 @@ final class LessonCheck {
         if (played++ % TOGETHER == 0) renew();
         // Among the windows of other lessons something may have no room. What counts is what the user gets.
         return problems(script, shared).isEmpty() ? List.of() : problems(script, null);
+    }
+
+    /**
+     * Whether everything these show is there, without playing each of them: a window is opened once for all that is
+     * looked for in it. Only what is missing then, or has to be done, is played as the user gets it.
+     */
+    List<String> problems(Collection<LessonScript> scripts) {
+        Map<Act.Open, Map<Act, Set<LessonScript>>> places = new TreeMap<>(Comparator.comparing(open -> open.window() + " " + open.example()));
+        Set<LessonScript> toPlay = new LinkedHashSet<>();
+        for (LessonScript script : scripts) {
+            Map<String, Act.Open> opened = new HashMap<>();
+            for (LessonStep step : script.steps()) {
+                if (!(step instanceof LessonStep.Say say)) {
+                    toPlay.add(script);
+                    continue;
+                }
+                for (Act act : say.acts()) {
+                    if (act instanceof Act.Open open) opened.put(open.window(), open);
+                    if (act instanceof Act.Draw || act instanceof Act.Indicator) toPlay.add(script);
+                    places.computeIfAbsent(opened.getOrDefault(act.window(), new Act.Open(act.window(), null)), window -> new LinkedHashMap<>())
+                            .computeIfAbsent(act, some -> new LinkedHashSet<>()).add(script);
+                }
+            }
+        }
+        places.forEach((open, acts) -> toPlay.addAll(missing(open, acts)));
+        return toPlay.stream().flatMap(script -> problems(script, null).stream()).toList();
+    }
+
+    /** Those that need something this window does not have. */
+    private Set<LessonScript> missing(Act.Open open, Map<Act, Set<LessonScript>> acts) {
+        Set<LessonScript> without = new LinkedHashSet<>();
+        Stagehand hands = Stagehand.get();
+        if (!hands.offers(open.window())) {
+            acts.values().forEach(some -> some.forEach(script -> coming(open.window(), script.title())));
+            return without;
+        }
+        if (played++ % TOGETHER == 0) renew();
+        LessonStage stage = new LessonStage(store, perspectives, hands, new LessonGoals(context, perspectives, hands), false, List.of());
+        stage.enter(shared);
+        try {
+            hands.make(stage.move(open), false);
+            List<Act> left = new ArrayList<>(acts.keySet());
+            soon(() -> {
+                left.removeIf(act -> {
+                    if (act instanceof Act.Point point) stage.makeRoom(point);
+                    return hands.missing(stage.move(act)).isEmpty();
+                });
+                return left.isEmpty();
+            });
+            left.forEach(act -> without.addAll(acts.get(act)));
+        } catch (RuntimeException broken) {
+            acts.values().forEach(without::addAll);
+        }
+        return without;
+    }
+
+    private void coming(String window, String title) {
+        coming.add(name(window) + " (" + window + "): " + title);
+    }
+
+    private static String name(String window) {
+        return window.equals(Act.MAIN) ? "AiTrader" : LessonStage.kind(window).map(PanelKind::label).orElse(window);
     }
 
     private void renew() {
@@ -160,7 +229,7 @@ final class LessonCheck {
                 default -> "";
             };
             if (!about.isEmpty() && !hands.offers(about)) {
-                coming.add(name(about) + " (" + about + "): " + where.replaceFirst(", Schritt \\d+: $", ""));
+                coming(about, where.replaceFirst(", Schritt \\d+: $", ""));
                 return;
             }
             try {
@@ -204,10 +273,6 @@ final class LessonCheck {
 
         private String gone(String window, String target) {
             return "Im Fenster „" + name(window) + "“ gibt es „" + target + "“ nicht mehr. ";
-        }
-
-        private String name(String window) {
-            return window.equals("main") ? "AiTrader" : LessonStage.kind(window).map(PanelKind::label).orElse(window);
         }
     }
 }
