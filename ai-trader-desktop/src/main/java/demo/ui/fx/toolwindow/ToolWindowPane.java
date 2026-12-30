@@ -1,13 +1,12 @@
 package demo.ui.fx.toolwindow;
 
+import demo.ui.fx.ui.FittedContent;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.PanelHeader;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.Region;
-import javafx.scene.shape.Rectangle;
 
 /**
  * Header plus content of one open tool window. The content node belongs to the panel instance
@@ -47,7 +46,7 @@ final class ToolWindowPane extends BorderPane {
             header.setCentre(own.centre(), own.beside(), own.controls());
         }
         setTop(header);
-        setCenter(new Fitted(content));
+        setCenter(new FittedContent(content));
         // The column decides the width. A content that asks for more must not push the window
         // out of its column, where it would lie over its neighbours.
         setMinWidth(0);
@@ -64,48 +63,7 @@ final class ToolWindowPane extends BorderPane {
 
     /** Give the content back so another container can take it without a stale parent. */
     void release() {
-        if (getCenter() instanceof Fitted fitted) fitted.release();
+        if (getCenter() instanceof FittedContent fitted) fitted.release();
         setCenter(null);
-    }
-
-    /**
-     * Gives the content exactly the room the window has, whatever minimum the content asks for,
-     * and cuts off what still does not fit.
-     */
-    private static final class Fitted extends Region {
-        private final Node content;
-
-        Fitted(Node content) {
-            this.content = content;
-            getChildren().add(content);
-            Rectangle clip = new Rectangle();
-            clip.widthProperty().bind(widthProperty());
-            clip.heightProperty().bind(heightProperty());
-            setClip(clip);
-        }
-
-        void release() {
-            getChildren().clear();
-        }
-
-        @Override protected double computeMinWidth(double height) {
-            return 0;
-        }
-
-        @Override protected double computeMinHeight(double width) {
-            return 0;
-        }
-
-        @Override protected double computePrefWidth(double height) {
-            return content.prefWidth(height);
-        }
-
-        @Override protected double computePrefHeight(double width) {
-            return content.prefHeight(width);
-        }
-
-        @Override protected void layoutChildren() {
-            if (content.getParent() == this) content.resizeRelocate(0, 0, getWidth(), getHeight());
-        }
     }
 }
