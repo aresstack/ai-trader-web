@@ -64,7 +64,7 @@ public enum ReminderTime {
     public String title(CalendarItem item) {
         ZonedDateTime moment = moment(item);
         LocalDate then = moment == null ? item.day() : moment.toLocalDate();
-        String what = item.group().company() ? item.title() + ": " + item.group().label() : item.title();
+        String what = item.group().security() ? item.title() + ": " + item.group().label() : item.title();
         return what + " " + EventPhrases.on(item.moment(), then);
     }
 }

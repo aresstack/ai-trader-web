@@ -129,7 +129,7 @@ class EventCalendarViewTest {
             await("the former reports", () -> text(view, "#events-detail").contains("Kurs nach den letzten Berichten"));
 
             String detail = text(view, "#events-detail");
-            assertTrue(detail.startsWith("Nordlicht Energy\nAuf der Merkliste „Beobachtet“\n"), detail);
+            assertTrue(detail.startsWith("Nordlicht Energy\nAuf der Watchlist „Beobachtet“\n"), detail);
             assertTrue(detail.contains("Quartalszahlen morgen, 20. Januar\nNach Börsenschluss (ab 22:00 Uhr)"), detail);
             assertTrue(detail.contains("Der Kurs bewegt sich nach Zahlen meist um 5,5 %, zuletzt um −9 %. Nach 5 der letzten 8 Berichte ging es aufwärts."), detail);
             assertTrue(detail.contains("Gewinn je Aktie\n1,20 $"), detail);
@@ -362,6 +362,27 @@ class EventCalendarViewTest {
 
     private static String section(EventSection section) {
         return ((Pane) section.node()).getChildren().stream().filter(Label.class::isInstance).map(node -> ((Label) node).getText()).collect(Collectors.joining("\n"));
+    }
+
+    @Test void theLastDayOfAnOwnWarrantStandsAmongTheDates() throws Exception {
+        try (CalendarBench bench = bench(home)) {
+            bench.watchWarrant("Call Nordlicht 100", THURSDAY);
+            EventCalendarView view = bench.open(1180, 640);
+            // Whoever has the warrant is concerned by the report of the company behind it as well.
+            assertEquals(List.of("Nordlicht Energy", "Call Nordlicht 100"), tiles(view));
+            assertTrue(text(view, ".week-board").contains("Call Nordlicht 100\nLetzter Tag"), text(view, ".week-board"));
+
+            click(view, tile(view, "Call Nordlicht 100"));
+            String detail = text(view, "#events-detail");
+            assertTrue(detail.startsWith("Call Nordlicht 100\nAuf der Watchlist „Scheine“\n"), detail);
+            assertTrue(detail.contains("Letzter Tag am Donnerstag, 21. Januar\n"), detail);
+            assertTrue(detail.contains("Wer das nicht abwarten will, verkauft vorher.") && detail.contains("Quelle: Bedingungen des Scheins"), detail);
+
+            pick(view, "#events-selection", "Verfallstage");
+            assertTrue(tiles(view).contains("Call Nordlicht 100"), tiles(view).toString());
+            pick(view, "#events-selection", "Quartalszahlen");
+            assertFalse(tiles(view).contains("Call Nordlicht 100"));
+        }
     }
 
     @Test void aDividendSaysUntilWhenOneHasToBuy() throws Exception {

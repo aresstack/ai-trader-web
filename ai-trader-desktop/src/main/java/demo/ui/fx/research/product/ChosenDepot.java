@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.account.AccountOverviewController;
 import javafx.beans.property.ReadOnlyObjectProperty;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -50,8 +51,10 @@ final class ChosenDepot implements Holdings {
         return accounts == null || accounts.practice().isEmpty() ? bank : new ChosenDepot(bank, accounts.practice().get(), accounts.selectedProperty());
     }
 
+    /** With the fee of the purchase, as the depot window counts; that sum is in euros and says nothing about another currency. */
     static Held held(PracticePosition position) {
-        return new Held(InstrumentRef.of(position.instrument()), new Holding(position.quantity(), Optional.ofNullable(position.entry())));
+        BigDecimal cost = "EUR".equals(position.listing().currency()) ? position.averageCost() : position.entry();
+        return new Held(InstrumentRef.of(position.instrument()), new Holding(position.quantity(), Optional.ofNullable(cost)));
     }
 
     private List<Held> read(AccountId chosen) {

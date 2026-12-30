@@ -60,7 +60,7 @@ public final class CalendarFile {
     }
 
     static String title(CalendarItem item) {
-        String what = item.group().company() ? item.title() + ": " + item.group().label() : item.title();
+        String what = item.group().security() ? item.title() + ": " + item.group().label() : item.title();
         if (item.estimated()) return what + " (geschätzt)";
         GermanMoment moment = item.moment();
         return moment.exact() || moment.shortText().isEmpty() ? what : what + " (" + moment.shortText() + " Uhr)";
