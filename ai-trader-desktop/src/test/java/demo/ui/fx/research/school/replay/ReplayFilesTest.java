@@ -2,6 +2,7 @@ package demo.ui.fx.research.school.replay;
 
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
+import com.aresstack.aitrader.domain.finder.ProductRules.Rule;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplayRecord;
 import com.aresstack.aitrader.domain.replay.ReplayResult;
@@ -25,8 +26,10 @@ class ReplayFilesTest {
                 LocalDate.of(2019, 5, 6), new ReplayResult(Ending.STOPPED, -7.25, -1.05, 3, 101.5, 9, 95, 4.5, 1.25, false, 0.5, 3.5, 6.75, 2.1, true));
         ReplayRecord left = new ReplayRecord(ReplayExercise.BREAKOUT, 1, Instant.parse("2026-03-02T19:35:00Z"), "DEMO0002", "Erfundene Bahnen",
                 LocalDate.of(2020, 1, 7), new ReplayResult(Ending.LEFT, 0, Double.NaN, 0, Double.NaN, 0, Double.NaN, -12, -2, true, 0.6, 0, -11, Double.NaN, false));
-        new ReplayFiles(folder).save(List.of(bought, left));
-        assertEquals(List.of(bought, left), new ReplayFiles(folder).load());
+        ReplayRecord warrant = new ReplayRecord(ReplayExercise.WARRANT, 1, Instant.parse("2026-03-02T19:40:00Z"), "DEMO0003", "Erfundene Mühlen",
+                LocalDate.of(2021, 2, 1), new ReplayResult(Ending.LAST_DAY, -80, Double.NaN, 0, 100, 20, 97, -20, -40, false, 0.333333, 5, 0, Double.NaN, false, Rule.TERM));
+        new ReplayFiles(folder).save(List.of(bought, left, warrant));
+        assertEquals(List.of(bought, left, warrant), new ReplayFiles(folder).load());
     }
 
     @Test void whatCannotBeReadIsLeftOutAndTheRestStays() throws Exception {

@@ -49,11 +49,11 @@ The existing isolated login browser test and the settings persistence/reset test
 
 Der Nutzer bestätigte im Live-Browser, dass der Cookie-Banner automatisch geschlossen und die Eingabefelder ausgefüllt werden. Die automatische Anmeldung klickt nun nach erneuter Prüfung beider Werte und des Formularziels genau einmal auf die konfigurierte Anmeldeschaltfläche. Bei Abweichungen bleibt die manuelle Anmeldung möglich. Der isolierte Browsertest mit synthetischen Daten bestätigt genau eine Formularübermittlung nach Entfernen des Overlays. Der vollständige Live-Login einschließlich photoTAN steht noch aus. Es wurde kein echter Anmeldeversuch durch den Test ausgelöst.
 
-## Optionaler Headless-Modus
+## Anmeldung ohne Browserfenster (Headless)
 
-Unter Einstellungen > Anmeldung ist Headless nur bei aktivierter automatischer Anmeldung auswählbar. Standardmäßig ist Headless ausgeschaltet. Beim Deaktivieren der automatischen Anmeldung wird Headless ebenfalls deaktiviert. Die Einstellung wird lokal gespeichert und bei der nächsten Verbindung berücksichtigt.
+Unter Einstellungen > Anmeldung ist „Ohne Browserfenster anmelden“ nur bei aktivierter automatischer Anmeldung auswählbar. Standardmäßig ist es ausgeschaltet. Beim Deaktivieren der automatischen Anmeldung wird es ebenfalls deaktiviert. Die Einstellung wird lokal gespeichert und bei der nächsten Verbindung berücksichtigt.
 
-Der Browser wird ohne sichtbares Fenster gestartet, sofern KeePass Anmeldedaten bereitstellt. Sind diese vor Browserstart nicht verfügbar, wird eine sichtbare manuelle Anmeldung angeboten. Scheitert die automatische Formularübermittlung im Headless-Modus, wird kein weiterer automatischer Versuch gestartet; der Nutzer kann Headless deaktivieren und bewusst erneut verbinden. photoTAN bleibt manuell. Weitere notwendige Bankdialoge können einen sichtbaren Browser erfordern.
+Der Browser wird ohne sichtbares Fenster gestartet, sofern KeePass Anmeldedaten bereitstellt. Sind diese vor Browserstart nicht verfügbar, wird eine sichtbare manuelle Anmeldung angeboten. Scheitert die automatische Formularübermittlung im Headless-Modus, wird kein weiterer automatischer Versuch gestartet; der Nutzer kann das Häkchen entfernen und bewusst erneut verbinden. Warum eine Anmeldung nicht zustande kam, sagt `LoginTrouble` in Worten für den Nutzer. photoTAN bleibt manuell. Weitere notwendige Bankdialoge können einen sichtbaren Browser erfordern.
 
 Der vollständige Headless-Live-Login wurde noch nicht bestätigt.
 

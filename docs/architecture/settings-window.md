@@ -33,7 +33,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | `SettingsSection` | eine Karte mit den erlaubten Zeilenarten: `row`, `check`, `choice`, `line`, `buttons`, `wide` |
 | `InfoSign` | das kleine i: Tooltip beim Zeigen, sofort beim Klick |
 | `SettingsNav` | die Reiter links |
-| `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
+| `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite, `show(owner, "access/access-finnhub")` rollt dort zu einem Bedienelement; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
 | `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
 | `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
 
