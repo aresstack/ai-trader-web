@@ -2,7 +2,6 @@
    the theme tokens; the map's own colours are computed by ColorScale. */
 .market-up { -fx-text-fill: -at-up; }
 .market-down { -fx-text-fill: -at-down; }
-.table-row-cell:selected .market-up, .table-row-cell:selected .market-down { -fx-text-fill: -at-text; }
 .table-row-cell.screener-hit { -fx-border-color: transparent transparent transparent #ffd23f; -fx-border-width: 0 0 0 3; }
 .market-banner { -fx-background-color: -at-accent-soft; -fx-text-fill: -at-text; -fx-font-size: 11px; }
 .market-empty .label { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
