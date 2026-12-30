@@ -48,10 +48,16 @@ Mehrere Käufe und Verkäufe rechnet `CurrencySplit`: `held` für das, was noch 
 | Depot | Positionswert aus einem Kurs in fremder Währung, wenn die Bank keinen Wert nennt; Spalte „davon Währung“ für den Anteil des Wechselkurses am Gewinn |
 | Gewichte im Indexbeitrag unter dem Chart | Marktkapitalisierungen und Kurse der Mitglieder in der Währung, in der die meisten vorliegen (`OneCurrency`) |
 | Einstandslinie im Chart | Einstand aus Depot oder Übungskonto in der Währung des Charts, zum aktuellen Kurs |
-| Kursalarm „Abstand zum Einstand“ | Einstand in der Währung des Kurses, zum aktuellen Kurs; im Gedächtnis bleibt der gezahlte Betrag |
+| Kursalarm „Abstand zum Einstand“ und Vorschlag „Einstand“ | Einstand in der Währung des Kurses, zum aktuellen Kurs; im Gedächtnis bleibt der gezahlte Betrag |
+| Hinweis „im Depot“ in der Watchlist | Kurs in der Währung des Depots, verglichen mit dem gezahlten Preis |
+| Aktienüberblick: Spanne, Kursziele, ähnliche Werte | in der Währung des Kurses, den der Nutzer sieht (`PageCurrency`) |
+| Aktienüberblick und Handelsideen: KGV, KUV, Dividendenrendite, Abstand zum Kursziel | Kurs in der Währung, in der die Firma berichtet (`SharePrices`): heute zum aktuellen Kurs, frühere Jahre zum Kurs am Ende des Geschäftsjahrs |
+| Kursziele einzelner Analysten | in der Währung, in der die meisten lauten; ein Ziel ohne Wechselkurs zählt nicht mit, statt den Durchschnitt zu verfälschen |
 | Dividenden von Basiswerten | Ausschüttung in einer anderen Währung als der Kurs, zum Kurs des Bewertungstags; ohne Kurs zählt die Dividendenrendite |
 
 Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.
+
+Eine Ausnahme gibt es bei Zahlen je Aktie: Berichtet eine Firma mit amerikanischer ISIN nicht in Dollar, ist das Papier ein Hinterlegungsschein. Er kann für mehrere Aktien oder für einen Teil einer Aktie stehen (bei TSMC einer für fünf). Gewinn und Dividende je Aktie werden dann nicht gegen seinen Kurs gerechnet, es bleibt die Zahl des Anbieters.
 
 ## Ablage und Quelle
 

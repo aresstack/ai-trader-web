@@ -1,5 +1,9 @@
 package com.aresstack.aitrader.application.briefing;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
@@ -10,9 +14,12 @@ import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.aresstack.aitrader.domain.insider.InsiderTransactionType;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import static com.aresstack.aitrader.application.briefing.Samples.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,6 +43,27 @@ class OpinionSummaryTest {
         assertEquals(number("120.00"), summary.targets().average());
         assertEquals(2, summary.advice().total(), "a call three years old describes another company");
         assertEquals("Demo Bank stuft auf Kaufen hoch, Kursziel 140,00 $", summary.latest().text());
+    }
+
+    @Test void targetsInPenceEurosAndDollarsAreAveragedInOneCurrency() {
+        // Of a share of London some houses speak pence, others euros.
+        List<AnalystRating> ratings = List.of(rating("Demo Bank", "3200", "GBX"), rating("Demo Research", "36", "EUR"), rating("Demo Capital", "3000", "GBX"),
+                rating("Demo Invest", "33", "GBP"), rating("Demo Alt", "300", "NOK"), rating("Demo Kronen", "290", "Kronen"));
+        CurrencyRates rates = new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB", List.of(TODAY.minusDays(1)),
+                Map.of("GBP", new double[]{0.8}))), Clock.fixed(Instant.parse("2026-03-04T19:30:00Z"), ZoneId.of("Europe/Berlin")), Runnable::run);
+        OpinionSummary.Targets targets = OpinionSummary.of(opinions(null, ratings), null, TODAY, rates).targets();
+        assertEquals("GBX", targets.currency(), "most of them are in pence");
+        assertEquals(number("2880.00"), targets.low(), "36 euros are 28.80 pounds");
+        assertEquals(number("3300.00"), targets.high(), "33 pounds");
+        assertEquals(number("3095.00"), targets.average(), "3200, 2880, 3000 and 3300; for Norway there is no rate, and which kronen are meant nobody knows");
+        OpinionSummary.Targets alone = OpinionSummary.of(opinions(null, ratings), null, TODAY).targets();
+        assertEquals(number("3166.67"), alone.average(), "3200, 3000 and 3300: pence and pounds need no rate");
+        assertEquals(number("3100.00"), opinions(null, ratings).derived().orElseThrow().averageTarget(), "the count of the calls alone knows pence only");
+        assertEquals(6, opinions(null, ratings).derived().orElseThrow().analystCount());
+    }
+
+    private static AnalystRating rating(String house, String target, String currency) {
+        return new AnalystRating(house, TODAY.minusDays(3), Recommendation.BUY, "", null, number(target), currency, "");
     }
 
     @Test void insidersAreCountedByPersonAndOnlyTheirOwnTrades() {
