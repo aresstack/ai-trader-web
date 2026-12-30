@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.finder.AnswerText;
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Ui;
@@ -61,6 +62,7 @@ final class ProductPane extends VBox {
             button.setMaxHeight(Ui.CONTROL_HEIGHT);
         }
         practise.setTooltip(new Tooltip("Füllt die Ordermaske im Übungskonto aus. Gesendet wird erst, wenn du es dort sagst."));
+        AdvisorMay.press(practise);
         buy.setTooltip(new Tooltip("Füllt die Ordermaske für das gewählte Depot aus. Gesendet wird nichts."));
         alarm.setId("finder-alarm");
         watch.setId("finder-watch");

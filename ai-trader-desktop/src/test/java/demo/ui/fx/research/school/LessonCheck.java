@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 final class LessonCheck {
     /** So long the program may take until a setting stands or a task is noticed, in milliseconds. */
     private static final long PATIENCE = 4_000;
+    private static final Set<String> SWITCHED = Set.of("an", "aus");
     /** So many share a perspective one after the other. With more of them the many open windows slow each other down. */
     private static final int TOGETHER = 8;
 
@@ -101,7 +102,7 @@ final class LessonCheck {
                 }
                 for (Act act : say.acts()) {
                     if (act instanceof Act.Open open) opened.put(open.window(), open);
-                    if (act instanceof Act.Draw || act instanceof Act.Indicator) toPlay.add(script);
+                    if (act instanceof Act.Draw || act instanceof Act.Indicator || act instanceof Act.Press) toPlay.add(script);
                     places.computeIfAbsent(opened.getOrDefault(act.window(), new Act.Open(act.window(), null)), window -> new LinkedHashMap<>())
                             .computeIfAbsent(act, some -> new LinkedHashSet<>()).add(script);
                 }
@@ -275,8 +276,9 @@ final class LessonCheck {
                 }
                 if (move instanceof Move.Set set) {
                     String window = hands.window(set.window()).orElse(set.window());
-                    // What is typed may be written another way afterwards; a choice stands on what was chosen.
-                    if (!hands.options(window, set.setting()).isEmpty() && !soon(() -> stands(window, set))) {
+                    // What is typed may be written another way afterwards; a choice or a switch stands on what was chosen.
+                    boolean chosen = SWITCHED.contains(set.value()) || !hands.options(window, set.setting()).isEmpty();
+                    if (chosen && !soon(() -> stands(window, set))) {
                         report("„" + set.setting() + "“ steht danach auf „" + hands.value(window, set.setting()).orElse("") + "“ statt auf „" + set.value() + "“.");
                     }
                 }

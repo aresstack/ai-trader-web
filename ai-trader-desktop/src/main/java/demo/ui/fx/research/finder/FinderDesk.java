@@ -31,6 +31,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -42,6 +43,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the share it was said for.
  */
 public final class FinderDesk {
+    /** What the windows show of all this, by its name there; it comes back with {@link #rehearse} and need not be set again. */
+    public static final Set<String> SETTINGS = Set.of("Ich erwarte: Die Aktie", "Kursziel", "Bis wann", "Stopp", "Produktart", "Emittent");
     private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", CRITERIA = "criteria.";
 
     private final DesktopContext context;
@@ -258,6 +261,39 @@ public final class FinderDesk {
         List<ProductFamily> families = new ArrayList<>(kinds.possible(opinion.view(), underlying.isIndex()));
         families.sort(Comparator.comparing(family -> family.product() != profile().preferred()));
         return new Request(underlying, opinion, currencies.getOrDefault(key(underlying), ""), families, issuer(), errand == null ? null : errand.limits());
+    }
+
+    // ── Shown to the user ───────────────────────────────────────
+
+    /** All that is said and looked for. @param chosen null for the choices that are kept on disk */
+    private record Talk(Map<String, Opinion> said, Map<String, String> currencies, Map<String, Errand> errands, Opinion habit, Map<String, String> chosen) {
+    }
+
+    /**
+     * Lets somebody show the search, e.g. a lesson, without touching what the user has said and chosen: whatever is
+     * said and chosen from now on applies until the returned step is run, and is never written down. Running it brings
+     * the user's own back; running it once more goes on with what was shown.
+     *
+     * @param afresh whether it begins as on the first day; otherwise with what the user has said
+     */
+    public Runnable rehearse(boolean afresh) {
+        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of())
+                : new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), habit, choices.all()))};
+        return () -> other[0] = turnTo(other[0]);
+    }
+
+    /** @return what applied until now */
+    private Talk turnTo(Talk next) {
+        Talk before = new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), habit, choices.show(next.chosen()));
+        said.clear();
+        said.putAll(next.said());
+        currencies.clear();
+        currencies.putAll(next.currencies());
+        errands.clear();
+        errands.putAll(next.errands());
+        habit = next.habit();
+        tell();
+        return before;
     }
 
     // ── Telling the windows ─────────────────────────────────────

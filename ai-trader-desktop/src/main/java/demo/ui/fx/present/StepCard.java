@@ -54,6 +54,8 @@ public final class StepCard {
     private Scene scene;
     /** Which of the places it stands at; a place is kept while it is good enough, so the card does not jump about. */
     private int place = -1;
+    /** What was framed when that place was chosen; beside something else it is chosen anew. */
+    private Node framed;
     /** Where the user has put it; null while it finds its place itself. */
     private double[] put;
     private double grabX, grabY;
@@ -191,6 +193,10 @@ public final class StepCard {
             leave();
             enter(wanted);
             if (layer == null) return;
+        }
+        if (target != framed) {
+            framed = target;
+            place = -1;
         }
         // Above the frame and above every window that came to the front meanwhile.
         var children = layer.getChildren();

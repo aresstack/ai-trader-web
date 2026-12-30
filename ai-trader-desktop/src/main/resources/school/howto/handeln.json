@@ -213,9 +213,9 @@
     "question": "Wie plane ich einen Teilverkauf?",
     "also": ["Hälfte verkaufen", "Teilgewinn", "gestaffelt aussteigen", "Rest laufen lassen"],
     "window": "trade_plan",
-    "answer": "Klapp im Handelsplan „Verkauf in Teilen“ auf und trag ein, wie viele Stück zu welchem Kurs weggehen sollen. Mit „Weiteren Verkauf planen“ kommt die nächste Stufe dazu.\nBedenk, dass jede Stufe wieder eine Gebühr kostet.",
+    "answer": "Speicher zuerst den Handelsplan. Dann klappst du darin „Verkauf in Teilen“ auf und trägst ein, wie viele Stück zu welchem Kurs weggehen sollen. Mit dem Plus kommt die nächste Stufe dazu.\nBedenk, dass jede Stufe wieder eine Gebühr kostet.",
     "steps": [
-      {"say": "Unter „Verkauf in Teilen“ planst du jede Stufe einzeln. Dieser Knopf legt die nächste an.", "do": [{"open": {"window": "trade_plan"}}, {"set": {"window": "trade_plan", "setting": "Verkauf in Teilen", "value": "an"}}, {"point": {"window": "trade_plan", "target": "Weiteren Verkauf planen"}}]}
+      {"say": "Unter „Verkauf in Teilen“ planst du jede Stufe einzeln. Aufklappen kannst du das, sobald der Plan gespeichert ist.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Verkauf in Teilen"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },

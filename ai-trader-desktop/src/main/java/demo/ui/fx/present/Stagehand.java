@@ -323,9 +323,13 @@ public final class Stagehand {
         return quietly(() -> lookAt(window).selectedRow(text(table)));
     }
 
-    /** Leaves no row of a table selected, so that the user has one to choose. */
+    /**
+     * Leaves no row of a table selected, so that the user has one to choose. Many windows choose one themselves once
+     * they have fetched what they show; that is waited for.
+     */
     public void unselect(String window, String table) {
         String id = panelId(window);
+        settle(id);
         onFx(() -> {
             look(id).unselect(text(table));
             return null;
@@ -508,6 +512,11 @@ public final class Stagehand {
             lookAt(window).check(setting, value);
             return null;
         });
+    }
+
+    /** Whether the window has a button of exactly this name, whoever may press it. */
+    public boolean hasButton(String window, String name) {
+        return quietly(() -> Optional.of(lookAt(window).reader().pressNamed(name).isPresent())).orElse(false);
     }
 
     /** Why a button cannot be pressed here right now, in words; empty when it can. */

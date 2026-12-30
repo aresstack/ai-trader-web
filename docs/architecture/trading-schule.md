@@ -70,6 +70,15 @@ und nach einem Absturz beim nächsten Start. Von einem Depot der Bank merkt sich
 nie die Nummer. „Zeig es mir“ füllt bei `practiceOrder` die Ordermaske aus und umrandet „Übungsorder senden“; senden muss
 der Nutzer selbst. Gibt es kein Übungskonto, erklärt der Berater den Schritt nur.
 
+### Die Suche nach Produkten ist geliehen
+
+Was der Nutzer in „Optionsscheine“ und „Zertifikate“ erwartet und sucht, gilt im ganzen Programm (`FinderDesk`). Eine
+Lektion beginnt dort deshalb ganz neu und lässt das Eigene in Ruhe: `FinderDesk.rehearse(true)` tauscht alles Gesagte und
+Gewählte aus, und der zurückgegebene Schritt schaltet hin und her. So gilt in den eigenen Fenstern sofort wieder das
+Eigene, sobald der Nutzer dorthin wechselt, und in der Lektion wieder das Gezeigte. Aufgeschrieben wird davon nichts.
+Anleitungen laufen in den Fenstern des Nutzers und beginnen mit dem, was dort steht (`rehearse(false)`); danach steht es
+wieder da.
+
 ### Werkzeuge der Berater
 
 `SchoolTools` meldet fünf Werkzeuge an: `school_list` (Lektionen zu einem Thema, mit dem Stand des Nutzers), `school_start`,
@@ -203,6 +212,7 @@ Antworten verbreitete Irrtümer sind). Die Reihenfolge der Antworten mischt das 
 | `{"set":{"window":"warrants","setting":"Restlaufzeit","value":"6 Monate"}}` | `setting` wie die sichtbare Beschriftung, `value` ein Eintrag der Liste, ein Text oder `an`/`aus`. Reiter gehen genauso. |
 | `{"point":{"window":"warrants","target":"Restlaufzeit"}}` | Name einer Einstellung, eines Knopfs, einer Spalte oder ein Wort im Fenster; freiwillig `table`, wenn es mehrere Tabellen gibt |
 | `{"select":{"window":"warrants","row":"1"}}` | Zeilennummer ab 1 oder Wörter aus der Zeile; freiwillig `table` |
+| `{"press":{"window":"warrants","button":"Üben"}}` | nur Knöpfe, die das Fenster den Beratern freigibt (`AdvisorMay.press`), nie einer der Ordermaske |
 | `{"draw":{"window":"chart","what":"unterstuetzung","text":"Hier kamen Käufer"}}` | `what`: `unterstuetzung`, `widerstand`, `trendlinie`, `letzter-kurs` (Linien), `letzte-kerze`, `groesste-kerze`, `hoechster-umsatz` (Rahmen um eine Kerze). Das Programm sucht die Stelle selbst, weil Kurse und Zeiten bei jedem anders sind. `text` freiwillig, höchstens 40 Zeichen. |
 | `{"indicator":{"window":"chart","name":"rsi","show":true}}` | `name`: `sma`, `ema`, `bollinger`, `rsi`, `macd`, `volume`, `atr`, … (Kennungen aus `IndicatorType`); `show` freiwillig, sonst an |
 
