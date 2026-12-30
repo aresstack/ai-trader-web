@@ -270,6 +270,14 @@ final class Look {
         if (value != null) setting.check(value);
     }
 
+    /** Whether a setting stands on this value already, read as {@link #set} reads it; false when there is no such setting. */
+    boolean stands(String settingName, String value) {
+        Presentable.Choice choice = choices.stream().filter(candidate -> candidate.name().equalsIgnoreCase(settingName.strip())).findFirst().orElse(null);
+        if (choice == null) return reader.setting(settingName).filter(setting -> setting.stands(value)).isPresent();
+        MenuChoice entries = menus.get(choice);
+        return entries != null ? entries.stands(choice.name(), value) : option(choice, value).equalsIgnoreCase(choice.value());
+    }
+
     /** Every setting by its name with what it stands on, in the order of the window. */
     Map<String, String> values() {
         Map<String, String> values = new LinkedHashMap<>();
@@ -503,7 +511,8 @@ final class Look {
             Presentable.Spot spot = setting.spot();
             Node shown = PanelHeader.whereToFind(spot.node());
             Spotlight.get().show(shown, shown == spot.node() ? spot.area() : shown::getLayoutBounds, null);
-            return "Hervorgehoben: die Einstellung „" + setting.name() + "“ (steht auf „" + shorten(setting.value(), 80) + "“)."
+            return "Hervorgehoben: die Einstellung „" + setting.name() + "“ ("
+                    + (setting.value().isBlank() ? Setting.EMPTY : "steht auf „" + shorten(setting.value(), 80) + "“") + ")."
                     + inMenu(shown != spot.node()) + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
         };
     }

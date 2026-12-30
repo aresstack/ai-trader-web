@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
@@ -14,6 +15,8 @@ import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.theme.ThemeManager;
@@ -154,6 +157,71 @@ class EvidenceCardTest {
         });
     }
 
+    @Test void whoTradesWarrantsAlsoReadsWhatOneHadMadeOfIt() throws Exception {
+        services.provide(Evidence.class, book);
+        book.warrants = true;
+        book.write(HAMMER, Situation.ANY, 300);
+        onFx(() -> {
+            StackPane owner = new StackPane(new Label("Chart"));
+            Stage stage = stage(owner);
+            Popup popup = EvidenceCard.open(services, owner, HAMMER, null).orElseThrow();
+            popup.setAutoHide(false);
+            EvidenceCard card = (EvidenceCard) popup.getContent().get(0);
+            assertEquals("Mit einem Optionsschein im Mittel +2 % (sonst -1 %), in 44 % mit Gewinn (sonst 41 %).", text(card, "#evidence-warrant"));
+            assertEquals(List.of("-5 %", "-2 %", "+2 %", "-1 %", "-9 %"), row(card, 8));
+            assertEquals(List.of("-3 %", "-3 %", "-1 %", "-6 %", "+3 %"), row(card, 9));
+            assertEquals("Nach zehn Handelstagen kein messbarer Vorteil", text(card, "#evidence-verdict"));
+            click(card.lookup("#evidence-days-20"));
+            assertEquals("Nach 20 Handelstagen messbar besser als sonst, für einen Optionsschein zu wenig", text(card, "#evidence-verdict"));
+            assertTrue(card.attachment().details().contains("Mit einem Optionsschein im Mittel -1 %"), card.attachment().details());
+            return new Object[]{stage, popup, card};
+        }, parts -> {
+            EvidenceCard card = (EvidenceCard) parts[2];
+            assertEquals(card.getHeight(), ((Region) card.getScene().getRoot()).getHeight(), 1, "no empty room below the card");
+        });
+        for (Theme theme : Theme.values()) {
+            onFx(() -> {
+                ThemeManager.get().preview(theme);
+                return null;
+            }, parts -> { });
+            Thread.sleep(250);
+            onFx(() -> {
+                UiPreview.write(shownCard(), "trefferquote-optionsschein-" + theme.name().toLowerCase(java.util.Locale.ROOT) + ".png");
+                return null;
+            }, parts -> { });
+        }
+        onFx(() -> {
+            ThemeManager.get().preview(Theme.METAL);
+            List.copyOf(javafx.stage.Window.getWindows()).forEach(javafx.stage.Window::hide);
+            // Somebody who buys shares only is not bothered with it.
+            services.provide(TraderProfiles.class, new TraderProfiles(new TraderProfiles.Store() {
+                @Override public Optional<TraderProfile> load() {
+                    return Optional.of(TraderProfile.standard().withProducts(List.of(TraderProfile.Product.SHARE)));
+                }
+
+                @Override public void save(TraderProfile profile) {
+                }
+            }, Runnable::run));
+            StackPane owner = new StackPane(new Label("Chart"));
+            Stage stage = stage(owner);
+            Popup popup = EvidenceCard.open(services, owner, HAMMER, null).orElseThrow();
+            EvidenceCard card = (EvidenceCard) popup.getContent().get(0);
+            assertFalse(card.lookup("#evidence-warrant").isVisible());
+            assertEquals(List.of(), row(card, 8));
+            click(card.lookup("#evidence-days-20"));
+            assertEquals("Nach 20 Handelstagen messbar besser als sonst", text(card, "#evidence-verdict"));
+            popup.hide();
+            stage.close();
+            return null;
+        }, parts -> { });
+    }
+
+    /** The figures of one row of the table, for one number of trading days after the other. */
+    private static List<String> row(EvidenceCard card, int row) {
+        return card.lookupAll(".evidence-figure").stream().filter(node -> javafx.scene.layout.GridPane.getRowIndex(node) == row)
+                .sorted(java.util.Comparator.comparing(javafx.scene.layout.GridPane::getColumnIndex)).map(node -> ((Label) node).getText()).toList();
+    }
+
     @Test void withTooFewCasesTheCardSaysSoWithoutATableOfDashes() throws Exception {
         services.provide(Evidence.class, book);
         book.write(HAMMER, Situation.ANY, 15);
@@ -262,18 +330,26 @@ class EvidenceCardTest {
     private static final class Book implements Evidence {
         final Map<String, EvidenceReport> reports = new HashMap<>();
         final List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+        boolean warrants;
         EvidenceStatus status = new EvidenceStatus(EvidenceStatus.State.READY, 0, 0, 512, LocalDate.of(2026, 12, 29), Instant.parse("2026-12-30T05:00:00Z"), "");
         private final EvidenceSubject hammer = new EvidenceSubject(HAMMER, EvidenceFamily.CANDLE_PATTERN, "Hammer", Expectation.HIGHER,
                 "Das Kerzenmuster „Hammer“ ist mit dem Tagesschluss vollständig.");
 
         void write(String id, Situation situation, int cases) {
             boolean few = cases < 30;
-            reports.put(id + situation, new EvidenceReport(hammer, situation, 512, LocalDate.of(2016, 12, 1), LocalDate.of(2023, 8, 1), LocalDate.of(2026, 12, 29), 0.7, List.of(
+            List<Outcome> outcomes = List.of(
                     outcome(1, cases, -0.1, 49, 0.1, 51, -0.4, 0.1, few ? Verdict.TOO_FEW : Verdict.NO_DIFFERENCE),
                     outcome(5, cases, 0.5, 53, 0.3, 52, -0.3, 0.7, few ? Verdict.TOO_FEW : Verdict.NO_DIFFERENCE),
                     outcome(10, cases, 1.1, 54.2, 0.6, 51.9, -0.1, 1.1, few ? Verdict.TOO_FEW : Verdict.NO_DIFFERENCE),
                     outcome(20, cases, 2.9, 61, 1.2, 53, 0.8, 2.6, few ? Verdict.TOO_FEW : Verdict.BETTER),
-                    outcome(60, cases, 1.4, 52, 3.6, 57, -3.6, -0.8, few ? Verdict.TOO_FEW : Verdict.WORSE))));
+                    outcome(60, cases, 1.4, 52, 3.6, 57, -3.6, -0.8, few ? Verdict.TOO_FEW : Verdict.WORSE));
+            double[] means = {-4.6, -2.2, 1.7, -1.1, -9.3}, usual = {-3.4, -2.8, -0.9, -5.8, 3.2};
+            List<Outcome> shown = new java.util.ArrayList<>();
+            for (Outcome outcome : outcomes) {
+                int place = shown.size();
+                shown.add(warrants ? outcome.with(new WarrantOutcome(cases, means[place], 44, usual[place], 41)) : outcome);
+            }
+            reports.put(id + situation, new EvidenceReport(hammer, situation, 512, LocalDate.of(2016, 12, 1), LocalDate.of(2023, 8, 1), LocalDate.of(2026, 12, 29), 0.7, shown));
         }
 
         private static Outcome outcome(int days, int cases, double mean, double higher, double usual, double usualHigher, double low, double high, Verdict verdict) {

@@ -87,6 +87,10 @@ final class ReportsPage extends SettingsPage {
                 + "Dasselbe schaltet das Fenstersymbol über dem Bericht.");
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void shown() {
         Thread.ofVirtual().name("Preis der Berichte").start(() -> {
             BackgroundModel.Quote quote = price.get();

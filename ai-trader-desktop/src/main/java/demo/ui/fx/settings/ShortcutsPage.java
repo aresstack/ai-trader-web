@@ -52,7 +52,7 @@ final class ShortcutsPage extends SettingsPage {
                 category = action.category();
                 section = section(category);
             }
-            section.line(new Label(action.label()), field(action), clearButton(action), defaultButton(action));
+            section.entry(new Label(action.label()), field(action), clearButton(action), defaultButton(action));
         }
         edited.putAll(shortcuts.bindings());
         refresh();
@@ -65,6 +65,10 @@ final class ShortcutsPage extends SettingsPage {
     /** Problems of the edited assignment; empty when it can be saved. */
     List<String> problems() {
         return shortcuts.problems(edited);
+    }
+
+    @Override protected boolean told() {
+        return true;
     }
 
     /** Saves and applies at once; throws with the readable problems if not possible. */
