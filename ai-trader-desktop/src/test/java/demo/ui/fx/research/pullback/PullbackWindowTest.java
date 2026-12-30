@@ -319,11 +319,16 @@ class PullbackWindowTest {
         await("the review", () -> onFx(() -> control("pullback-reviews", TableView.class).filter(table -> table.getItems().size() == 2).isPresent()));
         @SuppressWarnings("unchecked") List<PullbackReview> reviews = onFx(() -> List.copyOf((List<PullbackReview>) control("pullback-reviews", TableView.class).orElseThrow().getItems()));
         assertTrue(reviews.stream().allMatch(PullbackReview::due), reviews.toString());
-        assertTrue(text("pullback-note").matches("(?s)Nach 20 Tagen 1 beobachtet: [+−]?\\d+,\\d %.*1 verworfen: [+−]?\\d+,\\d %"), text("pullback-note"));
+        await("what became of them in one line", () -> text("pullback-note").matches("(?s)Nach 20 Tagen 1 beobachtet: [+−]?\\d+,\\d %.*1 verworfen: [+−]?\\d+,\\d %"));
         onFx(() -> { control("pullback-reviews", TableView.class).orElseThrow().getSelectionModel().clearAndSelect(0); return null; });
         awaitDetail(reviews.getFirst().mark().isin(), PullbackSpan.WEEK);
         Thread.sleep(500);
         desk.shot("pullback-window-review.png");
+        // Taken back, the decision is no longer reviewed; the line above goes on speaking about the review and not about the list behind it.
+        assertEquals(PullbackMark.Kind.DISMISSED, reviews.getFirst().mark().kind(), "what was decided last stands on top");
+        press("pullback-dismiss");
+        await("only what is watched", () -> onFx(() -> control("pullback-reviews", TableView.class).filter(table -> table.getItems().size() == 1).isPresent()));
+        await("and its line", () -> text("pullback-note").matches("Nach 20 Tagen 1 beobachtet: [+−]?\\d+,\\d %"));
         press("pullback-review");
         await("back to the falls of today", () -> !rows().isEmpty());
         assertTrue(rows().stream().noneMatch(row -> row.span() != PullbackSpan.WEEK), "with the span chosen five weeks ago");

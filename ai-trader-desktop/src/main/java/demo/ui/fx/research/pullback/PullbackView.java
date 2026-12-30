@@ -343,7 +343,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         latest = null;
         chosenAt = System.nanoTime();
         if (following != null) following.close();
-        PullbackUi.show(busy, true);
+        PullbackUi.show(busy, !reviewing.isSelected());
         PullbackUi.tip(busy, "Kurse werden gelesen");
         blank.playFromStart();
         following = Latest.of(this::heard, listener -> radar.follow(universe, span, ROWS, listener));
@@ -380,7 +380,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         } finally {
             filling = false;
         }
-        placeholder(rows);
+        if (!reviewing.isSelected()) placeholder(rows);
     }
 
     /** The row of the fall the detail shows, if it is in the list; otherwise none. */
@@ -396,7 +396,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         filling = true;
         table.view().getItems().clear();
         filling = false;
-        cover(empty.loading("Kurse werden gelesen …").reason("").action(null, null));
+        if (!reviewing.isSelected()) cover(empty.loading("Kurse werden gelesen …").reason("").action(null, null));
     }
 
     private void placeholder(List<Pullback> rows) {
@@ -430,18 +430,20 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         table.view().setVisible(!shown && !reviewing.isSelected());
     }
 
+    /** What the toolbar says about the list. In the review it speaks about the review, whatever the prices do meanwhile. */
     private void state() {
+        if (reviewing.isSelected()) return;
         Progress progress = latest.progress();
         PullbackUi.show(busy, !progress.settled());
         PullbackUi.tip(busy, progress.state() == PullbackList.State.LOADING ? counted(progress) : "Gründe werden gesucht: " + progress.searched() + " von " + progress.toSearch());
         // Without rows the sentence stands in their place already.
         note.setText(latest.rows().isEmpty() ? "" : progress.note());
         PullbackUi.tip(note, note.getText());
-        PullbackUi.show(note, !note.getText().isEmpty() && !reviewing.isSelected());
+        PullbackUi.show(note, !note.getText().isEmpty());
         boolean measured = latest.change() != null && !latest.market().isEmpty();
         marketName.setText(measured ? latest.market() : "");
         PullbackUi.move(marketMove, measured ? latest.change() : null);
-        PullbackUi.show(market, measured && !reviewing.isSelected());
+        PullbackUi.show(market, measured);
         String fallen = latest.fallen() + " von " + progress.read() + " Aktien sind gefallen" + (latest.day() == null ? "" : ", Kurse vom " + PullbackText.day(latest.day())) + ".";
         PullbackUi.tip(marketName, fallen);
         PullbackUi.tip(marketMove, fallen);
@@ -616,6 +618,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
             forgetUndo();
             cover(null);
             PullbackUi.show(market, false);
+            PullbackUi.show(busy, false);
+            PullbackUi.show(note, false);
             desk.files().save(desk.files().choices().reviewed(LocalDate.ofInstant(desk.clock().instant(), BERLIN)));
             readReviews();
         } else {
