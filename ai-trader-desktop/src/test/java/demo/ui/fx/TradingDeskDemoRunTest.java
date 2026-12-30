@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.domain.trading.TradingMode;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.trading.FxHarness;
 import demo.ui.fx.trading.TradingPanels;
@@ -89,63 +90,54 @@ class TradingDeskDemoRunTest {
             fx.focus(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
             demo.ui.fx.trading.TradePlanView plan = onFx(() -> new demo.ui.fx.trading.TradePlanView(fx.context, fx.workspace));
             fx.show(plan, Theme.DARK, 1000, 900);
+            // Entry, stop and target are proposed from the course of the share, so one sentence makes the plan.
+            FxHarness.awaitTrue(() -> onFx(() -> !text(plan, "#plan-stop").isBlank()));
             onFx(() -> {
-                type(plan, "#plan-event", "Demo-Meldung: Auftragseingang unter Erwartung");
-                type(plan, "#plan-overreaction", "Kursrückgang größer als die gemeldete Abweichung");
-                type(plan, "#plan-assumption", "Auftragsbestand und Marge unverändert");
+                type(plan, "#plan-idea", "Demo-Meldung: Auftragseingang unter Erwartung");
+                open(plan, "reasons");
                 type(plan, "#plan-invalidation", "Prognose für das Gesamtjahr wird gesenkt");
-                type(plan, "#plan-move", "5");
-                type(plan, "#plan-deadline", "23.03.2026");
                 fire(plan, "#plan-save");
                 return null;
             });
             assertEquals(1, desk.plans().plans().size(), onFx(() -> text(plan, "#plan-status")));
+            PlanLevels levels = desk.plans().plans().get(0).current().levels().orElseThrow();
+            assertTrue(levels.stop().compareTo(levels.entry()) < 0 && levels.entry().compareTo(levels.target()) < 0, levels.toString());
+            assertTrue(levels.maxLoss().signum() > 0 && levels.pieces().isEmpty(), "a number of pieces belongs to something that can be bought: " + levels);
             onFx(() -> {
                 plan.chooseProduct(TradingFixtures.PRODUCT, TradingFixtures.referenceTerms());
                 return null;
             });
-            FxHarness.awaitTrue(() -> onFx(() -> "1000".equals(text(plan, "#exit-quantity"))));
+            FxHarness.awaitTrue(() -> onFx(() -> !text(plan, "#plan-pieces").isBlank()));
+            onFx(() -> {
+                fire(plan, "#plan-save");
+                open(plan, "sale");
+                return null;
+            });
+            assertTrue(desk.plans().plans().get(0).current().levels().orElseThrow().pieces().isPresent());
+            // What the depot holds stands there by itself, and half of it goes at the target.
+            FxHarness.awaitTrue(() -> onFx(() -> "1000".equals(text(plan, "#exit-quantity")) && !text(plan, "#exit-planned-price-0").isBlank()));
             onFx(() -> {
                 assertEquals("2,02", text(plan, "#exit-entry"));
+                assertEquals("500", text(plan, "#exit-planned-quantity-0"));
                 type(plan, "#exit-planned-quantity-0", "500");
                 type(plan, "#exit-planned-price-0", "2,12");
                 type(plan, "#exit-stress", "1,92");
                 type(plan, "#exit-threshold", "1000");
                 plan.exitPlan().recalculateNow();
                 assertEquals("−3,90 €", text(plan, "#exit-total-net"));
-                assertTrue(text(plan, "#exit-break-even").startsWith("1,93"), text(plan, "#exit-break-even"));
+                assertEquals("1,93", text(plan, "#exit-break-even"));
+                open(plan, "amount");
                 type(plan, "#entry-budget", "2000");
                 return null;
             });
-            // Sizing a purchase: pieces for the budget at the ask, and the stress loss is unknown
-            // (never zero) as long as the plan has no valuation profile.
-            FxHarness.awaitTrue(() -> onFx(() -> text(plan, "#entry-size").contains("Stück zum Brief")));
+            // A fixed sum: the pieces it buys at the ask, the fee, and how far they may fall behind on the way.
+            FxHarness.awaitTrue(() -> onFx(() -> text(plan, "#entry-size").contains("je Stück sind das") && !text(plan, "#entry-stress").isBlank()));
             onFx(() -> {
-                assertTrue(text(plan, "#entry-size").contains("Kaufgebühr 3,90 €"), text(plan, "#entry-size"));
-                assertTrue(text(plan, "#entry-stress").startsWith("unbekannt"), text(plan, "#entry-stress"));
-                // The profile is set right here in the plan and becomes a version of its own.
-                type(plan, "#entry-risk", "500");
-                fire(plan, "#entry-profile-save");
-                assertTrue(text(plan, "#entry-profile-status").startsWith("Es fehlt noch"), text(plan, "#entry-profile-status"));
-                type(plan, "#entry-target", "105");
-                type(plan, "#entry-days", "15");
-                fire(plan, "#entry-profile-save");
-                return null;
-            });
-            assertEquals("500", desk.plans().plans().get(0).current().profile().orElseThrow().riskBudget().amount().toPlainString());
-            FxHarness.awaitTrue(() -> onFx(() -> !text(plan, "#entry-stress").equals("–") && text(plan, "#entry-size").contains("Stück zum Brief")
-                    && plan.plan().orElseThrow().current().profile().isPresent()));
-            Thread.sleep(500);
-            onFx(() -> {
-                // With the profile the scenarios run and their worst loss is shown against the risk budget.
-                String stress = text(plan, "#entry-stress");
-                StringBuilder reasons = new StringBuilder();
-                ((javafx.scene.layout.VBox) plan.lookup("#entry-findings")).getChildren()
-                        .forEach(node -> reasons.append(((javafx.scene.control.Labeled) node).getText()).append('\n'));
-                // The demo product can be valued, so the stress loss is a real amount measured against the budget.
-                assertTrue(stress.matches("(?s)^\\d[\\d.]*,\\d\\d €.*") && stress.contains("Risikobudget 500,00 €"),
-                        stress + "\n" + reasons);
-                assertFalse(reasons.toString().contains("kein Bewertungsprofil"), reasons.toString());
+                assertTrue(text(plan, "#entry-size").contains("dazu 3,90 € Gebühr"), text(plan, "#entry-size"));
+                assertTrue(text(plan, "#entry-stress").matches("Geht es erst abwärts, liegst du zwischendurch bis zu [\\d.,]+ € hinten\\."), text(plan, "#entry-stress"));
+                String pieces = text(plan, "#entry-pieces");
+                fire(plan, "#entry-take");
+                assertEquals(pieces.replace(".", ""), text(plan, "#plan-pieces"), "the pieces go into the third step");
                 plan.applyCss();
                 plan.layout();
                 UiPreview.write(plan, "trading-demo-run-plan.png");
@@ -192,6 +184,12 @@ class TradingDeskDemoRunTest {
             assertEquals(1, restarted.plans().plans().size());
             demo.ui.fx.trading.TradePlanView plan = onFx(() -> new demo.ui.fx.trading.TradePlanView(fx.context, fx.workspace));
             fx.show(plan, Theme.DARK, 1000, 900);
+            // The page that was open last is open again, and the other one has kept what was typed.
+            FxHarness.awaitTrue(() -> onFx(() -> plan.lookup("#entry-budget") != null && !text(plan, "#entry-size").isBlank()));
+            onFx(() -> {
+                open(plan, "sale");
+                return null;
+            });
             FxHarness.awaitTrue(() -> onFx(() -> "500".equals(text(plan, "#exit-planned-quantity-0"))));
             onFx(() -> {
                 assertTrue(plan.plan().orElseThrow().versions().size() >= 2);
@@ -205,11 +203,8 @@ class TradingDeskDemoRunTest {
         }
     }
 
-    /**
-     * Without a focused instrument, the plan selector itself offers the demo underlying and the
-     * demo product, so the demo path needs neither the broker search nor a login.
-     */
-    @Test void thePlanSelectorOffersTheDemoInstruments() throws Exception {
+    /** Without a security there is nothing to plan; the window says so and starts as soon as one is chosen. */
+    @Test void withoutASecurityTheWindowWaitsForOne() throws Exception {
         TradingEnvironment environment = TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock());
         TradingData data = DemoTradingData.create(environment);
         TradingDesk desk = TradingDeskAssembly.create(environment, home.resolve("trading"), data);
@@ -217,30 +212,24 @@ class TradingDeskDemoRunTest {
             demo.ui.fx.trading.TradePlanView plan = onFx(() -> new demo.ui.fx.trading.TradePlanView(fx.context, fx.workspace));
             fx.show(plan, Theme.DARK, 1000, 900);
             onFx(() -> {
-                javafx.scene.control.MenuItem underlying = entry(plan, "plan-demo-underlying");
-                assertTrue(entry(plan, "plan-demo-product").isDisable());
-                underlying.fire();
-                type(plan, "#plan-event", "Demo-Meldung");
-                type(plan, "#plan-overreaction", "Kursrückgang größer als die Abweichung");
-                type(plan, "#plan-assumption", "Auftragsbestand unverändert");
-                type(plan, "#plan-invalidation", "Prognose wird gesenkt");
-                type(plan, "#plan-move", "5");
-                type(plan, "#plan-deadline", "23.03.2026");
-                fire(plan, "#plan-save");
+                assertTrue(plan.lookup("#plan-empty").isVisible());
+                assertTrue(plan.plan().isEmpty());
+                plan.showInstrument(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
                 return null;
             });
-            assertEquals(1, desk.plans().plans().size(), onFx(() -> text(plan, "#plan-status")));
+            FxHarness.awaitTrue(() -> onFx(() -> !plan.lookup("#plan-empty").isVisible() && !text(plan, "#plan-target").isBlank()));
             onFx(() -> {
-                entry(plan, "plan-demo-product").fire();
+                assertEquals(TradingTestDesk.UNDERLYING.name() + " – Handelsplan", plan.titleProperty().getValue());
+                plan.close();
                 return null;
             });
-            FxHarness.awaitTrue(() -> onFx(() -> "1000".equals(text(plan, "#exit-quantity"))));
         } finally {
             data.close();
         }
     }
 
-    private static javafx.scene.control.MenuItem entry(demo.ui.fx.trading.TradePlanView plan, String id) {
-        return plan.planEntries().stream().filter(item -> id.equals(item.getId())).findFirst().orElseThrow();
+    /** Opens one of the pages below the four steps. */
+    private static void open(demo.ui.fx.trading.TradePlanView plan, String page) {
+        ((javafx.scene.control.ButtonBase) plan.lookup("#plan-page-" + page)).fire();
     }
 }
