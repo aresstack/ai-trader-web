@@ -45,6 +45,10 @@ Ein Aufruf geht immer über `DeskTool.call`. Fehlt genau eine nötige Angabe und
 (`window` statt `panel`). Fehlt sonst etwas, sagt der Fehler, was das Werkzeug nimmt; eine überzählige Angabe steht als Hinweis
 unter dem Ergebnis.
 
+Heißt ein Textparameter `isin`, nimmt das Werkzeug auch den Namen oder die WKN: `IsinByName` macht vor dem Aufruf die ISIN
+daraus (`DeskToolbox.isinByName`). Kennt das Programm den Namen nicht, bekommt das Werkzeug ihn, wie er kam; passen mehrere
+Wertpapiere, sagt der Fehler, welche.
+
 ## Was kein Werkzeug sagt
 
 Die Depotnummer der Bank steht im Depot- und im Orderfenster und in der Statusleiste. Ein Sprachmodell braucht sie nicht, und
@@ -96,7 +100,8 @@ toolbox.register(new DeskTool("alarm_list", …));
 - Zwei Features können dasselbe Thema beschreiben, das zweite ergänzt das erste.
 - Ohne Beschreibung läuft ein Werkzeug zwar, aber nur das Wort des Themas selbst öffnet es, und bei einer gewöhnlichen Frage
   fehlt es dem Berater. `DeskToolbox.undescribed()` nennt solche Themen, und `EveryWindowTest` lässt keines durch.
-- Ein Wort bis drei Buchstaben muss allein stehen (`rsi`), ein längeres zählt auch im Inneren (`muster` in Umkehrmuster).
+- Ein Wort bis drei Buchstaben muss allein stehen (`rsi`), ein längeres zählt auch im Inneren (`muster` in Umkehrmuster). Mit
+  `=` davor muss auch ein längeres allein stehen: `=schein` meint den Schein, nicht „wahrscheinlich“.
 
 ## Server
 

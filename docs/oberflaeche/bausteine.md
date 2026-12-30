@@ -44,6 +44,8 @@ Was die Tabelle dann von selbst tut:
 - Breiten nach dem Inhalt, auf das Pixel genau so breit wie das Fenster. Nichts muss seitlich gescrollt
   werden, die Tabelle beginnt immer links.
 - Wird ein Kurs länger, wächst seine Spalte. Sie zittert nicht bei jedem Kurs.
+- Erscheint der senkrechte Balken, werden die Zeilen schmaler und kein Querbalken bleibt stehen. JavaFX verliert die
+  Bitte um eine neue Anordnung dabei manchmal, `settle` stellt sie einen Takt später noch einmal.
 - Ein gekürzter Text steht ganz in seinem Tooltip. Ein eigener Tooltip der Zelle hat Vorrang.
 - Rechtsklick auf die Titel: Spalten an- und abschalten, zurücksetzen. Doppelklick auf eine Trennlinie:
   wieder automatische Breite.
@@ -201,11 +203,15 @@ Vergleichskurs endet, rot darunter, grau bei keinem Unterschied; eine feine Lini
 Sparkline day = new Sparkline();
 day.show(places, closes, previousClose);   // places: 0 = Handelsbeginn, 1 = Handelsschluss
 day.show(closes, previousClose);           // gleiche Abstände über die ganze Breite
+day.around(closes, known);                 // was ein Zeitpunkt aus dem Kurs gemacht hat, z. B. eine Meldung
 day.clear();                               // nichts bekannt; der Platz in der Zeile bleibt
 ```
 
 Mit `places` füllt ein halber Handelstag die halbe Breite. Die Größe bestimmt der Besitzer (`setPrefSize`), in einer
 Tabelle ist die Spalte schmal und fest. Farben kommen aus dem Theme, ein Wechsel wirkt sofort.
+
+Bei `around` ist `known` die Stelle des letzten Kurses vor dem Zeitpunkt. Der Verlauf davor ist blass, ein feiner Strich
+markiert die Stelle, und Farbe und Fläche gelten nur für das, was danach kam. Verglichen wird mit dem Kurs an dieser Stelle.
 
 ## Tooltips in Menüs: `MenuTips`
 

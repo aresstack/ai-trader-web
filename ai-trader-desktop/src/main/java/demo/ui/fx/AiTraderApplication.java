@@ -541,7 +541,7 @@ public final class AiTraderApplication extends Application {
                         if (stage.getIcons().isEmpty()) failed.add("main window without the program icon");
                         if (!"Smoke".equals(state.name())) failed.add("active perspective is " + state.name());
                         int open = host.active().panels().openPanelCount();
-                        if (open != 2) failed.add("open central panels: " + open + " instead of the two charts of the template");
+                        if (open != 2) failed.add("open central panels: " + open + " instead of the chart and the page about the share");
                         if (!state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)) failed.add("watchlist tool not open");
                         if (perspectives.ids().size() != before + 1) failed.add("perspectives: " + perspectives.ids() + " instead of " + before + " + 1");
                         boolean ok = failed.isEmpty();

@@ -89,7 +89,8 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
             return !instrumentId.isEmpty() || !isin.isEmpty() || !name.isEmpty();
         }
 
-        boolean holds(NewsStory story) {
+        /** Whether the story belongs to the news of the security. */
+        public boolean holds(NewsStory story) {
             if (story.concerns(instrumentId, isin) || named(story)) return true;
             return !country.isEmpty() && story.companies().isEmpty() && story.countries().contains(country);
         }
