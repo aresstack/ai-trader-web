@@ -1,7 +1,11 @@
 package demo.ui.fx.settings;
 
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Spinner;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.util.StringConverter;
 
 import java.util.function.Function;
@@ -33,6 +37,17 @@ final class Controls {
         }
         spinner.getEditor().setText(String.valueOf(spinner.getValue()));
         return spinner.getValue();
+    }
+
+    /**
+     * Controls that stay beside each other in one row. Where the window is narrow, texts and choices become
+     * narrower, buttons never.
+     */
+    static HBox beside(Region... controls) {
+        HBox line = new HBox(8, controls);
+        line.setAlignment(Pos.CENTER_LEFT);
+        for (Region control : controls) control.setMinWidth(control instanceof Button ? Region.USE_PREF_SIZE : 60);
+        return line;
     }
 
     /** Shows the entries of a choice by their names. */

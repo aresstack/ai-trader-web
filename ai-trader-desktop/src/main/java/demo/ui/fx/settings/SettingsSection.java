@@ -133,9 +133,9 @@ public final class SettingsSection {
         return text;
     }
 
-    /** A choice with long entries becomes narrower with the window instead of being cut off. */
+    /** A choice with long entries becomes narrower with the window instead of being cut off, a text gets more lines. */
     private static Region shrinking(Region control) {
         if (control instanceof ComboBoxBase<?>) control.setMinWidth(80);
-        return control;
+        return control instanceof Label text ? wrapping(text) : control;
     }
 }

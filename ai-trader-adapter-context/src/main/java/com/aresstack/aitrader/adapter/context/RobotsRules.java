@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.adapter.context;
 
+import com.aresstack.aitrader.application.sources.NotCovered;
+
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -39,11 +41,11 @@ public final class RobotsRules {
             rules = load(origin);
             kept.put(origin, rules);
         }
-        if (rules.failure() != null) throw new IllegalStateException(rules.failure());
+        if (rules.failure() != null) throw new NotCovered(rules.failure());
         String path = (page.getRawPath() == null || page.getRawPath().isEmpty() ? "/" : page.getRawPath())
                 + (page.getRawQuery() == null ? "" : "?" + page.getRawQuery());
         if (!allowed(rules.rules(), path)) {
-            throw new IllegalStateException(page.getHost() + " schließt das automatische Lesen dieser Seite aus (robots.txt); "
+            throw new NotCovered(page.getHost() + " schließt das automatische Lesen dieser Seite aus (robots.txt); "
                     + "es bleibt bei Überschrift und Link");
         }
     }

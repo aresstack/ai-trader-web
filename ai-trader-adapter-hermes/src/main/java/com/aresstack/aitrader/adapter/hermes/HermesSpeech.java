@@ -176,6 +176,15 @@ public final class HermesSpeech implements AdvisorVoice, VoiceGenerators, AutoCl
     }
 
     @Override
+    public boolean readyToSpeak() {
+        try {
+            return speech().voices().usual().installed();
+        } catch (RuntimeException | LinkageError unprepared) {
+            return false;
+        }
+    }
+
+    @Override
     public Speaking speak() {
         return speak("");
     }
