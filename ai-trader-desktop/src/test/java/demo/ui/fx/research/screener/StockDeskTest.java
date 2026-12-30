@@ -9,6 +9,7 @@ import com.aresstack.aitrader.analysis.research.screener.SearchResult;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
 import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
@@ -274,7 +275,7 @@ class StockDeskTest {
             }
         };
         Path file = folder.resolve("figures.json");
-        FigureBook book = new FigureBook(port, file, null, clock);
+        FigureBook book = new FigureBook(port, file, null, CurrencyRates.none(), clock);
         book.open();
         List<Set<String>> changes = new ArrayList<>();
         book.onChange(changes::add);
@@ -293,7 +294,7 @@ class StockDeskTest {
         assertEquals(1, book.of("A").orElseThrow().netIncome(), "what the source does not state stays");
         assertEquals(20, book.of("B").orElseThrow().netIncome());
 
-        FigureBook again = new FigureBook(port, file, null, clock);
+        FigureBook again = new FigureBook(port, file, null, CurrencyRates.none(), clock);
         again.open();
         assertEquals(30, again.of("C").orElseThrow().netIncome());
         assertEquals(book.of("B"), again.of("B"), "read back as it was written");

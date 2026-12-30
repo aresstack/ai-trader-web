@@ -50,7 +50,14 @@ class JsonEventStoreTest {
                         .withDetails(new EventDetails.Dividend(new BigDecimal("0.50"), "USD")),
                 MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("US"), EventTiming.at(DAY, LocalTime.of(8, 30), MarketSession.NEW_YORK),
                         EventStatus.CONFIRMED, source).withDetails(new EventDetails.Economic("Testindex",
-                        new EventDetails.Reading(new BigDecimal("3.1"), "%", "Nov"), new EventDetails.Reading(new BigDecimal("3.0"), "%", "Dez"), null)));
+                        new EventDetails.Reading(new BigDecimal("3.1"), "%", "Nov"), new EventDetails.Reading(new BigDecimal("3.0"), "%", "Dez"), null)),
+                MarketEvent.of(EventKind.STOCK_SPLIT, company, EventTiming.on(DAY.plusDays(5), MarketPhase.UNKNOWN, MarketSession.BERLIN).withRawText("Aktiensplit 5:1"),
+                        EventStatus.CONFIRMED, source),
+                // Before its first day at an exchange a company has a name and nothing else.
+                MarketEvent.of(EventKind.LISTING, EventSubject.company("", "", "Test Neuland AG"), EventTiming.on(DAY.plusDays(6), MarketPhase.UNKNOWN, MarketSession.BERLIN),
+                        EventStatus.ESTIMATED, source),
+                MarketEvent.of(EventKind.EXCHANGE_HOLIDAY, EventSubject.country("Japan"), EventTiming.on(DAY.plusDays(7), MarketPhase.UNKNOWN, MarketSession.BERLIN)
+                        .withRawText("Testfeiertag"), EventStatus.CONFIRMED, source).withDetails(new EventDetails.Economic("Börse geschlossen", null, null, null)));
         EventCalendar calendar = new EventCalendar(CLOCK, new JsonEventStore(file));
         calendar.record(events, List.of(new EventCoverage("Testimport", Set.of(EventKind.EARNINGS_RELEASE), DAY, DAY.plusDays(4), NOW)));
         assertTrue(Files.isRegularFile(file));

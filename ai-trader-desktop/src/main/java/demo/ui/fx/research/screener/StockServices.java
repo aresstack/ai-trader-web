@@ -88,7 +88,8 @@ record StockServices(IndexUniverses universes, DailyHistory history, BooleanSupp
                 () -> services.findOr(ProductLinks.class, ProductLinks.none()));
         HistoryKeeper keeper = new HistoryKeeper(history, markets::group, connected, clock,
                 demo ? HistoryKeeper.Pace.immediate() : HistoryKeeper.Pace.gentle());
-        FigureBook figures = new FigureBook(port, folder == null ? null : folder.resolve("figures.json"), context.securityInfo(), clock);
+        FigureBook figures = new FigureBook(port, folder == null ? null : folder.resolve("figures.json"), context.securityInfo(),
+                services.findOr(CurrencyRates.class, CurrencyRates.none()), clock);
         ReportDates reports = new ReportDates(() -> services.find(EventCalendar.class), demo ? DemoStockFigures::reports : (from, to) -> Map.of());
         StockDesk stocks = new StockDesk(history, keeper, markets, sectors, figures, reports,
                 () -> services.findOr(CurrencyRates.class, CurrencyRates.none()), clock);

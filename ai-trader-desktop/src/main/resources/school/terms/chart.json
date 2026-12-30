@@ -618,11 +618,11 @@
   },
   {
     "term": "VWAP",
-    "also": ["Durchschnittspreis des Tages"],
+    "also": ["Durchschnittspreis des Tages", "Tagesschnitt"],
     "short": "Der Durchschnittskurs des Tages, gewichtet nach der gehandelten Menge. Er zeigt, was die Käufer heute im Schnitt bezahlt haben.",
     "example": "100 Stück zu 50 € und 300 Stück zu 52 €: Der Schnitt ist 51,50 €.",
     "watch": "Er beginnt jeden Tag neu. Für Geschäfte über mehrere Tage ist er nicht gemacht.",
-    "show": {"window": "time_and_sales", "target": "VWAP"},
+    "show": {"window": "time_and_sales", "target": "Optionen > Spalten > Tagesschnitt"},
     "related": ["Volumen", "Time & Sales", "Durchschnittskurs"]
   }
 ]

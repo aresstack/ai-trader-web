@@ -48,15 +48,27 @@ class DayCoursesTest {
         assertEquals(1.0, course.places().get(course.places().size() - 1));
         assertEquals(98, course.reference());
         assertEquals((100.0 / 98 - 1) * 100, DayCourses.change(course).orElseThrow(), 1e-9);
-        // The first price of the new day has no candle yet: it does not go on with the line of the day before.
-        course = DayCourses.day(candles, STEP, XETRA, new BigDecimal("103"), berlin("2026-03-04T09:00:20"), new BigDecimal("100"), berlin("2026-03-04T09:00:30"));
-        assertEquals(List.of(99.0, 99.0, 100.0), course.values());
-        assertEquals(98, course.reference());
+        // The first price of the new day has no candle yet: the line of the day before would not fit the change beside it.
+        assertNull(DayCourses.day(candles, STEP, XETRA, new BigDecimal("103"), berlin("2026-03-04T09:00:20"), new BigDecimal("100"), berlin("2026-03-04T09:00:30")));
         candles.add(candle(berlin("2026-03-04T09:00:00"), 102, 103));
         course = DayCourses.day(candles, STEP, XETRA, new BigDecimal("104"), berlin("2026-03-04T09:02:00"), new BigDecimal("100"), berlin("2026-03-04T09:02:00"));
         assertEquals(List.of(102.0, 104.0), course.values());
         assertEquals(100, course.reference());
         assertTrue(course.places().get(1) < 0.01);
+    }
+
+    @Test
+    void theLineTellsOfTheDayOfThePriceBesideIt() {
+        // The last trade was yesterday, today there have only been offers, which make candles as well.
+        List<Candle> candles = List.of(candle(berlin("2026-03-02T17:15:00"), 97, 98), candle(berlin("2026-03-03T09:00:00"), 99, 99),
+                candle(berlin("2026-03-03T17:15:00"), 99, 100), candle(berlin("2026-03-04T09:00:00"), 104, 105));
+        Course course = DayCourses.day(candles, STEP, XETRA, new BigDecimal("100"), berlin("2026-03-03T17:20:00"), new BigDecimal("98"), berlin("2026-03-04T09:20:00"));
+        assertEquals(List.of(99.0, 99.0, 100.0), course.values());
+        assertEquals(98, course.reference());
+        // Without the time of the price it is the newest day there is.
+        course = DayCourses.day(candles, STEP, XETRA, null, null, null, berlin("2026-03-04T09:20:00"));
+        assertEquals(List.of(104.0, 105.0), course.values());
+        assertEquals(100, course.reference());
     }
 
     @Test

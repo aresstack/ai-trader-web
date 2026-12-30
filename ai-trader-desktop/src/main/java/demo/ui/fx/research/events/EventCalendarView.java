@@ -137,7 +137,8 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         today = desk.today();
         start = EventPage.start(choices.layout(), EventPage.opening(today));
         getStyleClass().add("event-calendar");
-        week = new WeekBoard(item -> tile(item, item.size() == CalendarItem.Size.SMALL), this::openInList, this::scrollToToday);
+        // A small name stands alone, unless nobody would guess what happens: a meeting, a split, a first day at the exchange.
+        week = new WeekBoard(item -> tile(item, item.size() == CalendarItem.Size.SMALL && !CalendarSelection.COMPANY.shows(item)), this::openInList, this::scrollToToday);
         month = new MonthBoard(item -> tile(item, true), this::openWeek);
         list = new EventList(subject -> desk.history().known(subject).orElse(null), clicks);
         detail = new EventDetail(desk, actions, clicks, this::closeDetail);
