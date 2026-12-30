@@ -33,12 +33,25 @@ public final class ToolWindowLayout extends BorderPane {
     private final StackPane center = new StackPane();
     private final Map<String, Node> contents = new HashMap<>();
     private final Map<ToolPlacement.Side, SplitPane> columns = new HashMap<>();
-    private java.util.function.Consumer<String> onFloat;
+    private final java.util.function.Consumer<String> onFloat;
+    private final Turns turns;
     private java.util.function.Consumer<String> onWorkedIn = id -> { };
     private ToolRail.ExternalDrop externalDrop;
 
+    /** Decides when the content of a tool is built whose window was just opened and stands at its place already. */
+    public interface Turns {
+        void build(String toolId, Runnable build);
+    }
+
     public ToolWindowLayout(ToolWindowModel model, Node centerContent) {
+        this(model, centerContent, null, (id, build) -> build.run());
+    }
+
+    /** @param onFloat takes the tool a button in its title bar hands over to the central area; null for no such button */
+    public ToolWindowLayout(ToolWindowModel model, Node centerContent, java.util.function.Consumer<String> onFloat, Turns turns) {
         this.model = model;
+        this.onFloat = onFloat;
+        this.turns = turns;
         ToolRail.ExternalDrop forward = (id, placement, index) -> {
             if (externalDrop != null) externalDrop.drop(id, placement, index);
         };
@@ -63,12 +76,6 @@ public final class ToolWindowLayout extends BorderPane {
 
     public ToolWindowModel model() {
         return model;
-    }
-
-    /** Offer a header button that hands the tool over to the central area. */
-    public void setOnFloat(java.util.function.Consumer<String> handler) {
-        onFloat = handler;
-        rebuild();
     }
 
     /** Called with the tool's id when the user presses the mouse anywhere in its window, title bar included. */
@@ -192,8 +199,13 @@ public final class ToolWindowLayout extends BorderPane {
     private ToolWindowPane pane(ToolPlacement placement) {
         return model.open(placement).flatMap(model::tool)
                 .map(tool -> {
-                    ToolWindowPane window = new ToolWindowPane(tool, content(tool.id()), () -> model.hide(tool.id()),
+                    ToolWindowPane window = new ToolWindowPane(tool, () -> model.hide(tool.id()),
                             onFloat == null ? null : () -> onFloat.accept(tool.id()));
+                    if (contents.containsKey(tool.id())) window.fill(content(tool.id()));
+                    else turns.build(tool.id(), () -> {
+                        // Hidden, closed or moved away before its turn came: nobody needs it here.
+                        if (model.isOpen(tool.id())) window.fill(content(tool.id()));
+                    });
                     acceptDrops(window, placement);
                     window.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> onWorkedIn.accept(tool.id()));
                     return window;
