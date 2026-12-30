@@ -2,13 +2,18 @@ package demo.ui.fx.research.screener;
 
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.briefing.SecurityForm;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.research.sectors.StockSectors;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Isin;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,10 +23,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * The markets a search, the sectors and the market map offer: the large indexes and the user's own watchlists. Also the
  * groups the {@code HistoryKeeper} collects, so a watchlist is kept as current as an index.
+ *
+ * <p>A watchlist stands for the shares in it. Behind a warrant or a knock-out that is the share it refers to; funds,
+ * indexes and currencies are left out.
  */
 public final class StockMarkets {
     /** @param watchlist whether it is one of the user's lists */
@@ -41,6 +51,8 @@ public final class StockMarkets {
     private final IndexUniverses universes;
     private final Watchlists lists;
     private final StockSectors sectors;
+    private final Supplier<ProductLinks> products;
+    private final AtomicBoolean asking = new AtomicBoolean();
     /** Both are guarded by {@code indexes} and forgotten when an index changes. */
     private final Map<String, Optional<HistoryGroup>> indexes = new LinkedHashMap<>();
     private Map<String, HomeMarket> homes;
@@ -49,11 +61,13 @@ public final class StockMarkets {
     /**
      * @param directory tells when the members of an index have changed; null when they never do
      * @param lists     the user's watchlists; null without any
+     * @param products  knows the share behind a warrant; looked up when it is needed, because it may come later
      */
-    public StockMarkets(IndexUniverses universes, IndexDirectory directory, Watchlists lists, StockSectors sectors) {
+    public StockMarkets(IndexUniverses universes, IndexDirectory directory, Watchlists lists, StockSectors sectors, Supplier<ProductLinks> products) {
         this.universes = universes;
         this.lists = lists;
         this.sectors = sectors;
+        this.products = products;
         if (directory != null) directory.observe(event -> {
             synchronized (indexes) {
                 indexes.clear();
@@ -116,19 +130,44 @@ public final class StockMarkets {
     private List<HistoryGroup.Member> members(Watchlist list) {
         Map<String, HistoryGroup.Member> members = new LinkedHashMap<>();
         for (WatchlistEntry entry : list.entries()) {
-            if (Isin.valid(entry.isin())) members.putIfAbsent(entry.isin(), new HistoryGroup.Member(entry.isin(), entry.instrumentName(), home(entry)));
+            share(entry).ifPresent(member -> members.putIfAbsent(member.isin(), member));
         }
         return List.copyOf(members.values());
     }
 
-    /** Where the share of a watchlist entry is at home, whatever venue the entry shows. */
-    private HomeMarket home(WatchlistEntry entry) {
+    /** The share an entry is about; empty for a fund, an index, or a product whose share is not known yet. */
+    private Optional<HistoryGroup.Member> share(WatchlistEntry entry) {
         String isin = entry.isin();
+        // Known as a share: nothing to ask.
+        if (homes().containsKey(isin) || sectors.find(isin).isPresent()) return Optional.of(member(isin, entry.instrumentName(), entry.listing().currency()));
+        if (isin.isEmpty() && entry.wkn().isEmpty() && entry.listing().instrumentId().isBlank()) return Optional.empty();
+        ProductLink link = links().find(new InstrumentRef(entry.listing().instrumentId(), entry.wkn(), isin, entry.instrumentName()));
+        if (link.product() && !link.known()) return Optional.empty();
+        Instrument subject = link.subject();
+        boolean itself = !link.known();
+        String found = itself && !isin.isEmpty() ? isin : subject.isin();
+        if (!Isin.valid(found) || SecurityForm.of(subject) != SecurityForm.STOCK) return Optional.empty();
+        return Optional.of(member(found, itself ? entry.instrumentName() : subject.name(), itself ? entry.listing().currency() : subject.currency()));
+    }
+
+    private ProductLinks links() {
+        ProductLinks links = products.get();
+        if (links == null) return ProductLinks.none();
+        // An answer that comes later may add a share to a list.
+        if (asking.compareAndSet(false, true)) links.onChange(link -> changed());
+        return links;
+    }
+
+    private HistoryGroup.Member member(String isin, String name, String currency) {
+        return new HistoryGroup.Member(isin, name, home(isin, currency));
+    }
+
+    /** Where a share of a watchlist is at home, whatever venue the entry shows. */
+    private HomeMarket home(String isin, String currency) {
         // A share an index knows is read where the index reads it, so its days are kept only once.
         HomeMarket known = homes().get(isin);
         if (known != null) return known;
-        if (isin.startsWith("US") || sectors.find(isin).filter(share -> !share.symbol().isEmpty()).isPresent()
-                || "USD".equals(entry.listing().currency())) return HomeMarket.US;
+        if (isin.startsWith("US") || sectors.find(isin).filter(share -> !share.symbol().isEmpty()).isPresent() || "USD".equals(currency)) return HomeMarket.US;
         return isin.startsWith("DE") ? HomeMarket.GERMANY : EURO;
     }
 

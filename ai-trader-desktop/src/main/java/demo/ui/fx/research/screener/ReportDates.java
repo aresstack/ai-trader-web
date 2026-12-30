@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /**
@@ -21,20 +22,30 @@ final class ReportDates {
     private record Known(LocalDate today, Map<String, LocalDate> days) {
     }
 
+    /** So far ahead a day that is not in the calendar is asked for. */
+    private static final int DAYS_AHEAD = 100;
+
     private final Supplier<Optional<EventCalendar>> calendar;
+    private final BiFunction<LocalDate, LocalDate, Map<String, LocalDate>> further;
     private final AtomicBoolean listening = new AtomicBoolean();
     private volatile Known known;
 
-    /** @param calendar looked up when it is needed, because it may be installed later */
-    ReportDates(Supplier<Optional<EventCalendar>> calendar) {
+    /**
+     * @param calendar looked up when it is needed, because it may be installed later
+     * @param further  the first report of companies by ISIN between two days, for those the calendar says nothing about
+     */
+    ReportDates(Supplier<Optional<EventCalendar>> calendar, BiFunction<LocalDate, LocalDate, Map<String, LocalDate>> further) {
         this.calendar = calendar;
+        this.further = further;
     }
 
     /** The next known day on or after today; null when nobody knows one. */
     LocalDate next(StockFacts stock, LocalDate today) {
         Known current = known;
         if (current == null || !current.today().equals(today)) {
-            current = new Known(today, read(today));
+            Map<String, LocalDate> days = new HashMap<>(further.apply(today, today.plusDays(DAYS_AHEAD)));
+            days.putAll(read(today));
+            current = new Known(today, days);
             known = current;
         }
         LocalDate day = current.days().get(stock.isin());

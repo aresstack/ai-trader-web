@@ -24,4 +24,9 @@ public record StockSearch(String id, String name, String purpose, List<Condition
     public StockSearch named(String other) {
         return new StockSearch(id, other, purpose, conditions, order, descending);
     }
+
+    /** The same search with other conditions. */
+    public StockSearch asking(List<Condition> others) {
+        return new StockSearch(id, name, purpose, others, order, descending);
+    }
 }

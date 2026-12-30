@@ -62,6 +62,16 @@ public final class DemoStockFigures implements StockFiguresPort {
                 Sector.of(company.sector()).orElse(Sector.DISCRETIONARY), company.branch())).toList();
     }
 
+    /** The first quarterly report of every invented American company in these days, by ISIN. */
+    public static Map<String, LocalDate> reports(LocalDate from, LocalDate to) {
+        Map<String, LocalDate> days = new LinkedHashMap<>();
+        for (DemoUsCompanies.Share share : DemoUsCompanies.shares()) {
+            List<LocalDate> reports = DemoUsPrices.reports(share, from, to);
+            if (!reports.isEmpty()) days.put(share.company().isin(), reports.getFirst());
+        }
+        return days;
+    }
+
     @Override public Map<String, StockFigures> shipped() {
         return Map.copyOf(figures);
     }
