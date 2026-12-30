@@ -1,12 +1,19 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.company.AnalystLists;
+import com.aresstack.aitrader.application.company.HouseRecords;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.HouseRecord;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
@@ -15,6 +22,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -23,6 +32,7 @@ import java.util.function.Supplier;
  * refreshes from the provider on request or when a snapshot is older than the configured
  * maximum age, and never fetches the same security twice at once. Refreshes run on the
  * caller's thread, so callers schedule them on a worker; listeners hear about every change.
+ * What stands behind a single rating is read only when somebody asks for it.
  *
  * <p>Provider independent: the port may read public pages or an authorised customer session.
  */
@@ -33,8 +43,12 @@ public final class SecurityInformation {
     private final SecurityInfoPort port;
     private final SecurityInfoStore store;
     private final Supplier<Duration> maxAge;
+    private final HouseRecords houses;
     private final List<Consumer<Event>> listeners = new CopyOnWriteArrayList<>();
     private final Set<String> inFlight = new HashSet<>();
+    /** One report at a time, in the order they were asked for. */
+    private final ReentrantLock reading = new ReentrantLock(true);
+    private final Set<String> withoutLinks = new HashSet<>();
 
     /** What changed, so views refresh only what they show. */
     public sealed interface Event {
@@ -53,9 +67,21 @@ public final class SecurityInformation {
      *               view asks for it; null means manual refresh only
      */
     public SecurityInformation(SecurityInfoPort port, SecurityInfoStore store, Supplier<Duration> maxAge) {
+        this(port, store, maxAge, SecurityInformation::background, Clock.systemUTC());
+    }
+
+    /** @param background reads about the research houses while nobody waits for it */
+    public SecurityInformation(SecurityInfoPort port, SecurityInfoStore store, Supplier<Duration> maxAge, Executor background, Clock clock) {
         this.port = Objects.requireNonNull(port, "port");
         this.store = Objects.requireNonNull(store, "store");
         this.maxAge = maxAge == null ? () -> null : maxAge;
+        houses = new HouseRecords(port, store, this::report, background, clock);
+    }
+
+    private static void background(Runnable task) {
+        Thread thread = new Thread(task, "research-houses");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public Subscription observe(Consumer<Event> listener) {
@@ -75,8 +101,9 @@ public final class SecurityInformation {
         return store.fundamentalsHistory(isin);
     }
 
+    /** The newest ratings, together with what the reports read so far add to them, such as the price targets before. */
     public Optional<AnalystOpinions> analysts(String isin) {
-        return store.latestAnalysts(isin);
+        return store.latestAnalysts(isin).map(snapshot -> AnalystLists.completed(snapshot, store.reports(isin)));
     }
 
     public List<AnalystOpinions> analystHistory(String isin) {
@@ -86,13 +113,13 @@ public final class SecurityInformation {
     /**
      * True when there is no snapshot, it is older than the configured maximum age, a source it lacks
      * can be read meanwhile, or it lacks a customer-only part that the session of a later login can
-     * now read; never in manual-only mode.
+     * now read, or parts that an earlier version did not read; never in manual-only mode.
      */
     public boolean fundamentalsStale(String isin) {
         Optional<SecurityFundamentals> latest = fundamentals(isin);
         return stale(latest.map(SecurityFundamentals::collectedAt))
                 || maxAge.get() != null && latest.filter(port::incomplete).isPresent()
-                || latest.filter(snapshot -> snapshot.forecast() == DataAvailability.LOGIN_REQUIRED)
+                || latest.filter(snapshot -> snapshot.forecast() == DataAvailability.LOGIN_REQUIRED || port.mayHoldMore(snapshot))
                         .map(SecurityFundamentals::collectedAt).filter(this::beforeCurrentLogin).isPresent();
     }
 
@@ -100,7 +127,7 @@ public final class SecurityInformation {
         Optional<AnalystOpinions> latest = analysts(isin);
         return stale(latest.map(AnalystOpinions::collectedAt))
                 // What was read without a login is less than the broker shows its customers.
-                || latest.filter(snapshot -> snapshot.availability() == DataAvailability.LOGIN_REQUIRED || !snapshot.authenticated())
+                || latest.filter(snapshot -> snapshot.availability() == DataAvailability.LOGIN_REQUIRED || !snapshot.authenticated() || port.mayHoldMore(snapshot))
                         .map(AnalystOpinions::collectedAt).filter(this::beforeCurrentLogin).isPresent();
     }
 
@@ -164,8 +191,9 @@ public final class SecurityInformation {
                 return analysts(isin).orElse(snapshot);
             }
             store.appendAnalysts(snapshot);
-            emit(new Event.AnalystsUpdated(snapshot));
-            return snapshot;
+            AnalystOpinions completed = AnalystLists.completed(snapshot, store.reports(isin));
+            emit(new Event.AnalystsUpdated(completed));
+            return completed;
         } catch (RuntimeException failure) {
             emit(new Event.Failed(isin, "Analystenbewertungen", message(failure)));
             throw failure;
@@ -177,6 +205,57 @@ public final class SecurityInformation {
     private boolean ratedRecently(AnalystOpinions kept) {
         return kept.available() && kept.authenticated() && !kept.ratings().isEmpty()
                 && kept.collectedAt().plus(KEEP_RATINGS).isAfter(Instant.now());
+    }
+
+    // ── Behind a rating ────────────────────────────────────────
+
+    /** How often the research houses were right; views call {@link HouseRecords#look} for the ratings they show. */
+    public HouseRecords houses() {
+        return houses;
+    }
+
+    /** The report behind a call if somebody opened it before; answers at once. */
+    public Optional<AnalystReport> keptReport(String isin, AnalystRating rating) {
+        return store.reports(isin).stream().filter(report -> report.of(rating)).findFirst();
+    }
+
+    /**
+     * The report behind a call: the kept one, otherwise read from the provider now. Blocks for some seconds, so call it
+     * from a worker.
+     *
+     * @throws IllegalStateException with a sentence for the user when it cannot be read or there is none
+     */
+    public AnalystReport report(String isin, AnalystRating rating) {
+        Optional<AnalystReport> kept = keptReport(isin, rating);
+        if (kept.isPresent()) return kept.get();
+        AnalystReport report;
+        AnalystOpinions before;
+        reading.lock();
+        try {
+            // Somebody else may have asked for it meanwhile.
+            kept = keptReport(isin, rating);
+            if (kept.isPresent()) return kept.get();
+            AnalystRating call = linked(isin, rating);
+            before = analysts(isin).orElse(null);
+            report = port.collectReport(isin, call);
+            store.keepReport(isin, report);
+        } finally {
+            reading.unlock();
+        }
+        HouseRecord house = report.house();
+        // The page may write the house out; the list and its order know it by the name of the call.
+        houses.learn(rating.house().isEmpty() ? house : new HouseRecord(rating.house(), house.forecasts(), house.hitRate(), house.others(), house.collectedAt()));
+        analysts(isin).filter(now -> !now.equals(before)).ifPresent(now -> emit(new Event.AnalystsUpdated(now)));
+        return report;
+    }
+
+    /** Lists stored by earlier versions know no addresses; such a list is read once more, and the call looked up in it. */
+    private AnalystRating linked(String isin, AnalystRating rating) {
+        if (!rating.link().isEmpty()) return rating;
+        AnalystOpinions latest = analysts(isin).orElse(null);
+        if ((latest == null || latest.ratings().stream().allMatch(call -> call.link().isEmpty())) && withoutLinks.add(isin)) latest = refreshAnalysts(isin);
+        return (latest == null ? List.<AnalystRating>of() : latest.ratings()).stream().filter(call -> !call.link().isEmpty() && call.note().equals(rating.note())
+                && Objects.equals(call.date(), rating.date())).findFirst().orElseThrow(() -> new NotCovered("Zu dieser Bewertung gibt es keinen Bericht."));
     }
 
     /** Refresh only when stale; the automatic path views take when a security is selected. */
