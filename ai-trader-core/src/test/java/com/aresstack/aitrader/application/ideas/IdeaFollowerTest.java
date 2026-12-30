@@ -149,4 +149,14 @@ class IdeaFollowerTest {
         assertTrue(IdeaFollower.followable(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(98), -2, -2.5, null, 1), 2), "a little cheaper is only better");
         assertFalse(IdeaFollower.followable(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(96), -4, -4.5, null, 1), 2), "as good as wrong");
     }
+
+    @Test void whyItIsTooLateIsSaidInPlainWords() {
+        TradeIdea idea = idea();
+
+        assertEquals("", IdeaFollower.missed(idea, IdeaOutcome.fresh(idea), 2));
+        assertEquals("Der Einstieg liegt schon 8 Handelstage zurück", IdeaFollower.missed(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(100), 0, 0, null, 8), 2));
+        assertEquals("Der Kurs ist dem Stopp schon zu nah", IdeaFollower.missed(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(96), -4, -4.5, null, 1), 2));
+        assertEquals("Der Kurs ist schon ein Stück zum Ziel gelaufen, was bleibt, ist für das Risiko zu wenig",
+                IdeaFollower.missed(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(105), 5, 4.5, null, 1), 2));
+    }
 }

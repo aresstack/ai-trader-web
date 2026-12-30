@@ -54,6 +54,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -492,9 +493,12 @@ public final class Watched {
     /**
      * The broker's quotes. They arrive many times a second, so the register hears of them now and then only. An
      * error of one listing says little about the broker: it counts while no other listing delivers.
+     *
+     * @param open whether the user is signed in. A question without a login never reached the broker; the register
+     *             then says what the broker waits for instead of a failure
      */
-    public static MarketDataPort quotes(DataSources sources, String id, MarketDataPort port) {
-        Pulse pulse = new Pulse(sources, id, QUOTES);
+    public static MarketDataPort quotes(DataSources sources, String id, BooleanSupplier open, MarketDataPort port) {
+        Pulse pulse = new Pulse(sources, id, QUOTES, open);
         return new MarketDataPort() {
             @Override public MarketDataSnapshot load(Listing listing) {
                 return pulse.ask(() -> port.load(listing), snapshot -> 1);
@@ -517,8 +521,8 @@ public final class Watched {
     }
 
     /** The broker's candles, told like its quotes. */
-    public static HistoricalDataPort courses(DataSources sources, String id, HistoricalDataPort port) {
-        Pulse pulse = new Pulse(sources, id, COURSES);
+    public static HistoricalDataPort courses(DataSources sources, String id, BooleanSupplier open, HistoricalDataPort port) {
+        Pulse pulse = new Pulse(sources, id, COURSES, open);
         return new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
                 return pulse.ask(() -> port.load(listing, request), snapshot -> snapshot.candles().size());
@@ -537,9 +541,9 @@ public final class Watched {
         };
     }
 
-    /** The broker's headlines. */
-    public static NewsPort headlines(DataSources sources, String id, NewsPort port) {
-        Pulse pulse = new Pulse(sources, id, NEWS);
+    /** The broker's headlines, told like its quotes. */
+    public static NewsPort headlines(DataSources sources, String id, BooleanSupplier open, NewsPort port) {
+        Pulse pulse = new Pulse(sources, id, NEWS, open);
         return new NewsPort() {
             @Override public List<NewsHeadline> loadNews() {
                 return pulse.ask(port::loadNews, List::size);
@@ -565,13 +569,15 @@ public final class Watched {
         private final DataSources sources;
         private final String id;
         private final String part;
+        private final BooleanSupplier open;
         private final AtomicLong good = new AtomicLong();
         private final AtomicLong told = new AtomicLong();
 
-        private Pulse(DataSources sources, String id, String part) {
+        private Pulse(DataSources sources, String id, String part, BooleanSupplier open) {
             this.sources = sources;
             this.id = id;
             this.part = part;
+            this.open = open;
         }
 
         private <T> T ask(Supplier<T> request, ToIntFunction<T> items) {
@@ -597,9 +603,16 @@ public final class Watched {
         }
 
         private void bad(Throwable failure) {
+            if (!open.getAsBoolean()) {
+                told.set(0);
+                sources.look(id);
+                return;
+            }
             long last = good.get();
             if (last != 0 && System.nanoTime() - last < STILL_GOOD.toNanos()) return;
-            String reason = failure == null || failure.getMessage() == null || failure.getMessage().isBlank() ? "Abruf fehlgeschlagen" : failure.getMessage();
+            // The name of the broker's protocol means nothing to the user.
+            String reason = failure == null || failure.getMessage() == null || failure.getMessage().isBlank() ? "Abruf fehlgeschlagen"
+                    : failure.getMessage().replace("TBMX-", "").replace("TBMX", "comdirect");
             told.set(0);
             sources.failed(id, part, reason, failure instanceof SourceTrouble trouble ? trouble.help() : null, Duration.ZERO);
         }

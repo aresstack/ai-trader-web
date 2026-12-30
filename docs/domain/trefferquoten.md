@@ -125,7 +125,8 @@ gerade?
   Fokus: Dann bleiben nur die Signale, die sie gerade zeigt, gemessen in ihrer Lage. Bei einem Optionsschein zählt die Aktie
   dahinter.
 - **Daneben** die Karte des gewählten Signals und die Aktien, die es zeigen, mit dem Kurs seitdem. Zeigt es gerade keine, stehen
-  dort die der letzten 60 Handelstage. Ein Klick gibt die Aktie an die verknüpften Fenster, ein Doppelklick öffnet ihren Chart.
+  dort die der letzten 60 Handelstage. Ein Klick markiert die Aktie, ein Doppelklick gibt sie an die verknüpften Fenster, wie in
+  [jeder Liste](../oberflaeche/bausteine.md#listen-die-andere-fenster-steuern-listpick).
 - **Wege dorthin.** Das Menü, die Suche in der Titelleiste und in jeder Karte „Trefferquote“ unter ⋯ „Alle Signale im Vergleich“.
 - **„Was ist das?“** im Rechtsklick und in jeder Karte schlägt das Signal in der Trading-Schule nach. `SignalTerms` nennt das
   Wort dazu; `SignalTermsTest` wird rot, wenn das Lexikon ein Signal nicht erklärt.

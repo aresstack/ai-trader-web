@@ -2,10 +2,12 @@ package demo.ui.fx.research.school;
 
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.SearchField;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Priority;
@@ -32,7 +34,7 @@ final class EntryList extends VBox {
     }
 
     private final SearchField search;
-    private final ListView<Row> list = new ListView<>();
+    private final Lines list = new Lines();
     private final Function<String, List<Row>> rows;
     private final Chosen chosen;
     private String current = "";
@@ -118,7 +120,7 @@ final class EntryList extends VBox {
             if (index < 0) list.getSelectionModel().clearSelection();
             else {
                 list.getSelectionModel().select(index);
-                list.scrollTo(Math.max(0, index - 3));
+                list.reveal(index);
             }
         } finally {
             showing = false;
@@ -141,10 +143,41 @@ final class EntryList extends VBox {
         }
         // Moving with the arrow keys steps over the headings.
         int next = now >= before ? now + 1 : now - 1;
-        javafx.application.Platform.runLater(() -> {
+        Platform.runLater(() -> {
             if (next >= 0 && next < list.getItems().size()) list.getSelectionModel().select(next);
             else select();
         });
+    }
+
+    private static final class Lines extends ListView<Row> {
+        /** Goes to the place in the list where this row can be seen, with some of those above it. */
+        private int wanted = -1;
+
+        void reveal(int index) {
+            scrollTo(Math.max(0, index - 3));
+            wanted = index;
+            requestLayout();
+        }
+
+        /** The lines differ in height. How far down one of them lies is only known once the list has been laid out. */
+        @Override protected void layoutChildren() {
+            super.layoutChildren();
+            if (wanted < 0) return;
+            int index = wanted;
+            wanted = -1;
+            Platform.runLater(() -> {
+                if (!inSight(index)) scrollTo(Math.max(0, index - 3));
+            });
+        }
+
+        private boolean inSight(int index) {
+            for (Node child : getChildrenUnmodifiable()) {
+                if (child instanceof VirtualFlow<?> flow && flow.getFirstVisibleCell() != null && flow.getLastVisibleCell() != null) {
+                    return index > flow.getFirstVisibleCell().getIndex() && index < flow.getLastVisibleCell().getIndex();
+                }
+            }
+            return false;
+        }
     }
 
     private static final class RowCell extends ListCell<Row> {

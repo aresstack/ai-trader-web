@@ -45,6 +45,10 @@ Nutzer war. Stürzt das Programm mittendrin ab, räumt der nächste Start die Pe
 kommt nicht mit in die Fenster des Nutzers: Ihre Perspektive ist abgetrennt (`CreatePerspective(…, apart)`), und Strg+Z
 holt sie nicht zurück.
 
+Zurückgestellt wird nur, was die Lektion selbst stellt: jede Einstellung, die in einem `set`, in einer Aufgabe (`until`) oder
+in ihrem „Zeig es mir“ (`show`) steht. Was ein Fenster beim Aufbauen von selbst einstellt, bleibt unberührt, und ein
+geschlossenes Fenster wird dafür nicht aufgebaut. Deshalb beginnt und endet eine Lektion sofort.
+
 | Klasse | Aufgabe |
 |---|---|
 | `LessonPlayer` | eine Lektion nach der anderen; Stimme an und aus; „Fragen“ |
@@ -60,6 +64,8 @@ holt sie nicht zurück.
   in einer Sprechblase, samt Bild, Frage oder Aufgabe. Sobald ein Fenster aufgeht, ist die Karte wieder klein und steht daneben.
 - Der Rahmen gehört dem Schritt, der ihn setzt, und geht mit ihm. Ein Schritt ohne eigenen Handgriff zeigt also auf nichts; die
   Karte bleibt dann stehen, wo sie stand. Soll ein Rahmen über zwei Schritte bleiben, braucht auch der zweite sein `point`.
+- Ein Fenster, das in einem Schritt nur geöffnet und gezeigt wird, muss noch nicht alles geladen haben, bevor der Berater
+  spricht. Auf ein Fenster, in dem im selben Schritt etwas gestellt, gewählt oder gedrückt wird, wartet er.
 - Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
   vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
 - Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.
@@ -253,6 +259,9 @@ Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, w
 („Impl. Vola“, „Bid“), sonst findet das Programm die Erklärung dort nicht. Kein Name darf zweimal vorkommen, auch nicht in
 `also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`. Gibt es die Stelle nicht bei jedem Wert,
 steht in `show` freiwillig `instrument` wie bei `open`: `{"window":"certificates","instrument":"us-aktie","target":"…"}`.
+Hat ein Fenster mehrere Ansichten und nur eine zeigt die Stelle, steht in `show` freiwillig `set`:
+`{"window":"ideas","set":{"setting":"Was das Fenster zeigt","value":"Ideen"},"target":"Kaufen"}`. Denn das Fenster öffnet sich so,
+wie der Nutzer es verlassen hat; in Anleitungen und Lektionen sorgt dafür der Handgriff `set` nach `open`.
 
 Steht der Begriff für ein Muster, ein Signal oder eine Strategie, nennt `evidence` die Kennungen der gemessenen
 [Trefferquoten](../domain/trefferquoten.md): `"evidence":["pattern/double-bottom","pattern/double-bottom/breakout"]`. Die Seite
