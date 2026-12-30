@@ -109,6 +109,7 @@ class ProductViewTest {
                 assertTrue(fact(turbo, "Knock-out").startsWith("90,00 € (−"), fact(turbo, "Knock-out"));
                 assertNull(fact(turbo, "Basispreis"), "the same as the barrier");
                 assertNotNull(fact(turbo, "Wert"), "the demo's depot holds it too");
+                assertNotNull(fact(views.get(2), "Preis"), "not in the depot");
                 assertTrue(texts(views.get(2)).contains("18. Sept."));
 
                 // Asked in one direction and back again.
