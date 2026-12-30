@@ -21,6 +21,8 @@ import java.util.Random;
  * and at the end where to go next. Everything here is on the JavaFX thread.
  */
 final class LessonCard {
+    private static final double TASK = 310, QUESTION = 400;
+
     private final LessonRun run;
     private final Random order = new Random();
     private LessonRun.Turn turn;
@@ -70,6 +72,9 @@ final class LessonCard {
         if (inside == null && end == null) return null;
         VBox whole = new VBox();
         whole.getStyleClass().addAll("school", "on-card");
+        // The card keeps its width while a hint or the reason for an answer appears on it.
+        if (part.from() instanceof LessonStep.Task) whole.setPrefWidth(TASK);
+        if (part.from() instanceof LessonStep.Question) whole.setPrefWidth(QUESTION);
         if (inside != null) whole.getChildren().add(inside);
         if (end != null) whole.getChildren().add(end);
         return whole;

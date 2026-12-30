@@ -18,6 +18,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** The whole application in demo mode at a fixed moment, for tests of what an advisor or a lesson does in it. */
 public final class DemoDesk implements AutoCloseable {
@@ -120,12 +121,19 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     public static <T> T onFx(Callable<T> operation) throws Exception {
+        if (Platform.isFxApplicationThread()) return operation.call();
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         try {
-            return task.get(90, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (ExecutionException failure) {
             throw failure.getCause() instanceof Exception cause ? cause : failure;
+        } catch (TimeoutException stuck) {
+            AssertionError busy = new AssertionError("the JavaFX thread has been busy for a minute, with this:");
+            Thread.getAllStackTraces().forEach((thread, stack) -> {
+                if (thread.getName().equals("JavaFX Application Thread")) busy.setStackTrace(stack);
+            });
+            throw busy;
         }
     }
 

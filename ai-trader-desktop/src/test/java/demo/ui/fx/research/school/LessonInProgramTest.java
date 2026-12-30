@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -81,10 +82,30 @@ class LessonInProgramTest {
 
     /** What the card beside the frame says; empty while there is none. */
     private static String card() throws Exception {
+        List<String> text = onCard(".step-text", node -> ((Label) node).getText());
+        return text.isEmpty() ? "" : text.get(0);
+    }
+
+    /** Something of everything on the card with this style class. Looked up in the card: over the whole window it takes minutes. */
+    private static <T> List<T> onCard(String styleClass, Function<Node, T> what) throws Exception {
         return onFx(() -> {
-            Node text = desk.stage().getScene().getRoot().lookup("#step-card .step-text");
-            return text == null ? "" : ((Label) text).getText();
+            Node card = desk.stage().getScene().getRoot().lookup("#step-card");
+            return card == null ? List.of() : card.lookupAll(styleClass).stream().map(what).toList();
         });
+    }
+
+    private static void answer(String choice) throws Exception {
+        List<ButtonBase> answers = onCard(".answer", ButtonBase.class::cast);
+        onFx(() -> {
+            answers.stream().filter(answer -> choice.equals(answer.getAccessibleText())).findFirst().orElseThrow().fire();
+            return null;
+        });
+    }
+
+    /** Whether the lesson watches what the user does. */
+    private static boolean looking() throws Exception {
+        LessonRun.Turn turn = player().running().map(LessonRun::turn).orElse(null);
+        return turn != null && turn.part.watch() != null && turn.part.watch().looking();
     }
 
     private static List<String> perspectives() {
@@ -110,27 +131,18 @@ class LessonInProgramTest {
         await("the volume is shown", () -> card().contains("Hilfslinien"));
         HELD.remove("Hilfslinien");
 
-        await("it is the user's turn", () -> card().startsWith("Jetzt du") && player().running().orElseThrow().status().step() == 5);
+        await("it is the user's turn", () -> card().startsWith("Jetzt du") && looking());
+        assertEquals(5, player().running().orElseThrow().status().step());
         press("lesson-help");
-        await("the hint is there", () -> onFx(() -> desk.stage().getScene().getRoot().lookupAll("#step-card .article-note").stream()
-                .anyMatch(note -> ((Label) note).getText().contains("ein einfacher Klick") || ((Label) note).getText().contains("Ein einfacher Klick"))));
+        await("the hint is there", () -> onCard(".article-note", note -> ((Label) note).getText()).stream().anyMatch(note -> note.contains("inf") && note.contains("Klick")));
         desk.shot("lesson-task.png");
-        System.err.println("DEBUG before " + hands.window("watchlist") + " " + hands.selected("watchlist", ""));
-        System.err.println("DEBUG said " + hands.select("watchlist", "2", ""));
-        for (int i = 0; i < 6; i++) {
-            Thread.sleep(300);
-            System.err.println("DEBUG after " + hands.window("watchlist") + " " + hands.selected(hands.window("watchlist").orElseThrow(), "") + " " + player().running().map(LessonRun::status));
-        }
+        hands.select("watchlist", "2", "");
         await("it was noticed", () -> !card().startsWith("Jetzt du"));
 
-        await("the question is asked", () -> onFx(() -> desk.stage().getScene().getRoot().lookupAll("#step-card .answer").size() == 3));
+        await("the question is asked", () -> onCard(".answer", node -> node).size() == 3);
         desk.shot("lesson-question.png");
         HELD.add("Genau. Fallen");
-        onFx(() -> {
-            desk.stage().getScene().getRoot().lookupAll("#step-card .answer").stream().map(ButtonBase.class::cast)
-                    .filter(answer -> answer.getAccessibleText().equals("In der Marktübersicht")).findFirst().orElseThrow().fire();
-            return null;
-        });
+        answer("In der Marktübersicht");
         Thread.sleep(400);
         desk.shot("lesson-answer.png");
         HELD.clear();

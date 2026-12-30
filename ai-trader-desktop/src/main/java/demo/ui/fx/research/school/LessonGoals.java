@@ -148,7 +148,7 @@ final class LessonGoals {
             case Goal.IndicatorShown indicator -> Fx.call(() -> charts().stream().anyMatch(chart -> shown(chart, indicator.name()).isPresent()));
             case Goal.Drawn drawn -> Fx.call(() -> drawings(drawn.tool()));
             case Goal.Watched watched -> watched();
-            case Goal.AlarmSet alarm -> alerts().map(desk -> (Set<String>) new HashSet<>(desk.all().stream().map(Alert::id).toList())).orElse(Set.of());
+            case Goal.AlarmSet alarm -> alerts().map(desk -> (Set<String>) new HashSet<>(desk.all().stream().filter(alert -> alert.own() && !alert.proposed()).map(Alert::id).toList())).orElse(Set.of());
             case Goal.PracticeOrder order -> false;
         };
     }
