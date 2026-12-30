@@ -14,8 +14,8 @@
     {"ask": "Die Inflation liegt bei zwei Komma neun Prozent, erwartet waren drei Komma eins. Wie reagiert der Markt meistens?", "choices": ["Er freut sich, die Zinsen könnten früher sinken", "Er fällt, die Preise steigen ja noch", "Gar nicht, die Zahl war fast richtig"], "right": 0, "because": ["Richtig. Und oft steigen vor allem die Technologiewerte.", "Sie steigen, aber langsamer als befürchtet, und das zählt.", "Schon zwei Zehntel Unterschied reichen für einen großen Tag."]},
     {"say": "Ein Wort, das oft vorkommt, ist die Kernrate. Sie lässt Energie und Lebensmittel weg, weil die am stärksten schwanken."},
     {"say": "Lies diese Zahlen nicht einzeln. Drei Monate in dieselbe Richtung sagen mehr als ein Ausreißer."},
-    {"say": "Und trag die Termine für deine Haltedauer ein. An solchen Tagen darf eine Position etwas kleiner sein.", "do": [{"open": {"window": "event_calendar"}}]},
-    {"task": "Jetzt du: Schau, welche von beiden Zahlen in den nächsten zwei Wochen kommt.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Oben im Ereigniskalender schaltest du die Wirtschaftsdaten ein und wählst die Zeitspanne."}
+    {"say": "Und trag die Termine für deine Haltedauer ein. An solchen Tagen darf eine Position etwas kleiner sein.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Notenbanken und Konjunktur"}}]},
+    {"task": "Jetzt du: Schau, welche von beiden Zahlen in den nächsten zwei Wochen kommt.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Oben im Ereigniskalender wählst du Notenbanken und Konjunktur. Mit dem Pfeil bist du eine Woche weiter."}
   ],
   "remember": "Inflation und Arbeitsmarkt steuern die Zinsen, und die Zinsen steuern den Markt. Auch hier zählt nur der Unterschied zur Erwartung.",
   "next": ["nachrichten/zoelle-wahlen-konflikte"],

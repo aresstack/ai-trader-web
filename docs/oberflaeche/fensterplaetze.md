@@ -23,6 +23,8 @@ Stand: 2026-12-30. Gilt für die Fenster in der Mitte einer Perspektive. Die Sei
   Einstellungen und ihr Wertpapier.
 - Wird das Hauptfenster kleiner oder größer, wachsen und schrumpfen alle Fenster mit. Nichts ragt über den Rand, und
   beim Vergrößern steht alles wieder wie vorher.
+- Welches Fenster vorn liegt, bleibt über den Neustart erhalten (`WorkspaceState.stack`, in der Datei `layer`). Ein
+  maximiertes deckt die anderen danach genauso zu wie vorher.
 - Ein Fenster, das der Nutzer selbst verschoben oder gezogen hat, rührt die Automatik nicht mehr an. Es schrumpft nur
   mit, wenn das Hauptfenster kleiner wird.
 - Ein Inhalt, der breiter ist als sein Fenster, wird am Rahmen abgeschnitten und liegt nie über den Nachbarn.
