@@ -2,13 +2,34 @@
   {
     "id": "heute-wichtig",
     "question": "Was ist heute wichtig?",
-    "also": ["was steht heute an", "Tagesüberblick", "Morgenüberblick", "muss ich heute etwas tun"],
+    "also": ["was steht heute an", "Tagesüberblick", "Morgenüberblick", "muss ich heute etwas tun", "Startseite"],
     "window": "today",
-    "answer": "Öffne das Fenster „Heute“. Es zeigt Märkte, dein Depot, was stark gefallen ist und was heute noch ansteht.\nSteht dort nichts Besonderes, musst du auch nichts tun.",
+    "answer": "Öffne das Fenster „Heute“, das ist die erste Perspektive oben links. Es zeigt Märkte, dein Depot, was stark gefallen ist und was heute noch ansteht. Ein Klick auf eine Zeile führt weiter.\nSteht dort nichts Besonderes, musst du auch nichts tun.",
     "steps": [
-      {"say": "Diese Seite beantwortet eine Frage: Muss ich heute etwas tun?", "do": [{"open": {"window": "today"}}]}
+      {"say": "Diese Seite beantwortet eine Frage: Muss ich heute etwas tun?", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "Heute"}}]},
+      {"say": "Jede Zeile führt weiter. Ein Klick auf einen Wert öffnet seinen Chart, ein Klick auf den Titel das ganze Thema.", "do": [{"point": {"window": "today", "target": "movers"}}]}
     ],
     "lesson": "programm/seite-heute"
+  },
+  {
+    "id": "heute-anordnen",
+    "question": "Wie ordne ich die Karten auf der Seite Heute?",
+    "also": ["Karte verschieben", "Karte ausblenden", "Karte einblenden", "Reihenfolge der Karten", "Startseite anpassen"],
+    "window": "today",
+    "answer": "Zieh eine Karte an ihrem Titel an eine andere Stelle. Von da an gilt deine Reihenfolge und nicht mehr die nach der Tageszeit.\nAusblenden kannst du sie mit den drei Punkten in der Karte. Zurück kommt sie über die drei Punkte oben im Fenster, unter „Karten“.",
+    "steps": [
+      {"say": "Zieh eine Karte an ihrem Titel dorthin, wo du sie haben willst. Ausblenden geht mit den drei Punkten in der Karte.", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "events"}}]}
+    ]
+  },
+  {
+    "id": "heute-maerkte",
+    "question": "Wie wähle ich die Märkte auf der Seite Heute?",
+    "also": ["Index hinzufügen", "Index entfernen", "Silber anzeigen", "Gold anzeigen", "Ölpreis anzeigen"],
+    "window": "today",
+    "answer": "Öffne in der Karte „Märkte“ die drei Punkte und hak an, was du sehen willst.\nDie Reihenfolge änderst du, indem du einen Markt mit der Maus an eine andere Stelle ziehst.",
+    "steps": [
+      {"say": "Welche Märkte hier stehen, bestimmst du mit den drei Punkten in dieser Karte.", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "markets"}}]}
+    ]
   },
   {
     "id": "feierabend-ablauf",

@@ -5,7 +5,9 @@ public enum ReasonOrigin {
     CHART("Chart"),
     COMPANY("Unternehmen"),
     NEWS("Nachrichten und Politik"),
-    SECTOR("Branche");
+    SECTOR("Branche"),
+    /** The terms and the time of a warrant or certificate held; ideas themselves are about shares. */
+    PRODUCT("Papier");
 
     private final String label;
 

@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.briefing.NewsRanking;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.evidence.Evidence;
@@ -166,7 +167,7 @@ public final class WatchDesk implements AutoCloseable {
     private void holdings() {
         AccountOverviewController accounts = context.accountOverview();
         if (accounts == null) return;
-        HoldingHints held = new HoldingHints();
+        HoldingHints held = new HoldingHints(context.research().findOr(CurrencyRates.class, CurrencyRates.none()));
         accounts.portfolioProperty().addListener((observable, before, portfolio) -> held.held(positions(portfolio)));
         held.held(positions(accounts.portfolioProperty().get()));
         hints.register(held);

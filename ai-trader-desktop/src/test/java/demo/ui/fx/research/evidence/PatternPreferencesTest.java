@@ -21,6 +21,7 @@ class PatternPreferencesTest {
     private final PatternPreferences preferences = PatternPreferences.get();
 
     @AfterEach void normalAgain() {
+        preferences.install(folder.resolve("nothing.json"));
         PatternRules.use(PatternSettings.defaults());
     }
 
@@ -45,6 +46,25 @@ class PatternPreferencesTest {
         PatternRules.use(PatternSettings.defaults());
         preferences.install(file);
         assertEquals(strict, PatternRules.inForce());
+    }
+
+    @Test void theOrderOfTheListsIsKeptBesideTheTolerances() {
+        Path file = folder.resolve("patterns.json");
+        preferences.install(file);
+        assertFalse(preferences.bestFirst(), "the catalogue's order until the user wants another one");
+        PatternSettings strict = PatternSettings.of(PatternStrictness.STRICT);
+        preferences.save(strict);
+        preferences.bestFirst(true);
+        preferences.install(folder.resolve("elsewhere.json"));
+        assertFalse(preferences.bestFirst());
+        assertEquals(PatternSettings.defaults(), preferences.current());
+
+        preferences.install(file);
+        assertTrue(preferences.bestFirst());
+        assertEquals(strict, preferences.current());
+        preferences.save(PatternSettings.defaults());
+        preferences.install(file);
+        assertTrue(preferences.bestFirst(), "other tolerances leave the order alone");
     }
 
     @Test void anUnusableFileLeavesTheNormalTolerances() throws IOException {

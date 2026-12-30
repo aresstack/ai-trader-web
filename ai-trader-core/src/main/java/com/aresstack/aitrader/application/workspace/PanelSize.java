@@ -36,12 +36,14 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case SEARCH, INDICES -> column(240, 200, 400, 420, 640);
             case NEWS -> column(260, 180, 460, 420, 760);
             case NEWS_SUBSCRIPTIONS -> open(400, 220, 760, 420);
+            case DATA_SOURCES -> open(420, 220, 820, 500);
             case COMPANY, ANALYSTS -> column(280, 240, 500, 520, 960);
             case INSIDER_TRADES -> open(360, 200, 720, 360);
             case ORDER -> new PanelSize(280, 380, 340, 560, 440, 760);
             case ORDERS, POSITIONS -> open(400, 160, 820, 340);
             case PORTFOLIO -> open(400, 240, 860, 520);
-            case TRADE_PLAN -> open(360, 360, 600, 620);
+            // Four steps with a chart among them; what comes of the plan stands beside them once there is room.
+            case TRADE_PLAN -> open(480, 420, 1240, 820);
             case ALERTS -> open(400, 260, 720, 420);
             case ASSISTANT -> column(300, 300, 480, 600, 960);
             case WARRANTS, CERTIFICATES, PRODUCT_COMPARISON -> open(480, 320, 900, 520);
