@@ -1,6 +1,7 @@
 package demo.ui.fx.watchlist;
 
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.ui.Ui;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.MenuButton;
@@ -13,6 +14,7 @@ import javafx.scene.layout.Region;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * One choice out of a few behind a picture: in a narrow window only the picture stands in the toolbar, in a wide one the
@@ -55,6 +57,19 @@ final class IconChoice<T> extends MenuButton {
         items.put(value, item);
         getItems().add(item);
         return this;
+    }
+
+    /**
+     * Tooltips for the entries, looked up whenever the menu opens.
+     *
+     * @param not why an entry cannot be chosen right now; null for one that can
+     */
+    void explain(Function<T, String> about, Function<T, String> not) {
+        setOnShowing(event -> items.forEach((value, item) -> {
+            String why = item.isSelected() ? null : not.apply(value);
+            item.setDisable(why != null);
+            MenuTips.tip(item, why == null ? about.apply(value) : why);
+        }));
     }
 
     /** A second question in the same menu, e.g. what the small lines show below how the rows are laid out. */

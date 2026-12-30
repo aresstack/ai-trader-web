@@ -36,7 +36,7 @@ Gespräch. Alle drei sind ein Thema (`venue`) und schicken nie eine Order.
   bringt, mit Gebühr und in Euro, und nennt alle Plätze: Betrag, Kurs mit Alter, Spanne, Stückzahl zu diesem Kurs, wie lange
   geöffnet ist oder was im Weg steht. Verglichen wird mit dem Platz, den der Nutzer eingestellt hat.
 - **`venue_book(security, venue, side, pieces, amount)`** liest das Orderbuch: bester Geld- und Briefkurs, wer überwiegt, was die
-  eigene Order im Schnitt kosten würde, auffällig große Aufträge mit ihrem Abstand, alle Preise.
+  eigene Order im Schnitt kosten würde, auffällig große Orders mit ihrem Abstand, alle Preise.
 - **`venue_trades(security, venue, period)`** liest die einzelnen Umsätze: die Summe der letzten Minuten und des Tages, wer es eilig
   hatte, ob mehr gehandelt wird als üblich, und die auffällig großen Umsätze.
 

@@ -2,10 +2,12 @@ package demo.ui.fx.research.evidence;
 
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.EmptyState;
@@ -13,6 +15,7 @@ import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.ui.Ui;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Node;
@@ -24,8 +27,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -45,7 +46,7 @@ import java.util.function.Function;
 
 /**
  * The shares that show a signal at the moment, with the day they gave it and how they went since. Where none does, the ones
- * that gave it last. One click hands a share to the linked windows, a second one opens its chart.
+ * that gave it last. As in every list of the program a double click hands a share to the linked windows.
  */
 final class SignalShares extends VBox {
     /** So far back the signals of every share are kept. */
@@ -60,9 +61,8 @@ final class SignalShares extends VBox {
 
     /** What can be done with a share of the list. */
     interface Acts {
-        void follow(SignalCourse.Prices share);
-
-        void open(SignalCourse.Prices share);
+        /** The user hands the share to the linked windows. */
+        void pick(String isin, InstrumentTransfer share, Chart chart);
 
         List<MenuItem> menu(SignalCourse.Prices share, Node owner);
     }
@@ -76,6 +76,11 @@ final class SignalShares extends VBox {
     private record Line(SignalDay signal, SignalCourse.Prices prices, SignalCourse course) {
         static Line of(SignalDay signal, SignalCourse.Prices prices) {
             return new Line(signal, prices, prices == null ? null : prices.since(signal.day()).orElse(null));
+        }
+
+        /** The share with its venue as soon as its prices are read, before that by its number alone. */
+        InstrumentTransfer share() {
+            return prices == null ? InstrumentTransfer.byId(signal.isin(), signal.name()) : InstrumentTransfer.of(prices.instrument(), prices.listing());
         }
     }
 
@@ -98,12 +103,9 @@ final class SignalShares extends VBox {
     private List<SignalDay> shown;
     /** Counts the lists, so that prices for one that is gone are not looked for any longer. */
     private volatile int turn;
-    /** The share the user clicked before its prices were there. */
-    private String following = "";
-    private String focus = "";
-    private boolean filling;
 
-    SignalShares(Evidence evidence, Executor worker, Reader reader, Acts acts) {
+    /** @param workspace seen from the window the list is in; may be null */
+    SignalShares(Evidence evidence, Executor worker, FxWorkspace workspace, Reader reader, Acts acts) {
         super(4);
         this.evidence = evidence;
         this.worker = worker;
@@ -136,15 +138,8 @@ final class SignalShares extends VBox {
                 .explain(course, "Der Kurs der Wochen vor dem Signal und seitdem. Die feine Linie ist der Schlusskurs am Tag des Signals.")
                 .explain(since, "Vom Schlusskurs am Tag des Signals bis zum neuesten Schlusskurs").install();
         table.setRowFactory(view -> new Row());
-        table.getSelectionModel().selectedItemProperty().addListener((observable, before, line) -> {
-            if (!filling && line != null) follow(line);
-        });
-        table.setOnKeyPressed(event -> {
-            if (event.getCode() != KeyCode.ENTER) return;
-            selected().ifPresent(acts::open);
-            event.consume();
-        });
-        InstrumentDrag.source(table, () -> selected().map(share -> InstrumentTransfer.of(share.instrument(), share.listing())));
+        ListPick.in(table, workspace, Line::share).by(line -> line.signal().isin()).does((line, chart) -> acts.pick(line.signal().isin(), line.share(), chart));
+        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(Line::share));
         getChildren().addAll(title, note, table);
     }
 
@@ -188,14 +183,10 @@ final class SignalShares extends VBox {
         if (signals.equals(shown)) return;
         shown = signals;
         int mine = ++turn;
-        filling = true;
-        try {
-            List<Line> lines = signals.stream().map(signal -> Line.of(signal, known.get(signal.isin()))).toList();
-            table.getItems().setAll(table.getComparator() == null ? lines : lines.stream().sorted(table.getComparator()).toList());
-        } finally {
-            filling = false;
-        }
-        focus(focus);
+        String marked = marked();
+        List<Line> lines = signals.stream().map(signal -> Line.of(signal, known.get(signal.isin()))).toList();
+        table.getItems().setAll(table.getComparator() == null ? lines : lines.stream().sorted(table.getComparator()).toList());
+        mark(marked);
         List<SignalDay> missing = signals.stream().filter(signal -> !known.containsKey(signal.isin())).toList();
         if (!missing.isEmpty()) worker.execute(() -> read(missing, mine));
     }
@@ -214,54 +205,31 @@ final class SignalShares extends VBox {
 
     private void learn(Map<String, SignalCourse.Prices> found) {
         known.putAll(found);
-        filling = true;
-        try {
-            for (int i = 0; i < table.getItems().size(); i++) {
-                Line line = table.getItems().get(i);
-                if (line.prices() == null && found.containsKey(line.signal().isin())) table.getItems().set(i, Line.of(line.signal(), found.get(line.signal().isin())));
-            }
-            if (!table.getSortOrder().isEmpty()) table.sort();
-        } finally {
-            filling = false;
+        String marked = marked();
+        for (int i = 0; i < table.getItems().size(); i++) {
+            Line line = table.getItems().get(i);
+            if (line.prices() == null && found.containsKey(line.signal().isin())) table.getItems().set(i, Line.of(line.signal(), found.get(line.signal().isin())));
         }
-        focus(focus);
-        if (found.containsKey(following)) {
-            String wanted = following;
-            following = "";
-            acts.follow(found.get(wanted));
-        }
+        if (!table.getSortOrder().isEmpty()) table.sort();
+        mark(marked);
+    }
+
+    private String marked() {
+        Line line = table.getSelectionModel().getSelectedItem();
+        return line == null ? "" : line.signal().isin();
+    }
+
+    /** The share the user has marked stays marked when the lines are replaced. */
+    private void mark(String isin) {
+        if (isin.isEmpty() || isin.equals(marked())) return;
+        table.getSelectionModel().clearSelection();
+        for (int i = 0; i < table.getItems().size(); i++) if (table.getItems().get(i).signal().isin().equals(isin)) table.getSelectionModel().clearAndSelect(i);
     }
 
     /** The prices of the shares are of another day now. */
     void forget() {
         known.clear();
         shown = null;
-    }
-
-    /** Marks the share the other windows look at, if it is in the list. */
-    void focus(String isin) {
-        focus = isin == null ? "" : isin;
-        int at = -1;
-        for (int i = 0; i < table.getItems().size(); i++) if (table.getItems().get(i).signal().isin().equalsIgnoreCase(focus)) at = i;
-        if (table.getSelectionModel().getSelectedIndex() == at) return;
-        filling = true;
-        try {
-            if (at < 0) table.getSelectionModel().clearSelection();
-            else table.getSelectionModel().clearAndSelect(at);
-        } finally {
-            filling = false;
-        }
-    }
-
-    private void follow(Line line) {
-        focus = line.signal().isin();
-        following = "";
-        if (line.prices() != null) acts.follow(line.prices());
-        else following = line.signal().isin();
-    }
-
-    private Optional<SignalCourse.Prices> selected() {
-        return Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(Line::prices);
     }
 
     /** Stops reading. */
@@ -283,9 +251,6 @@ final class SignalShares extends VBox {
         private ContextMenu open;
 
         Row() {
-            setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null && getItem().prices() != null) acts.open(getItem().prices());
-            });
             setOnContextMenuRequested(event -> {
                 if (getItem() == null || getItem().prices() == null) return;
                 if (open != null) open.hide();

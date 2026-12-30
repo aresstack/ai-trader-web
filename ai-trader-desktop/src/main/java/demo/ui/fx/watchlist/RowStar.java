@@ -4,8 +4,6 @@ import com.aresstack.aitrader.application.watchlist.StarLists.Look;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.beans.value.ChangeListener;
 import javafx.css.PseudoClass;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 
 /**
  * The star before a value on a list that is not the user's own. A click puts the value on his list; there it stays when it has long
@@ -21,11 +19,8 @@ final class RowStar extends RowMark {
     RowStar(WatchActions actions) {
         super("watch-star", SIZE);
         picture(Icons.of(Icons.STAR, StarButton.PICTURE));
-        // The row neither becomes the chosen one nor opens when only its star is meant.
-        addEventHandler(MouseEvent.ANY, event -> {
-            if (event.getEventType() == MouseEvent.MOUSE_CLICKED && event.getButton() == MouseButton.PRIMARY && row != null) actions.starred(row, this, false);
-            if (event.getEventType() == MouseEvent.MOUSE_PRESSED || event.getEventType() == MouseEvent.MOUSE_RELEASED
-                    || event.getEventType() == MouseEvent.MOUSE_CLICKED || event.getEventType() == MouseEvent.DRAG_DETECTED) event.consume();
+        press(() -> {
+            if (row != null) actions.starred(row, this, false);
         });
         setOnContextMenuRequested(event -> {
             if (row != null) actions.starred(row, this, true);

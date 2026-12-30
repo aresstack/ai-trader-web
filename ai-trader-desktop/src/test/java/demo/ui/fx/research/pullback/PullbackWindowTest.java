@@ -423,9 +423,12 @@ class PullbackWindowTest {
         String explained = fall().isin();
 
         // With another perspective in front nobody sees the list, and after a moment nothing is fetched for it any more.
+        List<Boolean> atOnce = new ArrayList<>();
+        onFx(() -> { view.sceneProperty().addListener((scene, seen, gone) -> atOnce.add(view.resting())); return null; });
         desk.run(new WorkspaceCommand.ActivatePerspective("trading"));
         await("it is out of the window", () -> onFx(() -> view.getScene() == null));
-        assertFalse(onFx(view::resting), "whoever only looks something up finds a list that has gone on");
+        // On a busy machine the other perspective may take longer than the moment itself, so it is asked when it goes.
+        assertFalse(onFx(atOnce::getFirst), "whoever only looks something up finds a list that has gone on");
         await("it rests", () -> onFx(view::resting));
 
         // Back again it stands there at once, and nothing goes away while the prices are read anew.

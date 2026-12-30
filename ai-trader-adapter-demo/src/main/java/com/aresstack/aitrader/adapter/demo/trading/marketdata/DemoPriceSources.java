@@ -64,11 +64,11 @@ public final class DemoPriceSources implements PriceSource {
                         "Verzögerte Fremdquelle, nur zur Orientierung."));
     }
 
-    /** Middle of the first demo venue with both sides, else a fixed price. */
+    /** Middle of the first demo venue with both sides, at night the last one; else a fixed price. */
     private BigDecimal base() {
         for (Listing listing : data.listings(TradingFixtures.UNDERLYING)) {
             QuoteSnapshot quote = data.quote(listing);
-            if (quote.tradable()) return quote.bid().value().add(quote.ask().value()).divide(BigDecimal.valueOf(2), MC);
+            if (quote.bid().available() && quote.ask().available()) return quote.bid().value().add(quote.ask().value()).divide(BigDecimal.valueOf(2), MC);
         }
         return FALLBACK;
     }
