@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.events;
 
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.events.EventSubject;
 
 import java.time.LocalDate;
 import java.util.Locale;
@@ -27,6 +28,11 @@ public interface InstrumentLinks {
     Link of(Instrument instrument);
 
     AutoCloseable onChange(Runnable listener);
+
+    /** The company whose reports move a security, by ISIN and US ticker as far as they are known now; never blocks. */
+    default EventSubject company(Instrument instrument) {
+        return EventSubject.company(instrument.isin().isBlank() ? instrument.symbol() : "", instrument.isin(), instrument.name());
+    }
 
     /** Every security stands for itself; for places without product data. */
     static InstrumentLinks direct() {

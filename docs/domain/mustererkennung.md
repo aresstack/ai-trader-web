@@ -334,6 +334,9 @@ Auch hier beschreibt die Tabelle die Form. Ab der Stufe Normal kommt hinzu:
   Gruppen mit je einem Kästchen für die ganze Gruppe, darunter ein Kästchen je Muster. Keine
   zusätzliche Leiste, keine Erklärtexte; Erläuterungen stehen im Tooltip.
 - Vorauswahl: der ganze Katalog.
+- **Strenge** (Locker, Normal, Streng) steht unter dem Filter und gilt sofort in der ganzen Anwendung, nicht
+  nur in diesem Chart. Das Zahnrad daneben öffnet die Seite „Muster“ der Einstellungen mit den einzelnen Toleranzen.
+  Ändert jemand die Strenge, sucht jeder offene Chart neu (`PatternRules.observe`).
 - Mehrere Kerzenmuster gleicher Lesart an einer Kerze teilen sich einen Marker; er zeigt das
   seltenere Muster, das Kästchen nennt alle.
 - Formationen: Linien durch die tatsächlichen Referenzpunkte. An der Formation steht kein Name,
@@ -357,13 +360,17 @@ Auch hier beschreibt die Tabelle die Form. Ab der Stufe Normal kommt hinzu:
 - Kästchen: Die Liste nach Zeitachse steht fest in der oberen Ecke gegenüber der Maus. Liegt die Maus auf
   einem Symbol (Formation oder rundes Kerzensymbol), steht das Kästchen dieses einen Musters direkt an der
   Maus, unter dem Symbol (ohne Platz darüber), immer ganz im Bild (Angelo, 2026-12-29). Nach Zeitachse je Zeile Symbol, Name,
-  Zustand und „82% Übereinstimmung“. Auf einem Symbol nur diese Formation, bei einer offenen dazu,
+  Zustand und „82 % Übereinstimmung“. Auf einem Symbol nur diese Formation, bei einer offenen dazu,
   was sie bestätigt, mit dem Kurs („Bestätigt bei Schluss unter 26.478,00“).
+- **Trefferquote:** Auf einem Symbol steht darunter eine Zeile „Trefferquote 54 % (sonst 52 %)“, sobald genug Fälle
+  gemessen sind ([Trefferquoten](trefferquoten.md)). Der Rechtsklick öffnet die Karte mit allen Zahlen. Gemessen wird
+  an Tageskerzen von Aktien; in anderen Intervallen und bei Scheinen fehlt die Zeile, der Menüeintrag ist grau und nennt
+  den Grund (`PatternRecords`).
 - **Übereinstimmung** (`PatternQuality`): 0 bis 100 Prozent, wie genau die Referenzpunkte dem
   Lehrbuchmuster entsprechen (gleich hohe Hochs, gleich lange Schenkel, deutlich zusammenlaufende
   Grenzen, flache Pause nach dem Mast, mittige Tasse). Sie wird nur aus den Punkten und Linien des
-  Treffers gerechnet, ist also ebenso kausal wie der Treffer. Sie ist keine Trefferquote; eine
-  gemessene Quote wäre ein eigener Wert. Kerzenmuster und Trendkanal haben keine.
+  Treffers gerechnet, ist also ebenso kausal wie der Treffer. Sie ist keine Trefferquote, die steht als eigener
+  Wert darunter. Kerzenmuster und Trendkanal haben keine.
 - Filter in der Auswahl (`PatternLayer.Filter`, gespeichert als `patternFilter`): alle Formationen,
   nur bestätigte, nur offene. Kerzenmarken und Trendkanal bleiben immer.
 - Symbole (`PatternIcons`): je Muster eine Datei `<id>.svg` unter
@@ -386,7 +393,7 @@ Auch hier beschreibt die Tabelle die Form. Ab der Stufe Normal kommt hinzu:
   in `perspectives.json` als `patterns`): fehlt der Eintrag, gilt die Vorauswahl; eine leere Liste
   schaltet die Erkennung aus.
 - Berechnung: eigener Hintergrund-Thread `chart-patterns`, angestoßen zu denselben Zeitpunkten wie
-  die Indikatoren. Solange sich die geschlossenen Kerzen und die Auswahl nicht ändern, wird nicht
+  die Indikatoren. Solange sich die geschlossenen Kerzen, die Auswahl und die Strenge nicht ändern, wird nicht
   neu gerechnet. Der Zeichenlauf geht nur über die sichtbaren Kerzen.
 
 ## 9. Folgeaufgaben

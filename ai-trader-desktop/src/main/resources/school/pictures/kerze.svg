@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="132" y1="34" x2="132" y2="214" stroke="#2f9e6e" stroke-width="2.5"/>
+  <rect x="111" y="84" width="42" height="92" rx="2" fill="#2f9e6e" stroke="none"/>
+  <line x1="138" y1="34" x2="170" y2="34" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="175" y="39" font-size="14">höchster Kurs</text>
+  <line x1="156" y1="84" x2="170" y2="84" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="175" y="89" font-size="14">letzter Kurs</text>
+  <line x1="156" y1="176" x2="170" y2="176" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="175" y="181" font-size="14">erster Kurs</text>
+  <line x1="138" y1="214" x2="170" y2="214" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="175" y="219" font-size="14">tiefster Kurs</text>
+  <polyline points="104,35 97,35 97,82 104,82" fill="none" stroke-width="1.5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="104,86 97,86 97,174 104,174" fill="none" stroke-width="1.5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="104,178 97,178 97,213 104,213" fill="none" stroke-width="1.5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="90" y="63" font-size="14" text-anchor="end">Docht</text>
+  <text x="90" y="135" font-size="14" text-anchor="end">Körper</text>
+  <text x="90" y="200" font-size="14" text-anchor="end">Docht</text>
+  <text x="132" y="250" font-size="16" text-anchor="middle" font-weight="bold">gestiegen</text>
+  <line x1="330" y1="44" x2="330" y2="206" stroke="#d0524f" stroke-width="2.5"/>
+  <rect x="309" y="74" width="42" height="92" rx="2" fill="#d0524f" stroke="none"/>
+  <line x1="354" y1="74" x2="368" y2="74" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="373" y="79" font-size="14">erster Kurs</text>
+  <line x1="354" y1="166" x2="368" y2="166" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="373" y="171" font-size="14">letzter Kurs</text>
+  <text x="330" y="250" font-size="16" text-anchor="middle" font-weight="bold">gefallen</text>
+</svg>

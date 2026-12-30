@@ -6,8 +6,8 @@
   "opening": "Firmen gehen selten pleite, weil ihnen der Gewinn fehlt. Sie gehen pleite, weil sie eine Rechnung nicht bezahlen können.",
   "steps": [
     {"say": "Schulden sind an sich nichts Schlimmes. Fast jede Firma leiht sich Geld, um zu wachsen, wichtig ist nur, ob sie es bequem zurückzahlen kann."},
-    {"say": "Die erste Zahl dafür ist die Eigenkapitalquote. Sie sagt, welcher Teil der Firma ihr selbst gehört und nicht geliehen ist.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"point": {"window": "company", "target": "Eigenkapitalquote"}}]},
-    {"say": "Gehören von hundert Euro vierzig der Firma selbst, sind das vierzig Prozent. Bei Industriefirmen gelten dreißig Prozent als grobe Faustregel für solide."},
+    {"say": "Die erste Zahl dafür ist die Eigenkapitalquote. Sie sagt, welcher Teil der Firma ihr selbst gehört und nicht geliehen ist.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]},
+    {"say": "Gehören von hundert Euro vierzig der Firma selbst, sind das vierzig Prozent. Bei Industriefirmen gelten dreißig Prozent als grobe Faustregel für solide.", "picture": "eigenkapital.svg"},
     {"ask": "Eine Bank hat eine Eigenkapitalquote von sechs Prozent. Ist das ein Alarm?", "choices": ["Nein, bei Banken ist das normal", "Ja, dreißig müssen es sein", "Ja, sofort verkaufen"], "right": 0, "because": ["Genau. Banken arbeiten mit dem Geld anderer Leute, deshalb gilt die Faustregel dort nicht.", "Für eine Maschinenfabrik vielleicht. Banken arbeiten immer mit fremdem Geld.", "Vergleich erst mit anderen Banken, dann siehst du, dass es üblich ist."]},
     {"say": "Die zweite Zahl ist die Nettoverschuldung. Das sind alle Kredite minus das Geld, das auf dem Konto liegt."},
     {"say": "Interessant wird sie im Vergleich mit dem, was die Firma im Jahr verdient. Bräuchte sie mehr als drei oder vier Jahresverdienste, um alles zurückzuzahlen, wird es in einer Flaute eng."},

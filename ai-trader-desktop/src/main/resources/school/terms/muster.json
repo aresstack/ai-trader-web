@@ -30,6 +30,16 @@
     "lesson": "chart/muster"
   },
   {
+    "term": "Strenge der Mustererkennung",
+    "also": ["Strenge", "Mustererkennung"],
+    "short": "Wie genau eine Form dem Lehrbuch entsprechen muss, damit das Programm sie als Muster meldet: locker, normal oder streng.",
+    "example": "Ein Doji taucht bei „Locker“ mehrmals im Monat auf, bei „Streng“ vielleicht einmal im Jahr.",
+    "watch": "Streng heißt weniger Treffer, aber deutlichere. Einstellen kannst du es in den Einstellungen unter „Muster“, und die gemessenen Trefferquoten rechnen danach neu.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Chartmuster", "Kerzenmuster", "Übereinstimmung"],
+    "lesson": "chart/muster"
+  },
+  {
     "term": "Bestätigung",
     "also": ["Bestätigt", "Gescheitert"],
     "short": "Der Moment, in dem ein Muster gültig wird: Der Kurs schließt jenseits der Auslöselinie. Vorher ist es nur eine Vermutung.",

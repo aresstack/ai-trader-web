@@ -6,14 +6,14 @@
   "needs": ["ruecksetzer/warum-faellt-sie"],
   "opening": "In ein fallendes Messer greift man nicht. Aber wann hört es auf zu fallen?",
   "steps": [
-    {"say": "Ein Boden ist selten ein Punkt, meistens ist er ein Bereich. Dort fällt der Kurs noch einmal, kommt aber nicht mehr tiefer."},
-    {"say": "Das erste Zeichen: Es gibt keine neuen Tiefs mehr. Ein höheres Tief ist mehr wert als jeder grüne Tag.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "6 Monate"}}]},
+    {"say": "Ein Boden ist selten ein Punkt, meistens ist er ein Bereich. Dort fällt der Kurs noch einmal, kommt aber nicht mehr tiefer.", "picture": "boden.svg"},
+    {"say": "Das erste Zeichen: Es gibt keine neuen Tiefs mehr. Ein höheres Tief ist mehr wert als jeder grüne Tag.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "6 Monate"}}]},
     {"say": "Das zweite Zeichen steht unten im Chart. Nach einem Tag mit riesigem Volumen wird es ruhiger, dann haben die meisten verkauft, die verkaufen wollten.", "do": [{"indicator": {"window": "chart", "name": "volume"}}]},
     {"ask": "Der Kurs fällt seit zwei Wochen, heute steigt er um drei Prozent. Die Aktie hat gestern ein neues Tief gemacht, was sagt dir das?", "choices": ["Zu früh, ein guter Tag ist noch kein Boden", "Der Boden ist da", "Der Absturz geht sicher weiter"], "right": 0, "because": ["Genau. Selbst in den schlimmsten Abstürzen gibt es kräftige Tage nach oben.", "Ein grüner Tag beweist noch nichts. Erst wenn das Tief hält, wird es interessant.", "Auch das weißt du nicht. Sicher ist hier gar nichts."]},
     {"say": "Das dritte Zeichen: Schlechte Nachrichten tun nicht mehr weh. Fällt die Aktie bei einer neuen schlechten Meldung kaum noch, ist sie im Kurs schon drin."},
     {"say": "Und das vierte Zeichen ist die Zeit. Nach einer großen schlechten Nachricht wirken die Verkäufe oft noch Wochen nach."},
     {"ask": "Eine Firma meldet weitere Kürzungen, der Kurs bewegt sich kaum. Vor einem Monat ist er bei ähnlichen Nachrichten um zehn Prozent gefallen, was heißt das?", "choices": ["Der Markt hatte es schon erwartet", "Niemand hat die Meldung gelesen", "Die Firma ist gerettet"], "right": 0, "because": ["Richtig. Was alle erwarten, steckt schon im Kurs.", "Doch, sie steht ja überall. Überrascht hat sie nur keinen mehr.", "Über die Firma sagt das wenig. Es sagt etwas darüber, wie viel Schlechtes schon im Kurs steckt."]},
-    {"say": "Den tiefsten Punkt erwischst du fast nie, und das ist völlig in Ordnung. Wer ein paar Prozent später kauft, bezahlt damit für ein Stück Sicherheit."},
+    {"say": "Den tiefsten Punkt erwischst du fast nie, und das ist völlig in Ordnung. Wer ein paar Prozent später kauft, bezahlt damit für ein Stück Sicherheit.", "picture": "boden.svg"},
     {"say": "Und wenn alle Zeichen fehlen? Dann ist Warten auch eine Entscheidung, und meistens die billigste."},
     {"replay": "fallendes-messer", "say": "Jetzt üben wir das an alten Kursen, und niemand verliert dabei Geld. Kaufen oder warten?"},
     {"task": "Jetzt du: Such eine Aktie, die zuletzt stark gefallen ist. Welche der vier Zeichen siehst du schon?"}

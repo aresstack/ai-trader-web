@@ -4,6 +4,7 @@ import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.AnalystRating.Recommendation;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.Trend;
@@ -30,8 +31,7 @@ class AnalystListsTest {
     }
 
     @Test void everyRowBecomesOneRating() {
-        List<AnalystRating> ratings = AnalystLists.ratings(list("", "", "", ""), row -> row == 0 ? "UBS hat das Kursziel für Beispiel von 18 auf 19 Euro angehoben." : "",
-                row -> "https://example.test/" + row, null);
+        List<AnalystRating> ratings = AnalystLists.ratings(list("", "", "", ""), headline -> "https://example.test/" + headline.substring(0, 3), null);
         assertEquals(4, ratings.size());
         AnalystRating first = ratings.get(0);
         assertEquals("UBS", first.house());
@@ -39,24 +39,25 @@ class AnalystListsTest {
         assertEquals(LocalTime.of(9, 51), first.time());
         assertEquals(Recommendation.HOLD, first.recommendation());
         assertEquals(Trend.DOWN, first.ratingTrend());
-        assertEquals(new BigDecimal("18"), first.previousTarget(), "the report behind the headline names the old target");
-        assertEquals("https://example.test/0", first.link());
+        assertEquals("https://example.test/UBS", first.link());
+        assertEquals("UBS senkt Beispiel auf 'Neutral' - Ziel 19 Euro", AnalystLists.titles(list("", "", "", "")).get(0));
         assertNull(ratings.get(2).time());
         assertEquals("JPMorgan", ratings.get(2).house());
         assertEquals(Recommendation.OTHER, ratings.get(2).recommendation(), "without a sign the headline says no advice");
     }
 
     @Test void aSignStandsForTheAdviceWhenItAddsUp() {
-        List<AnalystRating> ratings = AnalystLists.ratings(list("►", "▲", "▲", "▼"), row -> "", row -> "", COUNT);
+        List<AnalystRating> ratings = AnalystLists.ratings(list("►", "▲", "▲", "▼"), headline -> "", COUNT);
         assertEquals(Recommendation.BUY, ratings.get(2).recommendation());
         assertEquals("Kaufen", ratings.get(2).rawRecommendation());
         assertEquals("Neutral", ratings.get(0).rawRecommendation(), "the headline's own word stays");
-        assertEquals(Recommendation.BUY, AnalystLists.ratings(list("►", "▲", "▲", "▼")).get(2).recommendation(), "three headlines agree with their signs");
+        assertEquals(Recommendation.BUY, AnalystLists.ratings(list("►", "▲", "▲", "▼")).get(2).recommendation(), "no headline contradicts its sign");
     }
 
     @Test void aSignOfTheChangeIsNoAdvice() {
-        List<AnalystRating> ratings = AnalystLists.ratings(list("▼", "►", "►", "▲"), row -> "", row -> "", COUNT);
+        List<AnalystRating> ratings = AnalystLists.ratings(list("▼", "►", "►", "▲"), headline -> "", COUNT);
         assertEquals(Recommendation.OTHER, ratings.get(2).recommendation(), "lowered is not selling");
+        assertEquals(Recommendation.OTHER, AnalystLists.ratings(list("▼", "▼", "▼", "▼")).get(2).recommendation(), "the headlines say otherwise");
     }
 
     @Test void aListOfNewsIsNoListOfCalls() {
@@ -75,5 +76,21 @@ class AnalystListsTest {
         assertTrue(completed.sections().isEmpty(), "what stood around the list is dropped");
         assertEquals(COUNT, completed.provider().orElseThrow());
         assertSame(completed, AnalystLists.completed(completed));
+    }
+
+    @Test void aReportCompletesItsOwnCallOnly() {
+        AnalystOpinions listed = new AnalystOpinions("DE0000000001", "Beispiel SE", Instant.EPOCH, "Seite", "", DataAvailability.AVAILABLE, true, null,
+                AnalystLists.ratings(list("", "", "", "")), null);
+        String text = "UBS hat Beispiel von \"Buy\" auf \"Neutral\" abgestuft, das Kursziel aber von 18 auf 19 Euro angehoben.";
+        AnalystReport report = new AnalystReport("UBS senkt Beispiel auf 'Neutral' - Ziel 19 Euro", text, "", "UBS", LocalDate.of(2026, 12, 14), null, null, Instant.EPOCH);
+        AnalystOpinions completed = AnalystLists.completed(listed, List.of(report));
+        assertEquals(new BigDecimal("18"), completed.ratings().get(0).previousTarget());
+        assertEquals(Recommendation.BUY, completed.ratings().get(0).previous());
+        assertEquals(Trend.UP, completed.ratings().get(0).targetTrend(), "the direction follows from both targets");
+        assertEquals(Trend.DOWN, completed.ratings().get(0).ratingTrend());
+        assertEquals(listed.ratings().subList(1, 4), completed.ratings().subList(1, 4));
+        AnalystReport older = new AnalystReport(report.title(), text, "", "UBS", LocalDate.of(2026, 6, 14), null, null, Instant.EPOCH);
+        assertSame(listed, AnalystLists.completed(listed, List.of(older)), "the same words half a year ago are another call");
+        assertSame(listed, AnalystLists.completed(listed, List.of()));
     }
 }

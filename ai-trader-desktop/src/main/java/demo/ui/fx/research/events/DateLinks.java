@@ -3,6 +3,7 @@ package demo.ui.fx.research.events;
 import com.aresstack.aitrader.application.events.InstrumentLinks;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 
@@ -73,6 +74,14 @@ final class DateLinks implements InstrumentLinks {
             settled &= found.isPresent();
         }
         return new Link(keys, known.lastDay().orElse(null), known.product(), settled);
+    }
+
+    /** The share itself or what a product is on; its ticker is the one of New York, never the letters a German exchange uses. */
+    @Override public EventSubject company(Instrument instrument) {
+        ProductLink known = products().find(instrument);
+        Instrument company = known.known() ? known.subject() : known.instrument();
+        String ticker = tickers.of(company).flatMap(found -> found.stream().sorted().findFirst()).orElse("");
+        return EventSubject.company(ticker, company.isin(), company.name());
     }
 
     /** The broker's identifier of a security often is its ISIN; where the ISIN is missing it stands in for it. */

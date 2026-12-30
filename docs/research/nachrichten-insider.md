@@ -5,7 +5,7 @@ laufen die comdirect-Nachrichten und alle übrigen Fenster unverändert weiter.
 
 ## Bedienung
 
-- **Nachrichten** (Menü „Panel öffnen“ → „Nachrichten“): neuer Filter „Alle“, „Zusätzlich über
+- **Nachrichten** (Menü „Fenster öffnen“ → „Nachrichten“): neuer Filter „Alle“, „Zusätzlich über
   Finviz“, „comdirect“ links in der Filterzeile, neue Spalte „Herkunft“. Ein Artikel, den nur die
   Zusatzquelle führt, zeigt beim Anklicken seine Nachweise mit Link; der Link öffnet den Artikel
   beim Herausgeber im Browser. Ist „Nur Nachrichten zum ausgewählten Instrument“ aktiv, lassen sich
@@ -13,7 +13,7 @@ laufen die comdirect-Nachrichten und alle übrigen Fenster unverändert weiter.
   Fenstermenü: „Finviz-Marktnachrichten aus der Zwischenablage einfügen“, „Finviz-Nachrichten zu
   SYMBOL … einfügen“, „Finviz-Seite im Browser öffnen“, „US-Symbol zuordnen …“, „Abgleich mit
   Finviz anzeigen …“.
-- **Insidergeschäfte** (Menü „Panel öffnen“ → „Insidergeschäfte“, außerdem Abschnitt im Fenster
+- **Insidergeschäfte** (Menü „Fenster öffnen“ → „Insidergeschäfte“, außerdem Abschnitt im Fenster
   „Aktienüberblick“): Meldungen zur ausgewählten Aktie, lädt von selbst. Zeitraum 30 Tage, 90 Tage,
   1 Jahr, Alle. Doppelklick auf eine Zeile öffnet die Originalmeldung. Fenstermenü:
   „Finviz-Insider-Tabelle aus der Zwischenablage einfügen“, „US-Symbol zuordnen …“,

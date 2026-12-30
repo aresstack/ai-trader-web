@@ -7,9 +7,9 @@
   "opening": "Die Aktie steht wieder da, wo sie war, und dein Faktorzertifikat ist trotzdem im Minus. Das ist keine Schummelei, das ist Mathematik.",
   "steps": [
     {"say": "Ein Faktorzertifikat mit Faktor fünf macht jeden Tag das Fünffache der Aktie. Das klingt einfach, aber das Wichtige steckt in den Worten jeden Tag."},
-    {"say": "Erster Tag: Die Aktie steigt von hundert auf hundertzehn. Das Zertifikat steigt um fünfzig Prozent, von hundert auf hundertfünfzig."},
-    {"say": "Zweiter Tag: Die Aktie fällt zurück auf hundert, das sind gut neun Prozent. Das Zertifikat fällt um gut fünfundvierzig Prozent und landet bei zweiundachtzig."},
-    {"say": "Die Aktie steht also genau da, wo sie war. Du hast achtzehn Prozent verloren."},
+    {"say": "Erster Tag: Die Aktie steigt von hundert auf hundertzehn. Das Zertifikat steigt um fünfzig Prozent, von hundert auf hundertfünfzig.", "picture": "faktor.svg"},
+    {"say": "Zweiter Tag: Die Aktie fällt zurück auf hundert, das sind gut neun Prozent. Das Zertifikat fällt um gut fünfundvierzig Prozent und landet bei zweiundachtzig.", "picture": "faktor.svg"},
+    {"say": "Die Aktie steht also genau da, wo sie war. Du hast achtzehn Prozent verloren.", "picture": "faktor.svg"},
     {"ask": "Eine Aktie steht nach einem Monat Hin und Her genau beim alten Kurs. Wo steht das Zertifikat mit Faktor fünf?", "choices": ["Darunter", "Beim alten Kurs", "Darüber"], "right": 0, "because": ["Genau. Jedes Hin und Her kostet ein Stück, und je höher der Faktor, desto mehr.", "Das gilt nur für die Aktie. Beim Faktor zählt jeder einzelne Tag.", "Leider nicht. Der Effekt arbeitet beim Schwanken gegen dich."]},
     {"say": "Läuft die Aktie dagegen glatt in eine Richtung, hilft dir derselbe Effekt. Fünf Tage mit je einem Prozent Plus bringen dann fast achtundzwanzig Prozent, die Aktie macht gut fünf."},
     {"ask": "Rechne mit: Faktor drei, die Aktie steigt um zehn Prozent und fällt am nächsten Tag um zehn Prozent. Wie viel ist von hundert Euro übrig?", "choices": ["91 Euro", "100 Euro", "97 Euro"], "right": 0, "because": ["Richtig. Erst 130 Euro, davon 30 Prozent weg, macht 91. Die Aktie steht bei 99.", "Plus zehn und minus zehn heben sich schon bei der Aktie nicht ganz auf, mit Faktor erst recht nicht.", "Das wäre das Dreifache vom Verlust der Aktie. So rechnet das Papier aber nicht, es rechnet Tag für Tag."]},

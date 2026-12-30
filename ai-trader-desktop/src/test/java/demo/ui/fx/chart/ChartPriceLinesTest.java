@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Price lines of other parts of the program: readable beside each other, moved with the mouse, told once on release. */
+/** Price lines of other parts of the program: readable beside each other, moved with the mouse, told on the way and for good on release. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class ChartPriceLinesTest {
     private static final PriceLines.Source OWNER = new PriceLines.Source() {
@@ -52,6 +52,7 @@ class ChartPriceLinesTest {
                 tagsStandBesideEachOther();
                 movedOnReleaseOnly();
                 escapePutsItBack();
+                everyStepIsToldOnTheWay();
                 lineFromOutsideIsPulledIn();
                 fixedLinesAndToolsKeepTheirGestures();
                 rightClickNamesThePlace();
@@ -143,6 +144,40 @@ class ChartPriceLinesTest {
         mouse(canvas, MouseEvent.MOUSE_PRESSED, MouseButton.PRIMARY, tag.getCenterX(), tag.getCenterY());
         mouse(canvas, MouseEvent.MOUSE_RELEASED, MouseButton.PRIMARY, tag.getCenterX(), tag.getCenterY());
         assertTrue(moved.isEmpty());
+    }
+
+    private void everyStepIsToldOnTheWay() {
+        CandleChart chart = chart();
+        moved.clear();
+        List<String> moving = new ArrayList<>();
+        chart.setOnPriceLineMoved((shown, price) -> moved.add(shown.line().id() + " " + price));
+        chart.setOnPriceLineMoving((shown, price) -> moving.add(shown.line().id() + " " + price));
+        chart.setPriceLines(List.of(line("stop", PriceLines.Kind.STOP, "100.40", "Stopp", true)));
+        chart.layout();
+        Node canvas = canvas(chart);
+        Bounds tag = chart.priceLineTag("stop");
+        mouse(canvas, MouseEvent.MOUSE_PRESSED, MouseButton.PRIMARY, tag.getCenterX(), tag.getCenterY());
+        assertTrue(moving.isEmpty(), "a click alone moves nothing");
+        for (int i = 1; i <= 3; i++) mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseButton.PRIMARY, tag.getCenterX(), tag.getCenterY() + 20 * i);
+        chart.layout();
+        assertEquals(3, moving.size());
+        assertEquals(3, moving.stream().distinct().count(), "each time where it stands then: " + moving);
+        assertEquals(new BigDecimal("100.40"), chart.priceLines().getFirst().line().price(), "nothing has changed yet");
+        mouse(canvas, MouseEvent.MOUSE_RELEASED, MouseButton.PRIMARY, tag.getCenterX(), tag.getCenterY() + 60);
+        chart.layout();
+        assertEquals(List.of(moving.getLast()), moved, "what was told last is what counts");
+        // Taken back with Escape, the old price is told once more, and then no other.
+        moving.clear();
+        String before = "stop " + chart.priceLines().getFirst().line().price();
+        Bounds now = chart.priceLineTag("stop");
+        mouse(canvas, MouseEvent.MOUSE_PRESSED, MouseButton.PRIMARY, now.getCenterX(), now.getCenterY());
+        mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseButton.PRIMARY, now.getCenterX(), now.getCenterY() - 50);
+        Event.fireEvent(chart, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
+        mouse(canvas, MouseEvent.MOUSE_DRAGGED, MouseButton.PRIMARY, now.getCenterX(), now.getCenterY() - 90);
+        mouse(canvas, MouseEvent.MOUSE_RELEASED, MouseButton.PRIMARY, now.getCenterX(), now.getCenterY() - 90);
+        assertEquals(2, moving.size());
+        assertEquals(before, moving.getLast());
+        assertEquals(1, moved.size());
     }
 
     private void lineFromOutsideIsPulledIn() {
