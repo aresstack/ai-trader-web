@@ -5,6 +5,7 @@ import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.ObservationId;
 import com.aresstack.aitrader.domain.trading.PlanId;
@@ -276,6 +277,11 @@ final class Run {
 
     static BigDecimal decimal(double value) {
         return new BigDecimal(BigDecimal.valueOf(value).setScale(6, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString());
+    }
+
+    /** "96,80": a price keeps its cents. */
+    static String price(double value) {
+        return AlertText.price(BigDecimal.valueOf(value));
     }
 
     static String text(double value) {
