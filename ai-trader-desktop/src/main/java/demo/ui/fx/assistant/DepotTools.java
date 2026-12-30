@@ -4,6 +4,8 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.OwnOrderFeed;
 import com.aresstack.aitrader.application.ValueAccountPositions;
 import com.aresstack.aitrader.application.briefing.BriefingText;
+import com.aresstack.aitrader.application.today.cards.DepotSource;
+import com.aresstack.aitrader.application.today.cards.TodayInstruments;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
@@ -34,8 +36,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -64,6 +68,13 @@ final class DepotTools {
         }
     }
 
+    /** What the depot window adds to the bank's figures: the day, the risk and how the money is spread. */
+    interface Outlook {
+        /** @param situations of its products by instrument id @return empty when nothing is known */
+        String of(DepotSource.Depot depot, Map<String, ProductSituation> situations, Duration patience);
+    }
+
+    private final Outlook outlook;
     private final Supplier<Depot> depot;
     private final MarketOverview market;
     private final ListingPreference preference;
@@ -76,11 +87,12 @@ final class DepotTools {
 
     /** @param products how a warrant, knock-out or certificate stands now; may wait for its prices */
     DepotTools(Supplier<Depot> depot, MarketOverview market, ListingPreference preference, Function<Instrument, Optional<ProductSituation>> products,
-               Executor worker, Clock clock, ZoneId zone) {
+               Outlook outlook, Executor worker, Clock clock, ZoneId zone) {
         this.depot = depot;
         this.market = market;
         this.preference = preference;
         this.products = products;
+        this.outlook = outlook;
         this.worker = worker;
         this.clock = clock;
         this.zone = zone;
@@ -95,7 +107,8 @@ final class DepotTools {
         toolbox.topic(ToolTopic.of("depot", "the user's real depot at the bank, read only: positions, cash, open orders", ""));
         toolbox.register(new DeskTool("depot_read",
                 "The user's real depot at the bank, read only: every position with pieces, purchase price, value, gain or loss, a warrant with its "
-                        + "break-even and what a day costs; the cash; open orders and what was executed today.",
+                        + "break-even and what a day costs; the cash; what the day did, its risks in plain words with the calculation, and how it is spread over underlyings, kinds, industries and currencies; "
+                        + "open orders and what was executed today.",
                 List.of(new DeskTool.Parameter("part", "positions or orders; both when left out.", DeskTool.Kind.TEXT, false)),
                 arguments -> DeskToolResult.text(read(ToolArguments.of(arguments).text("part").toLowerCase(Locale.ROOT)))));
     }
@@ -132,17 +145,25 @@ final class DepotTools {
         List<AccountPosition> held = now.portfolio().positions().stream().filter(position -> position.quantity() == null || position.quantity().signum() != 0).toList();
         String currency = now.portfolio().currency();
         List<CompletableFuture<PositionValuation>> values = held.stream().map(position -> CompletableFuture.supplyAsync(() -> value(position, currency), worker)).toList();
-        List<CompletableFuture<String>> behind = values.stream().map(value -> value.thenApplyAsync(this::behind, worker)).toList();
+        List<CompletableFuture<Optional<ProductSituation>>> behind = values.stream().map(value -> value.thenApplyAsync(this::situation, worker)).toList();
         long end = System.nanoTime() + patience.toNanos();
         List<PositionValuation> valued = new ArrayList<>();
+        List<TodayInstruments.Found> known = new ArrayList<>();
+        Map<String, ProductSituation> situations = new HashMap<>();
         List<String> lines = new ArrayList<>();
         for (int i = 0; i < held.size(); i++) {
             PositionValuation value = answer(values.get(i), end).orElse(null);
             if (value == null) value = valuation.value(held.get(i), currency, null, null, null, clock.instant());
             valued.add(value);
             lines.add("- " + line(value));
-            answer(behind.get(i), end).filter(text -> !text.isEmpty()).ifPresent(text -> lines.add("  " + text));
+            if (value.instrument() != null && value.listing() != null) known.add(new TodayInstruments.Found(value.instrument(), value.listing()));
+            ProductSituation situation = answer(behind.get(i), end).flatMap(Function.identity()).orElse(null);
+            if (situation == null) continue;
+            situations.put(held.get(i).instrumentId(), situation);
+            lines.add("  " + (ProductText.describe(situation.link()) + ". " + ProductText.sentence(situation)).strip());
         }
+        String more = outlook.of(new DepotSource.Depot("", currency == null || currency.isBlank() ? "EUR" : currency, now.portfolio().netValue(), held, List.of(), known, null), situations, patience.dividedBy(4));
+        if (!more.isBlank()) lines.add(more);
         lines.add(0, summary(now, valuation.summarize(valued, currency), held.size()));
         return String.join("\n", lines);
     }
@@ -202,10 +223,8 @@ final class DepotTools {
     }
 
     /** What a warrant or certificate still needs; empty for a share. */
-    private String behind(PositionValuation value) {
-        if (value.instrument() == null) return "";
-        return products.apply(value.instrument()).filter(situation -> situation.link().product())
-                .map(situation -> (ProductText.describe(situation.link()) + ". " + ProductText.sentence(situation)).strip()).orElse("");
+    private Optional<ProductSituation> situation(PositionValuation value) {
+        return value.instrument() == null ? Optional.empty() : products.apply(value.instrument()).filter(situation -> situation.link().product());
     }
 
     // ── Orders ─────────────────────────────────────────────────
