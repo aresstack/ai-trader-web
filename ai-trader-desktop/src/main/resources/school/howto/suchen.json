@@ -342,8 +342,8 @@
     "answer": "Öffne das Fenster „Rücksetzer“. Es zeigt, was gefallen ist, warum, und was aus ähnlichen Fällen früher geworden ist.\nOhne Grund im Text und ohne ein Zeichen der Wende heißt die richtige Antwort meistens: warten.",
     "steps": [
       {"say": "Hier stehen die gefallenen Werte mit ihrem Grund.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
-      {"say": "Klickst du einen an, siehst du daneben, wie viel vom Rückgang der Markt war und wie viel die Firma selbst.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
-      {"say": "Darunter steht, wie oft es nach ähnlichen Rückgängen wieder nach oben ging, und daneben, was sonst üblich ist.", "do": [{"point": {"window": "pullbacks", "target": "Danach meist"}}]},
+      {"say": "Klickst du einen an, siehst du daneben, wie viel vom Rückgang der Markt war und wie viel die Firma selbst.", "do": [{"select": {"window": "pullbacks", "row": "1"}}, {"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+      {"say": "Darunter steht, wie oft es nach ähnlichen Rückgängen wieder nach oben ging, und klein dabei, was sonst üblich ist.", "do": [{"point": {"window": "pullbacks", "target": "Danach meist"}}]},
       {"say": "Und hier steht, wo ein Einstieg läge, wo Schluss wäre und worauf du noch warten könntest.", "do": [{"point": {"window": "pullbacks", "target": "Einstieg"}}]}
     ],
     "lesson": "ruecksetzer/worauf-warten"
@@ -435,7 +435,7 @@
     "question": "Wie oft hätte sich so ein Schein gelohnt?",
     "also": ["wie wahrscheinlich ist ein Gewinn mit dem Optionsschein", "Chance eines Optionsscheins", "wie oft ist alles weg", "wie oft wird ein Knock-out ausgeknockt"],
     "window": "lab",
-    "answer": "Klick den Schein mit der rechten Maustaste an, wähl „Im Forschungslabor fragen“ und dann diese Frage. Die Aktie bewegt sich in der Rechnung wie in jedem gleich langen Zeitraum der letzten zehn Jahre, und das Programm zählt, wie oft der Schein im Plus gelandet wäre.\nEs sagt dir auch, wie oft alles weg gewesen wäre.",
+    "answer": "Klick den Schein mit der rechten Maustaste an, wähl „Im Forschungslabor fragen“ und dann diese Frage. Die Aktie bewegt sich in der Rechnung wie in jedem gleich langen Zeitraum der letzten zehn Jahre, und das Programm zählt, wie oft der Schein im Plus gelandet wäre.\nEs sagt dir auch, wie oft alles weg gewesen wäre. Die Gebühren sind schon abgezogen.",
     "steps": [
       {"say": "Bei einer Aktie ist die Frage grau. Bei einem Schein steht seine Nummer oben hinter dem Namen.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Wie oft hätte sich"}}]}
     ],

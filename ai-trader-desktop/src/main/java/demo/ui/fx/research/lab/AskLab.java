@@ -11,7 +11,7 @@ import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.control.MenuItem;
 
-import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -24,9 +24,9 @@ final class AskLab {
     /** Among the entries that ask somebody, in front of the advisors, see {@link InstrumentActions#register}. */
     private static final int ORDER = 550;
 
-    /** The windows and what they are to begin with, by the perspective they are in: each has at most one. */
-    private final Map<FxWorkspace, Consumer<Instrument>> windows = new IdentityHashMap<>();
-    private final Map<FxWorkspace, Instrument> first = new IdentityHashMap<>();
+    /** The windows and what they are to begin with, by the id of the perspective they are in: each has at most one. */
+    private final Map<String, Consumer<Instrument>> windows = new HashMap<>();
+    private final Map<String, Instrument> first = new HashMap<>();
 
     void register(ResearchServices services) {
         services.find(InstrumentActions.class).ifPresent(actions -> actions.register("lab", ORDER, target -> {
@@ -38,17 +38,19 @@ final class AskLab {
     }
 
     void ask(FxWorkspace workspace, Instrument instrument) {
-        Consumer<Instrument> window = windows.get(workspace);
-        if (window == null) first.put(workspace, instrument);
+        String perspective = workspace.state().perspectiveId();
+        Consumer<Instrument> window = windows.get(perspective);
+        if (window == null) first.put(perspective, instrument);
         else window.accept(instrument);
         workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.LAB));
     }
 
     /** @param window shows the questions about a security; called at once when it was opened for one */
     Subscription window(FxWorkspace workspace, Consumer<Instrument> window) {
-        windows.put(workspace, window);
-        Instrument asked = first.remove(workspace);
+        String perspective = workspace.state().perspectiveId();
+        windows.put(perspective, window);
+        Instrument asked = first.remove(perspective);
         if (asked != null) window.accept(asked);
-        return () -> windows.remove(workspace, window);
+        return () -> windows.remove(perspective, window);
     }
 }

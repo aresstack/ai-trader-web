@@ -85,6 +85,21 @@ class PracticeAccountOperationTest {
             assertEquals(1, desk.services().find(NoticeCenter.class).orElseThrow().history().entries().stream()
                     .filter(entry -> entry.notice().title().contains("Demo Bank AG")).count(), "told once, not by the alarms for the bank's orders, too");
 
+            // A purchase above the price waits for the rise, and whoever takes a target for a stop hears it before anybody asks.
+            rightClick(desk, bank, xetra, new BigDecimal("21.00"), "practice-buy");
+            await("the price to wait for", () -> onFx(() -> control("order-stop", TextField.class).filter(field -> field.getText().equals("21,00")).isPresent()));
+            assertEquals(OrderDraft.Type.STOP, type());
+            rightClick(desk, bank, xetra, new BigDecimal("21.00"), "practice-sell");
+            await("the profit to take", () -> onFx(() -> control("order-limit", TextField.class).filter(field -> field.getText().equals("21,00")).isPresent()));
+            assertEquals(OrderDraft.Type.LIMIT, type());
+            onFx(() -> {
+                choice().setValue(OrderDraft.Type.STOP);
+                return null;
+            });
+            enter("order-stop", "21");
+            await("it would sell at once", () -> onFx(() -> control("order-practice-costs", Label.class)
+                    .filter(label -> label.getText().endsWith("\nDer Stopp muss unter dem Kurs von 19,98 liegen, sonst wird sofort verkauft.")).isPresent()));
+
             // A purchase below the price waits, and so does the sale at a target or a stop.
             rightClick(desk, bank, xetra, new BigDecimal("19.00"), "practice-buy");
             await("the limit is filled in", () -> onFx(() -> control("order-limit", TextField.class).filter(field -> field.getText().equals("19,00")).isPresent()));
@@ -161,6 +176,15 @@ class PracticeAccountOperationTest {
             practice.settings(practice.settingsProperty().get().keepingTicketOpen(open));
             return null;
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ComboBox<OrderDraft.Type> choice() {
+        return control("order-type", ComboBox.class).orElseThrow();
+    }
+
+    private static OrderDraft.Type type() throws Exception {
+        return onFx(() -> choice().getValue());
     }
 
     private static BigDecimal held(PracticeDesk practice, AccountId account) {

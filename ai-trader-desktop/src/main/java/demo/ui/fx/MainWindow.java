@@ -16,34 +16,26 @@ import demo.ui.fx.search.DeskEntries;
 import demo.ui.fx.shell.GlobalSearch;
 import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.shell.PerspectiveTabs;
+import demo.ui.fx.shell.ProgramFrame;
 import demo.ui.fx.shell.TitleBar;
 import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.window.WindowPlacement;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
-import javafx.geometry.Rectangle2D;
 import javafx.geometry.Side;
-import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.Region;
-import javafx.stage.Screen;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 
 /**
  * Undecorated main window: compact title bar (menu, perspective tabs, name, global search, figures,
  * clock, window controls), the perspective host in the centre and the account status bar below.
  */
 public class MainWindow {
-    private static final double RESIZE_MARGIN = 6;
-
     private final DesktopContext context;
     private final FxPerspectives perspectives;
     private final PerspectiveHost host;
@@ -52,12 +44,6 @@ public class MainWindow {
     private FxErrorHandler errorHandler;
     private FxStatusBar statusBar;
     private GlobalSearch search;
-    private double dragOffsetX, dragOffsetY;
-    private double resizeStartX, resizeStartY, resizeStartW, resizeStartH, resizeStartStageX, resizeStartStageY;
-    private String resizeEdge = "";
-    private double restoreX, restoreY, restoreW, restoreH;
-    private boolean maximized;
-    private demo.ui.fx.workspace.JsonWindowPlacementStore placements;
 
     public MainWindow(DesktopContext context, FxPerspectives perspectives, PerspectiveHost host, Runnable openSettings) {
         this(context, perspectives, host, openSettings, FxShortcuts.transientDefaults());
@@ -72,12 +58,6 @@ public class MainWindow {
         this.shortcuts = new FxShortcuts(shortcuts);
     }
 
-    /** Start where the window was last time and keep that file up to date. */
-    public MainWindow rememberPlacement(java.nio.file.Path file) {
-        placements = file == null ? null : new demo.ui.fx.workspace.JsonWindowPlacementStore(file);
-        return this;
-    }
-
     public FxShortcuts shortcuts() {
         return shortcuts;
     }
@@ -86,15 +66,15 @@ public class MainWindow {
         return errorHandler;
     }
 
-    public void show(Stage stage) {
-        stage.initStyle(StageStyle.UNDECORATED);
+    /** Fills the window that is on the screen already. */
+    public void show(ProgramFrame frame) {
+        Stage stage = frame.stage();
+        Scene scene = frame.scene();
         errorHandler = new FxErrorHandler(stage,
                 context.research().find(com.aresstack.aitrader.application.notify.Notifications.class).orElse(null));
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> errorHandler.handle(throwable));
         BorderPane root = new BorderPane();
-        Rectangle2D visual = Screen.getPrimary().getVisualBounds();
-        Scene scene = new Scene(root, Math.min(1500, visual.getWidth() * 0.92), Math.min(900, visual.getHeight() * 0.92));
-        root.setTop(createTitleBar(stage, scene));
+        root.setTop(createTitleBar(frame));
         statusBar = new FxStatusBar(context.connection(), context.accountOverview(),
                 new demo.ui.fx.account.PositionValuationModel(context.accountOverview(), context.overview(),
                         context.listingPreference(), context.worker(), java.time.Clock.systemUTC(), context.research().findOr(
@@ -105,37 +85,21 @@ public class MainWindow {
         root.setBottom(statusBar);
         root.setCenter(host);
         context.research().find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> notices.attach(stage, root, statusBar));
-        installEdgeResize(root, stage);
         demo.ui.fx.theme.ThemeManager.get().style(scene);
         demo.ui.fx.ui.TooltipDelay.get().install();
-        installShortcuts(stage, scene);
-        stage.setTitle("AiTrader");
-        stage.setScene(scene);
-        WindowPlacement placement = storedPlacement();
-        if (placement == null) {
-            stage.setX(visual.getMinX() + (visual.getWidth() - scene.getWidth()) / 2);
-            stage.setY(visual.getMinY() + (visual.getHeight() - scene.getHeight()) / 2);
-        } else {
-            stage.setX(placement.x());
-            stage.setY(placement.y());
-            stage.setWidth(placement.width());
-            stage.setHeight(placement.height());
-        }
-        stage.show();
-        if (placement != null && placement.maximized()) toggleMaximize(stage);
-        followPlacement(stage);
-        // On Windows the undecorated stage becomes a standard window for Snap and FancyZones; the look stays.
-        demo.ui.fx.window.NativeWindows.attach(stage);
+        installShortcuts(frame);
+        frame.fill(root);
         stage.setOnCloseRequest(event -> {
             shortcuts.close();
             host.close();
         });
     }
 
-    private TitleBar createTitleBar(Stage stage, Scene scene) {
+    private TitleBar createTitleBar(ProgramFrame frame) {
+        Stage stage = frame.stage();
         Button menu = iconButton(Icons.MENU, 16, "Menü");
         WindowMenu windows = new WindowMenu(perspectives, shortcuts, host::offers).onFreeArea(host);
-        ContextMenu hamburger = FxHamburgerMenu.build(scene, windows, context.connection(), openSettings, shortcuts);
+        ContextMenu hamburger = FxHamburgerMenu.build(frame.scene(), windows, context.connection(), openSettings, shortcuts);
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
         demo.ui.fx.present.AdvisorMay.open(menu, hamburger);
         context.research().find(ProgramSearch.class).ifPresent(program ->
@@ -147,7 +111,7 @@ public class MainWindow {
         minimize.setOnAction(event -> stage.setIconified(true));
         Button maximize = windowButton(Icons.EXPAND, "Maximieren");
         maximize.setTooltip(shortcuts.tooltip(DeskShortcuts.WINDOW_MAXIMIZE, "Maximieren"));
-        maximize.setOnAction(event -> toggleMaximize(stage));
+        maximize.setOnAction(event -> frame.toggleMaximize());
         Button close = windowButton(Icons.CLOSE, "Schließen");
         close.getStyleClass().add("win-close");
         close.setOnAction(event -> {
@@ -160,7 +124,7 @@ public class MainWindow {
         // What the program has told, behind a bell of its own; the one in the clock strikes the hours.
         context.research().find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> controls.addFirst(notices.bell()));
         TitleBar bar = new TitleBar(menu, new PerspectiveTabs(perspectives), search, facts, controls.toArray(Node[]::new));
-        installDrag(bar, stage);
+        frame.moveBy(bar, MainWindow::isOnBar);
         return bar;
     }
 
@@ -179,167 +143,19 @@ public class MainWindow {
         return button;
     }
 
-    private boolean nativeDrag;
-
-    private void installDrag(Region bar, Stage stage) {
-        bar.setOnMousePressed(e -> {
-            nativeDrag = false;
-            if (isOnBar(e)) {
-                dragOffsetX = e.getScreenX() - stage.getX();
-                dragOffsetY = e.getScreenY() - stage.getY();
-            }
-        });
-        bar.setOnMouseDragged(e -> {
-            if (!isOnBar(e) || nativeDrag) return;
-            if (maximized) {
-                double relX = dragOffsetX / stage.getWidth();
-                toggleMaximize(stage);
-                dragOffsetX = relX * stage.getWidth();
-                dragOffsetY = e.getScreenY() - stage.getY();
-                stage.setX(e.getScreenX() - dragOffsetX);
-                stage.setY(e.getScreenY() - dragOffsetY);
-            }
-            // The first drag event hands the move to Windows: its own loop runs until the button is released,
-            // so Snap and FancyZones see a regular drag. Clicks and double-clicks never reach this point.
-            if (e.isPrimaryButtonDown() && demo.ui.fx.window.NativeWindows.handle(stage).isPresent()) {
-                nativeDrag = true;
-                e.consume();
-                javafx.application.Platform.runLater(() -> demo.ui.fx.window.NativeWindows.beginMove(stage));
-                return;
-            }
-            stage.setX(e.getScreenX() - dragOffsetX);
-            stage.setY(e.getScreenY() - dragOffsetY);
-        });
-        bar.setOnMouseReleased(e -> nativeDrag = false);
-        bar.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2 && isOnBar(e)) toggleMaximize(stage);
-        });
-    }
-
-    private boolean isOnBar(MouseEvent e) {
-        Object target = e.getTarget();
-        if (target instanceof Node node) {
-            while (node != null) {
-                if (node instanceof javafx.scene.control.ButtonBase || node instanceof javafx.scene.control.TextField
-                        || node instanceof GlobalSearch || node.getStyleClass().contains("perspective-tab")) return false;
-                node = node.getParent();
-            }
+    /** Whether a press there takes hold of the window: not on a button, the search or a tab. */
+    private static boolean isOnBar(Node target) {
+        for (Node node = target; node != null; node = node.getParent()) {
+            if (node instanceof javafx.scene.control.ButtonBase || node instanceof javafx.scene.control.TextField
+                    || node instanceof GlobalSearch || node.getStyleClass().contains("perspective-tab")) return false;
         }
         return true;
     }
 
-    /** The place of last time, or null when there is none or today's screens no longer show it. */
-    private WindowPlacement storedPlacement() {
-        if (placements == null) return null;
-        java.util.List<WindowPlacement.Area> screens = Screen.getScreens().stream().map(Screen::getVisualBounds)
-                .map(area -> new WindowPlacement.Area(area.getMinX(), area.getMinY(), area.getWidth(), area.getHeight())).toList();
-        return placements.load().flatMap(stored -> stored.onScreens(screens)).orElse(null);
-    }
-
-    /** Write the place a moment after the window stopped moving, and once more when it closes. */
-    private void followPlacement(Stage stage) {
-        if (placements == null) return;
-        javafx.animation.PauseTransition quiet = new javafx.animation.PauseTransition(javafx.util.Duration.millis(400));
-        quiet.setOnFinished(event -> savePlacement(stage));
-        javafx.beans.value.ChangeListener<Object> moved = (observable, before, now) -> quiet.playFromStart();
-        stage.xProperty().addListener(moved);
-        stage.yProperty().addListener(moved);
-        stage.widthProperty().addListener(moved);
-        stage.heightProperty().addListener(moved);
-        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_HIDING, event -> {
-            quiet.stop();
-            savePlacement(stage);
-        });
-    }
-
-    private void savePlacement(Stage stage) {
-        // A minimized window reports a place far outside every screen; that is not where the user put it.
-        if (stage.isIconified()) return;
-        WindowPlacement now = maximized ? new WindowPlacement(restoreX, restoreY, restoreW, restoreH, true)
-                : new WindowPlacement(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight(), false);
-        if (now.width() < WindowPlacement.MIN_WIDTH || now.height() < WindowPlacement.MIN_HEIGHT) return;
-        placements.save(now);
-    }
-
-    private void toggleMaximize(Stage stage) {
-        if (maximized) {
-            stage.setX(restoreX);
-            stage.setY(restoreY);
-            stage.setWidth(restoreW);
-            stage.setHeight(restoreH);
-            maximized = false;
-        } else {
-            restoreX = stage.getX();
-            restoreY = stage.getY();
-            restoreW = stage.getWidth();
-            restoreH = stage.getHeight();
-            // The screen the window is on, not always the primary one.
-            Rectangle2D bounds = Screen.getScreensForRectangle(restoreX, restoreY, restoreW, restoreH).stream().findFirst()
-                    .orElse(Screen.getPrimary()).getVisualBounds();
-            stage.setX(bounds.getMinX());
-            stage.setY(bounds.getMinY());
-            stage.setWidth(bounds.getWidth());
-            stage.setHeight(bounds.getHeight());
-            maximized = true;
-        }
-    }
-
-    private void installEdgeResize(Region root, Stage stage) {
-        root.setOnMouseMoved(e -> {
-            String edge = detectEdge(e, root);
-            root.setCursor(switch (edge) {
-                case "N", "S" -> Cursor.N_RESIZE;
-                case "E", "W" -> Cursor.E_RESIZE;
-                case "NE", "SW" -> Cursor.NE_RESIZE;
-                case "NW", "SE" -> Cursor.NW_RESIZE;
-                default -> Cursor.DEFAULT;
-            });
-        });
-        root.setOnMousePressed(e -> {
-            resizeEdge = detectEdge(e, root);
-            if (!resizeEdge.isEmpty()) {
-                resizeStartX = e.getScreenX();
-                resizeStartY = e.getScreenY();
-                resizeStartW = stage.getWidth();
-                resizeStartH = stage.getHeight();
-                resizeStartStageX = stage.getX();
-                resizeStartStageY = stage.getY();
-            }
-        });
-        root.setOnMouseDragged(e -> {
-            if (resizeEdge.isEmpty()) return;
-            double dx = e.getScreenX() - resizeStartX;
-            double dy = e.getScreenY() - resizeStartY;
-            double minW = 760, minH = 480;
-            if (resizeEdge.contains("E")) stage.setWidth(Math.max(minW, resizeStartW + dx));
-            if (resizeEdge.contains("S")) stage.setHeight(Math.max(minH, resizeStartH + dy));
-            if (resizeEdge.contains("W")) {
-                double newW = Math.max(minW, resizeStartW - dx);
-                if (newW > minW) stage.setX(resizeStartStageX + dx);
-                stage.setWidth(newW);
-            }
-            if (resizeEdge.contains("N")) {
-                double newH = Math.max(minH, resizeStartH - dy);
-                if (newH > minH) stage.setY(resizeStartStageY + dy);
-                stage.setHeight(newH);
-            }
-        });
-        root.setOnMouseReleased(e -> resizeEdge = "");
-    }
-
-    private String detectEdge(MouseEvent e, Region root) {
-        double x = e.getX(), y = e.getY();
-        double w = root.getWidth(), h = root.getHeight();
-        StringBuilder sb = new StringBuilder();
-        if (y < RESIZE_MARGIN) sb.append("N");
-        if (y > h - RESIZE_MARGIN) sb.append("S");
-        if (x < RESIZE_MARGIN) sb.append("W");
-        if (x > w - RESIZE_MARGIN) sb.append("E");
-        return sb.toString();
-    }
-
     /** Named desk commands; the key bindings come from the user's settings and rebind at once. */
-    private void installShortcuts(Stage stage, Scene scene) {
+    private void installShortcuts(ProgramFrame frame) {
+        Stage stage = frame.stage();
+        Scene scene = frame.scene();
         shortcuts.on(DeskShortcuts.SEARCH, search::activate)
                 .on(DeskShortcuts.SEARCH_ALTERNATIVE, search::activate)
                 .on(DeskShortcuts.PERSPECTIVE_NEW, () -> perspectives.execute(new WorkspaceCommand.CreatePerspective("Neu", null)))
@@ -349,7 +165,7 @@ public class MainWindow {
                 .on(DeskShortcuts.PERSPECTIVE_PREVIOUS, () -> cycle(-1))
                 .on(DeskShortcuts.CHART_NEW, () -> perspectives.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.CHART)))
                 .on(DeskShortcuts.CHART_RESET, () -> focusedChart(scene).ifPresent(CandleChart::resetView))
-                .on(DeskShortcuts.WINDOW_MAXIMIZE, () -> toggleMaximize(stage))
+                .on(DeskShortcuts.WINDOW_MAXIMIZE, frame::toggleMaximize)
                 .on(DeskShortcuts.WINDOW_MINIMIZE, () -> stage.setIconified(true))
                 .on(DeskShortcuts.WINDOWS_RESET, () -> perspectives.execute(new WorkspaceCommand.ResetPerspective(perspectives.activeId())))
                 .on(DeskShortcuts.SETTINGS, openSettings);
