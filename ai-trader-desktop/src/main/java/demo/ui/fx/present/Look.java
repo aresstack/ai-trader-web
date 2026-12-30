@@ -317,6 +317,17 @@ final class Look {
         return chosen;
     }
 
+    /** @throws IllegalArgumentException in words when there is no such row */
+    void checkRow(String row, String table) {
+        needed(row, table);
+    }
+
+    /** A button of the window or of its frame, whoever may press it. */
+    Press button(String name) {
+        return reader.press(name).or(() -> frame == null ? Optional.empty() : frame.press(name))
+                .orElseThrow(() -> new IllegalArgumentException("Einen Knopf „" + name + "“ gibt es in diesem Fenster nicht."));
+    }
+
     /** What the selected row of a table says; empty while none is selected. */
     Optional<String> selected(String table) {
         return grids(table).stream().filter(grid -> grid.selected() >= 0 && grid.selected() < grid.rows()).findFirst()
@@ -513,7 +524,7 @@ final class Look {
         Presentable.Spot spot = row.grid().spot(row.index());
         Node cell = row.grid().cell(row.index());
         if (cell == null) throw new IllegalArgumentException("Die Zeile ist gerade nicht zu sehen.");
-        MenuGuide guide = new MenuGuide(() -> Spotlight.get().clear());
+        MenuGuide guide = new MenuGuide(() -> Spotlight.get().dismiss());
         MenuGuide.Way way = guide.rightClick(cell, entries);
         Spotlight.get().show(spot.node(), spot.area(), guide::close);
         return opened("Rechtsklick auf Zeile " + (row.index() + 1) + " in " + row.grid().name(), way);
@@ -521,7 +532,7 @@ final class Look {
 
     private static String openMenu(Press press, List<String> entries) {
         Spotlight.get().clear();
-        MenuGuide guide = new MenuGuide(() -> Spotlight.get().clear());
+        MenuGuide guide = new MenuGuide(() -> Spotlight.get().dismiss());
         Node node = press.node();
         MenuGuide.Way way = guide.open((ButtonBase) node, entries);
         Spotlight.get().show(node, node::getLayoutBounds, guide::close);

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
 import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -20,6 +21,9 @@ import java.util.Optional;
 /**
  * One simulated position while it is being built. All figures are derived from its fills, so a
  * stored open position can be continued after a restart without a second source of truth.
+ *
+ * <p>Lots, stake and average price are in the currency the position is traded in, because the exit
+ * rules compare them with prices; results are in the currency of the {@link Books}.
  */
 final class TradeDraft {
     final String id;
@@ -28,7 +32,7 @@ final class TradeDraft {
     final List<VirtualFill> entries = new ArrayList<>();
     final List<VirtualFill> exits = new ArrayList<>();
     final List<Finding> findings = new ArrayList<>();
-    /** Net result had the unproven limit filled; {@code null} when no limit was touched or the fee is unknown. */
+    /** Net result in the currency of the books had the unproven limit filled; {@code null} when no limit was touched or the fee is unknown. */
     BigDecimal favourable;
 
     TradeDraft(String id, ObservationId observation, PlanId plan) {
@@ -50,7 +54,7 @@ final class TradeDraft {
         if (!findings.contains(finding)) findings.add(finding);
     }
 
-    private static boolean filled(VirtualFill fill) {
+    static boolean filled(VirtualFill fill) {
         return fill.certainty() == VirtualFill.Certainty.FILLED;
     }
 
@@ -126,26 +130,15 @@ final class TradeDraft {
         return last;
     }
 
-    /** Sales minus purchases, before any fee. */
-    BigDecimal gross() {
-        return volume(exits).subtract(volume(entries));
-    }
-
-    /** Net result of what was sold so far; empty while a fee is unknown. */
-    Optional<BigDecimal> net() {
-        Optional<BigDecimal> in = fees(entries);
-        Optional<BigDecimal> out = fees(exits);
-        if (in.isEmpty() || out.isEmpty()) return Optional.empty();
-        return Optional.of(gross().subtract(in.get()).subtract(out.get()));
-    }
-
     /**
      * The position as it stands.
      *
      * @param bars   series the position was traded on, for the moves after the entry
      * @param upTo   newest moment the run has seen
+     * @param books  currency the results are in, and the exchange rates of the days between
      */
-    SimulatedTrade toTrade(BarSeries bars, Instant upTo, String currency) {
+    SimulatedTrade toTrade(BarSeries bars, Instant upTo, Books books) {
+        String currency = books.currency();
         List<Finding> all = new ArrayList<>(findings);
         if (!entered()) {
             return new SimulatedTrade(id, Optional.ofNullable(observation), Optional.ofNullable(plan), SimulatedTrade.Outcome.NO_ENTRY,
@@ -168,10 +161,10 @@ final class TradeDraft {
                     entries, exits, null, null, Optional.ofNullable(favourable).map(amount -> new Money(amount, currency)),
                     adverse, favourableMove, null, all);
         }
-        Optional<BigDecimal> net = net();
+        Optional<BigDecimal> net = books.net(entries, exits);
         if (net.isEmpty()) {
             all.add(Finding.warning(Finding.Codes.FEE_UNKNOWN, "Gebühr unbekannt: kein Nettoergebnis. Vor Kosten "
-                    + gross().toPlainString() + " " + currency + "."));
+                    + books.volume(exits).subtract(books.volume(entries)).toPlainString() + " " + currency + "."));
             return new SimulatedTrade(id, Optional.ofNullable(observation), Optional.ofNullable(plan), SimulatedTrade.Outcome.INDETERMINATE,
                     entries, exits, null, null, null, adverse, favourableMove, null, all);
         }
@@ -181,6 +174,8 @@ final class TradeDraft {
                     entries, exits, null, net.map(amount -> new Money(amount, currency)),
                     Optional.ofNullable(favourable).map(amount -> new Money(amount, currency)), adverse, favourableMove, null, all);
         }
+        books.split(entries, exits).ifPresent(split -> all.add(CurrencyNotes.effect(new Money(split.price(), currency),
+                new Money(split.exchange(), currency), books.foreign())));
         SimulatedTrade.Outcome outcome = net.get().signum() > 0 ? SimulatedTrade.Outcome.WIN
                 : net.get().signum() < 0 ? SimulatedTrade.Outcome.LOSS : SimulatedTrade.Outcome.NEUTRAL;
         return new SimulatedTrade(id, Optional.ofNullable(observation), Optional.ofNullable(plan), outcome, entries, exits,

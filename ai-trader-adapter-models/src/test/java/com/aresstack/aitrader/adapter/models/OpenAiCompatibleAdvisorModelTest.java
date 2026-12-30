@@ -3,6 +3,8 @@ package com.aresstack.aitrader.adapter.models;
 import com.aresstack.aitrader.adapter.models.OpenAiCompatibleAdvisorModel.Access;
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
 import com.aresstack.aitrader.application.advisors.AdvisorModelException;
+import com.aresstack.aitrader.application.tools.DeskTool;
+import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -102,17 +104,17 @@ class OpenAiCompatibleAdvisorModelTest {
         answers.add("data: {\"choices\":[{\"delta\":{\"content\":\"Zwei Meldungen, beide gut.\"}}]}\n\n"
                 + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
         List<java.util.Map<String, Object>> calls = new ArrayList<>();
-        List<com.aresstack.aitrader.application.tools.DeskTool> tools = List.of(
-                new com.aresstack.aitrader.application.tools.DeskTool("view_read", "Reads a window.",
-                        List.of(new com.aresstack.aitrader.application.tools.DeskTool.Parameter("panel", "The window.",
-                                        com.aresstack.aitrader.application.tools.DeskTool.Kind.TEXT, true),
-                                new com.aresstack.aitrader.application.tools.DeskTool.Parameter("rows", "Most rows.",
-                                        com.aresstack.aitrader.application.tools.DeskTool.Kind.NUMBER, false)),
+        List<DeskTool> tools = List.of(
+                new DeskTool("view_read", "Reads a window.",
+                        List.of(new DeskTool.Parameter("panel", "The window.",
+                                        DeskTool.Kind.TEXT, true),
+                                new DeskTool.Parameter("rows", "Most rows.",
+                                        DeskTool.Kind.NUMBER, false)),
                         arguments -> {
                             calls.add(arguments);
-                            return com.aresstack.aitrader.application.tools.DeskToolResult.text("1: Großauftrag | 2: Dividende");
+                            return DeskToolResult.text("1: Großauftrag | 2: Dividende");
                         }),
-                com.aresstack.aitrader.application.tools.DeskTool.of("view_point", "Points.", arguments -> {
+                DeskTool.of("view_point", "Points.", arguments -> {
                     throw new IllegalArgumentException("Worauf soll ich zeigen?");
                 }));
         List<String> pieces = new ArrayList<>();
@@ -131,6 +133,29 @@ class OpenAiCompatibleAdvisorModelTest {
         assertTrue(bodies.get(1).contains("Großauftrag") && bodies.get(1).contains("call_1"), bodies.get(1));
         // A tool that fails tells the model why, and the answer still comes.
         assertTrue(bodies.get(2).contains("Fehler: Worauf soll ich zeigen?"), bodies.get(2));
+    }
+
+    @Test
+    void aListOfStepsReachesTheToolAsItsEntries() {
+        answers.add("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\","
+                + "\"function\":{\"name\":\"view_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"say\\\":\\\"Hier.\\\",\\\"user\\\":true,"
+                + "\\\"note\\\":null},{\\\"say\\\":\\\"Da.\\\",\\\"arguments\\\":{\\\"x\\\":1}}],\\\"other\\\":[1,2]}\"}}]}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n");
+        answers.add("data: {\"choices\":[{\"delta\":{\"content\":\"Gezeigt.\"}}]}\n\ndata: [DONE]\n\n");
+        List<java.util.Map<String, Object>> calls = new ArrayList<>();
+        DeskTool steps = new DeskTool("view_steps", "Shows steps.", List.of(DeskTool.Parameter.list("steps", "The steps.", true,
+                List.of(new DeskTool.Parameter("say", "A sentence.", DeskTool.Kind.TEXT, true)))), arguments -> {
+            calls.add(arguments);
+            return DeskToolResult.text("ok");
+        });
+        new OpenAiCompatibleAdvisorModel(() -> new Access(base, "alpha/fast", KEY), () -> List.of(steps), null).reply(
+                new AdvisorModel.Request("handel", "Brief", List.of(new AdvisorModel.Turn(true, "Zeig es mir."))), piece -> { }, () -> false);
+
+        assertEquals(List.of(java.util.Map.of("say", "Hier.", "user", true), java.util.Map.of("say", "Da.", "arguments", "{\"x\":1}")),
+                calls.get(0).get("steps"));
+        // What no parameter calls a list stays as it was sent.
+        assertEquals("[1,2]", calls.get(0).get("other"));
+        assertTrue(bodies.get(0).contains("\"steps\":{\"type\":\"array\",\"items\":{\"type\":\"object\""), bodies.get(0));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
@@ -9,6 +10,9 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.currency.HomeCurrency;
 import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -32,9 +36,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -52,15 +58,79 @@ final class ReplayMarket {
     private final TradingData data;
     private final CostPlanning costs;
     private final DerivativeAnalysis derivatives;
+    private final CurrencyRates rates;
 
-    ReplayMarket(TradingData data, CostPlanning costs, DerivativeAnalysis derivatives) {
+    ReplayMarket(TradingData data, CostPlanning costs, DerivativeAnalysis derivatives, CurrencyRates rates) {
         this.data = data;
         this.costs = costs;
         this.derivatives = derivatives;
+        this.rates = rates;
     }
 
     TradingData data() {
         return data;
+    }
+
+    /** Exchange rates of every day, for whatever is not in the currency of the account. */
+    CurrencyRates rates() {
+        return rates;
+    }
+
+    /** The unit a listing is quoted in as amounts carry it: "USD", and "GBX" for pence. Index points and prices without a currency count like euros. */
+    static String currency(Listing listing) {
+        return CurrencyUnit.of(listing.currency()).map(CurrencyUnit::code).orElse("EUR");
+    }
+
+    /** The other currency an investment in a listing depends on; empty when there is none or it is not known. */
+    String foreign(Listing listing, String account) {
+        InstrumentRef reference = new InstrumentRef(listing.instrumentId(), "", "", "");
+        Optional<DerivativeTerms> terms = Optional.empty();
+        try {
+            terms = data.productSheet(reference).map(derivatives::terms).filter(found -> found.type() != ProductType.UNKNOWN);
+        } catch (RuntimeException unavailable) {
+            // Without readable terms the listing decides.
+        }
+        String isin = "";
+        try {
+            if (terms.isEmpty()) isin = data.instrument(reference).map(Instrument::isin).orElse("");
+        } catch (RuntimeException unavailable) {
+            // Without master data the currency it is traded in decides.
+        }
+        return foreign(terms, isin, listing.currency(), account);
+    }
+
+    /** For a product the currency of its underlying unless the exchange rate is hedged, else that of the company's home. */
+    static String foreign(Optional<DerivativeTerms> terms, String isin, String traded, String account) {
+        if (terms.isPresent()) {
+            return terms.filter(found -> !found.quanto()).flatMap(found -> CurrencyUnit.of(found.underlyingCurrency())).map(CurrencyUnit::currency)
+                    .filter(currency -> !currency.equals(account)).orElse("");
+        }
+        return HomeCurrency.foreign(isin, traded, account).orElse("");
+    }
+
+    /**
+     * Bars with every price in another currency, each at the rate of its day, on a listing that says so; for real
+     * trades whose amounts are in another currency than the product's prices.
+     *
+     * @return empty when a day has no rate
+     */
+    Optional<BarSeries> converted(BarSeries series, String currency) {
+        Listing listing = series.listing();
+        if (CurrencyUnit.of(listing.currency()).isEmpty() || CurrencyUnit.same(listing.currency(), currency)) return Optional.of(series);
+        List<Bar> bars = new ArrayList<>();
+        for (Bar bar : series.bars()) {
+            Candle candle = bar.candle();
+            Optional<ExchangeRate> rate = rates.rateOn(listing.currency(), currency, Books.day(candle.time()));
+            if (rate.isEmpty()) return Optional.empty();
+            // Enough decimals for a warrant that costs a cent; the same number for the whole bar, so its low stays its low.
+            int decimals = rate.get().convert(candle.close()).compareTo(BigDecimal.ONE) < 0 ? 6 : 4;
+            UnaryOperator<BigDecimal> price = value -> rate.get().convert(value).setScale(decimals, RoundingMode.HALF_UP);
+            Candle converted = new Candle(candle.time(), price.apply(candle.open()), price.apply(candle.high()), price.apply(candle.low()),
+                    price.apply(candle.close()), candle.volume());
+            bars.add(new Bar(converted, bar.closed(), bar.revision()));
+        }
+        Listing counted = new Listing(listing.id(), listing.instrumentId(), listing.exchangeId(), listing.venue(), currency, listing.priceFactor());
+        return Optional.of(new BarSeries(counted, series.period(), series.zone(), bars, series.source(), series.quality(), series.loadedAt(), series.gaps()));
     }
 
     /** A listing by its id; ids follow "instrument.venue", otherwise the listings of {@code hints} are searched. */
@@ -199,9 +269,19 @@ final class ReplayMarket {
         Set<String> brokers = costs.tariff().rules().stream().map(FeeRule::broker).filter(broker -> !broker.isEmpty())
                 .collect(Collectors.toSet());
         Product product = product(listing);
-        String currency = listing.currency().isBlank() ? "EUR" : listing.currency();
-        return costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", listing.exchangeId(), product.issuer(), product.group(),
-                side, limit ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET, quantity, new Money(quantity.multiply(price), currency), at, 1));
+        String currency = currency(listing);
+        return counted(costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", listing.exchangeId(), product.issuer(), product.group(),
+                side, limit ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET, quantity, new Money(quantity.multiply(price), currency), at, 1)), currency, at);
+    }
+
+    /** A fee in the currency of the prices it is combined with; one that cannot be converted counts as unknown. */
+    private FeeQuote counted(FeeQuote fee, String currency, Instant at) {
+        Optional<Money> total = fee.total();
+        if (total.isEmpty() || total.get().currency().equals(currency)) return fee;
+        Optional<ExchangeRate> rate = rates.rateOn(total.get().currency(), currency, Books.day(at));
+        if (rate.isEmpty()) return FeeQuote.unknown(fee.tariffVersion(), rates.missing(total.get().currency(), currency));
+        return new FeeQuote(fee.status(), fee.brokerFee().map(rate.get()::convert), fee.thirdParty().map(rate.get()::convert), fee.tariffVersion(),
+                fee.ruleId(), fee.notes());
     }
 
     /**
