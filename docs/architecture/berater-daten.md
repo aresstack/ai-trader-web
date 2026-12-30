@@ -34,6 +34,13 @@ weiter), Vorgabe ist Wichtiges der nächsten Woche. Bis vier Termine kommen mit 
 `security` steht dort, was dem Wert bevorsteht, bei einem Schein auch sein letzter Tag und die Zahlen der Firma dahinter.
 Weiß der Kalender nichts, sagt die Antwort, dass das keine Entwarnung ist.
 
+## Frühere Quartalszahlen: `earnings_history(security)`
+
+Was die letzten acht Berichte einer Firma mit ihrem Kurs gemacht haben: Erwartung, Ergebnis und Bewegung nach jedem Bericht,
+die übliche Bewegung („meist um 6 %, zuletzt um −9 %“) und der nächste Termin. Bei einem Schein sind es die Zahlen der Firma
+dahinter. Dieselbe Rechnung steht im Ereigniskalender neben jedem Bericht (`EarningsHistory`). Fehlen die Tageskurse, etwa vor
+der Anmeldung, sagt die Antwort das.
+
 ## Depot und Orders: `depot_read(part)`
 
 Das echte Depot bei der Bank, nur lesend: Positionen mit Einstand, Kurs, Wert und Ergebnis wie im Depotfenster

@@ -15,7 +15,7 @@ Zeilen mit **Daten fehlen** gilt:
 |---|---|---|
 | Handelskalender, Feiertage | Feiertage und Handelszeiten als feste Regel für Xetra und Frankfurt; andere Plätze melden „Feiertage unbekannt“ | `packages/p2-daten.md` |
 | Preisraster je Listing | fehlt weiter live (Ordermöglichkeiten unbestätigt); im Demo-Modus vorhanden | `packages/p2-daten.md` |
-| Wechselkurse | gebaut (Mitte aus Geld und Brief des Währungspaars aus der Brokersuche), live unverifiziert | `packages/p2-daten.md` |
+| Wechselkurse | ein Dienst für alle (`CurrencyRates`): laufender Kurs der Verbindung, sonst Referenzkurs der EZB, auch für vergangene Tage | `docs/domain/waehrungen.md` |
 | Basiswert und Produktstammdaten | Produktblatt wird aus dem Informer gelesen und gedeutet, live unverifiziert | `packages/p2-daten.md`, `packages/p3-derivate.md` |
 | Nichtleere Orderantworten des Brokers | unverändert nur mit synthetischer Antwort getestet | `packages/p2-daten.md` |
 | Brokerseitige Kostenauskunft | fehlt weiter; Ersatz sind bestätigte Tarifregeln | `packages/p1-kosten.md` |
@@ -54,7 +54,7 @@ Wiederholungslauf.
 | Einzelumsätze | vorhanden | core `application.timesales.TimeAndSales`; tbmx `TbmxTickHistoryPort` |
 | Markttiefe | vorhanden | core `application.MarketDepthFeed`, `domain.depth.*` |
 | Preisraster je Listing | Daten fehlen | Modell in `domain.OrderCapabilities.PriceStep` und neu `PriceGrid`; comdirect liefert `unknown`, bis `createCaps`/`tradeExchanges` bestätigt sind; Demo: `DemoOrderCapabilities` |
-| Wechselkurse | Daten fehlen | kein Port vorhanden; neu `TradingData.fxRate` (Quelle offen: Kurs eines FX-Instruments über die Brokersuche) |
+| Wechselkurse | vorhanden | core `application.currency.CurrencyRates`; `TradingData.fxRate` antwortet über denselben Dienst |
 | Basiswert eines Derivats | erweitern | Finder kennt den Basiswert der Suche (`DerivativeSearchView`, Parameter `ID_NOTATION_UNDERLYING`); neu `UnderlyingLink` |
 
 ## Konto, Orders, Kosten

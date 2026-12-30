@@ -7,12 +7,14 @@ import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.text.DecimalFormat;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /** Compact tags and on-demand details for own orders, positions and executions in the chart. */
 public final class TradeMarkerText {
@@ -62,6 +64,7 @@ public final class TradeMarkerText {
             case POSITION_ENTRY -> {
                 rows.add("Einstand Ø " + price + " · " + size + " Stk." + (marker.side() == OrderDraft.Side.SELL ? " short" : ""));
                 rows.add(marker.sources().size() == 1 ? "Depotposition" : marker.sources().size() + " Depotpositionen");
+                converted(marker).ifPresent(rows::add);
             }
             case EXECUTION -> {
                 rows.add("Ausführung " + sideName(marker.side()) + " " + size + " Stk. zu " + price);
@@ -72,6 +75,18 @@ public final class TradeMarkerText {
         }
         if (marker.stale()) rows.add(STALE);
         return rows;
+    }
+
+    /** The cost as the depot has it, when the chart is in another currency. */
+    private static Optional<String> converted(TradeMarker marker) {
+        List<TradeActivity.Position> positions = marker.sources(TradeActivity.Position.class);
+        if (positions.isEmpty() || positions.stream().map(TradeActivity.Position::currency).distinct().count() != 1) return Optional.empty();
+        BigDecimal pieces = positions.stream().map(TradeActivity.Position::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cost = positions.stream().map(position -> position.averageCost().multiply(position.quantity())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (pieces.signum() == 0) return Optional.empty();
+        BigDecimal average = cost.divide(pieces, MathContext.DECIMAL64);
+        return average.compareTo(marker.price()) == 0 ? Optional.empty()
+                : Optional.of("Im Depot " + price(average) + " " + positions.get(0).currency() + ", umgerechnet zum heutigen Wechselkurs");
     }
 
     private static String order(TradeActivity.Order order) {

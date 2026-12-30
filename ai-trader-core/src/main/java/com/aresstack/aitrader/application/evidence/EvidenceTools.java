@@ -24,7 +24,7 @@ import java.util.TreeMap;
 
 /**
  * The measured track record as tools of the desk, so that an advisor answers "is it worth buying after this
- * pattern?" with figures and not from a textbook. The tools only read.
+ * pattern?" with figures and not from a textbook. The tools read; one of them can hold the measurement up.
  */
 public final class EvidenceTools {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -76,6 +76,16 @@ public final class EvidenceTools {
         toolbox.register(DeskTool.of("evidence_status",
                 "How far the measurement of patterns and signals is, what it rests on, and what its limits are.",
                 arguments -> DeskToolResult.text(status(evidence.status()) + "\n" + EvidenceText.LIMITS)));
+        toolbox.register(new DeskTool("evidence_pause",
+                "Stops the measurement of patterns and signals where it is, for example because the user needs the computer for something "
+                        + "else, or lets it go on. It runs in the background on daily prices; what is measured can still be read. It goes on "
+                        + "by itself with the next start of the program.",
+                List.of(new DeskTool.Parameter("resume", "true to let it go on; leave out to stop it.", DeskTool.Kind.FLAG, false)),
+                arguments -> {
+                    if (Boolean.parseBoolean(string(arguments, "resume"))) evidence.resume();
+                    else evidence.pause();
+                    return DeskToolResult.text(status(evidence.status()));
+                }));
     }
 
     // ---- the answers ----

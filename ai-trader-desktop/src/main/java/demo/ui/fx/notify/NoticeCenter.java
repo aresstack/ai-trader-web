@@ -135,6 +135,11 @@ public final class NoticeCenter implements AutoCloseable {
         openSettings = open;
     }
 
+    /** Shows the settings of the notices, for a window that leads there. */
+    public void openSettings() {
+        if (openSettings != null) openSettings.run();
+    }
+
     /**
      * Mentions something in passing, e.g. that an alarm was set, with a way back. Only a card: no sound, nothing in
      * the history, nothing the bell would tell.

@@ -18,6 +18,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.Ui;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.HPos;
@@ -68,6 +69,8 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
+    /** A handful of shares with new prices is no progress worth counting; from here on it is. */
+    private static final int COUNTED = 20;
     /** Width of a column, wide enough for "schlechter", and of the two that name the rows. */
     private static final double COLUMN = 62, NAMES = 62, KINDS = 52;
 
@@ -87,6 +90,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private final OutcomeBars bars = new OutcomeBars(COLUMN, 96);
     private final Label basis = new Label();
     private final Label progress = new Label();
+    private final IconButton hold = new IconButton(Icons.PAUSE, "");
     private final EmptyState nothing = new EmptyState(null, "");
     private final VBox measured;
     private final List<Region> columns = new ArrayList<>();
@@ -141,9 +145,18 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         basis.setId("evidence-basis");
         progress.getStyleClass().add("muted");
         progress.setId("evidence-progress");
+        hold.setId("evidence-hold");
+        hold.setOnAction(event -> {
+            if (evidence.status().state() == EvidenceStatus.State.PAUSED) evidence.resume();
+            else evidence.pause();
+        });
         Region between = new Region();
         HBox.setHgrow(between, Priority.ALWAYS);
-        measured = new VBox(8, situations, new VBox(2, verdict, sentence), table, new HBox(8, basis, between, progress));
+        HBox foot = new HBox(8, basis, between, progress, hold);
+        foot.setAlignment(Pos.CENTER_LEFT);
+        // The card keeps its height when the button comes and goes.
+        foot.setMinHeight(Ui.CONTROL_HEIGHT);
+        measured = new VBox(8, situations, new VBox(2, verdict, sentence), table, foot);
         nothing.setId("evidence-nothing");
         nothing.setPrefHeight(150);
         getChildren().addAll(head, measured, nothing);
@@ -275,11 +288,24 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
             return;
         }
         switch (status.state()) {
-            case MEASURING -> nothing.loading("Die Trefferquoten werden gemessen" + (status.total() > 0 ? ": " + status.done() + " von " + status.total() + " Aktien" : ""));
+            case MEASURING -> nothing.loading("Die Trefferquoten werden gemessen" + (status.total() > 0 ? ": " + status.done() + " von " + status.total() + " Aktien" : ""))
+                    .action("Anhalten", evidence::pause);
             case WAITING, READY -> nothing.show(Icons.FLASK, "Noch nichts gemessen.")
-                    .reason(status.message().isEmpty() ? "Die Messung beginnt, sobald Tageskurse gesammelt sind." : status.message());
-            case PAUSED -> nothing.show(Icons.PAUSE, "Die Messung ist angehalten.").reason(status.message());
+                    .reason(status.message().isEmpty() ? "Die Messung beginnt, sobald Tageskurse gesammelt sind." : status.message()).action(null, null);
+            case PAUSED -> nothing.show(Icons.PAUSE, status.message()).action("Fortsetzen", evidence::resume);
         }
+    }
+
+    /** What the measurement is doing, with the button that stops it or lets it go on; nothing while it rests. */
+    private void progress(EvidenceStatus status) {
+        boolean stopped = status.state() == EvidenceStatus.State.PAUSED, measuring = status.state() == EvidenceStatus.State.MEASURING;
+        boolean renewed = measuring && !status.message().isEmpty();
+        progress.setText(stopped ? "angehalten" : !measuring ? "" : status.total() >= COUNTED
+                ? EvidenceText.number(status.done()) + " von " + EvidenceText.number(status.total()) + " durchsucht" : renewed ? "wird neu gemessen" : "wird ergänzt");
+        progress.setTooltip(status.message().isEmpty() ? null : wide(status.message()));
+        hold.setIcon(stopped ? Icons.PLAY : Icons.PAUSE);
+        hold.setTooltipText(stopped ? "Messung fortsetzen" : "Messung anhalten. Beim nächsten Start geht sie von selbst weiter.");
+        show(hold, stopped || measuring);
     }
 
     private void fill(EvidenceSubject subject) {
@@ -297,9 +323,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         EvidenceStatus status = evidence.status();
         basis.setTooltip(status.hasResults() ? new Tooltip("Gemessen am " + DAY.format(status.measuredAt().atZone(ZoneId.systemDefault()))
                 + ", Kurse bis " + DAY.format(status.newestDay())) : null);
-        boolean renewed = !status.message().isEmpty() && status.state() != EvidenceStatus.State.PAUSED;
-        progress.setText(status.total() > 0 ? status.done() + " von " + status.total() + " Aktien durchsucht" : renewed ? "wird neu gemessen" : "");
-        progress.setTooltip(status.message().isEmpty() ? null : wide(status.message()));
+        progress(status);
     }
 
     /** In a few words, for the days the user looks at. */

@@ -76,6 +76,31 @@ class LabDataTest {
         assertThrows(PythonData.Missing.class, () -> lab.data.answer("prices", Map.of("name", BANK, "period", "2h")));
     }
 
+    @Test void shortCandlesBeginWhereTheScriptWantedThemTo() {
+        PythonFrame frame = lab.data.answer("prices", Map.of("name", BANK, "days", 1, "period", "5m"));
+        assertFalse(((LocalDateTime) frame.columns().get("time").getFirst()).isBefore(TODAY.minusDays(1).atStartOfDay()), frame.origin());
+    }
+
+    /** The user reads the tables of a script that did not rename anything. */
+    @Test void everyColumnHasAGermanName() {
+        lab.services.provide(Evidence.class, new DemoEvidence(BANK, TODAY));
+        lab.services.provide(InsiderTrades.class, new InsiderTrades(new DemoInsiderTrades(DemoLab.CLOCK), null, DemoInsiderTrades.symbols(), DemoLab.CLOCK, null));
+        Map<String, Map<String, Object>> questions = new LinkedHashMap<>();
+        questions.put("search", Map.of("text", "Demo"));
+        questions.put("members", Map.of("index", "Demo-Index 12"));
+        questions.put("prices", Map.of("name", BANK));
+        questions.put("patterns", Map.of("name", BANK));
+        questions.put("track_record", Map.of("market", "de", "trend", "", "phase", ""));
+        questions.put("signals", Map.of("where", "de"));
+        questions.put("fundamentals", Map.of("name", BANK));
+        questions.put("dividends", Map.of("name", BANK));
+        questions.put("analysts", Map.of("name", BANK));
+        questions.put("insiders", Map.of("name", BANK));
+        questions.put("news", Map.of("days", 30));
+        questions.forEach((source, question) -> lab.data.answer(source, question).columns().keySet().forEach(column ->
+                assertFalse(column.matches("[a-z_]+") && LabWords.heading(column).equals(column), source + ": " + column)));
+    }
+
     @Test void whatWasMeasuredAboutSignalsIsThereByTheProgramsWords() {
         assertThrows(PythonData.Missing.class, () -> lab.data.answer("track_record", Map.of()), "no measurement in this program");
         DemoEvidence evidence = new DemoEvidence(BANK, TODAY);
