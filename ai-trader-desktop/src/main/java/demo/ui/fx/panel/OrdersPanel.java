@@ -18,7 +18,9 @@ final class OrdersPanel implements WorkspacePanel {
 
     OrdersPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
-        view = new OwnOrdersView(context.orders(), new demo.ui.fx.account.InstrumentNames(context.accountOverview(), context.overview(), context.worker()));
+        view = new OwnOrdersView(context.orders(), new demo.ui.fx.account.InstrumentNames(context.accountOverview(), context.overview(), context.worker()),
+                context.research());
+        view.attachAccounts(context.accountOverview());
         if (context.research() != null) context.research().find(demo.ui.fx.OrderDesk.class).ifPresent(view::attachOrderDesk);
         view.setOnInstrument(instrumentId -> workspace.execute(
                 WorkspaceCommand.SelectInstrument.byId(this.state.group(), instrumentId).from(this.state.panelId())));

@@ -115,6 +115,18 @@ class PracticeBrokerTest {
         same("101", broker.portfolio(account).positions().getFirst().averageCost());
     }
 
+    /** The line in the chart stands at the price that was paid, without fees and only for what is still held. */
+    @Test void thePurchasePriceIsThatOfThePiecesStillHeld() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        market.quote(XETRA, "109", "110");
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        same("105", broker.positions(account).getFirst().entry());
+        assertTrue(broker.positions(account).getFirst().averageCost().compareTo(d("105")) > 0, "the cost contains the fees");
+        place(draft(SELL, OrderDraft.Type.MARKET, "10"));
+        // What was bought first is sold first.
+        same("110", broker.positions(account).getFirst().entry());
+    }
+
     @Test void sellingBringsTheBidAndTheResultIsAfterBothFees() {
         place(draft(BUY, OrderDraft.Type.MARKET, "10"));
         market.quote(XETRA, "120", "121");
@@ -136,6 +148,35 @@ class PracticeBrokerTest {
         same("992", broker.portfolio(account).netValue());
         market.rates.clear();
         assertEquals(1, broker.bookings(account).stream().filter(line -> line.currency().equals("USD")).count());
+    }
+
+    @Test void whatIsBookedAfterwardsCountsWithTheRateOfItsDay() {
+        market.rates.put("USD", d("1.25"));
+        market.quote(NEW_YORK, "124", "125");
+        BrokerOrder waiting = broker.place(account, "usd", OrderDraft.builder(NEW_YORK, BUY, OrderDraft.Type.LIMIT, d("10")).limit(d("110"))
+                .validity(OrderDraft.Validity.GOOD_TILL_CANCELLED).build());
+        broker.close();
+        market.minute(NEW_YORK, "2026-03-03T12:01:00Z", "112", "112", "109", "111");
+        market.dividends.put("DEMO-A", List.of(new PracticeMarket.Dividend(LocalDate.of(2026, 3, 4), d("1.2"), "USD")));
+        market.pastRates.put("USD2026-03-03", d("1.10"));
+        market.pastRates.put("USD2026-03-04", d("1.20"));
+        market.now = Instant.parse("2026-03-05T09:00:00Z");
+        broker = open();
+        broker.tick();
+        assertEquals(OrderLifecycleStatus.FILLED, order(waiting).status());
+        List<PracticeBooking> lines = broker.bookings(account);
+        same("1.10", lines.stream().filter(line -> line.kind() == PracticeBooking.Kind.BUY).findFirst().orElseThrow().perEuro());
+        same("10", lines.stream().filter(line -> line.kind() == PracticeBooking.Kind.DIVIDEND).findFirst().orElseThrow().cash());
+    }
+
+    @Test void aRateThatWasMissingIsTakenOverWhenItArrives() {
+        market.quote(NEW_YORK, "124", "125");
+        BrokerOrder waiting = broker.place(account, "usd", OrderDraft.builder(NEW_YORK, BUY, OrderDraft.Type.MARKET, d("10")).build());
+        market.rates.put("USD", d("1.25"));
+        broker.tick();
+        assertEquals(OrderLifecycleStatus.ACTIVE, order(waiting).status(), "asked a moment ago");
+        broker.lookAgain();
+        assertEquals(OrderLifecycleStatus.FILLED, order(waiting).status());
     }
 
     @Test void withoutAnExchangeRateTheOrderWaitsAndSaysSo() {
@@ -235,9 +276,24 @@ class PracticeBrokerTest {
         assertEquals(PracticeEvent.Kind.EXECUTED, events.getLast().kind());
     }
 
-    @Test void theAnswerToAnOrderIsNoNews() {
-        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
-        assertTrue(events.isEmpty());
+    @Test void anOrderExecutedAtOnceIsToldLikeAnyOther() {
+        BrokerOrder bought = place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        assertEquals(List.of(PracticeEvent.Kind.EXECUTED), events.stream().map(PracticeEvent::kind).toList());
+        assertEquals(bought.id(), events.getFirst().order().orElseThrow().id());
+        place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("90")));
+        assertEquals(1, events.size(), "an order that waits is no news");
+    }
+
+    @Test void whatAnOpenPurchaseHoldsIsNotAvailable() {
+        BigDecimal before = cash();
+        BrokerOrder waiting = place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("90")));
+        PracticeReport report = broker.report(account);
+        assertTrue(cash().compareTo(before) < 0, "the money for the order is set aside");
+        same(broker.available(account).toPlainString(), cash());
+        same(before.toPlainString(), report.cash());
+        same(report.cash().subtract(report.reserved()).toPlainString(), cash());
+        broker.cancel(account, "request-" + ++requests, waiting.id());
+        same(before.toPlainString(), cash());
     }
 
     @Test void aStopLossSellsAndAnOcoOrderEndsWithItsFirstSide() {
@@ -596,11 +652,15 @@ class PracticeBrokerTest {
             "Knock-out-Zertifikat");
     private static final Listing TURBO_LISTING = new Listing(new ListingId("DEMO-TL1@XETRA"), "DEMO-TL1", "XETRA", "Xetra", "EUR", BigDecimal.ONE);
 
+    private DerivativeTerms terms(ProductType type, String strike, String barrier, LocalDate last) {
+        return new DerivativeTerms(InstrumentRef.of(TURBO), type, Optional.of(new UnderlyingId("DEMO-A")), "EUR", "EUR",
+                d(strike), null, d(barrier), d("0.1"), last, last, null, false, false, "", null, "Test", market.now);
+    }
+
     private void turbo(ProductType type, String barrier, LocalDate last) {
         market.instruments.put("DEMO-TL1", TURBO);
         market.underlying = XETRA;
-        market.terms.put("DEMO-TL1", new DerivativeTerms(InstrumentRef.of(TURBO), type, Optional.of(new UnderlyingId("DEMO-A")), "EUR", "EUR",
-                d("90"), null, d(barrier), d("0.1"), last, last, null, false, false, "", null, "Test", market.now));
+        market.terms.put("DEMO-TL1", terms(type, "90", barrier, last));
         market.quote(TURBO_LISTING, "0.95", "1.00");
         broker.place(account, "turbo", OrderDraft.builder(TURBO_LISTING, BUY, OrderDraft.Type.MARKET, d("100")).build());
         broker.place(account, "exit", OrderDraft.builder(TURBO_LISTING, SELL, OrderDraft.Type.LIMIT, d("100")).limit(d("2"))
@@ -614,10 +674,82 @@ class PracticeBrokerTest {
         assertEquals(1, broker.portfolio(account).positions().size());
         market.quote(XETRA, "89.90", "90.10");
         next(Duration.ofSeconds(1));
+        assertEquals(1, broker.portfolio(account).positions().size(), "the issuer's next prices tell whether it has ended");
+        next(Duration.ofSeconds(100));
         assertTrue(broker.portfolio(account).positions().isEmpty());
         same("-110", broker.report(account).realisedResult());
+        assertEquals(ScriptedMarket.MORNING.plusSeconds(40), broker.bookings(account).getLast().time(), "booked at the time of the touch");
         assertEquals(OrderLifecycleStatus.CANCELED, broker.orders(account).getLast().status());
         assertEquals(PracticeEvent.Kind.PRODUCT_ENDED, events.getLast().kind());
+    }
+
+    @Test void aProductTheIssuerStillPaysForHasNotEnded() {
+        turbo(ProductType.TURBO_LONG, "90", null);
+        next(Duration.ofSeconds(40));
+        // The issuer looks at another venue, or has moved the barrier since the terms were read.
+        market.quote(XETRA, "89.90", "90.10");
+        next(Duration.ofSeconds(50));
+        market.quote(TURBO_LISTING, "0.12", "0.14");
+        next(Duration.ofMinutes(3));
+        assertEquals(1, broker.portfolio(account).positions().size());
+        assertEquals(OrderLifecycleStatus.ACTIVE, broker.orders(account).getLast().status());
+        // Without a new price of the underlying nothing has happened; with one the question is open again.
+        market.quote(TURBO_LISTING, "0.001", null);
+        next(Duration.ofMinutes(3));
+        next(Duration.ofMinutes(3));
+        assertEquals(1, broker.portfolio(account).positions().size());
+        market.quote(XETRA, "89.50", "89.70");
+        next(Duration.ofSeconds(1));
+        next(Duration.ofMinutes(2));
+        assertTrue(broker.portfolio(account).positions().isEmpty(), "nobody pays for it any more");
+    }
+
+    @Test void afterTheCloseATouchIsJudgedInTheMorning() {
+        turbo(ProductType.TURBO_LONG, "90", null);
+        market.now = Instant.parse("2026-03-02T16:29:50Z");
+        market.quote(TURBO_LISTING, "0.20", "0.22");
+        market.quote(XETRA, "89.90", "90.10");
+        broker.tick();
+        next(Duration.ofMinutes(30));
+        assertEquals(1, broker.portfolio(account).positions().size(), "the venue of the product closed ten seconds later");
+        market.now = Instant.parse("2026-03-03T08:00:01Z");
+        broker.tick();
+        assertEquals(1, broker.portfolio(account).positions().size(), "its first price of the day is on the way");
+        next(Duration.ofMinutes(1));
+        market.quote(TURBO_LISTING, "0.15", "0.17");
+        market.quote(XETRA, "91.50", "91.60");
+        next(Duration.ofMinutes(1));
+        assertEquals(1, broker.portfolio(account).positions().size());
+    }
+
+    @Test void whereTheBarrierLiesBeforeTheStrikeARestIsPaid() {
+        turbo(ProductType.TURBO_LONG, "93", null);
+        next(Duration.ofSeconds(40));
+        market.quote(XETRA, "92.90", "93.10");
+        next(Duration.ofSeconds(1));
+        PracticeBooking end = broker.bookings(account).getLast();
+        assertEquals(PracticeBooking.Kind.KNOCK_OUT, end.kind());
+        same("30", end.cash());
+        assertTrue(end.note().contains("Restwert"), end.note());
+    }
+
+    @Test void aBarrierThatIsKnownLaterOrMovesIsWatchedAsItIsNow() {
+        market.instruments.put("DEMO-TL1", TURBO);
+        market.quote(TURBO_LISTING, "0.95", "1.00");
+        broker.place(account, "turbo", OrderDraft.builder(TURBO_LISTING, BUY, OrderDraft.Type.MARKET, d("100")).build());
+        next(Duration.ofMinutes(1));
+        assertTrue(broker.with(account, book -> book.instrument("DEMO-TL1").orElseThrow().terms()).isEmpty());
+        // The terms are found out in the background and the issuer moves the barrier overnight.
+        market.underlying = XETRA;
+        market.terms.put("DEMO-TL1", terms(ProductType.TURBO_LONG, "90", "90", null));
+        next(Duration.ofMinutes(1));
+        market.terms.put("DEMO-TL1", terms(ProductType.TURBO_LONG, "95", "95", null));
+        next(Duration.ofMinutes(1));
+        market.quote(XETRA, "94.90", "95.10");
+        next(Duration.ofSeconds(1));
+        next(Duration.ofMinutes(2));
+        assertTrue(broker.portfolio(account).positions().isEmpty());
+        assertTrue(broker.bookings(account).getLast().note().contains("95,00"), broker.bookings(account).getLast().note());
     }
 
     @Test void aKnockOutWhileTheProgramWasOffIsFoundInTheCandles() {
@@ -629,9 +761,11 @@ class PracticeBrokerTest {
         market.quote(XETRA, "99", "100");
         broker = open();
         broker.tick();
+        next(Duration.ofMinutes(1));
         PracticeBooking end = broker.bookings(account).getLast();
         assertEquals(PracticeBooking.Kind.KNOCK_OUT, end.kind());
         assertEquals(Instant.parse("2026-03-02T12:01:00Z"), end.time());
+        assertTrue(end.note().contains("Nachträglich"), end.note());
     }
 
     @Test void aProductPaysOutAfterItsLastDay() {

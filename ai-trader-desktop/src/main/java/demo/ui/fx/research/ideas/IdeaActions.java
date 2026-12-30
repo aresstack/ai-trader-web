@@ -67,6 +67,11 @@ final class IdeaActions {
         });
     }
 
+    /** What the user calls an idea source. */
+    String source(String id) {
+        return desk.ideas().sourceName(id);
+    }
+
     // ---- other windows
 
     void chart(IdeaSecurity security) {

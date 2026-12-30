@@ -76,11 +76,12 @@ public final class IdeasFeature {
         CompanyReader reader = new CompanyReader(setup, instruments);
         Supplier<TraderProfile> profile = () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
         HeldPositions positions = new HeldPositions(context, shares, facts::inEuros, clock);
+        Supplier<IdeaPreferences> preferences = () -> IdeaPreferences.of(profile.get(), shares.choices());
         TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(clock, store, shares, facts, new ChartPlanner(), new HoldingRules(),
                 sources(services, shares, new CompanyPages(reader), instruments),
-                new SearchedProducts(() -> services.find(FittingProducts.class), profile, PRODUCT_PATIENCE),
-                () -> IdeaPreferences.of(profile.get(), shares.choices()), positions, IdeaAuthors::name));
+                new SearchedProducts(() -> services.find(FittingProducts.class), profile, PRODUCT_PATIENCE), preferences, positions, IdeaAuthors::name));
         IdeasDesk desk = new IdeasDesk(ideas, store, instruments, shares, facts, positions, clock, DemoMode.active() ? IdeasDesk.Pace.IMMEDIATE : IdeasDesk.Pace.GENTLE);
+        if (DemoMode.active()) desk.before(new DemoBook(store, shares, facts, preferences, clock)::fill);
         // Closed with the other research services when the application ends.
         services.provide(IdeasDesk.class, desk);
         services.provide(CompanyReader.class, reader);

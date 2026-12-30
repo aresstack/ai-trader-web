@@ -9,6 +9,8 @@ import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
@@ -227,6 +229,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             case BoardLine.Buy buy -> idea(buy.entry());
             case BoardLine.Held position -> position(position.advice());
             case BoardLine.Watched watched -> watch(watched.watch());
+            case BoardLine.Past past -> past(past.entry());
             default -> { }
         }
         courses.ask(security, series -> {
@@ -245,6 +248,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             case BoardLine.Buy buy -> IdeaChart.Marks.of(buy.entry().idea());
             case BoardLine.Held position -> IdeaChart.Marks.of(position.advice());
             case BoardLine.Watched watched -> IdeaChart.Marks.of(watched.watch());
+            case BoardLine.Past past -> IdeaChart.Marks.of(past.entry());
             default -> IdeaChart.Marks.NONE;
         };
     }
@@ -262,15 +266,53 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         sentence.setText(IdeaList.glue(idea.summary()));
         offer(idea);
 
+        body.getChildren().addAll(new VBox(3, products, paper, search), facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)));
+        if (entry.outcome().sessions() > 0) body.getChildren().add(IdeaList.sentence("Seit dem Vorschlag: " + IdeaText.outcome(entry.outcome(), today.get())));
+        grounds(idea);
+    }
+
+    /** What the idea rests on: the measurement of its rule, reasons and objections, dates, and how it came to its place. */
+    private void grounds(TradeIdea idea) {
         Label measured = IdeaList.sentence(IdeaText.brief(idea.record()), "muted");
         measured.setTooltip(IdeaList.tip(IdeaText.sentence(idea.record())));
-        body.getChildren().addAll(new VBox(3, products, paper, search), facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)), measured);
-        if (entry.outcome().sessions() > 0) body.getChildren().add(IdeaList.sentence("Seit dem Vorschlag: " + IdeaText.outcome(entry.outcome(), today.get())));
-        body.getChildren().add(reasons(idea.reasons(), idea.objections()));
+        body.getChildren().addAll(measured, reasons(idea.reasons(), idea.objections()));
         dates(idea.dates());
         if (!idea.lapses().isEmpty()) body.getChildren().add(IdeaList.sentence(idea.lapses(), "muted"));
         body.getChildren().add(why);
         if (explained) body.getChildren().add(explanation(idea));
+    }
+
+    // ---- an idea of the book
+
+    /** What was proposed and what became of it, with the share and with each product. */
+    private void past(IdeaEntry entry) {
+        TradeIdea idea = entry.idea();
+        IdeaOutcome outcome = entry.outcome();
+        what.setText((idea.byAdvisor() ? "Vorschlag vom Berater " + IdeaAuthors.name(idea.author()) : actions.source(idea.leadSource()))
+                + " vom " + IdeaText.day(LocalDate.ofInstant(idea.createdAt(), IdeasView.ZONE), today.get()));
+        show(what, true);
+        sentence.setText(IdeaList.glue(idea.summary()));
+        Label end = IdeaList.sentence(IdeaText.ended(outcome) + (outcome.closed() ? ", am " + IdeaText.day(outcome.day(), today.get()) : ""), "idea-strong");
+        end.setId("idea-end");
+        Facts brought = new Facts();
+        brought.setId("idea-outcome");
+        result(brought, "Aktie", outcome.closed() ? outcome.afterCosts() : outcome.percent(), false);
+        for (IdeaProduct product : idea.products()) {
+            outcome.products().stream().filter(one -> one.product() == product.kind() && one.isin().equals(product.terms().product().isin())).findFirst()
+                    .ifPresent(one -> result(brought, IdeaText.shortly(product), one.percent(), true));
+        }
+        if (outcome.market() != null) result(brought, "Index", outcome.market(), false);
+        VBox became = new VBox(3, end, brought);
+        entry.disliked().ifPresent(reason -> became.getChildren().add(IdeaList.sentence("Von dir ausgeblendet: " + reason.label(), "muted")));
+        body.getChildren().add(body.getChildren().indexOf(chart), became);
+        body.getChildren().add(facts(idea.levels(), idea.security().currency(), outcome.closed() ? null : IdeaText.ends(idea)));
+        grounds(idea);
+    }
+
+    private static void result(Facts facts, String name, double percent, boolean rough) {
+        Label value = facts.add(name);
+        value.setText(IdeaList.glue(rough ? IdeaText.whole(percent) : IdeaText.percent(percent)));
+        value.getStyleClass().add(IdeaList.tone(percent));
     }
 
     /** What the idea can be followed with; an idea that is still open is followed at the prices of now. */
@@ -488,7 +530,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             default -> false;
         };
         boolean mark = !(shown instanceof BoardLine.Held position) || position.advice().stop() != null;
-        mayAlarm.allow(true, !actions.canAlarm() ? "Kursalarme sind hier nicht verfügbar." : set ? "Der Alarm ist gesetzt." : !mark ? "Dazu gibt es keine Marke." : "",
+        mayAlarm.allow(!(shown instanceof BoardLine.Past), !actions.canAlarm() ? "Kursalarme sind hier nicht verfügbar." : set ? "Der Alarm ist gesetzt." : !mark ? "Dazu gibt es keine Marke." : "",
                 switch (shown) {
                     case BoardLine.Buy buy -> "Meldet sich, wenn das Ziel oder der Stopp erreicht ist";
                     case BoardLine.Held position -> "Meldet sich, wenn der vorgeschlagene Stopp erreicht ist";

@@ -3,6 +3,7 @@ package demo.ui.fx.research.briefing;
 import com.aresstack.aitrader.application.briefing.BriefingCard;
 import com.aresstack.aitrader.application.briefing.BriefingFacts;
 import com.aresstack.aitrader.application.briefing.BriefingText;
+import com.aresstack.aitrader.application.briefing.PageCurrency;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import demo.ui.fx.ui.Sparkline;
@@ -19,7 +20,7 @@ final class PeersCard extends Card {
     private static final int MOST = 8, SPARK = 30;
 
     /** One company as it is drawn. */
-    private record Line(String isin, String name, BigDecimal price, String currency, Double percent, BigDecimal pe, List<BigDecimal> course) {
+    private record Line(String isin, String name, String price, String original, Double percent, BigDecimal pe, List<BigDecimal> course) {
     }
 
     private final Rows rows = new Rows();
@@ -40,7 +41,7 @@ final class PeersCard extends Card {
 
     @Override Answer fill(StockBriefing briefing) {
         String industry = briefing.facts().value(BriefingFacts.PEERS).map(BriefingFacts.Neighbourhood::industry).orElse("");
-        List<Line> lines = briefing.peers().stream().limit(MOST).map(PeersCard::line).toList();
+        List<Line> lines = briefing.peers().stream().limit(MOST).map(this::line).toList();
         if (lines.isEmpty()) {
             return Answer.none("Keine ähnlichen Werte bekannt", industry.isBlank() ? "Zu dieser Firma ist keine Branche bekannt." : "In der Branche " + industry + " ist kein weiterer Wert bekannt.");
         }
@@ -51,10 +52,12 @@ final class PeersCard extends Card {
         return Answer.of(industry, "Firmen aus derselben Branche. Ein Klick zeigt den Wert in diesem Fenster.");
     }
 
-    private static Line line(StockBriefing.PeerRow row) {
+    private Line line(StockBriefing.PeerRow row) {
         List<DailyBar> bars = row.series() == null ? List.of() : row.series().bars();
         List<BigDecimal> course = bars.subList(Math.max(0, bars.size() - SPARK), bars.size()).stream().map(DailyBar::close).toList();
-        return new Line(row.isin(), row.name(), row.price(), row.currency(), row.percent(), row.pe(), course);
+        PageCurrency.Amount price = row.price() == null ? null : page().currency().shown(row.price(), row.currency());
+        return new Line(row.isin(), row.name(), price == null ? "–" : price.text(), price == null || !price.converted() ? "" : BriefingText.price(row.price(), row.currency()),
+                row.percent(), row.pe(), course);
     }
 
     /**
@@ -77,11 +80,11 @@ final class PeersCard extends Card {
             for (Line line : lines) {
                 Region ground = new Region();
                 Bits.click(ground, () -> page().go(line.isin(), line.name()));
-                Bits.tip(ground, line.name() + " in diesem Fenster zeigen");
+                Bits.tip(ground, line.name() + " in diesem Fenster zeigen" + (line.original().isEmpty() ? "" : "\nKurs an der Heimatbörse: " + line.original()));
                 Label name = Bits.text(line.name());
                 Sparkline course = new Sparkline();
                 course.show(line.course(), null);
-                Label price = Bits.whole(line.price() == null ? "–" : BriefingText.price(line.price(), line.currency()), "figure");
+                Label price = Bits.whole(line.price(), "figure");
                 Label pe = Bits.whole(line.pe() == null ? "–" : BriefingText.number(line.pe(), 0), "figure");
                 Label move = Bits.move(line.percent());
                 Node[] row = {name, course, price, pe, move, ground};

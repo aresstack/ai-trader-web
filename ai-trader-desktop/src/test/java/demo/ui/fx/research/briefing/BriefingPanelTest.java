@@ -1,8 +1,10 @@
 package demo.ui.fx.research.briefing;
 
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.application.briefing.BriefingCard;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -190,6 +192,38 @@ class BriefingPanelTest {
         });
         settled(panel, "Cygnora Security");
         await("the way back", () -> says(panel, PEERS, "Arvenix Systems"));
+    }
+
+    /** An American share at a German venue: everything about its price in euros, at home everything in dollars. */
+    @Test void allPricesOfThePageAreInTheCurrencyOfTheOneInItsHead() throws Exception {
+        String home = open("DEMO-RLBN");
+        await("dollars everywhere", () -> speaks(home, "$", "€"));
+        Instrument share = desk.instrument("DEMO-RLBN");
+        String abroad = desk.run(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.STOCK_BRIEFING, share, DemoMarket.listing(share, DemoMarket.EVENING_VENUE)));
+        desk.run(new WorkspaceCommand.MaximizePanel(abroad, true));
+        settled(abroad, share.name());
+        await("euros everywhere", () -> speaks(abroad, "€", "$"));
+        // The price lies within the range below it, and the words say how far below the high.
+        List<String> head = onFx(() -> texts(page(abroad).lookup(".page-head")));
+        assertTrue(head.stream().anyMatch(text -> text.matches("\\d+(,\\d)? % unter dem Hoch|am (Hoch|Tief)")), head.toString());
+        desk.shot("briefing-us-share-in-euros.png");
+    }
+
+    /** Whether the price, its range and the similar companies carry this sign, and none of them the other one. */
+    private static boolean speaks(String panel, String sign, String other) throws Exception {
+        return onFx(() -> {
+            List<String> head = texts(page(panel).lookup(".page-head")), peers = texts(card(panel, PEERS));
+            long signed = head.stream().filter(text -> text.matches("[\\d.]+,\\d\\d \\" + sign)).count();
+            return signed >= 2 && peers.stream().anyMatch(text -> text.endsWith(" " + sign))
+                    && head.stream().noneMatch(text -> text.contains(other)) && peers.stream().noneMatch(text -> text.contains(other));
+        });
+    }
+
+    /** The same words as in the news window. */
+    @Test void foreignHeadlinesAreShownInGerman() throws Exception {
+        String panel = open("DEMO-RLBN");
+        await("the German headline", () -> says(panel, NEWS, "Erfundene Meldung: Railbourne"));
+        assertTrue(onFx(() -> texts(page(panel))).stream().noneMatch(text -> text.contains("Simulated headline")), "no English one is left");
     }
 
     @Test void aNoteIsKeptAndCanBeTakenBack() throws Exception {

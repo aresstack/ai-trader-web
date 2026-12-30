@@ -82,6 +82,8 @@ class OrderTicketTest {
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(view[0], 900, 650));
                 stage[0].show();
+                ((Button) view[0].lookup("#order-preview")).fire();
+                assertEquals("Zuerst ein Wertpapier auswählen.", ((Label) view[0].lookup("#order-status")).getText());
                 view[0].openEntry(new WatchlistEntry("Synthetic AG", listing));
                 return null;
             });
@@ -91,7 +93,7 @@ class OrderTicketTest {
                 assertEquals("Order – Synthetic AG", view[0].titleProperty().getValue());
                 ((Button) view[0].lookup("#order-ask")).fire();
                 assertEquals("LIMIT", ((ComboBox<?>) view[0].lookup("#order-type")).getValue().toString());
-                assertEquals("10,2", ((TextField) view[0].lookup("#order-limit")).getText());
+                assertEquals("10,20", ((TextField) view[0].lookup("#order-limit")).getText());
                 ((TextField) view[0].lookup("#order-quantity")).setText("20");
                 String estimate = ((Label) view[0].lookup("#order-estimate")).getText();
                 assertTrue(estimate.contains("204,00 EUR"), estimate);

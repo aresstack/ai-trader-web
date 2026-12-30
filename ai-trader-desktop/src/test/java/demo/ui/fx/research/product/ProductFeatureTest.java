@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.practice.PracticeDesk;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -67,6 +68,9 @@ class ProductFeatureTest {
             BigDecimal practised = holdings.of(discount).orElseThrow().quantity();
             assertEquals(0, new BigDecimal("200").compareTo(practised), "what the demo's practice account has left of 400");
             assertNotEquals(0, practised.compareTo(atTheBank));
+            BigDecimal paid = desk.services().find(PracticeDesk.class).orElseThrow().positions().stream()
+                    .filter(position -> !position.model() && position.instrument().id().equals(discount.id())).findFirst().orElseThrow().averageCost();
+            assertEquals(0, paid.compareTo(holdings.of(discount).orElseThrow().cost().orElseThrow()), "with the fee, as the depot window counts");
             assertTrue(told.get() > 0);
             await("the other value", () -> followed.get().holding().filter(holding -> holding.quantity().compareTo(practised) == 0).isPresent());
             onFx(() -> {

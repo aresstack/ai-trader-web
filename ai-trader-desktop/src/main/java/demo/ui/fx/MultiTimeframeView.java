@@ -4,9 +4,12 @@ import com.aresstack.aitrader.analysis.timeframe.MultiTimeframeAnalysis;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframeMode;
 import com.aresstack.aitrader.application.MarketOverview;
-import com.aresstack.aitrader.application.chart.DayWindow;
+import com.aresstack.aitrader.application.chart.ChartSpan;
 import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.chart.MultiTimeframeChart;
@@ -35,12 +38,14 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Circle;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -73,6 +78,9 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private static final java.time.format.DateTimeFormatter SINCE =
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(java.time.ZoneId.systemDefault());
     private final List<Subscription> subscriptions = new ArrayList<>();
+    /** The stream of the last trading day; asked anew when it holds no prices or another day has begun. */
+    private Subscription dayStream;
+    private long dayVersion;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "multi-timeframe");
         thread.setDaemon(true);
@@ -81,6 +89,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
     private Subscription themeSubscription = () -> { };
+    private Instrument instrument;
     private Listing listing;
     private long version;
     private boolean closed;
@@ -132,7 +141,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         boolean strip = next.layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES) && levels != null;
         figures.setVisible(strip);
         figures.setManaged(strip);
-        if (enabledChanged && reloadIfNeeded && listing != null) show(instrumentFor(listing), listing);
+        if (enabledChanged && reloadIfNeeded && listing != null) show(instrument, listing);
         else chart.refresh();
     }
 
@@ -508,6 +517,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
 
     /** Follow the selection; every timeframe loads independently, missing ones stay greyed. */
     public void show(Instrument instrument, Listing listing) {
+        this.instrument = instrument;
         this.listing = listing;
         retire();
         analysis.clear();
@@ -532,43 +542,63 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.setPlaceholder("Lädt …");
         chart.refresh();
         long request = ++version;
-        LocalDate today = LocalDate.now();
         VenueHours hours = VenueHours.of(instrument, listing);
+        LocalDate last = hours.dayAt(Instant.now());
         for (Timeframe timeframe : preferences.enabledLongestFirst()) {
-            if (timeframe == Timeframe.ONE_DAY) {
-                DayWindow day = DayWindow.of(hours, java.time.Instant.now(), timeframe.period());
-                executor.submit(() -> subscribeDay(request, listing, day));
-            } else {
-                executor.submit(() -> subscribe(request, listing, timeframe, timeframe.request(today), java.util.function.UnaryOperator.identity()));
-            }
+            if (timeframe == Timeframe.ONE_DAY) subscribeDay(request, listing, day(hours));
+            else executor.submit(() -> subscribe(request, listing, timeframe, timeframe.request(last)));
         }
     }
 
+    private static ChartSpan day(VenueHours hours) {
+        return ChartSpan.of(ChartRange.TODAY, Timeframe.ONE_DAY.period(), hours, Instant.now());
+    }
+
     /**
-     * The last trading day of the venue in minutes. Before the first trades of a day, or after a holiday
-     * nobody knew of, the answer is empty; then the days before are asked for.
+     * The last trading day of the venue in minutes, as in a chart of one day: it stays until the new one has prices. Where
+     * there are none (a holiday nobody knew of), the days before are asked for.
      */
-    private void subscribeDay(long request, Listing target, DayWindow day) {
-        subscribe(request, target, Timeframe.ONE_DAY, day.request(), candles -> {
-            java.util.Optional<DayWindow> wider = candles.size() < 2 ? day.widened(candles) : java.util.Optional.empty();
-            if (wider.isEmpty()) return Timeframe.ONE_DAY.select(candles, day.hours().zone());
-            executor.submit(() -> subscribeDay(request, target, wider.get()));
-            return null;
+    private void subscribeDay(long request, Listing target, ChartSpan span) {
+        long asked = ++dayVersion;
+        retireDay();
+        executor.submit(() -> {
+            try {
+                Subscription created = overview.subscribeHistory(target, span.request(),
+                        snapshot -> Platform.runLater(() -> {
+                            if (!closed && version == request && dayVersion == asked) dayArrived(request, target, span, snapshot);
+                        }),
+                        error -> Platform.runLater(() -> {
+                            if (closed || version != request || dayVersion != asked || connection.isLinkDown()) return;
+                            unavailable(Timeframe.ONE_DAY, InstrumentText.failure(error));
+                        }));
+                Platform.runLater(() -> {
+                    if (closed || version != request || dayVersion != asked) closeOffThread(created);
+                    else dayStream = created;
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (!closed && version == request && dayVersion == asked) unavailable(Timeframe.ONE_DAY, InstrumentText.failure(failure));
+                });
+            }
         });
     }
 
-    /** @param selected what the timeframe shows of an answer; null when it waits for another one */
-    private void subscribe(long request, Listing target, Timeframe timeframe, com.aresstack.aitrader.domain.HistoryRequest history,
-            java.util.function.UnaryOperator<List<com.aresstack.aitrader.domain.Candle>> selected) {
+    private void dayArrived(long request, Listing target, ChartSpan span, HistoricalDataSnapshot snapshot) {
+        List<Candle> candles = snapshot.candles();
+        Optional<ChartSpan> wider = span.widened(candles, snapshot.period(), null);
+        if (wider.isPresent()) {
+            subscribeDay(request, target, wider.get());
+            return;
+        }
+        arrived(Timeframe.ONE_DAY, request, span.curve(candles, snapshot.period()));
+        if (span.outgrown(candles, snapshot.period(), Instant.now())) subscribeDay(request, target, day(span.hours()));
+    }
+
+    private void subscribe(long request, Listing target, Timeframe timeframe, com.aresstack.aitrader.domain.HistoryRequest history) {
         try {
             Subscription created = overview.subscribeHistory(target, history,
                     snapshot -> Platform.runLater(() -> {
-                        if (closed || version != request) return;
-                        List<com.aresstack.aitrader.domain.Candle> candles = selected.apply(snapshot.candles());
-                        if (candles == null) return;
-                        analysis.put(timeframe, candles);
-                        received(timeframe);
-                        updateLevels(timeframe, request);
+                        if (!closed && version == request) arrived(timeframe, request, snapshot.candles());
                     }),
                     error -> Platform.runLater(() -> {
                         if (closed || version != request || connection.isLinkDown()) return;
@@ -583,6 +613,12 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
                 if (!closed && version == request) unavailable(timeframe, InstrumentText.failure(failure));
             });
         }
+    }
+
+    private void arrived(Timeframe timeframe, long request, List<Candle> candles) {
+        analysis.put(timeframe, candles);
+        received(timeframe);
+        updateLevels(timeframe, request);
     }
 
     private void received(Timeframe timeframe) {
@@ -626,7 +662,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         if (state == ConnectionController.State.RECONNECTING) {
             status.setText(demo.ui.fx.connection.StaleData.NOTICE);
         } else if (state == ConnectionController.State.CONNECTED && listing != null) {
-            show(instrumentFor(listing), listing);
+            show(instrument, listing);
         } else if (state == ConnectionController.State.DISCONNECTED) {
             retire();
             analysis.clear();
@@ -639,16 +675,18 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         }
     }
 
-    private static Instrument instrumentFor(Listing listing) {
-        return new Instrument(listing.instrumentId(), listing.instrumentId(), listing.venue(), listing.currency(),
-                "", "", listing.priceFactor(), List.of(listing.exchangeId()));
-    }
-
     private void retire() {
         version++;
         List<Subscription> previous = new ArrayList<>(subscriptions);
         subscriptions.clear();
         if (!previous.isEmpty()) executor.submit(() -> previous.forEach(Subscription::close));
+        retireDay();
+    }
+
+    private void retireDay() {
+        Subscription previous = dayStream;
+        dayStream = null;
+        if (previous != null) closeOffThread(previous);
     }
 
     private static void closeOffThread(Subscription subscription) {

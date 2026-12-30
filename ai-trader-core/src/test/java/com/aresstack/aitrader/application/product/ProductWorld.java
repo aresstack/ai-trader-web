@@ -64,6 +64,8 @@ final class ProductWorld {
     TradingCalendar calendar = TradingData.unavailable(TradingMode.DEMO, "").calendar("");
     /** What the analysis answers; without one no product can be valued. */
     ProductCurve curve;
+    /** The same for single products, by their WKN. */
+    final Map<String, ProductCurve> curves = new HashMap<>();
 
     static Instrument product(String id, String name, String wkn) {
         return new Instrument(id, name, "", "EUR", "", wkn, null, List.of(), "", "Optionsschein");
@@ -171,11 +173,11 @@ final class ProductWorld {
         default -> throw new AssertionError(method.getName());
     });
 
-    private final DerivativeAnalysis analysis = (DerivativeAnalysis) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {DerivativeAnalysis.class}, (proxy, method, arguments) -> switch (method.getName()) {
+    final DerivativeAnalysis analysis = (DerivativeAnalysis) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {DerivativeAnalysis.class}, (proxy, method, arguments) -> switch (method.getName()) {
         case "complete" -> arguments[0];
         case "curve" -> {
             valued.add((MarketInputs) arguments[3]);
-            yield Optional.ofNullable(curve);
+            yield Optional.ofNullable(curves.getOrDefault(((DerivativeTerms) arguments[0]).product().wkn(), curve));
         }
         default -> throw new AssertionError(method.getName());
     });

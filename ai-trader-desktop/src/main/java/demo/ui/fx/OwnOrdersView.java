@@ -2,12 +2,17 @@ package demo.ui.fx;
 
 import com.aresstack.aitrader.application.OrderFilter;
 import com.aresstack.aitrader.application.OwnOrderBook;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.OrderExecution;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
+import demo.ui.fx.account.AccountChooser;
+import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.account.InstrumentNames;
 import demo.ui.fx.account.OrderText;
 import demo.ui.fx.account.OwnOrdersController;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
@@ -37,6 +42,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -77,22 +83,29 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         return thread;
     });
     private OrderFlow.Asker asker = new FxOrderAsker(() -> getScene() == null ? null : getScene().getWindow());
-    private InstrumentNames names;
+    private final InstrumentNames names;
+    private final ResearchServices services;
     /** The practice orders by id, for what the bank's form of an order cannot say. */
     private Map<String, PracticeOrder> practiceOrders = Map.of();
     private TableColumns columns;
     private TableColumn<BrokerOrder, String> hint;
     private Consumer<String> onInstrument = id -> { };
     private String selectedInstrument;
+    private final demo.ui.fx.ui.Toolbar top;
+    private AccountChooser accounts;
 
     public OwnOrdersView(OwnOrdersController controller) {
-        this(controller, null);
+        this(controller, null, null);
     }
 
-    /** @param names of the instruments; without it the orders show the ids the broker sent */
-    public OwnOrdersView(OwnOrdersController controller, InstrumentNames names) {
+    /**
+     * @param names    of the instruments; without it the orders show the ids the broker sent
+     * @param services with what the program offers for every security, for the menu of an order; may be null
+     */
+    public OwnOrdersView(OwnOrdersController controller, InstrumentNames names, ResearchServices services) {
         this.controller = controller;
         this.names = names;
+        this.services = services;
         if (names != null) names.onChange(this::namesArrived);
         setId("own-orders");
         filter.setId("own-orders-filter");
@@ -104,7 +117,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         onlySelected.selectedProperty().addListener((observable, oldValue, value) -> show());
         IconButton refresh = demo.ui.fx.present.AdvisorMay.press(new IconButton(Icons.REFRESH, "Orders neu laden"));
         refresh.setOnAction(event -> controller.refresh());
-        demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(filter, onlySelected).spacer();
+        top = new demo.ui.fx.ui.Toolbar(filter, onlySelected).spacer();
         top.getChildren().add(refresh);
         setTop(top);
         configureTable();
@@ -136,6 +149,17 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         controller.orders().addListener(orderListener);
         controller.changesProperty().addListener(changeListener);
         show();
+    }
+
+    /** Say whose orders these are, and let the user look at those of another depot. */
+    public void attachAccounts(AccountOverviewController overview) {
+        if (accounts != null || overview == null) return;
+        accounts = new AccountChooser(overview, "own-orders-accounts");
+        accounts.setPrefWidth(200);
+        // It takes the room between the filters and the edge, as in the depot window.
+        top.getChildren().removeIf(node -> HBox.getHgrow(node) == Priority.ALWAYS);
+        top.getChildren().addFirst(accounts);
+        top.grow(accounts);
     }
 
     /** Called with the instrument id when the user picks an order (double-click, Enter, menu). */
@@ -214,6 +238,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
                 change.setDisable(!modifiable(row.getItem()));
                 cancel.setDisable(!modifiable(row.getItem()));
             });
+            InstrumentActions.attach(services, menu, () -> Optional.ofNullable(row.getItem()).filter(order -> names != null)
+                    .flatMap(order -> names.instrument(order.instrumentId()))
+                    .map(instrument -> new InstrumentActions.Target(instrument, null, null, PanelKind.ORDERS, this)));
             row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty())
                     .then((ContextMenu) null).otherwise(menu));
             return row;
@@ -442,6 +469,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     }
 
     @Override public void close() {
+        if (accounts != null) accounts.close();
         status.textProperty().unbind();
         actions.shutdown();
         controller.orders().removeListener(orderListener);

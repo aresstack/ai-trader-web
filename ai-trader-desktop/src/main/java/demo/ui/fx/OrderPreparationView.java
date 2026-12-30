@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.trading.OrderSubmission;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -62,6 +63,7 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.Consumer;
 
 /**
  * Order ticket for preparing and locally reviewing an order draft.
@@ -141,7 +143,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private String pricedInstrument = "";
     /** A prefilled order the user has already said yes to; it goes as soon as its venue is known. */
     private boolean sendWhenReady;
-    private Runnable onSent = () -> { };
+    private Consumer<OrderSubmission> onSent = result -> { };
     private final Label tradingNote = new Label();
     private final HBox tradingMode = new HBox();
     private final javafx.scene.control.Hyperlink tariffLink = new javafx.scene.control.Hyperlink("Gebührentarif ansehen und bestätigen");
@@ -331,8 +333,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             else type.setValue(draftType);
         }
         if (draftQuantity != null) quantity.setText(plain(draftQuantity));
-        if (draftLimit != null) limit.setText(plain(draftLimit));
-        if (draftStop != null) stop.setText(plain(draftStop));
+        if (draftLimit != null) limit.setText(Numbers.price(draftLimit));
+        if (draftStop != null) stop.setText(Numbers.price(draftStop));
         if (draftValidUntil != null) {
             if (validity.getItems().contains(OrderDraft.Validity.GOOD_TILL_DATE)) {
                 validity.setValue(OrderDraft.Validity.GOOD_TILL_DATE);
@@ -429,9 +431,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (dates != null) dates.show(side() == OrderDraft.Side.BUY ? picker.instrument() : null);
     }
 
-    /** Called after an order was accepted, unless the user wants the ticket to stay open. */
-    public void setOnSent(Runnable handler) {
-        onSent = handler == null ? () -> { } : handler;
+    /** Called after an order was accepted. */
+    public void setOnSent(Consumer<OrderSubmission> handler) {
+        onSent = handler == null ? result -> { } : handler;
     }
 
     private javafx.stage.Window window() {
@@ -474,15 +476,15 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 : stopped ? OrderDraft.Type.OCO : OrderDraft.Type.LIMIT);
         validity.setValue(stopped ? OrderDraft.Validity.GOOD_TILL_CANCELLED : OrderDraft.Validity.GOOD_FOR_DAY);
         quantity.setText(ticket.quantity() == null ? "" : plain(ticket.quantity()));
-        limit.setText(ticket.limit() == null ? "" : plain(ticket.limit()));
-        stop.setText(stopped ? plain(ticket.stop()) : "");
+        limit.setText(Numbers.price(ticket.limit()));
+        stop.setText(stopped ? Numbers.price(ticket.stop()) : "");
         restriction.setValue(OrderDraft.Restriction.NONE);
         boolean exit = !sale && (ticket.stop() != null || ticket.target() != null);
         followUp.setSelected(exit);
         if (exit) {
             followUpType.setValue(ticket.stop() == null ? OrderDraft.Type.LIMIT : ticket.target() == null ? OrderDraft.Type.STOP : OrderDraft.Type.OCO);
-            followUpLimit.setText(ticket.target() == null ? "" : plain(ticket.target()));
-            followUpStop.setText(ticket.stop() == null ? "" : plain(ticket.stop()));
+            followUpLimit.setText(Numbers.price(ticket.target()));
+            followUpStop.setText(Numbers.price(ticket.stop()));
         }
         status.setText("");
         sendWhenReady = send;
@@ -527,7 +529,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private OrderFlow flow() {
         return new OrderFlow(orderDesk, orderAsker, worker, Platform::runLater, text -> { if (!closed) status.setText(text); })
-                .onAccepted(() -> {
+                .onAccepted(result -> {
                     if (closed) return;
                     // The entries of an order that went out are not the next order's.
                     if (practising()) {
@@ -536,7 +538,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                         origin = "";
                         practice.origin("");
                     }
-                    onSent.run();
+                    onSent.accept(result);
                 });
     }
 
@@ -655,6 +657,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     /** What may follow the order: in practice a purchase is sold again at a target, at a stop, or at whichever comes first. */
     private void offerFollowUps() {
+        // What nobody has chosen gives way to what this depot usually begins with.
+        if (!followUp.isSelected()) followUpType.setValue(null);
         if (!practising()) {
             setItems(followUpType, options.types().stream().filter(OrderDraft.Type::basic).toList(), OrderDraft.Type.LIMIT);
         } else if (side() == OrderDraft.Side.BUY) {
@@ -670,9 +674,10 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         restore(validity, pending.validity());
         restore(restriction, pending.restriction());
         restore(trailingUnit, pending.trailingUnit());
-        restore(followUpType, pending.followUpType());
         updateFields();
-        if (pending.followUp() && followUp.isVisible()) followUp.setSelected(true);
+        if (!pending.followUp() || !followUp.isVisible()) return;
+        restore(followUpType, pending.followUpType());
+        followUp.setSelected(true);
     }
 
     private static <T> void restore(ComboBox<T> box, T value) {
@@ -704,8 +709,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             if ((selected == null || selected == OrderDraft.Type.MARKET || selected == OrderDraft.Type.TRAILING_STOP)
                     && type.getItems().contains(OrderDraft.Type.LIMIT)) type.setValue(OrderDraft.Type.LIMIT);
             selected = type.getValue();
-            if (selected == OrderDraft.Type.STOP) stop.setText(plain(value.price()));
-            else if (selected != null && selected.requiresLimit()) limit.setText(plain(value.price()));
+            if (selected == OrderDraft.Type.STOP) stop.setText(Numbers.price(value.price()));
+            else if (selected != null && selected.requiresLimit()) limit.setText(Numbers.price(value.price()));
         });
     }
 
@@ -1063,10 +1068,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         status.setText("");
     }
 
+    /** What comes first is asked for first: without a security there is no venue to choose. */
+    private void requireVenue() {
+        if (picker.instrument() == null) throw new IllegalArgumentException("Zuerst ein Wertpapier auswählen.");
+        if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+    }
+
     /** Listing, side and quantity for a quote request; limit, stop and validity do not apply. */
     private Optional<OrderDraft> quoteDraft() {
         try {
-            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            requireVenue();
             return Optional.of(new OrderDraft(picker.listing(), side(), OrderDraft.Type.MARKET,
                     decimal(quantity, "Menge"), null, null, null));
         } catch (IllegalArgumentException failure) {
@@ -1077,7 +1088,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private Optional<OrderDraft> draft(boolean report) {
         try {
-            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            requireVenue();
             OrderDraft.Type selected = type.getValue();
             if (selected == null) throw new IllegalArgumentException("Kein Ordertyp an diesem Handelsplatz verfügbar.");
             BigDecimal size = decimal(quantity, "Menge");

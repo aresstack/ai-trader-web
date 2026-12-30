@@ -31,14 +31,19 @@ bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`).
 - Die Kurse kommen über `PastOfSecurity.read`: ein halbes Jahr Vorlauf, damit die Indikatoren eingeschwungen
   sind; ohne Verbindung die gespeicherten Tageskurse (`DailyHistory`).
 - „Trefferquote“ ist das Messwerk (`Evidence`) über alle Aktien, nicht nur über diese. Ein Klick auf den Satz
-  im Detail öffnet dessen Karte.
+  im Detail öffnet dessen Karte. Gemessen sind die Strategien mit ihren üblichen Einstellungen. Hat der Nutzer
+  andere, steht die Quote blasser da, und Satz und Tooltip sagen es (`HitRate`, `StrategyRecord.asSet()`).
 
 ### Kaufen nach einem Muster
 
 „Kaufmuster in den Kerzen“ und „Kaufmuster im Kursverlauf“ kaufen, was der Chart als Muster markiert. Im Reiter
 „Regel“ stehen drei Auswahlfelder: „Kaufen bei“ und „Verkaufen bei“ (jedes Muster oder ein bestimmtes) und „Strenge“
-(wie im Chart oder eine eigene). Der Grund jedes Kaufs nennt das Muster. Ändert der Nutzer im Chart oder in den
-Einstellungen die Strenge, rechnet das Fenster von selbst neu.
+(wie im Chart oder eine eigene). Ändert der Nutzer im Chart oder in den Einstellungen die Strenge, rechnet das
+Fenster von selbst neu.
+
+In der Liste der Käufe nennen „Warum gekauft“ und „Warum verkauft“ das Muster. Gibt es gerade ein Kaufsignal, steht es
+auch im Satz über dem Bild. Mit einem bestimmten Muster unter „Kaufen bei“ ist die Trefferquote die dieses Musters,
+dieselbe wie im Chart.
 
 Ein Parameter mit wenigen festen Werten bekommt mit `StrategyParameter.choice(...)` Namen statt Zahlen und wird
 überall ein Auswahlfeld. Gespeichert wird die Zahl, sie behält für immer ihre Bedeutung.

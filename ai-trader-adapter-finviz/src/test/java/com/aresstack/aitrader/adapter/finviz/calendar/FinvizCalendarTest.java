@@ -165,9 +165,27 @@ class FinvizCalendarTest {
     }
 
     @Test void requestsOutsideTheWindowAreNotSent() {
-        EventFeed feed = calendar().load(EventQuery.between(TODAY.minusDays(60), TODAY.minusDays(40)));
+        EventFeed feed = calendar().load(EventQuery.between(TODAY.minusDays(80), TODAY.minusDays(50)));
         assertTrue(asked.isEmpty());
         assertFalse(feed.warnings().isEmpty());
+    }
+
+    @Test void economicFiguresAreReadSixWeeksBackOnceAndCompaniesOneWeek() {
+        FinvizCalendar calendar = calendar();
+        EventQuery past = EventQuery.between(TODAY.minusDays(45), TODAY.minusDays(5));
+        EventFeed figures = calendar.load(past.ofKinds(EnumSet.of(EventKind.ECONOMIC_RELEASE)));
+        assertEquals(List.of("economic?dateFrom=2027-01-11", "economic?dateFrom=2027-01-04", "economic?dateFrom=2026-12-28", "economic?dateFrom=2026-12-21",
+                "economic?dateFrom=2026-12-14", "economic?dateFrom=2026-12-07", "economic?dateFrom=2026-11-30"), asked);
+        assertTrue(figures.warnings().isEmpty(), figures.warnings().toString());
+        assertTrue(figures.coverage().stream().anyMatch(entry -> entry.covers(EventKind.ECONOMIC_RELEASE, TODAY.minusDays(40))));
+        asked.clear();
+        now = now.plus(Duration.ofDays(1));
+        calendar.load(past.ofKinds(EnumSet.of(EventKind.ECONOMIC_RELEASE)));
+        assertEquals(List.of("economic?dateFrom=2027-01-11"), asked, "only the last week can still change");
+        asked.clear();
+        EventFeed reports = calendar.load(past.ofKinds(EnumSet.of(EventKind.EARNINGS_RELEASE)));
+        assertEquals(List.of("earnings?dateFrom=2027-01-13", "earnings?dateFrom=2027-01-12"), asked);
+        assertTrue(reports.warnings().getFirst().contains("7 Tagen zurück"), reports.warnings().toString());
     }
 
     @Test void aRefusalStopsFurtherRequestsForHalfAnHour() {
