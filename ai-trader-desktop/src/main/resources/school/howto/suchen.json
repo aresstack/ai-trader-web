@@ -283,7 +283,7 @@
     "answer": "Öffne den „Screener“ und nimm die Suche „Hohe Dividende“. Sie zeigt alle Aktien, die im letzten Jahr mindestens vier Prozent ihres Kurses ausgeschüttet haben, die höchste Dividende zuerst.\nDie obersten sind selten die besten: Oft ist nur der Kurs eingebrochen, und die Dividende wird bald gekürzt. Schau deshalb nach, ob der Gewinn sie noch trägt.",
     "steps": [
       {"say": "„Hohe Dividende“ steht schon bei den fertigen Suchen.", "do": [{"open": {"window": "screener"}}, {"point": {"window": "screener", "target": "Hohe Dividende"}}]},
-      {"say": "Und hier siehst du, wie sie sich über die Jahre entwickelt hat. Eine Treppe nach oben ist besser als ein einzelnes großes Jahr.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Dividende"}}, {"point": {"window": "company", "target": "Dividende"}}]}
+      {"say": "Und hier siehst du, wie sie sich über die Jahre entwickelt hat. Eine Treppe nach oben ist besser als ein einzelnes großes Jahr.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Dividende"}}, {"point": {"window": "company", "target": "Dividenden der letzten Jahre"}}]}
     ],
     "lesson": "unternehmen/wachstum-oder-dividende"
   },

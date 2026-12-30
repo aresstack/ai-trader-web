@@ -5,9 +5,9 @@
   "advisor": "politik",
   "opening": "Irgendwo auf der Welt passiert immer etwas, meistens, während du schläfst. Die Weltlage sagt dir, ob es dich überhaupt etwas angeht.",
   "steps": [
-    {"say": "Hier sind die Schlagzeilen schon sortiert. Jede Zeile ist ein Vorgang, zum Beispiel ein Streit um Zölle, und daneben steht, wie viele deiner Werte er trifft.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Vorgänge"}}]},
+    {"say": "Hier sind die Schlagzeilen schon sortiert. Jede Zeile ist ein Vorgang, zum Beispiel ein Streit um Zölle, und daneben steht, wie viele deiner Werte er trifft.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Zeile 1", "table": "Vorgänge"}}]},
     {"say": "Fang deshalb nicht beim lautesten Vorgang an, sondern bei dem, der dich betrifft. Mit dieser Auswahl verschwinden alle anderen.", "do": [{"point": {"window": "world", "target": "Wen die Vorgänge betreffen"}}]},
-    {"say": "Unter dem Namen steht, was als Nächstes ansteht, zum Beispiel eine Frist oder eine Abstimmung. Ein Klick darauf schlägt den Termin im Ereigniskalender auf.", "do": [{"point": {"window": "world", "target": "Vorgänge"}}]},
+    {"say": "Unter dem Namen steht, was als Nächstes ansteht, zum Beispiel eine Frist oder eine Abstimmung. Ein Klick darauf schlägt den Termin im Ereigniskalender auf.", "do": [{"point": {"window": "world", "target": "Zeile 1", "table": "Vorgänge"}}]},
     {"say": "Klickst du einen Vorgang an, siehst du die Kette bis zur einzelnen Firma. Bei jedem Schritt steht, ob er belegt, wahrscheinlich oder nur vermutet ist.", "do": [{"point": {"window": "world", "target": "Sicherheit"}}]},
     {"ask": "Ein Vorgang drückt auf deine Aktie, die Verbindung ist aber nur vermutet. Was machst du?", "choices": ["Ich lese nach, bevor ich etwas tue", "Sofort verkaufen", "Ignorieren, vermutet heißt falsch"], "right": 0, "because": ["Genau. Eine Vermutung ist ein Anfang und kein Grund zum Verkaufen.", "Dafür ist es zu früh. Ich sage dir ja mit Absicht dazu, wie unsicher es ist.", "Es heißt nur, dass es noch niemand mit einer Zahl belegt hat."]},
     {"say": "Und dann kommt die wichtigste Spalte. Sie vergleicht deine Aktie mit dem Markt, seit der Vorgang begonnen hat, und zeigt dir, ob er schon im Kurs steckt.", "do": [{"point": {"window": "world", "target": "Schon eingepreist?"}}]},
@@ -17,7 +17,7 @@
     {"say": "Willst du es genauer wissen, klick das Land einfach an. Dann siehst du nur noch, was dort läuft, und die Marktübersicht geht mit, bis du ins Meer klickst.", "do": [{"set": {"window": "world", "setting": "Karte", "value": "Vorgänge"}}, {"point": {"window": "world", "target": "land-JP"}}]},
     {"say": "Die Punkte sind die Börsenplätze. Fahr über einen, dann siehst du, ob dort gerade gehandelt wird und wann es wieder losgeht.", "do": [{"point": {"window": "world", "target": "newyork"}}]},
     {"say": "Mit diesem Regler gehst du ein paar Tage zurück oder voraus. So siehst du, wie sich eine Stimmung aufgebaut hat und welche Termine noch kommen.", "do": [{"point": {"window": "world", "target": "Zeitpunkt in Tagen"}}]},
-    {"say": "Und frag mich ruhig dazu. Ich rechne dir auch aus, wen es treffen würde, wenn ein Streit genau andersherum ausgeht.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Politikberater"}}]},
+    {"say": "Und frag mich ruhig dazu. Ich rechne dir auch aus, wen es treffen würde, wenn ein Streit genau andersherum ausgeht.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Politikberater."}}]},
     {"task": "Jetzt du: Lass dir nur die Vorgänge zeigen, die deine Werte betreffen. Welcher davon ist noch nicht eingepreist?", "until": {"setting": {"window": "world", "setting": "Wen die Vorgänge betreffen", "value": "Deine Werte"}}, "hint": "Über der Liste steht: Betrifft, Alle. Klick darauf und wähl deine Werte."}
   ],
   "remember": "Betrifft es dich, wie sicher ist das, und steckt es schon im Kurs? Die lauteste Schlagzeile ist selten deine.",

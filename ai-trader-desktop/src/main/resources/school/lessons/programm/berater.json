@@ -5,9 +5,9 @@
   "advisor": "handel",
   "opening": "Du hast drei Berater an der Seite, und du darfst sie alles fragen. Hier lernst du, wie du brauchbare Antworten bekommst.",
   "steps": [
-    {"say": "Das ist ihr Fenster, und das hier ist der Handelsberater. Er kennt die Märkte, einzelne Werte und deine Optionsscheine.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Handelsberater"}}]},
-    {"say": "Der Politikberater kennt das Weltgeschehen, die Notenbanken und die Risiken dahinter.", "do": [{"point": {"window": "assistant", "target": "Politikberater"}}]},
-    {"say": "Und der Forschungsberater rechnet nach. Ihn fragst du, ob eine Börsenweisheit wirklich stimmt.", "do": [{"point": {"window": "assistant", "target": "Forschungsberater"}}]},
+    {"say": "Das ist ihr Fenster, und das hier ist der Handelsberater. Er kennt die Märkte, einzelne Werte und deine Optionsscheine.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Handelsberater."}}]},
+    {"say": "Der Politikberater kennt das Weltgeschehen, die Notenbanken und die Risiken dahinter.", "do": [{"point": {"window": "assistant", "target": "Politikberater."}}]},
+    {"say": "Und der Forschungsberater rechnet nach. Ihn fragst du, ob eine Börsenweisheit wirklich stimmt.", "do": [{"point": {"window": "assistant", "target": "Forschungsberater."}}]},
     {"say": "Hier tippst du deine Frage, oder du drückst daneben auf das Mikrofon und sprichst. Mit Vorlesen kommt die Antwort auch zurück, gut für alle, die nebenher kochen.", "do": [{"point": {"window": "assistant", "target": "Nachricht an den Berater"}}]},
     {"say": "Der schnellste Weg ist oft die rechte Maustaste. Klick auf ein Muster, eine Nachricht oder eine Zeile und wähl Berater fragen."},
     {"ask": "Du liest eine Meldung und verstehst sie nicht. Wie fragst du am besten?", "choices": ["Rechtsklick auf die Meldung und Berater fragen", "Im Fenster schreiben: Was bedeutet das?", "Gar nicht, das ist zu einfach gefragt"], "right": 0, "because": ["Genau. Dann weiß der Berater, welche Meldung gemeint ist, und muss nicht raten.", "Geht auch, aber er muss erst herausfinden, was du meinst.", "Es gibt keine dummen Fragen, nur teure Annahmen."]},

@@ -21,6 +21,8 @@ class SchoolQuestionsTest {
             Zeig mir, wie ich eine Order aufgebe. → order-aufgeben
             Wie kaufe ich Aktien? → order-aufgeben
             Wie kann ich ein Limit setzen? → limit-setzen
+            Wie kaufe ich erst, wenn der Widerstand durchbrochen ist? → kauf-ueber-marke
+            Wie gebe ich eine Stop-Buy-Order auf? → kauf-ueber-marke
             Wie wähle ich einen guten Optionsschein aus? → optionsschein-finden
             Wie wählt man den richtigen Optionsschein aus? → optionsschein-finden
             Wie finde ich einen Call auf SAP? → optionsschein-finden

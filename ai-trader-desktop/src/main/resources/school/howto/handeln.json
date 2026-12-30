@@ -6,7 +6,7 @@
     "window": "portfolio",
     "answer": "Öffne „Depot“ und wähl oben das Konto. Darunter stehen alle Positionen mit Kurs, Wert und Ergebnis.\nBewertet wird zum Geldkurs, also zu dem Preis, den dir jetzt jemand zahlen würde.",
     "steps": [
-      {"say": "So viel ist alles zusammen gerade wert. Darunter steht jede Position einzeln.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+      {"say": "Hier oben steht, was alles zusammen gerade wert ist. Darunter kommt jede Position einzeln.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Depot in Zahlen"}}]}
     ],
     "lesson": "risiko/klumpen-erkennen"
   },
@@ -28,7 +28,7 @@
     "window": "portfolio",
     "answer": "Neben den Beträgen zeichnet das Depot deinen Verlauf und daneben einen Index, beide in Prozent. Bleib mit der Maus darauf, dann steht da, wie weit du vorn oder hinten liegst. Ein Rechtsklick auf die Kurve wechselt den Index.\nDeine Bank verrät nicht, was dein Depot früher wert war. Die Kurve fängt deshalb erst an dem Tag an, an dem das Programm zum ersten Mal mitgeschrieben hat.",
     "steps": [
-      {"say": "Die Kurve steht hier oben neben den Beträgen, sobald das Programm ein paar Tage kennt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+      {"say": "Die Kurve steht hier oben neben den Beträgen, sobald das Programm ein paar Tage kennt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Depot in Zahlen"}}]}
     ],
     "lesson": "pruefen/ruecktest"
   },
@@ -138,11 +138,23 @@
     "question": "Wie setze ich ein Limit?",
     "also": ["höchstens bezahlen", "Limit-Order", "Preis festlegen", "nicht teurer kaufen"],
     "window": "order",
-    "answer": "Wähl als Ordertyp „Limit“ und trag den Preis ein. Beim Kauf zahlst du dann höchstens so viel, beim Verkauf bekommst du mindestens so viel.\nDafür kann es sein, dass die Order gar nicht ausgeführt wird.",
+    "answer": "Wähl als Ordertyp „Limit“ und trag den Preis ein. Beim Kauf zahlst du dann höchstens so viel, beim Verkauf bekommst du mindestens so viel.\nDafür kann es sein, dass die Order gar nicht ausgeführt wird. Im Chart geht es auch mit einem Rechtsklick auf den Kurs, den du zahlen willst.",
     "steps": [
       {"say": "Hier wählst du den Ordertyp aus.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
     ],
     "lesson": "order/market-oder-limit"
+  },
+  {
+    "id": "kauf-ueber-marke",
+    "question": "Wie kaufe ich erst, wenn der Kurs steigt?",
+    "also": ["Stop-Buy", "Kauf beim Ausbruch", "erst über einer Marke kaufen", "Stop-Order zum Kaufen", "Kauforder über dem Kurs", "kaufen wenn der Widerstand fällt"],
+    "window": "chart",
+    "answer": "Klick im Chart mit der rechten Maustaste auf die Höhe, ab der du kaufen willst, und nimm „Im Übungskonto kaufen zu …“. Liegt sie über dem jetzigen Kurs, wartet die Order, bis er dort ankommt.\nDas nennt man eine Stop-Order zum Kaufen. Springt der Kurs über Nacht weit darüber, kaufst du teurer, als du wolltest.",
+    "steps": [
+      {"say": "Such dir im Chart die Höhe, ab der du kaufen willst. Ein Rechtsklick darauf, dann „Im Übungskonto kaufen“, und die Order wartet dort auf den Kurs.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"draw": {"window": "chart", "what": "widerstand", "text": "Erst ab hier kaufen"}}]},
+      {"say": "Daraus wird eine Stop-Order. Den Ordertyp kannst du auch hier selbst wählen.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
+    ],
+    "lesson": "order/stop-und-stop-limit"
   },
   {
     "id": "stopp-setzen",
@@ -214,7 +226,8 @@
     "window": "warrants",
     "answer": "Bei comdirect sind Optionsscheine und Zertifikate von BNP Paribas, Morgan Stanley und Société Générale frei, sobald eine Order mindestens 1.000 € groß ist. Bringt der Verkauf weniger, kostet er wieder Gebühr.\nTurbos und Knock-outs gehören nicht dazu, denn dort darf seit Juni 2026 keine Bank mehr Gebühren nachlassen. Wähl trotzdem zuerst den passenden Schein, eine große Spanne kostet schnell mehr als die Gebühr.",
     "steps": [
-      {"say": "Hier suchst du dir aus, von welcher Bank der Schein kommen soll.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Emittent"}}]}
+      {"say": "Hier suchst du dir aus, von welcher Bank der Schein kommen soll.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Emittent"}}]},
+      {"say": "Fehlen bis zu den tausend Euro nur ein paar Stück, steht unter der Menge, mit wie vielen es ohne Gebühr geht. Ein Klick darauf trägt sie ein.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Menge"}}]}
     ],
     "lesson": "derivate/spanne-und-emittent"
   },
@@ -348,7 +361,7 @@
     "question": "Wie setze ich einen Stopp für etwas, das ich schon habe?",
     "also": ["Stopp nachträglich setzen", "Stopp vergessen", "kein Stopp gesetzt", "Ziel setzen", "Stopp für einen Schein", "Stopp verschieben"],
     "window": "positions",
-    "answer": "Hat eine Position noch keinen Stopp, gibt es in der „Positionsüberwachung“ den Knopf „Stopp setzen“, gleich auf der Karte oder nach einem Klick darauf. Er legt einen Alarm dorthin, wo der Kurs zuletzt gedreht hat, bei einem Schein auf die Aktie dahinter. Verschieben kannst du ihn mit der Maus im Kursverlauf der Position.\nDas ist eine Meldung und kein Auftrag: Verkauft wird erst, wenn du es tust. Soll es von selbst gehen, brauchst du eine Stop-Order.",
+    "answer": "Hat eine Position noch keinen Stopp, gibt es in der „Positionsüberwachung“ den Knopf „Stopp setzen“, gleich auf der Karte oder nach einem Klick darauf. Er legt einen Alarm dorthin, wo der Kurs zuletzt gedreht hat, bei einem Schein auf die Aktie dahinter. Verschieben kannst du ihn mit der Maus im Kursverlauf der Position.\nDas ist eine Meldung und keine Order: Verkauft wird erst, wenn du es tust. Soll es von selbst gehen, brauchst du eine Stop-Order.",
     "steps": [
       {"say": "Fehlt einer Position der Stopp, hilft dieser Knopf. Er legt einen Alarm an, verkaufen musst du dann selbst.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Stopp setzen"}}]}
     ],
@@ -496,7 +509,7 @@
     "window": "journal",
     "answer": "Käufe und Verkäufe trägt das Programm selbst ein. Von dir kommen nur zwei Sätze: vorher, warum du kaufst, und hinterher, was du gelernt hast.\nEhrlich ist wichtiger als schön.",
     "steps": [
-      {"say": "Klick ein Geschäft an und schreib hier in einem Satz, warum du gekauft hast.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Warum hast du gekauft?"}}]},
+      {"say": "Klick ein Geschäft an und schreib hier in einem Satz, warum du gekauft hast.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "aus"}}, {"point": {"window": "journal", "target": "Warum hast du gekauft?"}}]},
       {"say": "Nach dem Verkauf kommt der zweite Satz dazu. Tippen musst du nicht, das Mikrofon daneben hört dir auch zu.", "do": [{"point": {"window": "journal", "target": "Was hast du daraus gelernt?"}}]}
     ],
     "lesson": "risiko/handelstagebuch"
@@ -506,9 +519,9 @@
     "question": "Was mache ich beim Handeln falsch?",
     "also": ["Fehler finden", "warum verliere ich Geld", "aus Verlusten lernen", "Gewohnheiten erkennen"],
     "window": "journal",
-    "answer": "Oben im Tagebuch steht, was sich bei dir wiederholt und was es gekostet hat. Lies die Geschäfte dazu hintereinander. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
+    "answer": "Im Tagebuch steht gleich unter den Zahlen, was sich bei dir wiederholt und was es gekostet hat. Lies die Geschäfte dazu hintereinander. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
     "steps": [
-      {"say": "Das Teuerste steht ganz oben. Rechts daneben geht es zu den Geschäften dahinter und zu der Lektion, die dagegen hilft.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Dazu lernen"}}]}
+      {"say": "Unter diesen Zahlen steht, was sich bei dir wiederholt, das Teuerste zuerst. Rechts daneben geht es zu den Geschäften dahinter und zu der Lektion, die dagegen hilft.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Gewinn / Verlust im Mittel"}}]}
     ],
     "lesson": "risiko/kopf-und-bauch"
   },

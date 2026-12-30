@@ -40,7 +40,7 @@
     "steps": [
       {"say": "Fang immer mit derselben Seite an. Diese Karte fasst den Tag in zwei Sätzen zusammen.", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "heute"}}]},
       {"say": "Dann deine eigenen Werte: Was hat sich bewegt, und warum?", "do": [{"point": {"window": "today", "target": "movers"}}]},
-      {"say": "Und erst danach das Depot.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+      {"say": "Und erst danach das Depot. In dieser Spalte steht, was der Tag aus jeder Position gemacht hat.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Heute"}}]}
     ],
     "lesson": "programm/mein-alltag"
   },
@@ -187,7 +187,7 @@
     "window": "world",
     "answer": "Öffne das Fenster „Weltlage“. Dort stehen die Vorgänge, die gerade laufen, und die Kugel zeigt, welche Länder sie betreffen.\nEin Klick auf einen Vorgang zeigt dir, welche deiner Werte er trifft und warum.",
     "steps": [
-      {"say": "Je kräftiger ein Land gefärbt ist, desto stärker betrifft es der gewählte Vorgang. Die Zahl sagt, wie viele Vorgänge dort laufen.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Vorgänge"}}]}
+      {"say": "Je kräftiger ein Land gefärbt ist, desto stärker betrifft es der gewählte Vorgang. Die Zahl sagt, wie viele Vorgänge dort laufen.", "do": [{"open": {"window": "world"}}, {"set": {"window": "world", "setting": "Karte", "value": "Vorgänge"}}, {"point": {"window": "world", "target": "land-JP"}}]}
     ],
     "lesson": "nachrichten/weltlage-kugel"
   },

@@ -552,6 +552,26 @@ class LessonInProgramTest {
         assertEquals(bank, onFx(() -> accounts.selectedProperty().get()), "the depot the user had chosen");
     }
 
+    /** "Üben" in the search for products chooses the practice account, though no step of the lesson opens the ticket itself. */
+    @Test void afterPractisingAProductTheDepotIsTheUsersAgain() throws Exception {
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        var accounts = desk.context().accountOverview();
+        await("the bank's depot is there", () -> onFx(() -> accounts.bankAccountProperty().get() != null));
+        AccountId bank = onFx(() -> accounts.bankAccountProperty().get());
+        onFx(() -> {
+            accounts.select(bank);
+            return null;
+        });
+        start(say("Rechne den Schein durch.", new Act.Open("warrants", Act.Example.SHARE)),
+                say("Ein Klick auf Üben füllt die Order aus.", new Act.Press("warrants", "Üben"), new Act.Point("order", "Menge", "")));
+        await("the ticket is filled in", () -> onFx(() -> DemoDesk.control("order-limit", TextField.class).filter(limit -> !limit.getText().isEmpty()).isPresent()));
+        assertTrue(onFx(() -> practice.own(accounts.selectedProperty().get())), "nothing in a lesson reaches a bank");
+        await("that was all", () -> card().startsWith("Zum Merken"));
+        press("lesson-done");
+        await("the lesson is over", () -> player().running().isEmpty());
+        assertEquals(bank, onFx(() -> accounts.selectedProperty().get()), "the depot the user had chosen");
+    }
+
     /** The lesson the program offers first: shown in the search window, then done by the user, and nothing of it stays. */
     @Test void theRightWarrantIsFoundOnceByTheAdvisorAndOnceByTheUser() throws Exception {
         Stagehand hands = Stagehand.get();

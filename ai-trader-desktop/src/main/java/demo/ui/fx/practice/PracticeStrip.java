@@ -25,6 +25,8 @@ import java.util.Locale;
  * the money a purchase can use, and the course of its value over the days. It wraps in a narrow window.
  */
 public final class PracticeStrip extends VBox {
+    /** What the figures at the head of the depot are called together, in an account of the bank as in this one. */
+    public static final String NAME = "Depot in Zahlen";
     private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("dd.MM., HH:mm", Locale.GERMANY);
     /** From this width on the course of the account stands beside all figures. */
     private static final double WIDE = 620;
@@ -49,6 +51,7 @@ public final class PracticeStrip extends VBox {
 
     public PracticeStrip() {
         getStyleClass().add("practice-strip");
+        setAccessibleText(NAME);
         setPadding(new Insets(4, 6, 6, 6));
         setSpacing(4);
         total.large();

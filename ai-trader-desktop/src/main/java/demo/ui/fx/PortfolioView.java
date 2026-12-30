@@ -216,6 +216,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         course.setPrefSize(170, 62);
         course.setMinWidth(0);
         values = new javafx.scene.layout.HBox(16, figures, course);
+        values.setAccessibleText(PracticeStrip.NAME);
         javafx.scene.layout.HBox.setHgrow(figures, javafx.scene.layout.Priority.ALWAYS);
         values.getStyleClass().add("practice-strip");
         values.setPadding(new javafx.geometry.Insets(4, 6, 6, 6));
