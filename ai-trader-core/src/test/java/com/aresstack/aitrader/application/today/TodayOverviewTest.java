@@ -281,4 +281,16 @@ class TodayOverviewTest {
         overview().welcomed();
         assertTrue(store.settings().orElseThrow().welcome());
     }
+
+    @Test
+    void closingTheProgramWritesTheLastContentAndTellsTheCards() throws InterruptedException {
+        Fake card = new Fake("a", 1, 1, false, lines("x"));
+        cards.register(card);
+        overview().watch(() -> { });
+        until(() -> keys(overview.page()).equals(List.of("a")) && !overview.page().cards().get(0).loading());
+        // The worker of a program that ends runs nothing any more, so the content has to be written before closing returns.
+        overview.close();
+        assertEquals("x", store.contents().get("a").content().lines().get(0).text());
+        assertEquals(List.of(true, false), card.looks);
+    }
 }

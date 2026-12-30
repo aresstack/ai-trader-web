@@ -82,7 +82,8 @@ public final class MarketSentence {
 
     /** One word for the change of a share market. */
     static String word(double change, double scale) {
-        double size = Math.abs(change) / scale;
+        // By the figure the reader sees, which has two decimals.
+        double size = Math.round(Math.abs(change) / scale * 100) / 100.0;
         if (size < 0.1) return "kaum verändert";
         String direction = change > 0 ? "fester" : "schwächer";
         return size < 0.5 ? "etwas " + direction : size < 1.5 ? direction : "deutlich " + direction;

@@ -465,28 +465,38 @@ public final class TodayOverview implements AutoCloseable {
     }
 
     private void saveNow() {
-        Map<String, TodayStore.Stored> contents = new LinkedHashMap<>();
-        synchronized (this) {
-            unsaved = false;
-            slots.forEach((key, slot) -> {
-                if (slot.content != null && slot.at != null && slot.content.visible()) {
-                    contents.put(key, new TodayStore.Stored(slot.content.pending(false), slot.at));
-                }
-            });
-        }
-        worker.execute(() -> {
-            synchronized (store) {
-                store.save(contents);
-            }
-        });
+        Map<String, TodayStore.Stored> contents = toSave();
+        worker.execute(() -> save(contents));
     }
 
+    private synchronized Map<String, TodayStore.Stored> toSave() {
+        Map<String, TodayStore.Stored> contents = new LinkedHashMap<>();
+        unsaved = false;
+        slots.forEach((key, slot) -> {
+            if (slot.content != null && slot.at != null && slot.content.visible()) {
+                contents.put(key, new TodayStore.Stored(slot.content.pending(false), slot.at));
+            }
+        });
+        return contents;
+    }
+
+    private void save(Map<String, TodayStore.Stored> contents) {
+        synchronized (store) {
+            store.save(contents);
+        }
+    }
+
+    /** Stops everything and writes what has not been written yet before it returns; the program may end right after. */
     @Override public void close() {
         registrations.close();
+        boolean save;
         synchronized (this) {
             if (ticker != null) ticker.shutdownNow();
             ticker = null;
             watchers.clear();
+            save = unsaved;
         }
+        look();
+        if (save) save(toSave());
     }
 }

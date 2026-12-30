@@ -79,7 +79,7 @@ public final class DayCourses {
     /** The week that is over, or the running one on a trading day. */
     public Optional<Week> week(Listing listing, MarketDataSnapshot quote) {
         List<Candle> candles = daily(listing).get().orElse(List.of());
-        return week(candles, TodayQuotes.price(quote).orElse(null), now.get().atZone(TodayMoment.ZONE).toLocalDate());
+        return week(candles, TodayQuotes.price(quote).orElse(null), TodayQuotes.time(quote).map(at -> at.atZone(TodayMoment.ZONE).toLocalDate()).orElse(null));
     }
 
     private Kept<List<Candle>> candles(Listing listing) {
@@ -156,7 +156,8 @@ public final class DayCourses {
         return null;
     }
 
-    static Optional<Week> week(List<Candle> candles, BigDecimal live, LocalDate today) {
+    /** @param liveOn the day the live price was made; null when unknown */
+    static Optional<Week> week(List<Candle> candles, BigDecimal live, LocalDate liveOn) {
         List<Candle> valid = candles.stream().filter(candle -> candle.time() != null && candle.close() != null && candle.close().signum() > 0)
                 .sorted(Comparator.comparing(Candle::time)).toList();
         if (valid.isEmpty()) return Optional.empty();
@@ -178,8 +179,8 @@ public final class DayCourses {
             places.add(Math.min(1, (day(candle).getDayOfWeek().getValue()) / 5.0));
             values.add(candle.close().doubleValue());
         }
-        // The newest price is at least as fresh as the candle of its day.
-        if (live != null && live.signum() > 0 && !newest.isBefore(today.minusDays(3))) values.set(values.size() - 1, live.doubleValue());
+        // The price of the same day is at least as fresh as its candle.
+        if (live != null && live.signum() > 0 && newest.equals(liveOn)) values.set(values.size() - 1, live.doubleValue());
         double last = values.get(values.size() - 1);
         return Optional.of(new Week((last / base - 1) * 100, new Course(places, values, base), day(before), newest));
     }

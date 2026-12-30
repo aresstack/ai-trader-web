@@ -105,8 +105,12 @@ public final class MarketsCard implements TodayCard.Selectable {
 
     // ── Showing ────────────────────────────────────────────────
 
-    /** What a price belongs to and what is to be said about it. */
-    private record Priced(TodayLine line, Move move) {
+    /**
+     * What a price belongs to and what is to be said about it.
+     *
+     * @param pending its course is still on its way
+     */
+    private record Priced(TodayLine line, Move move, boolean pending) {
     }
 
     @Override public TodayContent load(TodayMoment moment) {
@@ -134,9 +138,9 @@ public final class MarketsCard implements TodayCard.Selectable {
             if (!entry.rate().isEmpty()) pending |= rates.pending();
             if (priced.isEmpty()) continue;
             lines.add(priced.get().line());
+            pending |= priced.get().pending();
             if (priced.get().move() != null) moves.add(priced.get().move());
         }
-        for (Listing listing : listings) pending |= moment.weekend() ? courses.weekPending(listing) : courses.dayPending(listing);
         return TodayContent.of(lines).titled(moment.weekend() && !lines.isEmpty() ? "Die Woche an den Märkten" : "")
                 .sentence(MarketSentence.of(moves, moment.today(), moment.weekend())).pending(pending);
     }
@@ -173,11 +177,11 @@ public final class MarketsCard implements TodayCard.Selectable {
         StringBuilder detail = new StringBuilder(entry.meaning());
         if (moment.weekend()) {
             Optional<DayCourses.Week> week = courses.week(listing, snapshot);
-            if (week.isEmpty()) return new Priced(line.detail(detail.toString()), null);
+            if (week.isEmpty()) return new Priced(line.detail(detail.toString()), null, courses.weekPending(listing));
             double change = week.get().change();
             detail.append("\nVeränderung seit dem Schluss vom ").append(TodayText.day(week.get().from())).append('.');
             return new Priced(line.change(TodayText.percent(change), Trend.of(change)).course(week.get().course()).detail(detail.toString()),
-                    new Move(entry.group(), change, entry.tech(), State.CLOSED, week.get().to()));
+                    new Move(entry.group(), change, entry.tech(), State.CLOSED, week.get().to()), false);
         }
         String when = state == State.EARLY ? "vorbörslich" : state == State.LIVE || day.equals(moment.today()) ? "" : TodayText.ago(day, moment.today());
         Course course = courses.day(listing, state == State.EARLY ? null : calendar(entry.hours()), snapshot).orElse(null);
@@ -185,9 +189,9 @@ public final class MarketsCard implements TodayCard.Selectable {
         if (change.isEmpty()) change = DayCourses.change(course);
         detail.append(details(entry, moment, snapshot, state));
         line = line.note(when).course(course).detail(detail.toString());
-        if (change.isEmpty()) return new Priced(line, null);
+        if (change.isEmpty()) return new Priced(line, null, courses.dayPending(listing));
         return new Priced(line.change(TodayText.percent(change.getAsDouble()), Trend.of(change.getAsDouble())),
-                new Move(entry.group(), change.getAsDouble(), entry.tech(), state, day));
+                new Move(entry.group(), change.getAsDouble(), entry.tech(), state, day), courses.dayPending(listing));
     }
 
     private static String details(MarketEntry entry, TodayMoment moment, MarketDataSnapshot snapshot, State state) {
@@ -248,7 +252,7 @@ public final class MarketsCard implements TodayCard.Selectable {
         TodayLine line = TodayLine.of(entry.key(), entry.name()).value(TodayText.number(newest.percent(), entry.decimals()) + unit(entry))
                 .detail(entry.meaning() + "\nStand " + TodayText.day(newest.day()) + ". Veröffentlicht wird sie einmal am Tag; die Linie zeigt den letzten Monat.")
                 .to(TodayTarget.window(PanelKind.EVENT_CALENDAR));
-        if (history.size() < 2) return Optional.of(new Priced(line, null));
+        if (history.size() < 2) return Optional.of(new Priced(line, null, false));
         RateQuote before = moment.weekend() ? history.stream().filter(quote -> !quote.day().isAfter(newest.day().minusDays(7))).reduce((a, b) -> b).orElse(history.get(0))
                 : history.get(history.size() - 2);
         double change = newest.percent() - before.percent();
@@ -261,6 +265,6 @@ public final class MarketsCard implements TodayCard.Selectable {
         // Published for days gone by: a yield older than the last sessions says nothing about today's markets.
         boolean recent = !newest.day().isBefore(moment.today().minusDays(4));
         return Optional.of(new Priced(line.change(TodayText.signed(change, 2), Trend.NONE).course(new Course(places, values, null)),
-                recent ? new Move(entry.group(), change, false, State.CLOSED, newest.day()) : null));
+                recent ? new Move(entry.group(), change, false, State.CLOSED, newest.day()) : null, false));
     }
 }
