@@ -50,10 +50,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * The invented markets of the demo mode with everything the windows about whole markets need, but without the application
@@ -116,6 +119,9 @@ public final class DemoMarkets implements AutoCloseable {
     private final List<FxWorkspace> workspaces = new ArrayList<>();
     /** The program's alarms with the one kind the searches use. */
     public final AlertDesk alerts;
+    private final boolean kept;
+    /** Whoever read daily prices before this program began, for another one. */
+    private final Set<Thread> others = readers();
 
     /**
      * @param folder     where searches and figures are kept; null keeps nothing
@@ -128,6 +134,7 @@ public final class DemoMarkets implements AutoCloseable {
     /** @param connected false for a program that has not been signed in yet: nothing can be read */
     public DemoMarkets(String instant, Path folder, ConnectionController connection, boolean connected) {
         online.set(connected);
+        kept = folder != null;
         clock = new MovableClock(Instant.parse(instant));
         broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
         broker.connect();
@@ -212,6 +219,21 @@ public final class DemoMarkets implements AutoCloseable {
         services.close();
         broker.shutdown();
         worker.shutdownNow();
+        if (kept) awaitWriters();
+    }
+
+    /** Whoever is just writing a file finishes it before the test deletes the folder. */
+    private void awaitWriters() {
+        try {
+            worker.awaitTermination(3, TimeUnit.SECONDS);
+            for (Thread reader : readers()) if (!others.contains(reader)) reader.join(3000);
+        } catch (InterruptedException ending) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static Set<Thread> readers() {
+        return Thread.getAllStackTraces().keySet().stream().filter(thread -> thread.getName().startsWith("daily-history-")).collect(Collectors.toSet());
     }
 
     /** Daily bars in memory. */

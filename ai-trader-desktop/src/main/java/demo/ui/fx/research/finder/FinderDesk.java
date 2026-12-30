@@ -2,7 +2,9 @@ package demo.ui.fx.research.finder;
 
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.finder.FittingProducts.Gap;
 import com.aresstack.aitrader.application.finder.FittingProducts.Limits;
+import com.aresstack.aitrader.application.finder.FittingProducts.Picked;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
 import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.Opinion;
@@ -11,10 +13,13 @@ import com.aresstack.aitrader.application.finder.OpinionText;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
+import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.FinderOption;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
@@ -24,13 +29,16 @@ import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /**
  * What the windows of the product search share: what the user expects of a share, so that the windows for warrants and
@@ -53,6 +62,10 @@ public final class FinderDesk {
     private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", CRITERIA = "criteria.";
     /** Answers that are there at once when the user comes back to a share. */
     private static final int REMEMBERED = 60;
+    /** The kinds that are suggested beside each other: ways as different as possible to put money on the same expectation, the easiest to grasp first. */
+    private static final List<ProductFamily> VARIED = List.of(ProductFamily.WARRANT, ProductFamily.KNOCK_OUT, ProductFamily.DISCOUNT, ProductFamily.DISCOUNT_WARRANT, ProductFamily.BONUS, ProductFamily.FACTOR);
+    /** Every kind is one more question to the provider. */
+    private static final int MOST_KINDS = 4;
 
     private final DesktopContext context;
     private final FinderChoices choices;
@@ -62,14 +75,15 @@ public final class FinderDesk {
     private final Map<String, String> currencies = new HashMap<>();
     private final Map<String, Errand> errands = new HashMap<>();
     private final Map<String, List<Held>> held = new HashMap<>();
+    private final Map<String, Map<FinderKind, Held>> looked = new HashMap<>();
     private final Map<String, FinderOption> names = new HashMap<>();
     private final Map<Asked, Result> answers = new LinkedHashMap<>(16, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<Asked, Result> eldest) {
             return size() > REMEMBERED;
         }
     };
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    private final ShareCloses closes;
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>(), onlookers = new CopyOnWriteArrayList<>();
+    private final SharePast past;
     private Opinion habit;
 
     /**
@@ -93,7 +107,7 @@ public final class FinderDesk {
         this.context = context;
         this.choices = choices;
         this.clock = clock;
-        closes = new ShareCloses(context, clock);
+        past = new SharePast(context, clock);
         habit = Opinion.usual(View.RISES).withDays(keptDays());
         context.research().find(TraderProfiles.class).ifPresent(profiles -> profiles.onChange(profile -> later(this::profileChanged)));
     }
@@ -118,9 +132,9 @@ public final class FinderDesk {
         return context.research().findOr(ProductLinks.class, ProductLinks.none());
     }
 
-    /** Past closes for the small chart, read once for every share. */
-    ShareCloses closes() {
-        return closes;
+    /** Closes and usual fluctuation, read once for every share. */
+    SharePast past() {
+        return past;
     }
 
     /** What a security is about: the share behind a product, otherwise the security itself. */
@@ -315,6 +329,16 @@ public final class FinderDesk {
         return Optional.ofNullable(answers.get(asked(request)));
     }
 
+    /** The newest answer to what the user expects of this share now, whatever kinds of products it was about. */
+    Optional<Result> lately(Instrument underlying) {
+        String share = key(underlying), currency = currencies.getOrDefault(share, "");
+        Opinion opinion = opinion(underlying);
+        TraderProfile profile = profile();
+        return answers.entrySet().stream()
+                .filter(each -> each.getKey().share().equals(share) && each.getKey().opinion().equals(opinion) && each.getKey().currency().equals(currency) && each.getKey().profile().equals(profile))
+                .map(Map.Entry::getValue).filter(answer -> answer.at() != null).max(Comparator.comparing(Result::at));
+    }
+
     // ── Looked at beside each other ─────────────────────────────
 
     /** A product that stays in the picture of its share whatever else the user looks at, always in the same colour. */
@@ -337,10 +361,15 @@ public final class FinderDesk {
     }
 
     void hold(Instrument underlying, FittingProduct product, int slot) {
-        if (!roomToHold(underlying) || held(underlying).stream().anyMatch(each -> each.key().equals(product.product().key()))) return;
-        List<Held> more = new ArrayList<>(held(underlying));
-        more.add(new Held(product, slot));
-        held.put(key(underlying), List.copyOf(more));
+        hold(underlying, List.of(new Held(product, slot)));
+    }
+
+    /** The same for several at once, as many as there is room for. */
+    void hold(Instrument underlying, List<Held> more) {
+        List<Held> all = new ArrayList<>(held(underlying));
+        for (Held next : more) if (all.size() < MOST_HELD && all.stream().noneMatch(each -> each.key().equals(next.key()))) all.add(next);
+        if (all.size() == held(underlying).size()) return;
+        held.put(key(underlying), List.copyOf(all));
         tell();
     }
 
@@ -349,6 +378,32 @@ public final class FinderDesk {
         if (rest.size() == held(underlying).size()) return;
         held.put(key(underlying), rest);
         tell();
+    }
+
+    /** Keeps exactly these in the picture, in this order. */
+    private void holdOnly(Instrument underlying, List<FittingProduct> products) {
+        List<Held> next = new ArrayList<>();
+        for (FittingProduct product : products) next.add(new Held(product, next.size()));
+        held.put(key(underlying), List.copyOf(next));
+        tell();
+    }
+
+    /** What the user looks at in a search window now. The comparison shows it beside what he keeps. */
+    void look(FinderKind window, Instrument underlying, FittingProduct product, int slot) {
+        Held next = new Held(product, slot);
+        if (next.equals(looked.computeIfAbsent(key(underlying), share -> new EnumMap<>(FinderKind.class)).put(window, next))) return;
+        List.copyOf(onlookers).forEach(Runnable::run);
+    }
+
+    /** The products the user looks at on this share, at most one in each kind of window. */
+    List<Held> looked(Instrument underlying) {
+        return underlying == null ? List.of() : List.copyOf(looked.getOrDefault(key(underlying), Map.of()).values());
+    }
+
+    /** Called on the FX thread whenever the user looks at something else in one of the search windows. */
+    Subscription onLook(Runnable listener) {
+        onlookers.add(listener);
+        return () -> onlookers.remove(listener);
     }
 
     /** The first colour nothing in the picture has; {@code taken} is one more that is in use, negative for none. */
@@ -360,11 +415,66 @@ public final class FinderDesk {
         return Compared.SLOTS - 1;
     }
 
+    // ── Side by side in a table ─────────────────────────────────
+
+    /** Opens the window that shows the products of the picture beside each other with all their figures. */
+    void compare(FxWorkspace workspace, Instrument underlying) {
+        if (underlying != null) workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.PRODUCT_COMPARISON, underlying, null));
+    }
+
+    /**
+     * The same for rows of the provider's own list. Several take the place of what was compared before, a single one
+     * joins it. Their figures are worked out first, with the prices of this moment.
+     *
+     * @param at  when the list was read
+     * @param say shows a sentence when something cannot be compared
+     */
+    void compare(FxWorkspace workspace, FinderKind window, Instrument underlying, List<DerivativeHit> hits, Instant at, Consumer<String> say) {
+        DerivativeAnalysis analysis = context.trading().derivatives();
+        Request request = suggestions(underlying);
+        context.worker().execute(() -> {
+            Result valued;
+            try {
+                valued = products().value(request, hits.stream().limit(Compared.SLOTS)
+                        .flatMap(hit -> analysis.terms(window, hit).map(terms -> Picked.of(hit, UnderlyingLink.attach(terms, underlying), at)).stream()).toList());
+            } catch (RuntimeException unanswered) {
+                later(() -> say.accept(unanswered.getMessage() == null ? "Der Broker hat nicht geantwortet." : unanswered.getMessage()));
+                return;
+            }
+            later(() -> {
+                List<FittingProduct> found = valued.all();
+                String reason = !valued.message().isEmpty() ? valued.message() : valued.gaps().stream().map(Gap::reason).findFirst().orElse("Lässt sich mit den bekannten Angaben nicht berechnen.");
+                say.accept(found.size() == Math.min(hits.size(), Compared.SLOTS) ? "" : reason);
+                if (found.isEmpty()) return;
+                if (hits.size() > 1) holdOnly(underlying, found.stream().limit(MOST_HELD).toList());
+                FittingProduct last = found.getLast();
+                if (hits.size() > 1 ? found.size() > MOST_HELD : !roomToHold(underlying)) look(window, underlying, last, freeSlot(underlying, -1));
+                else hold(underlying, last, freeSlot(underlying, -1));
+                compare(workspace, underlying);
+            });
+        });
+    }
+
+    /** What is looked for to have something to compare with: the kinds the user trades, or successors for what he wants to give up. */
+    Request suggestions(Instrument underlying) {
+        Opinion opinion = opinion(underlying);
+        Errand errand = errand(underlying);
+        if (errand != null && errand.kinds() != null && (errand.replaced() != null || !Limits.NONE.equals(errand.limits()))) return request(underlying, errand.kinds());
+        List<ProductFamily> possible = VARIED.stream().filter(family -> family.refusal(opinion.view(), underlying.isIndex()).isEmpty()).toList(),
+                traded = possible.stream().filter(family -> profile().products().contains(family.product())).toList(), families = new ArrayList<>(traded.isEmpty() ? possible : traded);
+        // One of the kind the user buys most stands first, then one of each other kind.
+        families.stream().filter(family -> family.product() == profile().preferred()).findFirst().ifPresent(usual -> {
+            families.remove(usual);
+            families.addFirst(usual);
+        });
+        return new Request(underlying, opinion, currencies.getOrDefault(key(underlying), ""), families.stream().limit(MOST_KINDS).toList(), issuer(), null);
+    }
+
     // ── Shown to the user ───────────────────────────────────────
 
     /** All that is said, looked for and kept in the picture. @param chosen null for the choices that are kept on disk */
-    private record Talk(Map<String, Opinion> said, Map<String, String> currencies, Map<String, Errand> errands, Map<String, List<Held>> held, Opinion habit,
-                        Map<String, String> chosen) {
+    private record Talk(Map<String, Opinion> said, Map<String, String> currencies, Map<String, Errand> errands, Map<String, List<Held>> held,
+                        Map<String, Map<FinderKind, Held>> looked, Opinion habit, Map<String, String> chosen) {
     }
 
     /**
@@ -375,12 +485,12 @@ public final class FinderDesk {
      * @param afresh whether it begins as on the first day; otherwise with what the user has said
      */
     public Runnable rehearse(boolean afresh) {
-        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(choices.all()))};
+        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(choices.all()))};
         return () -> other[0] = turnTo(other[0]);
     }
 
     private Talk talk(Map<String, String> chosen) {
-        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), Map.copyOf(held), habit, chosen);
+        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), Map.copyOf(held), Map.copyOf(looked), habit, chosen);
     }
 
     /** @return what applied until now */
@@ -394,6 +504,8 @@ public final class FinderDesk {
         errands.putAll(next.errands());
         held.clear();
         held.putAll(next.held());
+        looked.clear();
+        looked.putAll(next.looked());
         habit = next.habit();
         tell();
         return before;

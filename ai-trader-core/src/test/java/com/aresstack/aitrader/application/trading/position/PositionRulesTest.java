@@ -329,6 +329,13 @@ class PositionRulesTest {
         assertEquals("Läuft", first().title());
     }
 
+    @Test void quarterlyFiguresCanCostAWarrantItsTimeValue() {
+        stop = mark("90", Origin.PLAN);
+        call(30);
+        report = new UpcomingEvent(UpcomingEvent.Type.REPORT, TODAY.plusDays(3), null, false, "Quartalszahlen", "Üblich sind danach ±6 %.", OptionalDouble.of(6), null);
+        says("Quartalszahlen in drei Tagen", "Üblich sind danach ±6 %. Erst wenn die Aktie danach um etwa 0,5 % steigt, ist der Schein mehr wert als jetzt.", Step.EVENT);
+    }
+
     @Test void withoutAPriceNothingIsGuessed() {
         now = null;
         price = null;

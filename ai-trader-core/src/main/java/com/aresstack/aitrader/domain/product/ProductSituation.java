@@ -179,6 +179,11 @@ public final class ProductSituation {
         return curve == null ? OptionalDouble.empty() : curve.volatility();
     }
 
+    /** Whether that fluctuation was worked out from the price of the product, so that everything the markets expect is in it. */
+    public boolean volatilityFromPrice() {
+        return curve != null && curve.volatilityFitted();
+    }
+
     public Optional<LocalDate> lastDay() {
         return link.lastDay();
     }
@@ -273,18 +278,38 @@ public final class ProductSituation {
 
     /** What the holding, or one piece, brings on a day when the underlying stands at a price. */
     public Optional<Money> valueAt(BigDecimal underlying, LocalDate day) {
-        return priceAt(underlying, day).map(price -> money(price.multiply(quantity())));
+        return valueAt(underlying, day, 0);
+    }
+
+    /**
+     * The same once the markets expect another fluctuation than now.
+     *
+     * @param volatilityShift how much the yearly fluctuation changes, as a fraction: -0.05 for five points less
+     */
+    public Optional<Money> valueAt(BigDecimal underlying, LocalDate day, double volatilityShift) {
+        return priceAt(underlying, day, volatilityShift).map(price -> money(price.multiply(quantity())));
     }
 
     /** What one piece brings on a day when the underlying stands at a price. */
     public Optional<BigDecimal> priceAt(BigDecimal underlying, LocalDate day) {
+        return priceAt(underlying, day, 0);
+    }
+
+    private Optional<BigDecimal> priceAt(BigDecimal underlying, LocalDate day, double volatilityShift) {
         if (curve == null || underlying == null || underlying.signum() <= 0) return Optional.empty();
-        return Optional.of(BigDecimal.valueOf(sale(underlying.doubleValue(), offset(day))).setScale(4, RoundingMode.HALF_UP));
+        return Optional.of(BigDecimal.valueOf(sale(underlying.doubleValue(), offset(day), volatilityShift)).setScale(4, RoundingMode.HALF_UP));
     }
 
     /** Where the underlying has to stand on a day for one piece to bring a price; empty when that happens at no price, or at any. */
     public Optional<BigDecimal> underlyingAt(BigDecimal price, LocalDate day) {
-        return curve == null || price == null || price.signum() <= 0 ? Optional.empty() : reaching(price.doubleValue(), offset(day));
+        return underlyingAt(price, day, 0);
+    }
+
+    /** The same once the markets expect another fluctuation than now, see {@link #valueAt(BigDecimal, LocalDate, double)}. */
+    public Optional<BigDecimal> underlyingAt(BigDecimal price, LocalDate day, double volatilityShift) {
+        if (curve == null || price == null || price.signum() <= 0) return Optional.empty();
+        int then = offset(day);
+        return reaching(price.doubleValue(), level -> sale(level, then, volatilityShift));
     }
 
     /**
@@ -308,7 +333,11 @@ public final class ProductSituation {
     }
 
     private double sale(double underlying, int day) {
-        return curve.sale(underlying, day, 0, touched(underlying));
+        return sale(underlying, day, 0);
+    }
+
+    private double sale(double underlying, int day, double volatilityShift) {
+        return curve.sale(underlying, day, volatilityShift, touched(underlying));
     }
 
     /** Zero once the product is paid out or knocked out. */

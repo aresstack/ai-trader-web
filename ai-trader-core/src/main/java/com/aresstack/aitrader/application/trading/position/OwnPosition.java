@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.trading.position;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.practice.PracticeAccount;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -46,6 +47,16 @@ public record OwnPosition(AccountId practice, String account, Instrument instrum
     /** Whether it is held with play money. */
     public boolean practising() {
         return practice != null;
+    }
+
+    /** What the user calls the place it lies in: "Depot", "Übungskonto" or the name of the practice account. */
+    public String place() {
+        return !practising() ? "Depot" : account.isEmpty() ? PracticeAccount.USUAL_NAME : account;
+    }
+
+    /** The same within a sentence: "im Depot", "im Übungskonto 2", "im Übungskonto „Scheine“". */
+    public String where() {
+        return !practising() || place().startsWith(PracticeAccount.USUAL_NAME) ? "im " + place() : "im " + PracticeAccount.USUAL_NAME + " „" + place() + "“";
     }
 
     /** Pieces that can be sold now; all of them while nobody can tell. */
