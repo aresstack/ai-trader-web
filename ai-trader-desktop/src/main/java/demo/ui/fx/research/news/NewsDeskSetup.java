@@ -1,22 +1,28 @@
 package demo.ui.fx.research.news;
 
+import com.aresstack.aitrader.adapter.comdirect.news.ComdirectNews;
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.adapter.demo.app.DemoPublicNews;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorld;
 import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Industries;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.news.story.HeadlineReader;
 import com.aresstack.aitrader.application.news.story.NewsArchive;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsLook;
 import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
+import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.Watched;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.Isin;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.sources.SourceCatalog;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -45,7 +51,9 @@ final class NewsDeskSetup {
         NewsLook look = new NewsLook(demo ? NewsLook.Store.inMemory(new NewsLook.State(null, yesterdayEvening(clock, zone), Set.of()))
                 : new NewsLookFile(folder.resolve("look.json")));
         NewsDesk desk = new NewsDesk(() -> setup.context().news(), () -> MarketIntel.get().news(), reader, NewsDeskSetup::isin, archive, look,
-                () -> stakes(setup), () -> setup.services().findOr(NewsInGerman.class, NewsInGerman.none()), clock, zone);
+                () -> stakes(setup), () -> setup.services().findOr(NewsInGerman.class, NewsInGerman.none()), clock, zone).with(pages(setup, folder, clock));
+        DataSources told = setup.services().find(DataSources.class).orElse(null);
+        if (told != null && !demo && setup.connection() != null) told.add(SourceCatalog.COMDIRECT_NEWS, null, desk::readSite);
         ConnectionController connection = setup.context().connection();
         if (connection != null) {
             connection.stateProperty().addListener((observable, before, now) -> {
@@ -54,6 +62,14 @@ final class NewsDeskSetup {
         }
         if (setup.context().watchlists() != null) setup.context().watchlists().observe(lists -> desk.arrangeSoon());
         return desk.start();
+    }
+
+    /** The broker's public news pages; the demo invents them, and a program without a broker asks nothing outside. */
+    private static PublicNews pages(ResearchSetup setup, Path folder, Clock clock) {
+        if (DemoMode.active()) return new DemoPublicNews(clock);
+        if (setup.connection() == null) return PublicNews.none();
+        PublicNews pages = new ComdirectNews(clock, folder.resolve("cache").resolve("comdirect-pages.properties"));
+        return setup.services().find(DataSources.class).map(told -> Watched.pages(told, SourceCatalog.COMDIRECT_NEWS.id(), pages)).orElse(pages);
     }
 
     /** The ISIN of a security the broker tagged a headline with; its id at the broker is the ISIN, the demo has ids of its own. */

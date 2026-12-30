@@ -65,7 +65,7 @@ public final class NewsDesk implements AutoCloseable {
     private static final Duration COMPANY_AGAIN = Duration.ofMinutes(10);
     /** The first page of a security is read again after this time, and so often the lists of the site are looked after. */
     private static final Duration PAGE_AGAIN = Duration.ofMinutes(30), LISTS_AGAIN = Duration.ofMinutes(5);
-    /** So many lists of the site are read in a row; the others wait for the next time. */
+    /** So many lists of the site are read in a row once every one was read; the others wait for the next time. */
     private static final int LISTS_AT_ONCE = 2;
     /** Two reports with the same title are the same report when they are no further apart than this. */
     private static final Duration SAME_REPORT = Duration.ofHours(2);
@@ -138,6 +138,9 @@ public final class NewsDesk implements AutoCloseable {
     private final AtomicInteger watching = new AtomicInteger();
     private final AtomicBoolean reading = new AtomicBoolean();
     private final AtomicBoolean arranging = new AtomicBoolean();
+    private final AtomicBoolean reachingBack = new AtomicBoolean();
+    /** The securities whose next older page is on its way. */
+    private final Set<String> goingBack = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Map<String, Instant> companies = new HashMap<>();
     private volatile Function<NewsStory, Optional<Double>> moves = story -> Optional.empty();
     private volatile Board board;
@@ -154,6 +157,8 @@ public final class NewsDesk implements AutoCloseable {
     // Only the thread of the public pages touches these.
     private final Map<String, Progress> progress = new HashMap<>();
     private final Set<String> fromSite = new HashSet<>();
+    /** The lists that were read since the start of the program. */
+    private final Set<String> listed = new HashSet<>();
     private Instant listsAt;
 
     // Only the worker touches these.
@@ -269,12 +274,47 @@ public final class NewsDesk implements AutoCloseable {
             arrange();
             byBroker(instrument, now);
         });
-        readPage(instrument, false);
+        readFirstPage(instrument);
     }
 
-    /** Older headlines on this security, one page further back with every call. */
+    /**
+     * Older news on this security, a step further with every call: the next page of the site, and where that has no more
+     * or cannot be read, older days as they were kept.
+     */
     public void olderAbout(Instrument instrument) {
-        if (instrument != null) readPage(instrument, true);
+        if (instrument == null) return;
+        String isin = isin(instrument);
+        PublicNews.Kind kind = kind(instrument);
+        if (isin.isEmpty() || kind == null) {
+            reachFurther();
+            return;
+        }
+        if (!goingBack.add(isin)) return;
+        onSite(() -> {
+            boolean read = false;
+            try {
+                Progress known = progress.get(isin);
+                if (known != null && known.further()) {
+                    readPage(isin, kind, known.next());
+                    read = true;
+                }
+            } finally {
+                if (!read) reachFurther();
+                goingBack.remove(isin);
+            }
+        });
+    }
+
+    /** Another step into the archive; asked again before it is done, it stays one step. */
+    private void reachFurther() {
+        if (reachingBack.getAndSet(true)) return;
+        run(() -> {
+            try {
+                if (reachTo(reach.minusDays(SHOWN_DAYS))) arrange();
+            } finally {
+                reachingBack.set(false);
+            }
+        });
     }
 
     /** Brings the stories of older days in as well, as far back as they are kept. */
@@ -323,22 +363,30 @@ public final class NewsDesk implements AutoCloseable {
 
     // --- The broker's public pages -------------------------------------------------------------------
 
-    private void readPage(Instrument instrument, boolean further) {
-        String isin = Isin.valid(instrument.isin()) ? instrument.isin() : maker.isin(instrument.id());
+    /** The newest headlines on a security; they are not read again while they are fresh. */
+    private void readFirstPage(Instrument instrument) {
+        String isin = isin(instrument);
         PublicNews.Kind kind = kind(instrument);
         if (isin.isEmpty() || kind == null) return;
         onSite(() -> {
             Progress known = progress.get(isin);
-            Instant now = clock.instant();
-            if (further ? known == null || !known.further() : known != null && Duration.between(known.at(), now).compareTo(PAGE_AGAIN) < 0) return;
-            int page = further ? known.next() : 0;
-            PublicNews.Page answer = site.about(isin, kind, page);
-            // What is older than the archive keeps would only be thrown away.
-            boolean kept = answer.headlines().isEmpty() || !answer.headlines().getLast().time().atZone(zone).toLocalDate().isBefore(oldest());
-            progress.put(isin, page > 0 || known == null ? new Progress(page + 1, answer.further() && kept, known == null ? now : known.at())
-                    : new Progress(known.next(), known.further(), now));
-            read(answer.headlines(), headline -> NewsReport.of(headline, isin, "", now), true, now);
+            if (known == null || Duration.between(known.at(), clock.instant()).compareTo(PAGE_AGAIN) >= 0) readPage(isin, kind, 0);
         });
+    }
+
+    private void readPage(String isin, PublicNews.Kind kind, int page) {
+        Instant now = clock.instant();
+        Progress known = progress.get(isin);
+        PublicNews.Page answer = site.about(isin, kind, page);
+        // What is older than the archive keeps would only be thrown away.
+        boolean kept = answer.headlines().isEmpty() || !answer.headlines().getLast().time().atZone(zone).toLocalDate().isBefore(oldest());
+        progress.put(isin, page == 0 && known != null ? new Progress(known.next(), known.further(), now)
+                : new Progress(page + 1, answer.further() && kept, known == null ? now : known.at()));
+        read(answer.headlines(), headline -> NewsReport.of(headline, isin, "", now), true, now);
+    }
+
+    private String isin(Instrument instrument) {
+        return Isin.valid(instrument.isin()) ? instrument.isin() : maker.isin(instrument.id());
     }
 
     /** Null for what the site keeps no news of, e.g. a bond or a warrant. */
@@ -356,10 +404,38 @@ public final class NewsDesk implements AutoCloseable {
         Instant now = clock.instant();
         if (listsAt != null && Duration.between(listsAt, now).abs().compareTo(LISTS_AGAIN) < 0) return;
         listsAt = now;
-        for (int i = 0; i < LISTS_AT_ONCE; i++) {
-            Optional<PublicNews.Listing> list = site.next(!brokerState.ok());
-            if (list.isEmpty()) return;
-            read(list.get().headlines(), headline -> NewsReport.of(headline, "", list.get().category(), now), false, now);
+        readList(LISTS_AT_ONCE);
+    }
+
+    /**
+     * Reads the list that is due next and then, as a task of its own, the one after it: a security the user opens
+     * meanwhile does not wait for all of them. What was not read since the start of the program does not count, so the
+     * news of the night have their categories soon after the start.
+     */
+    private void readList(int most) {
+        Instant now = clock.instant();
+        Optional<PublicNews.Listing> list = site.next(!brokerState.ok());
+        if (list.isEmpty()) return;
+        read(list.get().headlines(), headline -> NewsReport.of(headline, "", list.get().category(), now), false, now);
+        int left = listed.add(list.get().category()) ? most : most - 1;
+        if (left > 0) onSite(() -> readList(left));
+    }
+
+    /** Reads the public pages that are due now and waits for them, for whoever checks this source; never call it on the screen's thread. */
+    public void readSite() {
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        onSite(() -> {
+            try {
+                listsAt = null;
+                readLists();
+            } finally {
+                done.countDown();
+            }
+        });
+        try {
+            done.await(1, TimeUnit.MINUTES);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

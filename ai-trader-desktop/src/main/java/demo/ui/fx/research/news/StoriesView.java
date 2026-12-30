@@ -23,6 +23,7 @@ import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
+import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.export.CsvExportDialog;
 import demo.ui.fx.export.ExportActions;
@@ -246,8 +247,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         }
 
         @Override public String original(NewsStory story) {
-            String original = story.title();
-            return original.equals(shown(story)) ? "" : original;
+            return StoriesView.this.original(story);
         }
 
         @Override public boolean isNew(NewsStory story) {
@@ -295,6 +295,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         if (wanted.equals(settings)) return;
         settings = wanted;
         scopes.setWanted(wanted.scope());
+        tellCategories();
         themes.setChosen(wanted.themes());
         regions.setChosen(wanted.regions());
         periods.setWanted(wanted.period());
@@ -331,7 +332,18 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     /** The headline of a story as it is on screen. */
     public String shown(NewsStory story) {
-        return german.headline(story.lead().title()).map(HeadlineReader::plain).filter(title -> !title.isBlank()).orElse(story.title());
+        return invented(german.headline(story.lead().title()).map(HeadlineReader::plain).filter(title -> !title.isBlank()).orElse(story.title()));
+    }
+
+    /** The headline of a story as it was written; empty when it is on screen that way. */
+    public String original(NewsStory story) {
+        String original = invented(story.title());
+        return original.equals(shown(story)) ? "" : original;
+    }
+
+    /** A headline of the demo says that it is made up, unless its invented names say so: on a picture it would look real. */
+    private static String invented(String title) {
+        return DemoMode.active() && !title.contains("Demo") ? "Demo: " + title : title;
     }
 
     /** Opens the story with this report, also when the list does not show it; one that is not there yet as soon as it is. */
@@ -357,9 +369,11 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         themes.divide();
         desk.themes().world().forEach(theme -> themes.add(theme, theme));
         themes.setOnChosen(chosen -> choose(new NewsSettings(settings.scope(), settings.period(), settings.sources(), chosen, settings.regions())));
+        AdvisorMay.choose(themes, themes::choices);
         regions.setId("news-regions");
         for (StoryRegion region : StoryRegion.values()) regions.add(region, region.label());
         regions.setOnChosen(chosen -> choose(new NewsSettings(settings.scope(), settings.period(), settings.sources(), settings.themes(), chosen)));
+        AdvisorMay.choose(regions, regions::choices);
         periods.setId("news-period");
         for (NewsPeriod period : NewsPeriod.values()) periods.add(period, period == NewsPeriod.ALL ? "Alle Tage" : period.label());
         periods.setWanted(settings.period());
@@ -482,6 +496,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         shownSince = desk.look().since().orElse(null);
         shownDay = today();
         scopes.setAvailable(Scope.THIS, focus.set(), Scope.THIS.label(), "kein Wert gewählt");
+        tellCategories();
         nothing();
         list.show(page);
         Optional<NewsStory> reading = reader.story();
@@ -552,18 +567,29 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         tellState();
     }
 
+    /** The categories of the broker's site that occur, and those the user chose although no story of theirs is here now. */
+    private void tellCategories() {
+        Set<String> names = new java.util.TreeSet<>(java.text.Collator.getInstance(java.util.Locale.GERMAN));
+        names.addAll(board.categories());
+        settings.themes().forEach(theme -> StoryFilter.categoryIn(theme).ifPresent(names::add));
+        Map<String, String> entries = new LinkedHashMap<>();
+        names.forEach(name -> entries.put(StoryFilter.category(name), name));
+        themes.group("Rubriken der comdirect", entries);
+    }
+
     /** A longer period needs what was put away. */
     private void reachBack() {
         if (settings.period() == NewsPeriod.ALL) return;
         settings.period().start(desk.clock().instant(), desk.zone()).ifPresent(start -> desk.reachBack(start.atZone(desk.zone()).toLocalDate()));
     }
 
-    /** Whoever reads on to the end of the list gets the days before it. */
+    /** Whoever reads on to the end of the list gets what was before it: older days, or older news on the security. */
     private void older() {
         Scope scope = scopes.value();
-        if (board.loading() || settings.period() != NewsPeriod.ALL || scope == Scope.IMPORTANT || scope == Scope.THIS) return;
-        if (!board.reach().isAfter(today().minusDays(NewsDesk.KEPT_DAYS - 1))) return;
-        desk.reachBack(board.reach().minusDays(OLDER_DAYS));
+        if (board.loading() || settings.period() != NewsPeriod.ALL || scope == Scope.IMPORTANT) return;
+        Instrument chosen = instrument;
+        if (scope == Scope.THIS && chosen != null) context.worker().execute(() -> desk.olderAbout(links.subject(chosen)));
+        else if (board.reach().isAfter(today().minusDays(NewsDesk.KEPT_DAYS - 1))) desk.reachBack(board.reach().minusDays(OLDER_DAYS));
     }
 
     private LocalDate today() {
@@ -746,8 +772,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         message = "";
         Instant now = desk.clock().instant();
         List<String> parts = new ArrayList<>();
-        int count = page.stories().size();
-        if (count > 0) parts.add(count == 1 ? "1 Meldung" : count + " Meldungen");
+        List<NewsStory> found = page.found();
+        if (!found.isEmpty()) parts.add((found.size() == 1 ? "1 Meldung" : found.size() + " Meldungen") + (scopes.value() == Scope.THIS ? since(found, now) : ""));
         boolean outdated = board.readAt() != null && Duration.between(board.readAt(), now).compareTo(OUTDATED) > 0;
         if (board.readAt() != null) parts.add("Stand " + StoryTimes.brief(board.readAt(), NewsTimePrecision.EXACT, now, desk.zone()));
         else if (board.loading()) parts.add("Wird geladen");
@@ -757,6 +783,12 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         status.getStyleClass().remove("news-outdated");
         if (outdated) status.getStyleClass().add("news-outdated");
         status.setTooltip(new Tooltip(sources()));
+    }
+
+    /** How far back the news on the security reach, so the user sees whether there may be more. */
+    private String since(List<NewsStory> found, Instant now) {
+        Instant first = found.stream().map(NewsStory::time).min(Instant::compareTo).orElse(now);
+        return " seit " + StoryTimes.brief(first, NewsTimePrecision.DAY, now, desk.zone()).replace("Heute", "heute");
     }
 
     /** Sources that did not answer; the broker without a login is no failure, the line above says what helps. */

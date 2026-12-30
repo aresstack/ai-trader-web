@@ -92,8 +92,10 @@ public final class Setting {
 
     /** The menu the choice is made in, as it stands there now; null for a control without one. */
     private List<MenuItem> menu() {
+        List<MenuItem> told = AdvisorMay.choice(node);
+        if (told != null) return told;
         if (node instanceof MenuButton button) return button.getItems();
-        return node instanceof ValueChip chip ? chip.items() : AdvisorMay.choice(node);
+        return node instanceof ValueChip chip ? chip.items() : null;
     }
 
     /** The button that opens the menu the choice is made in, to show the way to an entry; empty for a control without one. */

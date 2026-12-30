@@ -78,7 +78,8 @@ final class NewsPanel implements WorkspacePanel {
         if (!story.publishers().isEmpty()) details.append(story.publishers().size() == 1 ? " · Quelle " : " · Quellen ").append(String.join(", ", story.publishers()));
         details.append(" · ").append(TIME.withZone(ZoneId.systemDefault()).format(story.time()));
         details.append("\nÜberschrift: ").append(text);
-        if (!text.equals(story.title())) details.append("\nIm Original: ").append(story.title());
+        String original = view.original(story);
+        if (!original.isEmpty()) details.append("\nIm Original: ").append(original);
         if (!story.teaser().isBlank()) details.append("\nAnriss: ").append(story.teaser());
         if (!story.reasons().isEmpty()) details.append("\nWarum sie zählt: ").append(String.join(", ", story.reasons()));
         details.append("\nview_read liest die Meldungen dieses Fensters, view_point rahmt diese mit Worten aus der Überschrift ein.");

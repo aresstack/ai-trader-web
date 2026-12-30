@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * One story in the list. In a wide list it is a line: time, headline, the securities it concerns and who reported it. In
  * a narrow one the headline wraps, so it is never cut to a few words, and the rest stands below it. A dot marks what
- * came in since the user last looked.
+ * came in since the user last looked, a small mark a notice the company had to publish at once.
  */
 final class StoryRow extends Region {
     /** From this width on a story is one line. */
@@ -33,7 +33,7 @@ final class StoryRow extends Region {
         /** The headline in the language the user reads. */
         String title(NewsStory story);
 
-        /** The headline as it was written; empty when it is the same. */
+        /** The headline as it was written; empty when that is what {@link #title} says. */
         String original(NewsStory story);
 
         boolean isNew(NewsStory story);
@@ -52,7 +52,9 @@ final class StoryRow extends Region {
     private final Voice voice;
     private final Circle dot = new Circle(DOT / 2);
     private final Label time = new Label();
-    private final Label title = new Label();
+    private final Label notice = notice();
+    /** The headline over several lines, and the one that ends in an ellipsis where it is too long for its line. */
+    private final Label title = new Label(), line = new Label();
     private final HBox values = new HBox(10);
     private final Label source = new Label();
     private NewsStory story;
@@ -65,11 +67,21 @@ final class StoryRow extends Region {
         dot.setManaged(false);
         time.getStyleClass().add("story-time");
         title.getStyleClass().add("story-title");
+        line.getStyleClass().add("story-title");
         title.setWrapText(true);
         title.setAlignment(Pos.TOP_LEFT);
         source.getStyleClass().add("story-source");
         values.setAlignment(Pos.CENTER_RIGHT);
-        getChildren().addAll(dot, time, title, values, source);
+        getChildren().addAll(dot, time, notice, title, line, values, source);
+    }
+
+    /** The mark of a notice a company had to publish at once. */
+    static Label notice() {
+        Label label = new Label("Ad hoc");
+        label.getStyleClass().add("story-notice");
+        label.setMinWidth(Region.USE_PREF_SIZE);
+        label.setTooltip(new Tooltip("Pflichtmitteilung: Das Unternehmen musste sie sofort veröffentlichen, weil sie den Kurs bewegen kann."));
+        return label;
     }
 
     /** @param dated true when a caption above tells the day */
@@ -83,11 +95,15 @@ final class StoryRow extends Region {
     void refresh() {
         if (story == null) return;
         dot.setVisible(voice.isNew(story));
+        notice.setVisible(story.mandatory());
         time.setText(dated ? StoryTimes.clock(story.time(), story.lead().precision(), voice.zone())
                 : StoryTimes.brief(story.time(), story.lead().precision(), voice.now(), voice.zone()));
         String text = voice.title(story);
-        title.setText(text);
-        title.setTooltip(new Tooltip(tip(story, text)));
+        Tooltip tip = new Tooltip(tip(story, text));
+        for (Label label : List.of(title, line)) {
+            label.setText(text);
+            label.setTooltip(tip);
+        }
         List<String> publishers = story.publishers();
         source.setText((story.rumour() ? "Gerücht · " : "") + (publishers.isEmpty() ? "" : publishers.size() == 1 ? publishers.getFirst() : publishers.size() + " Quellen"));
         source.setTooltip(publishers.size() < 2 ? null : new Tooltip(String.join(", ", publishers)));
@@ -152,6 +168,8 @@ final class StoryRow extends Region {
     @Override protected void layoutChildren() {
         double width = getWidth(), height = getHeight();
         double left = SIDE + DOT + 6;
+        title.setVisible(!wide(width));
+        line.setVisible(wide(width));
         if (wide(width)) {
             dot.setCenterX(SIDE + DOT / 2);
             dot.setCenterY(height / 2);
@@ -162,9 +180,12 @@ final class StoryRow extends Region {
             values.setVisible(true);
             values.resizeRelocate(room - shares, 0, shares, height);
             double from = left + TIME + GAP;
+            if (notice.isVisible()) {
+                place(notice, from, Math.ceil(notice.prefWidth(-1)), height);
+                from += Math.ceil(notice.prefWidth(-1)) + GAP;
+            }
             double end = shares > 0 ? room - shares - GAP : room;
-            double text = line();
-            title.resizeRelocate(from, Math.round((height - text) / 2), Math.max(0, end - from), text);
+            place(line, from, Math.max(0, end - from), height);
             return;
         }
         double inner = narrowTitle(width);
@@ -178,6 +199,11 @@ final class StoryRow extends Region {
         time.resizeRelocate(left, y, clock, below);
         double shares = Math.ceil(values.prefWidth(-1));
         double at = left + clock + (clock > 0 ? GAP : 0);
+        if (notice.isVisible()) {
+            double wide = Math.ceil(notice.prefWidth(-1)), high = Math.ceil(notice.prefHeight(-1));
+            notice.resizeRelocate(at, y + Math.round((below - high) / 2), wide, high);
+            at += wide + GAP;
+        }
         double room = width - SIDE - at;
         // The securities say more than the name of an agency, so that one gives way first.
         boolean fits = shares > 0 && shares <= room;
@@ -198,7 +224,7 @@ final class StoryRow extends Region {
 
     /** The height of one line of the headline. */
     private double line() {
-        return Math.ceil(time.prefHeight(-1)) + 1;
+        return Math.ceil(line.prefHeight(-1));
     }
 
     private double below() {

@@ -87,17 +87,24 @@ class NewsDeskTest {
     private final List<List<PublicNews.Headline>> pages = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final java.util.Queue<PublicNews.Listing> lists = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private final List<Integer> pagesRead = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** What was read of the site, one after the other, and what happens while the next list is read. */
+    private final List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.concurrent.atomic.AtomicReference<Runnable> meanwhile = new java.util.concurrent.atomic.AtomicReference<>(() -> { });
     private volatile String refusal = "";
 
     private final PublicNews site = new PublicNews() {
         @Override public Page about(String isin, Kind kind, int page) {
             if (!refusal.isEmpty()) throw new IllegalStateException(refusal);
             pagesRead.add(page);
+            order.add("security");
             return page < pages.size() ? new Page(pages.get(page), page + 1 < pages.size()) : new Page(List.of(), false);
         }
 
         @Override public java.util.Optional<Listing> next(boolean everything) {
-            return java.util.Optional.ofNullable(lists.poll());
+            Listing list = lists.poll();
+            if (list != null) order.add(list.category());
+            meanwhile.getAndSet(() -> { }).run();
+            return java.util.Optional.ofNullable(list);
         }
     };
 
@@ -252,6 +259,27 @@ class NewsDeskTest {
         assertFalse(titles(desk).contains("Mustermotoren vor hundert Jahren"));
     }
 
+    @Test void whereTheSiteHasNoMoreTheArchiveGoesOn() {
+        Instant earlier = clock.now.minus(Duration.ofDays(40));
+        shelf.add(earlier.atZone(BERLIN).toLocalDate(), List.of(NewsReport.of(new NewsHeadline("a", earlier, "Mustermotoren eröffnet Museum", "Agentur"), earlier)));
+        pages.add(List.of(listed("p1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(3))));
+        NewsDesk desk = desk(look());
+        desk.about(SHARE);
+        await(() -> titles(desk).contains("Mustermotoren hebt Prognose an"));
+        for (int step = 1; step <= 2; step++) {
+            LocalDate wanted = desk.board().reach().minusDays(14);
+            desk.olderAbout(SHARE);
+            await(() -> desk.board().reach().equals(wanted));
+        }
+        assertTrue(titles(desk).contains("Mustermotoren eröffnet Museum"));
+        assertEquals(List.of(0), pagesRead);
+        LocalDate before = desk.board().reach();
+        // A bond has no page of its own there.
+        desk.olderAbout(new Instrument("X", "Musteranleihe", "", "EUR", "DE0000000009", "", java.math.BigDecimal.ONE, List.of(), "", "Anleihe"));
+        await(() -> desk.board().reach().isBefore(before));
+        assertEquals(List.of(0), pagesRead);
+    }
+
     @Test void aHeadlineReadOnAPageFirstBecomesTheBrokersReportLater() {
         pages.add(List.of(listed("p1", "ROUNDUP: Mustermotoren hebt Prognose an", Duration.ofMinutes(3))));
         lists.add(new PublicNews.Listing("Top News", List.of(listed("p1", "ROUNDUP: Mustermotoren hebt Prognose an", Duration.ofMinutes(3)))));
@@ -275,6 +303,33 @@ class NewsDeskTest {
         assertEquals(List.of("comdirect-web:m1"), ids(StoryFilter.of(Scope.ALL).withThemes(Set.of(StoryFilter.category("Marktberichte"))), all, Focus.none()));
         assertEquals(List.of("n1"), ids(StoryFilter.of(Scope.ALL).withThemes(Set.of(StoryFilter.category("USA"), "Übernahmen")), all, Focus.none()));
         assertEquals(List.of(), ids(StoryFilter.of(Scope.ALL).withThemes(Set.of("USA")), all, Focus.none()), "a theme is no category");
+    }
+
+    @Test void theCategoriesAreThereSoonAfterTheStartAndASecurityDoesNotWaitForThem() {
+        List<String> names = List.of("Adhoc", "DAX und MDAX", "Konjunktur", "Marktberichte", "Top News", "USA");
+        names.forEach(this::list);
+        NewsDesk desk = desk(look());
+        await(() -> desk.board().categories().equals(names));
+
+        // The user opens a share while categories nobody has read yet are on their way.
+        List.of("Fonds", "Politik", "Rohstoffe").forEach(this::list);
+        order.clear();
+        pages.add(List.of());
+        meanwhile.set(() -> desk.about(SHARE));
+        desk.readSite();
+        await(() -> order.size() == 4);
+        assertEquals(List.of("Fonds", "security", "Politik", "Rohstoffe"), order);
+
+        // From then on two at a time.
+        names.forEach(this::list);
+        order.clear();
+        desk.readSite();
+        settle(desk);
+        assertEquals(names.subList(0, 2), order);
+    }
+
+    private void list(String category) {
+        lists.add(new PublicNews.Listing(category, List.of(listed("m-" + category, "Aktien Frankfurt Schluss: Dax kaum verändert", Duration.ofHours(9)))));
     }
 
     @Test void aSiteThatRefusesIsNamedAndTakesNothingAway() {

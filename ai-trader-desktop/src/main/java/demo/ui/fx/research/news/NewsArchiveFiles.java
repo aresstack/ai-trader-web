@@ -111,6 +111,7 @@ final class NewsArchiveFiles implements NewsArchive {
         }
         texts(node, "instruments", report.instruments());
         texts(node, "countries", report.countries());
+        texts(node, "categories", report.categories());
         if (!report.links().isEmpty()) {
             ArrayNode links = node.putArray("links");
             for (NewsLink link : report.links()) links.addObject().put("scope", link.scope().name()).put("key", link.key()).put("certain", link.certain());
@@ -137,7 +138,7 @@ final class NewsArchiveFiles implements NewsArchive {
         return new NewsReport(node.path("id").asText(), node.path("title").asText(), node.path("teaser").asText(""), node.path("language").asText(""),
                 Instant.parse(node.path("time").asText()), NewsTimePrecision.valueOf(node.path("precision").asText(NewsTimePrecision.EXACT.name())),
                 Instant.parse(node.path("seen").asText()), NewsKind.valueOf(node.path("kind").asText(NewsKind.NEWS.name())), carriers,
-                texts(node.path("instruments")), links, texts(node.path("countries")));
+                texts(node.path("instruments")), links, texts(node.path("countries")), texts(node.path("categories")));
     }
 
     private static List<String> texts(JsonNode array) {

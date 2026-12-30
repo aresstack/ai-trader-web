@@ -48,6 +48,8 @@ final class StoryList extends ListView<StoryList.Row> {
     private final Set<Cell> cells = Collections.newSetFromMap(new WeakHashMap<>());
     private VirtualFlow<?> watched;
     private boolean arranging;
+    /** So many rows answer what the window was asked for; what else matters stands below them. */
+    private int found;
 
     /** @param onSeen told the headlines on screen once the list rests, so that only those are translated */
     StoryList(StoryRow.Voice voice, Consumer<Collection<String>> onSeen) {
@@ -73,7 +75,7 @@ final class StoryList extends ListView<StoryList.Row> {
         onOpen = handler;
     }
 
-    /** Called when the user has come near the end of the list. */
+    /** Called when the end of what the window was asked for comes in sight. */
     void setOnEnd(Runnable handler) {
         onEnd = handler;
     }
@@ -91,6 +93,7 @@ final class StoryList extends ListView<StoryList.Row> {
                 first = false;
             }
         }
+        found = page.found().size();
         resting.playFromStart();
         if (rows.equals(getItems())) {
             update();
@@ -213,7 +216,7 @@ final class StoryList extends ListView<StoryList.Row> {
         Set<String> titles = new LinkedHashSet<>();
         for (int k = Math.max(0, first); k <= last; k++) titles.add(getItems().get(k).story().lead().title());
         if (!titles.isEmpty()) onSeen.accept(titles);
-        if (last >= 0 && last >= getItems().size() - AHEAD) onEnd.run();
+        if (last >= 0 && last >= found - AHEAD) onEnd.run();
     }
 
     /** Says again which headlines are on screen, e.g. once translating is possible again. */

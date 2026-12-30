@@ -47,6 +47,7 @@ final class StoryReader extends BorderPane {
     private final StoryRow.Voice voice;
     private final ArticleTexts texts;
     private final NewsInGerman german;
+    private final Label notice = StoryRow.notice();
     private final Label kind = new Label();
     private final Label title = new Label();
     private final Hyperlink language = new Hyperlink();
@@ -57,6 +58,7 @@ final class StoryReader extends BorderPane {
     private final Label note = new Label();
     private final Hyperlink onward = new Hyperlink();
     private final Label why = new Label();
+    private final Label filed = new Label();
     private final Label sourcesTitle = new Label("Quellen");
     private final GridPane sources = new GridPane();
     private final VBox page = new VBox(9);
@@ -96,11 +98,14 @@ final class StoryReader extends BorderPane {
         why.getStyleClass().add("story-note");
         why.setWrapText(true);
         why.setMinHeight(Region.USE_PREF_SIZE);
+        filed.getStyleClass().add("story-note");
+        filed.setWrapText(true);
+        filed.setMinHeight(Region.USE_PREF_SIZE);
         sourcesTitle.getStyleClass().add("story-section");
         sources.setHgap(10);
         sources.setVgap(3);
         page.getStyleClass().add("story-page");
-        page.getChildren().addAll(kind, title, language, values, brief, inGerman, body, note, onward, why, sourcesTitle, sources);
+        page.getChildren().addAll(new HBox(8, notice, kind), title, language, values, brief, inGerman, body, note, onward, why, filed, sourcesTitle, sources);
         for (Node part : page.getChildren()) part.managedProperty().bind(part.visibleProperty());
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -175,13 +180,15 @@ final class StoryReader extends BorderPane {
     /** Writes everything again, e.g. because a translation came in. */
     void write() {
         if (story == null) return;
-        String written = HeadlineReader.plain(story.lead().title());
         String shown = voice.title(story);
-        boolean translated = !shown.equals(written);
+        String written = voice.original(story);
+        boolean translated = !written.isEmpty();
         String when = StoryTimes.full(story.time(), story.lead().precision(), voice.now(), voice.zone());
         if (story.lead().precision() == NewsTimePrecision.OBSERVED) when = "zuerst gesehen: " + when;
         kind.setText((story.label().isEmpty() ? "" : story.label() + " · ") + (story.rumour() ? "Gerücht · " : "") + when);
-        title.setText(original ? written : shown);
+        notice.setVisible(story.mandatory());
+        notice.setManaged(story.mandatory());
+        title.setText(original && translated ? written : shown);
         language.setVisible(translated);
         language.setText(original ? "Auf Deutsch" : "Original");
         List<StoryValues.Value> shares = voice.values(story);
@@ -193,6 +200,8 @@ final class StoryReader extends BorderPane {
         writeText();
         why.setText(story.reasons().isEmpty() ? "" : (story.important() ? "Wichtig: " : "") + String.join(", ", story.reasons()));
         why.setVisible(!story.reasons().isEmpty());
+        filed.setText("Rubriken bei comdirect: " + String.join(", ", story.categories()));
+        filed.setVisible(!story.categories().isEmpty());
         writeSources();
     }
 
