@@ -476,6 +476,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 return chosen != null && chosen.requiresLimit() ? Numbers.positive(limit.getText()).orElse(null) : null;
             }
             @Override public Optional<OrderDraft> draft() { return OrderPreparationView.this.draft(false); }
+            @Override public PracticeExit exit() { return OrderPreparationView.this.exit(); }
             @Override public void enterQuantity(BigDecimal pieces) { quantity.setText(plain(pieces)); }
             @Override public void report(String text) { remark(text); }
         }, new PracticeDialogs(desk, accounts, this::window));

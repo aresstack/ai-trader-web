@@ -557,23 +557,40 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
      * May ask the market for an exchange rate, so it is not for the UI thread.
      */
     public PracticeCheck check(AccountId account, OrderDraft draft) {
+        return check(account, draft, null);
+    }
+
+    /** @param exit where the pieces of a purchase are to be sold again; {@code null} for none */
+    public PracticeCheck check(AccountId account, OrderDraft draft, PracticeExit exit) {
         PracticeMarket source = ready(account);
         Listing listing = draft.listing();
         PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
         readRate(source, instrument.currency(), clock.instant());
-        Expected expected = expected(quote(source, listing), draft.side(), draft.type(), draft.limit(), draft.stop());
+        QuoteSnapshot quote = quote(source, listing);
+        Expected expected = expected(quote, draft.side(), draft.type(), draft.limit(), draft.stop());
+        String refusal = refusal(draft, exit, expected(quote, draft.side(), OrderDraft.Type.MARKET, null, null));
         synchronized (this) {
             PracticeBook book = book(account);
             BigDecimal available = book.available(pricing);
             BigDecimal held = book.held(listing.instrumentId());
             BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
             List<PracticeCheck.Replaced> replaced = book.givingUp(PracticeOrder.Terms.of(draft));
-            if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced);
+            if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced,
+                    refusal);
             Optional<PracticeCheck.Costs> costs = book.charge(PracticeOrder.Terms.of(draft), instrument, expected.price(), clock.instant(), pricing)
                     .map(charge -> new PracticeCheck.Costs(charge.value(), charge.fee(), charge.assumed(), expected.price(), instrument.currency(),
                             expected.basis()));
             return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.",
-                    replaced);
+                    replaced, refusal);
+        }
+    }
+
+    private static String refusal(OrderDraft draft, PracticeExit exit, Expected now) {
+        try {
+            PracticeBook.afterwards(draft, exit, now == null ? null : now.price());
+            return "";
+        } catch (OrderRejectedException unfitting) {
+            return unfitting.getMessage();
         }
     }
 
@@ -948,6 +965,11 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
             }
         }, verdict.filled());
         PracticeOrder after = working(account, order.id());
+        if (verdict.filled() && after != null) {
+            // Only its exchange rate is missing; it is found again once that is there.
+            retryAt.put(key, now.plus(RETRY));
+            return false;
+        }
         // A long time comes in coarse candles first; its end is looked at again in finer ones with the next turn.
         return after == null || !unwatched(after.checkedUntil(), end(after, now), calendar) || catchUp(account, after, source, calendar, now, events);
     }

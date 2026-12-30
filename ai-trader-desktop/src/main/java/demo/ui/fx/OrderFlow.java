@@ -115,7 +115,8 @@ public final class OrderFlow {
     public void practise(OrderDraft draft, PracticeExit exit, String origin, String instrumentName) {
         run(account -> {
             // Refuses, like the order itself would, before anybody is asked.
-            PracticeCheck check = desk.practiceBroker().orElseThrow().check(account, draft);
+            PracticeCheck check = desk.practiceBroker().orElseThrow().check(account, draft, exit);
+            if (!check.refusal().isEmpty()) throw new IllegalArgumentException(check.refusal());
             OrderPreview preview = desk.previewPlace(account, draft, exit, origin, null, List.of());
             List<String> lines = new ArrayList<>(List.of(PracticeWords.overview(draft, exit, instrumentName, check)));
             notices(preview, lines);
