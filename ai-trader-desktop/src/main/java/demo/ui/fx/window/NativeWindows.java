@@ -54,6 +54,14 @@ public final class NativeWindows {
         return available() ? support().mainScreenScale() : 0;
     }
 
+    /**
+     * Lets another process bring its window to the front. Windows allows that only to the program in use, which can
+     * pass it on; a program the user has just started is that one.
+     */
+    public static void letComeUp(long process) {
+        if (available()) support().letComeUp(process);
+    }
+
     /** The identity Windows files the program's task bar button under; changing it loses pinned buttons. */
     public static final String PROCESS_IDENTITY = "aresstack.AiTrader";
 

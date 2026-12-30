@@ -86,6 +86,37 @@ class JsonSecurityInfoStoreTest {
         assertEquals(2, store.analystHistory("DE0007164600").size());
     }
 
+    /** An alarm has the ratings read every hour; a file for every hour in which nothing happened would be thousands a year. */
+    @Test void ratingsThatHaveNotChangedTakeThePlaceOfTheOnesReadBefore(@TempDir Path directory) throws Exception {
+        JsonSecurityInfoStore store = new JsonSecurityInfoStore(directory);
+        AnalystRating first = new AnalystRating("Bank A", LocalDate.of(2026, 12, 10), null, "Kaufen", null, new BigDecimal("280"), "EUR", ""),
+                second = new AnalystRating("Bank B", LocalDate.of(2026, 12, 19), null, "Neutral", null, new BigDecimal("240"), "EUR", "");
+        Instant morning = Instant.parse("2026-12-19T09:00:00Z");
+        for (int hour = 0; hour < 5; hour++) store.appendAnalysts(ratings(morning.plusSeconds(3600L * hour), List.of(first)));
+        store.appendAnalysts(ratings(morning.plusSeconds(3600L * 5), List.of(second, first)));
+        // Read twice within one second, and once more what it said in the morning: that is a change as well.
+        store.appendAnalysts(ratings(morning.plusSeconds(3600L * 5), List.of(second, first)));
+        store.appendAnalysts(ratings(morning.plusSeconds(3600L * 6), List.of(first)));
+        store.appendAnalysts(ratings(morning.plusSeconds(3600L * 6), List.of(second, first)));
+
+        List<AnalystOpinions> history = store.analystHistory("DE0007164600");
+        assertEquals(List.of(2, 1, 2, 1), history.stream().map(snapshot -> snapshot.ratings().size()).toList());
+        assertEquals(List.of(6L, 6L, 5L, 4L), history.stream().map(snapshot -> java.time.Duration.between(morning, snapshot.collectedAt()).toHours()).toList(),
+                "the last time it said so");
+        assertEquals(2, new JsonSecurityInfoStore(directory).latestAnalysts("DE0007164600").orElseThrow().ratings().size());
+
+        Path folder = directory.resolve("analysts").resolve("DE0007164600");
+        assertEquals(4, Files.list(folder).count());
+        Files.writeString(folder.resolve("20261220T090000Z.json"), "damaged");
+        assertEquals(2, store.latestAnalysts("DE0007164600").orElseThrow().ratings().size(), "the newest one that can be read");
+        store.appendAnalysts(ratings(morning.plusSeconds(3600L * 48), List.of(first)));
+        assertEquals(1, store.latestAnalysts("DE0007164600").orElseThrow().ratings().size());
+    }
+
+    private static AnalystOpinions ratings(Instant at, List<AnalystRating> ratings) {
+        return new AnalystOpinions("DE0007164600", "SAP SE", at, "Comdirect", "https://example.test/analysten", DataAvailability.AVAILABLE, true, null, ratings, null);
+    }
+
     @Test void keepsTheReportsOfAShareAndWhatIsKnownOfTheHouses(@TempDir Path directory) {
         JsonSecurityInfoStore store = new JsonSecurityInfoStore(directory);
         Instant read = Instant.parse("2026-12-30T05:30:00Z");

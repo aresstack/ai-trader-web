@@ -26,6 +26,7 @@ import java.util.Optional;
  */
 final class ChartPicture implements IdeaSource {
     static final String ID = "trend";
+    private static final String MARKET = "Der ganze Markt ", OLD_HIGH = "Vom Jahreshoch ";
     private final IdeaMarkets markets;
 
     ChartPicture(IdeaMarkets markets) {
@@ -69,6 +70,11 @@ final class ChartPicture implements IdeaSource {
         };
     }
 
+    /** Whether a statement is about more than the trend and the last movements of the share itself. */
+    static boolean beyond(IdeaReason reason) {
+        return reason.text().startsWith(MARKET) || reason.text().startsWith(OLD_HIGH);
+    }
+
     static void picture(Course course, IdeaSecurity security, Candidate.Builder idea, LocalDate today) {
         int last = course.last();
         String currency = security.currency();
@@ -96,7 +102,7 @@ final class ChartPicture implements IdeaSource {
         }
         double year = last >= 250 ? course.high[course.highest(last - 249, last)] : Double.NaN;
         if (year > 0 && price < year * 0.6) {
-            idea.but(new IdeaReason(ID, ReasonOrigin.CHART, "Vom Jahreshoch bei " + IdeaText.price(year, currency) + " fehlen "
+            idea.but(new IdeaReason(ID, ReasonOrigin.CHART, OLD_HIGH + "bei " + IdeaText.price(year, currency) + " fehlen "
                     + IdeaText.share((1 - price / year) * 100) + ", viele Käufer von damals warten auf einen Ausstieg.", basis, 6));
         }
     }
@@ -111,11 +117,11 @@ final class ChartPicture implements IdeaSource {
         String name = markets.indexName(market).isEmpty() ? "Gesamtmarkt" : markets.indexName(market);
         String basis = name + ", Tageskurse bis " + IdeaText.day(index.day(last), MarketDays.today(market, run.now()));
         if (index.downtrend(last)) {
-            return Optional.of(new IdeaReason(ID, ReasonOrigin.CHART, "Der ganze Markt fällt: Der " + name + " steht unter seinem fallenden 200-Tage-Schnitt.", basis, 8));
+            return Optional.of(new IdeaReason(ID, ReasonOrigin.CHART, MARKET + "fällt: Der " + name + " steht unter seinem fallenden 200-Tage-Schnitt.", basis, 8));
         }
         double fortnight = index.change(last, 10);
         if (fortnight <= -5) {
-            return Optional.of(new IdeaReason(ID, ReasonOrigin.CHART, "Der ganze Markt ist unter Druck: Der " + name + " hat in zwei Wochen "
+            return Optional.of(new IdeaReason(ID, ReasonOrigin.CHART, MARKET + "ist unter Druck: Der " + name + " hat in zwei Wochen "
                     + IdeaText.share(-fortnight) + " verloren.", basis, 6));
         }
         return Optional.empty();

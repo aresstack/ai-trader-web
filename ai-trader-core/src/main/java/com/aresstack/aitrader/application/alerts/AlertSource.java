@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Reports things that happen once: headlines, insider reports, new ratings. It is asked only while an alarm
  * waits for it. A source that learns of things by itself, e.g. of an executed order, hands them to
- * {@link AlertDesk#happened} instead.
+ * {@link AlertDesk#happened} or {@link AlertDesk#answered} instead.
  */
 public interface AlertSource {
     /** The name conditions ask for, e.g. {@link Happening#NEWS}. */
@@ -24,4 +24,12 @@ public interface AlertSource {
      * @throws RuntimeException when it cannot answer now; it is asked again later
      */
     List<Happening> read(List<Alert> waiting);
+
+    /**
+     * Why the last reading was no answer for this alarm, in a few words for the list of alarms, e.g. "keine
+     * Insidermeldungen für diesen Wert"; empty when it was one, be it that nothing has happened. Answers at once.
+     */
+    default String missing(Alert alert) {
+        return "";
+    }
 }

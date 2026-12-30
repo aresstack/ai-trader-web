@@ -30,7 +30,8 @@ final class ResearchPage extends SettingsPage {
         days = Controls.number(0, 365, settings.informerRefreshDays(), 1);
         days.setId("informer-days");
         section("Fundamentaldaten und Analysten").row("Aktualisieren, wenn älter als", "0 = nur manuell über das "
-                + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
+                + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar. "
+                + "Wartet ein Kursalarm auf neue Analystenbewertungen, werden die dieser Aktie werktags stündlich gelesen.",
                 days, new Label("Tage"));
         ratings = weight == null ? null : new RatingLimitFields(weight);
         if (ratings != null) ratings.addTo(section("Blasse Zeilen bei Analysten"));

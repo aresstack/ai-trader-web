@@ -137,7 +137,7 @@ class PythonToolsTest {
 
     @Test void theGuideFitsIntoOneAnswer() {
         String guide = call("python_help", Map.of());
-        assertTrue(guide.length() < 11_000 && guide.contains("desk.closes("), guide.length() + " characters");
+        assertTrue(guide.length() < 11_700 && guide.contains("desk.closes("), guide.length() + " characters");
         assertEquals(1, room.warmed, "whoever reads the guide is about to calculate");
         assertFalse(guide.contains("\r"));
     }

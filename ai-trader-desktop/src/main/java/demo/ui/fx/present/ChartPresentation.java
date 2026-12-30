@@ -25,8 +25,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The patterns a chart has recognised, what happened to its security and what is drawn into it, for an advisor to name
- * and to show: the chart moves to the pattern and draws its lines, as it does for the mouse. Which patterns the chart
+ * Where the security in a chart is heading, the patterns the chart has recognised, what happened to the security and what is
+ * drawn into it, for an advisor to name and to show: the chart moves to the pattern and draws its lines, as it does for the mouse. Which patterns the chart
  * looks for and whether the user hid them is left alone, so a chart with hidden patterns has none to show; the same
  * holds for the kinds of events at its time axis.
  */
@@ -59,7 +59,7 @@ public final class ChartPresentation implements Presentable {
     }
 
     @Override public String heading() {
-        return "Erkannte Muster, Ereignisse und Zeichnungen im Chart";
+        return "Trend, erkannte Muster, Ereignisse und Zeichnungen im Chart";
     }
 
     @Override public boolean loading() {
@@ -101,7 +101,7 @@ public final class ChartPresentation implements Presentable {
             // Whatever glows is listed, however many; it is what the conversation is about.
             most = Math.max(most, (int) marks.stream().filter(match -> glowing.containsKey(PatternLayer.id(match))).count());
         }
-        List<Item> items = new ArrayList<>();
+        List<Item> items = new ArrayList<>(view.trend().named());
         for (PatternMatch match : formations) items.add(item(match, candles, glowing));
         for (PatternMatch match : everything ? marks : marks.subList(0, Math.min(most, marks.size()))) {
             items.add(item(match, candles, glowing));
@@ -167,6 +167,8 @@ public final class ChartPresentation implements Presentable {
             chart.presentEvent(event.get().id());
             return Optional.of(new Spot(chart, () -> chart.eventMark(event.get().id())));
         }
+        Optional<Spot> trend = view.trend().spot(id, view.lookup("#chart-settings"));
+        if (trend.isPresent()) return trend;
         if (view.drawings().drawings().stream().anyMatch(drawing -> drawing.id().equals(id))) {
             chart.presentDrawing(id);
             return Optional.of(new Spot(chart, () -> chart.drawingArea(id)));

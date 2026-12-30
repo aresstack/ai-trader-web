@@ -7,15 +7,12 @@ import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
 import com.aresstack.aitrader.domain.AccountPosition;
-import com.aresstack.aitrader.domain.AggregationPeriod;
-import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
-import com.aresstack.aitrader.domain.trading.ObservationId;
 import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.cost.BreakEven;
@@ -28,7 +25,6 @@ import com.aresstack.aitrader.domain.trading.cost.PlannedOrder;
 import com.aresstack.aitrader.domain.trading.cost.SalePlan;
 import com.aresstack.aitrader.domain.trading.cost.SalePlanRequest;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
-import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.plan.ExitDecision;
@@ -37,16 +33,8 @@ import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.PositionStatus;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
-import com.aresstack.aitrader.domain.trading.strategy.Observation;
-import com.aresstack.aitrader.domain.trading.strategy.StrategyContext;
-import com.aresstack.aitrader.domain.trading.strategy.StrategyEvaluation;
-import com.aresstack.aitrader.domain.trading.strategy.StrategyIds;
-import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
-import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -67,22 +55,18 @@ import java.util.function.Consumer;
  */
 final class DefaultPositionMonitor implements PositionMonitor {
     private static final ZoneId DEFAULT_ZONE = ZoneId.of("Europe/Berlin");
-    private static final Duration BAR_CACHE = Duration.ofSeconds(30);
-
-    private record CachedBars(BarSeries series, Instant loadedAt) {
-    }
+    /** The depot of the bank is kept in euros, wherever a piece is traded. */
+    private static final String DEPOT_CURRENCY = "EUR";
 
     private final TradingEnvironment environment;
     private final TradePlans plans;
     private final TradingData data;
     private final CostPlanning costs;
-    private final StrategyAnalysis strategies;
+    private final PlanExits exits;
     private final Map<String, PositionStatus> statuses = new LinkedHashMap<>();
-    private final Map<String, Map<ObservationId, Observation>> known = new HashMap<>();
     private final Map<String, Map<String, ExitSignal>> raised = new HashMap<>();
     private final Map<String, ExitSignal> active = new HashMap<>();
     private final Map<String, PlannedOrder> drafts = new HashMap<>();
-    private final Map<String, CachedBars> bars = new HashMap<>();
     private final List<Consumer<PositionStatus>> listeners = new CopyOnWriteArrayList<>();
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final AtomicBoolean running = new AtomicBoolean();
@@ -96,7 +80,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
         this.plans = plans;
         this.data = data;
         this.costs = costs;
-        this.strategies = strategies;
+        exits = new PlanExits(environment, data, strategies);
         subscriptions.add(plans.onChange(plan -> refreshLater()));
         subscriptions.add(data.followAccount(state -> refreshLater()));
     }
@@ -185,11 +169,11 @@ final class DefaultPositionMonitor implements PositionMonitor {
             });
             statuses.clear();
             statuses.putAll(next);
-            known.keySet().retainAll(next.keySet());
             raised.keySet().retainAll(next.keySet());
             active.keySet().retainAll(next.keySet());
             drafts.keySet().retainAll(next.keySet());
         }
+        exits.retain(next.keySet());
         changed.forEach(status -> listeners.forEach(listener -> listener.accept(status)));
     }
 
@@ -230,7 +214,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
         PlanEvents calendarHints = events;
         if (calendarHints != null && listing != null) {
             try {
-                calendarHints.findings(plan, entryTime(plan), data.calendar(listing.exchangeId()), DEFAULT_ZONE).forEach(finding -> add(findings, finding));
+                calendarHints.findings(plan, PlanExits.since(plan), data.calendar(listing.exchangeId()), DEFAULT_ZONE).forEach(finding -> add(findings, finding));
             } catch (RuntimeException failure) {
                 add(findings, Finding.info(Finding.Codes.NOT_AVAILABLE, "Der Ereigniskalender konnte nicht geprüft werden: " + failure.getMessage()));
             }
@@ -239,7 +223,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
         Optional<Instant> nextCheck = Optional.empty();
         if (listing != null && position != null && total != null && total.signum() > 0 && position.averageCost() != null
                 && position.averageCost().signum() > 0) {
-            nextCheck = evaluateExits(plan, listing, position, total, now, findings);
+            nextCheck = evaluateExits(plan, listing, position, total, findings);
         } else if (total != null && total.signum() > 0) {
             findings.add(Finding.info(Finding.Codes.DATA_MISSING, "Einstandskurs oder Handelsplatz fehlen; die Ausstiegsregeln werden nicht ausgewertet."));
         }
@@ -261,25 +245,26 @@ final class DefaultPositionMonitor implements PositionMonitor {
             decision.findings().forEach(finding -> add(findings, finding));
         }
 
-        String currency = listing == null || listing.currency().isBlank() ? "EUR" : listing.currency();
         Optional<Money> unrealised = Optional.empty();
         Optional<BreakEven> breakEven = Optional.empty();
         if (total != null && total.signum() > 0 && position != null && position.averageCost() != null && listing != null) {
-            Money stake = new Money(position.averageCost().multiply(total), currency);
+            Money stake = new Money(position.averageCost().multiply(total), DEPOT_CURRENCY);
             String issuer = tariffIssuer(current, product);
             String group = tariffGroup(current, product);
-            Optional<BigDecimal> fresh = bid.fresh();
-            if (fresh.isPresent()) {
-                Money volume = new Money(fresh.get().multiply(total), currency);
+            Optional<Money> volume = bid.fresh().flatMap(price -> inDepot(price.multiply(total), listing));
+            if (volume.isPresent()) {
                 FeeQuote fee = costs.fee(new FeeRequest("", "", listing.exchangeId(), issuer, group, OrderDraft.Side.SELL,
-                        OrderDraft.Type.MARKET, total, volume, now, 1));
-                Optional<Money> cost = fee.total().filter(amount -> amount.currency().equals(currency));
-                if (cost.isPresent()) unrealised = Optional.of(volume.minus(cost.get()).minus(stake));
+                        OrderDraft.Type.MARKET, total, volume.get(), now, 1));
+                Optional<Money> cost = fee.total().filter(amount -> amount.currency().equals(DEPOT_CURRENCY));
+                if (cost.isPresent()) unrealised = Optional.of(volume.get().minus(cost.get()).minus(stake));
                 else add(findings, Finding.info(Finding.Codes.FEE_UNKNOWN, "Verkaufskosten unbekannt; das offene Ergebnis wird nicht als Nettowert ausgewiesen."));
+            } else if (bid.fresh().isPresent()) {
+                add(findings, Finding.info(Finding.Codes.DATA_MISSING, "Der Wechselkurs für " + listing.currency() + " fehlt; das offene Ergebnis bleibt offen."));
             }
             // The remainder is planned only after a partial sale has actually been executed.
             boolean partlySold = account != null && account.orders().stream().anyMatch(order -> soldSome(order, product));
-            if (partlySold) breakEven = breakEven(listing, issuer, group, position, total, stake, bid, now, findings);
+            Optional<Money> stakeThere = partlySold ? atVenue(stake, listing) : Optional.empty();
+            if (stakeThere.isPresent()) breakEven = breakEven(listing, issuer, group, total, stakeThere.get(), bid, now, findings);
         }
         add(findings, Finding.info(Finding.Codes.DATA_MISSING, "Das realisierte Ergebnis kommt aus der Handelshistorie und wird hier nicht geschätzt."));
         return new PositionStatus(plan, product, holdings, bid, nextCheck, open, breakEven, Optional.empty(), unrealised, signals, findings);
@@ -315,7 +300,23 @@ final class DefaultPositionMonitor implements PositionMonitor {
                 && order.executed() != null && order.executed().signum() > 0;
     }
 
-    private Optional<BreakEven> breakEven(Listing listing, String issuer, String group, AccountPosition position, BigDecimal total,
+    /** An amount at the prices of a venue, in the currency of the depot; empty without a rate. */
+    private Optional<Money> inDepot(BigDecimal amount, Listing listing) {
+        return rate(listing.currency(), DEPOT_CURRENCY).map(rate -> new Money(amount.multiply(rate), DEPOT_CURRENCY));
+    }
+
+    /** The other way round: what the pieces cost, in the currency they are sold in. */
+    private Optional<Money> atVenue(Money amount, Listing listing) {
+        String currency = listing.currency().isBlank() ? DEPOT_CURRENCY : listing.currency();
+        return rate(DEPOT_CURRENCY, currency).map(rate -> new Money(amount.amount().multiply(rate), currency));
+    }
+
+    private Optional<BigDecimal> rate(String from, String to) {
+        return from.isBlank() || from.equalsIgnoreCase(to) ? Optional.of(BigDecimal.ONE) : data.fxRate(from, to).known().filter(rate -> rate.signum() > 0);
+    }
+
+    /** @param stake what the pieces cost, in the currency of the venue */
+    private Optional<BreakEven> breakEven(Listing listing, String issuer, String group, BigDecimal total,
                                           Money stake, Sourced<BigDecimal> bid, Instant now, List<Finding> findings) {
         try {
             List<FifoLots.Lot> lots = List.of(new FifoLots.Lot("Bestand", null, total, stake.amount()));
@@ -328,79 +329,17 @@ final class DefaultPositionMonitor implements PositionMonitor {
         }
     }
 
-    /** Run the plan's exit rules on the product's bars and remember what they raised; returns the next scheduled check. */
-    private Optional<Instant> evaluateExits(TradePlan plan, Listing listing, AccountPosition position, BigDecimal total, Instant now,
-                                            List<Finding> findings) {
+    /** Ask the plan's exit rules and remember what they raised; returns the next scheduled check. */
+    private Optional<Instant> evaluateExits(TradePlan plan, Listing listing, AccountPosition position, BigDecimal total, List<Finding> findings) {
         String key = plan.id().value();
-        PlanVersion current = plan.current();
-        Instant entryTime = entryTime(plan);
         add(findings, Finding.info(Finding.Codes.DATA_MISSING, "Die Einstiegszeit ist aus der Produktwahl im Plan abgeleitet; die tatsächliche Ausführungszeit liefert die Handelshistorie."));
-        StrategyContext.Position held = new StrategyContext.Position(entryTime, position.averageCost(), total, position.averageCost().multiply(total));
-        List<StrategySpec> exits = new ArrayList<>(current.exits());
-        if (exits.stream().noneMatch(spec -> spec.strategyId().equals(StrategyIds.E5_THESIS_AND_DEADLINE))) {
-            strategies.defaults(StrategyIds.E5_THESIS_AND_DEADLINE).ifPresent(exits::add);
-        }
-        Map<ObservationId, Observation> remembered;
+        PlanExits.Said said = exits.evaluate(key, plan, new PlanExits.Held(listing, PlanExits.since(plan), position.averageCost(), DEPOT_CURRENCY, total));
+        said.findings().forEach(finding -> add(findings, finding));
         synchronized (this) {
-            remembered = new LinkedHashMap<>(known.getOrDefault(key, Map.of()));
+            Map<String, ExitSignal> all = raised.computeIfAbsent(key, ignored -> new LinkedHashMap<>());
+            said.signals().forEach(signal -> all.put(keyOf(signal), signal));
         }
-        Map<String, ExitSignal> fresh = new LinkedHashMap<>();
-        Instant nextCheck = null;
-        for (StrategySpec spec : exits) {
-            if (StrategyIds.E6_PRIORITY.equals(spec.strategyId())) continue;
-            BarSeries series = bars(listing, spec.signalInterval(), entryTime, now);
-            StrategyContext context = new StrategyContext(series, Optional.empty(), Optional.of(plan), Optional.of(held),
-                    List.copyOf(remembered.values()), data.calendar(listing.exchangeId()), now);
-            StrategyEvaluation evaluation = strategies.evaluate(spec, context);
-            for (Observation observation : evaluation.observations()) {
-                remembered.put(observation.id(), observation);
-                if (observation.state() == Observation.State.WATCHING && observation.endsAt() != null && observation.endsAt().isAfter(now)
-                        && (nextCheck == null || observation.endsAt().isBefore(nextCheck))) {
-                    nextCheck = observation.endsAt();
-                }
-            }
-            evaluation.findings().stream().filter(finding -> finding.severity() != Finding.Severity.INFO).forEach(finding -> add(findings, finding));
-            for (StrategySignal signal : evaluation.signals()) {
-                fresh.put(signal.observation().value(), toExit(plan.id(), spec, signal, total));
-            }
-        }
-        synchronized (this) {
-            known.put(key, remembered);
-            raised.computeIfAbsent(key, ignored -> new LinkedHashMap<>()).putAll(fresh);
-        }
-        return Optional.ofNullable(nextCheck);
-    }
-
-    private static Instant entryTime(TradePlan plan) {
-        return plan.versions().stream().filter(version -> version.product().isPresent()).findFirst()
-                .map(PlanVersion::createdAt).orElse(plan.current().createdAt());
-    }
-
-    private static ExitSignal toExit(PlanId plan, StrategySpec spec, StrategySignal signal, BigDecimal total) {
-        BigDecimal quantity = null;
-        if (signal.intent() == OrderIntent.PARTIAL_PROFIT) {
-            BigDecimal fraction = spec.parameters().getOrDefault("fractionPercent", BigDecimal.valueOf(50));
-            quantity = total.multiply(fraction).divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN).max(BigDecimal.ONE);
-        }
-        return new ExitSignal(plan, signal.observation(), signal.strategyId(), signal.intent(), quantity, signal.confirmedAt(),
-                signal.type() == StrategySignal.Type.EXIT, signal.explanation(), signal.findings());
-    }
-
-    private BarSeries bars(Listing listing, AggregationPeriod period, Instant entryTime, Instant now) {
-        String key = listing.id().value() + '|' + period;
-        synchronized (this) {
-            CachedBars cached = bars.get(key);
-            if (cached != null && Duration.between(cached.loadedAt(), now).compareTo(BAR_CACHE) < 0 && !now.isBefore(cached.loadedAt())) {
-                return cached.series();
-            }
-        }
-        int warmUp = period == AggregationPeriod.ONE_DAY ? 120 : 10;
-        LocalDate from = LocalDate.ofInstant(entryTime, DEFAULT_ZONE).minusDays(warmUp);
-        BarSeries series = data.bars(listing, new HistoryRequest(from, period));
-        synchronized (this) {
-            bars.put(key, new CachedBars(series, now));
-        }
-        return series;
+        return said.nextCheck();
     }
 
     // ── Decisions ───────────────────────────────────────────────
@@ -475,7 +414,9 @@ final class DefaultPositionMonitor implements PositionMonitor {
         try {
             BigDecimal total = holdings.total();
             PlanVersion current = plan.current();
-            List<FifoLots.Lot> lots = List.of(new FifoLots.Lot("Bestand", null, total, position.averageCost().multiply(total)));
+            Money stake = atVenue(new Money(position.averageCost().multiply(total), DEPOT_CURRENCY), listing)
+                    .orElseThrow(() -> new IllegalStateException("Der Wechselkurs für " + listing.currency() + " fehlt."));
+            List<FifoLots.Lot> lots = List.of(new FifoLots.Lot("Bestand", null, total, stake.amount()));
             InstrumentRef traded = current.product().orElse(null);
             SalePlanRequest request = new SalePlanRequest(listing, tariffIssuer(current, traded),
                     tariffGroup(current, traded), lots, List.of(),

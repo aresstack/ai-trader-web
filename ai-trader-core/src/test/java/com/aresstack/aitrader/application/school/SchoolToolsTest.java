@@ -137,6 +137,11 @@ class SchoolToolsTest {
         String howTo = call("school_howto", Map.of("question", "Wie finde ich einen Optionsschein?", "show", "true"));
         assertTrue(howTo.contains("Öffne die Suche für Optionsscheine."), howTo);
         assertEquals(List.of("howTo optionsschein-finden"), done);
+
+        String close = call("school_howto", Map.of("question", "Wie finde ich einen Optionsschein auf Quastenflosser?"));
+        assertTrue(close.contains("Öffne die Suche für Optionsscheine.") && close.contains("davon steht nichts darin: quastenflosser."), close);
+        assertFalse(howTo.contains("davon steht nichts darin"), howTo);
+        assertTrue(call("school_howto", Map.of("question", "Was ist ein Quastenflosser?")).startsWith("Dazu gibt es keine Anleitung."));
     }
 
     @Test void howOftenAPatternWasRightIsSaidWithItsTerm() throws Exception {
