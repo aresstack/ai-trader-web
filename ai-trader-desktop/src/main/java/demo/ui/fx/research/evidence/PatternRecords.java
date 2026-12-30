@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
 import com.aresstack.aitrader.domain.product.ProductKinds;
+import demo.ui.fx.ui.Ui;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
@@ -41,7 +42,7 @@ public final class PatternRecords {
      * @param lead       how many more of a hundred cases were right than without the pattern; NaN where nothing can be said
      * @param measurable whether the price moved otherwise than usual by more than chance
      * @param fits       false where it was measured with other tolerances or on other candles than the chart shows
-     * @param more       the statement in full
+     * @param more       the statement in full, with a line about warrants for somebody who trades them
      */
     public record Rate(String text, double lead, boolean measurable, boolean fits, String more) {
         /** The ones that were right by more than chance, then the others, each by their lead; the ones without a statement last. */
@@ -89,9 +90,10 @@ public final class PatternRecords {
         Evidence evidence = services.findOr(Evidence.class, Evidence.none());
         Situation situation = evidence.situation(isin());
         String reservation = reservation(evidence, period);
+        boolean warrants = EvidenceCard.warrants(services);
         Map<PatternKind, Rate> rates = new EnumMap<>(PatternKind.class);
         for (PatternKind kind : PatternKind.values()) {
-            evidence.closest(signal(kind), situation).ifPresent(report -> rates.put(kind, rate(report, reservation)));
+            evidence.closest(signal(kind), situation).ifPresent(report -> rates.put(kind, rate(report, reservation, warrants)));
         }
         return rates;
     }
@@ -106,14 +108,16 @@ public final class PatternRecords {
         return services.findOr(Evidence.class, Evidence.none()).observe(() -> Platform.runLater(changed));
     }
 
-    private static Rate rate(EvidenceReport report, String reservation) {
+    private static Rate rate(EvidenceReport report, String reservation, boolean warrants) {
         Outcome outcome = report.headline();
         Expectation expectation = report.subject().expectation();
         boolean said = outcome.enough() && expectation != Expectation.OPEN;
         double hits = outcome.hits(expectation), usual = outcome.usualHits(expectation);
+        String warrant = warrants ? EvidenceText.warrant(report, outcome) : "";
         return new Rate(said ? EvidenceText.share(hits) + " (" + EvidenceText.share(usual) + ")" : "–", said ? hits - usual : Double.NaN,
                 outcome.verdict() == Verdict.BETTER || outcome.verdict() == Verdict.WORSE, reservation.isEmpty(),
-                report.subject().label() + "\n" + (reservation.isEmpty() ? "" : reservation + "\n") + EvidenceText.sentence(report) + "\n" + EvidenceText.basisLine(report));
+                Ui.unitsKept(report.subject().label() + "\n" + (reservation.isEmpty() ? "" : reservation + "\n") + EvidenceText.sentence(report) + "\n"
+                        + (warrant.isEmpty() ? "" : warrant + "\n") + EvidenceText.basisLine(report)));
     }
 
     /** Why the figures are not quite about what the chart shows; empty when they are. */
