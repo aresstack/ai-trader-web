@@ -27,9 +27,9 @@ public enum CalendarSelection {
             case MINE -> item.mine();
             case IMPORTANT -> important(item);
             case REPORTS -> item.group() == CalendarItem.Group.REPORT;
-            case ECONOMY -> !item.group().company() && item.group() != CalendarItem.Group.EXPIRY;
+            case ECONOMY -> !item.group().security() && item.group() != CalendarItem.Group.EXPIRY;
             case DIVIDENDS -> item.group() == CalendarItem.Group.EX_DIVIDEND || item.group() == CalendarItem.Group.DIVIDEND_PAYMENT;
-            case EXPIRY -> item.group() == CalendarItem.Group.EXPIRY;
+            case EXPIRY -> item.group() == CalendarItem.Group.EXPIRY || item.group() == CalendarItem.Group.PRODUCT_END;
         };
     }
 

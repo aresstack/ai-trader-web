@@ -127,6 +127,11 @@ class DeskPracticeMarketTest {
         assertEquals(Optional.empty(), market().product(TURBO).orElseThrow().underlying(), "euros say nothing about a barrier in dollars");
         link = link.to(UNDERLYING, Optional.of(NASDAQ));
         assertEquals(new PracticeMarket.Product(terms("USD"), Optional.of(NASDAQ)), market().product(TURBO).orElseThrow());
+        // A barrier in pounds is no price in pence.
+        link = link.withTerms(terms("GBP"), Optional.empty(), MORNING).to(UNDERLYING, Optional.of(venue("DEMO-U@LON", "GBp")));
+        assertEquals(Optional.empty(), market().product(TURBO).orElseThrow().underlying());
+        link = link.to(UNDERLYING, Optional.of(venue("DEMO-U@LON", "GBP")));
+        assertTrue(market().product(TURBO).orElseThrow().underlying().isPresent());
         // An index is quoted in points, whatever currency its products are written in.
         link = link.withTerms(terms("EUR"), Optional.empty(), MORNING).to(INDEX, Optional.of(POINTS));
         assertEquals(Optional.of(POINTS), market().product(TURBO).orElseThrow().underlying());

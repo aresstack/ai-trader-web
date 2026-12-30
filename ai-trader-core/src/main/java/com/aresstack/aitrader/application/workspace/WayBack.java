@@ -94,6 +94,7 @@ final class WayBack {
             return new Workspace.Transition(next, events);
         }
         events.add(new PanelOpened(next.version(), back));
+        next = CentralWindows.withoutMaximized(next, id, events);
         if (!places(current).equals(places(after))) {
             return new Workspace.Transition(CentralWindows.bringBack(next, id, area.apply(current.perspectiveId()), events), events);
         }
