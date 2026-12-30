@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <rect x="56" y="22" width="408" height="64.8" fill-opacity="0.08" stroke="none"/>
+  <rect x="56" y="173.2" width="408" height="64.8" fill-opacity="0.08" stroke="none"/>
+  <line x1="56" y1="86.8" x2="464" y2="86.8" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <line x1="56" y1="173.2" x2="464" y2="173.2" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <line x1="56" y1="238" x2="464" y2="238" stroke-width="1" stroke-opacity="0.4"/>
+  <line x1="56" y1="22" x2="464" y2="22" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="48" y="27" font-size="14" text-anchor="end">100</text>
+  <text x="48" y="91.8" font-size="14" text-anchor="end">70</text>
+  <text x="48" y="178.2" font-size="14" text-anchor="end">30</text>
+  <text x="48" y="243" font-size="14" text-anchor="end">0</text>
+  <polyline points="56,125.7 62.1,122.6 68.2,116.7 74.4,116 80.5,110.8 86.6,108.5 92.7,106.2 98.2,107.9 103.6,113.8 109,120.1 114.5,124.5 119.9,128 125.4,134.3 131.5,134.2 137.6,137.8 143.7,140 149.8,142.3 156,146.7 162.1,151.6 168.2,159.8 174.3,164.7 180.4,169.4 186.6,174.5 192.7,178.7 198.8,186.2 204.9,190.2 211,193.4 217.2,195.5 223.3,201.3 229,192.2 234.7,187 240.4,178.2 246.1,173.4 251.8,166.7 258,156.3 264.1,153.6 270.2,143.9 276.3,135.3 282.4,128.1 288.6,119.2 294.7,114.7 300.8,109 306.9,106.4 313,104.6 319.2,102.8 325.3,101.9 331.1,95.1 336.9,90.1 342.8,80.7 348.6,78.2 354.4,73.9 360.3,69.3 366.1,67.4 372.2,64.8 378.3,72.4 384.4,75 390.6,78.2 396,78.9 401.4,88.4 406.9,90.5 412.3,97 417.8,102.1 423.2,108.4 429,109.6 434.9,115 440.7,117.9 446.5,119.8 452.3,118.2 458.2,126.6 464,125.7" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="66" y="56.6" font-size="14">überkauft: es ging schnell nach oben</text>
+  <text x="458" y="220.7" font-size="14" text-anchor="end">überverkauft: es ging schnell nach unten</text>
+</svg>

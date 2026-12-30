@@ -138,6 +138,63 @@ class EarningsHistoryTest {
         assertTrue(work.isEmpty(), "what was read lately is not read again");
     }
 
+    @Test void whatLackedPricesIsReadAgainOnceThereAreSome() {
+        boolean[] login = {false};
+        EarningsHistory history = history(documents(), figures(), (subject, market, sessions) -> login[0] ? bars(subject, market, sessions) : List.of());
+        history.request(COMPANY);
+        work.removeFirst().run();
+        assertTrue(history.usual(COMPANY).isEmpty());
+        history.request(COMPANY);
+        assertTrue(work.isEmpty(), "a gap alone is no reason to ask without end");
+
+        login[0] = true;
+        history.again();
+        work.removeFirst().run();
+
+        assertEquals(5.5, history.usual(COMPANY).orElseThrow(), 0.01);
+        assertTrue(work.isEmpty());
+        history.again();
+        assertTrue(work.isEmpty(), "what is complete waits until somebody asks for it");
+        history.request(COMPANY);
+        assertEquals(1, work.size());
+    }
+
+    @Test void aCompanyIsFoundByItsIsinAndByItsTicker() {
+        EventSubject byIsin = EventSubject.company("", "US000DEMO017", "Demo US Corp"), byTicker = EventSubject.ofSymbol("DMU");
+        EarningsHistory history = history(documents(), figures(), EarningsHistoryTest::bars);
+        history.request(byIsin);
+        work.removeFirst().run();
+        assertFalse(history.known(byIsin).orElseThrow().gap().isEmpty(), "the documents are filed under the ticker, which nobody knew yet");
+
+        history.request(EventSubject.company("DMU", "US000DEMO017", "Demo US Corp"));
+        work.removeFirst().run();
+
+        assertEquals(5.5, history.usual(byIsin).orElseThrow(), 0.01);
+        assertEquals(5.5, history.usual(byTicker).orElseThrow(), 0.01);
+        history.request(byTicker);
+        assertTrue(work.isEmpty(), "one company is read once, whatever name it is asked by");
+        assertTrue(history.known(EventSubject.company("DMU", "DE000DEMO109", "Demo AG")).isEmpty(), "in Frankfurt the same letters may mean another company");
+    }
+
+    @Test void aLoginWhileACompanyIsBeingReadIsNotMissed() {
+        boolean[] login = {false};
+        EarningsHistory[] history = new EarningsHistory[1];
+        int[] asked = {0};
+        history[0] = history(documents(), figures(), (subject, market, sessions) -> {
+            asked[0]++;
+            if (login[0]) return bars(subject, market, sessions);
+            // The login comes just after the prices were asked for.
+            login[0] = true;
+            history[0].again();
+            return List.of();
+        });
+        history[0].request(COMPANY);
+        work.removeFirst().run();
+
+        assertEquals(2, asked[0]);
+        assertEquals(5.5, history[0].usual(COMPANY).orElseThrow(), 0.01);
+    }
+
     @Test void theUsualMoveReachesTheWarning() {
         calendar.record(List.of(MarketEvent.earnings(COMPANY, EventTiming.us(LocalDate.of(2027, 1, 14), MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, EventSource.of("Finviz", NOW))));
         EarningsHistory history = history(documents(), figures(), EarningsHistoryTest::bars);
@@ -146,10 +203,12 @@ class EarningsHistoryTest {
         List<String> heard = new ArrayList<>();
         events.onChange(() -> heard.add("changed"));
 
+        assertTrue(events.history(share).isEmpty());
         events.prepare(share);
         work.removeFirst().run();
 
         assertEquals(List.of("changed"), heard);
+        assertEquals("üblich ±5,5 %, zuletzt −9 %", events.history(share).orElseThrow().shortText());
         assertEquals("Quartalszahlen am Donnerstag, 14. Januar, nach Börsenschluss (ab 22:00 Uhr). Üblich sind danach ±5,5 %.", events.nextReport(share).orElseThrow().sentence());
     }
 }

@@ -150,6 +150,13 @@ public final class DrawingLayer {
     /** The value of {@link #AUTHOR} for what an advisor drew. */
     public static final String ADVISOR = "advisor";
 
+    /** Set to {@code true} on what is drawn for a moment only, e.g. in a lesson: it is shown and never saved. */
+    public static final String PASSING = "passing";
+
+    public static boolean passing(Drawing drawing) {
+        return "true".equals(drawing.attribute(PASSING));
+    }
+
     /** Whether an advisor made the drawing. A drawing the user changes afterwards stays the advisor's. */
     public static boolean byAdvisor(Drawing drawing) {
         return ADVISOR.equals(drawing.attribute(AUTHOR));

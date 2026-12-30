@@ -6,8 +6,8 @@
   "needs": ["risiko/stueckzahl-berechnen"],
   "opening": "Wer für jeden riskierten Euro drei gewinnen kann, darf oft danebenliegen. Wir rechnen aus, wie oft.",
   "steps": [
-    {"say": "Unser Beispiel: Einstieg bei vierzig Euro, Stopp bei achtunddreißig, Ziel bei sechsundvierzig. Du riskierst zwei Euro für sechs, also drei zu eins."},
-    {"say": "Bei drei zu eins genügt es, wenn jeder vierte Handel klappt. Bei zwei zu eins ist es jeder dritte und bei eins zu eins die Hälfte."},
+    {"say": "Unser Beispiel: Einstieg bei vierzig Euro, Stopp bei achtunddreißig, Ziel bei sechsundvierzig. Du riskierst zwei Euro für sechs, also drei zu eins.", "picture": "chance-risiko.svg"},
+    {"say": "Bei drei zu eins genügt es, wenn jeder vierte Handel klappt. Bei zwei zu eins ist es jeder dritte und bei eins zu eins die Hälfte.", "picture": "chance-risiko.svg"},
     {"ask": "Du hast zehn Trades gemacht, sieben haben verloren. Drei haben gewonnen, jeder dreimal so viel, wie du riskiert hast, wie stehst du da?", "choices": ["Leicht im Plus", "Klar im Minus, ich lag ja meistens falsch", "Genau bei null"], "right": 0, "because": ["Genau. Neunmal gewonnen, siebenmal verloren, das sind zwei Einheiten mehr.", "Die Zahl der Treffer sagt allein gar nichts.", "Bei einem Treffer auf vier wärst du bei null. Hier waren es drei auf zehn."]},
     {"say": "Das Ziel muss aber erreichbar sein. Ein Ziel, das doppelt so weit weg liegt wie der nächste Widerstand, macht nur auf dem Papier ein gutes Verhältnis."},
     {"say": "Rechne auch umgekehrt. Ist bis zum nächsten Widerstand weniger Platz als bis zum Stopp, dann lass diesen Handel einfach aus."},

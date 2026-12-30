@@ -8,6 +8,9 @@ import com.aresstack.aitrader.domain.insider.InsiderRecord;
 import com.aresstack.aitrader.domain.insider.InsiderSummary;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.research.sources.SourceCatalog;
+import demo.ui.fx.setup.access.AccessHint;
+import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -102,7 +105,8 @@ public final class InsiderView extends BorderPane implements AutoCloseable {
         summary.setWrapText(true);
         summary.setPadding(new Insets(6, 8, 6, 8));
         configureTable();
-        VBox center = new VBox(summary, table);
+        VBox center = new VBox(AccessHint.of(SourceCatalog.SEC.id(), "Die SEC nennt Insidergeschäfte nur, wenn sie deinen Namen kennt.").then(this::refresh),
+                summary, table);
         VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);
         if (compact) table.setPrefHeight(220);
         setCenter(center);
@@ -352,9 +356,8 @@ public final class InsiderView extends BorderPane implements AutoCloseable {
         MenuItem assign = new MenuItem("US-Symbol zuordnen …");
         assign.setOnAction(event -> assignSymbol());
         MenuItem contact = new MenuItem("SEC-Kontaktangabe …");
-        contact.setOnAction(event -> {
-            if (MarketIntelUi.askSecContact(demo.ui.fx.export.ExportActions.window(this))) refresh();
-        });
+        contact.setOnAction(event -> Accesses.running().ifPresent(accesses ->
+                accesses.open(demo.ui.fx.export.ExportActions.window(this), SourceCatalog.SEC.id())));
         return List.of(paste, page, assign, contact);
     }
 

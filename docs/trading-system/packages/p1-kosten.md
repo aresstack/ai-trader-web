@@ -105,7 +105,9 @@ belegt abnehmen, nach Nettoerlös; dann Plätze ohne bekanntes Geldvolumen; dann
 einen Teil decken; dann Plätze mit unbekannter Gebühr; zuletzt Plätze ohne frischen Geldkurs.
 Einen Rang bekommen nur die ersten beiden Gruppen. `VenueComparison.best` nennt nur einen Platz,
 der die ganze Menge mit bekannter Gebühr abnimmt. Die Funktion arbeitet auf jedem `CostPlanning`
-und den Kursen aus `TradingData.quote`.
+und den Kursen aus `TradingData.quote`. Das Fenster „Börsenplätze“ vergleicht mit `VenueComparison.value`
+auch Käufe und rechnet Kurs und Gebühr in die Währung des Depots um, siehe
+[Kurse und Börsenplätze](../../oberflaeche/kurse-und-boersenplaetze.md).
 
 ## Tarifdatei
 

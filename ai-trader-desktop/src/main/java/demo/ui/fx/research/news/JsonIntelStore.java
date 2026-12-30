@@ -131,6 +131,7 @@ final class JsonIntelStore {
         if (item.publishedAt() != null) node.put("publishedAt", item.publishedAt().toString());
         if (item.publishedDay() != null) node.put("publishedDay", item.publishedDay().toString());
         node.put("firstSeen", item.firstSeen().toString());
+        if (!item.summary().isEmpty()) node.put("summary", item.summary());
         ArrayNode links = node.putArray("links");
         for (NewsLink link : item.links()) {
             links.addObject().put("scope", link.scope().name()).put("key", link.key()).put("certain", link.certain());
@@ -147,7 +148,7 @@ final class JsonIntelStore {
         return new ExternalNewsItem(node.path("provider").asText(), NewsKind.valueOf(node.path("kind").asText("NEWS")),
                 node.path("title").asText(), node.path("publisher").asText(""), node.path("language").asText(""),
                 node.path("url").asText(), instant(node, "publishedAt"), day(node, "publishedDay"),
-                Instant.parse(node.path("firstSeen").asText()), links);
+                Instant.parse(node.path("firstSeen").asText()), links, node.path("summary").asText(""));
     }
 
     private ObjectNode node(InsiderTransaction line) {

@@ -29,8 +29,10 @@
 
 /* ── The case: what stands beside the picture ─────────────── */
 .replay-side { -fx-background-color: -at-surface; -fx-border-color: transparent transparent transparent -at-border; -fx-padding: 14 14 14 14; }
-.replay-side:flat { -fx-border-color: -at-border transparent transparent transparent; -fx-padding: 10 12 10 12; }
-.replay-details { -fx-padding: 0 4 12 0; }
+.replay-details { -fx-padding: 0 4 12 0; -fx-spacing: 12; }
+.replay-actions { -fx-spacing: 8; }
+.replay-times { -fx-spacing: 6; }
+.replay-figures { -fx-hgap: 9; -fx-vgap: 7; }
 .replay-question { -fx-font-size: 15px; -fx-font-weight: bold; }
 .replay-event { -fx-background-color: -at-accent-soft; -fx-background-radius: 4; -fx-padding: 5 9 5 9; }
 .replay-event:quiet { -fx-background-color: transparent; -fx-padding: 0; -fx-text-fill: -at-text-muted; }
@@ -54,6 +56,52 @@
 .replay-progress { -fx-pref-height: 4; -fx-min-height: 4; -fx-max-height: 4; }
 .replay-progress > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 2; }
 .replay-progress > .bar { -fx-background-color: -at-text-muted; -fx-background-insets: 0; -fx-background-radius: 2; -fx-padding: 2; }
+
+/* Below the picture there is less room, so everything stands closer together. */
+.replay-side:flat { -fx-border-color: -at-border transparent transparent transparent; -fx-padding: 9 12 8 12; }
+.replay-side:flat .replay-details { -fx-padding: 0 4 8 0; -fx-spacing: 8; }
+.replay-side:flat .replay-actions { -fx-spacing: 6; }
+.replay-side:flat:low { -fx-padding: 7 12 5 12; }
+.replay-side:flat:low .replay-details { -fx-padding: 0 4 0 0; }
+.replay-side:flat .replay-question, .replay-side:flat .replay-verdict { -fx-font-size: 13px; }
+.replay-side:flat .replay-standing { -fx-font-size: 20px; }
+.replay-side:flat .replay-outcome { -fx-font-size: 22px; }
+.replay-side:flat .replay-euros { -fx-font-size: 13px; }
+.replay-side:flat .replay-figures { -fx-hgap: 7; -fx-vgap: 4; }
+.replay-side:flat .replay-figures .figure { -fx-font-size: 12px; }
+.replay-side:flat .button.replay-button { -fx-padding: 3 6 3 6; }
+.replay-side:flat .button.replay-main { -fx-min-height: 32; -fx-pref-height: 32; }
+.replay-side:flat .replay-times { -fx-spacing: 4; }
+.replay-side:flat .button.icon-button.replay-time { -fx-min-width: 30; -fx-pref-width: 30; -fx-max-width: 30; }
+
+/* ── The warrants to choose from, and what became of them ─── */
+.button.replay-offer { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border; -fx-background-radius: 5; -fx-border-radius: 5;
+    -fx-background-insets: 0; -fx-padding: 0; -fx-effect: null; }
+.button.replay-offer:open { -fx-cursor: hand; }
+.button.replay-offer:open:hover { -fx-background-color: -at-hover; -fx-border-color: -at-accent; }
+.button.replay-offer:open:pressed, .button.replay-offer:chosen { -fx-background-color: -at-accent-soft; -fx-border-color: -at-accent; }
+.replay-offers { -fx-spacing: 5; }
+.replay-offer-names { -fx-padding: 29 3 0 0; }
+.replay-offer-row { -fx-min-height: 19; -fx-pref-height: 19; }
+.replay-offer-name { -fx-font-size: 15px; -fx-font-weight: bold; -fx-graphic-text-gap: 5; -fx-alignment: center; -fx-min-height: 28; -fx-pref-height: 28; }
+.replay-offer-lines { -fx-padding: 0 0 4 0; }
+.replay-side:flat .replay-offers { -fx-spacing: 3; }
+.replay-side:flat:low .replay-offer-lines { -fx-padding: 0; }
+.replay-side:flat:low .replay-offer-names { -fx-padding: 25 3 0 0; }
+.replay-side:flat:low .replay-offer-row { -fx-min-height: 17; -fx-pref-height: 17; }
+.replay-side:flat:low .replay-offer-name { -fx-min-height: 24; -fx-pref-height: 24; -fx-font-size: 14px; }
+/* While there is something to choose the heads look like what they are, buttons. */
+.replay-offer:open .replay-offer-name { -fx-background-color: -at-accent; -fx-background-radius: 4 4 0 0; -fx-text-fill: white; }
+.replay-offer-figure { -fx-font-size: 12px; -fx-padding: 0; -fx-border-color: transparent; -fx-border-radius: 9; -fx-background-radius: 9; -fx-border-insets: 0 1 0 1; }
+/* What spoke against it. */
+.replay-offer-figure:flaw { -fx-background-color: -at-surface; -fx-background-insets: 0 1 0 1; -fx-border-color: -at-text; }
+.replay-race .zero { -fx-background-color: -at-border-strong; }
+.replay-race .pointer { -fx-background-color: -at-text-faint; }
+.replay-race .line { -fx-stroke: -at-text-faint; -fx-stroke-width: 1.6; -fx-stroke-line-join: round; -fx-fill: null; }
+.replay-race .line.own { -fx-stroke: -at-accent; -fx-stroke-width: 2.4; }
+.replay-race .head { -fx-fill: -at-text-faint; -fx-stroke: -at-surface; -fx-stroke-width: 1.5; }
+.replay-race .head.own { -fx-fill: -at-accent; }
+.replay-race .own-name { -fx-font-weight: bold; }
 
 /* ── What came of it ──────────────────────────────────────── */
 .replay-verdict { -fx-font-size: 15px; -fx-font-weight: bold; -fx-graphic-text-gap: 9; }

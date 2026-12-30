@@ -28,15 +28,20 @@ public final class CreditView extends Label {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final Supplier<ModelSettings> settings;
+    private final Runnable setUp;
     private final Tooltip tooltip = new Tooltip();
     private final Timeline again = new Timeline(new KeyFrame(EVERY, event -> refresh()));
     private Reading reading = Reading.of(State.NO_KEY);
     /** Counts the requests, so a late answer does not overwrite a newer one. */
     private long asked;
 
-    /** @param settings the model settings, asked when they are needed; null from it means there is nothing to show */
-    public CreditView(Supplier<ModelSettings> settings) {
+    /**
+     * @param settings the model settings, asked when they are needed; null from it means there is nothing to show
+     * @param setUp    leads to where the key for the credit is entered
+     */
+    public CreditView(Supplier<ModelSettings> settings, Runnable setUp) {
         this.settings = settings;
+        this.setUp = setUp;
         getStyleClass().add("advisor-credit");
         tooltip.setWrapText(true);
         tooltip.setMaxWidth(380);
@@ -99,7 +104,7 @@ public final class CreditView extends Label {
             KeyPage.open(OpenRouterCredits.TOP_UP_PAGE);
             return;
         }
-        CreditKeyDialog.show(current, getScene() == null ? null : getScene().getWindow(), this::tell);
+        setUp.run();
     }
 
     private void show(boolean offered) {

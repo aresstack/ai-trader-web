@@ -6,7 +6,7 @@
   "needs": ["order/market-oder-limit"],
   "opening": "Dieselbe Aktie kannst du an vielen Orten kaufen, und die Preise sind nicht überall gleich. Wir schauen nach, wo du gut aufgehoben bist.",
   "steps": [
-    {"say": "Hier siehst du alle Plätze für einen Wert auf einen Blick, mit Geld, Brief und Spanne.", "do": [{"open": {"window": "exchanges"}}]},
+    {"say": "Hier siehst du alle Plätze für einen Wert auf einen Blick, mit Geld, Brief und Spanne. Ganz oben steht, wo dein Kauf gerade am wenigsten kostet, die Gebühr schon eingerechnet.", "do": [{"open": {"window": "exchanges"}}]},
     {"say": "Die Heimatbörse ist meistens der beste Ort, solange sie offen ist. Dort treffen die meisten Käufer auf die meisten Verkäufer."},
     {"say": "Für deutsche Aktien ist das Xetra, werktags von neun bis halb sechs. Danach geht es an anderen Plätzen weiter, aber mit breiterer Spanne."},
     {"say": "Für US-Aktien ist New York das Herz, und dort geht es um halb vier nachmittags los. In den Wochen der Zeitumstellung verschiebt sich das um eine Stunde."},

@@ -4,9 +4,12 @@ import com.aresstack.aitrader.application.port.AnalystRatingsPort;
 import com.aresstack.aitrader.application.port.CompanyReportsPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.HouseComparison;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 
 import java.math.BigDecimal;
@@ -71,6 +74,14 @@ public final class JoinedSecurityInfo implements SecurityInfoPort {
         return partial(snapshot) && snapshot.collectedAt().plus(RETRY).isBefore(clock.instant());
     }
 
+    @Override public boolean mayHoldMore(SecurityFundamentals snapshot) {
+        return pages.mayHoldMore(snapshot);
+    }
+
+    @Override public boolean mayHoldMore(AnalystOpinions snapshot) {
+        return pages.mayHoldMore(snapshot);
+    }
+
     // ── Fundamentals ───────────────────────────────────────────
 
     @Override public SecurityFundamentals collectFundamentals(String isin) {
@@ -124,13 +135,15 @@ public final class JoinedSecurityInfo implements SecurityInfoPort {
     }
 
     private static List<FundamentalFigure> named(SecurityFundamentals page, int shift) {
-        List<FundamentalFigure> figures = new ArrayList<>();
+        // Two rows may turn out to be the same; what the page states first counts, unless it states nothing.
+        Map<String, FundamentalFigure> figures = new LinkedHashMap<>();
         for (FundamentalFigure figure : page.figures()) {
             FundamentalFigure common = FigureNames.common(figure);
-            figures.add(new FundamentalFigure(common.label(), shifted(common.period(), shift), common.value(), common.unit(), common.kind(),
-                    common.rawText(), common.origin().isEmpty() ? page.source() : common.origin()));
+            FundamentalFigure named = new FundamentalFigure(common.label(), shifted(common.period(), shift), common.value(), common.unit(), common.kind(),
+                    common.rawText(), common.origin().isEmpty() ? page.source() : common.origin());
+            figures.merge(named.label() + "|" + named.period(), named, (first, second) -> first.present() ? first : second);
         }
-        return figures;
+        return List.copyOf(figures.values());
     }
 
     private static String shifted(String period, int shift) {
@@ -270,6 +283,18 @@ public final class JoinedSecurityInfo implements SecurityInfoPort {
                 ? "Einzelne Bewertungen mit Kurszielen zeigt comdirect nach der Anmeldung" : page.error();
         return new AnalystOpinions(isin, other.name().isEmpty() ? page.name() : other.name(), other.collectedAt(), other.source(), other.sourceUrl(),
                 DataAvailability.AVAILABLE, false, other.providerConsensus(), other.ratings(), page.sections(), joined(other.error(), reason));
+    }
+
+    @Override public AnalystReport collectReport(String isin, AnalystRating rating) {
+        return pages.collectReport(isin, rating);
+    }
+
+    @Override public HouseComparison compareHouses(String isin, AnalystRating rating) {
+        return pages.compareHouses(isin, rating);
+    }
+
+    @Override public Duration pause() {
+        return pages.pause();
     }
 
     private static AnalystOpinions with(AnalystOpinions page, String note) {

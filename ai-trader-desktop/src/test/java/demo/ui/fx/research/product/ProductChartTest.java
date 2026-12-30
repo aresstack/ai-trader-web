@@ -77,7 +77,7 @@ class ProductChartTest {
     }
 
     private static MenuItem entry(List<? extends MenuItem> items, String start) {
-        return items.stream().filter(item -> item.getText().startsWith(start)).findFirst()
+        return items.stream().filter(item -> item.getText() != null && item.getText().startsWith(start)).findFirst()
                 .orElseThrow(() -> new AssertionError(start + " is missing in " + items.stream().map(MenuItem::getText).toList()));
     }
 

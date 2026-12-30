@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="262" y1="34" x2="262" y2="252" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.5"/>
+  <text x="262" y="24" font-size="15" text-anchor="middle">ein Jahr später</text>
+  <text x="16" y="83" font-size="15">Aktie</text>
+  <polyline points="180,86 262,86 262,70 344,70" fill="none" stroke="#3f8fd2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="180" y="76" font-size="15">100 $</text>
+  <text x="344" y="60" font-size="15" text-anchor="end">110 $</text>
+  <text x="464" y="83" font-size="16" text-anchor="end" font-weight="bold">+10 %</text>
+  <text x="16" y="157" font-size="15">ein Euro kostet</text>
+  <polyline points="180,160 262,160 262,144 344,144" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="180" y="150" font-size="15">1,00 $</text>
+  <text x="344" y="134" font-size="15" text-anchor="end">1,10 $</text>
+  <text x="464" y="157" font-size="16" text-anchor="end" font-weight="bold">+10 %</text>
+  <text x="16" y="231" font-size="15">dein Geld</text>
+  <polyline points="180,226 262,226 262,226 344,226" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="180" y="216" font-size="15">100 €</text>
+  <text x="344" y="216" font-size="15" text-anchor="end">100 €</text>
+  <text x="464" y="231" font-size="16" text-anchor="end" font-weight="bold">±0 %</text>
+</svg>

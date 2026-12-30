@@ -29,7 +29,7 @@
   },
   {
     "window": "exchanges",
-    "purpose": "Vergleicht, an welchem Handelsplatz du gerade am günstigsten kaufst und verkaufst.",
+    "purpose": "Sagt dir, wo deine Order gerade am wenigsten kostet oder am meisten bringt, mit Gebühr und in Euro.",
     "howto": ["guenstigste-boerse", "nur-frische-kurse", "handelsplatz-wechseln"],
     "lesson": "order/handelsplatz",
     "terms": ["Handelsplatz", "Spread", "Liquidität", "Heimatbörse"]
