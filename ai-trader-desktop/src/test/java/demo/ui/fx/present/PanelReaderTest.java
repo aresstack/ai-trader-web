@@ -1,5 +1,9 @@
 package demo.ui.fx.present;
 
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.panel.InstrumentActions;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Bounds;
@@ -9,6 +13,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -19,6 +24,7 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -37,6 +43,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -291,6 +298,30 @@ class PanelReaderTest {
         String style = onFx(() -> more.getItems().get(0).getStyle());
         assertTrue(style == null || style.isEmpty(), "and the mark is gone: " + style);
         assertEquals(List.of(), done);
+    }
+
+    @Test void findsAnEntryThatJoinsTheMenuOfARowWhenItOpens() throws Exception {
+        ResearchServices services = new ResearchServices();
+        InstrumentActions common = new InstrumentActions();
+        services.provide(InstrumentActions.class, common);
+        common.register("alarm", 200, clicked -> List.of(new MenuItem("Alarm …")));
+        onFx(() -> {
+            table.setRowFactory(unused -> {
+                TableRow<String[]> row = new TableRow<>();
+                ContextMenu menu = new ContextMenu(new MenuItem("Entfernen"));
+                InstrumentActions.attach(services, menu, () -> Optional.of(new InstrumentActions.Target(
+                        new Instrument("TEST1", "TEST Alpha", "Xetra", "EUR"), null, null, PanelKind.WATCHLIST, table)));
+                row.setContextMenu(menu);
+                return row;
+            });
+            table.refresh();
+            return null;
+        });
+        Thread.sleep(200);
+
+        String said = onFx(() -> look(true).point("Zeile 1 > Rechtsklick > Alarm …", ""));
+        assertTrue(said.startsWith("Geöffnet: Rechtsklick auf Zeile 1 in Tabelle, hervorgehoben darin: Alarm …"), said);
+        assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Zeile 1 > Rechtsklick > Verkaufen", "")));
     }
 
     @Test void theSecondFieldOfARangeIsCalledByTheCaptionOfTheFirst() throws Exception {

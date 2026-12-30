@@ -1,5 +1,6 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.panel.InstrumentActions;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckMenuItem;
@@ -554,7 +555,8 @@ final class Look {
             Row row = needed(first, "");
             List<String> entries = rest.subList(1, rest.size());
             ContextMenu known = row.grid().menu();
-            if (known != null) MenuGuide.check(known.getItems(), entries);
+            // What joins a menu when it opens is found then; until it is open nobody can say that an entry is missing.
+            if (known != null && !InstrumentActions.join(known)) MenuGuide.check(known.getItems(), entries);
             return () -> rightClick(row, entries);
         }
         // Of the frame's buttons only this one opens a menu; the others close or minimise the window when pressed.
