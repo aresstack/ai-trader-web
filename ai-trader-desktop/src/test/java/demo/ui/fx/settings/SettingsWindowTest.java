@@ -28,6 +28,7 @@ import demo.ui.fx.present.AdvisorRights;
 import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.setup.access.KeePassAccess;
 import demo.ui.fx.shell.SearchFieldWidth;
+import demo.ui.fx.theme.PriceMovement;
 import demo.ui.fx.theme.ProgramSize;
 import demo.ui.fx.theme.RowHeight;
 import demo.ui.fx.theme.ThemeManager;
@@ -79,7 +80,7 @@ class SettingsWindowTest extends PagesOnScreen {
                 "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
-        expected.put("appearance", List.of("theme", "program-size", "row-height", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
+        expected.put("appearance", List.of("theme", "price-colours", "price-glow", "program-size", "row-height", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
         List<String> chart = new ArrayList<>(List.of("default-indicator-profile", "timeframe-reset"));
         for (Timeframe timeframe : Timeframe.values()) {
             chart.add("timeframe-enabled-" + timeframe.name());
@@ -517,6 +518,24 @@ class SettingsWindowTest extends PagesOnScreen {
         assertEquals(110, this.<ComboBox<Integer>>control("program-size").getValue());
         assertTrue(shown(control("size-restart")), "still waits for the next start");
         act(() -> ThemeManager.get().selectRows(RowHeight.NORMAL));
+    }
+
+    @Test void howMovingPricesLookIsSeenAtOnce() throws Exception {
+        open("appearance", LARGE);
+        ComboBox<PriceMovement.Colours> colours = control("price-colours");
+        ComboBox<PriceMovement.Glow> glow = control("price-glow");
+        assertEquals("Rot und Grün", colours.getConverter().toString(colours.getValue()));
+        assertEquals("Nur bei Änderung", glow.getConverter().toString(glow.getValue()));
+        act(() -> colours.setValue(PriceMovement.Colours.RED_AND_BLUE));
+        act(() -> glow.setValue(PriceMovement.Glow.NEVER));
+        picture("settings-prices");
+        assertEquals(PriceMovement.Colours.RED_AND_BLUE, PriceMovement.get().colours(), "seen at once in every window");
+        assertEquals(PriceMovement.Glow.NEVER, PriceMovement.get().glow());
+        close();
+        open("appearance", LARGE);
+        assertEquals(PriceMovement.Colours.RED_AND_BLUE, this.<ComboBox<PriceMovement.Colours>>control("price-colours").getValue());
+        act(() -> this.<ComboBox<PriceMovement.Colours>>control("price-colours").setValue(PriceMovement.Colours.RED_AND_GREEN));
+        act(() -> this.<ComboBox<PriceMovement.Glow>>control("price-glow").setValue(PriceMovement.Glow.CHANGES));
     }
 
     @Test void theTabsAreReachableByKeyAndThePageIsRemembered() throws Exception {
