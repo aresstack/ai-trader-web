@@ -18,8 +18,9 @@ import java.util.Set;
 
 /**
  * Invented insider reports for the {@link DemoCompanies}: a handful of purchases, sales and one
- * grant per company within the last three months, repeatable for a given day. Persons and
- * amounts are made up; a symbol that is no demo company has no reports.
+ * grant per company within the last three months, repeatable for a given day; those of the American
+ * companies come from {@link DemoUsInsiders}. Persons and amounts are made up; a symbol that is no
+ * demo company has no reports.
  */
 public final class DemoInsiderTrades implements InsiderTradesPort {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
@@ -59,6 +60,8 @@ public final class DemoInsiderTrades implements InsiderTradesPort {
         String wanted = symbol == null ? "" : symbol.strip().toUpperCase(Locale.ROOT);
         DemoCompanies.Company company = DemoCompanies.bySymbol(wanted).orElse(null);
         if (company == null) return List.of();
+        DemoUsCompanies.Share american = DemoUsCompanies.byIsin(company.isin()).orElse(null);
+        if (american != null) return DemoUsInsiders.of(american, clock.instant());
         // The reports of every company lie within the last three months.
         int index = DemoCompanies.everywhere().indexOf(company) % DemoCompanies.all().size();
         LocalDate today = clock.instant().atZone(ZONE).toLocalDate();

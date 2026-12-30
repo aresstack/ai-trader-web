@@ -1,4 +1,4 @@
-/* "Unternehmen": all about a company in six tabs. Styles of the package demo.ui.fx.research.company only; every rule starts below .company. */
+/* "Unternehmen" and "Insidergeschäfte": all about a company. Styles of the package demo.ui.fx.research.company only; every rule starts below .company. */
 
 .company .company-foot { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-padding: 1 8 1 14; -fx-min-height: 25; }
 
@@ -72,3 +72,17 @@
 .company .reading-text .text-area .scroll-pane .viewport { -fx-background-color: transparent; }
 .company .reading-text .text-area .content { -fx-background-color: transparent; -fx-background-insets: 0; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; }
 .company .other-call { -fx-padding: 2 4 2 0; }
+
+/* Insiders. A plus and a minus say what they did; green and red belong to the price. */
+.company .deal-sign .disc { -fx-fill: -at-text-muted; }
+.company .deal-sign .stroke { -fx-stroke: -at-bg; -fx-stroke-width: 1.7; -fx-stroke-line-cap: round; }
+.company .deal-sign.bought .disc { -fx-fill: -at-accent; }
+.company .deal-sign.bought .stroke { -fx-stroke: white; }
+.company .deal-sign.announced .disc { -fx-fill: transparent; -fx-stroke: -at-text-muted; }
+.company .deal-sign.announced .stroke { -fx-stroke: -at-text-muted; }
+.company .deal-sign.neutral .disc { -fx-fill: -at-text-faint; }
+.company .insider-line .function, .company .insider-line .second-figure { -fx-text-fill: -at-text-muted; }
+.company .insider-line:narrow .day, .company .insider-line:narrow .kind { -fx-text-fill: -at-text-muted; }
+.company .insider-line.aside .label { -fx-font-weight: normal; -fx-text-fill: -at-text-muted; }
+.company .list-more { -fx-padding: 8 14 14 14; -fx-spacing: 2; }
+.company .list-more .link-button { -fx-font-size: 12px; -fx-padding: 3 0; }

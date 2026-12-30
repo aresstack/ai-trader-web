@@ -9,12 +9,15 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Numbers and days the way they are said, not the way they are stored. */
 public final class BriefingText {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN);
     private static final DateTimeFormatter DAY_AND_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMAN);
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("dd.MM.yy", Locale.GERMAN);
+    /** The blanks at which a line must not end. */
+    private static final Pattern BEFORE_UNIT = Pattern.compile("(?<=\\d) (?=(?:Tsd|Mio|Mrd|Bio)\\.|[$€£¥%]|[A-Z]{3}\\b|Tagen?\\b|Jahr)|(?<=(?:Tsd|Mio|Mrd|Bio)\\.) (?=[$€£¥]|[A-Z]{3}\\b)");
 
     private BriefingText() {
     }
@@ -31,6 +34,11 @@ public final class BriefingText {
 
     public static String number(double value, int decimals) {
         return number(BigDecimal.valueOf(value), decimals);
+    }
+
+    /** A sentence for a label with several lines: none of them ends between a number and its unit, e.g. in "4,8 Mio. $". */
+    public static String unbroken(String text) {
+        return BEFORE_UNIT.matcher(text).replaceAll("\u00a0");
     }
 
     /** A move with its sign, e.g. "+1,8 %" or "−4,2 %". */

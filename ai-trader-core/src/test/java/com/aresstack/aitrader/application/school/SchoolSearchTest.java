@@ -20,7 +20,12 @@ class SchoolSearchTest {
             List.of(howTo("stopp-setzen", "Wie setze ich einen Stopp?", "Eine Stop-Order ins Orderfenster eintragen.", "Stop-Loss", "Verlust begrenzen"),
                     howTo("chart-oeffnen", "Wie öffne ich einen Chart?", "Oben ins Suchfeld tippen.", "Kursverlauf ansehen"),
                     howTo("alarm-setzen", "Wie lasse ich mich bei einem Kurs benachrichtigen?", "Rechtsklick in den Chart.", "Alarm setzen", "Kursalarm"),
-                    howTo("limit", "Wie kaufe ich zu einem festen Preis?", "Mit einer Limit-Order.", "Limit setzen")),
+                    howTo("limit", "Wie kaufe ich zu einem festen Preis?", "Mit einer Limit-Order.", "Limit setzen"),
+                    howTo("angefangene-order", "Wo ist meine angefangene Order hin?", "Sie steht noch im Orderfenster.", "Order verschwunden"),
+                    howTo("order-aufgeben", "Wie kaufe ich eine Aktie?", "Rechtsklick auf den Wert, dann Kaufen.", "Order aufgeben"),
+                    howTo("order-streichen", "Wie ändere oder streiche ich eine Order?", "Rechtsklick auf die Order.", "Order löschen"),
+                    howTo("schein-im-kurs", "Wie setze ich bei einem Schein Ziel und Stopp im Kurs der Aktie?", "Mit dem Umschalter daneben."),
+                    howTo("spalten", "Wie blende ich Spalten ein oder aus?", "Rechtsklick auf den Kopf der Tabelle.")),
             List.of());
     private final SchoolSearch search = new SchoolSearch(library);
 
@@ -50,6 +55,25 @@ class SchoolSearchTest {
 
     @Test void aWholeSentenceStillFindsTheClosestInstruction() {
         assertEquals("alarm-setzen", search.howTos("Kannst du mir einen Alarm geben, sobald Tesla wieder dreht?").getFirst().id());
+    }
+
+    @Test void aVerbInTwoPartsIsOneWord() {
+        assertEquals("order-aufgeben", search.howTos("Wie gebe ich eine Order auf?").getFirst().id());
+        assertEquals("order-aufgeben", search.howTos("Zeig mir, wie ich eine Order aufgebe.").getFirst().id());
+        assertEquals("spalten", search.howTos("Wie blendet man Spalten aus?").getFirst().id());
+        assertEquals("spalten", search.howTos("Spalten ausblenden").getFirst().id());
+    }
+
+    @Test void anotherWordForTheSameIsUnderstood() {
+        assertEquals("alarm-setzen", search.howTos("Wie richte ich einen Alarm ein?").getFirst().id());
+        assertEquals("order-streichen", search.howTos("Wie storniere ich meine Order?").getFirst().id());
+        assertEquals("chart-oeffnen", search.howTos("Wie mache ich den Chart auf?").getFirst().id());
+    }
+
+    @Test void whatIsCalledLikeTheQuestionComesBeforeWhatOnlyMentionsIt() {
+        assertEquals("stopp-setzen", search.howTos("Wie stelle ich den Stopp ein?").getFirst().id(), "not the one with Stopp among five other things");
+        assertEquals(List.of("stopp", "xylophon"), search.missing(library.howTo("limit").orElseThrow(), "Wie setze ich den Stopp auf dem Xylophon?"));
+        assertEquals(List.of(), search.missing(library.howTo("stopp-setzen").orElseThrow(), "Wie stelle ich den Stopp unter 200 ein?"));
     }
 
     @Test void aColumnTitleLeadsToItsTerm() {

@@ -95,7 +95,7 @@ final class VenueTable {
                 .explain(spread, "Abstand zwischen Geld und Brief in Prozent. So viel verlierst du, wenn du sofort wieder verkaufst.")
                 .explain(session, "Bis wann dort gehandelt wird oder ab wann wieder").explain(age, "Wie alt der Kurs ist")
                 .explain(volume, "Heute dort gehandelte Stücke").explain(change, "Veränderung seit dem Schluss des Vortags")
-                .explain(fee, "Gebühr dieser Order nach dem Tarif deiner Bank").explain(last, "Kurs des letzten Umsatzes")
+                .explain(fee, "Gebühr dieser Order nach der Preisliste deiner Bank").explain(last, "Kurs des letzten Umsatzes")
                 .explain(bidSize, "Stückzahl zum Geldkurs").explain(askSize, "Stückzahl zum Briefkurs")
                 .install();
         Confidential.stake(total);

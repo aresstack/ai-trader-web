@@ -189,7 +189,7 @@ public final class DemoPractice {
 
         /** The same figures as the demo's tariff, see {@link TradingFixtures}. */
         @Override public FeeQuote fee(FeeRequest request) {
-            boolean product = request.productGroup().equals("WARRANT") || request.productGroup().equals("CERTIFICATE");
+            boolean product = ProductType.issued(request.productGroup());
             boolean free = product && request.side() == OrderDraft.Side.SELL
                     && request.volume().amount().compareTo(new BigDecimal(TradingFixtures.FEE_THRESHOLD)) >= 0;
             String fee = free ? "0.00" : product ? TradingFixtures.SMALL_ORDER_FEE : TradingFixtures.SHARE_ORDER_FEE;

@@ -13,6 +13,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -213,7 +214,8 @@ public class TradePlanFeeCaseTest {
                 view.exitPlan().recalculateNow();
                 assertEquals("+50,00 €", text(view, "#exit-total-gross"));
                 assertTrue(text(view, "#exit-total-net").startsWith("unbekannt"), text(view, "#exit-total-net"));
-                assertTrue(text(view, "#exit-tariff").contains("noch nicht bestätigt"), text(view, "#exit-tariff"));
+                VBox said = (VBox) view.lookup("#exit-findings");
+                assertTrue(said.getChildren().stream().anyMatch(line -> ((Label) line).getText().contains("Die Preisliste ist nicht bestätigt")), "the page says why");
                 assertEquals("unbekannt", text(view, "#exit-break-even"));
                 view.close();
                 return null;

@@ -271,7 +271,7 @@ Answer answer = successors.await(situation, Duration.ofSeconds(30));    // warte
 `ProductSwitch` (`domain/product`) vergleicht beide Wege am letzten Tag des alten Scheins, bei Papieren ohne Ende in zwei
 Wochen: `cost()` sind beide Gebühren und die Spanne des neuen Papiers, `kept(aktie)` und `changed(aktie)` das Geld danach,
 `keepingBetter()` die Kurse der Aktie, bei denen Halten mehr bringt. Die Gebühr eines späteren Verkaufs ist nicht enthalten.
-Kennt das Preisverzeichnis keine Gebühr, zählt die übliche Annahme und heißt „geschätzt“. `SwitchText` macht daraus zwei Sätze:
+Kennt die [Preisliste](../domain/gebuehren.md) keine Gebühr, zählt die übliche Annahme und heißt „geschätzt“. `SwitchText` macht daraus zwei Sätze:
 
 > Der Wechsel kostet etwa 16,34 €: 10,00 € Gebühren und 6,34 € Spanne. Halten bringt nur mehr, wenn die Aktie am 22. März
 > über 106,51 € (+6,5 %) steht.
