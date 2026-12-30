@@ -65,7 +65,8 @@ public final class PythonTools {
     public static String guide() {
         try (InputStream in = PythonTools.class.getResourceAsStream("python-guide.md")) {
             if (in == null) throw new IllegalStateException("python-guide.md fehlt.");
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            // A checkout on Windows ends the lines differently.
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
