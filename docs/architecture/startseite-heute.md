@@ -46,6 +46,8 @@ Regeln, die für alle gelten:
   einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben, ist grau. Hat ein Wert im
   Depot heute noch keinen Kurs, zählt er für „heute“ mit null, nicht mit dem Gewinn von gestern.
 - Ohne Kurse behauptet keine Karte etwas: „Heute nichts, was sich aufdrängt“ steht erst da, wenn gesucht wurde.
+  Solange noch Kurse geladen oder ausgewertet werden oder eine Rechnung läuft, heißt es „Noch nichts, was sich
+  aufdrängt“, mit dem Grund daneben.
 - „Xetra öffnet in 2 Stunden“ und „Heute Feiertag in den USA“ kommen aus `VenueCalendars` und `TradingCalendar`.
 
 ## Sofort da

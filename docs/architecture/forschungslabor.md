@@ -44,11 +44,12 @@ Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
 | `volatility` | Schwankt der Kurs zurzeit stärker als üblich? | alles mit einem Kurs |
 | `hours` | Wann bewegt sich der Kurs am meisten? | alles mit einem Kurs |
 | `market` | Kommt die Bewegung vom Markt oder von der Aktie selbst? | Aktien |
+| `product` | Wie oft hätte sich so ein Schein gelohnt? | Optionsscheine, Knock-outs, Zertifikate |
 | `together` | Laufen die Werte im Gleichschritt? | Depot, Watchlists, kleine Indizes |
 
 - **Wovon sie handeln**, steht über den Fragen: das Wertpapier, das der Nutzer gerade ansieht. Der Name ist der Link zur
   Suche, und jedes Wertpapier lässt sich auf die Seite ziehen. Bei einem Schein oder Zertifikat zählt die Aktie dahinter
-  (`ProductLinks`), auch im Depot.
+  (`ProductLinks`), auch im Depot. Nur `product` fragt nach dem Papier selbst; seine Nummer steht hinter dem Namen.
 - **Dieselbe Frage zum selben Wert** ersetzt ihre frühere Antwort. Diese steht sofort da, bis die neue kommt.
 - **Was gerade nicht geht**, ist grau, und der Tooltip nennt den Grund.
 - **Berater** stellen dieselben Fragen mit `python_question`, das kostet kein selbst geschriebenes Skript. Ihre Antwort
@@ -66,6 +67,20 @@ Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
 
 So antwortet ein Skript: zuerst der Satz mit der Antwort, dann, wie viele Fälle dahinterstehen. „Üblicherweise“ heißt
 Median. Sind es zu wenige Fälle, sagt es das (`desk.DataError`) und rät nicht. Es beschreibt, was war, und empfiehlt nichts.
+
+### Wie `product` rechnet
+
+`desk.product(…)` gibt dem Skript als Tabelle, was ein Verkauf bei jedem Kurs der Aktie an jedem späteren Tag bringt. Das ist
+dieselbe Rechnung wie in den Fenstern (`ProductSituations`, `ProductCurve`), aber immer die eines Kaufs von jetzt: Ob der
+Nutzer das Papier hat und was er bezahlt hat, erfährt kein Skript. Das Skript lässt die Aktie von jetzt an laufen wie in
+jedem gleich langen Zeitraum der letzten zehn Jahre und liest in der Tabelle ab, was dabei herausgekommen wäre.
+
+- Gehalten wird bis zum letzten Tag, längstens ein Jahr; ein Papier ohne letzten Tag einen Monat. Die Tabelle nennt die
+  anderen Fristen.
+- Ob die Barriere unterwegs berührt wurde, sagen Tageshoch und Tagestief. Ein Knock-out zählt als Totalverlust.
+- Ein Faktor-Zertifikat rechnet mit der Bewegung jedes einzelnen Tages, höchstens drei Monate weit: Zinsen fehlen darin.
+- Ein Express-Zertifikat kann vorzeitig enden; dafür passt die Rechnung nicht, und das sagt die Antwort.
+- Die Zeiträume überschneiden sich, und die Aktie ist in ihnen meist gestiegen. Beides steht dabei.
 
 ## Abgeschottet
 

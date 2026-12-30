@@ -424,7 +424,7 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
                 .append(row.stake().map(TradingText::money).orElse(TradingText.UNKNOWN)).append('\n');
         text.append("Gebühren: ");
         if (row.fees().isEmpty()) text.append(TradingText.UNKNOWN);
-        for (FeeQuote fee : row.fees()) text.append(TradingText.fee(fee)).append(fee.tariffVersion().isEmpty() ? "" : " nach Tarif " + fee.tariffVersion()).append("; ");
+        for (FeeQuote fee : row.fees()) text.append(TradingText.fee(fee)).append(fee.tariffVersion().isEmpty() ? "" : " nach der Preisliste " + fee.tariffVersion()).append("; ");
         text.append('\n');
         List<Finding> notes = new ArrayList<>(row.rejections());
         notes.addAll(row.hints());

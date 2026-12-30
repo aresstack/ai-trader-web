@@ -105,7 +105,8 @@ final class IdeaReport {
     }
 
     private static String brief(PositionAdvice advice) {
-        return held(advice) + ": " + advice.title() + ". " + sentence(advice.sentence()) + stop(advice);
+        return held(advice) + ": " + advice.title() + ". " + sentence(advice.sentence()) + stop(advice)
+                + advice.warning().map(warning -> " Dagegen: " + sentence(warning.text())).orElse("");
     }
 
     private String brief(WatchIdea watch) {

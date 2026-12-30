@@ -102,7 +102,7 @@ final class WindowPictures {
         Rectangle2D seen = visible;
         if (node.getClip() != null) seen = common(node.localToScene(node.getClip().getBoundsInParent()), seen);
         if (seen == null) return;
-        if (node instanceof DockWidget) behind(node, seen);
+        if (node instanceof DockWidget || node.getStyleClass().contains("notice-card")) behind(node, seen);
         Reading reading = reading(node, around);
         for (Bounds place : Confidential.places(node)) cover(node.localToScene(place), seen, Why.MONEY);
         for (Bounds place : Confidential.names(node)) cover(node.localToScene(place), seen, Why.SECURITY);
@@ -116,8 +116,9 @@ final class WindowPictures {
             Why why = why(field.getText(), reading, false);
             // What it is an amount of stands behind the field.
             if (why == null && data.limit(field.getText() + " €")) why = Why.MONEY;
-            // Beside the user's money stands what the user thinks of it.
-            if (why == null && reading == Reading.NUMBERS && field.getText() != null && !field.getText().isBlank()) why = Why.PRIVATE;
+            // Beside the user's money stands what the user thinks of it, also of a security.
+            if (reading == Reading.NUMBERS && (why == null || why == Why.SECURITY) && field.getText() != null
+                    && data.besideNames(field.getText()).chars().anyMatch(Character::isLetter)) why = Why.PRIVATE;
             if (why != null) cover(field.localToScene(field.getLayoutBounds()), seen, why);
         } else if (node instanceof Labeled label) {
             Bounds words = words(label);
@@ -143,7 +144,7 @@ final class WindowPictures {
     private Why why(String said, Reading reading, boolean row) {
         if (said == null || said.isBlank()) return null;
         if (reading == Reading.ALL) return Why.PRIVATE;
-        if (reading == Reading.NUMBERS && said.chars().anyMatch(Character::isDigit)) return Why.MONEY;
+        if (reading == Reading.NUMBERS && data.besideNames(said).chars().anyMatch(Character::isDigit)) return Why.MONEY;
         if (data.limit(said)) return Why.MONEY;
         if (data.in(said, PersonalData.PRIVATE)) return Why.PRIVATE;
         if (data.in(said, PersonalData.SECURITIES) || row && reading == Reading.NUMBERS) return Why.SECURITY;
@@ -171,7 +172,7 @@ final class WindowPictures {
         if (area != null) covers.add(new Cover(area, why));
     }
 
-    /** Windows of the middle lie on each other: nothing is covered where the one behind cannot be seen. */
+    /** Windows of the middle lie on each other, and a notice on all of them: nothing is covered where what is behind cannot be seen. */
     private void behind(Node window, Rectangle2D seen) {
         Rectangle2D above = common(window.localToScene(window.getLayoutBounds()), seen);
         if (above == null || covers.isEmpty()) return;

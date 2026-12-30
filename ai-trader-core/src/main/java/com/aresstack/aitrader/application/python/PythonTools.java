@@ -42,7 +42,8 @@ public final class PythonTools {
                         + "Programms (lies vorher einmal python_help). Der Nutzer sieht das Ergebnis im Fenster Forschungslabor.",
                 "python", "rechne", "berechn", "ausrechn", "rechnung", "auswert", "korrel", "statistik", "regression", "simul", "backtest",
                 "monte carlo", "skript", "forschungslabor", "durchschnittlich", "wahrscheinlich", "üblicherweise", "normalerweise", "wie oft",
-                "wie tief", "wie weit", "wie lange", "schwankt", "schwankung", "volatil", "gleichschritt", "erholung", "rückgang", "basispreis"));
+                "wie tief", "wie weit", "wie lange", "schwankt", "schwankung", "volatil", "gleichschritt", "erholung", "rückgang", "basispreis",
+                "gelohnt"));
         toolbox.register(new DeskTool("python_question",
                 "Answers one of these frequent questions with a calculation that was checked before, without writing a script: "
                         + Arrays.stream(ReadyQuestion.values()).map(question -> question.id() + " (" + question.text() + ")").collect(Collectors.joining(", "))
@@ -50,6 +51,7 @@ public final class PythonTools {
                         + "where it fits.",
                 List.of(new DeskTool.Parameter("question", "The English word from the list above, e.g. setbacks.", DeskTool.Kind.TEXT, true),
                         new DeskTool.Parameter("name", "What it is about: a share by name, ISIN, WKN or US symbol, for a warrant the share behind it; "
+                                + "for " + ReadyQuestion.PRODUCT.id() + " the warrant, knock-out or certificate itself by WKN or ISIN; "
                                 + "for " + ReadyQuestion.TOGETHER.id() + " an index such as DAX or the name of a watchlist.", DeskTool.Kind.TEXT, true)),
                 arguments -> DeskToolResult.text(question(calculations, show, text(arguments, "question"), text(arguments, "name")))));
         toolbox.register(new DeskTool("python_run",

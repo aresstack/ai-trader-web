@@ -58,7 +58,7 @@ public final class VenueComparison {
         Money value = rate.get().convert(volume);
         // A rule in the currency of the venue is meant for its orders; without one the account's currency needs no conversion back.
         boolean own = tariff.rules().stream().anyMatch(rule -> rule.currency().equalsIgnoreCase(volume.currency()));
-        FeeQuote fee = inAccount(costs.fee(new FeeRequest("", "", venueNames(listing), issuer, productGroup, side, OrderDraft.Type.LIMIT,
+        FeeQuote fee = inAccount(costs.fee(new FeeRequest("", "", DirectTrading.names(listing, issuer), issuer, productGroup, side, OrderDraft.Type.LIMIT,
                 quantity, own ? volume : value, at, 1)), own ? rate.get() : null);
         Optional<Money> total = fee.total().map(amount -> side == OrderDraft.Side.BUY ? value.plus(amount) : value.minus(amount));
         return new OrderValue(volume, rate, Optional.of(value), fee, total);
@@ -67,12 +67,6 @@ public final class VenueComparison {
     private static FeeQuote inAccount(FeeQuote fee, ExchangeRate rate) {
         return rate == null || rate.same() ? fee : new FeeQuote(fee.status(), fee.brokerFee().map(rate::convert),
                 fee.thirdParty().map(rate::convert), fee.tariffVersion(), fee.ruleId(), fee.notes());
-    }
-
-    /** The venue by id and by name, so a tariff rule may use either. */
-    private static String venueNames(Listing listing) {
-        return listing.venue() == null || listing.venue().equals(listing.exchangeId()) ? listing.exchangeId()
-                : listing.exchangeId() + "|" + listing.venue();
     }
 
     /**
@@ -129,7 +123,7 @@ public final class VenueComparison {
                     Optional.empty(), findings);
         }
         Money gross = new Money(quantity.multiply(bid.get()), currency);
-        FeeQuote fee = costs.fee(new FeeRequest("", "", venueNames(listing), issuer, productGroup, OrderDraft.Side.SELL, null, quantity, gross, at, 1));
+        FeeQuote fee = costs.fee(new FeeRequest("", "", DirectTrading.names(listing, issuer), issuer, productGroup, OrderDraft.Side.SELL, null, quantity, gross, at, 1));
         findings.addAll(fee.notes());
         Optional<Money> net = fee.total().map(gross::minus);
 

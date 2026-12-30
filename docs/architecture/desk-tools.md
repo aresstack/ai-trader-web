@@ -102,6 +102,11 @@ toolbox.register(new DeskTool("alarm_list", …));
   fehlt es dem Berater. `DeskToolbox.undescribed()` nennt solche Themen, und `EveryWindowTest` lässt keines durch.
 - Ein Wort bis drei Buchstaben muss allein stehen (`rsi`), ein längeres zählt auch im Inneren (`muster` in Umkehrmuster). Mit
   `=` davor muss auch ein längeres allein stehen: `=schein` meint den Schein, nicht „wahrscheinlich“.
+- Ein Stern steht für irgendein Wort: `wie * ich` passt auf „Wie gebe ich eine Order auf?“ und „Wie finde ich …“. Kleine Wörter
+  dazwischen zählen nicht: `was ist ein` passt auch auf „Was ist denn eigentlich ein Put?“.
+- `AdvisorQuestionsTest` prüft am ganzen Programm rund sechzig Fragen, so wie man sie sagt, und welches Thema jede öffnen muss.
+  Wer Werkzeuge für ein neues Thema bringt, schreibt dort zwei oder drei Fragen dazu. Eine Antwort öffnet höchstens drei Themen
+  nach den Worten; wird der Test rot, hat ein neues Wort ein anderes Thema verdrängt.
 
 ## Server
 

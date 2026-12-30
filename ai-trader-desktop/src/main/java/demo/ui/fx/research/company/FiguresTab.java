@@ -327,13 +327,13 @@ final class FiguresTab extends TabContent {
     /** Why there is no balance sheet here, and where to go instead. */
     private void explain(SecurityForm kind) {
         String text = kind == null ? "" : switch (kind) {
-            case INDEX -> "Ein Index ist keine Firma. Bilanz, Dividende und Analysten gibt es bei seinen Werten.";
+            case INDEX -> "Ein Index ist keine Firma. Bilanz, Dividende und Analysten gibt es bei den Aktien darin.";
             case FUND -> "Ein Fonds ist keine Firma. Bilanz, Dividende und Analysten gibt es bei den Aktien darin.";
             case OTHER -> "Das ist keine Firma, deshalb gibt es keine Bilanz und keine Analysten.";
             default -> "";
         };
         form.setText(text);
-        instead.setText(kind == SecurityForm.INDEX ? "Werte ansehen" : "Was er enthält");
+        instead.setText(kind == SecurityForm.INDEX ? "Aktien ansehen" : "Was er enthält");
         instead.setOnAction(event -> page.open(kind == SecurityForm.INDEX ? PanelKind.INDICES : PanelKind.STOCK_BRIEFING));
         Bits.show(instead, kind == SecurityForm.INDEX || kind == SecurityForm.FUND);
         Bits.show(other, !text.isEmpty());

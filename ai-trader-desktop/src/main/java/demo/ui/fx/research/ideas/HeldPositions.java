@@ -2,10 +2,16 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ValueAccountPositions;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.product.ProductSituations;
+import com.aresstack.aitrader.application.trading.position.OwnPosition;
+import com.aresstack.aitrader.application.trading.position.PositionMarks;
+import com.aresstack.aitrader.application.trading.position.PositionRange;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.BrokerOrder;
@@ -21,8 +27,11 @@ import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductText;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.practice.PracticeDesk;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
 
@@ -49,7 +58,8 @@ import java.util.function.Supplier;
 
 /**
  * What the user holds, in the depot of the bank and in the practice accounts, as the ideas look at it: a warrant is
- * judged by the share behind it. Blocking, because names and underlyings are asked for.
+ * judged by the share behind it, and its stop and target are those of the plan, the alarm or the order that has them.
+ * Blocking, because names and underlyings are asked for.
  */
 final class HeldPositions implements Supplier<List<HeldPosition>> {
     private static final Duration PATIENCE = Duration.ofSeconds(10);
@@ -150,8 +160,8 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
         BrokerOrder target = sale(position.instrumentId(), order -> order.stop() == null && order.limit() != null);
         Listing venue = venue(instrument, stop != null ? stop : target);
         boolean known = venue != null;
-        return held(new Paper(instrument, venue), position.quantity(), gain == null ? null : gain.doubleValue(), known && stop != null ? stop.stop() : null,
-                known && target != null ? target.limit() : null, piece(position), currency, null, false, "");
+        return held(new Paper(instrument, venue), null, position.quantity(), gain == null ? null : gain.doubleValue(), known && stop != null ? stop.stop() : null,
+                known && target != null ? target.limit() : null, piece(position), currency, null, "");
     }
 
     /** What the bank values one share at, in the currency of the depot; {@code null} when it does not say. */
@@ -180,32 +190,38 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
     private HeldPosition position(PracticePosition position) {
         BigDecimal gain = position.resultPercent();
         LocalDate since = position.since() == null ? null : LocalDate.ofInstant(position.since(), IdeasView.ZONE);
-        return held(new Paper(position.instrument(), position.listing()), position.quantity(), gain == null ? null : gain.doubleValue(), position.stop(),
-                position.target(), position.bid(), position.listing().currency(), since, true, position.accountName());
+        return held(new Paper(position.instrument(), position.listing()), position.account(), position.quantity(), gain == null ? null : gain.doubleValue(), position.stop(),
+                position.target(), position.bid(), position.listing().currency(), since, position.accountName());
     }
 
     /**
-     * @param stop   the stop in the currency of what is held; {@code null} for none
-     * @param target the target in the currency of what is held; {@code null} for none
-     * @param price  what one piece is worth now, in {@code paid}; {@code null} when unknown
+     * @param account the practice account it lies in; {@code null} for the depot of the bank
+     * @param stop    the stop of a waiting order in the currency of what is held; {@code null} for none
+     * @param target  the target of a waiting order in the currency of what is held; {@code null} for none
+     * @param price   what one piece is worth now, in {@code paid}; {@code null} when unknown
      */
-    private HeldPosition held(Paper paper, BigDecimal quantity, Double gain, BigDecimal stop, BigDecimal target, BigDecimal price, String paid, LocalDate since,
-                              boolean practice, String depot) {
+    private HeldPosition held(Paper paper, AccountId account, BigDecimal quantity, Double gain, BigDecimal stop, BigDecimal target, BigDecimal price, String paid,
+                              LocalDate since, String depot) {
+        boolean practice = account != null;
         Instrument instrument = paper.instrument();
         ProductLink link = context.research().findOr(ProductLinks.class, ProductLinks.none()).await(instrument, PATIENCE);
         // A product nobody could look up is shown without a judgement: its own price follows other rules than a share's.
         IdeaSecurity security = link.product() && !link.known() ? new IdeaSecurity("", instrument.id(), "", instrument.name(), instrument.currency(), "", "")
                 : shares.of(link.subject());
         HeldPosition position;
+        Optional<ProductSituation> situation = link.product() ? situation(instrument) : Optional.empty();
+        String currency = paper.listing() != null ? paper.listing().currency() : link.product() || instrument.currency().isBlank() ? paid : instrument.currency();
+        // Without knowing what moves it nobody can say where a plan or an alarm on the share ends it.
+        PositionRange range = link.product() && situation.isEmpty() || quantity.signum() < 0 ? PositionRange.unknown()
+                : range(new OwnPosition(account, "", instrument, paper.listing(), quantity, null, null, currency, null, converted(price, paid, currency), null, null, null,
+                stop, target, null), link, situation.orElse(null));
+        BigDecimal end = at(range.stop(), range, security), goal = at(range.target(), range, security);
         if (!link.product()) {
-            String currency = paper.listing() == null ? instrument.currency() : paper.listing().currency();
-            position = new HeldPosition(security, "", quantity, gain, converted(stop, currency, security.currency()), converted(target, currency, security.currency()),
-                    since, practice, depot, null, converted(price, paid, security.currency()));
+            position = new HeldPosition(security, "", quantity, gain, end, goal, since, practice, depot, null, converted(price, paid, security.currency()));
         } else {
-            Optional<ProductSituation> situation = situation(instrument);
             // The quote of the issuer knows more than the depot, which may still show the value of yesterday.
             Double now = practice && gain != null ? gain : situation.flatMap(ProductSituation::profitShare).map(share -> share.doubleValue() * 100).orElse(gain);
-            position = new HeldPosition(security, instrument.name(), quantity, now, behind(situation, stop), behind(situation, target), since, practice, depot,
+            position = new HeldPosition(security, instrument.name(), quantity, now, end, goal, since, practice, depot,
                     situation.map(one -> needs(link, one)).orElse(null),
                     situation.flatMap(one -> one.underlying().map(share -> converted(share, one.underlyingCurrency(), security.currency()))).orElse(null));
         }
@@ -220,9 +236,18 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
         return have == null || want == null || want == 0 ? null : PriceLevels.price(price.doubleValue() * have / want);
     }
 
-    /** Where the share has to stand today for the product to have this price; {@code null} when nothing says so. */
-    private static BigDecimal behind(Optional<ProductSituation> situation, BigDecimal price) {
-        return price == null ? null : situation.flatMap(one -> one.underlyingAt(price, one.today())).orElse(null);
+    /** Where the user has decided to get out: by the plan the position came from, by an alarm or by a waiting order. */
+    private PositionRange range(OwnPosition position, ProductLink link, ProductSituation situation) {
+        ResearchServices services = context.research();
+        TradePlan plan = context.trading() == null ? null : PositionMarks.plan(context.trading().plans().plans(), InstrumentRef.of(position.instrument()),
+                InstrumentRef.of(link.subject())).orElse(null);
+        return new PositionMarks(services.findOr(CurrencyRates.class, CurrencyRates.none())).range(position, situation, plan,
+                services.find(AlertDesk.class).map(AlertDesk::all).orElse(List.of()), clock.instant());
+    }
+
+    /** A mark in the currency the share is looked at in; {@code null} for none. */
+    private BigDecimal at(PositionRange.Mark mark, PositionRange range, IdeaSecurity security) {
+        return mark == null ? null : converted(mark.price(), range.currency(), security.currency());
     }
 
     private Optional<ProductSituation> situation(Instrument product) {
