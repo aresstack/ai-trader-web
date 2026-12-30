@@ -154,7 +154,7 @@ class ProductChartTest {
         });
         await("the card", () -> onFx(() -> card() != null && card().situation() != null && card().situation().gap().isEmpty()));
         onFx(() -> {
-            assertTrue(((Label) card().lookup("#product-sentence")).getText().startsWith("Die Aktie darf bis 19. Juni"));
+            assertTrue(((Label) card().lookup("#product-sentence")).getText().startsWith("Die Aktie darf bis 19.\u00a0Juni"));
             UiPreview.write(card(), "product-card.png");
             card().getScene().getWindow().hide();
             return null;
