@@ -69,9 +69,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.aresstack.aitrader.analysis.research.screener.LocalScreener;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.application.research.history.CachedDailyHistory;
-import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailySeries;
-import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
@@ -190,7 +188,7 @@ class LocalScreenerViewTest {
         ScreenerView[] view = new ScreenerView[1];
         FxPerspectives[] fx = new FxPerspectives[1];
         ScreenerDesk[] desk = new ScreenerDesk[1];
-        JsonDailyHistoryStore store = new JsonDailyHistoryStore(home.resolve("history"));
+        DailyHistoryFiles store = new DailyHistoryFiles(home.resolve("history"));
         try {
             onFx(() -> {
                 ConnectionController connection = new ConnectionController(broker);
@@ -274,20 +272,6 @@ class LocalScreenerViewTest {
         ScreenerRun run = new JsonScreenerStore(home.resolve("screener")).latestRun(LocalScreener.PULLBACK_ID).orElseThrow();
         assertEquals(ScreenerTable.Access.COMPUTED, run.mode());
         assertEquals(2, run.rows().size());
-    }
-
-    @Test void storedSeriesSurviveARestartUnchanged(@TempDir Path home) {
-        JsonDailyHistoryStore store = new JsonDailyHistoryStore(home);
-        Listing listing = new Listing(new ListingId("i-a@NYSE"), "i-a", "NYSE", "New York", "USD", new BigDecimal("1"));
-        List<DailyBar> bars = List.of(
-                new DailyBar(LocalDate.of(2031, 3, 7), new BigDecimal("10.1"), new BigDecimal("10.9"), new BigDecimal("9.95"), new BigDecimal("10.5"), new BigDecimal("1234567")),
-                new DailyBar(LocalDate.of(2031, 3, 10), new BigDecimal("10.5"), new BigDecimal("10.6"), new BigDecimal("10.0"), new BigDecimal("10.2"), null));
-        DailySeries series = new DailySeries("US0000000A11", "i-a", "AAAT", "Alphatest Corp", "A0TEST", listing, true, LocalDate.of(2030, 1, 2), bars,
-                Instant.parse("2031-03-10T21:30:00Z"));
-        store.save(HomeMarket.US.id(), series);
-        assertEquals(series, store.load("us", "us0000000a11").orElseThrow());
-        assertTrue(store.load("de", "US0000000A11").isEmpty(), "each market keeps its own series");
-        assertTrue(store.load("us", "../../etc/passwd").isEmpty());
     }
 
     private TableView<ScreenerView.Hit> table() {

@@ -35,6 +35,13 @@ final class ResearchAssembly {
     static ResearchServices services() {
         ResearchServices services = new ResearchServices();
         services.provide(ResearchViews.class, new ResearchViews());
+        // What features offer each other without knowing one another: the entries of a security's
+        // right-click menu, notices to the user, and price lines in the charts.
+        services.provide(demo.ui.fx.panel.InstrumentActions.class, new demo.ui.fx.panel.InstrumentActions());
+        services.provide(com.aresstack.aitrader.application.notify.Notifications.class,
+                new com.aresstack.aitrader.application.notify.Notifications());
+        services.provide(com.aresstack.aitrader.application.chart.PriceLines.class,
+                new com.aresstack.aitrader.application.chart.PriceLines());
         return services;
     }
 
@@ -52,6 +59,16 @@ final class ResearchAssembly {
         features.put("Nachrichten und Insidergeschäfte", NewsFeature::install);
         features.put("ETF-Screener", EtfFeature::install);
         features.put("Investmentanalyse", demo.ui.fx.research.insight.InsightFeature::install);
+        features.put("Belege", demo.ui.fx.research.evidence.EvidenceFeature::install);
+        features.put("Kursalarme", demo.ui.fx.research.alerts.AlertsFeature::install);
+        features.put("Rücksetzer", demo.ui.fx.research.pullback.PullbackFeature::install);
+        features.put("Aktie auf einen Blick", demo.ui.fx.research.briefing.BriefingFeature::install);
+        features.put("Handelsideen", demo.ui.fx.research.ideas.IdeasFeature::install);
+        features.put("Handelstagebuch", demo.ui.fx.research.journal.JournalFeature::install);
+        features.put("Forschungslabor", demo.ui.fx.research.lab.LabFeature::install);
+        features.put("Trading-Schule", demo.ui.fx.research.school.SchoolFeature::install);
+        features.put("Heute", demo.ui.fx.research.today.TodayFeature::install);
+        features.put("Berater fragen", all -> demo.ui.fx.assistant.AskAboutInstrument.install(all.services()));
         features.forEach((name, feature) -> {
             try {
                 feature.accept(setup);

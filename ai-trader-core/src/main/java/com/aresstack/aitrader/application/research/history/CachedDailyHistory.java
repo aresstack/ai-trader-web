@@ -9,11 +9,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -28,9 +30,13 @@ import java.util.function.BooleanSupplier;
  * <p>A series is reused without asking the source for {@code reuse}; a security the source does
  * not know is not asked for again during that time either.
  *
+ * <p>The complete series live in the {@link Store}. In memory stay only the newest
+ * {@value #RECENT_BARS} bars of the securities asked for last, so ten years of daily bars of
+ * several hundred securities cost disk space and not memory.
+ *
  * <p>May be called from several threads. Requests for the same security at the same market wait
  * for one another, so that it is read once and a request for few sessions never shortens a series
- * another request has just read.
+ * another request has just read. {@link #stored} waits for nobody.
  */
 public final class CachedDailyHistory implements DailyHistory {
     /** Reads from the broker; blocking, may throw when the source is unreachable. */
@@ -45,9 +51,14 @@ public final class CachedDailyHistory implements DailyHistory {
     /** @param home whether the listing belongs to the wanted market */
     public record Target(String instrumentId, String symbol, String name, String wkn, Listing listing, boolean home) { }
 
-    /** Keeps series between sessions of the application. */
+    /** Keeps series between sessions of the application; may be used from several threads at once. */
     public interface Store {
         Optional<DailySeries> load(String marketId, String isin);
+
+        /** The series with its newest bars only; a store that can stop reading early does so here. */
+        default Optional<DailySeries> load(String marketId, String isin, int newest) {
+            return load(marketId, isin).map(series -> series.newest(newest));
+        }
 
         void save(String marketId, DailySeries series);
 
@@ -63,20 +74,52 @@ public final class CachedDailyHistory implements DailyHistory {
         }
     }
 
+    /** What asking the source has changed about a stored series. */
+    public enum Change {
+        /** The source stated exactly what was stored. */
+        NOTHING,
+        /** Only the newest stored day differs, because it was taken during the session. */
+        LAST_DAY,
+        /** Trading days were added. */
+        NEW_DAYS,
+        /**
+         * The series was read completely: for the first time, further back than before, at another
+         * listing, or because earlier prices were adjusted. Whatever was derived from the old one is void.
+         */
+        REWRITTEN
+    }
+
+    /** Hears about every answer of the source, on the thread that asked. */
+    @FunctionalInterface
+    public interface Listener {
+        void checked(HomeMarket market, DailySeries series, Change change);
+    }
+
     /** Days read again at every top-up. */
     static final int OVERLAP_DAYS = 7;
+    /** Bars that stay in memory: a year with room for the slowest indicators. */
+    static final int RECENT_BARS = 300;
+    /** Ten years of trading days. */
+    static final int KEPT_BARS = 2_600;
+    /** Securities whose newest bars stay in memory. */
+    private static final int REMEMBERED = 160;
     /** A stored close that differs by more than this from the fresh one means adjusted prices. */
     private static final BigDecimal ADJUSTMENT_TOLERANCE = new BigDecimal("0.005");
-    private static final int KEPT_BARS = 800;
 
     private final Source source;
     private final Store store;
     private final BooleanSupplier online;
     private final Clock clock;
     private final Duration reuse;
-    private final Map<String, DailySeries> memory = new ConcurrentHashMap<>();
+    /** Newest bars of the securities asked for last, least recently used first; guarded by itself. */
+    private final Map<String, DailySeries> memory = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, DailySeries> eldest) {
+            return size() > REMEMBERED;
+        }
+    };
     private final Map<String, Instant> unknown = new ConcurrentHashMap<>();
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
+    private final List<Listener> listeners = new CopyOnWriteArrayList<>();
 
     public CachedDailyHistory(Source source, Store store, BooleanSupplier online, Clock clock) {
         this(source, store, online, clock, Duration.ofMinutes(20));
@@ -90,30 +133,64 @@ public final class CachedDailyHistory implements DailyHistory {
         this.reuse = reuse;
     }
 
-    @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
-        String key = market.id() + "|" + isin.toUpperCase(Locale.ROOT);
-        synchronized (locks.computeIfAbsent(key, k -> new Object())) {
-            return read(key, isin, name, market, sessions);
-        }
+    public void onChecked(Listener listener) {
+        listeners.add(listener);
     }
 
-    private Optional<DailySeries> read(String key, String isin, String name, HomeMarket market, int sessions) {
-        Instant now = clock.instant();
-        LocalDate today = LocalDate.now(clock.withZone(market.zone()));
-        // Five sessions a week, plus room for holidays.
-        LocalDate wanted = today.minusDays(sessions * 7L / 5 + 20);
+    @Override public Optional<DailySeries> stored(String isin, HomeMarket market) {
+        return store.load(market.id(), isin);
+    }
 
-        DailySeries cached = memory.get(key);
-        if (cached == null) {
-            cached = store.load(market.id(), isin).orElse(null);
-            if (cached != null) memory.put(key, cached);
+    /** The head of what is stored: how far back it was read, when it was checked, and the newest bar. */
+    Optional<DailySeries> head(String isin, HomeMarket market) {
+        return store.load(market.id(), isin, 1);
+    }
+
+    @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
+        String key = market.id() + "|" + isin.toUpperCase(Locale.ROOT);
+        Answer answer;
+        synchronized (locks.computeIfAbsent(key, k -> new Object())) {
+            answer = read(key, isin, name, market, sessions);
         }
-        boolean covers = cached != null && !cached.since().isAfter(wanted);
-        if (covers && Duration.between(cached.checkedAt(), now).compareTo(reuse) < 0) return Optional.of(cached);
-        if (!online.getAsBoolean()) return Optional.ofNullable(cached);
-        Instant missed = unknown.get(key);
-        if (cached == null && missed != null && Duration.between(missed, now).compareTo(reuse) < 0) return Optional.empty();
+        if (answer.change() != null) {
+            for (Listener listener : listeners) listener.checked(market, answer.series(), answer.change());
+        }
+        return Optional.ofNullable(answer.series());
+    }
 
+    /** @param change what asking the source changed; null when it was not asked */
+    private record Answer(DailySeries series, Change change) { }
+
+    private Answer read(String key, String isin, String name, HomeMarket market, int sessions) {
+        Instant now = clock.instant();
+        LocalDate wanted = firstDay(LocalDate.now(clock.withZone(market.zone())), sessions);
+
+        DailySeries recent = remembered(key);
+        if (recent == null) {
+            recent = store.load(market.id(), isin, RECENT_BARS).orElse(null);
+            if (recent != null) remember(key, recent);
+        }
+        boolean covers = recent != null && !recent.since().isAfter(wanted);
+        boolean fresh = recent != null && Duration.between(recent.checkedAt(), now).compareTo(reuse) < 0;
+        boolean reachable = online.getAsBoolean();
+        if (recent != null && (covers && fresh || !reachable)) {
+            if (sessions <= RECENT_BARS || recent.bars().size() < RECENT_BARS) return new Answer(recent, null);
+            Optional<DailySeries> complete = store.load(market.id(), isin);
+            // A store that lost the series is no reason to return less than it is said to hold.
+            if (complete.isPresent() || !reachable) return new Answer(complete.orElse(recent), null);
+            covers = false;
+        }
+        if (!reachable) return new Answer(null, null);
+        Instant missed = unknown.get(key);
+        if (recent == null && missed != null && Duration.between(missed, now).compareTo(reuse) < 0) return new Answer(null, null);
+
+        DailySeries cached = null;
+        if (recent != null) {
+            Optional<DailySeries> complete = store.load(market.id(), isin);
+            cached = complete.orElse(recent);
+            // Memory holds the newest bars only: when the store lost the others, the series is read anew.
+            if (complete.isEmpty() && recent.bars().size() >= RECENT_BARS) covers = false;
+        }
         Target stored = cached == null ? null
                 : new Target(cached.instrumentId(), cached.symbol(), cached.name(), cached.wkn(), cached.listing(), cached.homeListing());
         Target target = stored;
@@ -130,25 +207,57 @@ public final class CachedDailyHistory implements DailyHistory {
         }
         if (target == null) {
             unknown.put(key, now);
-            return Optional.empty();
+            return new Answer(null, null);
         }
+        unknown.remove(key);
         List<DailyBar> bars = null;
         LocalDate since = reach;
+        Change change = Change.REWRITTEN;
         if (covers && cached != null && cached.last().isPresent()) {
             LocalDate from = cached.last().get().session().minusDays(OVERLAP_DAYS);
-            List<DailyBar> fresh = source.bars(target, from, market);
-            if (consistent(cached.bars(), fresh)) {
-                bars = merge(cached.bars(), fresh);
+            List<DailyBar> fresher = source.bars(target, from, market);
+            if (consistent(cached.bars(), fresher)) {
+                bars = merge(cached.bars(), fresher);
                 since = cached.since();
+                change = change(cached.bars(), bars);
             }
         }
         if (bars == null) bars = merge(List.of(), source.bars(target, reach, market));
         if (bars.size() > KEPT_BARS) bars = bars.subList(bars.size() - KEPT_BARS, bars.size());
         DailySeries series = new DailySeries(isin, target.instrumentId(), target.symbol(), target.name(), target.wkn(), target.listing(),
                 target.home(), since, bars, now);
-        memory.put(key, series);
+        remember(key, series.newest(RECENT_BARS));
         store.save(market.id(), series);
-        return Optional.of(series);
+        return new Answer(series, change);
+    }
+
+    /** The first calendar day of a wish for so many sessions: five a week, plus room for holidays. */
+    static LocalDate firstDay(LocalDate today, int sessions) {
+        return today.minusDays(sessions * 7L / 5 + 20);
+    }
+
+    private DailySeries remembered(String key) {
+        synchronized (memory) {
+            return memory.get(key);
+        }
+    }
+
+    private void remember(String key, DailySeries series) {
+        synchronized (memory) {
+            memory.put(key, series);
+        }
+    }
+
+    private static Change change(List<DailyBar> before, List<DailyBar> after) {
+        if (after.size() > before.size()) return Change.NEW_DAYS;
+        DailyBar old = before.get(before.size() - 1), now = after.get(after.size() - 1);
+        boolean same = same(old.close(), now.close()) && same(old.high(), now.high()) && same(old.low(), now.low())
+                && same(old.volume(), now.volume());
+        return same ? Change.NOTHING : Change.LAST_DAY;
+    }
+
+    private static boolean same(BigDecimal one, BigDecimal other) {
+        return one == null ? other == null : other != null && one.compareTo(other) == 0;
     }
 
     /** Every stored day that was read again, except the newest stored one, must still have its close. */

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.research.screener;
 
+import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
@@ -101,5 +102,12 @@ public final class IndexUniverses {
         Integer expected = composition.get().expectedCount() != null ? composition.get().expectedCount()
                 : index.get().constituentCount();
         return Optional.of(new Universe(definition.get(), composition.get().members(), expected));
+    }
+
+    /** The members of the index as the collector of daily bars reads them; empty like {@link #find}. */
+    public Optional<HistoryGroup> group(String code) {
+        return find(code).map(universe -> new HistoryGroup(universe.definition().code(), universe.definition().label(),
+                universe.members().stream().filter(member -> member.isin() != null && !member.isin().isBlank())
+                        .map(member -> new HistoryGroup.Member(member.isin(), member.name(), universe.definition().market())).toList()));
     }
 }

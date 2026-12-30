@@ -93,6 +93,18 @@ public final class Icons {
     public static final String ALERT = "M12 4 L21 19.5 H3 Z M12 10 V14.5 M12 17.2 H12.01";
     /** A calendar sheet, for dates and releases. */
     public static final String CALENDAR = "M5 6 H19 V20 H5 Z M5 10.5 H19 M9 3.5 V8 M15 3.5 V8 M8.5 14 H10 M14 14 H15.5 M8.5 17 H10";
+    /** A house, for the page the day starts on. */
+    public static final String HOME = "M3.5 11 L12 4 L20.5 11 M6 9.5 V20 H18 V9.5 M10 20 V14 H14 V20";
+    /** A price that fell and turns: the pullback. */
+    public static final String PULLBACK = "M3 6 L8 9 L13 18 L17 12 L21 14 M10 18 H13 V15";
+    /** A light bulb, for an idea. */
+    public static final String BULB = "M9 16 C9 13.5 6.5 12.5 6.5 9 A5.5 5.5 0 0 1 17.5 9 C17.5 12.5 15 13.5 15 16 Z M9.5 18.5 H14.5 M10.5 21 H13.5";
+    /** An open book, for a journal. */
+    public static final String BOOK = "M12 6.5 C10 5 7 4.5 3.5 4.8 V18.3 C7 18 10 18.5 12 20 C14 18.5 17 18 20.5 18.3 V4.8 C17 4.5 14 5 12 6.5 Z M12 6.5 V20";
+    /** A flask, for research. */
+    public static final String FLASK = "M9.5 3.5 H14.5 M10.5 3.5 V9.5 L5.5 18 A1.7 1.7 0 0 0 7 20.5 H17 A1.7 1.7 0 0 0 18.5 18 L13.5 9.5 V3.5 M8 15 H16";
+    /** A graduation cap, for learning. */
+    public static final String SCHOOL = "M2.5 9.5 L12 5 L21.5 9.5 L12 14 Z M6.5 11.5 V16 C8 17.8 10 18.5 12 18.5 C14 18.5 16 17.8 17.5 16 V11.5 M21.5 9.5 V15";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

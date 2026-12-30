@@ -515,6 +515,10 @@ public final class WatchlistExplorer implements ExplorerView {
         ContextMenu menu = new ContextMenu(chart, order, new SeparatorMenuItem(), groupAssignment(selected),
                 up, down, new SeparatorMenuItem(), remove, new SeparatorMenuItem());
         menu.getItems().addAll(exportOptions());
+        demo.ui.fx.panel.InstrumentActions.attach(context.research(), menu, () -> singleSelected().map(row -> {
+            demo.ui.fx.dnd.InstrumentTransfer entry = transfer(row);
+            return new demo.ui.fx.panel.InstrumentActions.Target(entry.instrument(), entry.listing(), null, PanelKind.WATCHLIST, table);
+        }));
         return menu;
     }
 
