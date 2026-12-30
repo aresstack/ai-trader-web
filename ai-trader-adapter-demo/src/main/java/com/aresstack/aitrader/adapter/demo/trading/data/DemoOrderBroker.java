@@ -33,7 +33,7 @@ import java.util.function.Function;
  * the practice account uses. Each execution pays the demo tariff once, so depot, cash and order
  * list move as they would after a real one.
  */
-public final class DemoOrderBroker implements OrderTradingPort {
+public final class DemoOrderBroker implements OrderTradingPort.PlayMoney {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     /** An order that waits for its price, with what it has reached so far. */

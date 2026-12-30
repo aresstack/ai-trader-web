@@ -37,6 +37,8 @@ record SettingsTopic(String page, String title, String details, List<String> wor
                     "Benachrichtigungen", "Klingeln", "Ruhezeit", "Alarmton", "Ansage"),
             topic("advisors", "Berater", "Sprachmodelle und Stimmen der Berater, was sie dürfen, und was die KI am Tag kosten darf.",
                     "KI im Hintergrund", "Kosten", "Sprachmodell", "Modell", "Stimme", "Vorlesen", "Telefon", "Rechte", "Zeichnungen löschen"),
+            topic("daily", "Tagesberichte", "Ob Berichte von selbst kommen, welche und um welche Uhrzeit.",
+                    "Morgenbericht", "Abendbericht", "Wochenbericht", "Vor New York", "Bericht", "Tagesbericht", "Uhrzeit der Berichte"),
             topic("shortcuts", "Tastenkombinationen", "Welche Taste welchen Befehl auslöst.",
                     "Tastenkürzel", "Shortcuts", "Tastatur", "Hotkeys", "Tastenbelegung"),
             topic("access", "Zugänge", "Zugangsschlüssel und Anmeldungen: wofür sie gut sind und ob sie funktionieren.",

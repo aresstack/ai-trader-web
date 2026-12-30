@@ -204,7 +204,7 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
         StockBriefing.Quote quote = quote(now);
         long number = ++asked;
         desk.context().worker().execute(() -> {
-            StockBriefing briefing = StockBriefing.of(now.subject(), now.facts(), quote, desk.clock().instant());
+            StockBriefing briefing = StockBriefing.of(now.subject(), now.facts(), quote, desk.clock().instant(), desk.rates());
             workOut(briefing);
             Platform.runLater(() -> {
                 if (closed || now.page() != page || number < answered) return;
