@@ -18,7 +18,8 @@ public record Situation(Market market, Trend trend, Phase phase) {
         ANY("", "alle gemessenen Aktien"),
         US("us", "US-Aktien"),
         GERMANY("de", "deutsche Aktien"),
-        EURO("eur", "Aktien des Euroraums");
+        /** The euro area without Germany: a share is counted once, at its first home. */
+        EURO("eur", "Aktien aus dem übrigen Euroraum");
 
         private final String id;
         private final String label;

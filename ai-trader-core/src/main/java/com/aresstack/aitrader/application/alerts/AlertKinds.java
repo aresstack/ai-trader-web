@@ -1,0 +1,56 @@
+package com.aresstack.aitrader.application.alerts;
+
+import com.aresstack.aitrader.domain.alerts.AlertCondition;
+import com.aresstack.aitrader.domain.alerts.AlertKind;
+import com.aresstack.aitrader.domain.alerts.conditions.UnknownCondition;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * The kinds of alarms the program offers, in the order in which they are offered. A feature adds its own with
+ * one line; the window, the input strip, the storage and the advisors' tools then know it.
+ */
+public final class AlertKinds {
+    private final List<AlertKind> kinds = new CopyOnWriteArrayList<>();
+
+    /** Adds a kind; one with the same id replaces the earlier one in its place. */
+    public synchronized AlertKinds register(AlertKind kind) {
+        for (int i = 0; i < kinds.size(); i++) {
+            if (kinds.get(i).id().equals(kind.id())) {
+                kinds.set(i, kind);
+                return this;
+            }
+        }
+        kinds.add(kind);
+        return this;
+    }
+
+    public List<AlertKind> all() {
+        return List.copyOf(kinds);
+    }
+
+    public Optional<AlertKind> find(String id) {
+        return kinds.stream().filter(kind -> kind.id().equals(id)).findFirst();
+    }
+
+    /**
+     * Makes a condition from what a user or a model entered.
+     *
+     * @throws IllegalArgumentException with a message for the user
+     */
+    public AlertCondition create(String kind, Map<String, String> settings) {
+        return find(kind).orElseThrow(() -> new IllegalArgumentException("Diese Alarmart gibt es nicht: " + kind)).read(settings);
+    }
+
+    /** Makes a condition from what is stored; what cannot be read is kept as it is and never goes off. */
+    AlertCondition restore(String kind, Map<String, String> settings) {
+        try {
+            return find(kind).map(known -> known.read(settings)).orElseGet(() -> new UnknownCondition(kind, settings, "Diese Alarmart kennt das Programm nicht."));
+        } catch (RuntimeException unreadable) {
+            return new UnknownCondition(kind, settings, unreadable.getMessage());
+        }
+    }
+}

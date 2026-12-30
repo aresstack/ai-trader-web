@@ -623,10 +623,10 @@ public final class Stagehand {
             double dx = shift(wanted.getMinX(), wanted.getMaxX(), box.getMinX() + margin, box.getMaxX() - margin);
             double dy = shift(wanted.getMinY(), wanted.getMaxY(), box.getMinY() + margin, box.getMaxY() - margin);
             if (dx == 0 && dy == 0) return null;
-            Bounds now = window.getBoundsInParent();
-            PanelBounds from = state.bounds() != null ? state.bounds()
-                    : new PanelBounds(now.getMinX(), now.getMinY(), now.getWidth(), now.getHeight());
-            return new PanelBounds(from.x() + dx, from.y() + dy, from.width(), from.height());
+            // Where the window stands right now: the stored place may be a share of the area.
+            Bounds now = window.getLayoutBounds();
+            return new PanelBounds(window.getLayoutX() + dx, window.getLayoutY() + dy, now.getWidth(), now.getHeight(),
+                    desk.getLayoutBounds().getWidth(), desk.getLayoutBounds().getHeight());
         });
         if (moved != null) done(new WorkspaceCommand.MovePanel(id, moved));
     }
