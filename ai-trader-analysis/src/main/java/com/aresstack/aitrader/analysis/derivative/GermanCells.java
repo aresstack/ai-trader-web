@@ -41,11 +41,12 @@ final class GermanCells {
         }
     }
 
-    /** Find a three-letter currency code in a cell; "Pkt." and other units give none. */
+    /** Find a three-letter currency code in a cell; "Pkt.", "PKT" and other units give none. */
     static Optional<String> currency(String cell) {
         if (cell == null) return Optional.empty();
         Matcher matcher = CURRENCY.matcher(cell);
-        return matcher.find() ? Optional.of(matcher.group(1)) : Optional.empty();
+        while (matcher.find()) if (!matcher.group(1).equals("PKT")) return Optional.of(matcher.group(1));
+        return Optional.empty();
     }
 
     /** Parse "17.12.27" or "17.12.2027"; "endlos" and other texts give none. */

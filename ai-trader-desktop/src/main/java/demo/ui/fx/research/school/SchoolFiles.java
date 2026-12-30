@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.HowTo;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
+import com.aresstack.aitrader.domain.school.PathQuestion;
 import com.aresstack.aitrader.domain.school.Source;
 import com.aresstack.aitrader.domain.school.WindowHelp;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -21,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -81,7 +83,8 @@ public final class SchoolFiles {
         List<GlossaryTerm> terms = folder("terms", this::term);
         List<HowTo> howTos = folder("howto", this::howTo);
         List<WindowHelp> windows = list("windows.json", false, this::window);
-        SchoolContent content = new SchoolContent(courses, lessons, terms, howTos, windows, new LinkedHashSet<>(index("pictures")));
+        List<PathQuestion> path = list("path.json", false, this::pathQuestion);
+        SchoolContent content = new SchoolContent(courses, lessons, terms, howTos, windows, new LinkedHashSet<>(index("pictures")), path);
         return new Loaded(content, List.copyOf(problems));
     }
 
@@ -153,6 +156,18 @@ public final class SchoolFiles {
 
     private Course course(Fields fields) {
         return new Course(fields.text("id"), fields.text("title"), fields.optional("for"), fields.texts("lessons"));
+    }
+
+    private PathQuestion pathQuestion(Fields fields) {
+        List<PathQuestion.Choice> choices = new ArrayList<>();
+        for (Fields choice : fields.objects("choices")) {
+            choices.add(new PathQuestion.Choice(choice.text("text"), choice.texts("means"), choice.texts("courses")));
+            choice.done();
+        }
+        String about = fields.text("about");
+        return new PathQuestion(Arrays.stream(PathQuestion.About.values()).filter(each -> each.word().equals(about)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("about kennt „" + about + "“ nicht. Zur Wahl: ziel, erfahrung, produkte.")),
+                fields.text("ask"), choices);
     }
 
     private Lesson lesson(Fields fields) {

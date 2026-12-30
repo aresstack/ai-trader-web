@@ -82,7 +82,7 @@ class IdeaSelectionTest {
     @Test void aSingleReasonNeedsAMeasuredAdvantage() {
         refused("Nur ein Grund", decide(at(100), lead("a", SHARE, 40, GOOD)));
 
-        TrackRecord proven = new TrackRecord(214, 90, 110, 1.4, 0.2, 40, LocalDate.of(2020, 1, 2), TODAY, "a");
+        TrackRecord proven = new TrackRecord(214, 90, 110, 1.4, 0.4, 0.2, 0, 40, LocalDate.of(2020, 1, 2), TODAY, "a");
         Candidate measured = Candidate.lead("a", SHARE, IdeaDirection.RISING, Horizon.WEEKS).levels(GOOD).lapses("x")
                 .because(IdeaFixtures.reason("a", ReasonOrigin.CHART, "Grund", 30)).measured(proven).build();
         TradeIdea idea = decide(at(100), measured).idea();
@@ -92,8 +92,18 @@ class IdeaSelectionTest {
         assertTrue(idea.score().stream().anyMatch(line -> line.text().startsWith("Gemessen: +1,4 %") && line.points() > 0), idea.score().toString());
     }
 
+    @Test void anAdvantageThatChanceExplainsIsNone() {
+        TrackRecord lucky = new TrackRecord(40, 20, 22, 1.4, 1.1, 0.2, 0, 12, LocalDate.of(2020, 1, 2), TODAY, "a");
+        assertTrue(lucky.enough());
+        assertEquals(false, lucky.proven());
+        Candidate measured = Candidate.lead("a", SHARE, IdeaDirection.RISING, Horizon.WEEKS).levels(GOOD).lapses("x")
+                .because(IdeaFixtures.reason("a", ReasonOrigin.CHART, "Grund", 40)).measured(lucky).build();
+
+        refused("Nur ein Grund", decide(at(100), measured));
+    }
+
     @Test void aRuleThatLostMoneyLosesPoints() {
-        TrackRecord poor = new TrackRecord(214, 40, 60, -1.2, 0.2, 40, LocalDate.of(2020, 1, 2), TODAY, "a");
+        TrackRecord poor = new TrackRecord(214, 40, 60, -1.2, 0.4, 0.2, 0, 40, LocalDate.of(2020, 1, 2), TODAY, "a");
         Candidate measured = Candidate.lead("a", SHARE, IdeaDirection.RISING, Horizon.WEEKS).levels(GOOD).lapses("x")
                 .because(IdeaFixtures.reason("a", ReasonOrigin.CHART, "Grund", 30)).measured(poor).build();
 
