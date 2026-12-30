@@ -1,0 +1,239 @@
+package demo.ui.fx.world;
+
+import javafx.application.Platform;
+import javafx.scene.Cursor;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Region;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * Places the three parts of the window, the events, the globe and what an event does, for the room there is. A wide
+ * window shows them side by side; a narrower one puts the globe above the detail, or below the events when it is low;
+ * a very narrow one shows the events and opens the detail in their place. The parts themselves stay the same nodes, so
+ * nothing they show is lost when the window changes its size.
+ */
+final class WorldLayout extends Region {
+    /** From these widths on there is room for three columns, and for two. */
+    static final double THREE_COLUMNS = 1400, TWO_COLUMNS = 640;
+    /** Below this height the globe leaves the detail its whole column. */
+    static final double HIGH = 720;
+    /** In one column the globe stands above the events only when these keep enough room. */
+    static final double HIGH_FOR_GLOBE = 480;
+    private static final double BAR = 5;
+    private static final double LEAST_LIST = 230, MOST_LIST = 460, LEAST_GLOBE = 320, LEAST_DETAIL = 360, LEAST_HEIGHT = 150;
+
+    enum Arrangement {
+        /** Events, globe and detail side by side. */
+        COLUMNS,
+        /** Events on the left, the globe above the detail on the right. */
+        GLOBE_ON_TOP,
+        /** Events above the globe on the left, the detail on the right. */
+        GLOBE_BELOW,
+        /** Events on the left, the detail on the right, no globe. */
+        NO_GLOBE,
+        /** One column: the events, or the detail in their place. */
+        SINGLE
+    }
+
+    /**
+     * Where the user has put the borders.
+     *
+     * @param list   width of the events
+     * @param detail part of the width the detail takes beside the globe
+     * @param top    part of the height the globe takes above the detail
+     * @param below  part of the height the globe takes below the events
+     */
+    record Borders(double list, double detail, double top, double below) {
+        static final Borders STANDARD = new Borders(310, 0.38, 0.42, 0.4);
+    }
+
+    private final Region list;
+    private final Region globe;
+    private final Region detail;
+    private final Region first = border();
+    private final Region second = border();
+    private Borders borders = Borders.STANDARD;
+    private Arrangement arrangement = Arrangement.COLUMNS;
+    private boolean globeWanted = true;
+    private boolean detailOpen;
+    private Consumer<Arrangement> arranged = value -> {
+    };
+    private Consumer<Borders> moved = value -> {
+    };
+
+    WorldLayout(Region list, Region globe, Region detail) {
+        this.list = list;
+        this.globe = globe;
+        this.detail = detail;
+        setMinSize(0, 0);
+        getChildren().addAll(list, globe, detail, first, second);
+        first.addEventHandler(MouseEvent.MOUSE_DRAGGED, event -> drag(first, event));
+        second.addEventHandler(MouseEvent.MOUSE_DRAGGED, event -> drag(second, event));
+        for (Region bar : List.of(first, second)) bar.addEventHandler(MouseEvent.MOUSE_RELEASED, event -> moved.accept(borders));
+    }
+
+    private static Region border() {
+        Region bar = new Region();
+        bar.getStyleClass().add("world-border");
+        bar.setManaged(false);
+        return bar;
+    }
+
+    Arrangement arrangement() {
+        return arrangement;
+    }
+
+    /** Told on the next turn of the interface thread when another arrangement has taken place. */
+    void onArranged(Consumer<Arrangement> listener) {
+        arranged = listener;
+    }
+
+    /** Told after the user has moved a border. */
+    void onMoved(Consumer<Borders> listener) {
+        moved = listener;
+    }
+
+    void setBorders(Borders value) {
+        borders = value;
+        requestLayout();
+    }
+
+    void showGlobe(boolean wanted) {
+        if (globeWanted == wanted) return;
+        globeWanted = wanted;
+        requestLayout();
+    }
+
+    /** In one column: the detail in place of the events, or the events again. Elsewhere both are there anyway. */
+    void openDetail(boolean open) {
+        if (detailOpen == open) return;
+        detailOpen = open;
+        requestLayout();
+    }
+
+    boolean detailOpen() {
+        return detailOpen;
+    }
+
+    static Arrangement arrangement(double width, double height, boolean globe) {
+        if (width < TWO_COLUMNS) return Arrangement.SINGLE;
+        if (!globe) return Arrangement.NO_GLOBE;
+        if (width >= THREE_COLUMNS) return Arrangement.COLUMNS;
+        return height >= HIGH ? Arrangement.GLOBE_ON_TOP : Arrangement.GLOBE_BELOW;
+    }
+
+    @Override protected double computePrefWidth(double height) {
+        return 1100;
+    }
+
+    @Override protected double computePrefHeight(double width) {
+        return 760;
+    }
+
+    @Override protected void layoutChildren() {
+        double width = getWidth();
+        double height = getHeight();
+        if (width <= 0 || height <= 0) return;
+        Arrangement next = arrangement(width, height, globeWanted);
+        double left = snap(clamp(borders.list(), LEAST_LIST, Math.min(MOST_LIST, width * 0.45)));
+        switch (next) {
+            case COLUMNS -> {
+                double right = snap(clamp(width * borders.detail(), LEAST_DETAIL, width - left - 2 * BAR - LEAST_GLOBE));
+                double middle = width - left - right - 2 * BAR;
+                place(list, 0, 0, left, height);
+                place(first, left, 0, BAR, height);
+                place(globe, left + BAR, 0, middle, height);
+                place(second, left + BAR + middle, 0, BAR, height);
+                place(detail, width - right, 0, right, height);
+            }
+            case GLOBE_ON_TOP -> {
+                double top = snap(clamp(height * borders.top(), LEAST_HEIGHT, height - BAR - LEAST_HEIGHT));
+                double x = left + BAR;
+                place(list, 0, 0, left, height);
+                place(first, left, 0, BAR, height);
+                place(globe, x, 0, width - x, top);
+                place(second, x, top, width - x, BAR);
+                place(detail, x, top + BAR, width - x, height - top - BAR);
+            }
+            case GLOBE_BELOW -> {
+                double below = snap(clamp(height * borders.below(), LEAST_HEIGHT, height - BAR - LEAST_HEIGHT));
+                double x = left + BAR;
+                place(list, 0, 0, left, height - below - BAR);
+                place(second, 0, height - below - BAR, left, BAR);
+                place(globe, 0, height - below, left, below);
+                place(first, left, 0, BAR, height);
+                place(detail, x, 0, width - x, height);
+            }
+            case NO_GLOBE -> {
+                double x = left + BAR;
+                place(list, 0, 0, left, height);
+                place(first, left, 0, BAR, height);
+                place(detail, x, 0, width - x, height);
+                hide(globe, second);
+            }
+            case SINGLE -> {
+                boolean above = globeWanted && !detailOpen && height >= HIGH_FOR_GLOBE;
+                double top = above ? snap(clamp(height * borders.top(), LEAST_HEIGHT, height - BAR - LEAST_HEIGHT)) : 0;
+                if (above) {
+                    place(globe, 0, 0, width, top);
+                    place(second, 0, top, width, BAR);
+                } else {
+                    hide(globe, second);
+                }
+                double from = above ? top + BAR : 0;
+                if (detailOpen) {
+                    place(detail, 0, 0, width, height);
+                    hide(list);
+                } else {
+                    place(list, 0, from, width, height - from);
+                    hide(detail);
+                }
+                hide(first);
+            }
+        }
+        first.setCursor(Cursor.H_RESIZE);
+        second.setCursor(next == Arrangement.COLUMNS ? Cursor.H_RESIZE : Cursor.V_RESIZE);
+        if (next != arrangement) {
+            arrangement = next;
+            // Whoever listens changes its controls, which must not happen while they are being placed.
+            Platform.runLater(() -> arranged.accept(next));
+        }
+    }
+
+    private void drag(Region bar, MouseEvent event) {
+        double x = sceneToLocal(event.getSceneX(), event.getSceneY()).getX();
+        double y = sceneToLocal(event.getSceneX(), event.getSceneY()).getY();
+        double width = getWidth();
+        double height = getHeight();
+        if (bar == first) {
+            borders = new Borders(clamp(x, LEAST_LIST, Math.min(MOST_LIST, width * 0.45)), borders.detail(), borders.top(), borders.below());
+        } else if (arrangement == Arrangement.COLUMNS) {
+            borders = new Borders(borders.list(), clamp((width - x) / width, 0.15, 0.75), borders.top(), borders.below());
+        } else if (arrangement == Arrangement.GLOBE_BELOW) {
+            borders = new Borders(borders.list(), borders.detail(), borders.top(), clamp((height - y) / height, 0.15, 0.85));
+        } else {
+            borders = new Borders(borders.list(), borders.detail(), clamp(y / height, 0.15, 0.85), borders.below());
+        }
+        requestLayout();
+        event.consume();
+    }
+
+    private void place(Region part, double x, double y, double width, double height) {
+        part.setVisible(true);
+        part.resizeRelocate(x, y, Math.max(0, width), Math.max(0, height));
+    }
+
+    private static void hide(Region... parts) {
+        for (Region part : parts) part.setVisible(false);
+    }
+
+    private static double snap(double value) {
+        return Math.round(value);
+    }
+
+    private static double clamp(double value, double low, double high) {
+        return Math.max(low, Math.min(Math.max(low, high), value));
+    }
+}

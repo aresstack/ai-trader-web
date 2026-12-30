@@ -69,6 +69,8 @@ public final class WorldCases {
     private final CaseArchive archive;
     private final Object reading = new Object();
     private List<CaseReport> kept;
+    /** Every report the last reading went by, for the events of an earlier moment. */
+    private List<CaseReport> known = List.of();
     private boolean unsaved;
     private Instant bundled;
     private volatile Board board = Board.none();
@@ -111,13 +113,31 @@ public final class WorldCases {
             all.addAll(kept);
             all.removeIf(report -> old(report, now));
             CaseBundler.Bundle bundle = bundler.bundle(all);
-            List<WorldCase> cases = new ArrayList<>(bundle.cases());
-            cases.sort(byAttention(now));
-            board = new Board(List.copyOf(cases), bundle.others(), news.sources(), news.readAt());
+            board = new Board(sorted(bundle, now), bundle.others(), news.sources(), news.readAt());
+            known = List.copyOf(all);
             bundled = news.readAt();
             keep(bundle.matched());
             return board;
         }
+    }
+
+    /**
+     * The events as they stood at an earlier moment, told by the reports published until then. Reads the news sources
+     * when nobody has yet; call from a worker.
+     */
+    public Board at(Instant moment) {
+        if (board.readAt() == null) read();
+        synchronized (reading) {
+            List<CaseReport> then = known.stream().filter(report -> report.time() != null && !report.time().isAfter(moment)).toList();
+            CaseBundler.Bundle bundle = bundler.earlier(then);
+            return new Board(sorted(bundle, moment), bundle.others(), board.sources(), board.readAt());
+        }
+    }
+
+    private static List<WorldCase> sorted(CaseBundler.Bundle bundle, Instant moment) {
+        List<WorldCase> cases = new ArrayList<>(bundle.cases());
+        cases.sort(byAttention(moment));
+        return List.copyOf(cases);
     }
 
     /** The most reported first; quiet events behind the running ones. */
