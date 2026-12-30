@@ -77,7 +77,8 @@ public class FitRow extends HBox {
             // A control narrowed to nothing gave its gap back as well (see below); count as if it had not.
             if (HBox.getMargin(region) != null) needed += getSpacing();
         }
-        for (Slot slot : slots) {
+        List<Slot> counted = slots.stream().filter(this::holds).toList();
+        for (Slot slot : counted) {
             if (!slot.wanted()) {
                 if (slot.isManaged()) needed -= slot.width();
             } else if (!slot.isManaged()) {
@@ -90,7 +91,7 @@ public class FitRow extends HBox {
         for (javafx.scene.layout.Region region : holding) {
             if (region.isManaged()) held += region.prefWidth(-1);
         }
-        for (Slot slot : slots) {
+        for (Slot slot : counted) {
             boolean show = slot.wanted() && needed + held <= available + 0.5;
             if (slot.wanted() && !show) needed -= slot.width();
             if (slot.isManaged() != show) {
@@ -113,6 +114,15 @@ public class FitRow extends HBox {
                 HBox.setMargin(region, gone ? new javafx.geometry.Insets(0, -getSpacing(), 0, 0) : null);
             }
         }
+    }
+
+    /** A slot in a box that is out of the row itself takes no room, so there is nothing to win by its leaving. */
+    private boolean holds(Slot slot) {
+        for (Node at = slot.getParent(); at != null; at = at.getParent()) {
+            if (at == this) return true;
+            if (!at.isManaged()) return false;
+        }
+        return false;
     }
 
     private static final class Slot extends StackPane {
