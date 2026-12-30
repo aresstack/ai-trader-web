@@ -128,5 +128,7 @@ tasks.withType(Test).configureEach {
         // Side by side only with a screen each (OwnScreen): on a shared one the windows take each other's focus.
         maxParallelForks = (System.getenv('AITRADER_FX_SCREENS') ?: '1') as int
         systemProperty 'aitrader.fx.own-screen', maxParallelForks > 1
+        // Some classes start the whole application several times; Gradle's 512 MB made them collect garbage for minutes.
+        maxHeapSize = '2g'
     }
 }
