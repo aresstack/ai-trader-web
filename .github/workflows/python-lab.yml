@@ -12,19 +12,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, g: '24.2.1',   jdk: '21', probe: numpy }
-          - { os: windows-latest, g: '24.2.1',   jdk: '21', probe: pandas }
-          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: numpy }
-          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: pandas }
-          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: scipy }
-          - { os: windows-latest, g: '25.3.4.1', jdk: '21', probe: numpy }
-          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: numpy }
-          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: pandas }
-          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: scipy }
-          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: matplotlib }
-          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: scikit-learn }
-          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: statsmodels }
-          - { os: windows-latest, g: '25.6.5.1', jdk: '25', probe: pandas }
+          - { os: windows-latest, g: '24.2.1',   jdk: '21', probe: numpy,        task: graalPyResources }
+          - { os: windows-latest, g: '24.2.1',   jdk: '21', probe: pandas,       task: graalPyResources }
+          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: matplotlib,   task: graalPyInstallPackages }
+          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: scikit-learn, task: graalPyInstallPackages }
+          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: statsmodels,  task: graalPyInstallPackages }
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.os }} GraalPy ${{ matrix.g }} Java ${{ matrix.jdk }} ${{ matrix.probe }}
     timeout-minutes: 40
@@ -49,7 +41,7 @@ jobs:
           name=${{ matrix.probe }}
           probe=${name/scikit-learn/sklearn}
           start=$(date +%s)
-          ./gradlew graalPyInstallPackages packages -Pg=${{ matrix.g }} -Pjdk=${{ matrix.jdk }} -Pgraalpy.java=${{ matrix.jdk }} -Ppkgs=$name -Pprobe=$probe --console=plain 2>&1 | tail -120
+          ./gradlew ${{ matrix.task }} packages -Pg=${{ matrix.g }} -Pjdk=${{ matrix.jdk }} -Pgraalpy.java=${{ matrix.jdk }} -Ppkgs=$name -Pprobe=$probe --console=plain 2>&1 | tail -120
           echo "SECONDS $(( $(date +%s) - start ))"
           du -sh build/py || true
           ls build/py/venv/Lib/site-packages | head -60
