@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.OrderSubmission;
+import com.aresstack.aitrader.application.trading.cost.CheaperOrder;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -180,6 +181,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     /** To the fees of the bank, where the program does not know what this order costs. */
     private final javafx.scene.control.Hyperlink feesLink = new javafx.scene.control.Hyperlink("Gebühren deiner Bank");
     private Consumer<Runnable> feesPage;
+    /** Below the pieces: a few more of them would save the fee. */
+    private final demo.ui.fx.trading.CheaperOrderLink cheaper = new demo.ui.fx.trading.CheaperOrderLink(this::cheaper, pieces -> quantity.setText(plain(pieces)));
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private final ScheduledExecutorService costWorker = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "order-costs");
@@ -705,6 +708,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         trailing.setId("order-trailing");
         trailingUnit.setId("order-trailing-unit");
         validity.setId("order-validity");
+        cheaper.setId("order-cheaper");
         validUntil.setId("order-valid-until");
         restriction.setId("order-restriction");
         followUp.setId("order-follow-up");
@@ -868,6 +872,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         HBox followUpPrices = new HBox(6, followUpLimit, followUpStop);
         Node[][] rows = {
                 {new Label("Menge"), quantityRow},
+                {new Label(), cheaper},
                 {new Label("Ordertyp"), type},
                 {new Label("Limit"), limitRow},
                 {new Label("Stopp"), stopRow},
@@ -886,6 +891,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             for (Node node : rows[row]) GridPane.setMargin(node, new Insets(3, 0, 3, 0));
             rowLabels.put(rows[row][1], rows[row][0]);
         }
+        rowLabels.get(cheaper).managedProperty().bind(cheaper.visibleProperty());
         return fields;
     }
 
@@ -922,6 +928,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         remark = "";
         review.setVisible(false);
         costs.draftChanged();
+        cheaper.typed();
         if (liveTrading != null) liveTrading.draftChanged();
         if (underlying != null) underlying.until(lastDay());
         updateEstimate();
@@ -1252,6 +1259,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     /** Recompute the live summary below the form without showing validation errors. */
     private void updateEstimate() {
+        cheaper.refresh();
         if (practice != null) practice.refresh();
         if (practising()) {
             updateTradingNote(Optional.empty(), Optional.empty(), Optional.empty());
@@ -1265,8 +1273,40 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             return;
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
-        updateTradingNote(draft, result.estimatedValue(), result.accountValue());
+        updateTradingNote(draft, charged(result), result.accountValue());
         estimate.setText(OrderReviewText.value(result).map(value -> "Kurswert ca. " + value + " (ohne Kosten und Steuern)").orElse(""));
+    }
+
+    /** The value the fee is charged for: less than the limit says when the order is executed at once and below it. */
+    private Optional<BigDecimal> charged(ReviewOrderDraft.Review result) {
+        OrderDraft order = result.draft();
+        return result.estimatedValue().flatMap(value -> result.referencePrice())
+                .map(price -> CheaperOrder.charged(order, price, market(order.side())).multiply(order.quantity()).multiply(order.listing().priceFactor()));
+    }
+
+    /** A slightly larger order that saves the fee, as far as the pieces or the money are there for it. */
+    private Optional<CheaperOrder.Offer> cheaper() {
+        Optional<OrderDraft> entered = trading == null || picker.instrument() == null ? Optional.empty() : draft(false);
+        if (entered.isEmpty()) return Optional.empty();
+        OrderDraft order = entered.get();
+        boolean buying = order.side() == OrderDraft.Side.BUY;
+        try {
+            BigDecimal price = reviewer.review(order, lastQuote, List.of(), LocalDate.now()).referencePrice().orElse(null);
+            BigDecimal there = practising() ? practice.there(order)
+                    : buying ? cash.stream().filter(entry -> entry.amount() != null && order.listing().currency().equalsIgnoreCase(entry.currency()))
+                            .map(AccountCash::amount).findFirst().orElse(null)
+                    : trading.costs().holdings(trading.data().account(), order.listing().instrumentId()).free().orElse(null);
+            return demo.ui.fx.trading.CheaperOrderLink.offer(trading, picker.instrument(), order, price, market(order.side()), there);
+        } catch (RuntimeException ignored) {
+            // The offer is an addition; the ticket works without it.
+            return Optional.empty();
+        }
+    }
+
+    /** What a piece costs or brings now; null while there is no price. */
+    private BigDecimal market(OrderDraft.Side side) {
+        if (lastQuote == null) return null;
+        return (side == OrderDraft.Side.BUY ? lastQuote.ask() : lastQuote.bid()).or(lastQuote::last).map(MarketDataSnapshot.Quote::price).orElse(null);
     }
 
     private String availableText() {
@@ -1425,6 +1465,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         quoteVersion++;
         retireQuote();
         costs.close();
+        cheaper.close();
         costWorker.shutdown();
         costCalls.shutdown();
         if (liveTrading != null) liveTrading.close();

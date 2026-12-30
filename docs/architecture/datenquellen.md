@@ -39,6 +39,9 @@ lesen neu, ohne dass jemand etwas aktualisieren muss.
 Ist KeePass nur geschlossen, schaut das Fenster alle zehn Sekunden nach, solange es im Vordergrund steht. Wer KeePass öffnet und
 zurückkommt, findet die wartenden Quellen schon gefragt.
 
+Vor der Anmeldung und nach einer Trennung wartet comdirect. Dass ein Fenster dann schon nach Kursen fragt, ist keine gescheiterte
+Abfrage: Sie hat comdirect nie erreicht.
+
 ## Wann gefragt wird
 
 Der Zustand entsteht aus den Abfragen, die das Programm ohnehin macht. Nur was niemand gebraucht hat, wird eigens geprüft, mit

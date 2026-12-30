@@ -505,8 +505,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         PracticeInstrument known = PracticeInstrument.of(instrument, listing);
         readRate(source, known.currency(), clock.instant());
         QuoteSnapshot quote = quote(source, listing);
-        Expected now = present(quote, draft.side());
-        BigDecimal market = now == null ? null : now.price();
+        BigDecimal market = priceOf(present(quote, draft.side()));
         PracticeOrder order;
         synchronized (this) {
             PracticeBook book = book(account);
@@ -584,14 +583,14 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         Expected now = present(quote, draft.side());
         synchronized (this) {
             PracticeBook book = book(account);
-            String refusal = book.refusal(copy -> copy.place("", draft, exit, "", instrument, now == null ? null : now.price(), clock.instant(), pricing));
+            String refusal = book.refusal(copy -> copy.place("", draft, exit, "", instrument, priceOf(now), clock.instant(), pricing));
             BigDecimal available = book.available(pricing);
             BigDecimal held = book.held(listing.instrumentId());
             BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
             List<PracticeCheck.Replaced> replaced = book.givingUp(PracticeOrder.Terms.of(draft));
             if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced,
                     refusal);
-            Optional<PracticeCheck.Costs> costs = book.charge(PracticeOrder.Terms.of(draft), instrument, expected.price(), clock.instant(), pricing)
+            Optional<PracticeCheck.Costs> costs = book.most(PracticeOrder.Terms.of(draft), instrument, expected.price(), priceOf(now), clock.instant(), pricing)
                     .map(charge -> new PracticeCheck.Costs(charge.value(), charge.fee(), charge.assumed(), expected.price(), instrument.currency(),
                             expected.basis()));
             return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.",
@@ -610,10 +609,12 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         Listing listing = order.listing();
         PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
         readRate(source, instrument.currency(), clock.instant());
-        Expected expected = expected(quote(source, listing), order);
+        QuoteSnapshot quote = quote(source, listing);
+        Expected expected = expected(quote, order);
         if (expected == null) return Optional.empty();
         synchronized (this) {
-            return book(account).affordable(PracticeOrder.Terms.of(order), instrument, expected.price(), amount, clock.instant(), pricing);
+            return book(account).affordable(PracticeOrder.Terms.of(order), instrument, expected.price(), priceOf(present(quote, order.side())), amount,
+                    clock.instant(), pricing);
         }
     }
 
@@ -641,7 +642,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         OrderDraft.Type type = order.type();
         if (type == OrderDraft.Type.MARKET) return now;
         if (order.side() == OrderDraft.Side.BUY) {
-            BigDecimal price = OrderConditions.of(order).purchasePrice(now == null ? null : now.price());
+            BigDecimal price = OrderConditions.of(order).purchasePrice(priceOf(now));
             return price == null ? null : new Expected(price, type == OrderDraft.Type.LIMIT || type == OrderDraft.Type.STOP_LIMIT ? "Limit" : "Stopp");
         }
         return type.requiresLimit() ? new Expected(order.limit(), "Limit") : type.requiresStop() ? new Expected(order.stop(), "Stopp") : now;
@@ -653,6 +654,10 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         return (buy ? quote.ask() : quote.bid()).known().filter(value -> value.signum() > 0)
                 .map(value -> new Expected(value, buy ? "Briefkurs" : "Geldkurs"))
                 .or(() -> quote.last().known().filter(value -> value.signum() > 0).map(value -> new Expected(value, "letzter Kurs"))).orElse(null);
+    }
+
+    private static BigDecimal priceOf(Expected expected) {
+        return expected == null ? null : expected.price();
     }
 
     void later(Runnable task) {
