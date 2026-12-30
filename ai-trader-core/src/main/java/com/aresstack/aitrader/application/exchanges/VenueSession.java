@@ -33,13 +33,15 @@ public record VenueSession(State state, Optional<Instant> changes) {
     public static VenueSession at(Instrument instrument, Listing listing, Instant now) {
         if (listing == null) return UNKNOWN;
         // The chart counts Xetra's closing auction as part of the day; whoever wants to buy needs the end of the running trading.
-        if (XETRA.contains(listing.exchangeId().strip().toUpperCase(Locale.ROOT)) || listing.venue().toLowerCase(Locale.ROOT).contains("xetra")) {
-            return at(VenueCalendars.of("ETR"), now);
-        }
+        if (xetra(listing)) return at(VenueCalendars.of("ETR"), now);
         VenueHours hours = VenueHours.of(instrument, listing);
         if (!hours.known()) return UNKNOWN;
         return hours.running(now) ? new VenueSession(State.OPEN, Optional.of(hours.endOf(hours.dateOf(now))))
                 : new VenueSession(State.CLOSED, hours.nextOpening(now));
+    }
+
+    static boolean xetra(Listing listing) {
+        return XETRA.contains(listing.exchangeId().strip().toUpperCase(Locale.ROOT)) || listing.venue().toLowerCase(Locale.ROOT).contains("xetra");
     }
 
     static VenueSession at(TradingCalendar calendar, Instant now) {

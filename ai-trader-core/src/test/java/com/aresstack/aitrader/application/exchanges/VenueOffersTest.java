@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft.Side;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.depth.BookSide;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
@@ -206,6 +207,53 @@ class VenueOffersTest {
         assertTrue(VenueOffers.direct(venue("Y2", "Direkthandel", "EUR"), ""));
         assertFalse(VenueOffers.direct(venue("DUS", "Düsseldorf", "EUR"), "Musterbank Trinkhaus AG, Düsseldorf"));
         assertFalse(VenueOffers.direct(venue("XX", "Börse Frankfurt", "EUR"), "Beispielbank Frankfurt"));
+    }
+
+    /** The broker names no issuer for a warrant, only the partner among the venues. */
+    @Test void aBankAmongTheVenuesIsThePartnerItself() {
+        for (String name : List.of("Société Générale", "Commerzbank", "BNP Paribas", "LT Beispielbank", "Lang & Schwarz")) {
+            assertTrue(VenueOffers.direct(venue("77", name, "EUR"), ""), name);
+        }
+        for (String name : List.of("Quotrix", "gettex", "Frankfurt", "Xetra", "Hamburg", "LS Exchange", "Tradegate", "Stuttgart")) {
+            assertFalse(VenueOffers.direct(venue("77", name, "EUR"), ""), name);
+        }
+    }
+
+    /** Outside its trading Xetra shows orders without a limit; the provider sends them as a price of zero. */
+    @Test void ordersWithoutALimitAreNoPrice() {
+        VenueQuote xetra = quote(XETRA, "0", "0", "300", EVENING, EVENING);
+        assertTrue(xetra.bid().isEmpty());
+        assertTrue(xetra.ask().isEmpty());
+        assertTrue(xetra.unpriced(BookSide.BID));
+        assertTrue(xetra.unpriced(BookSide.ASK));
+        assertFalse(quote(TRADEGATE, "99", null, "300", EVENING, EVENING).unpriced(BookSide.BID));
+        assertFalse(quote(TRADEGATE, "99", null, "300", EVENING, EVENING).unpriced(BookSide.ASK));
+
+        ExchangeBoard board = new ExchangeBoard(SHARE, List.of(xetra, quote(TRADEGATE, "99", "99.10", "500", EVENING, EVENING),
+                quote(STUTTGART, "99", "99.20", "500", EVENING, EVENING)), EVENING);
+        assertEquals(Optional.of(TRADEGATE.id()), board.bestAsk("EUR").map(row -> row.listing().id()), "nothing is cheaper than nothing");
+        VenueOffers.Answer answer = new VenueOffers(tariff(rule("all", "", "4.90", null)), RATES).compare(board, VenueOffers.Order.of(SHARE, Side.BUY, BigDecimal.TEN));
+        assertEquals(Standing.NONE, answer.row(XETRA.id()).orElseThrow().standing());
+    }
+
+    /** The demo and some providers send Xetra's last prices again and again; its trading is over all the same. */
+    @Test void xetraIsClosedWhenItsTradingEnds() {
+        VenueOffers.Answer answer = buy(tariff(rule("all", "", "4.90", null)), RATES, SHARE, "10", EVENING,
+                quote(XETRA, "95", "95.10", "900", EVENING, EVENING), quote(TRADEGATE, "100", "100.10", "900", EVENING, EVENING));
+        assertEquals("Tradegate", answer.best().orElseThrow().listing().venue());
+        assertEquals(Standing.BEFORE, answer.row(XETRA.id()).orElseThrow().standing());
+    }
+
+    @Test void onePieceIsPricedWhereItCanBeHad() {
+        VenueOffers offers = new VenueOffers(tariff(), RATES);
+        ExchangeBoard board = new ExchangeBoard(SHARE, List.of(quote(NEW_YORK, "124.90", "125.00", "500", EVENING, EVENING),
+                quote(TRADEGATE, "99.90", "100.30", "500", EVENING, EVENING), quote(XETRA, "90", "90.10", "500", EVENING.minusSeconds(3600), EVENING)), EVENING);
+        same("100", offers.piece(board, Side.BUY).orElseThrow().amount());
+        same("99.92", offers.piece(board, Side.SELL).orElseThrow().amount());
+        assertEquals("EUR", offers.piece(board, Side.BUY).orElseThrow().currency());
+        ExchangeBoard night = new ExchangeBoard(SHARE, List.of(quote(XETRA, "90", "90.10", "500", EVENING.minusSeconds(3600), EVENING)), EVENING);
+        same("90.1", offers.piece(night, Side.BUY).orElseThrow().amount());
+        assertTrue(offers.piece(new ExchangeBoard(SHARE, List.of(), EVENING), Side.BUY).isEmpty());
     }
 
     @Test void theProductGroupFollowsTheBrokersCategory() {

@@ -44,6 +44,13 @@ public final class VenueOffers {
     private static final Set<String> DIRECT_WORDS = Set.of("livetrading", "live trading", "direkthandel", "direkt", "außerbörslich",
             "ausserbörslich", "over the counter");
     private static final Set<String> DIRECT_IDS = Set.of("LT", "LTR", "OTC");
+    /**
+     * Names of banks that quote securities themselves. No exchange is called after a bank, so a venue with such a name is the
+     * trade with it. "LS Exchange" is an exchange, "Lang &amp; Schwarz" the house behind it.
+     */
+    private static final Set<String> BANKS = Set.of("bank", "société générale", "societe generale", "bnp", "unicredit", "hypovereinsbank", "hvb",
+            "hsbc", "vontobel", "ubs", "citi", "goldman", "morgan stanley", "j.p. morgan", "jp morgan", "jpmorgan", "lbbw", "barclays",
+            "natixis", "lang & schwarz");
     /** Words of a company's name that do not tell it from another one. */
     private static final Set<String> COMMON_WORDS = Set.of("bank", "banque", "group", "gruppe", "holding", "international", "markets",
             "securities", "emittent", "issuer", "europe", "deutschland", "germany", "börse", "london", "frankfurt", "stuttgart", "düsseldorf",
@@ -120,12 +127,13 @@ public final class VenueOffers {
 
     /**
      * Whether trading there means trading with the issuer or a partner of the broker instead of at an exchange. The
-     * broker lists such a partner as a venue of its own, so its name decides: it says so, or it is the issuer's.
+     * broker lists such a partner as a venue of its own, so its name decides: it says so, it is the issuer's, or a bank's.
      */
     public static boolean direct(Listing listing, String issuer) {
         if (DIRECT_IDS.contains(listing.exchangeId().strip().toUpperCase(Locale.ROOT))) return true;
         String venue = listing.venue().toLowerCase(Locale.ROOT);
         if (DIRECT_WORDS.stream().anyMatch(venue::contains)) return true;
+        if (BANKS.stream().anyMatch(venue::contains)) return true;
         Set<String> words = words(venue);
         if (words.contains("lt") || words.contains("otc")) return true;
         return words(issuer == null ? "" : issuer).stream().filter(word -> word.length() >= 3 && !COMMON_WORDS.contains(word)).anyMatch(words::contains);
@@ -139,7 +147,7 @@ public final class VenueOffers {
         Instant now = board.asOf();
         // One reading of the tariff for all venues, so they are never compared by two versions of it.
         CostPlanning fees = TariffCostPlanning.on(costs.tariff());
-        String currency = currency(board, order);
+        String currency = currency(board, order.buy());
         List<VenueOffer> rows = new ArrayList<>();
         for (VenueQuote quote : board.rows()) rows.add(row(board.instrument(), quote, order, fees, currency, now));
         Comparator<Money> amounts = order.buy() ? Comparator.naturalOrder() : Comparator.reverseOrder();
@@ -161,6 +169,22 @@ public final class VenueOffers {
         return new Answer(board.instrument(), order, currency, ranked, now);
     }
 
+    /**
+     * What one piece costs at the cheapest venue, or brings at the best one, in the currency the venues are compared in: for
+     * turning a sum of money into a number of pieces. Venues without a current price only count when there is no other.
+     */
+    public Optional<Money> piece(ExchangeBoard board, OrderDraft.Side side) {
+        boolean buy = side == OrderDraft.Side.BUY;
+        String currency = currency(board, buy);
+        Comparator<Money> better = buy ? Comparator.reverseOrder() : Comparator.naturalOrder();
+        for (boolean current : new boolean[] {true, false}) {
+            Optional<Money> best = board.rows().stream().filter(row -> row.freshness().usable() || !current)
+                    .flatMap(row -> side(row, buy).flatMap(price -> rates.convert(new Money(price.price(), quoted(row)), currency)).stream()).max(better);
+            if (best.isPresent()) return best;
+        }
+        return Optional.empty();
+    }
+
     private static Optional<Money> amount(VenueOffer row) {
         return row.value().flatMap(OrderValue::amount);
     }
@@ -170,22 +194,25 @@ public final class VenueOffers {
     }
 
     /** The account's currency; where nothing can be converted into it and all venues quote in one other currency, that one. */
-    private String currency(ExchangeBoard board, Order order) {
-        Set<String> quoted = board.rows().stream().filter(row -> side(row, order).isPresent()).map(VenueQuote::currency)
-                .filter(value -> !value.isBlank()).collect(Collectors.toSet());
+    private String currency(ExchangeBoard board, boolean buy) {
+        Set<String> quoted = board.rows().stream().filter(row -> side(row, buy).isPresent()).map(VenueOffers::quoted).collect(Collectors.toSet());
         if (quoted.size() != 1) return ACCOUNT;
         String only = quoted.iterator().next();
         return rates.rate(only, ACCOUNT).isPresent() ? ACCOUNT : only;
     }
 
-    private static Optional<Quote> side(VenueQuote row, Order order) {
-        return (order.buy() ? row.ask() : row.bid()).filter(quote -> quote.price().signum() > 0);
+    private static String quoted(VenueQuote row) {
+        return row.currency() == null || row.currency().isBlank() ? ACCOUNT : row.currency();
+    }
+
+    private static Optional<Quote> side(VenueQuote row, boolean buy) {
+        return buy ? row.ask() : row.bid();
     }
 
     private VenueOffer row(Instrument instrument, VenueQuote quote, Order order, CostPlanning fees, String currency, Instant now) {
         VenueSession session = VenueSession.at(instrument, quote.listing(), now);
         if (session.closed() && quotesLonger(instrument, quote)) session = VenueSession.UNKNOWN;
-        Optional<Quote> price = side(quote, order);
+        Optional<Quote> price = side(quote, order.buy());
         Optional<OrderValue> value = price.map(found -> VenueComparison.value(fees, rates, currency, quote.listing(), order.side(), order.quantity(),
                 found.price(), order.issuer(), order.productGroup(), now));
         return new VenueOffer(quote, direct(quote.listing(), order.issuer()), session, price, value,
@@ -194,10 +221,11 @@ public final class VenueOffers {
 
     /**
      * Whether a venue has just made a price well outside its published hours: then it trades longer than they say. In
-     * America there are prices before and after the session too, but the brokers here do not trade at them.
+     * America there are prices before and after the session too, but the brokers here do not trade at them, and Xetra's
+     * trading ends when it says.
      */
     private static boolean quotesLonger(Instrument instrument, VenueQuote quote) {
-        if (!quote.freshness().usable() || american(quote.listing())) return false;
+        if (!quote.freshness().usable() || american(quote.listing()) || VenueSession.xetra(quote.listing())) return false;
         return quote.quoteTime().filter(time -> VenueSession.at(instrument, quote.listing(), time.minus(LONGER_HOURS)).closed()).isPresent();
     }
 
