@@ -65,6 +65,24 @@ public final class SecCompanies implements CompanyReportsPort {
         return symbols.company(isin, name).flatMap(found -> figures(isin, found.company()).map(figures -> new Reports(figures, found.certain())));
     }
 
+    /**
+     * A share that trades in the US as the SEC lists it.
+     *
+     * @param isin empty when the application does not know it
+     */
+    public record Listed(String symbol, String name, String isin) {
+    }
+
+    /** Everything the SEC lists with a ticker symbol, about ten thousand companies; needs no request. */
+    public List<Listed> listed() {
+        return directory.withIsin().stream().map(entry -> new Listed(entry.getKey().ticker(), entry.getKey().title(), entry.getValue())).toList();
+    }
+
+    /** The US ticker symbol of a security, only when it is beyond doubt: by its ISIN, not by the company's name. */
+    public Optional<String> certainSymbol(String isin, String name) {
+        return symbols.company(isin, name).filter(SecSymbols.Found::certain).map(found -> found.company().ticker());
+    }
+
     /** The figures of a company by its US ticker symbol; empty when the SEC does not know it or has no figures of it. */
     public Optional<SecurityFundamentals> bySymbol(String symbol) {
         return directory.byTicker(symbol).flatMap(company -> figures("", company));
@@ -159,7 +177,7 @@ public final class SecCompanies implements CompanyReportsPort {
         List<DividendRecord> records = new ArrayList<>();
         for (FundamentalFigure figure : figures) {
             if (figure.label().equals("Dividende je Aktie") && figure.period().matches("\\d{4}") && figure.present() && figure.value().signum() > 0) {
-                records.add(0, new DividendRecord(figure.period(), null, figure.value(), figure.unit(), null, "Summe des Geschäftsjahres laut SEC"));
+                records.add(new DividendRecord(figure.period(), null, figure.value(), figure.unit(), null, "Summe des Geschäftsjahres laut SEC"));
             }
         }
         return records;

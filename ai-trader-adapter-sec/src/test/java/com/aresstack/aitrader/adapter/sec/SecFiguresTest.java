@@ -101,8 +101,9 @@ class SecFiguresTest {
         assertEquals("13,50 Mrd.", value(figures, "Freier Cashflow", "2026"));
         assertEquals("50,0", value(figures, "Eigenkapitalquote", "2026"));
         FundamentalFigure revenue = figures.get(0);
+        assertEquals("2026", revenue.period(), "the newest year stands first");
         assertEquals("Mrd. USD", revenue.unit());
-        assertEquals(0, new java.math.BigDecimal("40000000000").compareTo(revenue.baseValue()));
+        assertEquals(0, new java.math.BigDecimal("52000000000").compareTo(revenue.baseValue()));
     }
 
     @Test void aLaterCorrectionOfTheSamePeriodCounts() {

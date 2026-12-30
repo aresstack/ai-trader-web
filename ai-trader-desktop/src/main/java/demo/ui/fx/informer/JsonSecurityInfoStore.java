@@ -1,5 +1,6 @@
 package demo.ui.fx.informer;
 
+import com.aresstack.aitrader.application.company.FigureNames;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
@@ -103,9 +104,10 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
                     attributes);
             List<FundamentalFigure> figures = new ArrayList<>();
             for (JsonNode figure : node.path("figures")) {
-                figures.add(new FundamentalFigure(figure.path("label").asText(), figure.path("period").asText(""),
+                // Snapshots from before the sources were joined carry the provider's row names; one figure is one series.
+                figures.add(FigureNames.common(new FundamentalFigure(figure.path("label").asText(), figure.path("period").asText(""),
                         decimal(figure, "value"), figure.path("unit").asText(""), kind(figure.path("kind").asText("")),
-                        figure.path("rawText").asText(""), figure.path("origin").asText("")));
+                        figure.path("rawText").asText(""), figure.path("origin").asText(""))));
             }
             List<DividendRecord> dividends = new ArrayList<>();
             for (JsonNode dividend : node.path("dividends")) {

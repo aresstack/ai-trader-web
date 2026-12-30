@@ -73,6 +73,15 @@ final class SecDirectory {
                 .orElseGet(() -> new Company(share[1], share[0], "", "")));
     }
 
+    /** Every company with the ISIN of its shares as far as the bundled index collection knows it, otherwise empty. */
+    List<Map.Entry<Company, String>> withIsin() {
+        Map<String, String> isins = new LinkedHashMap<>();
+        Shipped.BY_ISIN.forEach((isin, share) -> isins.putIfAbsent(key(share[0]), isin));
+        List<Map.Entry<Company, String>> result = new ArrayList<>();
+        for (Company company : all()) result.add(Map.entry(company, isins.getOrDefault(key(company.ticker()), "")));
+        return result;
+    }
+
     List<Company> all() {
         return new ArrayList<>(companies().values());
     }

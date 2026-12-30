@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -240,7 +241,7 @@ final class SecFigures {
                 .flatMap(units -> units.values().stream()).flatMap(List::stream).map(Fact::filed).max(Comparator.naturalOrder()).orElse(null);
     }
 
-    /** The rows, fiscal years first, then the last quarters, then the last twelve months; empty when nothing usable was filed. */
+    /** The rows, fiscal years first, then the last quarters, each newest first, then the last twelve months; empty when nothing usable was filed. */
     List<FundamentalFigure> figures() {
         currency = currency();
         if (currency.isEmpty()) return List.of();
@@ -295,7 +296,24 @@ final class SecFigures {
         money(rows, "Finanzschulden", columns, debt(columns), false);
         money(rows, "Liquide Mittel", columns, liquid(columns), false);
         shares(rows, columns);
-        return current(rows, columns);
+        return newestFirst(current(rows, columns));
+    }
+
+    /** As every information page shows it: the newest year stands next to the row's name. */
+    private static List<FundamentalFigure> newestFirst(List<FundamentalFigure> rows) {
+        Map<String, List<FundamentalFigure>> labels = new LinkedHashMap<>();
+        for (FundamentalFigure row : rows) labels.computeIfAbsent(row.label(), label -> new ArrayList<>()).add(row);
+        List<FundamentalFigure> ordered = new ArrayList<>();
+        for (List<FundamentalFigure> row : labels.values()) {
+            List<FundamentalFigure> years = new ArrayList<>(row.stream().filter(figure -> Character.isDigit(figure.period().charAt(0))).toList());
+            List<FundamentalFigure> quarters = new ArrayList<>(row.stream().filter(figure -> figure.period().startsWith("Q")).toList());
+            Collections.reverse(years);
+            Collections.reverse(quarters);
+            ordered.addAll(years);
+            ordered.addAll(quarters);
+            row.stream().filter(figure -> figure.period().equals(LAST_TWELVE_MONTHS)).forEach(ordered::add);
+        }
+        return ordered;
     }
 
     /** Rows a company stopped stating years ago are left out: read today, they would pass for its present state. */

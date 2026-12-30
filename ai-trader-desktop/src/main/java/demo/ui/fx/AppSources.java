@@ -6,6 +6,7 @@ import com.aresstack.aitrader.adapter.comdirect.informer.InformerDerivativeFinde
 import com.aresstack.aitrader.adapter.comdirect.informer.InformerSecurityInfo;
 import com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge;
 import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
+import com.aresstack.aitrader.application.company.JoinedSecurityInfo;
 import com.aresstack.aitrader.application.port.AccountDataPort;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.port.DerivativeFinderPort;
@@ -20,6 +21,7 @@ import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.TickHistoryPort;
+import demo.ui.fx.research.news.MarketIntel;
 
 import java.nio.file.Path;
 
@@ -46,11 +48,15 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
 
     /**
      * The broker session and the public Informer pages: the stock project's Python collectors in
-     * GraalPy, Playwright as browser. Customer-only pages use the login's web session.
+     * GraalPy, Playwright as browser. Customer-only pages use the login's web session. Company data joins
+     * those pages with what the companies reported to the SEC and with Finnhub's ratings.
      */
     static AppSources live(ComdirectConnection broker, Path informerHome) {
         InformerCollector informer = new InformerCollector(informerHome.resolve("python"), () -> new PlaywrightBrowserBridge(true));
-        InformerSecurityInfo securityInfo = new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession);
+        MarketIntel outside = MarketIntel.get();
+        SecurityInfoPort securityInfo = new JoinedSecurityInfo(
+                new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession),
+                outside.companyReports(), outside.analystRatings(), java.time.Clock.systemUTC());
         InformerDerivativeFinder finders = new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true));
         // One list of trades for the charts and for the quotes, which check their last trade against it.
         TickHistoryPort ticks = broker.tickHistoryPort();

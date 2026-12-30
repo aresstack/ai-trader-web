@@ -37,6 +37,8 @@ public final class MarketIntel {
     private volatile com.aresstack.aitrader.application.context.MarketContext context;
     private volatile com.aresstack.aitrader.application.subscriptions.NewsSubscriptions subscriptions;
     private java.util.concurrent.ScheduledExecutorService subscriptionReader;
+    /** One reader of the SEC for the whole application: it keeps the pace the SEC asks for and its list of companies. */
+    private final SecReports sec = new SecReports(new SecHttp(() -> assignments.secContact()));
 
     private MarketIntel() {
     }
@@ -49,7 +51,6 @@ public final class MarketIntel {
     public synchronized void install(Path folder) {
         JsonIntelStore store = new JsonIntelStore(folder);
         assignments = new SymbolAssignments(folder.resolve("symbols.json"));
-        SecReports sec = new SecReports(new SecHttp(() -> assignments.secContact()));
         SymbolLookup symbols = lookup(sec.symbols());
         feeds = new FeedSettings(folder.resolve("feeds.json"));
         // sec.gov asks for the user's contact line; every other publisher only learns the application's name.
@@ -228,6 +229,28 @@ public final class MarketIntel {
             @Override public List<Part> facts(String symbol) {
                 if (!settings.enabled(source.provider())) throw new IllegalStateException("ausgeschaltet");
                 return source.facts(symbol);
+            }
+        };
+    }
+
+    /** What companies themselves reported to the SEC; needs neither a key nor a contact line. */
+    public com.aresstack.aitrader.adapter.sec.SecCompanies companyReports() {
+        return sec.companies();
+    }
+
+    /** Analysts' ratings of US companies without the broker's login; answers nothing without a key or switched off. */
+    public com.aresstack.aitrader.application.port.AnalystRatingsPort analystRatings() {
+        return new com.aresstack.aitrader.application.port.AnalystRatingsPort() {
+            private final java.util.function.Supplier<java.util.Optional<String>> key = key(com.aresstack.aitrader.adapter.context.FinnhubNews.KEY_ENTRY);
+
+            @Override public String label() { return "Finnhub"; }
+
+            @Override public java.util.Optional<com.aresstack.aitrader.domain.AnalystOpinions> ratings(String isin, String name) {
+                var http = contextHttp;
+                var chosen = providers;
+                if (http == null || chosen == null || !chosen.enabled(com.aresstack.aitrader.adapter.context.FinnhubNews.PROVIDER)) return java.util.Optional.empty();
+                return new com.aresstack.aitrader.adapter.context.FinnhubRatings(http::send, key, sec.companies()::certainSymbol, Clock.systemUTC())
+                        .ratings(isin, name);
             }
         };
     }

@@ -42,15 +42,14 @@ public final class SecSymbols implements SymbolLookup {
     }
 
     /**
-     * The company behind a security, whatever its share class. A security outside the US counts only when the whole
-     * name fits, because many foreign companies are listed at the SEC under an abbreviated name.
+     * The company behind a security, whatever its share class. Found by its name it is not certain: "Merck" from
+     * Darmstadt has the name of another company in New Jersey, so whoever uses it has to compare something else.
      */
     Optional<Found> company(String isin, String name) {
         Optional<SecDirectory.Company> share = directory.byIsin(isin);
         if (share.isPresent()) return Optional.of(new Found(share.get(), true));
         SecNames.Hit hit = names().find(name);
-        boolean american = isin != null && isin.toUpperCase(Locale.ROOT).startsWith("US");
-        if (!hit.unique() || hit.shortened() && !american) return Optional.empty();
+        if (!hit.unique()) return Optional.empty();
         return directory.all().stream().filter(company -> company.cik().equals(hit.ciks().get(0))).findFirst()
                 .map(company -> new Found(company, false));
     }

@@ -83,11 +83,12 @@ class SecDirectoryTest {
         assertFalse(symbols.symbolOf(share("US0000000007", "ALPH")).known(), "too short to stand for a longer name");
     }
 
-    @Test void aForeignCompanyCountsOnlyWithItsWholeName() {
+    @Test void aForeignCompanyFoundByItsNameIsNeverCertain() {
         SecSymbols symbols = symbols();
         assertEquals("SOLO", symbols.company("NL0000000001", "SOLOTEST HOLDING EO-,09").orElseThrow().company().ticker());
         assertFalse(symbols.company("NL0000000001", "SOLOTEST HOLDING EO-,09").orElseThrow().certain());
-        assertTrue(symbols.company("NL0000000001", "SOLOTE. HLDG").isEmpty());
+        assertFalse(symbols.company("NL0000000001", "SOLOTE. HLDG").orElseThrow().certain(), "a cut-off name is a hint, no proof");
+        assertTrue(symbols.company("NL0000000001", "SAMETEST").isEmpty(), "two companies carry that name");
         assertTrue(symbols.company("DE0000000001", "Unbekannte Prüf AG").isEmpty());
     }
 }
