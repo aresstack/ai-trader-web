@@ -110,6 +110,15 @@ class ProgramSearchTest {
         assertTrue(found("  ").isEmpty());
     }
 
+    @Test void aVerbInTwoPartsAndAnotherWordForItAreUnderstood() {
+        List<ProgramEntry> more = List.of(entry("Anleitung", "Wo ist meine Order hin?", ""), entry("Anleitung", "Wie kaufe ich eine Aktie?", "", "Order aufgeben"),
+                entry("Befehl", "Fenster schließen", ""));
+        search.register("more", 50, () -> more);
+        assertEquals("Anleitung Wie kaufe ich eine Aktie?", found("Wie gebe ich eine Order auf?").getFirst());
+        assertEquals(Closeness.FITS, first("Wie gebe ich eine Order auf?"));
+        assertEquals("Befehl Fenster schließen", found("fenster zumachen").getFirst());
+    }
+
     @Test void aFeatureThatFailsLeavesTheOthersAlone() {
         search.register("broken", 50, () -> { throw new IllegalStateException("not ready"); });
         assertEquals("Fenster Kurse", found("kurse").getFirst());
