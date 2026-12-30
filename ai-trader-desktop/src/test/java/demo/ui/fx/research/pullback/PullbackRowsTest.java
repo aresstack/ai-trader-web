@@ -61,6 +61,13 @@ class PullbackRowsTest {
         assertFalse(PullbackRows.stay(null, true, true), "the falls of a week do not stand in the order of today");
     }
 
+    @Test void whenNothingHasFallenThatIsSaidInAWholeSentence() {
+        assertEquals("Keine dieser 7 Aktien ist heute gefallen.", PullbackRows.none(7, PullbackSpan.TODAY, true));
+        assertEquals("Keine dieser 7 Aktien ist am letzten Handelstag gefallen.", PullbackRows.none(7, PullbackSpan.TODAY, false), "on a Sunday");
+        assertEquals("Keine dieser 7 Aktien ist in 3 Tagen gefallen.", PullbackRows.none(7, PullbackSpan.THREE_DAYS, false));
+        assertEquals("Die Aktie ist in einer Woche nicht gefallen.", PullbackRows.none(1, PullbackSpan.WEEK, true));
+    }
+
     @Test void theStockOfTheOtherWindowsComesFirstWhenItHasReallyFallen() {
         List<Pullback> rows = List.of(halden, cedar, brook);
         assertEquals(Optional.of("Cedar Foods"), name(PullbackRows.first(list(rows), rows, cedar.isin().toLowerCase())));
