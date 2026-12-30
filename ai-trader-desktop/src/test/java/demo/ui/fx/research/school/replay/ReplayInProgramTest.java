@@ -1,0 +1,95 @@
+package demo.ui.fx.research.school.replay;
+
+import com.aresstack.aitrader.application.replay.ReplayDesk;
+import com.aresstack.aitrader.domain.replay.ReplayExercise;
+import com.aresstack.aitrader.domain.replay.ReplayReveal;
+import demo.ui.fx.DemoDesk;
+import demo.ui.fx.Theme;
+import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.school.SchoolDesk;
+import demo.ui.fx.theme.ThemeManager;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.Map;
+
+import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.onFx;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The exercises in the whole program in demo mode: the way in through the school and through an advisor. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class ReplayInProgramTest {
+    @TempDir static Path home;
+    private static DemoDesk desk;
+
+    @BeforeAll static void open() throws Exception {
+        System.setProperty("aitrader.speech", "off");
+        desk = DemoDesk.open(home);
+    }
+
+    @AfterAll static void close() throws Exception {
+        if (desk != null) desk.close();
+    }
+
+    private static ReplayDesk table() {
+        return desk.services().find(ReplayDesk.class).orElseThrow();
+    }
+
+    @Test void anAdvisorOpensAnExerciseAndKnowsNoMoreThanTheUser() throws Exception {
+        onFx(() -> {
+            desk.stage().setWidth(1920);
+            desk.stage().setHeight(1080);
+            return null;
+        });
+        desk.services().find(SchoolDesk.class).orElseThrow().showReplay(null);
+        await("the school opens", () -> Stagehand.get().window("school").isPresent());
+        await("the exercises are there", () -> onFx(() -> lookup(".replay-tile") != null));
+        desk.shot("replay-program-1-start.png");
+
+        String told = desk.call("replay_start", Map.of("exercise", "ausbruch"));
+        assertTrue(told.contains("Ausbruch echt oder falsch?"), told);
+        await("the case is in the picture", () -> onFx(() -> lookup(".replay-main") instanceof Button main && main.isVisible() && main.getText().equals("Kaufen")));
+        desk.shot("replay-program-2-case.png");
+        onFx(() -> {
+            ((Button) lookup(".replay-main")).fire();
+            return null;
+        });
+        String running = desk.call("replay_state", Map.of());
+        assertTrue(running.contains("Gekauft an Tag 0"), running);
+        onFx(() -> {
+            while (table().day()) { }
+            return null;
+        });
+        ReplayReveal reveal = onFx(() -> table().table().snapshot().reveal());
+        assertFalse(told.contains(reveal.name()) || running.contains(reveal.name()), "the name stays hidden until the end");
+        assertTrue(desk.call("replay_state", Map.of()).contains(reveal.name()));
+        Thread.sleep(4000);
+        desk.shot("replay-program-3-over.png");
+        onFx(() -> {
+            desk.stage().setWidth(1366);
+            desk.stage().setHeight(768);
+            ThemeManager.get().preview(ThemeManager.get().dark() ? Theme.METAL : Theme.DARK);
+            return null;
+        });
+        Thread.sleep(500);
+        desk.shot("replay-program-4-small.png");
+        onFx(() -> {
+            table().open(ReplayExercise.PATTERN);
+            return null;
+        });
+        await("a case", () -> onFx(() -> table().table().snapshot() != null));
+        Thread.sleep(500);
+        desk.shot("replay-program-5-small-pattern.png");
+    }
+
+    private static Node lookup(String style) {
+        return desk.stage().getScene().getRoot().lookup(style);
+    }
+}

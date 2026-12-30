@@ -147,7 +147,7 @@ class CompanyToolsTest {
                 return List.of(new Part("Empfehlungen der Analysten", List.of("2026-12-01: kaufen 30"), ""), new Part("Nächster Zahlentermin", List.of("2027-02-24"), ""));
             }
         };
-        MarketContext context = new MarketContext(List::of, null, List.of(), null, List.of(), Clock.systemUTC()).withFacts(List.of(facts));
+        MarketContext context = new MarketContext(List::of, null, List.of(), null, null, Clock.systemUTC()).withFacts(List.of(facts));
         return new CompanyTools(lookup, new SecurityInformation(port, store, () -> Duration.ofDays(7)), null, () -> context, worker, ZoneId.of("Europe/Berlin"));
     }
 

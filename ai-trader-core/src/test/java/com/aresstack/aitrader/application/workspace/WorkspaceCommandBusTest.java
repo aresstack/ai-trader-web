@@ -375,7 +375,7 @@ class WorkspaceCommandBusTest {
         assertEquals(id, perspectives.activeId(), "new perspective becomes active");
         assertEquals("Scalping", bus.workspace().state().name());
         WorkspaceState trading = bus.workspace().state();
-        assertEquals(List.of(PanelKind.QUOTE), trading.panels().stream().filter(panel -> trading.inCenter(panel.panelId()))
+        assertEquals(List.of(PanelKind.QUOTE, PanelKind.DEPTH), trading.panels().stream().filter(panel -> trading.inCenter(panel.panelId()))
                 .map(PanelState::kind).toList(), "the template's chart has no instrument yet and is not opened");
         assertTrue(trading.isToolOpen(PanelKind.ORDER), "and the order ticket at the side");
         assertTrue(bus.execute(new RenamePerspective(id, "Daytrading")).get().ok());

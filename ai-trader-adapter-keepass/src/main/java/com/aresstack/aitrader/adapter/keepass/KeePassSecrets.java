@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.keepass;
 
 import com.aresstack.aitrader.application.port.AccessKeyVault;
+import com.aresstack.enterpriseai.adyton.SecretUnavailableException;
 import com.aresstack.enterpriseai.adyton.SecretVault;
 import com.aresstack.enterpriseai.adyton.VaultEntryDraft;
 import com.aresstack.enterpriseai.proasteion.platform.security.keepassrpc.KeePassPairingCallback;
@@ -35,18 +36,33 @@ public final class KeePassSecrets implements AccessKeyVault {
 
     /** The password of the entry with this title; empty when KeePass is not paired, not open or has no such entry. */
     @Override public Optional<String> read(String title) {
-        if (title == null || title.isBlank() || !paired()) return Optional.empty();
+        return find(title).key();
+    }
+
+    @Override public Finding find(String title) {
+        if (title == null || title.isBlank()) return Finding.none(Missing.NO_ENTRY);
+        if (!paired()) return Finding.none(Missing.NOT_PAIRED);
         try (VaultEntryDraft entry = vault.read(title.strip())) {
-            if (!entry.title().equals(title.strip())) return Optional.empty();
+            if (!entry.title().equals(title.strip())) return Finding.none(Missing.NO_ENTRY);
             char[] secret = entry.copyPassword();
             try {
-                return secret.length == 0 ? Optional.empty() : Optional.of(new String(secret));
+                return secret.length == 0 ? Finding.none(Missing.NO_ENTRY) : Finding.of(new String(secret));
             } finally {
                 Arrays.fill(secret, '\0');
             }
+        } catch (SecretUnavailableException refused) {
+            return Finding.none(reason(refused.reason()));
         } catch (Exception unavailable) {
-            return Optional.empty();
+            return Finding.none(Missing.CLOSED);
         }
+    }
+
+    static Missing reason(SecretUnavailableException.Reason reason) {
+        return switch (reason) {
+            case NOT_FOUND, ALREADY_EXISTS -> Missing.NO_ENTRY;
+            case ACCESS_DENIED -> Missing.NOT_PAIRED;
+            case NOT_AVAILABLE, CANCELLED -> Missing.CLOSED;
+        };
     }
 
     /** The titles of the entries of the open database; empty when KeePass is not paired or not open. */

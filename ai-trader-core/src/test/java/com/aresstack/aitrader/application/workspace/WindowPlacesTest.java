@@ -40,7 +40,8 @@ class WindowPlacesTest {
             assertTrue(a.x() >= 0 && a.y() >= 0 && a.right() <= width && a.bottom() <= height, windows.get(i) + " leaves the area: " + a);
             for (int j = i + 1; j < windows.size(); j++) {
                 PanelBounds b = windows.get(j).place().in(width, height, gap);
-                boolean covers = coveringAllowed && a.near(b);
+                // Without room a new window may hide others, but completely: a cut-off one looks broken.
+                boolean covers = coveringAllowed && b.covers(a);
                 assertTrue(covers || !a.overlaps(b), windows.get(i).kind() + " " + a + " lies on " + windows.get(j).kind() + " " + b);
             }
         }
@@ -125,6 +126,37 @@ class WindowPlacesTest {
         List<Window> open = open(places, PanelKind.CHART, PanelKind.CHART);
         assertEquals(open.get(0).place(), open.get(1).place());
         assertEquals(PanelBounds.share(0, 0, 1, 1), open.get(1).place());
+    }
+
+    /** The chart of a market overview is lower than a list of strategies has to be; nothing may shrink to a stamp. */
+    @Test
+    void whereNoOpenWindowIsLargeEnoughSeveralAreCoveredTogether() {
+        WindowPlaces places = new WindowPlaces(677, 640, 0);
+        List<Window> open = List.of(new Window("chart", PanelKind.CHART, PanelBounds.share(0, 0, 1, 0.62)),
+                new Window("quote", PanelKind.QUOTE, PanelBounds.share(0, 0.62, 0.4, 0.38)),
+                new Window("calendar", PanelKind.EVENT_CALENDAR, PanelBounds.share(0.4, 0.62, 0.6, 0.38)));
+        for (PanelKind kind : PanelKind.values()) {
+            Map<String, PanelBounds> placed = places.open(open, "new", kind);
+            PanelBounds place = placed.get("new").in(677, 640, 0);
+            PanelSize need = PanelSize.of(kind);
+            assertTrue(place.width() >= Math.min(677, need.leastWidth()) - 1 && place.height() >= Math.min(640, need.leastHeight()) - 1,
+                    kind + " is too small to read: " + place);
+            for (Window window : open) {
+                PanelBounds other = placed.getOrDefault(window.id(), window.place()).in(677, 640, 0);
+                assertTrue(!place.overlaps(other) || place.covers(other), kind + " " + place + " hides half of " + window.id() + " " + other);
+            }
+        }
+    }
+
+    @Test
+    void betweenWindowsPlacedByHandTheNewOneIsStillLargeEnoughAndInside() {
+        WindowPlaces places = new WindowPlaces(700, 500, 0);
+        List<Window> open = List.of(new Window("a", PanelKind.QUOTE, new PanelBounds(500, 350, 300, 200)),
+                new Window("b", PanelKind.QUOTE, new PanelBounds(380, 280, 300, 200)), new Window("c", PanelKind.QUOTE, new PanelBounds(20, 20, 300, 200)),
+                new Window("d", PanelKind.QUOTE, new PanelBounds(200, 120, 300, 200)));
+        PanelBounds place = places.open(open, "new", PanelKind.PORTFOLIO).get("new").in(700, 500, 0);
+        assertTrue(place.x() >= -0.5 && place.y() >= -0.5 && place.right() <= 700.5 && place.bottom() <= 500.5, "inside: " + place);
+        assertTrue(PanelSize.of(PanelKind.PORTFOLIO).fits(place.width(), place.height()), "readable: " + place);
     }
 
     @Test
