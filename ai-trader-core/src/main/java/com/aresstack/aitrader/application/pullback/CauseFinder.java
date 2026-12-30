@@ -33,6 +33,8 @@ import java.util.Set;
 public final class CauseFinder {
     /** A reason needs at least this strength to be called one. */
     static final double CONVINCING = 0.3;
+    /** Of something that is true but explains only a small part. */
+    private static final double LEAST = 0.2;
     /** Articles about the fall appear in the hours after the close. */
     private static final Duration HINDSIGHT = Duration.ofHours(16);
     /** News of the trading day before may take until the next opening to be understood. */
@@ -43,25 +45,26 @@ public final class CauseFinder {
     private record Rated(CauseCandidate candidate, CauseKind kind, double strength) { }
 
     /**
+     * @param company name of the company, so that it is not taken for a part of the news
      * @param days days that carry the fall, the heaviest first
      * @param parts market, sector and company; null when unknown
      * @param adjustment dividend or split within the fall; null when there is none
      * @param zone time zone of the home market
      */
-    public CauseFinding find(PullbackDrop drop, List<FallDay> days, PullbackParts parts, PriceAdjustment adjustment,
+    public CauseFinding find(String company, PullbackDrop drop, List<FallDay> days, PullbackParts parts, PriceAdjustment adjustment,
                              Collection<CauseCandidate> candidates, List<String> silent, ZoneId zone, Instant now) {
         List<PullbackCause> causes = new ArrayList<>();
         List<Rated> others = new ArrayList<>();
         double own = parts == null ? 1 : Math.max(parts.share(parts.company()), 0);
         // News of a company that fell no more than its market explains little of the fall.
-        double company = 0.45 + 0.55 * Math.min(1, own / 0.6);
+        double weight = 0.45 + 0.55 * Math.min(1, own / 0.6);
         Map<CauseKind, List<Rated>> byKind = new EnumMap<>(CauseKind.class);
         for (CauseCandidate candidate : candidates) {
             HeadlineRules.Reading reading = candidate.kind() != null ? new HeadlineRules.Reading(candidate.kind(), weight(candidate.kind()))
-                    : HeadlineRules.read(candidate.report().headline());
+                    : HeadlineRules.read(candidate.report().headline(), company);
             if (reading.weight() <= 0) continue;
             double strength = reading.weight() * timing(candidate.report(), days, zone) * (candidate.report().certain() ? 1 : 0.7);
-            if (reading.kind().reach() != CauseKind.Reach.PASSING && reading.kind() != CauseKind.DIVIDEND) strength *= company;
+            if (reading.kind().reach() != CauseKind.Reach.PASSING && reading.kind() != CauseKind.DIVIDEND) strength *= weight;
             if (strength <= 0) continue;
             if (strength < CONVINCING) {
                 others.add(new Rated(candidate, reading.kind(), strength));
@@ -69,24 +72,29 @@ public final class CauseFinder {
             }
             byKind.computeIfAbsent(reading.kind(), kind -> new ArrayList<>()).add(new Rated(candidate, reading.kind(), strength));
         }
-        adjusted(drop, adjustment, byKind, causes);
+        adjusted(drop, adjustment, byKind, others, causes);
         byKind.forEach((kind, rated) -> causes.add(cause(kind, rated)));
         around(parts, causes);
         causes.sort(Comparator.comparingDouble(PullbackCause::strength).reversed());
         return CauseFinding.of(causes, reports(others, OTHERS), silent, now);
     }
 
-    /** The part that never was a loss comes first when it is most of the fall. */
-    private static void adjusted(PullbackDrop drop, PriceAdjustment adjustment, Map<CauseKind, List<Rated>> byKind, List<PullbackCause> causes) {
-        if (adjustment == null) return;
-        CauseKind kind = adjustment.kind() == PriceAdjustment.Kind.SPLIT ? CauseKind.SPLIT : CauseKind.DIVIDEND;
-        List<Rated> stated = byKind.remove(kind);
+    /**
+     * The part that never was a loss comes first when it is most of the fall, and last when it is only a piece of it.
+     * A dividend that cannot be seen in the price explains nothing.
+     */
+    private static void adjusted(PullbackDrop drop, PriceAdjustment adjustment, Map<CauseKind, List<Rated>> byKind, List<Rated> others, List<PullbackCause> causes) {
+        CauseKind kind = adjustment == null ? null : adjustment.kind() == PriceAdjustment.Kind.SPLIT ? CauseKind.SPLIT : CauseKind.DIVIDEND;
+        List<Rated> paid = byKind.remove(CauseKind.DIVIDEND);
+        if (kind != CauseKind.DIVIDEND && paid != null) others.addAll(paid);
+        List<Rated> stated = kind == CauseKind.DIVIDEND ? paid : kind == null ? null : byKind.remove(kind);
+        if (kind == null || kind == CauseKind.DIVIDEND && stated == null) return;
         List<CauseReport> reports = stated == null ? List.of() : stated.stream().map(rated -> rated.candidate().report()).toList();
         boolean most = adjustment.explains(drop.percent());
         String sentence = kind == CauseKind.SPLIT ? "Aktiensplit " + adjustment.detail() + ": mehr Stücke zu kleinerem Kurs"
                 : "Dividendenabschlag" + (adjustment.detail().isEmpty() ? "" : " " + adjustment.detail());
-        if (kind == CauseKind.DIVIDEND && reports.isEmpty()) return;
-        causes.add(new PullbackCause(kind, sentence, reports, most ? 1 : 0.35));
+        if (!most) sentence += ", das ist nur ein Teil des Rückgangs";
+        causes.add(new PullbackCause(kind, sentence, reports, most ? 1 : LEAST));
     }
 
     /** What the prices of the others say. */
