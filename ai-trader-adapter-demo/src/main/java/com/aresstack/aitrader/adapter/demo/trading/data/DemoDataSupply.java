@@ -23,6 +23,7 @@ import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.time.LocalTime;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -61,7 +62,8 @@ public final class DemoDataSupply implements AutoCloseable {
         market = new DemoMarket(environment.clock());
         account = new DemoAccount(environment.clock());
         costs = new DemoOrderCosts(environment.clock(), this::bidAsk);
-        orderBroker = new DemoOrderBroker(account, environment.clock(), this::bidAsk);
+        orderBroker = new DemoOrderBroker(account, environment.clock(), this::bidAsk, this::perEuro);
+        account.valuedBy(this::bidInEuros);
         // The order feed needs its work one after another, whatever the shared worker is.
         orders = new OwnOrderFeed(account, new Serial(environment.worker()));
         reading = new AccountReading(selected::get, account, orders, environment.clock(), environment.worker());
@@ -161,6 +163,28 @@ public final class DemoDataSupply implements AutoCloseable {
 
     public boolean connected() {
         return connected.get();
+    }
+
+    /** The demo prices have moved: waiting orders are compared with them and the depots are worth something else. */
+    public void tick() {
+        if (!connected.get()) return;
+        orderBroker.tick();
+        account.revalue();
+    }
+
+    /** What one piece brings now at its first venue, in euros; {@code null} without a price or a rate. */
+    private BigDecimal bidInEuros(String instrumentId) {
+        com.aresstack.aitrader.domain.Instrument instrument = market.resolve(instrumentId).orElse(null);
+        if (instrument == null || instrument.exchangeIds().isEmpty()) return null;
+        Listing listing = DemoMarket.listing(instrument, instrument.exchangeIds().getFirst());
+        BigDecimal[] quote = bidAsk(listing);
+        BigDecimal rate = perEuro(listing.currency());
+        return quote == null || quote[0] == null || rate == null ? null : quote[0].divide(rate, MathContext.DECIMAL64);
+    }
+
+    private BigDecimal perEuro(String currency) {
+        if (currency == null || currency.isBlank() || currency.equalsIgnoreCase("EUR")) return BigDecimal.ONE;
+        return data.fxRate("EUR", currency).known().filter(rate -> rate.signum() > 0).orElse(null);
     }
 
     private BigDecimal[] bidAsk(Listing listing) {

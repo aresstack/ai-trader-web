@@ -87,31 +87,33 @@ class ProductSituationsTest {
     }
 
     @Test void aWarrantNeedsTimeAndMovement() {
-        assertEquals("Kaufst du jetzt, muss die Aktie bis 18. September 7,1 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet etwa 0,2 % vom Wert.",
+        assertEquals("Kaufst du jetzt, muss die Aktie bis 18. September 7,8 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet etwa 0,3 % vom Wert.",
                 sentence(ProductType.CLASSIC_CALL));
-        assertEquals("Die Aktie muss bis 18. September noch 4,6 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa 0,96 €.",
+        assertEquals("Die Aktie muss bis 18. September noch 6,1 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa 0,97 €.",
                 bought(ProductType.CLASSIC_CALL, 500, "0.58"));
-        assertEquals("Die Aktie muss bis 18. September noch 9,5 % fallen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa 0,83 €.",
+        assertEquals("Die Aktie muss bis 18. September noch 7,9 % fallen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa 0,83 €.",
                 bought(ProductType.CLASSIC_PUT, 500, "0.847"));
     }
 
     @Test void aKnockOutTellsWhereItEnds() {
-        assertEquals("Steigt die Aktie um 1 %, steigt der Schein um etwa 9 %. Fällt die Aktie um 11 % auf 90,00 €, ist der Schein wertlos.",
+        assertEquals("Steigt die Aktie um 1 %, steigt der Schein um etwa 8,4 %. Fällt die Aktie um 12 % auf 90,00 €, ist der Schein wertlos.",
                 ProductText.sentence(situations.now(named("DEMO04"), null)));
-        assertEquals("Die Aktie darf bis 18. September noch 1,6 % steigen, ohne dass du Verlust machst. Jeder Tag ohne Bewegung kostet dich etwa 0,34 €. "
-                + "Steigt die Aktie vorher um 8,8 % auf 110,00 €, ist der Schein wertlos.", bought(ProductType.TURBO_SHORT, 500, "0.721"));
+        Instrument dated = broker.derivatives().example("DEMO-B", ProductType.TURBO_SHORT).orElseThrow();
+        assertEquals("Die Aktie darf bis 18. September noch 0,8 % steigen, ohne dass du Verlust machst. Jeder Tag ohne Bewegung kostet dich etwa 0,22 €. "
+                + "Steigt die Aktie vorher um 10 % auf 70,00 €, ist der Schein wertlos.",
+                ProductText.sentence(situations.now(dated, new Holding(new BigDecimal("500"), Optional.of(new BigDecimal("0.59"))))));
         Instrument mini = broker.derivatives().example("DMARVX", ProductType.TURBO_LONG).orElseThrow();
         assertTrue(ProductText.sentence(situations.now(mini, null)).endsWith("auf 422,00 $, endet der Schein und zahlt nur noch einen Rest."), "strike and barrier of a mini future differ");
     }
 
     @Test void whoPaidMoreThanItCanEverPayIsTold() {
-        assertEquals("Der Schein zahlt am 18. September höchstens 0,75 €, du hast 0,90 € bezahlt.", bought(ProductType.DISCOUNT_CALL, 100, "0.90"));
-        assertEquals("Das Zertifikat zahlt am 18. September höchstens 104,11 €, du hast 135,83 € bezahlt. Jeder Tag ohne Bewegung bringt dir etwa 9,68 €.",
+        assertEquals("Der Schein zahlt am 18. Dezember höchstens 1,00 €, du hast 1,10 € bezahlt.", bought(ProductType.DISCOUNT_CALL, 100, "1.10"));
+        assertEquals("Das Zertifikat zahlt am 18. September höchstens 104,38 €, du hast 135,83 € bezahlt. Jeder Tag ohne Bewegung bringt dir etwa 9,51 €.",
                 bought(ProductType.REVERSE_CONVERTIBLE, 500, "135.83"));
     }
 
     @Test void aBonusIsLostAtItsBarrier() {
-        assertEquals("Kaufst du jetzt, muss die Aktie bis 18. September 5,6 % steigen, damit du im Plus bist. Fällt die Aktie vorher um 36 % auf 65,00 €, entfällt der Bonus.",
+        assertEquals("Kaufst du jetzt, muss die Aktie bis 18. September 6,1 % steigen, damit du im Plus bist. Fällt die Aktie vorher um 34 % auf 67,50 €, entfällt der Bonus.",
                 sentence(ProductType.BONUS_CERTIFICATE));
     }
 
@@ -121,10 +123,10 @@ class ProductSituationsTest {
 
     @Test void whatIfIsOneSentenceToo() {
         ProductSituation call = situations.now(example(ProductType.CLASSIC_CALL), null);
-        assertEquals("Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,37 € wert.",
+        assertEquals("Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,20 € wert.",
                 ProductText.whatIf(call, new BigDecimal("110"), LocalDate.of(2026, 3, 16)).orElseThrow());
-        assertEquals("Aktie bei 90,00 € heute: Der Schein ist dann etwa 0,327 € wert.", ProductText.whatIf(call, new BigDecimal("90"), call.today()).orElseThrow());
-        BigDecimal needed = call.underlyingAt(new BigDecimal("1.37"), LocalDate.of(2026, 3, 16)).orElseThrow();
+        assertEquals("Aktie bei 90,00 € heute: Der Schein ist dann etwa 0,26 € wert.", ProductText.whatIf(call, new BigDecimal("90"), call.today()).orElseThrow());
+        BigDecimal needed = call.underlyingAt(new BigDecimal("1.20"), LocalDate.of(2026, 3, 16)).orElseThrow();
         assertEquals(110, needed.doubleValue(), 0.1);
     }
 
