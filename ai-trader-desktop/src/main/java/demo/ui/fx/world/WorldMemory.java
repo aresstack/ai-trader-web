@@ -22,33 +22,38 @@ final class WorldMemory {
      * @param share  ISIN of the share the list is about when one was chosen here
      * @param event  the chosen line of the list
      * @param since  id of the moment prices are compared with; empty for the sensible one
+     * @param list   in a window with room for one part only: the events instead of the globe
      */
     record State(Set<String> themes, String place, WorldSubject.Kind subject, String share, String event, GlobePane.Mode map, boolean globe,
-                 WorldLayout.Borders borders, String since) {
-        static final State STANDARD = new State(Set.of(), "", WorldSubject.Kind.ALL, "", "", GlobePane.Mode.CASES, true, WorldLayout.Borders.STANDARD, "");
+                 WorldLayout.Borders borders, String since, boolean list) {
+        static final State STANDARD = new State(Set.of(), "", WorldSubject.Kind.ALL, "", "", GlobePane.Mode.CASES, true, WorldLayout.Borders.STANDARD, "", false);
 
         State withFilter(Set<String> themes, String place, WorldSubject.Kind subject, String share) {
-            return new State(Set.copyOf(themes), place, subject, share, event, map, globe, borders, since);
+            return new State(Set.copyOf(themes), place, subject, share, event, map, globe, borders, since, list);
         }
 
         State withEvent(String value) {
-            return new State(themes, place, subject, share, value, map, globe, borders, since);
+            return new State(themes, place, subject, share, value, map, globe, borders, since, list);
         }
 
         State withMap(GlobePane.Mode value) {
-            return new State(themes, place, subject, share, event, value, globe, borders, since);
+            return new State(themes, place, subject, share, event, value, globe, borders, since, list);
         }
 
         State withGlobe(boolean value) {
-            return new State(themes, place, subject, share, event, map, value, borders, since);
+            return new State(themes, place, subject, share, event, map, value, borders, since, list);
         }
 
         State withBorders(WorldLayout.Borders value) {
-            return new State(themes, place, subject, share, event, map, globe, value, since);
+            return new State(themes, place, subject, share, event, map, globe, value, since, list);
         }
 
         State withSince(String value) {
-            return new State(themes, place, subject, share, event, map, globe, borders, value);
+            return new State(themes, place, subject, share, event, map, globe, borders, value, list);
+        }
+
+        State withList(boolean value) {
+            return new State(themes, place, subject, share, event, map, globe, borders, since, value);
         }
     }
 
@@ -88,6 +93,7 @@ final class WorldMemory {
             data.put("map", next.map().name().toLowerCase(Locale.ROOT));
             data.put("globe", next.globe());
             data.put("since", next.since());
+            data.put("list", next.list());
             ObjectNode borders = data.putObject("borders");
             borders.put("list", next.borders().list());
             borders.put("detail", next.borders().detail());
@@ -112,7 +118,7 @@ final class WorldMemory {
                 data.path("globe").asBoolean(true),
                 new WorldLayout.Borders(size(borders.path("list"), 100, 1000, standard.list()), size(borders.path("detail"), 0.1, 0.9, standard.detail()),
                         size(borders.path("top"), 0.1, 0.9, standard.top()), size(borders.path("below"), 0.1, 0.9, standard.below())),
-                data.path("since").asText(""));
+                data.path("since").asText(""), data.path("list").asBoolean(false));
     }
 
     private static double size(JsonNode value, double least, double most, double usual) {

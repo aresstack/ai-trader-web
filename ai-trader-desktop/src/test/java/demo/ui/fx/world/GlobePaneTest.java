@@ -197,7 +197,7 @@ class GlobePaneTest {
         });
         settle();
         List<String> card = onFx(() -> texts("globe-card"));
-        assertTrue(card.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith(" %")), card.toString());
+        assertTrue(card.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith("\u00a0%")), card.toString());
         assertTrue(card.contains("Do. 31.12. 08:00 · Einzelhandelsumsatz"), card.toString());
         // Two events run in Germany; their number sits on the country although the map shows prices.
         if (onFx(() -> pane.globe().threeD())) {
@@ -398,7 +398,7 @@ class GlobePaneTest {
             settle();
             onFx(() -> {
                 List<String> texts = texts("globe-card");
-                assertTrue(texts.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith(" %")), texts.toString());
+                assertTrue(texts.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith("\u00a0%")), texts.toString());
                 assertFalse(texts.stream().anyMatch(text -> text.contains("geladen")), texts.toString());
                 assertTrue(waiting().isEmpty(), "no loading sign is left when all is read");
                 // The rows that stayed are the same nodes: the index line was rewritten where it stood.

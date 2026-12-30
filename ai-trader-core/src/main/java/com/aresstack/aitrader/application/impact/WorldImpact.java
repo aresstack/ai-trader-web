@@ -163,6 +163,8 @@ public final class WorldImpact {
      */
     public CaseMoves.Reaction reaction(Instant since, Collection<Company> some) {
         if (!some.isEmpty()) prices.accept(some);
+        // Somebody else may have stored them in the meantime, which the reader does not report as new.
+        moves.lookAgain(some);
         List<Company> all = new ArrayList<>(companiesOf(own()));
         all.addAll(some);
         return moves.since(since, all);

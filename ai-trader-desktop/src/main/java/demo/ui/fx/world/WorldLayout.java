@@ -11,16 +11,17 @@ import java.util.function.Consumer;
 /**
  * Places the three parts of the window, the events, the globe and what an event does, for the room there is. A wide
  * window shows them side by side; a narrower one puts the globe above the detail, or below the events when it is low;
- * a very narrow one shows the events and opens the detail in their place. The parts themselves stay the same nodes, so
- * nothing they show is lost when the window changes its size.
+ * a very narrow one shows the globe above the events and opens the detail in their place, and when it is low as well
+ * one of the three at a time. The parts themselves stay the same nodes, so nothing they show is lost when the window
+ * changes its size.
  */
 final class WorldLayout extends Region {
     /** From these widths on there is room for three columns, and for two. */
     static final double THREE_COLUMNS = 1400, TWO_COLUMNS = 640;
     /** Below this height the globe leaves the detail its whole column. */
     static final double HIGH = 720;
-    /** In one column the globe stands above the events only when these keep enough room. */
-    static final double HIGH_FOR_GLOBE = 480;
+    /** In one column the globe stands above the events only when three or four of these keep their place. */
+    static final double HIGH_FOR_GLOBE = 380;
     private static final double BAR = 5;
     private static final double LEAST_LIST = 230, MOST_LIST = 460, LEAST_GLOBE = 320, LEAST_DETAIL = 360, LEAST_HEIGHT = 150;
 
@@ -33,8 +34,15 @@ final class WorldLayout extends Region {
         GLOBE_BELOW,
         /** Events on the left, the detail on the right, no globe. */
         NO_GLOBE,
-        /** One column: the events, or the detail in their place. */
-        SINGLE
+        /** One column: the globe above the events, or the detail in their place. */
+        SINGLE,
+        /** One column that is too low for two parts: the globe, the events or the detail. */
+        ONE_AT_A_TIME;
+
+        /** True where the detail stands in place of the events, so there has to be a way back. */
+        boolean narrow() {
+            return this == SINGLE || this == ONE_AT_A_TIME;
+        }
     }
 
     /**
@@ -58,6 +66,7 @@ final class WorldLayout extends Region {
     private Arrangement arrangement = Arrangement.COLUMNS;
     private boolean globeWanted = true;
     private boolean detailOpen;
+    private boolean listWanted;
     private Consumer<Arrangement> arranged = value -> {
     };
     private Consumer<Borders> moved = value -> {
@@ -117,8 +126,19 @@ final class WorldLayout extends Region {
         return detailOpen;
     }
 
+    /** Where only one part fits: the events instead of the globe. Elsewhere both are there anyway. */
+    void showList(boolean wanted) {
+        if (listWanted == wanted) return;
+        listWanted = wanted;
+        requestLayout();
+    }
+
+    boolean listWanted() {
+        return listWanted;
+    }
+
     static Arrangement arrangement(double width, double height, boolean globe) {
-        if (width < TWO_COLUMNS) return Arrangement.SINGLE;
+        if (width < TWO_COLUMNS) return globe && height < HIGH_FOR_GLOBE ? Arrangement.ONE_AT_A_TIME : Arrangement.SINGLE;
         if (!globe) return Arrangement.NO_GLOBE;
         if (width >= THREE_COLUMNS) return Arrangement.COLUMNS;
         return height >= HIGH ? Arrangement.GLOBE_ON_TOP : Arrangement.GLOBE_BELOW;
@@ -174,23 +194,26 @@ final class WorldLayout extends Region {
                 hide(globe, second);
             }
             case SINGLE -> {
-                boolean above = globeWanted && !detailOpen && height >= HIGH_FOR_GLOBE;
-                double top = above ? snap(clamp(height * borders.top(), LEAST_HEIGHT, height - BAR - LEAST_HEIGHT)) : 0;
-                if (above) {
-                    place(globe, 0, 0, width, top);
-                    place(second, 0, top, width, BAR);
-                } else {
-                    hide(globe, second);
-                }
-                double from = above ? top + BAR : 0;
+                hide(first);
                 if (detailOpen) {
                     place(detail, 0, 0, width, height);
-                    hide(list);
-                } else {
-                    place(list, 0, from, width, height - from);
+                    hide(list, globe, second);
+                } else if (globeWanted) {
+                    double top = snap(clamp(height * borders.top(), LEAST_HEIGHT, height - BAR - LEAST_HEIGHT));
+                    place(globe, 0, 0, width, top);
+                    place(second, 0, top, width, BAR);
+                    place(list, 0, top + BAR, width, height - top - BAR);
                     hide(detail);
+                } else {
+                    place(list, 0, 0, width, height);
+                    hide(detail, globe, second);
                 }
-                hide(first);
+            }
+            case ONE_AT_A_TIME -> {
+                Region shown = detailOpen ? detail : listWanted ? list : globe;
+                place(shown, 0, 0, width, height);
+                hide(first, second);
+                for (Region part : List.of(list, globe, detail)) if (part != shown) hide(part);
             }
         }
         first.setCursor(Cursor.H_RESIZE);

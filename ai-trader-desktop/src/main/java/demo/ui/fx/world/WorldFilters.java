@@ -5,8 +5,10 @@ import com.aresstack.aitrader.application.impact.WorldImpact.Own;
 import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 import com.aresstack.aitrader.domain.world.WorldCase;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.FitRow;
+import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.ValueChip;
@@ -44,6 +46,7 @@ final class WorldFilters extends FitRow {
     /** More countries than this make the menu longer than the screen; the others are a click on the globe away. */
     private static final int MOST_COUNTRIES = 24;
     private static final double LEAST_SEARCH = 110;
+    private static final String EVENTS = "Vorgänge zeigen", GLOBE = "Weltkugel zeigen";
     /** Only a longer value, i.e. the long name of a company, may be cut when there is no room at all. */
     private static final int SHORT = 26;
 
@@ -55,6 +58,8 @@ final class WorldFilters extends FitRow {
     private final ValueChip place = new ValueChip("Region oder Land. Ein Klick auf die Weltkugel wählt ebenfalls ein Land.");
     private final ValueChip subject = new ValueChip("Wen die Vorgänge betreffen: alle, deine Werte oder einen einzelnen Wert");
     private final SearchField search = new SearchField("Filtern …", Icons.FILTER);
+    /** Only in a window with room for one part: from the globe to the events and back. */
+    private final IconButton turn = new IconButton(Icons.LIST, EVENTS);
     private final Label state = new Label();
     private final ProgressIndicator reading = new ProgressIndicator();
     private final Tooltip stateTip = new Tooltip();
@@ -75,6 +80,10 @@ final class WorldFilters extends FitRow {
         this.changed = changed;
         getStyleClass().add("toolbar");
         for (ValueChip chip : List.of(theme, place, subject)) chip.setMenuSide(Side.BOTTOM);
+        turn.setId("world-turn");
+        turn.setVisible(false);
+        turn.setManaged(false);
+        AdvisorMay.press(turn);
         theme.setId("world-theme");
         place.setId("world-place");
         subject.setId("world-subject");
@@ -108,8 +117,26 @@ final class WorldFilters extends FitRow {
         search.setPrefWidth(LEAST_SEARCH);
         search.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(search, Priority.ALWAYS);
-        getChildren().addAll(themeSlot, placeSlot, subject, search, statusSlot);
+        getChildren().addAll(turn, themeSlot, placeSlot, subject, search, statusSlot);
         name();
+    }
+
+    /** @param pressed the user wants to see the other of the two */
+    void onTurn(Runnable pressed) {
+        turn.setOnAction(event -> pressed.run());
+    }
+
+    /**
+     * @param wanted there is room for either the globe or the events
+     * @param list   the events are there, so the button leads to the globe
+     */
+    void showTurn(boolean wanted, boolean list) {
+        turn.setVisible(wanted);
+        turn.setManaged(wanted);
+        String icon = list ? Icons.GLOBE : Icons.LIST;
+        if (icon.equals(turn.icon())) return;
+        turn.setIcon(icon);
+        turn.setTooltipText(list ? GLOBE : EVENTS);
     }
 
     // ── The choice ──────────────────────────────────────────────

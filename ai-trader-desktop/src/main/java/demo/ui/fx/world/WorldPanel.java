@@ -164,8 +164,7 @@ public final class WorldPanel implements WorkspacePanel {
         list = new CaseList(this::chosen, this::opened);
         globe = new GlobePane(cases.situation(), desk.markets(), zone, worker, memory.map(), new GlobePane.Listener() {
             @Override public void country(String code) {
-                filters.place(code);
-                filtered();
+                WorldPanel.this.country(code);
             }
 
             @Override public void moment() {
@@ -191,6 +190,11 @@ public final class WorldPanel implements WorkspacePanel {
         layout = new WorldLayout(list, globe, detail);
         layout.setBorders(memory.borders());
         layout.showGlobe(memory.globe());
+        layout.showList(memory.list());
+        filters.onTurn(() -> {
+            layout.openDetail(false);
+            list(!layout.listWanted());
+        });
         layout.onMoved(borders -> desk.memory().change(state -> state.withBorders(borders)));
         layout.onArranged(this::arranged);
         arranged(layout.arrangement());
@@ -378,6 +382,12 @@ public final class WorldPanel implements WorkspacePanel {
 
     /** Another filter, or another share. */
     private void filtered() {
+        filtered(true);
+    }
+
+    /** @param events the events are what the user wants to see now, also where there is room for one part only */
+    private void filtered(boolean events) {
+        if (events) list(true);
         WorldFilter filter = filters.filter();
         Company company = filters.company();
         desk.memory().change(state -> state.withFilter(filter.themes(), filter.place(), filters.kind(),
@@ -420,9 +430,10 @@ public final class WorldPanel implements WorkspacePanel {
         if (filters.kind() == WorldSubject.Kind.FOCUS && !asked.equals(new Asked(WorldSubject.Kind.FOCUS, filters.focus()))) resubject();
     }
 
+    /** A click on a country, on the globe or in a list of countries: its events. */
     private void country(String code) {
         filters.place(code);
-        filtered();
+        filtered(code != null && view.byCountry().containsKey(code));
     }
 
     /** Another line of the list, by mouse, keyboard or an advisor: its page and its countries. */
@@ -441,6 +452,13 @@ public final class WorldPanel implements WorkspacePanel {
 
     private void back() {
         layout.openDetail(false);
+    }
+
+    /** Where there is room for either: the events, or the globe. */
+    private void list(boolean wanted) {
+        layout.showList(wanted);
+        filters.showTurn(layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME, layout.listWanted());
+        desk.memory().change(state -> state.withList(wanted));
     }
 
     /** Turns the globe to where it happens: the partner country says more than the one that is in half of all events. */
@@ -707,11 +725,10 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     private void arranged(WorldLayout.Arrangement arrangement) {
-        boolean single = arrangement == WorldLayout.Arrangement.SINGLE;
-        caseView.showBack(single);
-        shareView.showBack(single);
-        looseView.showBack(single);
-        if (!globe.isVisible() && !globe.time().live()) globe.time().showDay(0);
+        caseView.showBack(arrangement.narrow());
+        shareView.showBack(arrangement.narrow());
+        looseView.showBack(arrangement.narrow());
+        filters.showTurn(arrangement == WorldLayout.Arrangement.ONE_AT_A_TIME, layout.listWanted());
     }
 
     /** The choice of the map mode, for the middle of the window's title bar. */

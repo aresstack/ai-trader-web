@@ -58,6 +58,8 @@ class WorldPiecesTest {
         assertEquals(Arrangement.NO_GLOBE, WorldLayout.arrangement(1115, 950, false));
         assertEquals(Arrangement.SINGLE, WorldLayout.arrangement(400, 600, true), "a narrow column of its own");
         assertEquals(Arrangement.SINGLE, WorldLayout.arrangement(400, 600, false));
+        assertEquals(Arrangement.ONE_AT_A_TIME, WorldLayout.arrangement(410, 290, true), "a small window with the globe");
+        assertEquals(Arrangement.SINGLE, WorldLayout.arrangement(410, 290, false), "the globe is not wanted");
     }
 
     // ── Memory ──────────────────────────────────────────────────
@@ -67,7 +69,7 @@ class WorldPiecesTest {
         WorldMemory memory = new WorldMemory(file, Runnable::run);
         assertEquals(WorldMemory.State.STANDARD, memory.state());
         memory.change(state -> state.withFilter(Set.of("Zölle", "Zinsen"), "Taiwan", WorldSubject.Kind.SHARE, "XX0000DEMOA9").withEvent("zoelle-chips"));
-        memory.change(state -> state.withMap(GlobePane.Mode.EVENTS).withGlobe(false).withSince("week"));
+        memory.change(state -> state.withMap(GlobePane.Mode.EVENTS).withGlobe(false).withSince("week").withList(true));
         memory.change(state -> state.withBorders(new WorldLayout.Borders(280, 0.5, 0.35, 0.45)));
 
         WorldMemory.State read = new WorldMemory(file, Runnable::run).state();
