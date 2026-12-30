@@ -267,10 +267,10 @@
   },
   {
     "window": "positions",
-    "purpose": "Überwacht offene Positionen, zu denen es einen Handelsplan gibt.",
-    "howto": ["position-ueberwachen", "ausstieg-vorbereiten", "gewinnschwelle"],
-    "lesson": "ruecksetzer/plan-vor-dem-kauf",
-    "terms": ["Position", "Rest-Gewinnschwelle", "Ausstieg"]
+    "purpose": "Zeigt alles, was du hältst, und sagt dir, wo du etwas tun solltest.",
+    "howto": ["position-ueberwachen", "stopp-nachtraeglich", "ausstieg-vorbereiten", "schein-hinweise"],
+    "lesson": "derivate/halten-oder-wechseln",
+    "terms": ["Position", "Stopp", "Kursziel", "Restlaufzeit", "Nachfolger"]
   },
   {
     "window": "strategies",

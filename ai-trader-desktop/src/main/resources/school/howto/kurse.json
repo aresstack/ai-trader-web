@@ -197,7 +197,7 @@
     "window": "chart",
     "answer": "Öffne den Chart eines Index und schalte unten „Indexbeiträge“ ein. Dann steht darunter jede Aktie mit dem, was sie zum Index beigetragen hat: Türkis hat ihn nach oben gezogen, Koralle nach unten.\nDie farbigen Kästchen zeigen dasselbe für ganze Branchen. Willst du nur eine bestimmte Bewegung verstehen, zieh in der Fläche mit der Maus über die Stelle.",
     "steps": [
-      {"say": "Diesen Schalter gibt es nur im Chart eines Index.", "do": [{"open": {"window": "chart", "instrument": "index"}}, {"point": {"window": "chart", "target": "Indexbeiträge"}}]}
+      {"say": "Das geht nur im Chart eines Index, so wie hier. Der Schalter dafür steht dann unten in der Leiste.", "do": [{"open": {"window": "chart", "instrument": "index"}}]}
     ],
     "lesson": "usa/elf-branchen"
   },
