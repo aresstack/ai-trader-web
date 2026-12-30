@@ -47,11 +47,16 @@ final class DefaultTradePlans implements TradePlans {
     }
 
     @Override public TradePlan open(InstrumentRef underlyingInstrument, Thesis thesis, TradePlan.OpenedFrom from) {
+        return open(underlyingInstrument, thesis, from, null);
+    }
+
+    @Override public TradePlan open(InstrumentRef underlyingInstrument, Thesis thesis, TradePlan.OpenedFrom from, PlanChange change) {
         Objects.requireNonNull(underlyingInstrument, "underlyingInstrument");
         Objects.requireNonNull(thesis, "thesis");
         Instant now = environment.clock().instant();
         PlanVersion first = new PlanVersion(1, now, "Plan eröffnet", thesis, ThesisState.ACTIVE, "", Optional.empty(),
                 Optional.empty(), Optional.empty(), Optional.empty(), List.of(), null, TradingContracts.VERSION);
+        if (change != null) first = next(first, change, 1, first.reason());
         TradePlan plan = new TradePlan(new PlanId("plan-" + UUID.randomUUID()), resolve(underlyingInstrument),
                 underlyingInstrument, environment.mode(), from, List.of(first));
         return keep(plan);
@@ -81,11 +86,16 @@ final class DefaultTradePlans implements TradePlans {
         if (needsReason && (reason == null || reason.isBlank())) {
             throw new IllegalArgumentException("Eine geänderte These, Frist oder Produktwahl braucht eine Begründung.");
         }
+        return keep(plan.with(next(current, change, current.number() + 1, reason)));
+    }
+
+    /** What the change says, and everything else as it was. */
+    private PlanVersion next(PlanVersion current, PlanChange change, int number, String reason) {
         Thesis thesis = change.thesis() != null ? change.thesis() : current.thesis();
         ThesisState state = change.state() != null ? change.state() : current.state();
         // A new thesis or a moved deadline on an expired plan is the documented extension; it is active again.
         if (change.state() == null && change.thesis() != null && current.state() == ThesisState.EXPIRED) state = ThesisState.ACTIVE;
-        PlanVersion next = new PlanVersion(current.number() + 1, environment.clock().instant(), reason, thesis, state,
+        return new PlanVersion(number, environment.clock().instant(), reason, thesis, state,
                 change.chartDeviation() != null ? change.chartDeviation() : current.chartDeviation(),
                 change.product() != null ? Optional.of(change.product()) : current.product(),
                 change.productTerms() != null ? Optional.of(change.productTerms()) : change.product() != null ? Optional.empty() : current.productTerms(),
@@ -94,7 +104,6 @@ final class DefaultTradePlans implements TradePlans {
                 change.exits() != null ? change.exits() : current.exits(),
                 change.limits() != null ? change.limits() : current.limits(), TradingContracts.VERSION,
                 change.levels() != null ? Optional.of(change.levels()) : levels(current, change));
-        return keep(plan.with(next));
     }
 
     /** The prices of the share stay when another product is taken; the number of pieces belonged to the old one. */
