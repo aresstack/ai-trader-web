@@ -159,6 +159,21 @@ Knopf zum Kopieren, bei einem Schein auch Art, Basiswert, Basispreis und Laufzei
 `context.research()`. In der Titelleiste jedes Fensters ist sie schon da. Die Karte steht unter dem Feld, bei wenig Platz darüber,
 und bleibt immer ganz auf dem Bildschirm.
 
+## Der Stern: `StarButton` und `Stars`
+
+Für „auf die Watchlist“ gibt es im ganzen Programm einen Weg. Welche Liste gemeint ist, entscheidet der Stern selbst, die
+Regel steht in [watchlist.md](watchlist.md#der-stern-auf-die-liste-und-wieder-herunter).
+
+```java
+var star = new StarButton(context, workspace, () -> InstrumentTransfer.of(instrument));   // Knopf, sagt immer den Stand
+star.refresh();                                                                           // wenn er für einen anderen Wert steht
+menu.getItems().add(Stars.of(context).entry(workspace, value));                           // Eintrag für ein Rechtsklick-Menü
+Stars.of(context).add(node, workspace, value);                                            // für eine Taste: nur hinzufügen
+```
+
+Ein Rechtsklick-Menü, das `InstrumentActions` benutzt, hat den Eintrag schon. In einer Tabellenzelle bekommt der Knopf dazu die Klasse
+`row-button`; sie macht jeden `IconButton` klein genug für eine Zeile.
+
 ## Karte am Fensternamen: `titleCard`
 
 Was man nur ab und zu wissen will, muss nicht dauernd im Fenster stehen. `WorkspacePanel.titleCard()` gibt den Inhalt

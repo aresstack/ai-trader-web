@@ -3,6 +3,7 @@ package com.aresstack.aitrader.domain;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -74,6 +75,12 @@ public final class Watchlist {
         return new Watchlist(id, name, updated, index);
     }
 
+    /** Where a security stands here; the venue does not matter, listed with another one it is there all the same. */
+    public List<WatchlistEntry> entriesOf(String instrumentId, String isin) {
+        return entries.stream().filter(entry -> entry.listing().instrumentId().equals(instrumentId)
+                || !entry.isin().isEmpty() && isin != null && entry.isin().equalsIgnoreCase(isin.trim())).toList();
+    }
+
     /** User-defined groups in display order: the order in which they first appear. */
     public List<String> groups() {
         Set<String> groups = new LinkedHashSet<>();
@@ -109,24 +116,40 @@ public final class Watchlist {
      * member leaves; a new group is placed last.
      */
     public Watchlist regroup(Collection<ListingId> listingIds, String group) {
-        String target = group == null ? "" : group.trim();
         Set<ListingId> ids = Set.copyOf(listingIds);
+        return place(entries.stream().filter(entry -> ids.contains(entry.listing().id())).toList(), WatchlistPlace.in(group));
+    }
+
+    /**
+     * Put entries at a place, in the given order. Those that stand on the list already move there, others join it. Groups keep
+     * their order even when their first member leaves; a new group is placed last.
+     */
+    public Watchlist place(List<WatchlistEntry> placed, WatchlistPlace place) {
+        if (placed.isEmpty()) return this;
+        String target = place.group();
+        Set<ListingId> ids = new HashSet<>();
+        for (WatchlistEntry entry : placed) ids.add(entry.listing().id());
         List<String> order = new ArrayList<>(groups());
         if (!target.isEmpty() && !order.contains(target)) order.add(target);
-        List<WatchlistEntry> moved = new ArrayList<>();
-        List<WatchlistEntry> rest = new ArrayList<>();
+        List<WatchlistEntry> others = new ArrayList<>(), members = new ArrayList<>();
+        int at = -1;
+        boolean reached = false;
         for (WatchlistEntry entry : entries) {
-            if (ids.contains(entry.listing().id())) moved.add(entry.withGroup(target));
-            else rest.add(entry);
+            boolean member = entry.group().equals(target);
+            reached |= member && entry.listing().id().equals(place.before());
+            if (ids.contains(entry.listing().id())) continue;
+            // An entry that moves itself marks no place, but the next one behind it that stays does.
+            if (member && reached && at < 0) at = members.size();
+            (member ? members : others).add(entry);
         }
-        if (moved.isEmpty()) return this;
-        rest.addAll(moved);
+        members.addAll(at < 0 ? members.size() : at, placed.stream().map(entry -> entry.group().equals(target) ? entry : entry.withGroup(target)).toList());
+        others.addAll(members);
         List<WatchlistEntry> updated = new ArrayList<>();
         for (String section : order) {
-            for (WatchlistEntry entry : rest) if (entry.group().equals(section)) updated.add(entry);
+            for (WatchlistEntry entry : others) if (entry.group().equals(section)) updated.add(entry);
         }
-        for (WatchlistEntry entry : rest) if (!entry.grouped()) updated.add(entry);
-        return new Watchlist(id, name, updated, index);
+        for (WatchlistEntry entry : others) if (!entry.grouped()) updated.add(entry);
+        return updated.equals(entries) ? this : new Watchlist(id, name, updated, index);
     }
 
     /** Rename a group in place; renaming onto an existing group merges both, an empty name dissolves it. */

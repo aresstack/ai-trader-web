@@ -1,18 +1,16 @@
 package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
-import demo.ui.fx.InstrumentText;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
 import java.util.Collection;
-import java.util.Optional;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -36,24 +34,13 @@ final class WatchEdits {
     /** Something dropped on the list joins it, on the exchange it came with or else on the preferred one. */
     void add(InstrumentTransfer dropped) {
         Watchlist list = shown.get();
-        if (list == null) return;
-        context.worker().execute(() -> {
-            try {
-                Optional<Instrument> instrument = dropped.resolved() ? Optional.of(dropped.instrument())
-                        : context.overview().search(dropped.instrumentId()).stream().findFirst();
-                Optional<Listing> listing = dropped.listing() != null ? Optional.of(dropped.listing()) : instrument
-                        .flatMap(value -> context.listingPreference().choose(value, context.overview().listings(value)));
-                if (listing.isEmpty()) {
-                    workspace.reportFailure("Für „" + dropped.label() + "“ gibt es beim Broker keinen Handelsplatz.");
-                    return;
-                }
-                Instrument value = instrument.orElseThrow();
-                Platform.runLater(() -> workspace.execute(new WorkspaceCommand.AddToWatchlist(list.id(), value.name(), listing.get(),
-                        value.isin(), value.wkn())));
-            } catch (RuntimeException failure) {
-                workspace.reportFailure("„" + dropped.label() + "“ konnte nicht hinzugefügt werden: " + InstrumentText.failure(failure));
-            }
-        });
+        if (list != null) Stars.of(context).add(workspace, list.id(), dropped, null, null);
+    }
+
+    /** Take entries to another list; they keep the day since which they are watched. */
+    void move(List<ListingId> entries, String to) {
+        Watchlist list = shown.get();
+        if (list != null && !entries.isEmpty()) workspace.execute(new WorkspaceCommand.MoveWatchlistEntries(list.id(), to, entries.stream().map(ListingId::value).toList(), null));
     }
 
     /** Take entries off the list; the bar at the lower edge of the main window offers the way back. */

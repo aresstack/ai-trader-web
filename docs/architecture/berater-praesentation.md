@@ -227,12 +227,11 @@ Was die malenden Fenster nennen und zeigen:
 | Fenster | Elemente | Zeigen |
 |---|---|---|
 | Chart | erkannte Muster | Linien des Musters, Rahmen um seine Fläche |
-| Marktkarte (`HeatMapView.presentation`) | Sektoren, Branchen, die 150 größten Kacheln mit Rendite | Rahmen um die Kachel oder das Feld |
+| Marktkarte (`MapPanel`) | Branchen, Teilbranchen, die 150 größten Kacheln mit ihrer Veränderung | Rahmen um die Kachel oder das Feld |
+| Branchen (`SectorsPanel`) | Verlauf der ausgewählten Branche neben dem Markt | Rahmen um den Verlauf |
 | Kennzahlen-Chart (`FundamentalChartView.presentation`) | Geschäftsjahre mit ihren Werten | Rahmen um die Spalte des Jahres |
 | Multi-Timeframe (`MultiTimeframeView.presentation`) | Zeiträume mit ihrer Veränderung | Linie des Zeitraums kräftiger, Rahmen um seinen Eintrag in der Legende |
 | Weltlage (`GlobeView.presentation`) | Handelsplätze mit ihrer Sitzung | dreht zum Ort, öffnet die Karte des Landes und rahmt sie; danach gilt wieder die vorige Auswahl |
-
-Der Branchenvergleich besteht nur aus Tabellen und braucht nichts Eigenes.
 
 Offen:
 
@@ -255,5 +254,9 @@ Der umgekehrte Weg: Der Nutzer gibt dem Berater etwas aus dem Programm mit, wie 
 - `Suggestions`: die kurzen Fragen im leeren Eingabefeld, je Art des Anhangs und je Fensterart. Der Anhang geht
   vor. Eine neue Art von Anhang braucht: eine Konstante mit ihren Fragen dort und einen Aufruf von
   `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`).
+- Hängen die Fragen am einzelnen Ding statt an seiner Art, bringt es sie mit: `attach(anhang, fragen)`. Ein Fenster nennt sie
+  in `AdvisorComposer.View` (`AskAboutInstrument.view`), zum Beispiel die Fragen zu einem Schein (`ProductQuestions`). Wird
+  etwas anderes ausgewählt, ziehen die Vorschläge nach (`AdvisorComposer.refresh`). Neben dem Porträt in der Seitenspalte ist
+  Platz für zwei kurze Fragen; die wichtigsten stehen vorn und heißen wie ein Stichwort.
 - Im Chart: Rechtsklick auf ein Mustersymbol, `CandleChart.setOnPatternMenu`, Menü in
   `HistoricalChartView.patternMenu`.

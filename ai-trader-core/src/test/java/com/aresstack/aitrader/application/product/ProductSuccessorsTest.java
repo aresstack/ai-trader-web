@@ -10,13 +10,10 @@ import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.SwitchText;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Money;
-import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
-import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
-import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Fit;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.Test;
@@ -27,7 +24,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -71,20 +67,12 @@ class ProductSuccessorsTest {
         return found(terms(product("", "Demo " + wkn, wkn), ProductType.CLASSIC_CALL, strike, null, end), ask, fit);
     }
 
-    /** Offered for two cents more than it brings, while the share stands at 100. */
     private FittingProduct found(DerivativeTerms terms, String ask, Fit fit) {
-        world.curves.put(terms.product().wkn(), straight(terms));
-        BigDecimal price = new BigDecimal(ask);
-        ProductAnswer.Outcome none = new ProductAnswer.Outcome(new BigDecimal("100"), price, Money.eur("0"), BigDecimal.ZERO, false);
-        return new FittingProduct(ProductFamily.of(terms.type()).orElseThrow(), new ProductAnswer(terms, price.subtract(new BigDecimal("0.02")), price, BigDecimal.TEN,
-                Money.eur("20"), none, none, none, none, Optional.empty(), Optional.empty(), Money.eur("0"), Optional.empty(), Money.eur("0.20"), Optional.empty(), Money.eur("20"),
-                BigDecimal.TEN, Optional.empty(), Optional.empty(), false, Optional.empty(), fit, 1, List.of()), List.of(), "");
+        return world.found(terms, ask, fit);
     }
 
     private void answers(FittingProducts.State state, String message, FittingProduct... products) {
-        FittingProducts.Request request = asked.getLast();
-        MarketInputs inputs = new MarketInputs(Sourced.of(new BigDecimal("100"), NOW, "Test", DataQuality.LIVE), null, null, null, NOW);
-        searching.accept(new FittingProducts.Result(request, state, null, Map.of(request.families().getFirst(), List.of(products)), null, List.of(), inputs, "USD", 1, 1, message, NOW));
+        searching.accept(ProductWorld.result(asked.getLast(), state, message, products));
     }
 
     private List<Answer> find(ProductSituation old) {
