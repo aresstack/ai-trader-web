@@ -381,6 +381,30 @@ class ReplayViewTest {
         assertEquals(bars, seen().bars());
     }
 
+    @Test void whatAnAdvisorStartsIsSeenAtOnce() throws Exception {
+        // Whoever has switched the turnover off does not find it there again.
+        new ReplayFiles(folder).save(new ReplayFiles.Look(List.of(), true));
+        start(900, 600, Theme.DARK);
+        open(ReplayExercise.TREND.id(), 0);
+        await("the user's own look", () -> onFx(() -> !view.picture().chart().showVolume()));
+        type("1");
+        awaitEnd();
+        press(KeyCode.ENTER);
+        awaitCase();
+        // While the user looks at the first case once more an advisor starts another exercise.
+        onFx(() -> {
+            view.node().lookupAll(".place").stream().filter(place -> place.getOnMouseClicked() != null).findFirst().orElseThrow().getOnMouseClicked().handle(null);
+            return null;
+        });
+        assertTrue(onFx(() -> view.picture().seen().over()));
+        onFx(() -> {
+            exercises.choose(ReplayExercise.STOP.id());
+            return null;
+        });
+        await("the new exercise", () -> onFx(() -> view.picture().seen() != null && view.picture().seen().exercise() == ReplayExercise.STOP));
+        assertEquals("Kaufen", onFx(() -> main().getText()));
+    }
+
     /** Pictures for looking at, and nothing that cannot be read in any of them. */
     @Test void everythingCanBeReadInEverySize() throws Exception {
         start(1080, 700, Theme.DARK);
