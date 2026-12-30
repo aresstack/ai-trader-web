@@ -23,5 +23,6 @@ public final class FinderFeature {
                 () -> services.findOr(CurrencyRates.class, CurrencyRates.none()),
                 () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard),
                 setup.context().listingPreference(), choices::issuer, choices::issuer, setup.environment().clock(), setup.environment().worker()));
+        services.provide(FinderDesk.class, new FinderDesk(setup.context(), choices, setup.environment().clock()));
     }
 }

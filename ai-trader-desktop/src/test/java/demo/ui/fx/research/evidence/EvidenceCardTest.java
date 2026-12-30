@@ -34,6 +34,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
@@ -121,6 +122,7 @@ class EvidenceCardTest {
             EvidenceCard card = (EvidenceCard) parts[2];
             try {
                 assertTrue(text(card, "#evidence-sentence").startsWith("In 2.413 Fällen im Mittel +2,9 %"), text(card, "#evidence-sentence"));
+                assertEquals(card.getHeight(), ((Region) card.getScene().getRoot()).getHeight(), 1, "no empty room below the card");
                 AdvisorAttachment question = card.attachment();
                 assertEquals("Signal", question.kind());
                 assertTrue(question.details().contains("Kennung " + HAMMER) && question.details().contains("2.413 Fällen"), question.details());
@@ -149,6 +151,33 @@ class EvidenceCardTest {
             return null;
         }, parts -> {
             assertEquals(0, book.listeners.size(), "a closed card is no longer told");
+        });
+    }
+
+    @Test void withTooFewCasesTheCardSaysSoWithoutATableOfDashes() throws Exception {
+        services.provide(Evidence.class, book);
+        book.write(HAMMER, Situation.ANY, 15);
+        onFx(() -> {
+            StackPane owner = new StackPane(new Label("Chart"));
+            Stage stage = stage(owner);
+            Popup popup = EvidenceCard.open(services, owner, HAMMER, null).orElseThrow();
+            popup.setAutoHide(false);
+            return new Object[]{stage, popup, popup.getContent().get(0)};
+        }, parts -> {
+            EvidenceCard card = (EvidenceCard) parts[2];
+            assertEquals("Noch keine Aussage möglich", text(card, "#evidence-verdict"));
+            assertEquals("Bisher nur 15 Fälle, das sind zu wenige für eine Aussage.", text(card, "#evidence-sentence"));
+            assertFalse(card.lookup(".evidence-table").isVisible());
+            assertEquals(card.getHeight(), ((Region) card.getScene().getRoot()).getHeight(), 1, "no empty room below the card");
+            UiPreview.write(card, "trefferquote-zu-wenige-faelle.png");
+            book.write(HAMMER, Situation.ANY, 300);
+            book.tell();
+        });
+        onFx(() -> new Object[]{shownCard()}, parts -> {
+            EvidenceCard card = (EvidenceCard) parts[0];
+            assertTrue(card.lookup(".evidence-table").isVisible(), "with enough cases the table is back");
+            assertEquals(card.getHeight(), ((Region) card.getScene().getRoot()).getHeight(), 1, "the popup grows with the card");
+            List.copyOf(javafx.stage.Window.getWindows()).forEach(javafx.stage.Window::hide);
         });
     }
 
@@ -320,7 +349,7 @@ class EvidenceCardTest {
     }
 
     private static String text(Node card, String id) {
-        return ((Label) card.lookup(id)).getText();
+        return ((Label) card.lookup(id)).getText().replace('\u00a0', ' ');
     }
 
     private static void click(Node node) {

@@ -15,6 +15,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.workspace.DesktopContext;
@@ -38,6 +39,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -87,6 +89,7 @@ public final class IdeasDesk implements AutoCloseable {
     /** Prices or measurements arrived since the last run looked at them. */
     private volatile boolean stale;
     private volatile ResearchServices services;
+    private BooleanSupplier before = () -> true;
 
     IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, Clock clock,
               Pace pace) {
@@ -123,6 +126,11 @@ public final class IdeasDesk implements AutoCloseable {
         return held.paper(position);
     }
 
+    /** Which security really lies in the depot behind a position, e.g. the warrant on the share; empty while nobody has looked. */
+    public Optional<InstrumentRef> holding(HeldPosition position) {
+        return held.paper(position).map(paper -> InstrumentRef.of(paper.instrument()));
+    }
+
     /** What the window remembers, kept next to the ideas. */
     IdeaStore store() {
         return store;
@@ -156,7 +164,18 @@ public final class IdeasDesk implements AutoCloseable {
         }
     }
 
+    /** Something to do on the worker before a run, tried again each time until it says that it is through. */
+    void before(BooleanSupplier work) {
+        before = work;
+    }
+
     private void round() {
+        try {
+            if (before.getAsBoolean()) before = () -> true;
+        } catch (RuntimeException failure) {
+            before = () -> true;
+            LOG.log(Level.WARNING, "Die Handelsideen konnten nicht vorbereitet werden.", failure);
+        }
         try {
             stale = false;
             ranAt = System.nanoTime();

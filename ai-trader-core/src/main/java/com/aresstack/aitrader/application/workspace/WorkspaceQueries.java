@@ -4,6 +4,8 @@ import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.chart.ChartSpan;
+import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
@@ -14,7 +16,7 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.Watchlist;
 
-import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -56,8 +58,9 @@ public final class WorkspaceQueries {
         return overview.marketData(listing);
     }
 
+    /** The candles a chart of this range shows: counted from the last trading day back. */
     public HistoricalDataSnapshot history(Listing listing, ChartRange range, AggregationPeriod period) {
-        return overview.history(listing, range.request(LocalDate.now(), period));
+        return ChartSpan.load(range, period, VenueHours.of(null, listing), Instant.now(), request -> overview.history(listing, request));
     }
 
     public List<NewsHeadline> news() {

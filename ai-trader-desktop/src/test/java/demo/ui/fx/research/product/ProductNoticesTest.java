@@ -16,8 +16,10 @@ import demo.ui.fx.settings.SettingsWindow;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Popup;
@@ -96,6 +98,19 @@ class ProductNoticesTest {
             onFx(() -> {
                 assertTrue(shown.getX() + shown.getWidth() <= desk.stage().getX() + desk.stage().getWidth(), "inside the window");
                 shown.hide();
+                return null;
+            });
+
+            // Its button leads to what could take the place of the warrant.
+            notifications.tell(notice);
+            await("the button", () -> onFx(() -> desk.stage().getScene().getRoot().lookupAll(".button").stream()
+                    .filter(node -> node instanceof Button button && button.getText().equals("Wechseln")).map(Button.class::cast).findFirst().map(button -> {
+                        button.fire();
+                        return button;
+                    }).isPresent()));
+            await("the successors", () -> onFx(() -> control("product-successor-table", TableView.class).filter(table -> !table.getItems().isEmpty()).isPresent()));
+            onFx(() -> {
+                control("product-successor-table", TableView.class).orElseThrow().getScene().getWindow().hide();
                 return null;
             });
 

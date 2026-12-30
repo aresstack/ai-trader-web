@@ -142,11 +142,11 @@ class LinkedWindowsTest {
         Stagehand hands = Stagehand.get();
         String linked = of(PanelKind.CHART), chart = hands.open("chart", BANK);
         hands.set(chart, "Zeitraum", "1 Jahr");
-        hands.set(linked, "Zeitraum", "30 Tage");
+        hands.set(linked, "Zeitraum", "1 Monat");
         await("both show the same instrument", () -> BANK.equals(shown(linked)));
         hands.set(chart, "Instrument", INDUSTRY);
         await("the linked chart follows", () -> INDUSTRY.equals(shown(linked)));
-        assertEquals(Optional.of("30 Tage"), hands.value(linked, "Zeitraum"), "only the instrument is linked");
+        assertEquals(Optional.of("1 Monat"), hands.value(linked, "Zeitraum"), "only the instrument is linked");
         String venue = venue(chart);
 
         desk.close();
@@ -157,7 +157,7 @@ class LinkedWindowsTest {
         String follower = charts.stream().filter(PanelState::followsFocus).findFirst().orElseThrow().panelId();
         await("both have their instrument", () -> INDUSTRY.equals(shown(again)) && INDUSTRY.equals(shown(follower)));
         assertEquals(Optional.of("1 Jahr"), Stagehand.get().value(again, "Zeitraum"));
-        assertEquals(Optional.of("30 Tage"), Stagehand.get().value(follower, "Zeitraum"));
+        assertEquals(Optional.of("1 Monat"), Stagehand.get().value(follower, "Zeitraum"));
         assertEquals(venue, venue(again));
     }
 

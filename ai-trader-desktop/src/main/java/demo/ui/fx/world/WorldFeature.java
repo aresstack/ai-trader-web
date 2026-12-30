@@ -1,5 +1,6 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorld;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets;
 import com.aresstack.aitrader.application.MarketOverview;
@@ -17,21 +18,28 @@ import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.world.CaseArchive;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.application.world.MarketCentres;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
+import com.aresstack.aitrader.application.world.WorldMarketSource;
 import com.aresstack.aitrader.application.world.WorldSituation;
 import com.aresstack.aitrader.application.world.WorldTools;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.BrokerInstruments;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.SelectionDefaults;
+import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 
 import java.time.Clock;
 import java.time.ZoneId;
@@ -56,8 +64,8 @@ public final class WorldFeature {
         WorldCountries countries = WorldCountries.bundled(places);
 
         // One reading of the world for the window, the advisors and every other feature.
-        WorldSituation situation = new WorldSituation(clock, LeadIndexes.bundled(), places,
-                demo ? new DemoWorldMarkets(clock) : new HistoryWorldMarkets(() -> services.find(DailyHistory.class)),
+        WorldMarketSource markets = demo ? new DemoWorldMarkets(clock) : new HistoryWorldMarkets(() -> services.find(DailyHistory.class));
+        WorldSituation situation = new WorldSituation(clock, LeadIndexes.bundled(), places, markets,
                 since -> context.news() == null ? List.of() : context.news().load(since),
                 () -> MarketIntel.get().news(), () -> services.find(EventCalendar.class));
         services.provide(WorldSituation.class, situation);
@@ -81,8 +89,24 @@ public final class WorldFeature {
             }
         }));
 
+        WorldMemory memory = new WorldMemory(setup.folder("world").resolve("view.json"), context.worker());
+        services.provide(WorldDesk.class, new WorldDesk(impact, own, memory, markets, isin -> instrument(context, demo, isin),
+                () -> services.find(ActiveDesk.class).ifPresent(front -> front.get().execute(WorkspaceCommand.OpenPanel.of(PanelKind.WORLD))),
+                context.worker()));
+
         WorldTools.register(setup.tools(), situation, countries, MarketCentres.major(), zone);
         ImpactTools.register(setup.tools(), impact);
+    }
+
+    /** The window; a program without the research features has no events to show. */
+    public static Optional<WorkspacePanel> panel(DesktopContext context, FxWorkspace workspace) {
+        return context.research() == null ? Optional.empty()
+                : context.research().find(WorldDesk.class).map(desk -> new WorldPanel(desk, context, workspace));
+    }
+
+    private static Optional<Instrument> instrument(DesktopContext context, boolean demo, String isin) {
+        if (demo) return DemoCompanies.byIsin(isin).map(DemoCompanies.Company::instrument);
+        return context.overview() == null ? Optional.empty() : BrokerInstruments.byIsin(context.overview(), isin);
     }
 
     /** A share outside the known companies, as the broker's search finds it. */

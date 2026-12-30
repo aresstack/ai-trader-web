@@ -43,6 +43,15 @@ final class CaseBundler {
     }
 
     Bundle bundle(Collection<CaseReport> reports) {
+        return bundle(reports, true);
+    }
+
+    /** The events of an earlier moment, from the reports known until then; what was understood of the later ones stays remembered. */
+    Bundle earlier(Collection<CaseReport> reports) {
+        return bundle(reports, false);
+    }
+
+    private Bundle bundle(Collection<CaseReport> reports, boolean all) {
         List<CaseReport> sorted = distinct(reports);
         Map<String, Reading> kept = new HashMap<>();
         Map<String, List<CaseReport>> byCase = new LinkedHashMap<>();
@@ -67,7 +76,7 @@ final class CaseBundler {
                 for (String code : reading.named()) named.merge(code, 1, Integer::sum);
             }
         }
-        readings = kept;
+        if (all) readings = kept;
         List<WorldCase> cases = new ArrayList<>();
         byCase.forEach((id, list) -> {
             if (!covered(id, byCase, matchOf)) cases.add(worldCase(matchOf.get(id), list, namedIn.get(id)));

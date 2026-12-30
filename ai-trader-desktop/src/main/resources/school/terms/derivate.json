@@ -13,6 +13,15 @@
     "asOf": "2026-12-30"
   },
   {
+    "term": "Kurs des Scheins",
+    "also": ["Preis des Scheins", "Scheinkurs"],
+    "short": "Was ein einzelner Schein gerade kostet. Beim Kauf zahlst du den Briefkurs, beim Verkauf bekommst du den Geldkurs.",
+    "example": "500 Scheine zu 0,80 € kosten 400 €.",
+    "watch": "Er folgt der Aktie, aber nicht eins zu eins. Wie stark, sagt dir das Delta zusammen mit dem Bezugsverhältnis.",
+    "related": ["Optionsschein", "Delta", "Bezugsverhältnis"],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
     "term": "Option",
     "also": ["Optionen"],
     "short": "Dasselbe Recht wie ein Optionsschein, aber an einer Terminbörse zwischen Anlegern gehandelt. Kein einzelner Emittent steht dahinter.",
