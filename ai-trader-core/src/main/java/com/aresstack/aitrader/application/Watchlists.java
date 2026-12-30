@@ -115,6 +115,24 @@ public final class Watchlists {
     }
 
     /**
+     * Add many values in one go, each behind the others of the group it carries. What stands on the list already, on whatever
+     * venue, stays as it is.
+     *
+     * @param name what the list shall be called when there is none with this id yet; else null
+     */
+    public synchronized Watchlist addAll(String watchlistId, String name, List<WatchlistEntry> entries) {
+        Optional<Watchlist> there = find(Objects.requireNonNull(watchlistId, "watchlistId"));
+        Watchlist list = there.orElseGet(() -> new Watchlist(watchlistId, name, List.of()));
+        if (list.index().isPresent()) throw new IllegalArgumentException("„" + list.name() + "“ folgt dem Index und nimmt keine eigenen Werte auf.");
+        Watchlist full = list;
+        for (WatchlistEntry entry : entries) {
+            if (full.entriesOf(entry.listing().instrumentId(), entry.isin()).isEmpty()) full = full.place(List.of(entry), WatchlistPlace.in(entry.group()));
+        }
+        if (there.isEmpty()) return insert(full, Integer.MAX_VALUE);
+        return full == list ? list : replace(full);
+    }
+
+    /**
      * Put entries of a list somewhere else: at another place of the same list, or on another one. They keep what they carry, such
      * as the day since which they are watched. A value that stands on the other list already, on whatever venue, only leaves the
      * first one; with a place named, the entry that is there goes to it.

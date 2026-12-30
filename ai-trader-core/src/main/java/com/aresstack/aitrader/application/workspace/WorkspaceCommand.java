@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
+import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.WatchlistPlace;
 
 import java.math.BigDecimal;
@@ -406,6 +407,18 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /**
+     * Add many values in one go, each into the group it carries; what stands on the list already stays as it is.
+     *
+     * @param newName makes a list of this name with the given id; null when it exists
+     */
+    record AddManyToWatchlist(String watchlistId, String newName, List<WatchlistEntry> entries) implements WorkspaceCommand {
+        public AddManyToWatchlist {
+            Objects.requireNonNull(watchlistId, "watchlistId");
+            entries = List.copyOf(entries);
+        }
+    }
+
     record RemoveFromWatchlist(String watchlistId, String listingId) implements WorkspaceCommand { }
 
     /**
@@ -430,7 +443,7 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    /** Take back the newest closing, removing or arranging, see {@link UndoHistory}. */
+    /** Take back the newest closing, removing, arranging or adding of many, see {@link UndoHistory}. */
     record Undo() implements WorkspaceCommand { }
 
     /** Push fields into the order tool without transmitting anything; opens the tool. */
