@@ -14,7 +14,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.UnaryOperator;
+import java.util.function.BinaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -49,10 +49,10 @@ public final class AnalystLists {
     /**
      * The calls of a list of headlines.
      *
-     * @param links     the address behind a headline, empty when there is none
+     * @param links     the address behind a headline of a day, both as the table writes them; empty when there is none
      * @param consensus the provider's own count, which tells what a sign in the list means; may be null
      */
-    public static List<AnalystRating> ratings(InfoSection table, UnaryOperator<String> links, AnalystConsensus consensus) {
+    public static List<AnalystRating> ratings(InfoSection table, BinaryOperator<String> links, AnalystConsensus consensus) {
         if (!headlines(table)) return List.of();
         List<String> columns = lower(table.columns());
         int title = column(columns, TITLES);
@@ -66,7 +66,7 @@ public final class AnalystLists {
             String headline = cell(row, title);
             if (headline.isBlank()) continue;
             String when = cell(row, day);
-            AnalystRating rating = AnalystWords.rating(headline, cell(row, house), day(when), clock(when), links.apply(headline));
+            AnalystRating rating = AnalystWords.rating(headline, cell(row, house), day(when), clock(when), links.apply(headline, when));
             known |= rating.recommendation() != Recommendation.OTHER || rating.targetPrice() != null;
             ratings.add(rating);
             signs.add(cell(row, sign));
@@ -77,7 +77,7 @@ public final class AnalystLists {
     }
 
     public static List<AnalystRating> ratings(InfoSection table) {
-        return ratings(table, headline -> "", null);
+        return ratings(table, (headline, when) -> "", null);
     }
 
     /**
@@ -125,7 +125,7 @@ public final class AnalystLists {
     public static AnalystOpinions completed(AnalystOpinions snapshot) {
         if (!snapshot.available() || !snapshot.ratings().isEmpty()) return snapshot;
         for (InfoSection section : snapshot.sections()) {
-            List<AnalystRating> ratings = ratings(section, headline -> "", snapshot.providerConsensus());
+            List<AnalystRating> ratings = ratings(section, (headline, when) -> "", snapshot.providerConsensus());
             if (ratings.isEmpty()) continue;
             // What stood around the list on the page says nothing about the share.
             return new AnalystOpinions(snapshot.isin(), snapshot.name(), snapshot.collectedAt(), snapshot.source(), snapshot.sourceUrl(), snapshot.availability(),
