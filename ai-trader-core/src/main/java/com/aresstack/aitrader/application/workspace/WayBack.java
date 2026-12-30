@@ -1,0 +1,267 @@
+package com.aresstack.aitrader.application.workspace;
+
+import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.workspace.UndoHistory.Step;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
+import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
+import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.Watchlist;
+import com.aresstack.aitrader.domain.WatchlistEntry;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * Looks at a command that takes something away before it runs, and afterwards says how to bring that back.
+ * What the user did since then stays: a window whose old place is taken gets a new one, a changed setting
+ * is kept.
+ */
+final class WayBack {
+    /** Values that leave a list within a moment, e.g. five marked rows, are one step. */
+    private static final long TOGETHER_MILLIS = 1500;
+
+    private final Perspectives perspectives;
+    private final Watchlists watchlists;
+    private final Function<String, CentralWindows.Area> area;
+    private final Consumer<WorkspaceCommand> run;
+    private Removal lastRemoval;
+
+    /**
+     * @param area the central area of a perspective, by its id
+     * @param run  carries out a command in the active perspective at once
+     */
+    WayBack(Perspectives perspectives, Watchlists watchlists, Function<String, CentralWindows.Area> area, Consumer<WorkspaceCommand> run) {
+        this.perspectives = perspectives;
+        this.watchlists = watchlists;
+        this.area = area;
+        this.run = run;
+    }
+
+    /** @return to be asked for the step once the command has succeeded; it gives null when nothing was taken away */
+    Supplier<Step> before(WorkspaceCommand command) {
+        return switch (command) {
+            case ClosePanel close -> closing(perspectives.active(), close.panelId());
+            case ArrangeWindows ignored -> rearranging(perspectives.active(), "Fenster neu angeordnet");
+            case ResetPerspective reset -> perspectives.workspace(reset.perspectiveId())
+                    .map(workspace -> rearranging(workspace, "Anordnung von „" + workspace.state().name() + "“ zurückgesetzt")).orElse(() -> null);
+            case ClosePerspective close -> closing(close.perspectiveId());
+            case RemoveFromWatchlist remove -> removing(remove);
+            case DeleteWatchlist delete -> deleting(delete.watchlistId());
+            default -> () -> null;
+        };
+    }
+
+    // ── Windows ────────────────────────────────────────────────
+
+    private Supplier<Step> closing(Workspace workspace, String panelId) {
+        WorkspaceState before = workspace.state();
+        PanelState gone = before.panel(panelId).orElse(null);
+        if (gone == null) return () -> null;
+        String shown = before.selectionOf(panelId).map(selection -> " „" + selection.instrument().name() + "“").orElse("");
+        return () -> {
+            WorkspaceState after = workspace.state();
+            return new Step(gone.kind().label() + shown + " geschlossen", () -> {
+                if (!change(workspace, current -> current.panel(panelId).isPresent() ? Workspace.Transition.unchanged(current)
+                        : reopened(current, before, after, gone))) return false;
+                if (before.inCenter(panelId) && !gone.minimized()) run.accept(new FocusPanel(panelId));
+                return true;
+            });
+        };
+    }
+
+    private Workspace.Transition reopened(WorkspaceState current, WorkspaceState before, WorkspaceState after, PanelState gone) {
+        String id = gone.panelId(), own = PanelState.ownGroup(id);
+        List<WorkspaceEvent> events = new ArrayList<>();
+        // One that had left the main window comes back into it.
+        PanelState back = gone.withUndocked(false);
+        List<PanelState> panels = new ArrayList<>(current.panels());
+        panels.add(Math.min(before.panels().indexOf(gone), panels.size()), back);
+        WorkspaceState next = before.selection(own).map(selection -> current.withSelection(own, selection)).orElse(current).withPanels(panels);
+        if (!before.inCenter(id)) {
+            String slot = before.placement(id);
+            next = next.withTools(next.tools().placed(id, slot, before.tools().order().get(slot).indexOf(id)));
+            if (before.tools().isOpen(id)) next = next.withTools(next.tools().withOpen(id, true));
+            events.add(new PanelOpened(next.version(), back));
+            events.add(new ToolsChanged(next.version(), next.tools()));
+            return new Workspace.Transition(next, events);
+        }
+        events.add(new PanelOpened(next.version(), back));
+        if (!places(current).equals(places(after))) {
+            return new Workspace.Transition(CentralWindows.bringBack(next, id, area.apply(current.perspectiveId()), events), events);
+        }
+        // Nothing moved since: the neighbours hand back the room they had taken over.
+        for (PanelState then : before.panels()) {
+            PanelState now = next.panel(then.panelId()).orElse(null);
+            if (now == null || Objects.equals(now.bounds(), then.bounds())) continue;
+            next = next.withPanel(now.withBounds(then.bounds()));
+            events.add(new PanelMoved(next.version(), now.withBounds(then.bounds())));
+        }
+        return new Workspace.Transition(next, events);
+    }
+
+    /** Where the windows of the middle stand, by id. */
+    private static Map<String, PanelBounds> places(WorkspaceState state) {
+        Map<String, PanelBounds> places = new HashMap<>();
+        for (PanelState panel : state.panels()) if (state.inCenter(panel.panelId())) places.put(panel.panelId(), panel.bounds());
+        return places;
+    }
+
+    /** For a command that gives many windows another place at once, or exchanges them. */
+    private Supplier<Step> rearranging(Workspace workspace, String what) {
+        WorkspaceState before = workspace.state();
+        return () -> {
+            WorkspaceState after = workspace.state();
+            boolean nothing = after.panels().equals(before.panels()) && after.tools().equals(before.tools());
+            return nothing ? null : new Step(what, () -> change(workspace, current -> arrangedAs(before, after, current)));
+        };
+    }
+
+    /** Every window where it stood before. One closed since then stays closed, one opened since then finds a new place. */
+    private Workspace.Transition arrangedAs(WorkspaceState before, WorkspaceState after, WorkspaceState current) {
+        ToolArrangement tools = before.tools();
+        Map<String, Selection> selections = new LinkedHashMap<>(current.selections());
+        List<PanelState> panels = new ArrayList<>();
+        for (PanelState then : before.panels()) {
+            String id = then.panelId(), own = PanelState.ownGroup(id);
+            Optional<PanelState> now = current.panel(id), put = after.panel(id);
+            if (now.isEmpty() && put.isPresent()) {
+                tools = tools.without(id);
+                continue;
+            }
+            before.selection(own).ifPresent(selection -> selections.putIfAbsent(own, selection));
+            panels.add(now.map(panel -> {
+                boolean relinked = put.isPresent() && !Objects.equals(put.get().group(), panel.group());
+                return then.withSettings(panel.settings()).withUndocked(panel.undocked()).withGroup(relinked ? panel.group() : then.group());
+            }).orElse(then.withUndocked(false)));
+        }
+        for (PanelState panel : current.panels()) {
+            String id = panel.panelId();
+            if (before.panel(id).isPresent()) continue;
+            if (after.panel(id).isPresent()) {
+                selections.remove(PanelState.ownGroup(id));
+            } else if (current.inCenter(id)) {
+                panels.add(panel.withBounds(null));
+            } else {
+                panels.add(panel);
+                tools = tools.withTool(id, current.placement(id));
+            }
+        }
+        WorkspaceState next = current.withLayout(tools, selections, panels);
+        List<WorkspaceEvent> events = new ArrayList<>();
+        events.add(new LayoutReplaced(next.version(), next));
+        return new Workspace.Transition(CentralWindows.placeNew(next, area.apply(current.perspectiveId()), events), events);
+    }
+
+    /** Changes a perspective that is still open, and shows it; false when there was nothing left to change. */
+    private boolean change(Workspace workspace, Function<WorkspaceState, Workspace.Transition> transition) {
+        WorkspaceState now = workspace.state();
+        if (perspectives.workspace(now.perspectiveId()).orElse(null) != workspace) return false;
+        if (workspace.update(transition).version() == now.version()) return false;
+        perspectives.activate(now.perspectiveId());
+        return true;
+    }
+
+    // ── Perspectives ───────────────────────────────────────────
+
+    private Supplier<Step> closing(String perspectiveId) {
+        Workspace workspace = perspectives.workspace(perspectiveId).orElse(null);
+        if (workspace == null) return () -> null;
+        int index = perspectives.ids().indexOf(perspectiveId);
+        return () -> new Step("Perspektive „" + workspace.state().name() + "“ geschlossen", () -> {
+            perspectives.reopen(workspace, index);
+            return true;
+        });
+    }
+
+    // ── Watchlists ─────────────────────────────────────────────
+
+    /** A value that left a list, with all entries the list had before. */
+    private record Gone(WatchlistEntry entry, List<WatchlistEntry> before) { }
+
+    /** Values that left one list together. */
+    private static final class Removal {
+        final String listId;
+        final List<Gone> gone = new ArrayList<>();
+        long at;
+
+        Removal(String listId) {
+            this.listId = listId;
+        }
+    }
+
+    private Supplier<Step> removing(RemoveFromWatchlist command) {
+        if (watchlists == null) return () -> null;
+        Watchlist list = watchlists.target(command.watchlistId());
+        int index = position(list.entries(), new ListingId(command.listingId()));
+        if (index < 0) return () -> null;
+        Gone gone = new Gone(list.entries().get(index), list.entries());
+        return () -> {
+            synchronized (this) {
+                long now = System.currentTimeMillis();
+                if (lastRemoval == null || !lastRemoval.listId.equals(list.id()) || now - lastRemoval.at > TOGETHER_MILLIS) {
+                    lastRemoval = new Removal(list.id());
+                }
+                Removal removal = lastRemoval;
+                removal.gone.add(gone);
+                removal.at = now;
+                String what = removal.gone.size() == 1 ? "„" + gone.entry().instrumentName() + "“" : removal.gone.size() + " Werte";
+                return new Step(what + " aus „" + list.name() + "“ entfernt", () -> putBack(removal), removal);
+            }
+        };
+    }
+
+    private boolean putBack(Removal removal) {
+        List<Gone> gone;
+        synchronized (this) {
+            gone = List.copyOf(removal.gone);
+            if (lastRemoval == removal) lastRemoval = null;
+        }
+        if (watchlists.find(removal.listId).isEmpty()) return false;
+        watchlists.update(removal.listId, list -> {
+            List<WatchlistEntry> entries = new ArrayList<>(list.entries());
+            for (int i = gone.size() - 1; i >= 0; i--) insert(entries, gone.get(i));
+            return list.withEntries(entries);
+        });
+        return true;
+    }
+
+    /** Behind the nearest of its former neighbours that is still there. */
+    private static void insert(List<WatchlistEntry> entries, Gone gone) {
+        ListingId id = gone.entry().listing().id();
+        if (position(entries, id) >= 0) return;
+        int place = 0;
+        for (int i = position(gone.before(), id) - 1; i >= 0 && place == 0; i--) {
+            place = position(entries, gone.before().get(i).listing().id()) + 1;
+        }
+        entries.add(place, gone.entry());
+    }
+
+    private static int position(List<WatchlistEntry> entries, ListingId id) {
+        for (int i = 0; i < entries.size(); i++) if (entries.get(i).listing().id().equals(id)) return i;
+        return -1;
+    }
+
+    private Supplier<Step> deleting(String watchlistId) {
+        if (watchlists == null) return () -> null;
+        List<Watchlist> before = watchlists.all();
+        List<String> ids = before.stream().map(Watchlist::id).toList();
+        int index = ids.indexOf(watchlistId);
+        if (index < 0) return () -> null;
+        return () -> new Step("Watchlist „" + before.get(index).name() + "“ gelöscht", () -> {
+            if (watchlists.find(watchlistId).isPresent()) return false;
+            watchlists.insert(before.get(index), index);
+            // In place of the only list a new empty one had been made; nobody asked for that.
+            if (before.size() == 1) watchlists.all().stream().filter(list -> !ids.contains(list.id()) && list.entries().isEmpty()
+                    && list.name().equals(Watchlists.DEFAULT_NAME)).findFirst().ifPresent(list -> watchlists.delete(list.id()));
+            return true;
+        });
+    }
+}
