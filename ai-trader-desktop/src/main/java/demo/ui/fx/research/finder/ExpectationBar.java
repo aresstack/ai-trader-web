@@ -34,8 +34,12 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -45,21 +49,25 @@ import java.util.Set;
 final class ExpectationBar extends HBox {
     private static final Set<String> NO_STOP = Set.of("ohne", "ohne stopp", "kein", "keiner", "keinen", "-", "–", "0");
     private static final String ALL_ISSUERS = "";
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY), DAY_AND_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMANY);
     private static final double VIEW_WIDTH = 104, LEVEL_WIDTH = 112, TERM_WIDTH = 96, KINDS_WIDTH = 190, ISSUER_WIDTH = 142;
 
     /** What the user does here. */
     interface Wishes {
         void expect(Opinion opinion);
 
-        void look(Kinds kinds);
+        default void look(Kinds kinds) {
+        }
 
-        void issuer(String name);
+        default void issuer(String name) {
+        }
 
         /** The limits the window was opened with are no longer wanted. */
         void everything();
 
         /** The chart in which the target can be dragged is wanted; it opens below the node. */
-        void chart(Node below);
+        default void chart(Node below) {
+        }
     }
 
     private final FinderDesk desk;
@@ -79,6 +87,7 @@ final class ExpectationBar extends HBox {
     private String currency = "";
     private boolean filling;
 
+    /** @param window whose kinds of products are offered; null for a window that shows what is chosen elsewhere: then neither kind nor issuer is asked for */
     ExpectationBar(FinderKind window, FinderDesk desk, Wishes wishes) {
         this.desk = desk;
         this.wishes = wishes;
@@ -92,14 +101,14 @@ final class ExpectationBar extends HBox {
             if (!filling && chosen != null) wishes.expect(opinion.withView(chosen));
         });
         target = new SayField("finder-target", "Kursziel", "Wohin der Kurs geht: „212“ oder „+10 %“. Leer: so weit, wie er in dieser Zeit oft kommt.", LEVEL_WIDTH, this::takeTarget);
-        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „6 Wochen“ oder „30.3.“. Leer: so lange, wie du in „Mein Handel“ meist hältst.", TERM_WIDTH, this::takeTerm);
+        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „Ende Juni“ oder „30.3.“. Leer: so lange, wie du in „Mein Handel“ meist hältst.", TERM_WIDTH, this::takeTerm);
         stop = new SayField("finder-stop", "Stopp", "Bei diesem Kurs der Aktie verkaufst du, wenn es anders kommt. Danach richtet sich die Stückzahl. „ohne“ für keinen Stopp, leer: der übliche.", LEVEL_WIDTH, this::takeStop);
         chart.setId("finder-chart");
         chart.setOnAction(event -> wishes.chart(chart));
         AdvisorMay.press(chart);
         money.setId("finder-money");
         money.setOnAction(event -> desk.context().research().find(TraderProfiles.class).ifPresent(profiles -> TraderProfilePane.open(money, profiles)));
-        kinds = new KindBox(window, wishes::look);
+        kinds = new KindBox(window == null ? FinderKind.WARRANTS : window, wishes::look);
         kinds.setPrefWidth(KINDS_WIDTH);
         issuer.setId("finder-issuer");
         issuer.setAccessibleText("Emittent");
@@ -124,7 +133,8 @@ final class ExpectationBar extends HBox {
         status.getStyleClass().add("caption");
         status.setMinWidth(Region.USE_PREF_SIZE);
 
-        FlowPane parts = new FlowPane(8, 3, group(view, to, target, chart), termBox(), group(word("Stopp"), stop), money, errand, group(kinds, issuer));
+        FlowPane parts = new FlowPane(8, 3, group(view, to, target, chart), termBox(), group(word("Stopp"), stop), money, errand);
+        if (window != null) parts.getChildren().add(group(kinds, issuer));
         parts.setRowValignment(javafx.geometry.VPos.CENTER);
         parts.setPrefWrapLength(1);
         parts.setMinWidth(0);
@@ -201,7 +211,7 @@ final class ExpectationBar extends HBox {
 
     private void takeStop(String typed) {
         if (typed.isEmpty()) wishes.expect(opinion.withStop(null));
-        else if (NO_STOP.contains(typed.toLowerCase(java.util.Locale.GERMANY))) wishes.expect(opinion.withStop(Level.NONE));
+        else if (NO_STOP.contains(typed.toLowerCase(Locale.GERMANY))) wishes.expect(opinion.withStop(Level.NONE));
         else {
             Level level = OpinionText.level(typed, opinion.view() == View.FALLS ? 1 : -1, "Der Stopp");
             BigDecimal from = now == null ? BigDecimal.valueOf(100) : now;
@@ -312,6 +322,26 @@ final class ExpectationBar extends HBox {
         busy(working);
         status.setText(text);
         status.setTooltip(tip.isEmpty() ? null : new Tooltip(tip));
+    }
+
+    /** How far a search is, or how old its prices are. */
+    void state(FittingProducts.Result answer) {
+        if (!answer.finished()) {
+            state(true, answer.total() > 0 ? answer.done() + " von " + answer.total() : "", answer.message().isEmpty() ? "Passende Produkte werden gesucht" : answer.message());
+            return;
+        }
+        if (answer.state() == FittingProducts.State.FAILED) {
+            state(false, "Nicht aktuell", answer.message());
+            return;
+        }
+        state(answer.at() == null ? desk.clock().instant() : answer.at(), answer.message());
+    }
+
+    /** Nothing is going on; the prices are of this moment. */
+    void state(Instant prices, String message) {
+        ZonedDateTime at = prices.atZone(desk.clock().getZone());
+        state(false, (at.toLocalDate().equals(desk.today()) ? TIME : DAY_AND_TIME).format(at),
+                "Stand der Preise. Sie werden von selbst neu geholt, sobald sie älter als fünf Minuten sind." + (message.isEmpty() ? "" : "\n" + message));
     }
 
     private void busy(boolean working) {

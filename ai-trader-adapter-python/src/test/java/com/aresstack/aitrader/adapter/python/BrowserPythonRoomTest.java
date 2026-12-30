@@ -245,12 +245,14 @@ class BrowserPythonRoomTest {
         PythonReport report = run(room, """
                 print(f"Der Kurs stieg um {3.456:.1f} % auf {1234567.891:,.2f} EUR, das sind {-0.5:+.1f} Punkte.")
                 print("Am 24.12. um 9.30 Uhr, seit dem 01.03.2024, Version 3.14.2, also 12.345 Stück")
+                print(f"Der DAX stand bei {24187.4:,.0f}, jetzt bei {24301.6:,.0f}. Umsatz: {1234567:,} Stück, Beta {'0,512'}, Kurs {'1,0662'}.")
                 print({"beta": 1.25})
                 print([0.5, 1.75])
                 """);
         assertEquals("""
                 Der Kurs stieg um 3,5 % auf 1.234.567,89 EUR, das sind -0,5 Punkte.
                 Am 24.12. um 9.30 Uhr, seit dem 01.03.2024, Version 3.14.2, also 12.345 Stück
+                Der DAX stand bei 24.187, jetzt bei 24.302. Umsatz: 1.234.567 Stück, Beta 0,512, Kurs 1,0662.
                 {'beta': 1.25}
                 [0.5, 1.75]
                 """, text(report));
@@ -274,9 +276,15 @@ class BrowserPythonRoomTest {
     @Test void aColumnHasAsManyDecimalsAsItsFiguresNeed() {
         PythonReport report = run(room, """
                 pd.DataFrame({"Kurs": [101.5, 98.25], "Zusammenhang": [0.0, 0.62], "Dollar je Euro": [0.8512, 0.8547], "Anteil": [0.012, 0.031],
-                              "Umsatz": [1250000.5, 980000.25], "Fälle": [12.0, 30.0]})
+                              "Umsatz": [1250000.5, 980000.25], "Fälle": [12.0, 30.0], "Euro in Dollar": [1.0376, 1.0662], "Schwankung %": [0.3211, 0.3498]})
                 """);
-        assertEquals(List.of(2, 2, 4, 4, 0, 0), TestRoom.table(report).columns().stream().map(PythonReport.Column::digits).toList());
+        assertEquals(List.of(2, 2, 4, 4, 0, 0, 4, 2), TestRoom.table(report).columns().stream().map(PythonReport.Column::digits).toList());
+    }
+
+    /** The advisor reads the points of an index in the text of a chart, not a power of ten. */
+    @Test void theTextOfAChartKeepsBigFiguresWhole() {
+        String about = TestRoom.picture(run(room, "pd.Series([24187.42, 24301.6]).plot(title='DAX')")).about();
+        assertTrue(about.contains("erster 24187, letzter 24302"), about);
     }
 
     @Test void aWrongNameIsAnsweredWithTheRightOnes() {

@@ -32,6 +32,7 @@ final class Markets {
     record Market(Sourced<BigDecimal> price, String currency, BigDecimal bidEuro, BigDecimal askEuro, OptionalDouble fluctuation, Instant at) {
     }
 
+    /** Either what the past shows or what the warrants expect. */
     private record Fluctuation(OptionalDouble value, Instant at) {
     }
 
@@ -39,6 +40,7 @@ final class Markets {
     private final Clock clock;
     private final Map<String, Market> markets = new ConcurrentHashMap<>();
     private final Map<String, Fluctuation> fluctuations = new ConcurrentHashMap<>();
+    private final Map<String, Fluctuation> expectations = new ConcurrentHashMap<>();
 
     Markets(UnderlyingReader reader, Clock clock) {
         this.reader = reader;
@@ -79,6 +81,17 @@ final class Markets {
         OptionalDouble value = reader.fluctuation(underlying);
         fluctuations.put(key(underlying), new Fluctuation(value, clock.instant()));
         return value;
+    }
+
+    /** What the last search for warrants found the market to expect of an underlying, per year as a fraction; empty before. */
+    OptionalDouble expected(Instrument underlying) {
+        Fluctuation known = expectations.get(key(underlying));
+        return known == null || older(known.at(), FLUCTUATION) ? OptionalDouble.empty() : known.value();
+    }
+
+    /** From now on everything about this underlying is worked out with it, so that no two windows say different things. */
+    void expect(Instrument underlying, double volatility) {
+        expectations.put(key(underlying), new Fluctuation(OptionalDouble.of(volatility), clock.instant()));
     }
 
     private boolean older(Instant at, Duration age) {

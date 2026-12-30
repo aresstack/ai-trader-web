@@ -12,12 +12,11 @@ Stand: 2026-12-22. Keine Vertragsdatei geändert. Alle Fenster sprechen nur mit 
 | `PlanObservationsView`, `PlanObservationStore`, `PlanObservationSources` | `trading` | herangezogene Beobachtungen des Plans (Nachricht, Insidermeldung, Branchenabstand, Termin, Notiz) mit Quelle, Datenstand und damals bekanntem Termin; spätere Abweichungen werden daneben angehängt |
 | `PositionsView` | `trading` | alle Positionen aus Depot und Übungskonto, auch ohne Plan, mit einem Satz und dem Knopf, der hilft ([positionsueberwachung.md](../positionsueberwachung.md)) |
 | `StrategiesView` | `trading` | Katalog, Testparameter, Prüfung am Instrument im Fokus, Abdeckung |
-| `ProductComparisonView` | `trading` | Finder-Treffer einfrieren, nach Nutzen für den Plan vergleichen, Szenarien, Rechenweg |
 | `EvaluationView` | `trading` | Import mit Vorschau, Handelsideen, Läufe, Vergleichsdepot; echt und simuliert getrennt |
 | `TariffView` | `trading` | einzelne Regeln der Preisliste in einer Tabelle ändern; Einstieg über Einstellungen → Gebühren |
-| `TradingActions`, `TradingWorkbench` | `trading` | Übergaben zwischen den Fenstern: Plan in Arbeit, Finder-Angebot, Wunsch nach einer These |
+| `TradingActions`, `TradingWorkbench` | `trading` | Übergaben zwischen den Fenstern: Plan in Arbeit, Wunsch nach einer These |
 | `OrderTicketNote` | `trading` | Tarifgebühr, freie Stücke und Rest für die Ordermaske in Worten |
-| `TradingPanels`, `trading.css` | `trading`, Ressourcen | Anschlussstelle der fünf Fenster und ihr Aussehen |
+| `TradingPanels`, `trading.css` | `trading`, Ressourcen | Anschlussstelle der vier Fenster und ihr Aussehen; der Produktvergleich gehört jetzt zur Suche ([derivate-finden.md](../../oberflaeche/derivate-finden.md)) |
 
 Geänderte bestehende Dateien: `workspace/FxWorkspace` (`focusSelection()`),
 `OrderPreparationView` und `panel/OrderPanel` (Kennzeichen Demo/Simulation/Live, Hinweis des
@@ -89,7 +88,6 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 | Handelsplan, Ausstiegsvorschau mit Demo-Tarif | nur Fixture (UI-Test mit echter Kostenplanung) |
 | Preisliste ändern | mit der Preisliste von comdirect geprüft |
 | Ordermaske: Tarifgebühr, freie Stücke | nur Fixture |
-| Produktvergleich aus Finder-Treffern | nur Fixture; mit echten Finder-Zeilen unverifiziert |
 | Positionsüberwachung, Strategien | nur Fixture (Demo-Lauf mit den echten Modulen des Planpakets) |
 | Handelsplatzvergleich nach Nettoerlös in der Vorschau | nur Fixture; erscheint ab zwei Handelsplätzen des Produkts |
 | Import und Auswertung | nur Fixture; echte Exportdatei unverifiziert |
@@ -109,8 +107,7 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
   Branchenvergleich vorkommt und ein Symbol zugeordnet ist.
 - Die Depotposition gilt bis zum Import der Historie als ein Los zum Durchschnittskurs.
 - Die Produktgruppe für den Tarif wird aus Produktdaten bzw. Instrumenttyp abgeleitet.
-- Der Produktvergleich friert höchstens 40 Finder-Zeilen ein.
-- Die fünf Fenster folgen der Gruppenauswahl nur, wenn sie ausdrücklich verknüpft sind.
+- Die vier Fenster folgen der Gruppenauswahl nur, wenn sie ausdrücklich verknüpft sind.
 - Kursziel, Zeitraum, Risikobudget und höchster Stressverlust werden unter „Einstieg
   dimensionieren“ eingetragen und als eigene Planversion festgehalten. Der Stressverlust rechnet
   immer mit der gespeicherten Version.

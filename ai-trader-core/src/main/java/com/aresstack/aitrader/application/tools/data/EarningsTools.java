@@ -46,12 +46,14 @@ public final class EarningsTools {
         toolbox.topic(ToolTopic.of("earnings", "what a company's last quarterly reports did to its price, and how far it usually moves after one",
                 "Was der Kurs einer Firma nach ihren letzten Quartalszahlen gemacht hat, sagt earnings_history. Sag dem Nutzer vor einem "
                         + "Kauf, wenn die nächsten Zahlen in die Zeit fallen, in der er den Wert halten will, und wie weit der Kurs danach "
-                        + "üblicherweise springt.",
+                        + "üblicherweise springt. Was das aus einem Optionsschein oder Knock-out macht, rechnet product_read: Er kann fallen, "
+                        + "obwohl die Aktie steigt.",
                 "quartal", "jahreszahlen", "=zahlen", "berichtet", "earnings",
                 "erwartungen", "überrascht", "kurssprung"));
         toolbox.register(new DeskTool("earnings_history",
                 "What the last quarterly reports of a company, up to eight, did to its price: expectation, result and the move after each report, "
-                        + "the usual size of that move, and when the next report is due. For a warrant or knock-out the company behind it. "
+                        + "the usual size of that move, and when the next report is due. For a warrant or knock-out the company behind it; what the "
+                        + "next figures do to its own price is in product_read. "
                         + "Works without any window. Which companies report on a day is in calendar_events with show=reports.",
                 List.of(new DeskTool.Parameter("security", "Name, WKN, ISIN or US symbol.", DeskTool.Kind.TEXT, true)),
                 arguments -> DeskToolResult.text(history(ToolArguments.of(arguments)))));

@@ -2,11 +2,14 @@ package com.aresstack.aitrader.application.finder;
 
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -38,6 +41,18 @@ public interface FittingProducts {
      */
     default Optional<Result> known(Request request) {
         return Optional.empty();
+    }
+
+    /**
+     * What products mean that somebody has picked already, out of the provider's own list or because he holds them.
+     * Nothing is looked for and no limit applies. Each is worked out for itself with the price it has now, or with
+     * the one it was picked with while the broker names none. Asks the broker, so call it on a worker.
+     *
+     * @return finished, or failed without a price of the underlying. A product that cannot be worked out is missing,
+     *         and the reason stands among the gaps
+     */
+    default Result value(Request request, List<Picked> products) {
+        return new Result(request, State.FAILED, null, Map.of(), null, List.of(), null, "", 0, 0, "Das lässt sich hier nicht berechnen.", null);
     }
 
     /** Issuers the provider offers to choose from, as far as its forms were read. */
@@ -125,6 +140,36 @@ public interface FittingProducts {
      */
     record Limits(LocalDate endsAfter, Double highestLeverage, Double barrierDistance) {
         public static final Limits NONE = new Limits(null, null, null);
+    }
+
+    /**
+     * A product somebody has picked.
+     *
+     * @param bid  what a piece brought when it was picked; {@code null} when nobody has asked
+     * @param ask  what a piece cost then; {@code null} when nobody has asked
+     * @param page the provider's page of the product; may be empty
+     * @param at   when bid and ask were read; {@code null} when nobody has asked
+     */
+    record Picked(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, String page, Instant at) {
+        public Picked {
+            Objects.requireNonNull(terms, "terms");
+            page = page == null ? "" : page;
+        }
+
+        /** A product of which nobody has asked the price, e.g. one in the depot. */
+        public static Picked of(DerivativeTerms terms) {
+            return new Picked(terms, null, null, "", null);
+        }
+
+        /** A product that was found before. */
+        public static Picked of(FittingProduct product, Instant at) {
+            return new Picked(product.answer().terms(), product.answer().bid(), product.answer().ask(), product.page(), at);
+        }
+
+        /** A row of the provider's list, with the terms that were read from it. */
+        public static Picked of(DerivativeHit hit, DerivativeTerms terms, Instant at) {
+            return new Picked(terms, FinderRows.bid(hit).orElse(null), FinderRows.ask(hit).orElse(null), hit.url(), at);
+        }
     }
 
     enum State {

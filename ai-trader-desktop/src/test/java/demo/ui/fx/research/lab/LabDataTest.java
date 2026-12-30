@@ -285,6 +285,22 @@ class LabDataTest {
         PythonFrame prices = lab.data.answer("prices", Map.of("name", index, "days", 30));
         assertTrue(prices.rows() > 15);
         assertEquals("", prices.about().get("index"), "an index is not compared with itself");
+        assertEquals("", prices.about().get("currency"), "it counts in points, whatever the source calls them");
+        assertFalse(prices.origin().contains("PKT"), prices.origin());
+    }
+
+    /** The sentences of an answer say the same name as its title, however the broker and the lists write it. */
+    @Test void everythingGoesByTheNamePeopleKnow() {
+        lab.commonNames.put(BANK, "Demobank");
+        lab.commonNames.put(DemoIndexes.ALL_ISIN, "Demo 12");
+        for (String asked : List.of(BANK, "Demo Bank")) {
+            PythonFrame prices = lab.data.answer("prices", Map.of("name", asked, "days", 30));
+            assertEquals("Demobank", prices.about().get("name"), asked);
+            assertTrue(prices.origin().startsWith("Demobank (" + BANK + "): Tageskurse "), prices.origin());
+        }
+        assertEquals("Demo 12", lab.data.answer("prices", Map.of("name", "Demo-Index 12", "days", 30)).about().get("name"));
+        assertEquals(List.of("time", "Demobank"), List.copyOf(lab.data.answer("closes", Map.of("names", List.of(BANK), "days", 30)).columns().keySet()));
+        assertEquals("Demobank", lab.data.answer("search", Map.of("text", BANK)).columns().get("name").getFirst());
     }
 
     @Test void theListsOfTheUserHaveMembersToo() {
