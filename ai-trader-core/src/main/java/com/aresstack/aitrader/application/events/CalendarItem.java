@@ -1,9 +1,11 @@
 package com.aresstack.aitrader.application.events;
 
 import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -68,6 +70,14 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
 
     public boolean mine() {
         return own != null;
+    }
+
+    /** Names the date over restarts and also after it moved, for files, reminders and whatever else is kept about it. */
+    public String key() {
+        EventSubject subject = entry().subject();
+        LocalDate first = entry().firstKnown().dated() ? entry().firstKnown().date() : day();
+        String who = subject.company() ? subject.display() : country + "-" + (topic == null ? title : topic.id());
+        return (group.name() + "-" + who + "-" + first).toLowerCase(Locale.ROOT).replaceAll("[^\\p{Alnum}-]+", "-");
     }
 
     /** The source derives the day from earlier years; the company has not announced it. */

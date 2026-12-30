@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,8 +20,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The calendar is read without anybody looking at it, what a window waits for comes first, and never two at a time. */
 class CalendarUpkeepTest {
     private static final LocalDate TODAY = LocalDate.of(2027, 1, 18);
-    private static final EventQuery USUAL = EventQuery.between(TODAY.minusDays(7), TODAY.plusDays(35));
-    private final EventCalendar calendar = new EventCalendar(Clock.fixed(Instant.parse("2027-01-18T11:00:00Z"), ZoneId.of("Europe/Berlin")));
+    private static final EventQuery NEAR = EventQuery.between(TODAY.minusDays(4), TODAY.plusDays(9));
+    private Instant now = Instant.parse("2027-01-18T11:00:00Z");
+    private final EventCalendar calendar = new EventCalendar(new Clock() {
+        @Override public ZoneId getZone() { return ZoneId.of("Europe/Berlin"); }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return now; }
+    });
     private final List<EventQuery> asked = new ArrayList<>();
     private final List<Duration> delays = new ArrayList<>();
     private final List<Runnable> later = new ArrayList<>();
@@ -40,20 +46,40 @@ class CalendarUpkeepTest {
         });
     }
 
-    @Test void theComingWeeksAreReadAgainAndAgain() {
+    @Test void theNearDaysAreReadAgainAndAgainAndTheWeeksAfterThemOnceADay() {
         CalendarUpkeep upkeep = upkeep(Runnable::run);
         upkeep.start(Duration.ZERO);
-        assertEquals(USUAL, asked.get(asked.size() - 1));
-        assertTrue(asked.stream().anyMatch(query -> query.kinds().equals(java.util.Set.of(EventKind.ECONOMIC_RELEASE)) && query.to().isBefore(TODAY)),
+        assertTrue(asked.contains(NEAR));
+        assertTrue(asked.stream().anyMatch(query -> query.kinds().equals(Set.of(EventKind.ECONOMIC_RELEASE)) && query.to().isBefore(TODAY)),
                 "the last release of a monthly figure is known as well");
+        for (int days = 0; days <= 35; days++) {
+            LocalDate day = TODAY.plusDays(days);
+            assertTrue(asked.stream().anyMatch(query -> query.kinds().contains(EventKind.EARNINGS_RELEASE) && !day.isBefore(query.from()) && !day.isAfter(query.to())), day.toString());
+        }
+        assertTrue(asked.stream().filter(query -> query.to().isAfter(NEAR.to())).noneMatch(query -> query.kinds().contains(EventKind.EX_DIVIDEND)),
+                "hundreds of funds pay out every month; nobody waits for them weeks ahead");
         assertEquals(List.of(CalendarUpkeep.LOOK_AGAIN), delays);
 
         asked.clear();
-        more = true;
+        now = now.plus(CalendarUpkeep.LOOK_AGAIN);
         later.get(0).run();
-        assertEquals(USUAL, asked.get(asked.size() - 1));
-        assertEquals(CalendarUpkeep.CONTINUE, delays.get(1), "a source with more to read goes on soon");
+        assertEquals(List.of(NEAR), asked);
+        now = now.plus(CalendarUpkeep.FAR_AGAIN);
+        later.get(1).run();
+        assertTrue(asked.size() > 2, "the next day all weeks are looked at again");
         assertFalse(upkeep.busy());
+    }
+
+    @Test void aSourceWithMoreToReadGoesOnSoon() {
+        more = true;
+        CalendarUpkeep upkeep = upkeep(Runnable::run);
+        upkeep.start(Duration.ZERO);
+        assertEquals(List.of(CalendarUpkeep.CONTINUE), delays);
+        int first = asked.size();
+        more = false;
+        later.get(0).run();
+        assertEquals(2 * first, asked.size(), "the weeks further on are not through before the source says so");
+        assertEquals(CalendarUpkeep.LOOK_AGAIN, delays.get(1));
     }
 
     @Test void whatAWindowShowsComesFirstAndNothingRunsTwice() {
@@ -72,7 +98,7 @@ class CalendarUpkeepTest {
 
         queue.get(0).run();
         assertEquals(List.of(april, march), asked.subList(0, 2), "the week looked at last comes first");
-        assertEquals(USUAL, asked.get(asked.size() - 1));
+        assertTrue(asked.contains(NEAR));
         assertEquals(List.of(true, false), states);
 
         // An outdated plan does nothing: the request below has made a newer one.
@@ -92,7 +118,7 @@ class CalendarUpkeepTest {
         assertEquals(List.of(), asked);
         upkeep.close();
         later.get(0).run();
-        upkeep.read(USUAL);
+        upkeep.read(NEAR);
         assertEquals(List.of(), asked);
     }
 }

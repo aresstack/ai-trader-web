@@ -3,8 +3,10 @@ package com.aresstack.aitrader.application.events;
 import com.aresstack.aitrader.domain.events.EventKind;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -13,8 +15,8 @@ import java.util.concurrent.Executor;
 
 /**
  * Keeps the calendar filled while the program runs, whether or not its window is open: an order can only warn of a
- * report somebody has read before. The coming weeks are looked at again and again; what a window shows beyond them
- * is read on demand, before everything else.
+ * report somebody has read before. The days around today are looked at again and again, the weeks after them once a
+ * day; what a window shows beyond that is read on demand, before everything else.
  *
  * <p>How often a page is really fetched is up to the sources, which know when their content can have changed. A
  * source that reads a few pages at a time says so, and the next round follows sooner. All reading is one after the
@@ -25,8 +27,12 @@ public final class CalendarUpkeep implements AutoCloseable {
     static final Duration LOOK_AGAIN = Duration.ofMinutes(15);
     /** A source with more to read goes on after this pause. */
     static final Duration CONTINUE = Duration.ofSeconds(90);
-    /** The span every reader can rely on. */
-    public static final int DAYS_BACK = 7, DAYS_AHEAD = 35;
+    /** The weeks further on are looked at this often. */
+    static final Duration FAR_AGAIN = Duration.ofHours(24);
+    /** The days a person thinks about now, read with every kind of date. */
+    static final int NEAR_BACK = 4, NEAR_AHEAD = 9;
+    /** The end of the span every reader can rely on. Dividends fill many pages a day and are left out after the near days. */
+    static final int FAR_AHEAD = 35;
     /** Monthly figures are compared with their last release, so that one has to be known as well. */
     static final int RELEASES_BACK = 45;
     /** Somewhere in here is the next report of every company, for sources that look so far ahead. */
@@ -46,6 +52,7 @@ public final class CalendarUpkeep implements AutoCloseable {
     /** Counts the planned rounds: only the latest plan is carried out. */
     private long plan;
     private boolean usualDue;
+    private Instant farRead;
 
     /** @param worker runs the reading, which can take minutes; may refuse once the program closes */
     public CalendarUpkeep(EventCalendar calendar, Executor worker, Timer timer) {
@@ -73,14 +80,6 @@ public final class CalendarUpkeep implements AutoCloseable {
             wanted.remove(query);
             wanted.add(0, query);
             while (wanted.size() > 4) wanted.remove(wanted.size() - 1);
-        }
-        go();
-    }
-
-    /** Asks for everything once more, now. */
-    public void readAgain() {
-        synchronized (this) {
-            usualDue = true;
         }
         go();
     }
@@ -116,39 +115,52 @@ public final class CalendarUpkeep implements AutoCloseable {
     private void round() {
         boolean more = false;
         try {
-            for (EventQuery query = next(); query != null; query = next()) more |= ask(query);
+            for (EventQuery query = nextWanted(); query != null; query = nextWanted()) more |= ask(query);
+            if (usualDue()) more |= usual();
         } finally {
-            synchronized (this) {
-                running = false;
-            }
-            tell();
-            // Something may have been asked for since the last look into the list.
             boolean waiting;
             synchronized (this) {
+                running = false;
+                // Something may have been asked for since the last look into the list.
                 waiting = !wanted.isEmpty();
             }
+            tell();
             if (waiting) go();
             else plan(more ? CONTINUE : LOOK_AGAIN);
         }
     }
 
-    /** What to read next: what a window waits for, then the usual span; null when all is done. */
-    private synchronized EventQuery next() {
-        if (closed) return null;
-        if (!wanted.isEmpty()) return wanted.remove(0);
-        if (!usualDue) return null;
+    private synchronized EventQuery nextWanted() {
+        return closed || wanted.isEmpty() ? null : wanted.remove(0);
+    }
+
+    private synchronized boolean usualDue() {
+        boolean due = usualDue && !closed;
         usualDue = false;
+        return due;
+    }
+
+    /** The regular round; true when a source has more to read. */
+    private boolean usual() {
         LocalDate today = LocalDate.now(calendar.clock());
-        return EventQuery.between(today.minusDays(DAYS_BACK), today.plusDays(DAYS_AHEAD));
+        Instant now = calendar.clock().instant();
+        boolean far = farRead == null || !now.isBefore(farRead.plus(FAR_AGAIN));
+        if (far) {
+            // What not every source can answer goes first, so the state of the sources tells of the coming weeks.
+            ask(EventQuery.between(today.minusDays(RELEASES_BACK), today.minusDays(NEAR_BACK + 1)).ofKinds(Set.of(EventKind.ECONOMIC_RELEASE)));
+            ask(EventQuery.between(today.plusDays(FAR_AHEAD + 1), today.plusDays(REPORTS_AHEAD)).ofKinds(Set.of(EventKind.EARNINGS_RELEASE)));
+        }
+        boolean more = ask(EventQuery.between(today.minusDays(NEAR_BACK), today.plusDays(NEAR_AHEAD)));
+        if (far) {
+            boolean open = ask(EventQuery.between(today.plusDays(NEAR_AHEAD + 1), today.plusDays(FAR_AHEAD))
+                    .ofKinds(EnumSet.complementOf(EnumSet.of(EventKind.EX_DIVIDEND, EventKind.DIVIDEND_PAYMENT))));
+            if (!open) farRead = now;
+            more |= open;
+        }
+        return more;
     }
 
     private boolean ask(EventQuery query) {
-        LocalDate today = LocalDate.now(calendar.clock());
-        if (query.from().equals(today.minusDays(DAYS_BACK)) && query.to().equals(today.plusDays(DAYS_AHEAD))) {
-            // What not every source can answer goes first, so the state of the sources tells of the coming weeks.
-            calendar.refresh(EventQuery.between(today.minusDays(RELEASES_BACK), today.minusDays(DAYS_BACK + 1)).ofKinds(Set.of(EventKind.ECONOMIC_RELEASE)));
-            calendar.refresh(EventQuery.between(today.plusDays(DAYS_AHEAD + 1), today.plusDays(REPORTS_AHEAD)).ofKinds(Set.of(EventKind.EARNINGS_RELEASE)));
-        }
         return calendar.refresh(query).stream().anyMatch(SourceState::more);
     }
 

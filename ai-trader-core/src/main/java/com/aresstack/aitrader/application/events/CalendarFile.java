@@ -1,16 +1,13 @@
 package com.aresstack.aitrader.application.events;
 
-import com.aresstack.aitrader.domain.events.EventSubject;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
-import java.util.Locale;
 
 /**
  * The calendar's items as a file that Outlook, Google and phones read (iCalendar, RFC 5545). A date without a
@@ -42,7 +39,7 @@ public final class CalendarFile {
     private static void event(StringBuilder text, CalendarItem item, Instant now, String extra) {
         GermanMoment moment = item.moment();
         line(text, "BEGIN:VEVENT");
-        line(text, "UID:" + identifier(item) + "@aitrader");
+        line(text, "UID:" + item.key() + "@aitrader");
         line(text, "DTSTAMP:" + UTC.format(now));
         line(text, "SEQUENCE:" + item.entry().revision());
         LocalTime from = moment.exact() ? moment.time() : moment.from() != null ? moment.from() : moment.until() != null ? moment.until().minusMinutes(30) : null;
@@ -78,15 +75,6 @@ public final class CalendarFile {
             text.append(part.strip());
         }
         return text.toString();
-    }
-
-    /** The same date keeps its identifier in the next file, also after it moved. */
-    private static String identifier(CalendarItem item) {
-        CalendarEntry entry = item.entry();
-        EventSubject subject = entry.subject();
-        LocalDate first = entry.firstKnown().dated() ? entry.firstKnown().date() : item.day();
-        String who = subject.company() ? subject.display() : item.country() + "-" + (item.topic() == null ? item.title() : item.topic().id());
-        return (item.group().name() + "-" + who + "-" + first).toLowerCase(Locale.ROOT).replaceAll("[^\\p{Alnum}-]+", "-");
     }
 
     private static String escaped(String text) {
