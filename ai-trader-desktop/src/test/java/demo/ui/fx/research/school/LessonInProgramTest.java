@@ -22,8 +22,13 @@ import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -302,6 +307,25 @@ class LessonInProgramTest {
         await("any change is asked for", () -> status().step() == 6 && looking());
         Stagehand.get().set("chart", "Intervall", "5 Minuten");
         await("all of it was noticed", () -> card().startsWith("Zum Merken"));
+    }
+
+    @Test void inAListThatDrivesOtherWindowsTheDoubleClickCounts() throws Exception {
+        start(say("Das ist die Watchlist.", new Act.Open("watchlist", null)), task("Klick in der Watchlist doppelt auf einen Wert.", new Goal.Selected("watchlist", "", "")));
+        await("it is the user's turn", () -> status().step() == 2 && looking());
+        // Narrow as it stands in the lesson the watchlist is a list, wide a table.
+        Control list = (Control) (node("watchlist-lines") == null ? node("watchlist-entries") : node("watchlist-lines"));
+        onFx(() -> {
+            if (list instanceof TableView<?> table) table.getSelectionModel().clearAndSelect(1);
+            else ((ListView<?>) list).getSelectionModel().clearAndSelect(1);
+            return null;
+        });
+        Thread.sleep(700);
+        assertEquals(2, status().step(), "a marked row changes no other window yet");
+        onFx(() -> {
+            list.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
+        await("it was noticed", () -> card().startsWith("Zum Merken"));
     }
 
     @Test void settingsGoBackWhenItEnds() throws Exception {

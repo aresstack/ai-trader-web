@@ -404,6 +404,14 @@ public final class Stagehand {
     }
 
     /**
+     * How often a row of a table was handed on to the other windows, which takes the user a double click or Enter; -1 for
+     * a table in which selecting a row is all there is to do.
+     */
+    public int picks(String window, String table) {
+        return quietly(() -> Optional.of(lookAt(window).picks(text(table)))).orElse(-1);
+    }
+
+    /**
      * Leaves no row of a table selected, so that the user has one to choose. Many windows choose one themselves once
      * they have fetched what they show; that is waited for.
      */

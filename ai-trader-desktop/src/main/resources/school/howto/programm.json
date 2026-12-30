@@ -116,6 +116,16 @@
     "lesson": "programm/fenster-anordnen"
   },
   {
+    "id": "liste-doppelklick",
+    "question": "Wie zeige ich einen Wert aus einer Liste in Chart und Nachrichten?",
+    "also": ["Doppelklick in der Watchlist", "gepunkteter Rahmen", "Chart wechselt nicht beim Anklicken", "Aktie aus dem Depot ansehen", "Treffer im Chart zeigen"],
+    "answer": "Mit einem Doppelklick oder mit Enter. Alle verknüpften Fenster zeigen ihn dann, und die Zeile trägt einen gepunkteten Rahmen.\nEin einfacher Klick und die Pfeiltasten markieren nur. So kannst du in Ruhe sortieren und verschieben, ohne dass der Chart springt.",
+    "steps": [
+      {"say": "Ein Doppelklick auf eine Zeile genügt. Im Depot, im Screener und in jeder anderen Liste geht es genauso.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
     "id": "fenster-wertpapier-wechseln",
     "question": "Wie zeige ich in einem Fenster eine andere Aktie?",
     "also": ["Wertpapier wechseln", "Instrument ändern", "andere Aktie im Chart", "Lupe im Chart", "Kürzel im Titel"],

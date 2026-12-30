@@ -81,6 +81,8 @@ public final class ListPick<T> {
     private Predicate<T> also, preferred = row -> false;
     private boolean everyRow;
     private Action<T> action = this::pass;
+    /** The list, or null for tiles. */
+    private Control list;
 
     /** What the other windows showed when the rows were compared last. */
     private Selection shown;
@@ -100,6 +102,7 @@ public final class ListPick<T> {
     }
 
     private ListPick<T> listening(Control list) {
+        this.list = list;
         list.addEventHandler(KeyEvent.KEY_PRESSED, this::pressed);
         // Whoever selects a row in the user's place, an advisor or a lesson, means its value; no chart comes in front of what they show.
         AdvisorMay.pick(list, () -> single().ifPresent(row -> action.pick(row, Chart.NONE)));
@@ -145,7 +148,8 @@ public final class ListPick<T> {
     }
 
     /**
-     * For rows that are drawn as tiles, such as the dates of a week. Each of them is announced with {@link #tile}.
+     * For rows that are drawn as tiles, such as the dates of a week. Each of them is announced with {@link #tile}, and
+     * its style class stands with the others under "Picked rows" in the style sheet.
      *
      * @param owner the window they are in
      * @param rows  all that are shown, in their order
@@ -211,6 +215,7 @@ public final class ListPick<T> {
     public void pick(T row) {
         if (!pickable(row)) return;
         picked = key.apply(row);
+        if (list != null) AdvisorMay.picked(list);
         action.pick(row, Chart.THERE);
         // Where it is what the windows show already, nothing else tells of it.
         later();

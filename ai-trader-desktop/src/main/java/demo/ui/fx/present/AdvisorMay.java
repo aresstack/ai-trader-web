@@ -32,6 +32,7 @@ public final class AdvisorMay {
     private static final String MENU = "aitrader.advisor.opens-menu";
     private static final String CHOICE = "aitrader.advisor.chooses";
     private static final String PICK = "aitrader.advisor.picks";
+    private static final String PICKED = "aitrader.advisor.picked";
     private static final String WORDS = "aitrader.advisor.words";
     private static final String NAME = "aitrader.advisor.name";
 
@@ -93,11 +94,24 @@ public final class AdvisorMay {
      */
     public static void pick(Control list, Runnable does) {
         list.getProperties().put(PICK, does);
+        list.getProperties().put(PICKED, 0);
+    }
+
+    /** The user has picked a row of this list; a lesson may be waiting for that. */
+    public static void picked(Control list) {
+        if (picks(list) >= 0) list.getProperties().put(PICKED, picks(list) + 1);
     }
 
     /** A row of this list was selected in the user's place. */
-    static void picked(Control list) {
-        if (list.hasProperties() && list.getProperties().get(PICK) instanceof Runnable does) does.run();
+    static void pickSelected(Control list) {
+        if (!list.hasProperties() || !(list.getProperties().get(PICK) instanceof Runnable does)) return;
+        picked(list);
+        does.run();
+    }
+
+    /** How often a row of this list was picked; -1 for a list in which selecting a row is all there is to do. */
+    static int picks(Control list) {
+        return list.hasProperties() && list.getProperties().get(PICKED) instanceof Integer times ? times : -1;
     }
 
     /** The menu in which something is chosen as it would stand there now, or null for any other control. */

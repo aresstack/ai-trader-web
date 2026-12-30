@@ -7,8 +7,8 @@
   "steps": [
     {"say": "Das hier ist ein Chart, das Herzstück des Programms. Er zeigt dir, wie sich ein Kurs bewegt hat.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}]},
     {"say": "Jede Kerze steht für einen Zeitraum, zum Beispiel für einen Tag oder eine Minute. Die Kerze ganz rechts ist die, die gerade entsteht.", "do": [{"draw": {"window": "chart", "what": "letzte-kerze", "text": "jetzt"}}], "picture": "kerze.svg"},
-    {"say": "Werte, die dich interessieren, sammelst du in der Watchlist. Ein Klick auf eine Zeile, und die Fenster an der Seite ziehen mit.", "do": [{"open": {"window": "watchlist"}}]},
-    {"task": "Jetzt du: Klick in der Watchlist auf irgendeinen Wert.", "until": {"selected": {"window": "watchlist"}}, "hint": "Die Watchlist ist die Liste mit den Namen und Kursen. Ein einfacher Klick auf eine Zeile genügt."},
+    {"say": "Werte, die dich interessieren, sammelst du in der Watchlist. Ein Doppelklick auf eine Zeile, und die Fenster an der Seite ziehen mit.", "do": [{"open": {"window": "watchlist"}}]},
+    {"task": "Jetzt du: Klick in der Watchlist doppelt auf irgendeinen Wert.", "until": {"selected": {"window": "watchlist"}}, "hint": "Die Watchlist ist die Liste mit den Namen und Kursen. Ein einfacher Klick markiert nur, erst der doppelte stellt die anderen Fenster um."},
     {"say": "Was am Markt insgesamt los ist, steht in der Marktübersicht. Dort siehst du auf einen Blick, ob der Wind von vorn oder von hinten kommt.", "do": [{"open": {"window": "indices"}}]},
     {"ask": "Du willst wissen, ob heute alles fällt oder nur deine Aktie. Wo schaust du nach?", "choices": ["In der Marktübersicht", "Im Orderfenster", "In der Watchlist"], "right": 0, "because": ["Genau. Fallen die Indizes mit, liegt es am Markt und nicht an deiner Firma.", "Dort gibst du Aufträge auf. Über den Markt sagt es nichts.", "Die zeigt nur, was du selbst hineingelegt hast. Der ganze Markt steht in der Marktübersicht."]},
     {"say": "Alles andere steckt hinter den drei Strichen oben links. Unter Fenster öffnen sind alle Fenster nach Themen sortiert.", "do": [{"point": {"window": "main", "target": "Menü"}}]},
