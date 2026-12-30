@@ -11,6 +11,7 @@ import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
+import demo.ui.fx.ui.Terms;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -82,10 +83,11 @@ public final class PatternPopup extends Popup {
     private Popup card;
     private PatternKind carded;
 
+    private final VBox content = new VBox(6);
+
     public PatternPopup() {
         setAutoHide(true);
         setAutoFix(true);
-        VBox content = new VBox(6);
         content.getStyleClass().addAll("search-popup", "pattern-popup");
         content.getStylesheets().add(demo.ui.fx.Theme.class.getResource("research-evidence.css").toExternalForm());
         content.setPrefWidth(WIDTH);
@@ -409,9 +411,6 @@ public final class PatternPopup extends Popup {
         box.setOnAction(event -> {
             if (!updating) select(kind, box.isSelected());
         });
-        // What the reading means stays out of the list: it is a description of the shape, no forecast.
-        box.setTooltip(new Tooltip(kind.englishName() + " · " + kind.direction().label()
-                + "\nTechnische Musterbeschreibung, keine Prognose."));
         String colour = kind.direction() == PatternDirection.BULLISH ? "#2aa772" : kind.direction() == PatternDirection.BEARISH ? "#dc5550" : "#8a909a";
         Node reading;
         double[][] glyph = PatternLayer.glyph(kind, "", kind.direction());
@@ -441,7 +440,10 @@ public final class PatternPopup extends Popup {
         }
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox row = new HBox(6, box, grow, figure(kind), reading);
+        // The name says what the shape is; the figure beside it has a card of its own.
+        HBox name = Terms.explain(new HBox(box, grow), kind.label(), content);
+        HBox.setHgrow(name, Priority.ALWAYS);
+        HBox row = new HBox(6, name, figure(kind), reading);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(1, 4, 1, 18));
         return row;

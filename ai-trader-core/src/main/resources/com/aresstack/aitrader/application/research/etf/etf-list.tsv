@@ -1,0 +1,287 @@
+# The exchange-traded funds most people look for, by what they invest in, the largest first: what the ETF screener shows when it is opened,
+# before anybody has searched. Public facts of the fund companies, read on 2026-12-30 from overview pages on the web: ongoing charges in percent
+# a year and the size in millions of euros on the given day. Sizes stated in francs or pounds are converted at the ECB's reference rate of that
+# day; an empty size is not known. The application reads charges and size of the funds somebody looks at again by itself, from comdirect's page.
+# area <tab> ISIN <tab> name <tab> index <tab> charges <tab> size <tab> as of <tab> earnings: kept or paid <tab> how the index is held: full, sample, swap or gold
+WORLD	IE00B4L5Y983	iShares Core MSCI World UCITS ETF USD (Acc)	MSCI World	0.20	131297	2026-10-25	kept	sample
+WORLD	IE00BK5BQT80	Vanguard FTSE All-World UCITS ETF (USD) Accumulating	FTSE All-World	0.14	55656	2026-10-24	kept	sample
+WORLD	IE00B6R52259	iShares MSCI All Country World UCITS ETF USD (Acc)	MSCI All Country World	0.20	31796	2026-10-24	kept	sample
+WORLD	IE00B3RBWM25	Vanguard FTSE All-World UCITS ETF (USD) Distributing	FTSE All-World	0.14	24152	2026-10-24	paid	sample
+WORLD	IE00BJ0KDQ92	Xtrackers MSCI World UCITS ETF 1C	MSCI World	0.12	21983	2026-10-25	kept	sample
+WORLD	IE00BFY0GT14	State Street SPDR MSCI World UCITS ETF (Acc)	MSCI World	0.12	18467	2026-10-25	kept	sample
+WORLD	IE00B44Z5B48	State Street SPDR MSCI All Country World UCITS ETF (Acc)	MSCI All Country World	0.12	18301	2026-10-24	kept	sample
+WORLD	IE000BI8OT95	Amundi Core MSCI World UCITS ETF Acc	MSCI World	0.12	15584	2026-10-25	kept	full
+WORLD	IE00B4X9L533	HSBC MSCI World UCITS ETF USD	MSCI World	0.15	14342	2026-10-25	paid	sample
+WORLD	IE00BD4TXV59	UBS Core MSCI World UCITS ETF USD acc	MSCI World	0.06	11673	2026-10-25	kept	full
+WORLD	IE00B60SX394	Invesco MSCI World UCITS ETF Acc	MSCI World	0.05	9355	2026-10-25	kept	swap
+WORLD	FR0010315770	Amundi MSCI World Swap II UCITS ETF Dist	MSCI World	0.30	8932	2026-10-25	paid	swap
+WORLD	IE00B0M62Q58	iShares MSCI World UCITS ETF (Dist)	MSCI World	0.50	8412	2026-10-25	paid	sample
+WORLD	LU1681043599	Amundi MSCI World Swap UCITS ETF EUR Acc	MSCI World	0.38	6795	2026-10-25	kept	swap
+WORLD	LU2572257124	Amundi Core MSCI World Swap UCITS ETF Dist	MSCI World	0.20	6744	2026-10-25	paid	swap
+WORLD	LU2263803533	Xtrackers MSCI World Swap UCITS ETF 1D	MSCI World	0.19	5901	2026-10-25	paid	swap
+WORLD	DE000ETFL508	Deka MSCI World UCITS ETF	MSCI World	0.30	5870	2026-10-25	paid	full
+WORLD	LU0274208692	Xtrackers MSCI World Swap UCITS ETF 1C	MSCI World	0.45	5420	2026-10-25	kept	swap
+WORLD	IE00BK1PV551	Xtrackers MSCI World UCITS ETF 1D	MSCI World	0.12	4664	2026-10-25	paid	sample
+WORLD	IE000716YHJ7	Invesco FTSE All-World UCITS ETF Acc	FTSE All-World	0.15	4262	2026-10-24	kept	sample
+WORLD	LU1829220216	Amundi MSCI All Country World Swap UCITS ETF EUR Acc	MSCI All Country World	0.45	2523	2026-10-24	kept	swap
+WORLD	IE000UQND7H4	HSBC MSCI World UCITS ETF USD (Acc)	MSCI World	0.15	2276	2026-10-25	kept	sample
+WORLD	IE000F9IDGB5	iShares MSCI World Swap UCITS ETF USD (Acc)	MSCI World	0.12	2178	2026-10-25	kept	swap
+WORLD	IE00B7KQ7B66	UBS Core MSCI World UCITS ETF USD dis	MSCI World	0.06	2123	2026-10-25	paid	full
+WORLD	IE000CNSFAR2	Amundi Core MSCI World UCITS ETF USD Dist	MSCI World	0.12	1625	2026-10-25	paid	full
+WORLD	LU2903252349	Scalable MSCI AC World Xtrackers UCITS ETF 1C	MSCI All Country World	0.15	852	2026-10-24	kept	swap
+WORLD	IE0000QLH0G6	Invesco FTSE All-World UCITS ETF Dist	FTSE All-World	0.15	297	2026-10-24	paid	sample
+WORLD	IE000L6ZMMC4	Xtrackers FTSE All-World UCITS ETF 1C	FTSE All-World	0.07	169	2026-10-24	kept	sample
+USA	IE00B5BMR087	iShares Core S&P 500 UCITS ETF USD (Acc)	S&P 500	0.07	145925	2026-12-29	kept	full
+USA	IE00B3XXRP09	Vanguard S&P 500 UCITS ETF (USD) Distributing	S&P 500	0.07	48353	2026-12-29	paid	full
+USA	IE00B3YCGJ38	Invesco S&P 500 UCITS ETF Acc	S&P 500	0.05	39419	2026-12-29	kept	swap
+USA	IE00BFMXXD54	Vanguard S&P 500 UCITS ETF (USD) Accumulating	S&P 500	0.07	36231	2026-12-29	kept	full
+USA	IE0031442068	iShares Core S&P 500 UCITS ETF USD (Dist)	S&P 500	0.07	20858	2026-12-29	paid	full
+USA	IE00B6YX5C33	State Street SPDR S&P 500 UCITS ETF (Dist)	S&P 500	0.03	20141	2026-12-29	paid	full
+USA	IE000XZSV718	State Street SPDR S&P 500 UCITS ETF (Acc)	S&P 500	0.03	19938	2026-12-29	kept	full
+USA	LU1135865084	Amundi Core S&P 500 Swap UCITS ETF Acc	S&P 500	0.05	16522	2026-12-29	kept	swap
+USA	IE00BMTX1Y45	iShares S&P 500 Swap UCITS ETF USD (Acc)	S&P 500	0.05	14179	2026-12-29	kept	swap
+USA	IE00BYML9W36	Invesco S&P 500 UCITS ETF Dist	S&P 500	0.05	9679	2026-12-29	paid	swap
+USA	IE00B5KQNG97	HSBC S&P 500 UCITS ETF USD	S&P 500	0.09	9377	2026-12-29	paid	full
+USA	LU0496786657	Amundi Core S&P 500 Swap UCITS ETF USD Dist	S&P 500	0.05	5423	2026-12-29	paid	swap
+USA	IE000HY30YW6	Xtrackers S&P 500 Swap II UCITS ETF 1C	S&P 500	0.04	5252	2026-12-29	kept	swap
+USA	FR0011550185	BNP Paribas Easy S&P 500 UCITS ETF EUR	S&P 500	0.14	4058	2026-12-29	kept	swap
+USA	LU0490618542	Xtrackers S&P 500 Swap UCITS ETF 1C	S&P 500	0.15	3783	2026-12-29	kept	swap
+USA	LU1681048804	Amundi S&P 500 Swap UCITS ETF EUR Acc	S&P 500	0.15	3254	2026-12-29	kept	swap
+USA	LU2009147757	Xtrackers S&P 500 Swap UCITS ETF 1D	S&P 500	0.07	3171	2026-12-29	paid	swap
+USA	IE000Z9SJA06	Xtrackers S&P 500 UCITS ETF 4C	S&P 500	0.03	2882	2026-12-29	kept	full
+USA	IE00BD4TXW66	UBS Core S&P 500 UCITS ETF USD acc	S&P 500	0.03	2470	2026-12-29	kept	full
+USA	IE00B7K93397	UBS Core S&P 500 UCITS ETF USD dis	S&P 500	0.03	1506	2026-12-29	paid	full
+USA	IE000JZ473P7	HSBC S&P 500 UCITS ETF USD (Acc)	S&P 500	0.09	703	2026-12-29	kept	full
+USA	DE000ETFL631	Deka S&P 500 UCITS ETF	S&P 500	0.10	184	2026-12-29	paid	full
+NASDAQ	IE00B53SZB19	iShares Nasdaq 100 UCITS ETF (Acc)	Nasdaq-100	0.30	28601	2026-12-29	kept	full
+NASDAQ	IE0032077012	Invesco EQQQ Nasdaq-100 UCITS ETF	Nasdaq-100	0.30	13099	2026-12-29	paid	full
+NASDAQ	IE00BFZXGZ54	Invesco EQQQ Nasdaq-100 UCITS ETF Acc	Nasdaq-100	0.30	4890	2026-12-29	kept	full
+NASDAQ	IE00BMFKG444	Xtrackers Nasdaq 100 UCITS ETF 1C	Nasdaq-100	0.20	3215	2026-12-29	kept	full
+NASDAQ	IE00BNRQM384	Invesco Nasdaq-100 Swap UCITS ETF Acc	Nasdaq-100	0.20	2920	2026-12-29	kept	swap
+NASDAQ	IE000QDFFK00	BNP Paribas Easy II NASDAQ 100 UCITS ETF USD Acc	Nasdaq-100	0.14	2912	2026-12-29	kept	full
+NASDAQ	LU2197908721	Amundi Core Nasdaq-100 Swap UCITS ETF Dist	Nasdaq-100	0.22	1164	2026-12-29	paid	swap
+NASDAQ	IE000SB4G4I4	UBS Nasdaq-100 UCITS ETF USD acc	Nasdaq-100	0.13	976	2026-12-29	kept	full
+NASDAQ	IE000RUF4QN8	Invesco Nasdaq-100 Swap UCITS ETF Dist	Nasdaq-100	0.20	475	2026-12-29	paid	swap
+NASDAQ	IE0001ZFMLN7	iShares NASDAQ 100 Swap UCITS ETF USD (Acc)	Nasdaq-100	0.20	343	2026-12-29	kept	swap
+EUROPE	LU0908500753	Amundi Core Stoxx Europe 600 UCITS ETF Acc	STOXX Europe 600	0.07	21294	2026-10-17	kept	full
+EUROPE	IE00B4K48X80	iShares Core MSCI Europe UCITS ETF EUR (Acc)	MSCI Europe	0.12	16024	2026-09-30	kept	sample
+EUROPE	IE00B1YZSC51	iShares Core MSCI Europe UCITS ETF EUR (Dist)	MSCI Europe	0.12	10694	2026-09-30	paid	sample
+EUROPE	DE0002635307	iShares STOXX Europe 600 UCITS ETF (DE)	STOXX Europe 600	0.20	9486	2026-10-17	paid	full
+EUROPE	LU0274209237	Xtrackers MSCI Europe UCITS ETF 1C	MSCI Europe	0.12	7799	2026-09-30	kept	full
+EUROPE	IE00B945VV12	Vanguard FTSE Developed Europe UCITS ETF Distributing	FTSE Developed Europe	0.10	4829	2026-09-30	paid	full
+EUROPE	LU0328475792	Xtrackers STOXX Europe 600 UCITS ETF 1C	STOXX Europe 600	0.20	4203	2026-10-17	kept	full
+EUROPE	LU1437015735	Amundi Core MSCI Europe UCITS ETF Acc	MSCI Europe	0.12	4198	2026-09-30	kept	full
+EUROPE	IE00BK5BQX27	Vanguard FTSE Developed Europe UCITS ETF (EUR) Accumulating	FTSE Developed Europe	0.10	3186	2026-09-30	kept	full
+EUROPE	LU0446734104	UBS Core MSCI Europe UCITS ETF EUR dis	MSCI Europe	0.06	1666	2026-09-30	paid	full
+EUROPE	LU2581375156	Xtrackers Stoxx Europe 600 UCITS ETF 1D	STOXX Europe 600	0.07	1484	2026-10-17	paid	full
+EUROPE	FR0011550193	BNP Paribas Easy STOXX Europe 600 UCITS ETF	STOXX Europe 600	0.19	1101	2026-10-17	kept	swap
+EUROPE	DE000A2QP4B6	iShares STOXX Europe 600 UCITS ETF (DE) EUR (Acc)	STOXX Europe 600	0.20	936	2026-10-17	kept	full
+EUROPE	LU0950668524	UBS Core MSCI Europe UCITS ETF EUR acc	MSCI Europe	0.06	778	2026-09-30	kept	full
+EUROPE	IE00B60SWW18	Invesco STOXX Europe 600 UCITS ETF	STOXX Europe 600	0.19	513	2026-10-17	kept	swap
+EUROPE	IE00BKWQ0Q14	State Street SPDR MSCI Europe UCITS ETF EUR	MSCI Europe	0.08	384	2026-09-30	kept	full
+EUROZONE	DE0005933956	iShares EURO STOXX 50 UCITS ETF (DE)	EURO STOXX 50	0.09	9254	2026-10-16	paid	full
+EUROZONE	IE00B53L3W79	iShares Core EURO STOXX 50 UCITS ETF EUR (Acc)	EURO STOXX 50	0.10	7592	2026-10-16	kept	full
+EUROZONE	LU0380865021	Xtrackers EURO STOXX 50 UCITS ETF 1C	EURO STOXX 50	0.09	6274	2026-10-16	kept	full
+EUROZONE	LU0274211217	Xtrackers EURO STOXX 50 UCITS ETF 1D	EURO STOXX 50	0.09	5859	2026-10-16	paid	full
+EUROZONE	IE0008471009	iShares Core EURO STOXX 50 UCITS ETF EUR (Dist)	EURO STOXX 50	0.10	5496	2026-10-16	paid	full
+EUROZONE	FR0007054358	Amundi EURO STOXX 50 II UCITS ETF Acc	EURO STOXX 50	0.20	4573	2026-10-16	kept	full
+EUROZONE	LU1681047236	Amundi Core EURO STOXX 50 UCITS ETF EUR Acc	EURO STOXX 50	0.09	4032	2026-10-16	kept	full
+EUROZONE	IE00B4K6B022	HSBC EURO STOXX 50 UCITS ETF EUR	EURO STOXX 50	0.05	1493	2026-10-16	paid	full
+EUROZONE	DE000ETFL029	Deka EURO STOXX 50 UCITS ETF	EURO STOXX 50	0.15	1343	2026-10-16	paid	full
+EUROZONE	IE00B60SWX25	Invesco EURO STOXX 50 UCITS ETF	EURO STOXX 50	0.05	1197	2026-10-16	kept	swap
+EUROZONE	FR0012740983	BNP Paribas Easy EURO STOXX 50 UCITS ETF	EURO STOXX 50	0.10	1038	2026-10-16	paid	full
+EUROZONE	FR0012739431	BNP Paribas Easy EURO STOXX 50 UCITS ETF Capitalisation	EURO STOXX 50	0.10	827	2026-10-16	kept	full
+EUROZONE	LU0136234068	UBS Core EURO STOXX 50 UCITS ETF EUR dis	EURO STOXX 50	0.06	785	2026-10-16	paid	full
+GERMANY	DE0005933931	iShares Core DAX UCITS ETF (DE) EUR (Acc)	DAX	0.16	8603	2026-10-19	kept	full
+GERMANY	LU0274211480	Xtrackers DAX UCITS ETF 1C	DAX	0.09	6987	2026-10-19	kept	full
+GERMANY	DE000ETFL011	Deka DAX UCITS ETF	DAX	0.15	1885	2026-10-19	kept	full
+GERMANY	LU2611732046	Amundi Core DAX UCITS ETF Dist	DAX	0.08	1512	2026-10-19	paid	full
+GERMANY	FR0010655712	Amundi ETF DAX UCITS ETF DR	DAX	0.10	1404	2026-10-19	kept	full
+GERMANY	DE0005933923	iShares MDAX UCITS ETF (DE)	MDAX	0.51	1375	2026-10-10	kept	full
+GERMANY	LU0252633754	Amundi DAX II UCITS ETF Acc	DAX	0.15	1253	2026-10-19	kept	full
+GERMANY	DE000ETFL060	Deka DAX (ausschüttend) UCITS ETF	DAX	0.15	1020	2026-10-19	paid	full
+GERMANY	IE00BHJYDV33	Invesco MDAX UCITS ETF	MDAX	0.19	684	2026-10-10	kept	full
+GERMANY	DE000ETFL441	Deka MDAX UCITS ETF	MDAX	0.30	352	2026-10-10	kept	full
+GERMANY	FR0011857234	Amundi MDAX UCITS ETF Dist	MDAX	0.20	165	2026-10-10	paid	swap
+GERMANY	LU1349386927	Xtrackers DAX UCITS ETF 1D	DAX	0.09	161	2026-10-19	paid	full
+EMERGING	IE00BKM4GZ66	iShares Core MSCI Emerging Markets IMI UCITS ETF (Acc)	MSCI Emerging Markets IMI	0.18	36885	2026-10-30	kept	full
+EMERGING	IE00BTJRMP35	Xtrackers MSCI Emerging Markets UCITS ETF 1C	MSCI Emerging Markets	0.18	11606	2026-12-29	kept	sample
+EMERGING	IE00B4L5YC18	iShares MSCI EM UCITS ETF (Acc)	MSCI Emerging Markets	0.18	9516	2026-12-29	kept	full
+EMERGING	IE00B0M63177	iShares MSCI EM UCITS ETF (Dist)	MSCI Emerging Markets	0.18	8391	2026-12-29	paid	full
+EMERGING	LU2573967036	Amundi Core MSCI Emerging Markets Swap UCITS ETF Acc	MSCI Emerging Markets	0.14	5332	2026-12-29	kept	swap
+EMERGING	LU2573966905	Amundi Core MSCI Emerging Markets Swap UCITS ETF Dist	MSCI Emerging Markets	0.14	5328	2026-12-29	paid	swap
+EMERGING	LU1437017350	Amundi Core MSCI Emerging Markets UCITS ETF Acc	MSCI Emerging Markets	0.18	3975	2026-12-29	kept	full
+EMERGING	LU1681045370	Amundi MSCI Emerging Markets Swap UCITS ETF EUR Acc	MSCI Emerging Markets	0.20	3971	2026-12-29	kept	swap
+EMERGING	IE00B5SSQT16	HSBC MSCI Emerging Markets UCITS ETF USD	MSCI Emerging Markets	0.15	3384	2026-12-29	paid	full
+EMERGING	LU0480132876	UBS Core MSCI EM UCITS ETF USD dis	MSCI Emerging Markets	0.15	2659	2026-12-29	paid	sample
+EMERGING	IE00B469F816	State Street SPDR MSCI Emerging Markets UCITS ETF USD	MSCI Emerging Markets	0.18	1944	2026-12-29	kept	full
+EMERGING	IE000KCS7J59	HSBC MSCI Emerging Markets UCITS ETF USD (Acc)	MSCI Emerging Markets	0.15	1662	2026-12-29	kept	full
+JAPAN	IE00B4L5YX21	iShares Core MSCI Japan IMI UCITS ETF	MSCI Japan IMI	0.12	7281	2026-10-26	kept	sample
+JAPAN	LU0274209740	Xtrackers MSCI Japan UCITS ETF 1C	MSCI Japan	0.12	6334	2026-10-26	kept	full
+JAPAN	LU1781541252	Amundi Core MSCI Japan UCITS ETF Acc	MSCI Japan	0.12	5380	2026-10-26	kept	full
+JAPAN	LU0950671825	UBS Core MSCI Japan UCITS ETF JPY acc	MSCI Japan	0.12	4502	2026-10-26	kept	full
+JAPAN	IE00B02KXH56	iShares MSCI Japan UCITS ETF (Dist)	MSCI Japan	0.12	4455	2026-10-26	paid	full
+JAPAN	IE00B95PGT31	Vanguard FTSE Japan UCITS ETF (USD) Distributing	FTSE Japan	0.10	2844	2026-10-26	paid	full
+JAPAN	LU0839027447	Xtrackers Nikkei 225 UCITS ETF 1D	Nikkei 225	0.09	1966	2026-10-26	paid	full
+JAPAN	IE00B53QDK08	iShares MSCI Japan UCITS ETF USD (Acc)	MSCI Japan	0.12	1589	2026-10-26	kept	full
+JAPAN	IE00BFMXYX26	Vanguard FTSE Japan UCITS ETF (USD) Accumulating	FTSE Japan	0.10	1516	2026-10-26	kept	full
+JAPAN	LU0136240974	UBS Core MSCI Japan UCITS ETF JPY dis	MSCI Japan	0.12	1467	2026-10-26	paid	full
+JAPAN	IE00BZ0G8B96	State Street SPDR MSCI Japan UCITS ETF JPY Unhedged	MSCI Japan	0.12	1118	2026-10-26	kept	sample
+CHINA	IE00BJ5JPG56	iShares MSCI China UCITS ETF USD (Acc)	MSCI China	0.28	2156	2026-10-24	kept	full
+CHINA	IE00BQT3WG13	iShares MSCI China A UCITS ETF	MSCI China A Inclusion	0.40	1855	2026-10-24	kept	full
+CHINA	LU0779800910	Xtrackers CSI 300 Swap UCITS ETF 1C	CSI 300	0.50	1686	2026-10-24	kept	swap
+CHINA	IE00BHZRR147	Franklin FTSE China UCITS ETF	FTSE China 30/18 Capped	0.19	1249	2026-10-24	kept	full
+CHINA	LU0514695690	Xtrackers MSCI China UCITS ETF 1C	MSCI China	0.65	910	2026-10-24	kept	full
+CHINA	IE00B44T3H88	HSBC MSCI China UCITS ETF USD	MSCI China	0.28	711	2026-10-24	paid	full
+CHINA	IE00B02KXK85	iShares China Large Cap UCITS ETF	FTSE China 50	0.74	679	2026-10-24	paid	full
+CHINA	LU2456436083	Xtrackers MSCI China UCITS ETF 1D	MSCI China	0.28	564	2026-10-24	paid	full
+CHINA	LU1841731745	Amundi MSCI China UCITS ETF Acc	MSCI China	0.29	522	2026-10-24	kept	swap
+CHINA	IE00BFXR7892	KraneShares CSI China Internet UCITS ETF USD	CSI Overseas China Internet	0.75	430	2026-10-24	kept	full
+CHINA	LU0875160326	Xtrackers Harvest CSI 300 UCITS ETF 1D	CSI 300	0.65	251	2026-10-24	paid	full
+INDIA	IE00BZCQB185	iShares MSCI India UCITS ETF USD (Acc)	MSCI India	0.65	5370	2026-11-30	kept	full
+INDIA	IE00BHZRQZ17	Franklin FTSE India UCITS ETF	FTSE India 30/18 Capped	0.19	2319	2026-11-30	kept	full
+INDIA	LU0514695187	Xtrackers MSCI India Swap UCITS ETF 1C	MSCI India	0.19	671	2026-11-30	kept	swap
+INDIA	IE000N70F6V6	UBS MSCI India SF UCITS ETF USD (Acc)	MSCI India	0.15	240	2026-11-30	kept	swap
+INDIA	LU0292109690	Xtrackers Nifty 50 Swap UCITS ETF 1C	Nifty 50	0.85	174	2026-11-30	kept	swap
+INDIA	FR0010375766	Amundi MSCI India Swap UCITS ETF USD Acc	MSCI India	0.85	168	2026-11-30	kept	swap
+INDIA	LU1681043086	Amundi MSCI India Swap II UCITS ETF EUR Acc	MSCI India	0.80	136	2026-11-30	kept	swap
+SMALL	IE00BF4RFH31	iShares MSCI World Small Cap UCITS ETF	MSCI World Small Cap	0.35	7973	2026-10-24	kept	sample
+SMALL	IE00BCBJG560	State Street SPDR MSCI World Small Cap UCITS ETF USD Unhedged (Acc)	MSCI World Small Cap	0.45	1502	2026-10-24	kept	sample
+SMALL	IE0003R87OG3	Avantis Global Small Cap Value UCITS ETF USD Acc	Avantis Global Small Cap Value	0.39	1408	2026-10-24	kept	full
+SMALL	IE00BKSCBX74	UBS MSCI World Small Cap Socially Responsible UCITS ETF USD acc	MSCI World Small Cap Socially Responsible	0.23	651	2026-10-24	kept	full
+SMALL	IE000UZZ5D45	Amundi MSCI World Small Cap ESG Broad Transition UCITS ETF Acc	MSCI World Small Cap ESG Broad Transition	0.25	487	2026-10-24	kept	full
+SMALL	IE000F354Q61	Xtrackers MSCI World Small Cap UCITS ETF 1C	MSCI World Small Cap	0.25	140	2026-10-24	kept	sample
+SMALL	IE00BKSCBW67	UBS MSCI World Small Cap Socially Responsible UCITS ETF USD dis	MSCI World Small Cap Socially Responsible	0.23	70	2026-10-24	paid	full
+TECHNOLOGY	IE00B3WJKG14	iShares S&P 500 Information Technology Sector UCITS ETF USD (Acc)	S&P 500 Information Technology 35/20 Capped	0.15	16718	2026-10-30	kept	full
+TECHNOLOGY	IE00BM67HT60	Xtrackers MSCI World Information Technology UCITS ETF 1C	MSCI World Information Technology 20/35 Custom	0.25	6026	2026-10-17	kept	full
+TECHNOLOGY	LU0533033667	Amundi MSCI World Information Technology UCITS ETF EUR Acc	MSCI World Information Technology	0.30	3024	2026-10-17	kept	swap
+TECHNOLOGY	IE000E7EI9P0	Amundi S&P Global Information Technology ESG UCITS ETF DR EUR (A)	S&P Global Information Technology ESG	0.18	1592	2026-10-17	kept	full
+TECHNOLOGY	IE00BJ5JNY98	iShares MSCI World Information Technology Sector Advanced UCITS ETF USD (Dist)	MSCI World Information Technology Advanced	0.18	1186	2026-10-17	paid	full
+TECHNOLOGY	IE00BYTRRD19	State Street SPDR MSCI World Technology UCITS ETF USD	MSCI World Information Technology 35/20 Capped	0.30	1159	2026-10-17	kept	full
+TECHNOLOGY	IE00BKWQ0K51	State Street SPDR MSCI Europe Technology UCITS ETF EUR	MSCI Europe Information Technology 20/35 Capped	0.18	162	2026-10-30	kept	full
+COMMUNICATION	IE00BDDRF478	iShares S&P 500 Communication Sector UCITS ETF USD (Acc)	S&P 500 Communication Services 35/20 Capped	0.15	1092	2026-10-25	kept	full
+COMMUNICATION	IE000EFHIFG3	Amundi S&P Global Communication Services ESG UCITS ETF DR EUR (A)	S&P Global Communication Services ESG	0.18	453	2026-11-30	kept	full
+COMMUNICATION	IE00BM67HR47	Xtrackers MSCI World Communication Services UCITS ETF 1C	MSCI World Communication Services 20/35 Custom	0.25	411	2026-11-30	kept	full
+COMMUNICATION	IE00BJ5JP436	iShares MSCI World Communication Services Sector Advanced UCITS ETF USD (Dist)	MSCI World Communication Services Advanced	0.18	114	2026-11-30	paid	full
+COMMUNICATION	IE00BKWQ0N82	State Street SPDR MSCI Europe Communication Services UCITS ETF EUR	MSCI Europe Communication Services 20/35 Capped	0.18	76	2026-10-15	kept	full
+COMMUNICATION	IE00BYTRRG40	State Street SPDR MSCI World Communication Services UCITS ETF USD	MSCI World Communication Services 35/20 Capped	0.30	74	2026-11-30	kept	full
+DISCRETIONARY	IE000NM0ALX6	Amundi S&P Global Consumer Discretionary ESG UCITS ETF DR EUR (A)	S&P Global Consumer Discretionary ESG	0.18	720	2026-09-30	kept	full
+DISCRETIONARY	IE00B4MCHD36	iShares S&P 500 Consumer Discretionary Sector UCITS ETF (Acc)	S&P 500 Consumer Discretionary 35/20 Capped	0.15	679	2026-10-26	kept	full
+DISCRETIONARY	IE00BM67HP23	Xtrackers MSCI World Consumer Discretionary UCITS ETF 1C	MSCI World Consumer Discretionary	0.25	304	2026-09-30	kept	full
+DISCRETIONARY	IE00BKWQ0C77	State Street SPDR MSCI Europe Consumer Discretionary UCITS ETF EUR	MSCI Europe Consumer Discretionary 20/35 Capped	0.18	72	2026-10-18	kept	full
+DISCRETIONARY	IE00BYTRR640	State Street SPDR MSCI World Consumer Discretionary UCITS ETF USD	MSCI World Consumer Discretionary 35/20 Capped	0.30	59	2026-09-30	kept	full
+DISCRETIONARY	IE00BJ5JP212	iShares MSCI World Consumer Discretionary Sector Advanced UCITS ETF USD (Dist)	MSCI World Consumer Discretionary Advanced	0.18	31	2026-09-30	paid	full
+STAPLES	IE00BM67HN09	Xtrackers MSCI World Consumer Staples UCITS ETF 1C	MSCI World Consumer Staples	0.25	888	2026-09-30	kept	full
+STAPLES	IE00B40B8R38	iShares S&P 500 Consumer Staples Sector UCITS ETF	S&P 500 Consumer Staples 35/20 Capped	0.15	477	2026-10-26	kept	full
+STAPLES	IE000ZIJ5B20	Amundi S&P Global Consumer Staples ESG UCITS ETF DR EUR (A)	S&P Global Consumer Staples ESG	0.18	223	2026-09-30	kept	full
+STAPLES	IE00BKWQ0D84	State Street SPDR MSCI Europe Consumer Staples UCITS ETF EUR	MSCI Europe Consumer Staples 20/35 Capped	0.18	195	2026-10-23	kept	full
+STAPLES	IE00BYTRR756	State Street SPDR MSCI World Consumer Staples UCITS ETF USD	MSCI World Consumer Staples 35/20 Capped	0.30	139	2026-09-30	kept	full
+STAPLES	IE00BJ5JP329	iShares MSCI World Consumer Staples Sector Advanced UCITS ETF USD (Dist)	MSCI World Consumer Staples Advanced	0.18	97	2026-09-30	paid	full
+HEALTH	IE00BM67HK77	Xtrackers MSCI World Health Care UCITS ETF 1C	MSCI World Health Care	0.25	3905	2026-09-30	kept	full
+HEALTH	IE00B43HR379	iShares S&P 500 Health Care Sector UCITS ETF (Acc)	S&P 500 Health Care 35/20 Capped	0.15	3067	2026-10-26	kept	full
+HEALTH	IE0006FM6MI8	Amundi S&P Global Health Care ESG UCITS ETF DR EUR (A)	S&P Global Health Care ESG	0.18	1145	2026-09-30	kept	full
+HEALTH	LU0533033238	Amundi MSCI World Health Care UCITS ETF EUR Acc	MSCI World Health Care	0.30	929	2026-09-30	kept	swap
+HEALTH	IE00BJ5JNZ06	iShares MSCI World Health Care Sector Advanced UCITS ETF USD (Dist)	MSCI World Health Care Advanced	0.18	769	2026-09-30	paid	full
+HEALTH	IE00BYTRRB94	State Street SPDR MSCI World Health Care UCITS ETF USD	MSCI World Health Care 35/20 Capped	0.30	673	2026-09-30	kept	full
+HEALTH	IE00BKWQ0H23	State Street SPDR MSCI Europe Health Care UCITS ETF EUR	MSCI Europe Health Care 20/35 Capped	0.18	643	2026-10-30	kept	full
+FINANCIALS	IE00B4JNQZ49	iShares S&P 500 Financials Sector UCITS ETF (Acc)	S&P 500 Financials 35/20 Capped	0.15	2074	2026-10-27	kept	full
+FINANCIALS	IE00BM67HL84	Xtrackers MSCI World Financials UCITS ETF 1C	MSCI World Financials	0.25	1320	2026-09-30	kept	full
+FINANCIALS	IE00BKWQ0G16	State Street SPDR MSCI Europe Financials UCITS ETF EUR	MSCI Europe Financials 20/35 Capped	0.18	787	2026-10-13	kept	full
+FINANCIALS	IE000KYX7IP4	Amundi S&P Global Financials ESG UCITS ETF DR EUR (A)	S&P Global Financials ESG	0.18	758	2026-09-30	kept	full
+FINANCIALS	LU0533033071	Amundi MSCI World Financials UCITS ETF USD Acc	MSCI World Financials	0.30	477	2026-09-30	kept	swap
+FINANCIALS	IE00BYTRR970	State Street SPDR MSCI World Financials UCITS ETF USD	MSCI World Financials 35/20 Capped	0.30	347	2026-09-30	kept	full
+FINANCIALS	IE00BJ5JP097	iShares MSCI World Financials Sector Advanced UCITS ETF USD (Dist)	MSCI World Financials Advanced	0.18	197	2026-09-30	paid	full
+INDUSTRIALS	IE00BKWQ0J47	State Street SPDR MSCI Europe Industrials UCITS ETF EUR	MSCI Europe Industrials 20/35 Capped	0.18	1284	2026-10-21	kept	full
+INDUSTRIALS	IE00BM67HV82	Xtrackers MSCI World Industrials UCITS ETF 1C	MSCI World Industrials	0.25	1199	2026-10-25	kept	full
+INDUSTRIALS	IE00B4LN9N13	iShares S&P 500 Industrials Sector UCITS ETF	S&P 500 Industrials 35/20 Capped	0.15	633	2026-10-05	kept	full
+INDUSTRIALS	IE000LTA2082	Amundi S&P Global Industrials ESG UCITS ETF DR EUR (A)	S&P Global Industrials ESG	0.18		2026-12-30	kept	full
+INDUSTRIALS	IE00BYTRRC02	State Street SPDR MSCI World Industrials UCITS ETF USD	MSCI World Industrials 35/20 Capped	0.30		2026-12-30	kept	full
+ENERGY	IE00BM67HM91	Xtrackers MSCI World Energy UCITS ETF 1C	MSCI World Energy	0.25	1893	2026-09-30	kept	full
+ENERGY	IE00B42NKQ00	iShares S&P 500 Energy Sector UCITS ETF (Acc)	S&P 500 Energy 35/20 Capped	0.15	1541	2026-10-30	kept	full
+ENERGY	IE00BJ5JP105	iShares MSCI World Energy Sector UCITS ETF USD (Dist)	MSCI World Energy Advanced	0.18	1466	2026-09-30	paid	full
+ENERGY	IE00BYTRR863	State Street SPDR MSCI World Energy UCITS ETF USD	MSCI World Energy 35/20 Capped	0.30	604	2026-09-30	kept	full
+ENERGY	IE00BKWQ0F09	State Street SPDR MSCI Europe Energy UCITS ETF EUR	MSCI Europe Energy 20/35 Capped	0.18	591	2026-10-30	kept	full
+ENERGY	IE000J0LN0R5	Amundi S&P Global Energy Carbon Reduced UCITS ETF DR EUR (A)	S&P Global Energy Carbon Reduced	0.18	481	2026-09-30	kept	full
+ENERGY	IE00B6R51Z18	iShares Oil & Gas Exploration & Production UCITS ETF	S&P Commodity Producers Oil & Gas Exploration & Production	0.55	418	2026-09-30	kept	full
+MATERIALS	IE00BDFBTQ78	VanEck S&P Global Mining UCITS ETF A	S&P Global Mining	0.50	2023	2026-09-30	kept	full
+MATERIALS	IE0003Z9E2Y3	Global X Copper Miners UCITS ETF USD Accumulating	Solactive Global Copper Miners	0.55	1077	2026-09-30	kept	full
+MATERIALS	IE0002PG6CA6	VanEck Rare Earth and Strategic Metals UCITS ETF A	MVIS Global Rare Earth/Strategic Metals	0.59	833	2026-09-30	kept	full
+MATERIALS	IE00BM67HS53	Xtrackers MSCI World Materials UCITS ETF 1C	MSCI World Materials	0.25	700	2026-09-30	kept	full
+MATERIALS	IE000FCGBU62	Amundi S&P Global Materials ESG UCITS ETF DR EUR (A)	S&P Global Materials ESG	0.18	307	2026-09-30	kept	full
+MATERIALS	IE00BYTRRF33	State Street SPDR MSCI World Materials UCITS ETF USD	MSCI World Materials 35/20 Capped	0.30	203	2026-09-30	kept	full
+MATERIALS	IE00B4MKCJ84	iShares S&P 500 Materials Sector UCITS ETF USD (Acc)	S&P 500 Materials 35/20 Capped	0.15	198	2026-10-27	kept	full
+MATERIALS	IE00BKWQ0L68	State Street SPDR MSCI Europe Materials UCITS ETF EUR	MSCI Europe Materials 20/35 Capped	0.18	108	2026-10-12	kept	full
+UTILITIES	IE00B4KBBD01	iShares S&P 500 Utilities Sector UCITS ETF USD (Acc)	S&P 500 Utilities 35/20 Capped	0.15	1057	2026-10-30	kept	full
+UTILITIES	IE00BM67HQ30	Xtrackers MSCI World Utilities UCITS ETF 1C	MSCI World Utilities	0.25	821	2026-09-30	kept	full
+UTILITIES	IE00BKWQ0P07	State Street SPDR MSCI Europe Utilities UCITS ETF EUR	MSCI Europe Utilities 20/35 Capped	0.18	693	2026-10-27	kept	full
+UTILITIES	IE000PMX0MW6	Amundi S&P Global Utilities ESG UCITS ETF DR EUR (A)	S&P Global Utilities ESG	0.18	183	2026-09-30	kept	full
+UTILITIES	IE00BYTRRH56	State Street SPDR MSCI World Utilities UCITS ETF USD	MSCI World Utilities 35/20 Capped	0.30	73	2026-09-30	kept	full
+REAL_ESTATE	IE00B5L01S80	HSBC FTSE EPRA NAREIT Developed UCITS ETF USD	FTSE EPRA NAREIT Developed	0.24	2330	2026-09-30	paid	full
+REAL_ESTATE	IE00B1FZS350	iShares Developed Markets Property Yield UCITS ETF	FTSE EPRA NAREIT Developed Dividend+	0.59	816	2026-09-30	paid	sample
+REAL_ESTATE	IE000G6GSP88	HSBC FTSE EPRA NAREIT Developed UCITS ETF USD (Acc)	FTSE EPRA NAREIT Developed	0.24	767	2026-09-30	kept	full
+REAL_ESTATE	NL0009690239	VanEck Global Real Estate UCITS ETF	GPR Global 100	0.25	454	2026-09-30	paid	full
+REAL_ESTATE	LU1437018838	Amundi FTSE EPRA NAREIT Global UCITS ETF Acc	FTSE EPRA NAREIT Developed	0.24	364	2026-09-30	kept	full
+REAL_ESTATE	IE00BFM6T921	iShares Developed Markets Property Yield UCITS ETF USD (Acc)	FTSE EPRA NAREIT Developed Dividend+	0.59	223	2026-09-30	kept	sample
+REAL_ESTATE	IE00BYM8JD58	Invesco US Real Estate Sector UCITS ETF	S&P Select Sector Real Estate 20% Capped	0.14	116	2026-10-26	kept	swap
+REAL_ESTATE	DE000A0Q4R44	iShares STOXX Europe 600 Real Estate UCITS ETF (DE)	STOXX Europe 600 Real Estate	0.46	55	2026-10-19	paid	full
+DIVIDENDS	NL0011683594	VanEck Morningstar Developed Markets Dividend Leaders UCITS ETF	Morningstar Developed Markets Large Cap Dividend Leaders Screened Select	0.38	11008	2026-11-30	paid	full
+DIVIDENDS	IE00B8GKDB10	Vanguard FTSE All-World High Dividend Yield UCITS ETF Distributing	FTSE All-World High Dividend Yield	0.29	10921	2026-11-30	paid	sample
+DIVIDENDS	DE000A0F5UH1	iShares STOXX Global Select Dividend 100 UCITS ETF (DE)	STOXX Global Select Dividend 100	0.46	5484	2026-11-30	paid	full
+DIVIDENDS	IE00BK5BR626	Vanguard FTSE All-World High Dividend Yield UCITS ETF Accumulating	FTSE All-World High Dividend Yield	0.29	3588	2026-11-30	kept	sample
+DIVIDENDS	IE00B6YX5D40	State Street SPDR S&P U.S. Dividend Aristocrats UCITS ETF USD Unhedged (Dist)	S&P High Yield Dividend Aristocrats	0.35	3430	2026-10-25	paid	full
+DIVIDENDS	IE00B5M1WJ87	State Street SPDR S&P Euro Dividend Aristocrats UCITS ETF EUR	S&P Euro High Yield Dividend Aristocrats	0.30	1826	2026-10-26	paid	full
+DIVIDENDS	IE00BYYHSQ67	iShares MSCI World Quality Dividend Advanced UCITS ETF USD (Dist)	MSCI World Quality Dividend Advanced	0.38	1734	2026-11-30	paid	full
+DIVIDENDS	IE00B9CQXS71	State Street SPDR S&P Global Dividend Aristocrats UCITS ETF (Dist)	S&P Global Dividend Aristocrats	0.45	1693	2026-11-30	paid	full
+DIVIDENDS	LU0292096186	Xtrackers STOXX Global Select Dividend 100 Swap UCITS ETF 1D	STOXX Global Select Dividend 100	0.50	1060	2026-11-30	paid	swap
+DIVIDENDS	IE00077FRP95	Global X SuperDividend UCITS ETF Distributing	Solactive Global SuperDividend	0.45	851	2026-11-30	paid	full
+DIVIDENDS	IE00BYXVGZ48	Fidelity Global Quality Income UCITS ETF INC-USD	Fidelity Global Quality Income	0.40	844	2026-11-30	paid	full
+SEMICONDUCTORS	IE00BMC38736	VanEck Semiconductor UCITS ETF	MarketVector US Listed Semiconductor 10% Capped Screened	0.35	7893	2026-10-17	kept	full
+SEMICONDUCTORS	IE000I8KRLL9	iShares MSCI Global Semiconductors UCITS ETF USD (Acc)	MSCI ACWI IMI Semiconductors ESG Screened Select Capped	0.35	5537	2026-10-17	kept	full
+SEMICONDUCTORS	LU2023678282	Amundi Global Memory Chips UCITS ETF Acc	Global Memory Chips	0.45	505	2026-10-17	kept	full
+SEMICONDUCTORS	IE000YDZG487	HSBC Nasdaq Global Semiconductor UCITS ETF	Nasdaq Global Semiconductor	0.35	292	2026-10-17	kept	full
+SEMICONDUCTORS	LU2090063327	Amundi MSCI Semiconductors UCITS ETF Dist	MSCI ACWI Semiconductors ESG Filtered	0.35	124	2026-10-17	paid	full
+AI	IE00BGV5VN51	Xtrackers Artificial Intelligence & Big Data UCITS ETF 1C	Nasdaq Global Artificial Intelligence and Big Data	0.35	8182	2026-12-29	kept	full
+AI	IE00BK5BCD43	L&G Artificial Intelligence UCITS ETF	ROBO Global Artificial Intelligence	0.49	1792	2026-12-29	kept	full
+AI	IE000X59ZHE2	iShares AI Infrastructure UCITS ETF USD (Acc)	STOXX Global AI Infrastructure	0.35	1310	2026-12-29	kept	full
+AI	LU1861132840	Amundi MSCI Robotics & AI UCITS ETF Acc	MSCI ACWI IMI Robotics & AI ESG Filtered	0.40	1234	2026-12-29	kept	full
+AI	IE00BDVPNG13	WisdomTree Artificial Intelligence UCITS ETF USD Acc	Nasdaq CTA Artificial Intelligence	0.40	1157	2026-12-29	kept	full
+AI	IE000Q9W2IR3	iShares AI Adopters & Applications UCITS ETF USD (Acc)	STOXX Global AI Adopters and Applications	0.35	366	2026-12-29	kept	full
+DEFENCE	IE000YYE6WK5	VanEck Defense UCITS ETF A	MarketVector Global Defense Industry	0.55	5857	2026-10-16	kept	full
+DEFENCE	IE0002Y8CX98	WisdomTree Europe Defence UCITS ETF EUR Unhedged Acc	WisdomTree Europe Defence	0.40	4309	2026-10-16	kept	full
+DEFENCE	IE000OJ5TQP4	HANetf Future of Defence UCITS ETF	EQM NATO+ Future of Defence	0.49	2810	2026-10-16	kept	full
+DEFENCE	IE000U9ODG19	iShares Global Aerospace & Defence UCITS ETF USD (Acc)	S&P Developed BMI Aerospace & Defense 35/20 Capped	0.35	1519	2026-10-16	kept	full
+DEFENCE	LU3038520774	Amundi Stoxx Europe Defense UCITS ETF Acc	STOXX Europe Total Market Defense Capped	0.35	537	2026-10-16	kept	full
+DEFENCE	LU3047998896	BNP Paribas Easy Bloomberg Europe Defense UCITS ETF Acc	Bloomberg Europe Defense	0.35	486	2026-10-16	kept	full
+DEFENCE	IE000JCW3DZ3	Global X Defence Tech UCITS ETF USD Accumulating	Global X Defence Tech	0.50	438	2026-10-16	kept	full
+DEFENCE	IE000IAXNM41	iShares Europe Defence UCITS ETF EUR (Acc)	STOXX Europe Targeted Defence	0.35	343	2026-10-16	kept	full
+CLEAN_ENERGY	IE00B1XNHC34	iShares Global Clean Energy Transition UCITS ETF USD (Dist)	S&P Global Clean Energy Transition	0.65	2427	2026-10-26	paid	full
+CLEAN_ENERGY	FR0010524777	Amundi MSCI New Energy UCITS ETF Dist	MSCI ACWI IMI New Energy ESG Filtered	0.60	806	2026-10-26	paid	full
+CLEAN_ENERGY	IE00BK5BCH80	L&G Clean Energy UCITS ETF	Solactive Clean Energy	0.49	416	2026-10-26	kept	full
+CLEAN_ENERGY	IE000U58J0M1	iShares Global Clean Energy Transition UCITS ETF USD (Acc)	S&P Global Clean Energy Transition	0.65	351	2026-10-26	kept	full
+CLEAN_ENERGY	FR0014002CG3	Amundi MSCI New Energy UCITS ETF Acc	MSCI ACWI IMI New Energy ESG Filtered	0.60	174	2026-10-26	kept	full
+CLEAN_ENERGY	IE00BM8QRZ79	Invesco Solar Energy UCITS ETF Acc	MAC Global Solar Energy	0.69	105	2026-10-26	kept	full
+CLEAN_ENERGY	IE00BLRB0242	Invesco Global Clean Energy UCITS ETF Acc	WilderHill New Energy Global Innovation	0.60	82	2026-10-26	kept	full
+URANIUM	IE000M7V94E1	VanEck Uranium and Nuclear Technologies UCITS ETF A	MarketVector Global Uranium and Nuclear Energy Infrastructure	0.55	1624	2026-10-25	kept	full
+URANIUM	IE000NDWFGA5	Global X Uranium UCITS ETF USD Accumulating	Solactive Global Uranium & Nuclear Components	0.65	485	2026-10-25	kept	full
+URANIUM	IE0005YK6564	HANetf Sprott Uranium Miners UCITS ETF Acc	North Shore Sprott Uranium Miners	0.85	298	2026-10-25	kept	full
+URANIUM	IE0003BJ2JS4	WisdomTree Uranium and Nuclear Energy UCITS ETF USD Unhedged Acc	WisdomTree Uranium and Nuclear Energy	0.45	225	2026-10-25	kept	full
+GOLD	IE00B4ND3602	iShares Physical Gold ETC	Goldpreis	0.12	33686	2026-10-25	kept	gold
+GOLD	IE00B579F325	Invesco Physical Gold ETC	Goldpreis	0.12	25450	2026-10-25	kept	gold
+GOLD	DE000A0S9GB0	Xetra-Gold	Goldpreis	0.00	20569	2026-10-25	kept	gold
+GOLD	FR0013416716	Amundi Physical Gold ETC (C)	Goldpreis	0.12	11404	2026-10-25	kept	gold
+GOLD	JE00B1VS3770	WisdomTree Physical Gold	Goldpreis	0.39	6032	2026-10-25	kept	gold
+GOLD	DE000A2T0VU5	Xtrackers IE Physical Gold ETC Securities	Goldpreis	0.11	5659	2026-10-25	kept	gold
+GOLD	JE00B588CD74	WisdomTree Physical Swiss Gold	Goldpreis	0.15	4631	2026-10-25	kept	gold
+GOLD	DE000EWG2LD7	EUWAX Gold II	Goldpreis	0.00	4373	2026-10-25	kept	gold
+GOLD	DE000A1E0HR8	Xtrackers Physical Gold ETC (EUR)	Goldpreis	0.25	2292	2026-10-25	kept	gold
+GOLD	JE00BN2CJ301	WisdomTree Core Physical Gold	Goldpreis	0.12	1889	2026-10-25	kept	gold
+MONEY_MARKET	LU0290358497	Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C	Tagesgeldsatz im Euroraum	0.10	23518	2026-10-25	kept	swap
+MONEY_MARKET	LU1190417599	Amundi Smart Overnight Return UCITS ETF Acc	Tagesgeldsatz im Euroraum	0.10	7353	2026-10-25	kept	swap
+MONEY_MARKET	FR0010510800	Amundi EUR Overnight Return UCITS ETF Acc	Tagesgeldsatz im Euroraum	0.10	3360	2026-10-25	kept	swap
+MONEY_MARKET	IE000JJPY166	iShares EUR Cash UCITS ETF EUR (Acc)	Kurzläufer in Euro	0.10	1305	2026-10-25	kept	full
+MONEY_MARKET	LU0335044896	Xtrackers II EUR Overnight Rate Swap UCITS ETF 1D	Tagesgeldsatz im Euroraum	0.10	1226	2026-10-25	paid	swap
+MONEY_MARKET	LU3025345516	BNP Paribas Easy EUR Overnight UCITS ETF Acc	Tagesgeldsatz im Euroraum	0.10	984	2026-10-25	kept	swap
+MONEY_MARKET	FR0010754200	Amundi Euro Government Bond 0-6 M UCITS ETF Acc	Kurzläufer in Euro	0.14	938	2026-10-25	kept	full
+MONEY_MARKET	IE000SOORXS0	Vanguard EUR Cash UCITS ETF (Acc)	Kurzläufer in Euro	0.07	447	2026-10-25	kept	sample
+MONEY_MARKET	IE0006BDZN36	UBS EUR Overnight Rate SF UCITS ETF EUR acc	Tagesgeldsatz im Euroraum	0.05	351	2026-10-25	kept	swap
+MONEY_MARKET	IE000AFVKJZ0	Vanguard EUR Cash UCITS ETF (Dist)	Kurzläufer in Euro	0.07	140	2026-10-25	paid	sample

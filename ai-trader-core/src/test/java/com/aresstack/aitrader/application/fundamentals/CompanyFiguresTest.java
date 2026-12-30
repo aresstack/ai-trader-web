@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,15 +28,49 @@ class CompanyFiguresTest {
         assertFigure(CompanyFigure.CASH_FLOW, "Operativer Cashflow");
         assertFigure(CompanyFigure.FREE_CASH_FLOW, "Freier Cashflow");
         assertFigure(CompanyFigure.SHARES, "Aktien im Umlauf");
+        assertFigure(CompanyFigure.SHARES, "Stücke");
         assertEquals(Optional.empty(), CompanyFigure.of("Umsatzrendite"));
-        assertEquals(Optional.empty(), CompanyFigure.of("Cashflow je Aktie"));
         assertEquals(Optional.empty(), CompanyFigure.of(null));
+    }
+
+    /** What a German broker's balance page and its forecast call their rows. */
+    @Test void everyRowOfABalancePageIsExplained() {
+        assertFigure(CompanyFigure.PRETAX_INCOME, "Ergebnis der gew. Geschäftstätigkeit");
+        assertFigure(CompanyFigure.HOLDINGS_RESULT, "Beteiligungsergebnis");
+        assertFigure(CompanyFigure.INTEREST_RESULT, "Zinsergebnis");
+        assertFigure(CompanyFigure.EPS, "Ergebnisse je Aktie netto", "Gewinn je Aktie");
+        assertFigure(CompanyFigure.EPS_PRETAX, "Ergebnisse je Aktie brutto");
+        assertFigure(CompanyFigure.PAYOUT, "Ausschüttungssumme");
+        assertFigure(CompanyFigure.DIVIDEND, "Dividende Stammaktien");
+        assertFigure(CompanyFigure.PREFERRED_DIVIDEND, "Dividende Vorzugsaktien");
+        assertFigure(CompanyFigure.SPECIAL_DIVIDEND, "Sonderdividende");
+        assertFigure(CompanyFigure.DEPRECIATION, "Abschreibungen auf Anlagevermögen");
+        assertFigure(CompanyFigure.EMPLOYEES, "Mitarbeiter (Anzahl)");
+        assertFigure(CompanyFigure.CASH, "liquide Mittel");
+        assertFigure(CompanyFigure.EQUITY, "Eigenkapital (wirtschaftliches)");
+        assertFigure(CompanyFigure.SHARE_CAPITAL, "Gezeichnetes Kapital");
+        assertFigure(CompanyFigure.LIABILITIES, "Verbindlichkeiten");
+        assertFigure(CompanyFigure.BANK_DEBT, "Verbindlichkeiten gegenüber Kreditinstituten");
+        assertFigure(CompanyFigure.PRETAX_MARGIN, "Bruttorendite");
+        assertFigure(CompanyFigure.NET_MARGIN, "Nettorendite", "Nettomarge");
+        assertFigure(CompanyFigure.EBITDA, "EbitDa", "EBITDA");
+        assertFigure(CompanyFigure.PCF, "KCV");
+        assertFigure(CompanyFigure.CASH_FLOW_PER_SHARE, "Cashflow je Aktie");
+        assertFigure(CompanyFigure.NET_DEBT, "Nettoverschuldung");
+        assertFigure(CompanyFigure.GROWTH, "Gewinnwachstum");
+    }
+
+    @Test void theProfitBeforeTaxIsNotTakenForTheProfit() {
+        CompanyFigures figures = figures(figure("Ergebnisse je Aktie brutto", "2024", "6", "EUR", Kind.HISTORICAL), figure("Ergebnisse je Aktie brutto", "2025", "7", "EUR", Kind.HISTORICAL),
+                figure("Ergebnisse je Aktie netto", "2024", "4", "EUR", Kind.HISTORICAL), figure("Ergebnisse je Aktie netto", "2025", "5", "EUR", Kind.HISTORICAL));
+        assertEquals(5, figures.newest(CompanyFigure.EPS).orElseThrow().value().intValue());
     }
 
     @Test void everyFigureIsExplained() {
         for (CompanyFigure figure : CompanyFigure.values()) {
             assertFalse(figure.explanation().isBlank());
             assertEquals(Optional.of(figure), CompanyFigure.of(figure.label()), "the usual name finds the figure itself");
+            assertEquals(List.of(figure), Arrays.stream(CompanyFigure.values()).filter(other -> other.matches(figure.label())).toList(), "and no other one");
         }
     }
 

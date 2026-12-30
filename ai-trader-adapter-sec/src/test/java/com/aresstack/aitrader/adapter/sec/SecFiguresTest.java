@@ -5,61 +5,12 @@ import com.aresstack.aitrader.domain.FundamentalFigure;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Synthetic figures in the layout of the SEC's structured company data; the company and its numbers are invented. */
 class SecFiguresTest {
-    /** Builds an answer of the SEC: taxonomy, tag, unit and the filed values. */
-    private static final class Facts {
-        private final Map<String, Map<String, Map<String, List<String>>>> tags = new LinkedHashMap<>();
-
-        /** A sum over a period, e.g. revenue. */
-        Facts flow(String tag, String unit, String start, String end, String value, String form, int year, String part, String filed) {
-            add(tag, unit, "{\"start\":\"" + start + "\",\"end\":\"" + end + "\",\"val\":" + value + rest(form, year, part, filed));
-            return this;
-        }
-
-        /** A balance at a day. */
-        Facts at(String tag, String unit, String day, String value, String form, int year, String part, String filed) {
-            add(tag, unit, "{\"end\":\"" + day + "\",\"val\":" + value + rest(form, year, part, filed));
-            return this;
-        }
-
-        private static String rest(String form, int year, String part, String filed) {
-            return ",\"accn\":\"" + filed + "-" + form + "\",\"fy\":" + year + ",\"fp\":\"" + part + "\",\"form\":\"" + form + "\",\"filed\":\"" + filed + "\"}";
-        }
-
-        private void add(String tag, String unit, String fact) {
-            String taxonomy = tag.contains(":") ? tag.substring(0, tag.indexOf(':')) : "us-gaap";
-            tags.computeIfAbsent(taxonomy, key -> new LinkedHashMap<>()).computeIfAbsent(tag.substring(tag.indexOf(':') + 1), key -> new LinkedHashMap<>())
-                    .computeIfAbsent(unit, key -> new ArrayList<>()).add(fact);
-        }
-
-        List<FundamentalFigure> figures() {
-            return new SecFigures().add(body()).figures();
-        }
-
-        String body() {
-            StringBuilder text = new StringBuilder("{\"cik\":999001,\"entityName\":\"Demo Test Corp\",\"facts\":{\"srt\":{\"Unread\":{\"units\":{}}}");
-            tags.forEach((taxonomy, byTag) -> {
-                text.append(",\"").append(taxonomy).append("\":{");
-                List<String> parts = new ArrayList<>();
-                byTag.forEach((tag, units) -> {
-                    List<String> byUnit = new ArrayList<>();
-                    units.forEach((unit, facts) -> byUnit.add("\"" + unit + "\":[" + String.join(",", facts) + "]"));
-                    parts.add("\"" + tag + "\":{\"label\":\"x\",\"description\":\"y\",\"units\":{" + String.join(",", byUnit) + "}}");
-                });
-                text.append(String.join(",", parts)).append('}');
-            });
-            return text.append("}}").toString();
-        }
-    }
-
     private static String value(List<FundamentalFigure> figures, String label, String period) {
         return figures.stream().filter(figure -> figure.label().equals(label) && figure.period().equals(period)).findFirst()
                 .map(FundamentalFigure::rawText).orElse("–");

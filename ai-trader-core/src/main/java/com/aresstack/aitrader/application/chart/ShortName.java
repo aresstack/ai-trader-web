@@ -15,10 +15,10 @@ import java.util.regex.Pattern;
 public final class ShortName {
     public static final int LONGEST = 18;
     private static final Set<String> NOISE = Set.of("ag", "se", "inc", "corp", "corporation", "co", "company", "plc", "ltd", "limited", "nv", "sa", "spa", "asa", "ab",
-            "oyj", "kgaa", "kg", "gmbh", "holding", "holdings", "group", "adr", "gdr", "reg", "registered", "namens", "namensaktien", "inhaber", "inhaberaktien", "vz", "vzo",
+            "oyj", "kgaa", "kg", "gmbh", "llc", "lp", "holding", "holdings", "group", "adr", "gdr", "reg", "registered", "namens", "namensaktien", "inh", "inhaber", "inhaberaktien", "vz", "vzo",
             "vna", "na", "st", "stammaktien", "vorzugsaktien", "class", "cl", "shs", "shares", "common", "stock", "index", "rth", "drm", "performance", "kurs");
-    /** A nominal value such as "DL-,001", "EO 1" or "o.N."; nothing after it belongs to the name. */
-    private static final Pattern NOMINAL = Pattern.compile("(?i)\\s((dl|eo|sf|ls|yn|dk|sk|nk|cd|hd)\\s?-?\\s?[,.]?\\d|o\\.\\s?n\\.?(\\s|$)|on$).*");
+    /** A nominal value such as "DL-,001", "-,00001", "EO 1" or "o.N."; nothing after it belongs to the name. */
+    private static final Pattern NOMINAL = Pattern.compile("(?i)\\s((dl|eo|sf|ls|yn|dk|sk|nk|cd|hd)\\s?-?\\s?[,.]?\\d|-[,.]\\d|o\\.\\s?n\\.?(\\s|$)|on$).*");
 
     private ShortName() {
     }
@@ -31,6 +31,20 @@ public final class ShortName {
     }
 
     public static String of(String name) {
+        String text = whole(name);
+        if (text.length() <= LONGEST) return text;
+        // Whole words first; a single long one is cut.
+        StringBuilder shorter = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (!shorter.isEmpty() && shorter.length() + 1 + word.length() > LONGEST) break;
+            if (!shorter.isEmpty()) shorter.append(' ');
+            shorter.append(word);
+        }
+        return shorter.length() <= LONGEST ? shorter.toString() : shorter.substring(0, LONGEST - 1) + "…";
+    }
+
+    /** The same however long it is: what to search for, because every source writes the legal form in its own way. */
+    public static String whole(String name) {
         if (name == null || name.isBlank()) return "";
         List<String> kept = new ArrayList<>();
         for (String word : NOMINAL.matcher(name.strip()).replaceFirst("").split("[\\s,()]+")) {
@@ -42,15 +56,6 @@ public final class ShortName {
             kept.add(word);
         }
         while (kept.size() > 1 && kept.getLast().equals("&")) kept.removeLast();
-        String text = String.join(" ", kept);
-        if (text.length() <= LONGEST) return text;
-        // Whole words first; a single long one is cut.
-        StringBuilder shorter = new StringBuilder();
-        for (String word : kept) {
-            if (!shorter.isEmpty() && shorter.length() + 1 + word.length() > LONGEST) break;
-            if (!shorter.isEmpty()) shorter.append(' ');
-            shorter.append(word);
-        }
-        return shorter.length() <= LONGEST ? shorter.toString() : shorter.substring(0, LONGEST - 1) + "…";
+        return String.join(" ", kept);
     }
 }

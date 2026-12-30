@@ -27,6 +27,7 @@ import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
 import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.settings.SettingsWindow;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
@@ -59,8 +60,8 @@ import java.util.Optional;
 /**
  * What the window's security is worth right now, on one card ({@link QuoteCard}): the price and what it has moved, bid, ask and
  * the gap, where the price lies in its day and its year, and whether more is traded than usual. For a warrant it also says
- * whether the issuer quotes and what the share behind it does. A click on bid or ask prepares an order, which is never sent from
- * here; the last line tells how old the price is and leads to where it comes from.
+ * whether the issuer quotes, what the share behind it does and how much time and movement it still needs. A click on bid or ask
+ * prepares an order, which is never sent from here; the last line tells how old the price is and leads to where it comes from.
  *
  * <p>When the connection is lost, the last price stays, greyed.
  */
@@ -79,6 +80,8 @@ final class QuotePanel implements WorkspacePanel {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.QUOTE.label());
     private final BorderPane root = new BorderPane();
     private final UnderlyingRow underlying;
+    /** How much time and movement a warrant still needs; nothing for a share. */
+    private final ProductView product;
     private final QuoteCard card;
     private final EmptyState empty = new EmptyState(Icons.INDEX, "Noch kein Wert gewählt.");
     private final Hyperlink origin = new Hyperlink();
@@ -89,17 +92,15 @@ final class QuotePanel implements WorkspacePanel {
     private final PauseTransition again = new PauseTransition(AGAIN);
     private final ChangeListener<ConnectionController.State> connectionListener = (observable, before, value) -> connectionChanged(value);
     private final List<Subscription> watching = new ArrayList<>();
-    /** The venue of the window, and apart from it the share behind a warrant: that one stays the same at every venue. */
-    private final LiveFeeds feeds, behind;
+    private final LiveFeeds feeds;
+    private final ShareBehind behind;
     private PanelState state;
     private Instrument instrument;
     private Listing listing;
     private ProductLink link;
     private VenueHistory history = VenueHistory.NONE;
     /** The last prices; they stay while the same venue is asked again. */
-    private MarketDataSnapshot quote, share;
-    /** The venue of the share that is followed right now. */
-    private Listing followed;
+    private MarketDataSnapshot quote;
     private boolean stale, closed;
     /** Why nothing new arrives; empty while all is well. */
     private String trouble = "";
@@ -116,10 +117,11 @@ final class QuotePanel implements WorkspacePanel {
         histories = context.research().find(VenueHistories.class)
                 .orElseGet(() -> new VenueHistories((venue, request) -> context.overview().history(venue, request).candles(), clock));
         feeds = new LiveFeeds(context.worker(), this::failed);
-        behind = new LiveFeeds(context.worker(), failure -> followed = null);
+        behind = new ShareBehind(context, screen::ask);
         venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
         underlying = new UnderlyingRow(workspace);
-        card = new QuoteCard(underlying);
+        product = ProductView.of(context.research(), ProductView.Size.LINE);
+        card = new QuoteCard(underlying, product);
         card.band().setOnPrice(QuoteBand::meets, this::prepare);
         PriceMenu menu = new PriceMenu(context.research(), () -> Optional.ofNullable(instrument).map(security -> new InstrumentActions.Target(security, listing,
                 quote == null || security.isIndex() ? null : facts(clock.instant()).price().orElse(null), PanelKind.QUOTE, root)), this::prepare);
@@ -185,7 +187,10 @@ final class QuotePanel implements WorkspacePanel {
         instrument = next;
         listing = venue;
         if (sameVenue) return;
-        if (another) linkTo(next == null ? null : links.focus(next));
+        if (another) {
+            linkTo(next == null ? null : links.focus(next));
+            product.show(next);
+        }
         quote = null;
         history = VenueHistory.NONE;
         restart();
@@ -198,28 +203,14 @@ final class QuotePanel implements WorkspacePanel {
     }
 
     private void linkTo(ProductLink found) {
-        boolean other = found == null || link == null || !found.subject().id().equals(link.subject().id());
         link = found;
-        if (other) share = null;
         underlying.about(found);
-        followShare();
-    }
-
-    /** The share behind a warrant is followed at its own venue, whatever venue of the warrant is on screen. */
-    private void followShare() {
-        Listing venue = link == null || !link.product() || Offline.is(context.connection()) ? null : link.listing().orElse(null);
-        if (venue != null && followed != null && venue.id().equals(followed.id())) return;
-        behind.end();
-        followed = venue;
-        if (venue != null) behind.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(venue, value, failure), now -> {
-            share = now;
-            screen.ask();
-        });
+        behind.about(found);
     }
 
     private void connectionChanged(ConnectionController.State value) {
-        followed = null;
         if (value == ConnectionController.State.RECONNECTING && quote != null) {
+            behind.follow();
             stale = true;
             trouble = "Verbindung wird wiederhergestellt";
             screen.now();
@@ -248,7 +239,7 @@ final class QuotePanel implements WorkspacePanel {
             feeds.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(target, value, failure), this::received);
             measure();
         }
-        followShare();
+        behind.follow();
         screen.now();
     }
 
@@ -318,7 +309,7 @@ final class QuotePanel implements WorkspacePanel {
         VenueQuote venue = VenueQuote.of(quote.listing(), quote, now);
         VenueNow said = VenueNow.of(venue, about, spreads, now, zone);
         card.show(instrument, quote, facts, said, euros(facts));
-        if (share != null && product()) underlying.show(share, now, zone);
+        if (behind.price() != null && product()) underlying.show(behind.price(), now, zone);
         // The usual gap is learnt on the way, so that this window can say one day that it is wider than usual.
         if (said.quoting() && !stale) HomeExchange.of(about, List.of(quote.listing()), now)
                 .ifPresent(home -> spreads.observe(quote.listing(), !home.closed(), venue.bid().orElseThrow(), venue.ask().orElseThrow(), now));
@@ -352,5 +343,6 @@ final class QuotePanel implements WorkspacePanel {
         context.connection().stateProperty().removeListener(connectionListener);
         feeds.close();
         behind.close();
+        product.close();
     }
 }

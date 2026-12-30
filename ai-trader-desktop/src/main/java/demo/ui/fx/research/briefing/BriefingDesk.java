@@ -13,13 +13,19 @@ import com.aresstack.aitrader.application.briefing.StockBriefings;
 import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.notify.Notice;
+import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.product.ProductLink;
+import demo.ui.fx.BrokerInstruments;
+import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.workspace.DesktopContext;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 
@@ -31,12 +37,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /**
  * What all pages of securities share: the loader with its sources, the notes, how the user arranged his cards and
  * what the advisors wrote. One for the whole program, so two windows with the same stock ask only once.
  */
-final class BriefingDesk {
+public final class BriefingDesk {
     /** How often the loader looks whether something on an open page has grown old. */
     private static final int TICK_SECONDS = 20;
 
@@ -90,11 +97,11 @@ final class BriefingDesk {
         return known;
     }
 
-    DesktopContext context() {
+    public DesktopContext context() {
         return context;
     }
 
-    Clock clock() {
+    public Clock clock() {
         return clock;
     }
 
@@ -106,20 +113,22 @@ final class BriefingDesk {
         return notes;
     }
 
-    CompanyDirectory directory() {
+    public CompanyDirectory directory() {
         return directory;
     }
 
     /** What a page about this security is about; a product's underlying is named as soon as it is known. Reads files at first. */
-    Subject subject(Instrument instrument, Listing listing) {
-        ProductLink link = links().focus(instrument);
+    Subject subject(Instrument chosen, Listing listing) {
+        ProductLink link = links().focus(chosen);
+        // A share that a product sheet has named may come without its ISIN, by which everything about it is kept.
+        Instrument instrument = link.product() ? chosen : ProductReader.identified(context, chosen);
         Subject subject = Subject.of(instrument, listing, map());
         if (link.product() && subject.form() != SecurityForm.DERIVATIVE) subject = new Subject(instrument, listing, SecurityForm.DERIVATIVE, subject.home(), null);
         return subject.form() == SecurityForm.DERIVATIVE && link.known() ? subject.withCompany(ProductReader.identified(context, link.subject()), map()) : subject;
     }
 
     /** The one place for exchange rates. */
-    CurrencyRates rates() {
+    public CurrencyRates rates() {
         return context.research().findOr(CurrencyRates.class, CurrencyRates.none());
     }
 
@@ -129,13 +138,46 @@ final class BriefingDesk {
     }
 
     /** The service that knows which security moves a product. */
-    ProductLinks links() {
+    public ProductLinks links() {
         return context.research().findOr(ProductLinks.class, ProductLinks.none());
     }
 
     /** What is known about a product and its underlying right now; never waits. */
-    ProductLink link(Instrument instrument) {
+    public ProductLink link(Instrument instrument) {
         return links().find(instrument);
+    }
+
+    /**
+     * Looks a security up at the broker, e.g. because the user has clicked its name somewhere. When there is none, or no
+     * connection, the user is told.
+     *
+     * @param code  its ISIN or WKN
+     * @param name  how it was called where the user clicked; may be empty
+     * @param found gets it on the FX thread
+     */
+    public void find(String code, String name, Consumer<Instrument> found) {
+        String wanted = code.strip();
+        context.worker().execute(() -> {
+            Instrument instrument;
+            try {
+                instrument = (wanted.length() == 12 ? BrokerInstruments.byIsin(context.overview(), wanted)
+                        : SelectionDefaults.instrument(context.overview().findInstruments(wanted).instruments(), wanted)).orElse(null);
+            } catch (RuntimeException unavailable) {
+                instrument = null;
+            }
+            Instrument known = instrument;
+            Platform.runLater(() -> {
+                if (known != null) found.accept(known);
+                else notFound(wanted, name);
+            });
+        });
+    }
+
+    private void notFound(String code, String name) {
+        boolean offline = Offline.is(context.connection());
+        context.research().find(Notifications.class).ifPresent(notifications -> notifications.tell(new Notice("briefing-" + code, Notice.Kind.PROBLEM,
+                (name.isBlank() ? code : name) + " lässt sich nicht öffnen", offline ? "Dafür wird die Verbindung zu comdirect gebraucht. Verbinde dich und klicke noch einmal."
+                : "comdirect führt dieses Wertpapier nicht.", null, clock.instant(), null)));
     }
 
     // ── The user's arrangement ────────────────────────────────

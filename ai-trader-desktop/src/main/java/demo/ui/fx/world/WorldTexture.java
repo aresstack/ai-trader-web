@@ -7,6 +7,9 @@ import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -18,12 +21,23 @@ import java.util.function.Function;
  * the globe adds unlit, so the night side stays readable.
  */
 final class WorldTexture {
-    /** Colours of the map; the defaults follow the dark theme. */
-    record Palette(Color sea, Color land, Color border, Color grid, Color selectedLand, Color selectedBorder, Color glow) {
+    /**
+     * Colours of the map.
+     *
+     * @param lift how far towards white a coloured country goes when it is chosen, 0 to 1
+     */
+    record Palette(Color sea, Color land, Color border, Color grid, Color selectedLand, Color selectedBorder, Color glow, double lift) {
+        /** For the globe in the light of the sun, which adds to every colour. */
         static Palette dark() {
             return new Palette(new Color(0x10, 0x1c, 0x2b), new Color(0x2a, 0x4a, 0x63), new Color(0x6c, 0xc4, 0xe6),
                     new Color(0x6c, 0xc4, 0xe6, 0x1c), new Color(0x3d, 0x86, 0xb3), new Color(0xe8, 0xf7, 0xff),
-                    new Color(0x2c, 0x6f, 0x8f));
+                    new Color(0x2c, 0x6f, 0x8f), 0.25);
+        }
+
+        /** For the evenly lit globe, which shows every colour as it is painted; a chosen country keeps its own, because the colour says something. */
+        static Palette atlas() {
+            return new Palette(new Color(0x0f, 0x1b, 0x29), new Color(0x23, 0x3a, 0x4d), new Color(0x4b, 0x93, 0xb2),
+                    new Color(0x6c, 0xc4, 0xe6, 0x18), new Color(0x35, 0x74, 0x9b), new Color(0xe8, 0xf7, 0xff), Color.BLACK, 0);
         }
     }
 
@@ -36,9 +50,10 @@ final class WorldTexture {
      * @param width       pixel width; the height is half of it
      * @param fill        colour per country for a map mode; null or a null result keeps the land colour
      * @param selectedKey key of the highlighted country, or null
+     * @param marked      codes of countries that are marked together, such as those of a region
      */
     static BufferedImage surface(WorldShapes shapes, int width, Palette palette, Function<WorldShapes.Country, Color> fill,
-                                 String selectedKey) {
+                                 String selectedKey, Set<String> marked) {
         int height = width / 2;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D graphics = graphics(image);
@@ -57,6 +72,7 @@ final class WorldTexture {
                 graphics.drawLine(0, y, width, y);
             }
             WorldShapes.Country selected = null;
+            List<WorldShapes.Country> together = new ArrayList<>();
             for (WorldShapes.Country country : shapes.countries()) {
                 if (country.key().equals(selectedKey)) {
                     selected = country;
@@ -69,14 +85,19 @@ final class WorldTexture {
                 graphics.setStroke(new BasicStroke(line, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 graphics.setColor(palette.border());
                 graphics.draw(path);
+                if (marked.contains(country.code())) together.add(country);
             }
+            // Many countries at once are marked by a finer line than a single one, or it would hide the small ones.
+            graphics.setStroke(new BasicStroke(line * (together.size() > 6 ? 1.7f : 2.4f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.setColor(palette.selectedBorder());
+            for (WorldShapes.Country country : together) graphics.draw(outline(country, width, height));
             // The selection is drawn last so its brighter border lies on top of the neighbours'.
             if (selected != null) {
                 Path2D path = outline(selected, width, height);
                 // A country coloured by the map mode keeps that colour when chosen, only lighter: turning it
                 // blue would hide what the colour says. The bright border alone marks the choice.
                 Color own = fill == null ? null : fill.apply(selected);
-                graphics.setColor(own == null ? palette.selectedLand() : lighter(own));
+                graphics.setColor(own == null ? palette.selectedLand() : lighter(own, palette.lift()));
                 graphics.fill(path);
                 graphics.setStroke(new BasicStroke(line * 3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 graphics.setColor(palette.selectedBorder());
@@ -88,10 +109,10 @@ final class WorldTexture {
         return image;
     }
 
-    /** The same colour a quarter of the way to white. */
-    static Color lighter(Color color) {
-        return new Color(color.getRed() + (255 - color.getRed()) / 4, color.getGreen() + (255 - color.getGreen()) / 4,
-                color.getBlue() + (255 - color.getBlue()) / 4);
+    /** The same colour so much of the way to white. */
+    static Color lighter(Color color, double share) {
+        return new Color((int) (color.getRed() + (255 - color.getRed()) * share), (int) (color.getGreen() + (255 - color.getGreen()) * share),
+                (int) (color.getBlue() + (255 - color.getBlue()) * share));
     }
 
     /** Where much is reported: the land colour warmed towards this one. */
