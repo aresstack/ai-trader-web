@@ -29,10 +29,22 @@ public final class EvidenceText {
     }
 
     public static String brief(EvidenceReport report, Outcome outcome) {
-        if (!outcome.enough()) return outcome.cases() == 0 ? "Noch kein Fall gemessen" : "Erst " + cases(outcome.cases()) + ", zu wenige für eine Aussage";
+        if (!outcome.enough()) {
+            return outcome.cases() == 0 ? "Noch kein Fall gemessen"
+                    : outcome.cases() < Outcome.FEWEST_CASES ? "Erst " + cases(outcome.cases()) + ", zu wenige für eine Aussage"
+                    : cases(outcome.cases()) + " aus zu wenigen Zeiträumen für eine Aussage";
+        }
         Expectation expectation = report.subject().expectation();
         return "Nach " + outcome.days() + (outcome.days() == 1 ? " Tag" : " Tagen") + " in " + share(outcome.hits(expectation)) + " "
                 + direction(expectation) + " (sonst " + share(outcome.usualHits(expectation)) + "), " + cases(outcome.cases());
+    }
+
+    /** For a legend or a narrow column: "54 % höher (sonst 52 %)"; empty as long as nothing can be said. */
+    public static String rate(EvidenceReport report) {
+        Outcome outcome = report.headline();
+        if (!outcome.enough()) return "";
+        Expectation expectation = report.subject().expectation();
+        return share(outcome.hits(expectation)) + " " + direction(expectation) + " (sonst " + share(outcome.usualHits(expectation)) + ")";
     }
 
     /**
@@ -44,15 +56,35 @@ public final class EvidenceText {
     }
 
     public static String sentence(EvidenceReport report, Outcome outcome) {
+        return outcome.enough() ? facts(report, outcome) + " " + verdict(report, outcome) : facts(report, outcome);
+    }
+
+    /** The statement without what follows from it. */
+    public static String facts(EvidenceReport report, Outcome outcome) {
+        return facts(report, outcome, " nach " + tradingDays(outcome.days()));
+    }
+
+    /** The same where the number of days is said already: "In 214 Fällen im Mittel +1,1 % (sonst +0,6 %), in 54 % höher (sonst 52 %)." */
+    public static String figures(EvidenceReport report, Outcome outcome) {
+        return facts(report, outcome, "");
+    }
+
+    private static String facts(EvidenceReport report, Outcome outcome, String after) {
         if (!outcome.enough()) {
             return outcome.cases() == 0 ? "Das Signal kam in den gemessenen Kursen nicht vor."
-                    : "Bisher nur " + cases(outcome.cases()) + ", das sind zu wenige für eine Aussage.";
+                    : outcome.cases() < Outcome.FEWEST_CASES ? "Bisher nur " + cases(outcome.cases()) + ", das sind zu wenige für eine Aussage."
+                    : "Es gibt " + cases(outcome.cases()) + ", aber sie stammen aus zu wenigen verschiedenen Zeiträumen für eine Aussage.";
         }
         Expectation expectation = report.subject().expectation();
-        return "In " + number(outcome.cases()) + (outcome.cases() == 1 ? " Fall" : " Fällen") + " nach " + tradingDays(outcome.days())
+        return "In " + number(outcome.cases()) + (outcome.cases() == 1 ? " Fall" : " Fällen") + after
                 + " im Mittel " + percent(outcome.mean()) + " (sonst " + percent(outcome.usualMean()) + "), in "
                 + share(outcome.hits(expectation)) + " " + direction(expectation) + " (sonst "
-                + share(outcome.usualHits(expectation)) + "). " + verdict(report, outcome);
+                + share(outcome.usualHits(expectation)) + ").";
+    }
+
+    /** How sure the difference is: "Der Unterschied liegt mit 95 % Sicherheit zwischen -0,1 und +1,1 Punkten." */
+    public static String certainty(Outcome outcome) {
+        return "Der Unterschied liegt mit 95 % Sicherheit zwischen " + points(outcome.low()) + " und " + points(outcome.high()) + " Punkten.";
     }
 
     /**
@@ -147,7 +179,7 @@ public final class EvidenceText {
         return Math.round(value) + " %";
     }
 
-    static String cases(int count) {
+    public static String cases(int count) {
         return number(count) + (count == 1 ? " Fall" : " Fälle");
     }
 
@@ -155,7 +187,8 @@ public final class EvidenceText {
         return expectation == Expectation.LOWER ? "tiefer" : "höher";
     }
 
-    private static String number(int value) {
+    /** With a dot between the thousands. */
+    public static String number(int value) {
         return new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
     }
 
