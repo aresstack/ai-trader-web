@@ -1,0 +1,119 @@
+package demo.ui.fx.research.ideas;
+
+import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.ideas.TradeSize;
+import com.aresstack.aitrader.application.trader.PositionSize;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.Money;
+import demo.ui.fx.ui.TableColumns;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+
+/**
+ * What an idea can be followed with, the product the user usually trades first: what one piece costs, what it makes
+ * at the target and at the stop, and how many pieces the risk per trade allows. The chosen line is the one the
+ * buttons above act on.
+ */
+final class ProductTable extends TableView<ProductTable.Way> {
+    private static final double ROW = 24, HEADER = 26;
+
+    /**
+     * One way to follow the idea.
+     *
+     * @param product {@code null} for the share itself
+     * @param chance  what is won at the target, in percent of the stake
+     * @param risk    what is lost at the stop, in percent of the stake
+     */
+    record Way(TraderProfile.Product kind, IdeaProduct product, String name, double price, String currency, double chance, double risk,
+               Optional<PositionSize> size, String basis) {
+        /** Whether exactly this can be bought. */
+        boolean real() {
+            return product == null || !product.typical();
+        }
+
+        BigDecimal quantity() {
+            return size.map(PositionSize::quantity).orElse(null);
+        }
+    }
+
+    ProductTable() {
+        setId("idea-products");
+        setAccessibleText("Womit");
+        TableColumn<Way, String> name = column("Womit", 210, Way::name);
+        TableColumn<Way, String> price = column("Preis", 66, way -> IdeaText.price(way.price(), way.currency()));
+        TableColumn<Way, String> target = column("Am Ziel", 64, way -> IdeaText.whole(way.chance()));
+        TableColumn<Way, String> stop = column("Am Stopp", 66, way -> IdeaText.whole(-way.risk()));
+        TableColumn<Way, String> pieces = column("Stück", 56, way -> way.size().map(size -> IdeaText.number(size.quantity().doubleValue(), 0)).orElse("–"));
+        TableColumn<Way, String> stake = column("Einsatz", 70, way -> way.size().map(size -> euros(size.stake())).orElse("–"));
+        TableColumn<Way, String> loss = column("Verlust", 66, way -> way.size().map(size -> euros(size.loss())).orElse("–"));
+        getColumns().addAll(List.of(name, price, target, stop, pieces, stake, loss));
+        TableColumns.of(this, "idea-products").always(name, target, stop, pieces).fills(name, 210).optional(price, stake, loss)
+                .numbers(price, target, stop, pieces, stake, loss)
+                .explain(target, "Was ein Verkauf bringt, wenn die Aktie am letzten Tag der Idee am Ziel steht.")
+                .explain(stop, "Was verloren geht, wenn die Aktie am letzten Tag der Idee am Stopp steht.")
+                .explain(pieces, "So viele Stück, dass am Stopp nicht mehr verloren geht, als du in „Mein Handel“ für einen Handel erlaubst.")
+                .explain(loss, "Was am Stopp verloren geht, wenn du so viele Stück kaufst.")
+                .install();
+        setRowFactory(table -> new TableRow<>() {
+            @Override protected void updateItem(Way way, boolean empty) {
+                super.updateItem(way, empty);
+                setTooltip(empty || way == null || way.basis().isEmpty() ? null : IdeaList.tip(way.basis()));
+            }
+        });
+        setFixedCellSize(ROW);
+        setMinWidth(0);
+    }
+
+    private static TableColumn<Way, String> column(String title, double width, Function<Way, String> text) {
+        TableColumn<Way, String> column = new TableColumn<>(title);
+        column.setCellValueFactory(cell -> new SimpleStringProperty(text.apply(cell.getValue())));
+        column.setPrefWidth(width);
+        column.setSortable(false);
+        return column;
+    }
+
+    private static String euros(Money amount) {
+        return IdeaText.number(amount.amount().doubleValue(), 0) + " €";
+    }
+
+    /** @param euros euros for one unit of the share's currency; {@code null} when unknown */
+    static List<Way> ways(TradeIdea idea, TraderProfile profile, Double euros) {
+        List<Way> ways = new ArrayList<>();
+        for (IdeaProduct product : idea.products()) {
+            ways.add(new Way(product.kind(), product, IdeaText.product(product), product.price(), product.currency(), product.chancePercent(),
+                    product.riskPercent(), TradeSize.product(profile, product, null), IdeaText.basis(product)));
+        }
+        ways.add(new Way(TraderProfile.Product.SHARE, null, "Aktie", idea.levels().entry().doubleValue(), idea.security().currency(),
+                idea.levels().chancePercent(), idea.levels().riskPercent(), TradeSize.share(profile, idea.levels(), euros, null), ""));
+        ways.sort(Comparator.comparing((Way way) -> way.kind() != profile.preferred()).thenComparing(Way::kind));
+        return ways;
+    }
+
+    void show(List<Way> ways) {
+        TraderProfile.Product kept = Optional.ofNullable(getSelectionModel().getSelectedItem()).map(Way::kind).orElse(null);
+        getItems().setAll(ways);
+        double height = HEADER + ROW * ways.size() + 2;
+        setMinHeight(height);
+        setPrefHeight(height);
+        setMaxHeight(height);
+        Way chosen = ways.stream().filter(way -> way.kind() == kept).findFirst().orElse(ways.isEmpty() ? null : ways.getFirst());
+        getSelectionModel().select(chosen);
+    }
+
+    ReadOnlyObjectProperty<Way> chosenProperty() {
+        return getSelectionModel().selectedItemProperty();
+    }
+}

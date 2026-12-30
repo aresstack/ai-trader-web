@@ -20,6 +20,8 @@ public record PositionAdvice(HeldPosition position, Action action, String senten
         /** Said first because it cannot wait. */
         EXIT("Aussteigen"),
         TAKE_PARTIAL("Teilgewinn mitnehmen"),
+        /** The share is worth keeping, the warrant is not: it runs out of time. */
+        SWITCH("Schein wechseln"),
         TRAIL_STOP("Stopp nachziehen"),
         LET_RUN("Laufen lassen"),
         /** Without prices nothing is said rather than guessed. */

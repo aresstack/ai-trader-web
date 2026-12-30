@@ -1,0 +1,232 @@
+package demo.ui.fx.research.ideas;
+
+import com.aresstack.aitrader.application.ideas.IdeaSchedule;
+import com.aresstack.aitrader.application.ideas.IdeaStore;
+import com.aresstack.aitrader.application.ideas.TradeIdeas;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.HistoryKeeper;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.IdeaBoard;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * The trade ideas of the running application, found with {@code research().find(IdeasDesk.class)}. Works them out in
+ * the background: at the times of {@link IdeaSchedule}, when prices or settings have changed, and on request. The
+ * window, the start page and the advisors share it.
+ */
+public final class IdeasDesk implements AutoCloseable {
+    private static final Logger LOG = Logger.getLogger(IdeasDesk.class.getName());
+
+    /**
+     * How patient the desk is.
+     *
+     * @param start  after the start of the program, so that it does not slow the windows down
+     * @param quiet  without further news before prices that arrive one after the other count as arrived
+     * @param pause  between two runs nobody asked for
+     */
+    record Pace(Duration start, Duration quiet, Duration pause) {
+        static final Pace GENTLE = new Pace(Duration.ofSeconds(12), Duration.ofSeconds(25), Duration.ofMinutes(5));
+        /** For invented prices, which are all there at once. */
+        static final Pace IMMEDIATE = new Pace(Duration.ofMillis(300), Duration.ofMillis(900), Duration.ofSeconds(2));
+    }
+
+    private final TradeIdeas ideas;
+    private final IdeaStore store;
+    private final IdeaInstruments instruments;
+    private final MarketShares shares;
+    private final MarketFacts facts;
+    private final HeldPositions held;
+    private final Clock clock;
+    private final Pace pace;
+    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(work -> {
+        Thread thread = new Thread(work, "Handelsideen");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.NORM_PRIORITY - 1);
+        return thread;
+    });
+    private final List<Subscription> subscriptions = new ArrayList<>();
+    private final ReadOnlyStringWrapper wanted = new ReadOnlyStringWrapper("");
+    private ScheduledFuture<?> next;
+    private ScheduledFuture<?> positions;
+    private long ranAt;
+    /** Prices arrived since the last run looked at them. */
+    private volatile boolean stale;
+
+    IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, Clock clock,
+              Pace pace) {
+        this.ideas = ideas;
+        this.store = store;
+        this.instruments = instruments;
+        this.shares = shares;
+        this.facts = facts;
+        this.held = held;
+        this.clock = clock;
+        this.pace = pace;
+    }
+
+    /** The ideas themselves; reading them never waits. */
+    public TradeIdeas ideas() {
+        return ideas;
+    }
+
+    IdeaInstruments instruments() {
+        return instruments;
+    }
+
+    MarketShares shares() {
+        return shares;
+    }
+
+    /** What one unit of a currency is worth in euros; {@code null} when no rate is known. */
+    Double euros(String currency) {
+        OptionalDouble rate = facts.euros(currency);
+        return rate.isPresent() ? rate.getAsDouble() : null;
+    }
+
+    /** What is actually held when a position is a warrant or a certificate; empty for a share. */
+    Optional<Instrument> heldProduct(HeldPosition position) {
+        return held.product(position);
+    }
+
+    /** What the window remembers, kept next to the ideas. */
+    IdeaStore store() {
+        return store;
+    }
+
+    /** Opens the window with one idea, security or condition chosen; an id of the idea or an ISIN. JavaFX thread. */
+    public void show(FxWorkspace workspace, String idea) {
+        wanted.set("");
+        wanted.set(idea == null ? "" : idea);
+        if (workspace != null) workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.IDEAS));
+    }
+
+    /** What {@link #show} asked for last. */
+    ReadOnlyStringProperty wantedProperty() {
+        return wanted.getReadOnlyProperty();
+    }
+
+    // ---- working it out
+
+    /** Works the ideas out anew as soon as possible; the window shows the progress. */
+    public void refresh() {
+        run(0);
+    }
+
+    private synchronized void run(long delayMillis) {
+        if (next != null && !next.isDone() && next.getDelay(TimeUnit.MILLISECONDS) > 0) next.cancel(false);
+        try {
+            next = worker.schedule(this::round, delayMillis, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException closing) {
+            // The program ends.
+        }
+    }
+
+    private void round() {
+        try {
+            stale = false;
+            ranAt = System.nanoTime();
+            ideas.refresh();
+        } catch (RuntimeException failure) {
+            // The board of before stays; the next time comes by itself.
+            LOG.log(Level.WARNING, "Die Handelsideen konnten nicht neu berechnet werden.", failure);
+        }
+    }
+
+    /** Looks at the depot again, once it has settled. */
+    private synchronized void depotChanged() {
+        if (positions != null && !positions.isDone()) positions.cancel(false);
+        try {
+            positions = worker.schedule(() -> {
+                try {
+                    ideas.refreshPositions();
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Die Positionen konnten nicht beurteilt werden.", failure);
+                }
+            }, 2, TimeUnit.SECONDS);
+        } catch (RejectedExecutionException closing) {
+            // The program ends.
+        }
+    }
+
+    /** Begins to follow the time, the prices, the settings and the depot. JavaFX thread. */
+    void start(DesktopContext context) {
+        ResearchServices services = context.research();
+        worker.scheduleWithFixedDelay(this::look, pace.start().toMillis(), 30_000, TimeUnit.MILLISECONDS);
+        services.find(HistoryKeeper.class).ifPresent(keeper -> keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void updated(HistoryKeeper.Update update) {
+                if (update.newDays().isEmpty() && update.rewritten().isEmpty()) return;
+                stale = true;
+                arrived();
+            }
+        }));
+        services.find(TraderProfiles.class).ifPresent(profiles -> subscriptions.add(profiles.onChange(profile -> run(800))));
+        ConnectionController connection = context.connection();
+        if (connection != null) connection.stateProperty().addListener((observable, before, now) -> {
+            if (now == ConnectionController.State.CONNECTED) worker.schedule(this::look, pace.start().toMillis(), TimeUnit.MILLISECONDS);
+        });
+        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener((observable, before, now) -> depotChanged());
+    }
+
+    /** New daily prices come one after the other for minutes; the ideas wait until it is quiet, but not for ever. */
+    private void arrived() {
+        long since = Duration.ofNanos(System.nanoTime() - ranAt).toMillis();
+        run(ranAt == 0 || since > pace.pause().toMillis() ? pace.quiet().toMillis() : Math.max(pace.quiet().toMillis(), pace.pause().toMillis() - since));
+    }
+
+    private void look() {
+        IdeaBoard board = ideas.board();
+        if (IdeaSchedule.due(board.computed() ? board.computedAt() : null, clock.instant())) round();
+    }
+
+    /** Whether newer prices wait to be looked at. */
+    boolean stale() {
+        return stale;
+    }
+
+    @Override public void close() {
+        worker.shutdownNow();
+        subscriptions.forEach(Subscription::close);
+        if (store instanceof AutoCloseable open) {
+            try {
+                open.close();
+            } catch (Exception failure) {
+                LOG.log(Level.WARNING, "Das Ideenbuch wurde nicht sauber geschlossen.", failure);
+            }
+        }
+    }
+
+    /** Runs something on the JavaFX thread, at once when that is this one. */
+    static void ui(Runnable work) {
+        if (Platform.isFxApplicationThread()) work.run();
+        else Platform.runLater(work);
+    }
+
+    /** Runs something that may wait, next to the calculation of the ideas and not behind it. */
+    static void aside(Runnable work) {
+        Thread.ofVirtual().name("Handelsideen, nebenbei").start(work);
+    }
+}
