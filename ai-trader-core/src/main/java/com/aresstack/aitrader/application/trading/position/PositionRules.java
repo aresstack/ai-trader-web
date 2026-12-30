@@ -275,11 +275,16 @@ public final class PositionRules {
                 notes.add(new PositionNote(Topic.NO_STOP, Urgency.HINT, "Kein Stopp gesetzt", text, Step.STOP, sensible ? advised : null, null));
                 return;
             }
-            if (!sensible || range.stopped()) return;
-            double gain = (advised.doubleValue() - range.stop().price().doubleValue()) / range.now().doubleValue() * 100 * (range.rising() ? 1 : -1);
-            if (gain < WORTH_MOVING) return;
+            // With the price still where it was when the user set it, another opinion is no reason to move it.
+            if (!sensible || range.stopped() || range.stop().from() != null && gained(range.stop().from(), range.now()) < WORTH_MOVING) return;
+            if (gained(range.stop().price(), advised) < WORTH_MOVING) return;
             notes.add(new PositionNote(Topic.TRAIL, Urgency.HINT, "Stopp nachziehen", "Dein Stopp kann von " + price(range.stop().price()) + " auf " + price(advised) + " mit.",
                     Step.STOP, advised, null));
+        }
+
+        /** How much better the second price is for the position than the first, in percent of the present one. */
+        private double gained(BigDecimal before, BigDecimal after) {
+            return (after.doubleValue() - before.doubleValue()) / range.now().doubleValue() * 100 * (range.rising() ? 1 : -1);
         }
 
         // ── Words ───────────────────────────────────────────────

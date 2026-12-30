@@ -182,6 +182,7 @@
 .position-help { -fx-font-size: 11px; -fx-padding: 0 8 0 8; -fx-min-height: 22; -fx-pref-height: 22; }
 .position-bar { -fx-padding: 4 0 0 0; }
 .position-detail { -fx-padding: 10 12 10 12; }
+.position-detail > .product-view { -fx-padding: 4 0 0 0; }
 .position-judged .section-title { -fx-padding: 4 0 0 0; }
 .positions-unknown { -fx-padding: 8 13 8 13; }
 

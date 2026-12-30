@@ -16,6 +16,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Datenquellen: wer liefert, wer nicht und warum; eine Quelle ergänzen](architecture/datenquellen.md)
 - [Handelssystem: Verträge, Zuständigkeiten, Pakete und Abnahmenachweis](trading-system/README.md)
 - [Strategien und Handelsplan in Klartext: was die Fenster zeigen, woher die Zahlen kommen](trading-system/strategien-und-handelsplan.md)
+- [Positionsüberwachung: was über jede Position gesagt wird, woher Stopp und Ziel kommen](trading-system/positionsueberwachung.md)
 - [Zeiträume nach Börsentagen: was 1T, 5T und 1M zeigen, wann ein Tag beginnt, wie Fenster Kurse lesen](domain/boersentage.md)
 - [Indexbeiträge unter dem Chart: wer hat den Index bewegt (Bedienung, Rechnung, Datenlage)](indexbeitraege.md)
 - [Chart- und Kerzenmuster automatisch erkennen: Abdeckungsmatrix, Regeln, Strenge und Toleranzen, Grenzen](domain/mustererkennung.md)

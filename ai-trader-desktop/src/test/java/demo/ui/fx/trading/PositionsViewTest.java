@@ -77,8 +77,8 @@ class PositionsViewTest {
             await("the target, too", () -> window.held(SHARE).range().target() != null && window.held(SHARE).state().orElseThrow().text().contains("bis zum Ziel"));
             Alert stop = alarms.find("position:" + SHARE + ":stop").orElseThrow();
             assertEquals(0, ((PriceCondition) stop.condition()).price().compareTo(window.held(SHARE).range().stop().price()));
-            // The trade ideas and the watchlist, which write what they say, need not advise a stop any more.
-            await("the trade ideas know it", () -> advice(desk, "DEMO-G").position().stop() != null && advice(desk, "DEMO-G").action() != PositionAdvice.Action.TRAIL_STOP);
+            // The trade ideas know it, and with them the watchlist, so nobody advises one any more.
+            await("the trade ideas know it", () -> advice(desk, "DEMO-G").position().stop() != null);
 
             // Moved or deleted elsewhere, this window follows.
             alarms.remove(stop.id());
@@ -192,7 +192,9 @@ class PositionsViewTest {
                 return new Window(desk, stage, view);
             });
             PositionWatch watch = desk.services().find(PositionWatch.class).orElseThrow();
-            await("everything was looked at", () -> watch.now().complete() && !window.cards().isEmpty() && window.cards().stream().allMatch(card -> card.held().seen()));
+            // The trade ideas need a moment after the start until they advise something about each of them.
+            await("everything was looked at", () -> watch.now().complete() && !window.cards().isEmpty()
+                    && window.cards().stream().allMatch(card -> card.held().seen() && card.held().advice() != null));
             return window;
         }
 

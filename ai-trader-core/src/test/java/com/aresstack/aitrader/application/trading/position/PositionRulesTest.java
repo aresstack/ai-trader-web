@@ -187,6 +187,10 @@ class PositionRulesTest {
         assertEquals("Dein Stopp kann von 90,00 € auf 94,20 € mit.", trail.text());
         assertEquals("Stopp nachziehen", trail.action());
         assertEquals("Läuft", first().title(), "nobody has to do that");
+        stop = new Mark(n("90"), Origin.ALARM, n("99.8"));
+        assertTrue(about(notes(), Topic.TRAIL).isEmpty(), "the user has set it here a moment ago");
+        stop = new Mark(n("90"), Origin.ALARM, n("97"));
+        assertTrue(about(notes(), Topic.TRAIL).isPresent(), "the price has gone on since");
         advised = n("90.3");
         assertTrue(about(notes(), Topic.TRAIL).isEmpty());
         advised = n("85");

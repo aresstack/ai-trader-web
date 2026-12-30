@@ -147,6 +147,7 @@ final class PositionDetail extends VBox implements AutoCloseable {
         name.getStyleClass().add("heading");
         name.setMinWidth(0);
         name.setWrapText(true);
+        name.setMinHeight(Region.USE_PREF_SIZE);
         InstrumentCard.install(name, () -> held == null ? null : held.position().instrument(), context.research().findOr(ProductLinks.class, ProductLinks.none()));
         about.getStyleClass().add("muted");
         about.setWrapText(true);
