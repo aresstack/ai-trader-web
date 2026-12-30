@@ -1,9 +1,10 @@
 package demo.ui.fx.world;
 
-import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.CalendarItem;
+import com.aresstack.aitrader.application.events.CalendarText;
+import com.aresstack.aitrader.application.events.GermanMoment;
 import com.aresstack.aitrader.application.world.WorldEvents;
 import com.aresstack.aitrader.application.world.WorldMarkets;
-import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 
@@ -109,13 +110,21 @@ final class WorldText {
         return String.format(Locale.GERMANY, "%,.2f", value);
     }
 
-    /** An economic release in one line, e.g. {@code "Di. 29.12. 14:30 · Verbrauchervertrauen"}. */
-    static String release(CalendarEntry entry) {
-        String when = DAY.format(entry.timing().date())
-                + (entry.timing().exactTime() == null ? "" : " " + TIME.format(entry.timing().exactTime()));
-        String title = entry.details() instanceof EventDetails.Economic economic
-                && !economic.title().isEmpty() ? economic.title() : entry.kind().label();
-        return when + " · " + title;
+    /**
+     * A date of a country in one line with its time in Germany, e.g. {@code "Heute 16:00 · US-Verbrauchervertrauen"}.
+     *
+     * @param today null while the globe shows another day
+     */
+    static String date(CalendarItem item, LocalDate today) {
+        LocalDate day = item.day();
+        String when = day.equals(today) ? "Heute" : today != null && day.equals(today.plusDays(1)) ? "Morgen" : DAY.format(day);
+        String clock = item.moment().shortText();
+        return when + (clock.isEmpty() ? "" : " " + clock) + " · " + item.title();
+    }
+
+    /** "erwartet 48,9", or what came out; empty for dates without figures, whose title says it all. */
+    static String expected(CalendarItem item) {
+        return item.group() == CalendarItem.Group.POLITICS ? "" : CalendarText.note(item);
     }
 
     /** How many releases the coming days hold, e.g. {@code "5 Termine in 7 Tagen, 2 Länder"}. */
@@ -155,10 +164,10 @@ final class WorldText {
         return count == 0 ? "Kein laufender Vorgang" : count == 1 ? "1 laufender Vorgang" : count + " laufende Vorgänge";
     }
 
-    /** What the exchange does right now and when that changes, in the exchange's local time. */
+    /** What the exchange does right now and when that changes, in German time: New York opens at half past three here. */
     static String session(MarketCentre centre, Instant now) {
         MarketCentre.Session session = centre.sessionAt(now);
-        ZoneId zone = centre.calendar().zone();
+        ZoneId zone = GermanMoment.ZONE;
         ZonedDateTime change = session.nextChange().atZone(zone);
         return switch (session.phase()) {
             case OPEN -> "offen bis " + TIME.format(change);

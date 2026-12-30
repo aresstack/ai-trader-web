@@ -31,7 +31,7 @@ final class ShownInstrument implements AutoCloseable {
     private final boolean asks;
     /** Whether the product has something to show in the window by itself. */
     private final boolean either;
-    /** Whether the window draws prices of the share and has to be told where; a chart finds the best venue by itself. */
+    /** Whether the window sets the figures of the share against its price and is told where it is traded; a chart finds the best venue by itself. */
     private final boolean venue;
     private final Subscription news;
     private boolean underlying;
@@ -49,7 +49,7 @@ final class ShownInstrument implements AutoCloseable {
         this.told = told;
         either = state.kind().choosesUnderlying();
         asks = either || state.showsUnderlying();
-        venue = state.kind() == PanelKind.FUNDAMENTAL_CHART;
+        venue = state.kind() == PanelKind.COMPANY;
         underlying = state.showsUnderlying();
         news = asks ? links.onChange(changed -> Platform.runLater(() -> changed(changed))) : () -> { };
     }

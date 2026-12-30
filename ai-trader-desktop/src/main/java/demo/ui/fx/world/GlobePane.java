@@ -1,6 +1,6 @@
 package demo.ui.fx.world;
 
-import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.application.world.MarketCentres;
 import com.aresstack.aitrader.application.world.WorldEvents;
@@ -60,6 +60,8 @@ final class GlobePane extends BorderPane {
     private static final int SESSIONS = 30;
     /** So many dates the card of a country names while the map shows dates, and otherwise. */
     private static final int CARD_DATES = 5, CARD_DATES_ASIDE = 2;
+    /** What a click on a date of the card tells, followed by the key of the date in the calendar; alone for the calendar itself. */
+    static final String DATE = "date:";
     private static final ZoneId MARKET_DAY = ZoneId.of("Europe/Berlin");
     /** While the indexes are read one after the other, the globe is brought up to date at most this often. */
     private static final long STEP_PAUSE_NANOS = 1_500_000_000L;
@@ -513,13 +515,17 @@ final class GlobePane extends BorderPane {
         }
         List<CountryCard.Row> running = this.events.apply(code);
         if (!running.isEmpty()) sections.add(new CountryCard.Section(WorldText.events(marks.counts().getOrDefault(code, running.size())), running));
-        List<CalendarEntry> found = events.of(code);
-        if (!found.isEmpty()) {
+        int count = events.count(code);
+        if (count > 0) {
+            boolean dates = mode() == Mode.EVENTS;
+            List<CalendarItem> foremost = events.foremost(code, dates ? CARD_DATES : CARD_DATES_ASIDE);
             List<CountryCard.Row> rows = new ArrayList<>();
-            int shown = mode() == Mode.EVENTS ? CARD_DATES : CARD_DATES_ASIDE;
-            for (CalendarEntry entry : found.subList(0, Math.min(shown, found.size()))) rows.add(new CountryCard.Row(WorldText.release(entry), ""));
-            if (found.size() > shown) rows.add(new CountryCard.Row(found.size() - shown == 1 ? "und ein weiterer" : "und " + (found.size() - shown) + " weitere", ""));
-            sections.add(new CountryCard.Section(found.size() == 1 ? "1 Termin" : found.size() + " Termine", rows));
+            for (CalendarItem item : foremost) {
+                rows.add(new CountryCard.Row(WorldText.date(item, time.live() ? day : null), dates ? WorldText.expected(item) : "", DATE + item.key()));
+            }
+            int others = count - foremost.size();
+            if (others > 0) rows.add(new CountryCard.Row(others == 1 ? "und ein weiterer" : "und " + others + " weitere", "", DATE));
+            sections.add(new CountryCard.Section((count == 1 ? "1 Termin in " : count + " Termine in ") + EVENT_DAYS + " Tagen", rows));
         }
         String brief = sections.stream().flatMap(section -> section.lines().stream()).findFirst()
                 .map(line -> line instanceof CountryCard.Row row ? row.text() : "").orElse("");

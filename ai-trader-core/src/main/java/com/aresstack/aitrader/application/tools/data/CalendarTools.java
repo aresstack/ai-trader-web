@@ -115,7 +115,9 @@ public final class CalendarTools {
                 if (!figures.isEmpty()) lines.add("  " + row.name() + ": " + String.join(", ", figures));
             }
         }
-        if (item.topic() != null) lines.add("  " + (item.topic().what() + " " + item.topic().why()).strip());
+        String story = CalendarText.story(item);
+        if (!story.isEmpty()) lines.add("  " + story);
+        if (item.topic() != null && (story.isEmpty() || item.group() != CalendarItem.Group.POLITICS)) lines.add("  " + (item.topic().what() + " " + item.topic().why()).strip());
         String meaning = CalendarText.meaning(item);
         if (!meaning.isEmpty()) lines.add("  Ergebnis: " + meaning);
         return lines;

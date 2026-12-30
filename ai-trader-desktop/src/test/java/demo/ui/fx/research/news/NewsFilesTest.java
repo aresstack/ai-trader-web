@@ -85,7 +85,8 @@ class NewsFilesTest {
         NewsLook.State state = new NewsLook.State(TIME.minusSeconds(7200), TIME, Set.of("n1", "n2"));
         store.save(state);
         until(() -> new NewsLookFile(file).load().filter(state::equals).isPresent());
-        Files.writeString(file, "kaputt");
+        // Whether there is a copy of the first state depends on whether it was written before the second one came.
+        for (String name : List.of("look.json", "look.json.bak")) Files.writeString(folder.resolve(name), "kaputt");
         assertEquals(Optional.empty(), new NewsLookFile(file).load());
     }
 

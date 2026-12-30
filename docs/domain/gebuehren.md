@@ -4,9 +4,9 @@ Stand: 2026-12-30. Kern: `application.trading.cost` und `domain.trading.cost`. P
 `JsonFeeTariffSource` in `ai-trader-adapter-local`. Oberfläche: `demo.ui.fx.settings.FeesPage`.
 
 Das Programm bringt die Preisliste von comdirect mit und rechnet überall damit: in der Order, im Handelsplan, beim
-Vergleich der Handelsplätze, im Übungskonto, bei Handelsideen, beim Wechsel in einen anderen Schein, in Rücktests und in
-den Antworten der Berater. Eintragen muss man nichts. Was eine Order kostet, zeigt die Seite **Einstellungen → Gebühren**
-für jeden Betrag, zum Beispiel für 2.000 €:
+Vergleich der Handelsplätze, im Übungskonto, bei Handelsideen, beim Wechsel in einen anderen Schein, in Rücktests, im
+Forschungslabor und in den Antworten der Berater. Eintragen muss man nichts. Was eine Order kostet, zeigt die Seite
+**Einstellungen → Gebühren** für jeden Betrag, zum Beispiel für 2.000 €:
 
 > | | Eine Order | Kauf und Verkauf | Kurs muss steigen |
 > |---|---|---|---|

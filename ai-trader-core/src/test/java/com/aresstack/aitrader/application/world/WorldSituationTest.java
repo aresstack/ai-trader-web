@@ -72,7 +72,18 @@ class WorldSituationTest {
         assertEquals(3, placed.total());
         assertEquals(1, placed.count("US"));
         assertEquals(2, placed.count("DE"), "its own date and that of the euro area");
-        assertEquals("Sondergipfel", ((EventDetails.Economic) placed.of("FR").get(0).details()).title());
+        assertEquals("Sondergipfel", placed.of("FR").get(0).title());
+    }
+
+    @Test void theDatesOfACountryAreNamedInGermanAndTheOnesThatCountComeFirst() {
+        source(event(EventKind.ECONOMIC_RELEASE, "USA", 1, "Redbook YoY"), event(EventKind.ECONOMIC_RELEASE, "USA", 2, "Inflation Rate YoY"),
+                event(EventKind.ECONOMIC_RELEASE, "USA", 2, "Inflation Rate MoM"), event(EventKind.ECONOMIC_RELEASE, "USA", 3, "Non Farm Payrolls"));
+
+        WorldEvents placed = WorldEvents.of(situation(Optional.of(calendar)).releases(TODAY, TODAY.plusDays(7)).releases());
+
+        assertEquals(3, placed.count("US"), "the figures of one release are one date");
+        assertEquals(List.of("US-Inflation", "US-Arbeitsmarktbericht"), placed.foremost("US", 2).stream().map(item -> item.title()).toList());
+        assertEquals(3, placed.most());
     }
 
     @Test void whatTheCalendarHoldsIsThereWithoutAskingAnySource() {

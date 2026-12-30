@@ -81,7 +81,7 @@ final class ReviewTable {
             private final TwoLines lines = new TwoLines(right);
 
             {
-                lines.first.getStyleClass().add(style);
+                lines.writes(style.equals("move") ? PullbackTable.BOLD : PullbackTable.READ).first.getStyleClass().add(style);
                 if (!right && !style.equals("stock-name")) lines.asksAtMost(REASON);
                 setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             }

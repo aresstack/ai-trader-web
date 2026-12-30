@@ -3,10 +3,12 @@ package com.aresstack.aitrader.application.insight;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
+import com.aresstack.aitrader.domain.insight.Observation;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +19,9 @@ import java.util.Optional;
  * <p>Blocking; analyses run on a worker thread.
  */
 public interface Evidence {
+    /** Under this name the closes of a security are kept in the data stock. */
+    String CLOSE = "close";
+
     /** One trading day. */
     record Bar(LocalDate day, BigDecimal close, BigDecimal volume) {
     }
@@ -30,6 +35,12 @@ public interface Evidence {
     record Prices(String sourceId, String venue, String currency, List<Bar> bars) {
         public Prices {
             bars = List.copyOf(bars);
+        }
+
+        /** The closes from a day on for the data stock, so that a later look at the past finds what was known when. */
+        public List<Observation> closes(Hypothesis.Security security, LocalDate from, Instant read) {
+            return bars.stream().filter(bar -> !bar.day().isBefore(from)).map(bar -> new Observation(sourceId, Observation.Layer.SOURCE, security.subject(), CLOSE, bar.close(), "", currency,
+                    bar.day().atStartOfDay(ZoneOffset.UTC).toInstant(), null, read)).toList();
         }
     }
 

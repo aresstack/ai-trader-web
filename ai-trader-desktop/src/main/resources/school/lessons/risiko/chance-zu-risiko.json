@@ -15,7 +15,9 @@
     {"say": "Beide Zahlen gehören zusammen: das Verhältnis und die Trefferquote. Wer nur eine davon nennt, will dir vielleicht etwas verkaufen."},
     {"say": "Und denk an die Kosten. Bei kleinen Positionen fressen Gebühren und Spanne schnell die Hälfte der Chance."},
     {"say": "Im Handelsplan stehen beide Zahlen nebeneinander, für die Aktie und für jeden passenden Schein. Winkt zu wenig für dein Risiko, sagt er dir das ganz ohne Umschweife.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Chance"}}]},
-    {"task": "Jetzt du: Zeichne eine waagerechte Linie für dein Ziel und eine für deinen Stopp. Ist oben mindestens doppelt so viel Platz wie unten?", "until": {"drawn": {"tool": "horizontal-line"}}, "hint": "Der Stift oben rechts im Chart öffnet die Zeichenwerkzeuge. Nimm die horizontale Linie, einmal am Widerstand und einmal unter der Unterstützung."}
+    {"say": "Noch schneller geht es im Chart. Dort gibt es ein Werkzeug, das Einstieg, Stopp und Ziel mit einem Klick als Kasten einzeichnet.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge > Chance und Risiko"}}]},
+    {"task": "Jetzt du: Nimm dieses Werkzeug und klick im Chart auf den Kurs, bei dem du kaufen würdest.", "until": {"drawn": {"tool": "chance-risk"}}, "hint": "Der Stift oben rechts im Chart öffnet die Zeichenwerkzeuge. Wähl Chance und Risiko und klick dann einmal auf die letzte Kerze."},
+    {"say": "Neben dem Kasten steht jetzt in Euro, was am Stopp weg wäre, was am Ziel herauskäme und wie viele Stück dazu passen. Zieh an den drei Linien, und alles rechnet sofort neu."}
   ],
   "remember": "Drei zu eins heißt: Jeder vierte Treffer genügt. Aber nur, wenn das Ziel wirklich erreichbar ist.",
   "next": ["risiko/minus-fuenfzig", "pruefen/fallzahl-und-zufall"],

@@ -64,7 +64,7 @@ public final class InsightTools {
                         text("direction", "rising, falling or open: what is expected of the named securities.", false),
                         text("countries", "ISO country codes, comma separated, e.g. US,CN.", false),
                         text("sectors", "Sectors or industries, comma separated.", false),
-                        text("isins", "ISINs of the securities to check it against, comma separated.", false),
+                        text("isins", "ISINs of the shares to check it against, comma separated; of a warrant or knock-out the one of its underlying.", false),
                         text("horizon", "Time frame as text.", false),
                         text("refutation", "What would refute it; several criteria separated by a semicolon. A criterion written as "
                                 + "'Kurs von <name or ISIN> über|unter <price>' or '<name or ISIN> seit der Fassung über|unter <percent> %' "
@@ -85,8 +85,7 @@ public final class InsightTools {
                     Hypothesis.Security security = isin.isEmpty() ? null : security(hypothesis, isin);
                     Insights.Outcome outcome = insights.run(string(arguments, "method"), hypothesis, security,
                             pairs(string(arguments, "parameters")), flag(arguments, "force"));
-                    return DeskToolResult.text((outcome.reused() ? "Gespeicherter Bericht, noch aktuell:\n" : "Neu berechnet:\n")
-                            + ReportText.render(outcome.report(), zone));
+                    return DeskToolResult.text(came(insights, outcome) + ":\n" + ReportText.render(outcome.report(), zone));
                 }));
         toolbox.register(new DeskTool("insight_refresh",
                 "Bring all reports of a hypothesis up to date: news, review, price picture and company figures per security, and the summary. "
@@ -99,9 +98,9 @@ public final class InsightTools {
                     Hypothesis hypothesis = hypothesis(insights, string(arguments, "hypothesis"));
                     StringBuilder text = new StringBuilder();
                     for (Insights.Outcome outcome : insights.refresh(hypothesis, flag(arguments, "force"))) {
-                        text.append(outcome.reused() ? "aktuell: " : "neu: ").append(ReportText.line(outcome.report(), zone)).append('\n');
+                        text.append(came(insights, outcome)).append(": ").append(ReportText.line(outcome.report(), zone)).append('\n');
                     }
-                    if (flag(arguments, "assessed")) text.append("neu: ").append(ReportText.line(insights.assess(hypothesis), zone)).append('\n');
+                    if (flag(arguments, "assessed")) text.append(COMPUTED).append(": ").append(ReportText.line(insights.assess(hypothesis), zone)).append('\n');
                     return DeskToolResult.text(text.toString().stripTrailing());
                 }));
         toolbox.register(new DeskTool("insight_reports",
@@ -146,6 +145,15 @@ public final class InsightTools {
                     Report stored = insights.file(note(insights, arguments));
                     return DeskToolResult.text("abgelegt als " + stored.ref());
                 }));
+    }
+
+    private static final String COMPUTED = "Neu berechnet";
+
+    /** What came of a run. An old report is never passed off as a current one. */
+    private static String came(Insights insights, Insights.Outcome outcome) {
+        if (outcome.report().version() == 0) return "Keine Daten, deshalb nicht gespeichert";
+        if (!outcome.reused()) return COMPUTED;
+        return insights.freshness(outcome.report()).current() ? "Gespeichert und noch aktuell" : "Gespeichert, neuere Daten gibt es gerade nicht";
     }
 
     private static void registerCountries(DeskToolbox toolbox, Insights insights) {

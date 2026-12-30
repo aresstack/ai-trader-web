@@ -8,19 +8,18 @@ import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.screener.StockDesk;
+import demo.ui.fx.research.screener.StockInstruments;
 import demo.ui.fx.research.screener.StockMarkets;
 import demo.ui.fx.research.screener.ViewMemory;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 
 /**
@@ -48,7 +47,7 @@ public final class SectorsFeature {
         if (stocks == null) return;
         ViewMemory memory = services.find(ViewMemory.class).orElseThrow();
         SectorDesk desk = new SectorDesk(stocks, services.findOr(SectorFunds.class, new SectorFunds()), setup.environment().worker(),
-                kind -> Stagehand.get().open(kind, null), isin -> fund(setup, isin));
+                kind -> Stagehand.get().open(kind, null), isin -> StockInstruments.byIsin(setup.context(), isin));
         services.provide(SectorDesk.class, desk);
         collectCompanyData(setup, stocks);
         setup.views().panel(PanelKind.SECTORS, (state, context, workspace) -> new SectorsPanel(new SectorsView(context, workspace, desk, memory, state.panelId())));
@@ -59,10 +58,6 @@ public final class SectorsFeature {
             List<ProgramEntry> entries = entries(desk);
             search.register("sectors", SEARCH_ORDER, () -> entries);
         }));
-    }
-
-    private static Optional<Instrument> fund(ResearchSetup setup, String isin) {
-        return setup.context().overview().findInstruments(isin).instruments().stream().filter(found -> isin.equalsIgnoreCase(found.isin())).findFirst();
     }
 
     /** Every sector and every industry in it by its name, so that they are found from the title bar. */

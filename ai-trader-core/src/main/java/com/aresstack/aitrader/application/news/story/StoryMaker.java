@@ -91,6 +91,29 @@ final class StoryMaker {
         return report.instruments().stream().map(isins).filter(Objects::nonNull).filter(isin -> !isin.isBlank()).distinct().toList();
     }
 
+    /** ISINs of the companies a report may be about: named in its title or tagged by a source. A quick look, without reading the title in full. */
+    Set<String> companies(NewsReport report) {
+        Set<String> found = new LinkedHashSet<>(reader.companies().named(HeadlineReader.plain(report.title())));
+        found.addAll(tagged(report));
+        report.links().stream().filter(link -> link.scope() == NewsScope.COMPANY && Isin.valid(link.key())).map(NewsLink::key).forEach(found::add);
+        return found;
+    }
+
+    /** Every label a story can have. */
+    List<String> labels() {
+        List<String> labels = new ArrayList<>(reader.themes().world());
+        for (Topic topic : Topic.values()) labels.add(topic.label());
+        return labels;
+    }
+
+    /** The labels a story of this report may get. */
+    Set<String> labels(NewsReport report, Function<String, Optional<String>> german) {
+        StoryBundler.Item item = item(report, german);
+        Set<String> labels = new LinkedHashSet<>(item.traits.themes());
+        if (item.topic() != null) labels.add(item.topic().label());
+        return labels;
+    }
+
     private NewsStory story(StoryBundler.Group group, Map<String, StoryWeight.Stake> stakes, Function<NewsStory, Optional<Double>> moves) {
         List<StoryBundler.Item> items = group.items;
         Topic topic = items.stream().filter(item -> !item.traits.routine()).map(StoryBundler.Item::topic).filter(Objects::nonNull).min(Comparator.naturalOrder())

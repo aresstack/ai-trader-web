@@ -57,6 +57,14 @@ public enum PullbackSpan {
         return percent > notable / 3;
     }
 
+    /**
+     * Whether a fall comes before others: it is well beyond the usual up and down, even if not yet {@link #notable(double)}.
+     * Of a smaller one there is not much to say, and what became of similar ones says nothing either.
+     */
+    public boolean clear(double percent) {
+        return percent * 3 <= notable * 2;
+    }
+
     /** Whether a stock has fallen noticeably, i.e. by more than it does every other week. */
     public boolean notable(double percent) {
         return percent <= notable;

@@ -1,7 +1,12 @@
 package demo.ui.fx.research.insight;
 
+import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.insight.Evidence;
+import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.news.ExternalNewsStore;
+import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyBar;
@@ -44,9 +49,27 @@ class DeskEvidenceTest {
     private Duration tooOld = Duration.ofDays(7);
     private boolean answers = true;
     private int asked;
+    private final LiveNews feed = new LiveNews(() -> {
+        if (!answers) throw new IllegalStateException("Es besteht keine Verbindung.");
+        return List.of();
+    });
+    private final Clock clock = new Clock() {
+        @Override public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override public Instant instant() {
+            return now;
+        }
+    };
 
     private Evidence evidence() {
         ResearchServices services = new ResearchServices();
+        services.provide(CombinedNews.class, new CombinedNews(ExternalNewsPort.unavailable("demo", "Demo-Quelle", "Sie ist ausgeschaltet."), ExternalNewsStore.inMemory(), SymbolLookup.none(), clock, Duration.ZERO));
         services.provide(DailyHistory.class, (isin, name, market, sessions) -> Optional.of(new DailySeries(isin, "demo-chip", "DCH", name, "", new Listing(new ListingId("demo-chip-etr"), "demo-chip", "ETR", "Xetra", "EUR", BigDecimal.ONE), true,
                 LocalDate.of(2026, 3, 2), Stream.of("2026-03-02", "2026-03-03", "2026-03-04").map(day -> new DailyBar(LocalDate.parse(day), null, null, null, new BigDecimal(day.substring(8)), BigDecimal.TEN)).toList(), read)));
         SecurityInformation companies = new SecurityInformation(new SecurityInfoPort() {
@@ -61,19 +84,7 @@ class DeskEvidenceTest {
                 throw new AssertionError("nobody asked for analysts");
             }
         }, new JsonSecurityInfoStore(home), () -> tooOld);
-        return new DeskEvidence(new DesktopContext(null, null, null, null, null, null, null, Runnable::run, null, companies, null), services, new Clock() {
-            @Override public ZoneId getZone() {
-                return ZoneOffset.UTC;
-            }
-
-            @Override public Clock withZone(ZoneId zone) {
-                return this;
-            }
-
-            @Override public Instant instant() {
-                return now;
-            }
-        });
+        return new DeskEvidence(new DesktopContext(null, feed, null, null, null, null, null, Runnable::run, null, companies, null), services, clock);
     }
 
     private static LocalDate newest(Evidence evidence) {
@@ -103,6 +114,13 @@ class DeskEvidenceTest {
         assertTrue(evidence.fundamentals(CHIP.isin()).orElseThrow().available());
         assertTrue(evidence.fundamentals(CHIP.isin()).isPresent());
         assertEquals(2, asked, "what is there is not read again");
+    }
+
+    @Test void aNewsFeedThatFailsIsNotOneThatHasNothingToReport() {
+        Evidence evidence = evidence();
+        assertEquals("", evidence.headlines(now.minus(Duration.ofDays(14))).note(), "there is just no news");
+        answers = false;
+        assertEquals("Die Nachrichten von comdirect konnten nicht gelesen werden: Es besteht keine Verbindung.", evidence.headlines(now.minus(Duration.ofDays(14))).note());
     }
 
     @Test void whoWantsToReadCompanyDataByHandIsNotOverruled() {
