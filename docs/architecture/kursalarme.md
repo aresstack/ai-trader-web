@@ -77,7 +77,7 @@ Bericht oder Störung:
 ```java
 context.research().find(Notifications.class).ifPresent(meldungen -> meldungen.tell(
         new Notice("bericht:" + tag, Notice.Kind.REPORT, "Morgenbericht ist fertig", "Drei Werte brauchen Aufmerksamkeit.",
-                wert, clock.instant(), () -> Stagehand.get().open(PanelKind.BRIEFING, null))
+                wert, clock.instant(), () -> Stagehand.get().open(PanelKind.TODAY, null))
                 .offering(Notice.Action.of("Vorlesen", this::vorlesen))));
 ```
 
@@ -88,8 +88,8 @@ context.research().find(Notifications.class).ifPresent(meldungen -> meldungen.te
   kleine Knöpfe auf der Karte.
 
 Gezeigt werden sie in `demo.ui.fx.notify`: `NoticeCenter` stapelt die Karten unten rechts und führt den
-Verlauf hinter der Glocke in der Titelleiste. Alarme, Orders und Störungen bleiben stehen, bis sie jemand
-wegklickt, der Rest geht nach einigen Sekunden von selbst und zählt weiter als ungelesen.
+Verlauf hinter der Glocke in der Titelleiste. Alarme und Störungen bleiben stehen, bis sie jemand wegklickt,
+der Rest geht nach einigen Sekunden von selbst und zählt weiter als ungelesen.
 
 Ton, Ansage, Meldung des Betriebssystems, Wiederholen bis zur Bestätigung und Ruhezeiten stehen in
 `NoticeSettings` und auf der Seite „Meldungen“ in den Einstellungen. Ist der Ton des Programms aus
