@@ -257,7 +257,7 @@
     "short": "Du verkaufst nur einen Teil und lässt den Rest weiterlaufen.",
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
-    "show": {"window": "trade_plan", "target": "Geplanter Verkauf: Grund"},
+    "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
     "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
