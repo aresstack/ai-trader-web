@@ -14,9 +14,7 @@ import javafx.scene.layout.Region;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -40,7 +38,7 @@ final class StoryList extends ListView<StoryList.Row> {
     private static final int AHEAD = 5;
 
     private final StoryRow.Voice voice;
-    private final Consumer<Collection<String>> onSeen;
+    private final Consumer<List<NewsStory>> onSeen;
     private final PauseTransition resting = new PauseTransition(Duration.millis(250));
     private Consumer<NewsStory> onChosen = story -> { };
     private Consumer<NewsStory> onOpen = story -> { };
@@ -51,8 +49,8 @@ final class StoryList extends ListView<StoryList.Row> {
     /** So many rows answer what the window was asked for; what else matters stands below them. */
     private int found;
 
-    /** @param onSeen told the headlines on screen once the list rests, so that only those are translated */
-    StoryList(StoryRow.Voice voice, Consumer<Collection<String>> onSeen) {
+    /** @param onSeen told the stories on screen once the list rests, so that only those are translated and measured */
+    StoryList(StoryRow.Voice voice, Consumer<List<NewsStory>> onSeen) {
         this.voice = voice;
         this.onSeen = onSeen;
         setId("news-list");
@@ -214,13 +212,11 @@ final class StoryList extends ListView<StoryList.Row> {
         VirtualFlow<?> flow = flow();
         if (flow == null || getScene() == null || flow.getFirstVisibleCell() == null) return;
         int first = flow.getFirstVisibleCell().getIndex(), last = Math.min(getItems().size() - 1, flow.getLastVisibleCell().getIndex());
-        Set<String> titles = new LinkedHashSet<>();
-        for (int k = Math.max(0, first); k <= last; k++) titles.add(getItems().get(k).story().lead().title());
-        if (!titles.isEmpty()) onSeen.accept(titles);
+        if (first <= last) onSeen.accept(getItems().subList(Math.max(0, first), last + 1).stream().map(Row::story).toList());
         if (last >= 0 && last >= found - AHEAD) onEnd.run();
     }
 
-    /** Says again which headlines are on screen, e.g. once translating is possible again. */
+    /** Says again which stories are on screen, e.g. once translating is possible again. */
     void tellSeen() {
         resting.playFromStart();
     }
