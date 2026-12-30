@@ -1,0 +1,396 @@
+[
+  {
+    "term": "Watchlist",
+    "also": ["Beobachtungsliste", "Merkliste", "Watchlists"],
+    "short": "Deine Liste mit Wertpapieren, die du im Auge behalten willst. Die Kurse darin laufen von allein weiter.",
+    "example": "Fünf US-Aktien, die gerade gefallen sind: Mit einem Klick springt der Chart von einer zur nächsten.",
+    "watch": "Zehn Werte, die du kennst, sind mehr wert als hundert, die du nie anschaust.",
+    "show": {"window": "watchlist", "target": "Watchlist"},
+    "related": ["Kursalarm", "Verknüpfung", "Smarte Liste"],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "term": "Smarte Liste",
+    "also": ["Smarte Listen", "Intelligente Liste"],
+    "short": "Eine Watchlist, die sich nach einer Regel selbst füllt.",
+    "example": "Regel „heute mehr als 5 % gefallen“: Morgens stehen fünf Aktien drin, abends vielleicht zwölf.",
+    "watch": "Was darin auftaucht, ist ein Fund und noch keine Empfehlung.",
+    "related": ["Watchlist", "Screener"]
+  },
+  {
+    "term": "Kursalarm",
+    "also": ["Alarm", "Alarme", "Kursalarme", "Preisalarm", "Price Alert"],
+    "short": "Das Programm beobachtet einen Kurs für dich und sagt Bescheid, wenn deine Marke erreicht ist.",
+    "example": "Aktie bei 44 €, Alarm bei 40 €: Fällt sie auf 40 €, bekommst du eine Meldung.",
+    "watch": "Er kauft und verkauft nichts, und er wartet nur, solange das Programm läuft. War es aus, holt es nach dem Start nach, was in der Zwischenzeit passiert ist.",
+    "show": {"window": "alerts", "target": "Kursalarme"},
+    "related": ["Watchlist", "Limit-Order", "Meldung"],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "term": "Meldung",
+    "also": ["Meldungskarte", "Meldungskarten", "Glocke", "Mitteilung", "Benachrichtigung"],
+    "short": "Die kleine Karte unten rechts, mit der das Programm von sich aus etwas sagt: Alarm erreicht, Order ausgeführt, Bericht fertig.",
+    "example": "Alarm bei 40 € erreicht: Karte unten rechts, dazu ein Ton. Verpasst? Hinter der Glocke oben steht alles noch einmal.",
+    "watch": "Alarme bleiben stehen, bis du sie wegklickst. Alles andere verschwindet nach ein paar Sekunden von allein.",
+    "related": ["Kursalarm", "Berater"]
+  },
+  {
+    "term": "Datenstand",
+    "also": ["Stand", "Letzte Aktualisierung"],
+    "short": "Der Zeitpunkt, von dem eine Zahl stammt. Jede Zahl ist nur so gut wie ihr Alter.",
+    "example": "Kurs 41,20 €, Stand 9:02 Uhr. Um 15:40 Uhr weiß niemand, ob das noch stimmt.",
+    "watch": "Steht der Stand weit zurück, entscheide erst, wenn frische Zahlen da sind.",
+    "show": {"window": "product_comparison", "target": "Datenstand"},
+    "related": ["Kursqualität", "Quelle", "Kurszeit"]
+  },
+  {
+    "term": "Datenquelle",
+    "also": ["Datenquellen", "Anbieter", "Datenanbieter"],
+    "short": "Woher das Programm seine Zahlen holt. Für Kurse, Termine, Nachrichten und Firmendaten gibt es mehrere.",
+    "example": "Ein Anbieter antwortet gerade nicht: Die Kurse kommen weiter, nur die Termine sind von gestern.",
+    "watch": "Fehlt irgendwo etwas, schau zuerst in den Einstellungen unter „Datenquellen“. Dort steht, wer liefert und wer warum nicht.",
+    "related": ["Datenstand", "Quelle", "Kursqualität"]
+  },
+  {
+    "term": "Fenster",
+    "also": ["Panel", "Panels"],
+    "short": "Ein Baustein der Oberfläche, zum Beispiel Chart, Watchlist oder Depot. Du ordnest sie an, wie du willst.",
+    "example": "Links die Watchlist, in der Mitte der Chart, rechts die Nachrichten: So fangen viele an.",
+    "watch": "Verschoben und nichts mehr gefunden? Über das Menü lässt sich jedes Fenster wieder öffnen.",
+    "show": {"window": "main", "target": "Menü"},
+    "related": ["Perspektive", "Verknüpfung", "Anheften"],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "term": "Perspektive",
+    "also": ["Perspektiven", "Ansicht", "Layout", "Arbeitsbereich"],
+    "short": "Eine gespeicherte Anordnung von Fenstern. Mit einem Klick wechselst du von der einen zur anderen.",
+    "example": "„Marktüberblick“ für den Nachmittag, „Trading“ für den Abend: gleiche Aktie, andere Fenster.",
+    "watch": "Was du verschiebst, merkt sich das Programm von allein. Speichern musst du nichts.",
+    "show": {"window": "main", "target": "Perspektive"},
+    "related": ["Fenster", "Verknüpfung", "Anheften"],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "term": "Verknüpfung",
+    "also": ["Farbgruppe", "Gruppe", "Gruppe A", "Gruppe B", "Gruppe C", "Eigenes Instrument", "Eigenes Instrument (unverknüpft)"],
+    "short": "Fenster in derselben Gruppe zeigen immer dasselbe Wertpapier.",
+    "example": "Chart und Nachrichten in Gruppe A: Klickst du in der Watchlist auf eine Aktie, wechseln beide mit.",
+    "watch": "Springt ein Fenster ständig um? Gib ihm „Eigenes Instrument“, dann bleibt es, wo es ist.",
+    "related": ["Fenster", "Perspektive", "Watchlist"],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "term": "Anheften",
+    "also": ["Fensterraster", "Andocken", "Snap"],
+    "short": "Ein Fenster an einem festen Platz einrasten lassen, damit nichts überlappt.",
+    "example": "Titel mit der Maus ziehen und dabei die zweite Taste drücken: Das Raster erscheint, und du lässt das Fenster auf einem Feld los.",
+    "watch": "Geht auch ohne Ziehen über die drei Punkte oben rechts am Fenster.",
+    "related": ["Fenster", "Perspektive"],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "term": "Kennzahlenzeile",
+    "short": "Die Zeile im Chart mit den wichtigsten Zahlen zum Wertpapier.",
+    "example": "Dort steht zum Beispiel: Kurs 41,20 €, heute minus 2,1 %, seit Jahresanfang plus 8 %.",
+    "watch": "Sie gilt für den Zeitraum, der gerade eingestellt ist. Stell ihn um, und einige Zahlen ändern sich.",
+    "related": ["Chart", "Zeitraum"]
+  },
+  {
+    "term": "Demo-Daten",
+    "also": ["Demo", "Demomodus", "Demo-Modus"],
+    "short": "Erfundene Firmen und Kurse zum Ausprobieren, ganz ohne Bankkonto.",
+    "example": "„Demo Motoren AG“ steht bei 41,20 €. Die Firma gibt es nicht, der Kurs ist ausgedacht.",
+    "watch": "Prüf vor jeder Entscheidung, ob du gerade in der Demo bist. Dort gewonnenes Geld lässt sich schlecht ausgeben.",
+    "related": ["Übungskonto", "Datenstand"]
+  },
+  {
+    "term": "KeePass",
+    "also": ["Passwortspeicher", "KeePassXC"],
+    "short": "Ein Programm, das deine Passwörter verschlüsselt aufbewahrt. Dieses Programm kann deine Zugangsdaten dort abholen.",
+    "example": "Du merkst dir ein einziges langes Passwort, die anderen 50 merkt sich KeePass.",
+    "watch": "Verlierst du das eine Passwort, sind alle weg. Schreib es auf Papier und leg es an einen sicheren Ort.",
+    "related": ["TAN"]
+  },
+  {
+    "term": "TAN",
+    "also": ["photoTAN", "Transaktionsnummer"],
+    "short": "Die Nummer, mit der du bei deiner Bank bestätigst, dass wirklich du es bist.",
+    "example": "Anmelden, Bild mit dem Handy abfotografieren, sechsstellige Nummer eingeben, fertig.",
+    "watch": "Keine Bank fragt sie am Telefon ab. Tut es jemand trotzdem, leg auf.",
+    "related": ["Order", "KeePass"]
+  },
+  {
+    "term": "Sicherung",
+    "also": ["Backup", "Datensicherung"],
+    "short": "Eine Kopie deiner eigenen Daten: Watchlists, Alarme, Pläne, Notizen und Einstellungen. Das Programm legt sie einmal am Tag an.",
+    "example": "Watchlist aus Versehen gelöscht: Den Stand von gestern zurückholen, vorher ansehen, fertig.",
+    "watch": "Passwörter sind absichtlich nicht dabei. Lege den Ordner am besten auf eine andere Festplatte.",
+    "related": ["KeePass", "Fenster"]
+  },
+  {
+    "term": "Berater",
+    "also": ["KI-Assistent", "Assistent", "KI", "Künstliche Intelligenz", "Advisor"],
+    "short": "Dein Gesprächspartner im Programm. Er liest, was auf dem Bildschirm steht, erklärt es und bedient die Fenster für dich.",
+    "example": "„Such mir einen Optionsschein auf diese Aktie, die in zwei Monaten bei 110 stehen soll“: Er füllt die Suche aus und zeigt dir das Ergebnis.",
+    "watch": "Er kann sich irren und weiß nichts über die Zukunft. Frag nach der Quelle und nach dem, was dagegen spricht.",
+    "show": {"window": "assistant", "target": "KI-Assistent"},
+    "related": ["Handelsberater", "Politikberater", "Forschungsberater"],
+    "lesson": "programm/berater"
+  },
+  {
+    "term": "Handelsberater",
+    "short": "Der Berater für Kauf, Verkauf, Order und Produkte.",
+    "example": "„Was spricht gegen diesen Kauf?“ ist die beste Frage, die du ihm stellen kannst.",
+    "watch": "Bestätigen musst immer du. Ein echter Auftrag geht nie von allein hinaus.",
+    "show": {"window": "assistant", "target": "Berater"},
+    "related": ["Berater", "Politikberater", "Forschungsberater"],
+    "lesson": "programm/berater"
+  },
+  {
+    "term": "Politikberater",
+    "short": "Der Berater für Nachrichten, Notenbanken, Wahlen, Zölle und alles, was die Welt bewegt.",
+    "example": "„Was ändert sich für Autohersteller, wenn die Zölle kommen?“",
+    "watch": "Seine Einschätzung ist eine Meinung mit Quellen und keine Vorhersage. Klick auf die Quellen.",
+    "show": {"window": "assistant", "target": "Berater"},
+    "related": ["Berater", "Weltlage", "Zoll"],
+    "lesson": "programm/berater"
+  },
+  {
+    "term": "Forschungsberater",
+    "also": ["Forschungslabor", "Labor"],
+    "short": "Der Berater zum Nachrechnen. Er prüft eine Vermutung an alten Kursen, statt darüber zu philosophieren.",
+    "example": "„Steigen Aktien nach einem Minus von 5 % am nächsten Tag?“ Als Antwort kommen eine Quote und eine Fallzahl.",
+    "watch": "Frag immer nach der Zahl der Fälle und nach dem Vergleich mit einem beliebigen Tag.",
+    "show": {"window": "lab", "target": "Forschungslabor"},
+    "related": ["Rücktest", "Fallzahl", "Überanpassung"],
+    "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "term": "Bericht des Beraters",
+    "also": ["Morgenbericht", "Bericht"],
+    "short": "Eine kurze Zusammenfassung, die ein Berater für dich schreibt, zum Beispiel vor dem Handelstag.",
+    "example": "Drei Sätze zum Markt, zwei deiner Werte mit Neuigkeiten, ein Termin um 14:30 Uhr.",
+    "watch": "Schau auf die Uhrzeit. Ein Bericht vom Morgen weiß nichts von der Nachricht am Nachmittag.",
+    "related": ["Berater", "Heute"]
+  },
+  {
+    "term": "Investmentanalyse",
+    "also": ["Hypothese", "Hypothesen"],
+    "short": "Eine Vermutung über die Zukunft, die ein Berater immer wieder mit neuen Nachrichten abgleicht.",
+    "example": "„Die Zinsen sinken, und Wohnungsfirmen erholen sich“: Jeder Bericht sagt, was dafür und was dagegen spricht.",
+    "watch": "Schreib gleich dazu, was sie widerlegen würde. Sonst findest du immer einen Grund weiterzuhoffen.",
+    "show": {"window": "insight", "target": "Hypothese"},
+    "related": ["Berater", "Forschungsberater", "Handelsplan"]
+  },
+  {
+    "term": "Heute",
+    "also": ["Tagesüberblick"],
+    "short": "Die Seite für den Anfang: Märkte, dein Depot, was stark gefallen ist und was heute noch ansteht.",
+    "example": "17:30 Uhr, Feierabend: ein Blick, und du weißt, ob heute etwas los ist.",
+    "watch": "Steht dort nichts Wichtiges, ist das auch eine Antwort. Niemand zwingt dich, jeden Tag zu handeln.",
+    "show": {"window": "today", "target": "Heute"},
+    "related": ["Ereigniskalender", "Rücksetzer-Radar", "Handelsidee"],
+    "lesson": "programm/seite-heute"
+  },
+  {
+    "term": "Rücksetzer-Radar",
+    "also": ["Radar"],
+    "short": "Sucht Aktien, die stark gefallen sind, nennt den Grund und zeigt, was nach ähnlichen Stürzen früher passiert ist.",
+    "example": "Minus 8 %, davon 6 Punkte allein und 2 mit dem Markt: Hier ist etwas in der Firma passiert.",
+    "watch": "„Kein Grund gefunden“ heißt nicht, dass es keinen gibt. Dann lies selbst nach, bevor du kaufst.",
+    "show": {"window": "pullbacks", "target": "Rücksetzer"},
+    "related": ["Rücksetzer", "Fallendes Messer", "Gewinnwarnung"],
+    "lesson": "ruecksetzer/warum-faellt-sie"
+  },
+  {
+    "term": "Screener",
+    "also": ["Aktien-Screener", "Aktienscreener", "Screener-Profil", "Aktiensuche"],
+    "short": "Eine Suche, die aus Tausenden Aktien die heraussucht, die zu deinen Bedingungen passen.",
+    "example": "„Größer als 10 Milliarden, heute mehr als 5 % gefallen, über der 200-Tage-Linie“: Aus 500 Aktien werden vielleicht drei.",
+    "watch": "Mit jeder weiteren Bedingung werden es weniger. Kommt nichts heraus, lass eine weg.",
+    "show": {"window": "screener", "target": "Screener"},
+    "related": ["Marktkapitalisierung", "Durchschnittslinie", "Rücksetzer"],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "term": "ETF-Screener",
+    "also": ["ETF-Suche"],
+    "short": "Vergleicht ETFs auf denselben Index nach Kosten, Größe und Spanne.",
+    "example": "Zwei ETFs auf denselben Index mit 0,07 und 0,20 % Kosten: Bei 10.000 € sind das 13 € Unterschied im Jahr.",
+    "watch": "Die laufenden Kosten sind nicht alles. Bei kurzer Haltedauer zählt die Spanne mehr.",
+    "show": {"window": "etf_screener", "target": "ETF-Screener"},
+    "related": ["ETF", "Laufende Kosten", "Spread"]
+  },
+  {
+    "term": "Aktienuniversum",
+    "also": ["Universum", "Index für die Karte"],
+    "short": "Der Kreis von Aktien, aus dem das Programm auswählt oder rechnet, zum Beispiel alle Werte eines Index.",
+    "example": "S&P 500: gut 500 Aktien. DAX: 40.",
+    "watch": "Eine Suche findet nur, was in diesem Kreis steckt. Fehlt eine Aktie, stell ihn um.",
+    "show": {"window": "market_map", "target": "Aktienuniversum"},
+    "related": ["Screener", "Marktkarte", "Index"]
+  },
+  {
+    "term": "Marktkarte",
+    "also": ["Heatmap", "Treemap"],
+    "short": "Ein ganzer Index als bunte Kacheln: je größer die Kachel, desto größer die Firma, die Farbe zeigt den Tag.",
+    "example": "Alles rot, nur eine Ecke grün: Heute fällt der Markt, aber die Versorger halten sich.",
+    "watch": "Das Auge sieht Größe zuerst. Drei große grüne Kacheln machen noch keinen guten Tag für alle.",
+    "show": {"window": "market_map", "target": "Marktkarte"},
+    "related": ["Branche", "Marktkapitalisierung", "Marktbreite"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Marktübersicht",
+    "also": ["Indizes-Übersicht"],
+    "short": "Alle großen Börsen auf einen Blick, sortiert nach Regionen, Ländern und Branchen.",
+    "example": "DAX plus 0,4 %, S&P 500 plus 0,6 %, Nikkei minus 0,2 %: In Asien war es ruhig, der Westen steigt.",
+    "watch": "Achte darauf, welche Börse gerade offen ist. Ein Kurs aus Tokio ist am Nachmittag schon Stunden alt.",
+    "show": {"window": "indices", "target": "Marktübersicht"},
+    "related": ["Index", "Marktkarte", "Handelszeiten"]
+  },
+  {
+    "term": "Weltlage",
+    "also": ["Weltkugel", "Globus"],
+    "short": "Eine Weltkugel mit Börsen, Meldungen und Terminen. Du siehst, wo gerade gehandelt wird und wo etwas passiert ist.",
+    "example": "Zeit auf morgen gestellt: In Washington leuchtet die Notenbanksitzung auf.",
+    "watch": "Eine Meldung am anderen Ende der Welt betrifft dich erst, wenn eine deiner Firmen dort etwas zu tun hat.",
+    "show": {"window": "world", "target": "Meldungen"},
+    "related": ["Politikberater", "Handelszeiten", "Ereigniskalender"],
+    "lesson": "nachrichten/weltlage-kugel"
+  },
+  {
+    "term": "Nachrichten-Abo",
+    "also": ["Nachrichten-Abos", "Abonnement", "Abo"],
+    "short": "Eine Nachrichtenquelle oder ein Thema, das ein Berater für dich im Auge behält.",
+    "example": "„Sag mir Bescheid, wenn etwas zu Chips aus Taiwan kommt“: Seit Montag 40 Meldungen, 3 davon wichtig.",
+    "watch": "Bestell ab, was du nicht mehr brauchst. Je weniger klingelt, desto eher hörst du hin.",
+    "show": {"window": "news_subscriptions", "target": "Nachrichten-Abos"},
+    "related": ["Berater", "Quelle", "Meldung"]
+  },
+  {
+    "term": "Produktvergleich",
+    "short": "Stellt mehrere Optionsscheine, Knock-outs und Zertifikate nebeneinander, mit dem Ergebnis für dein eigenes Szenario.",
+    "example": "Kursziel 110 in zwei Monaten: Schein A bringt 180 €, Schein B 240 €, aber B verliert im schlechten Fall alles.",
+    "watch": "Schau zuerst auf die Spalte mit dem schlechtesten Fall und erst danach auf das Ergebnis am Ziel.",
+    "show": {"window": "product_comparison", "target": "Urteil"},
+    "related": ["Szenario", "Modellgüte", "Handelsplan"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Aktienüberblick",
+    "also": ["Stock Briefing", "Aktienprofil"],
+    "short": "Alles Wichtige zu einer Aktie auf einer Seite: was die Firma tut, wie der Kurs lief, was ansteht.",
+    "example": "Fünf Minuten lesen, und du weißt, ob sich eine genauere Prüfung lohnt.",
+    "watch": "Die Seite fasst zusammen, was andere Fenster ausführlich zeigen. Für Entscheidungen klick dich weiter.",
+    "show": {"window": "stock_briefing", "target": "Aktienüberblick"},
+    "related": ["Kennzahl", "Quartalszahlen", "Ereigniskalender"],
+    "lesson": "unternehmen/firmen-vergleichen"
+  },
+  {
+    "term": "Kennzahlen-Chart",
+    "short": "Zeigt Umsatz, Gewinn oder Dividende einer Firma über die Jahre als Balken und Linien.",
+    "example": "Umsatz fünf Jahre lang plus 8 %, Gewinn seit zwei Jahren gleich: Die Marge schrumpft.",
+    "watch": "Der Kurs folgt auf lange Sicht meistens dem Gewinn. Laufen beide auseinander, lohnt sich ein genauer Blick.",
+    "show": {"window": "fundamental_chart", "target": "Kennzahlen"},
+    "related": ["Umsatz", "Ergebnis je Aktie", "KGV"],
+    "lesson": "unternehmen/umsatz-gewinn-marge"
+  },
+  {
+    "term": "Ereigniskalender",
+    "also": ["Terminkalender", "Kalender", "Wirtschaftskalender", "Termine"],
+    "short": "Zeigt, wann Quartalszahlen, Dividenden, Notenbanken und Wirtschaftsdaten anstehen.",
+    "example": "Kauf am Montag geplant, Quartalszahlen am Dienstag: Gut, dass du nachgesehen hast.",
+    "watch": "Schau vor jedem Kauf nach, was in deiner Haltedauer ansteht.",
+    "show": {"window": "event_calendar", "target": "Ereignis"},
+    "related": ["Quartalszahlen", "Ex-Tag", "Konjunkturdaten"],
+    "lesson": "usa/quartalszahlen"
+  },
+  {
+    "term": "Ideenbuch",
+    "short": "Hier stehen alle Handelsideen des Programms mit dem, was später wirklich daraus wurde. Auch die schlechten.",
+    "example": "50 Ideen, 24 am Ziel, 26 nicht: 48 %. Entscheidend ist, was ein Kauf an irgendeinem Tag gebracht hätte.",
+    "watch": "Erst ab etwa 30 Fällen sagt eine Quote überhaupt etwas.",
+    "show": {"window": "ideas", "target": "Ideenbuch"},
+    "related": ["Handelsidee", "Trefferquote", "Fallzahl"],
+    "lesson": "pruefen/handelsideen"
+  },
+  {
+    "term": "Musterdepot",
+    "also": ["Vergleichsdepot", "Musterdepots", "Vergleichsdepots"],
+    "short": "Ein Depot nur auf dem Papier. Es zeigt, was aus den Ideen geworden wäre, wenn jemand sie alle gekauft hätte.",
+    "example": "Musterdepot plus 3 %, der Markt im selben Zeitraum plus 5 %: Einfach den Markt zu kaufen wäre besser gewesen.",
+    "watch": "Ohne Vergleich mit dem Markt sagt ein Plus gar nichts.",
+    "show": {"window": "evaluation", "target": "Vergleichsdepot"},
+    "related": ["Ideenbuch", "Übungskonto", "Vergleichswert"],
+    "lesson": "pruefen/handelsideen"
+  },
+  {
+    "term": "Auswertung",
+    "also": ["Echte Geschäfte"],
+    "short": "Rechnet aus deinen echten Käufen und Verkäufen aus, was wirklich hängen geblieben ist.",
+    "example": "20 Geschäfte, 9 im Plus, trotzdem 340 € Gewinn: Die Gewinne waren größer als die Verluste.",
+    "watch": "Schau sie dir einmal im Monat an und nicht nach jedem Geschäft.",
+    "show": {"window": "evaluation", "target": "Echte Geschäfte"},
+    "related": ["Trefferquote", "Handelstagebuch", "Gebühren"],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "term": "Zeitreise",
+    "also": ["Üben an alten Kursen", "Replay"],
+    "short": "Du spielst einen alten Kursverlauf nach, ohne zu wissen, welche Aktie es war und wie es ausging.",
+    "example": "Zehn Fälle in zehn Minuten: siebenmal gekauft, viermal richtig. Am Ende siehst du auch, was der Zufall geschafft hätte.",
+    "watch": "Es geht nicht um Punkte. Achte darauf, welche Fehler du zweimal machst.",
+    "show": {"window": "school", "target": "Zeitreise"},
+    "related": ["Übungskonto", "Trefferquote", "Fallzahl"],
+    "lesson": "ruecksetzer/messer-oder-erholung"
+  },
+  {
+    "term": "Trading-Schule",
+    "also": ["Schule", "Hilfe"],
+    "short": "Kurze Lektionen, ein Lexikon und Schritt-für-Schritt-Anleitungen, direkt im Programm.",
+    "example": "Taste F1 im Chart: Es öffnet sich die Seite über den Chart mit den drei häufigsten Fragen.",
+    "watch": "Eine Lektion am Abend reicht. Vier am Stück hat sich noch niemand gemerkt.",
+    "show": {"window": "school", "target": "Lernen"},
+    "related": ["Übungskonto", "Zeitreise", "Berater"],
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "term": "Mein Handel",
+    "also": ["Handelsprofil", "Persönliche Einstellungen"],
+    "short": "Hier sagst du einmal, wie du handelst: Märkte, Haltedauer, Produkte und wie viel du je Handel verlieren darfst.",
+    "example": "Höchster Verlust je Handel 100 €: Danach richten sich Stückzahl, Ideen und die Antworten der Berater.",
+    "watch": "Trag ein, was du wirklich verkraftest, und nicht, was du gern hättest.",
+    "related": ["Risikobudget", "Stückzahl", "Haltedauer"],
+    "lesson": "programm/mein-alltag"
+  },
+  {
+    "term": "Whiteboard",
+    "also": ["Tafel", "Zeichenfläche"],
+    "short": "Eine leere Fläche zum Malen und Schreiben. Berater können dir dort etwas aufzeichnen.",
+    "example": "„Mal mir auf, wie ein Discount-Zertifikat auszahlt“: Zehn Sekunden später steht das Bild da.",
+    "watch": "Für Linien im Chart ist sie nicht gedacht, dafür hat der Chart eigene Werkzeuge.",
+    "show": {"window": "whiteboard", "target": "Whiteboard"},
+    "related": ["Berater", "Zeichenwerkzeuge"]
+  },
+  {
+    "term": "Export",
+    "also": ["CSV", "CSV-Datei", "Als CSV exportieren", "Drucken"],
+    "short": "Eine Tabelle als Datei speichern, die sich mit Excel öffnen lässt. Oder du druckst sie aus.",
+    "example": "Alle Umsätze eines Jahres in eine Tabelle: Danach kannst du rechnen, sortieren und färben, wie du willst.",
+    "watch": "In der Datei stehen deine echten Zahlen. Überleg dir, wem du sie schickst.",
+    "related": ["Auswertung", "Handelstagebuch"]
+  },
+  {
+    "term": "Kopfzeile",
+    "also": ["Titelleiste", "Uhr", "Börsenuhr"],
+    "short": "Die Zeile ganz oben: Menü, Suche, die beiden Leitzinsen, der Eurokurs, die Glocke und die Uhr.",
+    "example": "Leitzins der USA und des Euroraums stehen nebeneinander. Fährst du mit der Maus darüber, steht dabei, was es ist.",
+    "watch": "Die Uhr zeigt deine eigene Zeit. New York ist meistens sechs Stunden zurück.",
+    "show": {"window": "main", "target": "Menü"},
+    "related": ["Leitzins", "Wechselkurs", "Handelszeiten"],
+    "lesson": "programm/erste-schritte"
+  }
+]

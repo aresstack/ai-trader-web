@@ -1,0 +1,25 @@
+{
+  "id": "derivate/zertifikat-finden",
+  "title": "Das richtige Zertifikat finden",
+  "minutes": 6,
+  "advisor": "handel",
+  "needs": ["derivate/zertifikate-ueberblick"],
+  "opening": "In der Suche liegen Zehntausende Zertifikate. Fünf Fragen bringen dich zu denen, die zu dir passen.",
+  "steps": [
+    {"say": "Die Suche fragt zuerst nach der Art, und die hängt nur an deiner Erwartung. Schauen wir uns das Bild noch einmal an.", "do": [{"open": {"window": "certificates"}}]},
+    {"say": "Seitwärts oder leicht steigend: Discount, Bonus, Express oder Aktienanleihe. Steigend ohne Hebel: Index oder Korb, und wenn du nichts verlieren willst, Kapitalschutz."},
+    {"say": "Die zweite Frage ist die Frist. Nimm einen Bewertungstag, der zu dem Zeitraum passt, für den du dir eine Meinung zutraust."},
+    {"say": "Die dritte Frage ist die Schwelle oder der Cap. Miss den Abstand an dem, was die Aktie in so einer Zeit schon einmal gefallen ist, dafür schalten wir auf fünf Jahre.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "5 Jahre"}}]},
+    {"ask": "Eine Aktie ist in den letzten fünf Jahren zweimal um vierzig Prozent gefallen. Welche Schwelle macht dir bei einem Jahr Laufzeit die wenigsten Sorgen?", "choices": ["50 Prozent unter dem Kurs", "30 Prozent unter dem Kurs", "15 Prozent unter dem Kurs"], "right": 0, "because": ["Ja. Sie liegt tiefer als jeder Rückgang der letzten Jahre. Sicher ist das nicht, aber vernünftig.", "Die wäre in den letzten fünf Jahren schon zweimal gerissen.", "Das schafft so eine Aktie in einem schlechten Quartal."]},
+    {"say": "Die vierte Frage ist die Rendite, und zwar immer pro Jahr. Zwölf Prozent in zwei Jahren sind weniger als sieben Prozent in einem."},
+    {"say": "Die fünfte Frage geht an den Emittenten: Wie breit ist seine Spanne, und wie gut ist sein Ruf? Bei gleichen Bedingungen nimm den, der weniger verlangt."},
+    {"ask": "Zwei Discount-Zertifikate mit gleichem Cap und gleicher Laufzeit. Eins kostet neunzig Euro, das andere zweiundneunzig, welches nimmst du?", "choices": ["Das für 90 Euro, wenn Emittent und Spanne in Ordnung sind", "Das für 92 Euro, teurer ist besser", "Egal, es ist dieselbe Aktie"], "right": 0, "because": ["Genau. Am Ende zahlen beide dasselbe, also ist billiger einfach besser.", "Hier nicht. Beide zahlen am Ende denselben Betrag.", "Zwei Euro mehr bezahlt sind zwei Euro weniger Gewinn."]},
+    {"say": "Jetzt die Gegenprobe: Was hätte mir die Aktie selbst gebracht? Bringt sie in deinem Wunschfall mehr, brauchst du kein Zertifikat."},
+    {"say": "Und die ehrliche Frage zum Schluss: Was passiert, wenn ich falschliege? Bei fast allen Arten verlierst du dann ungefähr so viel wie mit der Aktie."},
+    {"task": "Jetzt du: Beantworte die fünf Fragen für eine Aktie, die du kennst, und such danach ein passendes Zertifikat.", "until": {"opened": {"window": "certificates"}}, "hint": "Öffne die Suche für Zertifikate im Menü unter Suche und Screener und wähl zuerst die Art."}
+  ],
+  "remember": "Erwartung, Frist, Abstand, Rendite im Jahr, dann Emittent und Spanne. Und immer mit der Aktie selbst vergleichen.",
+  "next": ["derivate/spanne-und-emittent"],
+  "terms": ["Bewertungstag", "Barriere", "Cap", "Rendite pro Jahr", "Spread", "Emittent", "Zertifikat"],
+  "asOf": "2026-12-30"
+}

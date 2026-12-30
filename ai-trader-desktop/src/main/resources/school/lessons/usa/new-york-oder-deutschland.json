@@ -1,0 +1,24 @@
+{
+  "id": "usa/new-york-oder-deutschland",
+  "title": "US-Aktien in New York oder hier kaufen",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["usa/wann-ist-was-offen"],
+  "opening": "Dieselbe US-Aktie kannst du in New York kaufen oder in Deutschland. Wir schauen, was besser zu dir passt.",
+  "steps": [
+    {"say": "In Deutschland zahlst du in Euro und siehst sofort, was es kostet. Der Preis folgt New York, denn die Händler rechnen einfach um."},
+    {"say": "Unser Beispiel: Die Aktie kostet hundert Dollar, und ein Euro kostet einen Dollar fünfundzwanzig. Dann steht sie bei uns bei ungefähr achtzig Euro."},
+    {"ask": "Die Aktie steht in New York bei hundert Dollar, ein Euro kostet einen Dollar fünfundzwanzig, und bei uns wird sie mit zweiundachtzig Euro angeboten. Was bedeutet das?", "choices": ["Ich zahle ungefähr zwei Euro zu viel", "Ein Schnäppchen", "Das ist normal, Dollar sind immer teurer"], "right": 0, "because": ["Genau. Meistens ist dann die Spanne gerade breit, zum Beispiel am Vormittag.", "Umgekehrt. Richtig wären rund 80 Euro.", "Die Umrechnung ist schon drin, hier ist etwas anderes teuer."]},
+    {"say": "Der Handel in New York hat Vorteile, wenn die Beträge größer sind. Dort ist fast immer die kleinste Spanne, und jede Order trifft auf viele Käufer und Verkäufer."},
+    {"say": "Dafür zahlst du dort meistens höhere Gebühren und tauschst Euro in Dollar. Beides steht im Preisverzeichnis deiner Bank, und ein Blick lohnt sich."},
+    {"say": "Für kleine Beträge und kurze Haltedauer ist der deutsche Handelsplatz oft günstiger, wenn du am Abend handelst. Dann sind die Kurse dort fast genauso eng."},
+    {"ask": "Du willst für achthundert Euro eine US-Aktie, abends um neun. Was ist meistens am vernünftigsten?", "choices": ["Der deutsche Handelsplatz mit Limit", "Immer New York, da ist das Original", "Egal, der Preis ist überall gleich"], "right": 0, "because": ["Ja. Bei kleinen Beträgen fressen hohe Auslandsgebühren den Vorteil auf.", "Das Original ist es, aber die Gebühr ist es auch.", "Fast gleich, und das Fast bezahlst du."]},
+    {"say": "Eines ist überall gleich: Die Dividende kommt in Dollar von der Firma, und die USA behalten davon einen Teil ein. Wo du gekauft hast, spielt dabei keine Rolle."},
+    {"say": "Verkaufen geht nicht immer überall. Was du in New York kaufst, liegt oft in einem anderen Lager als das, was du hier kaufst, also frag deine Bank vorher."},
+    {"task": "Jetzt du: Vergleich bei einer US-Aktie den Kurs in Euro mit dem Kurs in Dollar, umgerechnet. Passt das zusammen?", "until": {"opened": {"window": "exchanges"}}, "hint": "Öffne die Börsenplätze zu einer US-Aktie. Den Wechselkurs von Euro zu Dollar siehst du oben in der Titelleiste neben der Uhr."}
+  ],
+  "remember": "Kleine Beträge am Abend in Deutschland, große in New York. Und immer mit einem Limit.",
+  "next": ["usa/dollar-und-euro", "order/handelsplatz"],
+  "terms": ["Handelsplatz", "Spread", "Wechselkurs", "Gebühren"],
+  "asOf": "2026-12-30"
+}
