@@ -13,6 +13,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Screener: selbst berechnen oder Finviz-Treffer übernehmen, mit Berichtsterminen (Bedienung, Zugriff, Datenfelder)](screener/README.md)
 - [Einrichtung: die vier Schritte nach der Installation](einrichtung.md)
 - [Zugänge und Schlüssel: alle auf einer Seite, alles in KeePass](zugangsdaten.md)
+- [Datenquellen: wer liefert, wer nicht und warum; eine Quelle ergänzen](architecture/datenquellen.md)
 - [Handelssystem: Verträge, Zuständigkeiten, Pakete und Abnahmenachweis](trading-system/README.md)
 - [Strategien und Handelsplan in Klartext: was die Fenster zeigen, woher die Zahlen kommen](trading-system/strategien-und-handelsplan.md)
 - [Zeiträume nach Börsentagen: was 1T, 5T und 1M zeigen, wann ein Tag beginnt, wie Fenster Kurse lesen](domain/boersentage.md)

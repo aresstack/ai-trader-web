@@ -57,7 +57,7 @@ public final class MarketIntelUi {
         FeedSourcesPane pane = new FeedSourcesPane(settings);
         javafx.scene.control.Dialog<javafx.scene.control.ButtonType> dialog = new javafx.scene.control.Dialog<>();
         dialog.initOwner(owner);
-        dialog.setTitle("Nachrichtenquellen");
+        dialog.setTitle("Feeds wählen");
         dialog.setHeaderText("Automatisch gelesene Feeds");
         javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(pane);
         scroll.setFitToWidth(true);
