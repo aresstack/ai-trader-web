@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -19,15 +20,21 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * When a listing trades, as far as a chart needs to know it: from when a new trading day counts as
- * running at its venue, which day was the last one, and which hours are the regular session of the
- * security's home exchange. Prices outside those hours come from the trading before the open or
- * after the close.
+ * When a listing trades, as far as a chart needs to know it: which trading day a price belongs to,
+ * from when a new one counts as running at its venue, which day was the last one, and which hours
+ * are the regular session of the security's home exchange. Prices outside those hours come from the
+ * trading before the open or after the close.
+ *
+ * <p>What counts is where the paper itself is traded, not what it depends on: a warrant on the dollar
+ * or on gold has the trading day of its exchange, while the pair of currencies has the day of the
+ * currency market, which ends at 17:00 in New York (23:00 in Germany most of the year). Raw materials
+ * quoted outside an exchange follow the same day. Crypto currencies never close; their day begins at
+ * midnight UTC, as at the crypto exchanges.
  *
  * <p>Only published hours are built in: New York with its trading before and after the session,
  * Xetra, and the German venues that quote from the morning until late in the evening. Any other
- * venue trades every day around the clock as far as this class says ({@link #known()} is false),
- * and a chart finds its last trading day from the candles instead.
+ * venue trades from Monday to Friday around the clock as far as this class says ({@link #known()} is
+ * false), and a chart finds its last trading day from the candles instead.
  */
 public final class VenueHours {
     /** Where a moment lies relative to the regular session of the home exchange. */
@@ -46,19 +53,38 @@ public final class VenueHours {
         }
     }
 
-    /** The closing auction belongs to the session: its price, a few minutes after 17:30, is the close. */
-    private static final LocalTime XETRA_END = LocalTime.of(17, 36);
+    /** The closing auction belongs to the session: its price, a few minutes after 17:30 (14:00 on the last day of the year), is the close. */
+    private static final Duration CLOSING_AUCTION = Duration.ofMinutes(6);
     private static final ZoneId BERLIN = VenueCalendars.BERLIN;
-    private static final TradingCalendar XETRA = until(VenueCalendars.of("ETR"), XETRA_END);
+    private static final TradingCalendar XETRA = withAuction(VenueCalendars.of("ETR"));
     private static final TradingCalendar FRANKFURT = VenueCalendars.of("FRA");
     /** Tradegate, gettex, Stuttgart, Lang &amp; Schwarz and the like; the earliest opening and the latest common close. */
     private static final TradingCalendar GERMAN_EVENING = new Weekdays(BERLIN, LocalTime.of(7, 30), LocalTime.of(22, 0));
+    /** Where and when the day of the currency market ends. */
+    public static final ZoneId CURRENCY_ZONE = ZoneId.of("America/New_York");
+    public static final LocalTime CURRENCY_DAY_END = LocalTime.of(17, 0);
+    private static final TradingCalendar CURRENCIES = new EveningDay(CURRENCY_ZONE, CURRENCY_DAY_END);
+    private static final TradingCalendar CRYPTO = new EveryDay(ZoneId.of("UTC"));
     private static final List<String> XETRA_IDS = List.of("XTR", "ETR", "XETR", "XETRA");
     private static final List<String> FRANKFURT_IDS = List.of("FRA", "XFRA");
     private static final List<String> GERMAN_IDS = List.of("TDG", "TGT", "STU", "STG", "DUS", "HAM", "HAN", "MUN", "BER", "GTX",
             "LSX", "LUS", "QTX");
     private static final List<String> GERMAN_WORDS = List.of("tradegate", "gettex", "stuttgart", "düsseldorf", "hamburg", "hannover",
             "münchen", "berlin", "quotrix", "lang & schwarz", "ls exchange");
+    private static final List<String> CRYPTO_WORDS = List.of("krypto", "crypto", "bitstamp", "coinbase", "kraken", "binance", "bitfinex");
+    /** "FX" is the broker's venue for currency pairs. */
+    private static final List<String> CURRENCY_IDS = List.of("FX", "FOREX");
+    private static final List<String> CURRENCY_WORDS = List.of("devisen", "forex", "currenc", "wechselkurs");
+    private static final List<String> CURRENCY_TYPES = List.of("währung", "devisen", "currenc", "wechselkurs", "cross rate", "rohstoff", "edelmetall",
+            "commodit");
+
+    /** The first prices of a day come a little before the hours say, those of New York long before. */
+    private static final Duration EARLY = Duration.ofMinutes(30);
+    private static final Duration EARLY_NEW_YORK = Duration.ofHours(6);
+    /** So long after its opening every paper that trades at all is expected to have a price. */
+    private static final Duration SETTLED = Duration.ofHours(1);
+    /** The same for a venue without known hours, as a time of day: most open at eight or nine. */
+    private static final LocalTime SETTLED_AT = LocalTime.of(10, 0);
 
     private final TradingCalendar venue;
     /** Regular session of the home exchange; null when it is not known. */
@@ -89,12 +115,17 @@ public final class VenueHours {
         if (GERMAN_IDS.contains(id) || GERMAN_WORDS.stream().anyMatch(name::contains)) {
             return new VenueHours(GERMAN_EVENING, homeOf(instrument), true);
         }
+        String type = instrument == null ? "" : instrument.type().toLowerCase(Locale.ROOT);
+        if (CRYPTO_WORDS.stream().anyMatch(word -> name.contains(word) || type.contains(word))) return new VenueHours(CRYPTO, null, true);
+        if (CURRENCY_IDS.contains(id) || CURRENCY_WORDS.stream().anyMatch(name::contains) || CURRENCY_TYPES.stream().anyMatch(type::contains)) {
+            return new VenueHours(CURRENCIES, null, true);
+        }
         return unknown(ZoneId.systemDefault());
     }
 
-    /** A venue whose hours nobody knows: every day counts, from midnight to midnight. */
+    /** A venue whose hours nobody knows: Monday to Friday, from midnight to midnight. */
     public static VenueHours unknown(ZoneId zone) {
-        return new VenueHours(new EveryDay(zone), null, false);
+        return new VenueHours(TradingCalendar.weekdays(zone, LocalTime.MIDNIGHT, LocalTime.MAX, null), null, false);
     }
 
     /** Whether hours and trading days of the venue are built in. */
@@ -107,13 +138,52 @@ public final class VenueHours {
         return venue.zone();
     }
 
+    /** The trading day a price of this moment belongs to. */
     public LocalDate dateOf(Instant time) {
         return venue.dayOf(time);
     }
 
-    /** Midnight of the day at the venue; prices of the day before the opening lie after it. */
+    /** The first moment of a trading day: midnight at the venue, for currencies the evening before. No price of the day lies before it. */
     public Instant startOf(LocalDate day) {
+        if (venue instanceof EveningDay evening) return day.minusDays(1).atTime(evening.end()).atZone(zone()).toInstant();
         return day.atStartOfDay(zone()).toInstant();
+    }
+
+    /** When the first prices of a day can come at the earliest, as far as known; never before {@link #startOf}. */
+    public Instant firstPricesOf(LocalDate day) {
+        Instant start = startOf(day);
+        if (!known || aroundTheClock()) return start;
+        Instant early = day.atTime(venue.sessionOpen(day)).atZone(zone()).toInstant()
+                .minus(zone().equals(CURRENCY_ZONE) ? EARLY_NEW_YORK : EARLY);
+        return early.isAfter(start) ? early : start;
+    }
+
+    /** Currencies and crypto currencies: one trading day follows the other without a pause. */
+    public boolean aroundTheClock() {
+        return venue instanceof EveningDay || venue instanceof EveryDay;
+    }
+
+    /** Crypto currencies: traded on weekends as well, so the running day never ends without a next one. */
+    public boolean everyDay() {
+        return venue instanceof EveryDay;
+    }
+
+    /**
+     * Whether the running trading day has been going for a while, so that prices of it can be expected.
+     * Before that, and on days without trading, the last day is the one before.
+     */
+    public boolean settled(Instant now) {
+        LocalDate day = dayAt(now);
+        // No new day has begun: the last one is complete.
+        if (!day.equals(calendarDay(now))) return true;
+        if (aroundTheClock()) return !now.isBefore(startOf(day).plus(SETTLED));
+        if (!known) return !now.atZone(zone()).toLocalTime().isBefore(SETTLED_AT);
+        return !now.isBefore(day.atTime(venue.sessionOpen(day)).atZone(zone()).toInstant().plus(SETTLED));
+    }
+
+    /** The date at the venue, also on a day without trading; for currencies from the evening on the next one. */
+    private LocalDate calendarDay(Instant now) {
+        return venue instanceof EveningDay evening ? evening.calendarDay(now) : now.atZone(zone()).toLocalDate();
     }
 
     /** When the main session of the day ends. */
@@ -126,8 +196,17 @@ public final class VenueHours {
         return venue.inSession(now);
     }
 
+    /**
+     * Whether a trading day is finished: a new date has begun at the venue or, where the hours are known, the main
+     * session of the day has ended. A day whose first prices came before the opening is not.
+     */
+    public boolean over(LocalDate day, Instant now) {
+        return day.isBefore(dateOf(now)) || known && !now.isBefore(endOf(day));
+    }
+
     /** The running trading day; before its opening and on days without trading the last one before. */
     public LocalDate dayAt(Instant now) {
+        if (aroundTheClock()) return venue.dayOf(now);
         ZonedDateTime local = now.atZone(zone());
         LocalDate day = local.toLocalDate();
         boolean begun = venue.tradingDay(day) && !local.toLocalTime().isBefore(venue.sessionOpen(day));
@@ -144,6 +223,7 @@ public final class VenueHours {
     /** When trading begins again; empty while it runs and for a venue whose hours are not known. */
     public Optional<Instant> nextOpening(Instant now) {
         if (!known || running(now)) return Optional.empty();
+        if (venue instanceof EveningDay evening) return Optional.of(startOf(venue.plusTradingDays(evening.calendarDay(now), 0)));
         ZonedDateTime local = now.atZone(zone());
         LocalDate day = local.toLocalDate();
         if (!venue.tradingDay(day) || !local.toLocalTime().isBefore(venue.sessionOpen(day))) day = venue.plusTradingDays(day.plusDays(1), 0);
@@ -197,12 +277,12 @@ public final class VenueHours {
         static final List<MarketCentre> ALL = MarketCentres.major();
     }
 
-    private static TradingCalendar until(TradingCalendar calendar, LocalTime close) {
+    private static TradingCalendar withAuction(TradingCalendar calendar) {
         return new TradingCalendar() {
             @Override public ZoneId zone() { return calendar.zone(); }
             @Override public boolean tradingDay(LocalDate day) { return calendar.tradingDay(day); }
             @Override public LocalTime sessionOpen(LocalDate day) { return calendar.sessionOpen(day); }
-            @Override public LocalTime sessionClose(LocalDate day) { return close; }
+            @Override public LocalTime sessionClose(LocalDate day) { return calendar.sessionClose(day).plus(CLOSING_AUCTION); }
             @Override public boolean holidaysKnown() { return calendar.holidaysKnown(); }
         };
     }
@@ -224,6 +304,28 @@ public final class VenueHours {
         @Override public LocalTime sessionOpen(LocalDate day) { return open; }
         @Override public LocalTime sessionClose(LocalDate day) { return close; }
         @Override public boolean holidaysKnown() { return true; }
+    }
+
+    /** A day that ends in the evening: what is traded after that belongs to the next day, and what still comes after Friday's end to Friday. */
+    private record EveningDay(ZoneId zone, LocalTime end) implements TradingCalendar {
+        LocalDate calendarDay(Instant instant) {
+            ZonedDateTime local = instant.atZone(zone);
+            return local.toLocalTime().isBefore(end) ? local.toLocalDate() : local.toLocalDate().plusDays(1);
+        }
+
+        @Override public LocalDate dayOf(Instant instant) {
+            LocalDate day = calendarDay(instant);
+            while (!tradingDay(day)) day = day.minusDays(1);
+            return day;
+        }
+
+        @Override public boolean inSession(Instant instant) { return tradingDay(calendarDay(instant)); }
+        @Override public boolean tradingDay(LocalDate day) {
+            return day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY;
+        }
+        @Override public LocalTime sessionOpen(LocalDate day) { return LocalTime.MIDNIGHT; }
+        @Override public LocalTime sessionClose(LocalDate day) { return end; }
+        @Override public boolean holidaysKnown() { return false; }
     }
 
     private record EveryDay(ZoneId zone) implements TradingCalendar {

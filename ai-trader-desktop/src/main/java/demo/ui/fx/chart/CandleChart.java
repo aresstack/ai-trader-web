@@ -310,6 +310,7 @@ public final class CandleChart extends Region {
             patternLayer.setMatches(List.of(), 0);
             patternResets++;
         }
+        viewport.shift(dropped(candles, values));
         candles = Collections.unmodifiableList(new ArrayList<>(values));
         hasVolume = false;
         for (Candle candle : candles) {
@@ -328,6 +329,18 @@ public final class CandleChart extends Region {
             viewport.keepInView(candles.get(candles.size() - 1).close().doubleValue());
         }
         draw();
+    }
+
+    /** How many candles left at the beginning of a series that goes on, e.g. the first of five days; negative when as many came. */
+    private static int dropped(List<Candle> before, List<Candle> after) {
+        if (before.isEmpty() || after.isEmpty()) return 0;
+        java.time.Instant first = after.getFirst().time();
+        int dropped = 0;
+        while (dropped < before.size() && before.get(dropped).time().isBefore(first)) dropped++;
+        if (dropped > 0) return dropped;
+        int added = 0;
+        while (added < after.size() && after.get(added).time().isBefore(before.getFirst().time())) added++;
+        return -added;
     }
 
     public void setStyle(ChartStyle value) {
@@ -1627,7 +1640,10 @@ public final class CandleChart extends Region {
             return;
         }
         boolean daily = period == AggregationPeriod.ONE_DAY;
-        List<TimeTicks.Tick> ticks = TimeTicks.select(candles, frame.first, frame.count, frame.step, period == AggregationPeriod.ONE_SECOND ? 125 : 90, daily, zone, period == AggregationPeriod.ONE_SECOND);
+        boolean seconds = period == AggregationPeriod.ONE_SECOND;
+        var hours = hoursLayer.hours();
+        List<TimeTicks.Tick> ticks = TimeTicks.select(candles, frame.first, frame.count, frame.step, seconds ? 125 : 90, daily, zone, seconds,
+                time -> hours == null ? time.atZone(zone).toLocalDate() : hours.dateOf(time));
         graphics.setStroke(AXIS);
         graphics.strokeLine(LEFT, snap(frame.volumeBottom), frame.plotRight, snap(frame.volumeBottom));
         graphics.setTextAlign(TextAlignment.CENTER);
