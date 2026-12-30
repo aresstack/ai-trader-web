@@ -2,6 +2,7 @@ package demo.ui.fx.account;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ValueAccountPositions;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AccountPortfolio;
@@ -49,7 +50,7 @@ public final class PositionValuationModel implements AutoCloseable {
     private final ListingPreference preference;
     private final Executor worker;
     private final Clock clock;
-    private final ValueAccountPositions valuation = new ValueAccountPositions();
+    private final ValueAccountPositions valuation;
     private final ObservableList<PositionValuation> rows = FXCollections.observableArrayList();
     private final ObservableList<PositionValuation> readOnlyRows = FXCollections.unmodifiableObservableList(rows);
     private final ReadOnlyObjectWrapper<PortfolioSummary> summary = new ReadOnlyObjectWrapper<>();
@@ -66,6 +67,13 @@ public final class PositionValuationModel implements AutoCloseable {
 
     public PositionValuationModel(AccountOverviewController accounts, MarketOverview market,
                                   ListingPreference preference, Executor worker, Clock clock) {
+        this(accounts, market, preference, worker, clock, CurrencyRates.none());
+    }
+
+    /** @param rates convert a position the broker states no value for and that is quoted in another currency */
+    public PositionValuationModel(AccountOverviewController accounts, MarketOverview market,
+                                  ListingPreference preference, Executor worker, Clock clock, CurrencyRates rates) {
+        valuation = new ValueAccountPositions(rates);
         this.accounts = accounts;
         this.market = market;
         this.preference = preference == null ? ListingPreference.first() : preference;

@@ -28,11 +28,14 @@ final class QuestionCard extends VBox {
     private final List<VBox> answers = new ArrayList<>();
     private int chosen = -1;
 
-    /** @param chosen called once with the index of the answer */
+    /**
+     * @param ask    the question; empty when it stands above already
+     * @param chosen called once with the index of the answer
+     */
     QuestionCard(String ask, List<String> choices, IntConsumer chosen) {
         getStyleClass().add("question-card");
         setMaxWidth(Article.WIDTH);
-        getChildren().add(Article.words(ask, "question"));
+        if (!ask.isEmpty()) getChildren().add(Article.words(ask, "question"));
         for (int index = 0; index < choices.size(); index++) {
             int answer = index;
             Button button = new Button();
@@ -70,12 +73,21 @@ final class QuestionCard extends VBox {
      * @param answered told once whether the answer was right
      */
     static QuestionCard of(LessonStep.Question question, Random order, Consumer<Boolean> answered) {
+        return of(question, question.ask(), order, choice -> answered.accept(choice == question.right()));
+    }
+
+    /** As {@link #of}, without the question itself, for where it stands already. @param answered told the answer chosen */
+    static QuestionCard answers(LessonStep.Question question, Random order, IntConsumer answered) {
+        return of(question, "", order, answered);
+    }
+
+    private static QuestionCard of(LessonStep.Question question, String ask, Random order, IntConsumer answered) {
         List<Integer> shown = new ArrayList<>(IntStream.range(0, question.choices().size()).boxed().toList());
         Collections.shuffle(shown, order);
         QuestionCard[] card = new QuestionCard[1];
-        card[0] = new QuestionCard(question.ask(), shown.stream().map(question.choices()::get).toList(), index -> {
+        card[0] = new QuestionCard(ask, shown.stream().map(question.choices()::get).toList(), index -> {
             card[0].explain(shown.indexOf(question.right()), at -> question.because(shown.get(at)));
-            answered.accept(shown.get(index) == question.right());
+            answered.accept(shown.get(index));
         });
         return card[0];
     }

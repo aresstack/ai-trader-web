@@ -24,6 +24,10 @@ import demo.ui.fx.assistant.ModelSettingsDialog;
 import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.assistant.TranscriptDays;
 import demo.ui.fx.assistant.WrappedAround;
+import demo.ui.fx.setup.access.AccessHint;
+import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.CreditAccess;
+import demo.ui.fx.setup.access.ModelAccess;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.FxWorkspace;
 import demo.ui.fx.ui.IconButton;
@@ -170,8 +174,11 @@ public final class AssistantTool implements AutoCloseable {
     private final demo.ui.fx.assistant.TagRow tags = demo.ui.fx.assistant.TagRow.create();
     private AutoCloseable viewing;
     private final javafx.collections.ListChangeListener<AdvisorAttachment> attachedChanged = change -> showAttached();
+    /** Something was attached for a certain advisor. */
+    private final javafx.beans.value.ChangeListener<String> askedChanged = (observable, before, now) -> show(now);
     /** The credit at the model service, where the settings button was; the settings are in the options menu. */
     private final demo.ui.fx.assistant.CreditView credit;
+    private final AccessHint noModel = AccessHint.of(ModelAccess.ID, "Ohne Sprachmodell antworten die Berater nicht.");
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
     private final Label callState = new Label();
     private final HBox topBar = new HBox(6, reading, callState);
@@ -245,8 +252,12 @@ public final class AssistantTool implements AutoCloseable {
         stack.setId("advisor-stack");
         // The chosen advisor's picture is always in sight; a click on it brings the advisor back in person.
         stack.setOnChosenAgain(() -> setReading(false));
-        credit = new demo.ui.fx.assistant.CreditView(settings);
+        credit = new demo.ui.fx.assistant.CreditView(settings, () -> Accesses.running()
+                .ifPresent(accesses -> accesses.open(root.getScene() == null ? null : root.getScene().getWindow(), CreditAccess.ID)));
         credit.setId("advisor-credit");
+        Accesses.running().flatMap(accesses -> accesses.find(CreditAccess.ID)).ifPresent(access -> AccessHint.follow(credit, access, () -> {
+            if (access.state().works()) credit.refresh();
+        }));
         phone.setId("advisor-phone");
         phone.getStyleClass().add("advisor-phone");
         phone.setOnAction(event -> toggleCall());
@@ -330,7 +341,7 @@ public final class AssistantTool implements AutoCloseable {
         attachments.setPrefWrapLength(0);
         attachments.setMinWidth(0);
         attachments.getStyleClass().add("advisor-attachments");
-        VBox composerBox = new VBox(attachments, line);
+        VBox composerBox = new VBox(noModel.then(this::answerWaiting), attachments, line);
         composerBox.getStyleClass().add("chat-composer");
         BorderPane.setMargin(composerBox, new Insets(6, 8, 8, 8));
         root.setBottom(composerBox);
@@ -342,6 +353,8 @@ public final class AssistantTool implements AutoCloseable {
         listening = desk.onMessage(message -> Platform.runLater(() -> arrived(message)));
         drafting = replies.onDraft((advisorId, text) -> Platform.runLater(() -> drafted(advisorId, text)));
         choose(desk.staff().get(0));
+        composer.asked().addListener(askedChanged);
+        show(composer.asked().get());
     }
 
     private static java.util.prefs.Preferences preferences() {
@@ -976,11 +989,10 @@ public final class AssistantTool implements AutoCloseable {
         desk.ask(asked.id(), text);
         ModelSettings current = settings.get();
         if (current == null || !current.get().complete()) {
-            // Nobody answers for this advisor yet. Say so once, in its own voice, rather than leave the question hanging.
-            if (first) {
-                desk.say(asked.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. "
-                        + (current == null ? "Deine Frage bleibt hier stehen."
-                        : "Im Menü „…“ oben rechts wählst du unter „Einstellungen“ eines aus."));
+            // Nobody answers for this advisor yet. The line above the input says so and leads to where a model is set
+            // up; without that line the advisor says it once, rather than leave the question hanging.
+            if (first && !noModel.isVisible()) {
+                desk.say(asked.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. Deine Frage bleibt hier stehen.");
             }
             return;
         }
@@ -1006,6 +1018,14 @@ public final class AssistantTool implements AutoCloseable {
         }, "advisor-" + advisor.id());
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /** There is a model now: a question that waited for it gets its answer. */
+    private void answerWaiting() {
+        credit.refresh();
+        if (chosen == null) return;
+        List<AdvisorMessage> said = desk.conversation(chosen.id());
+        if (!said.isEmpty() && said.getLast().speaker() == AdvisorMessage.Speaker.USER) answer(chosen);
     }
 
     private long questions(String advisorId) {
@@ -1398,6 +1418,7 @@ public final class AssistantTool implements AutoCloseable {
             drafting.close();
             viewing.close();
             composer.attached().removeListener(attachedChanged);
+            composer.asked().removeListener(askedChanged);
             scene.dispose();
         } catch (Exception ignored) {
             // Removing a listener cannot fail.

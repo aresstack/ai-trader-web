@@ -72,7 +72,18 @@ final class ReplayDots extends HBox {
         return record.name() + ": " + switch (result.ending()) {
             case LEFT -> "ausgelassen, " + ReplayWords.signed(result.held()) + (result.held() > 0 ? " verpasst" : " erspart");
             case ANSWERED -> result.right() ? "erkannt" : "nicht erkannt";
-            default -> ReplayWords.signed(result.percent());
+            default -> ReplayWords.signed(result.percent()) + (flaw(result).isEmpty() ? "" : ", " + flaw(result));
+        };
+    }
+
+    /** What was wrong with the warrant the user took, in a word or two; empty for every other result. */
+    static String flaw(ReplayResult result) {
+        return result.broken() == null ? "" : switch (result.broken()) {
+            case TERM -> "zu kurz";
+            case DELTA -> "zu weit weg";
+            case SPREAD -> "Spanne zu groß";
+            case VOLATILITY -> "zu teuer";
+            default -> "zu billig";
         };
     }
 }

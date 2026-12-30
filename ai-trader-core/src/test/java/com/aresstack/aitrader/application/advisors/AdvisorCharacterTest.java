@@ -26,12 +26,12 @@ class AdvisorCharacterTest {
     }
 
     @Test
-    void everybodyMayCalculateAndTheResearchAdvisorIsToldThatItIsTheirWork() {
+    void theResearchAdvisorIsToldThatCalculatingIsTheirWork() {
         LocalDate today = LocalDate.of(2026, 12, 30);
         for (Advisor advisor : Advisor.staff()) {
-            assertTrue(AdvisorBrief.of(advisor, today, true).contains("python_run"), advisor.id());
+            // The others calculate as well, but read how only when the conversation turns to it.
+            assertTrue(AdvisorBrief.of(advisor, today, true).contains("python_run") == advisor.id().equals(Advisor.RESEARCH), advisor.id());
             assertFalse(AdvisorBrief.of(advisor, today, false).contains("python_run"), "without tools there is no Python");
-            assertTrue(AdvisorBrief.of(advisor, today, true).contains("Das Rechnen ist deine eigentliche Arbeit") == advisor.id().equals(Advisor.RESEARCH), advisor.id());
         }
     }
 
