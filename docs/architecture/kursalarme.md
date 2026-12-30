@@ -244,8 +244,11 @@ Geprüft mit `AlertToolsTest` im laufenden Programm und `AlertSettingsTest`.
 
 - **Nur der Wechsel zählt.** Ein Alarm löst aus, wenn der Kurs die Marke von der anderen Seite erreicht oder
   überspringt. Steht er beim Setzen schon jenseits, muss er erst zurück. Als Anfang zählt der Kurs, der dort beim Setzen
-  bekannt ist, auch wenn der Handelsplatz erst danach gefunden wird.
-- **Jedes Mal** heißt: nach dem Auslösen muss der Kurs die Marke um 0,2 % verlassen, ehe sie wieder zählt.
+  bekannt ist, auch wenn der Handelsplatz erst danach gefunden wird. Arten, die auf den Kursverlauf schauen, beginnen
+  ebenso mit dem Kurs beim Setzen, auch wenn die Kerzen erst nach einem Sprung da sind; bis dahin sagt der Alarm
+  „Kursverlauf wird geladen“.
+- **Jedes Mal** heißt: nach dem Auslösen muss der Kurs die Marke um 0,2 % verlassen, ehe sie wieder zählt. Bei einer
+  Veränderung in Prozent muss er ein Viertel davon aufgeholt haben: Wer den ganzen Tag um −5 % pendelt, meldet sich einmal.
 - **Ein Abo je Handelsplatz**, egal wie viele Alarme darauf liegen (`AlertFeed`).
 - **Nichts geht verloren.** Jeder Alarm weiß, bis wann er beobachtet wurde. Fehlen mehr als zwei Minuten
   (Programm aus, Rechner im Ruhezustand, Verbindung weg), geht `AlertReplay` die Zeit mit Kerzen durch und

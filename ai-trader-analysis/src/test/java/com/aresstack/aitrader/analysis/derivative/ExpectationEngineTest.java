@@ -3,12 +3,15 @@ package com.aresstack.aitrader.analysis.derivative;
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.application.finder.KeyFigures;
 import com.aresstack.aitrader.application.finder.Payoff;
+import com.aresstack.aitrader.application.finder.PriceVerdict;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.statistics.VolatilityComparison.Level;
+import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -92,6 +95,25 @@ class ExpectationEngineTest {
         // Buying and selling at once costs the spread and both fees.
         ProductCurve curve = analysis.curve(terms, bid(value), ask(value), inputs(), new ArrayList<>()).orElseThrow();
         assertEquals(bid(value).add(ask(value)).doubleValue() / 2, curve.worth(100, 0), value * 1e-3, "today at today's price the curve is the quote");
+    }
+
+    // ── Whether the price is high ───────────────────────────────
+
+    /** Whoever buys a certificate sells fluctuation: with much of it in the price the certificate is cheap. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"CLASSIC_CALL,DEAR,CHEAP", "CLASSIC_PUT,DEAR,CHEAP", "DISCOUNT_CERTIFICATE,CHEAP,DEAR", "BONUS_CERTIFICATE,CHEAP,DEAR", "REVERSE_CONVERTIBLE,CHEAP,DEAR"})
+    void muchFluctuationInThePriceIsDearForSomeAndCheapForOthers(ProductType type, Level much, Level little) {
+        ProductAnswer answer = answer(terms(type), type.gainsWhenUnderlyingRises() ? RISE : FALL);
+        PriceVerdict calm = PriceVerdict.of(answer, usually(VOLATILITY * 0.6), TODAY).orElseThrow(), restless = PriceVerdict.of(answer, usually(VOLATILITY * 1.6), TODAY).orElseThrow();
+        assertEquals(much, calm.level(), calm.explanation());
+        assertEquals(little, restless.level(), restless.explanation());
+        assertEquals(Level.USUAL, PriceVerdict.of(answer, usually(VOLATILITY), TODAY).orElseThrow().level());
+        assertEquals(much == Level.CHEAP, calm.explanation().contains("durch viel Schwankung billiger"), calm.explanation());
+        assertTrue(PriceVerdict.of(answer, null, TODAY).isEmpty());
+    }
+
+    private static VolatilityProfile usually(double volatility) {
+        return new VolatilityProfile("DEMO", TODAY, List.of(new VolatilityProfile.Span(120, volatility, volatility * 0.9, volatility, volatility * 1.1, 0.5, 250)));
     }
 
     // ── The numbers behind the answers ──────────────────────────

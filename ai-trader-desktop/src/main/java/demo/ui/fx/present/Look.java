@@ -599,8 +599,9 @@ final class Look {
         return Optional.empty();
     }
 
+    /** What a heading is called, also with what the list of columns says about it. */
     private static String plainHeading(String heading) {
-        return heading.replaceFirst("(?i)^spalte\\s+", "");
+        return heading.replaceFirst("(?i)^spalte\\s+", "").replace(Grid.NO_ROOM, "").strip();
     }
 
     private static String frame(Grid grid, TableColumnBase<?, ?> column, String heading) {
@@ -697,6 +698,7 @@ final class Look {
         Presentable.Spot spot = row.grid().spot(row.index());
         Node cell = row.grid().cell(row.index());
         if (cell == null) throw new IllegalArgumentException("Die Zeile ist gerade nicht zu sehen.");
+        InView.bring(cell, cell.getLayoutBounds());
         MenuGuide guide = new MenuGuide(() -> Spotlight.get().dismiss());
         MenuGuide.Way way = guide.rightClick(cell, entries);
         Spotlight.get().show(spot.node(), spot.area(), guide::close);
@@ -707,6 +709,8 @@ final class Look {
         Spotlight.get().clear();
         MenuGuide guide = new MenuGuide(() -> Spotlight.get().dismiss());
         Node node = press.node();
+        // The menu opens where the button is, so that comes into sight first.
+        InView.bring(node, node.getLayoutBounds());
         MenuGuide.Way way = guide.open((ButtonBase) node, entries);
         Spotlight.get().show(node, node::getLayoutBounds, guide::close);
         return opened("das Menü „" + press.name() + "“", way);
@@ -739,7 +743,8 @@ final class Look {
     }
 
     private static String explained(String help) {
-        return help.isBlank() ? "" : " Das Programm erklärt dazu: " + shorten(help, 500);
+        String text = shorten(help, 500);
+        return help.isBlank() ? "" : " Das Programm erklärt dazu: " + text + (text.matches("(?s).*[.!?…:)]") ? "" : ".");
     }
 
     // ── Words ──────────────────────────────────────────────────

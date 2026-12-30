@@ -17,6 +17,7 @@ import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
 import com.aresstack.aitrader.application.research.sectors.SectorFunds;
 import com.aresstack.aitrader.application.research.sectors.StockSectors;
+import com.aresstack.aitrader.application.sources.Watched;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.alerts.AlertField;
 import demo.ui.fx.DemoMode;
@@ -24,6 +25,8 @@ import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.alerts.AlertSearches;
+import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.research.sources.SourceCatalog;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.nio.file.Path;
@@ -64,7 +67,10 @@ record StockServices(IndexUniverses universes, DailyHistory history, BooleanSupp
         CachedDailyHistory history = new CachedDailyHistory(demo ? new BrokerDailySource(context, 0) : new BrokerDailySource(context),
                 new DailyHistoryFiles(setup.folder("history")), connected, clock);
         StockServices services = create(setup.services(), context, history, connected, setup.folder("screener"), clock,
-                demo ? new DemoStockFigures(LocalDate.now(clock)) : new SecMarketFigures(new SecHttp(() -> ""), clock), demo);
+                demo ? new DemoStockFigures(LocalDate.now(clock)) : Watched.market(MarketIntel.get().sources(), SourceCatalog.SEC.id(),
+                        new SecMarketFigures(new SecHttp(() -> ""), clock)), demo);
+        // A check does not wait for it: a whole market takes minutes.
+        if (!demo) MarketIntel.get().sources().alsoCheck(SourceCatalog.SEC.id(), () -> context.worker().execute(services.searches().stocks()::figuresAgain));
         if (connection != null) connection.stateProperty().addListener((observable, before, now) -> {
             if (now != ConnectionController.State.CONNECTED) return;
             setup.services().find(HistoryKeeper.class).ifPresent(HistoryKeeper::wake);

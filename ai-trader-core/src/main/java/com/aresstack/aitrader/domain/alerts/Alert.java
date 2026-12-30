@@ -29,6 +29,9 @@ import java.util.Objects;
 public record Alert(String id, Instrument instrument, Listing listing, AlertCondition condition, String note, String by, String key,
                     boolean repeating, Instant until, boolean on, boolean proposed, Instant created, BigDecimal createdPrice,
                     AlertMemory memory, Instant watchedUntil, AlertHit last) {
+    /** In front of the key of an alarm that one for a whole list keeps for a security on it. */
+    private static final String PART = "list:";
+
     public Alert {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(condition, "condition");
@@ -40,9 +43,9 @@ public record Alert(String id, Instrument instrument, Listing listing, AlertCond
         watchedUntil = watchedUntil == null ? created : watchedUntil;
     }
 
-    /** The security's name; empty when it is about no single one. */
+    /** Whom it is about: the security's name, or for a whole list "Jeder in „Meine Werte“"; empty when it is about anything. */
     public String name() {
-        return instrument == null ? "" : instrument.name();
+        return instrument == null ? condition.about() : instrument.name();
     }
 
     /** Currency its prices are in; empty when unknown. */
@@ -58,6 +61,23 @@ public record Alert(String id, Instrument instrument, Listing listing, AlertCond
     /** Name and condition in one line: "Demo Industrie AG unter 200,00 €". */
     public String line() {
         return name().isEmpty() ? text() : name() + " " + text();
+    }
+
+    /** What has happened last, behind its name: "Demo Industrie AG unter 200,00 €", "Demo Industrie AG: Gewinnmitnahme prüfen". */
+    public String headline() {
+        if (last == null) return line();
+        return name().isEmpty() ? last.headline() : name() + (last.sentence().startsWith(":") ? ": " : " ") + last.headline();
+    }
+
+    /** The key under which this alarm for a whole list keeps the one for a security on it. */
+    public String part(Instrument security) {
+        return PART + id + ":" + security.id();
+    }
+
+    /** The id of the alarm for a whole list that keeps this one; empty when it stands for itself. */
+    public String partOf() {
+        int end = key.startsWith(PART) ? key.indexOf(':', PART.length()) : -1;
+        return end < 0 ? "" : key.substring(PART.length(), end);
     }
 
     /** Set by the user, not by an advisor or a part of the program. */
@@ -93,6 +113,12 @@ public record Alert(String id, Instrument instrument, Listing listing, AlertCond
     public Alert hit(AlertHit hit, AlertMemory newMemory) {
         return new Alert(id, instrument, listing, condition, note, by, key, repeating, until, repeating && on, proposed, created, createdPrice,
                 newMemory, watchedUntil, hit);
+    }
+
+    /** One of its list has reported. Its own notice is that one's, so there is nothing to confirm here, and it goes on. */
+    public Alert reported(AlertHit hit) {
+        return new Alert(id, instrument, listing, condition, note, by, key, repeating, until, on, proposed, created, createdPrice, memory,
+                watchedUntil, hit.confirmed());
     }
 
     public Alert confirmed() {

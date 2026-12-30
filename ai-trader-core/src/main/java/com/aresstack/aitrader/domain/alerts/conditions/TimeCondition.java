@@ -109,6 +109,11 @@ public record TimeCondition(Instant when, String title) implements AlertConditio
             return NEWS;
         }
 
+        /** The clock is the same for all of them. */
+        @Override public boolean takesList() {
+            return false;
+        }
+
         @Override public List<AlertField> fields() {
             return List.of(AlertField.time("when", "Wann, z. B. 14:30"), AlertField.text("title", "Woran", ""));
         }

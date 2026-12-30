@@ -29,7 +29,9 @@ class BusinessTrendTest {
                 new com.aresstack.aitrader.domain.FundamentalFigure[]{figure("Umsatz", "2026e", "300", "Mio. EUR")})));
         BusinessTrend.Row revenue = trend.row(Kind.REVENUE).orElseThrow();
         assertEquals(5, revenue.bars().size());
-        assertEquals(2025, revenue.last().year());
+        assertEquals("2025", revenue.last().time());
+        assertEquals("2025", revenue.last().when());
+        assertFalse(trend.quarters());
         assertEquals("steht", revenue.word());
         assertEquals("Der Umsatz steht", trend.answer());
     }
@@ -49,6 +51,32 @@ class BusinessTrendTest {
         assertEquals("60 Mio. €", debt.value());
         assertEquals("tragbar", debt.word(), "forty percent of the balance sheet belong to the company");
         assertTrue(BusinessTrend.of(figures()).isEmpty());
+    }
+
+    @Test void aCompanyWithoutAWholeYearShowsItsLastQuarterBesideTheSameOneAYearBefore() {
+        BusinessTrend trend = BusinessTrend.of(figures(figure("Umsatz", "Q3 2026", "150", "Mio. USD"), figure("Umsatz", "Q2 2026", "90", "Mio. USD"), figure("Umsatz", "Q3 2025", "100", "Mio. USD"),
+                figure("Jahresüberschuss", "Q3 2026", "30", "Mio. USD"), figure("Jahresüberschuss", "Q2 2026", "-5", "Mio. USD"), figure("Jahresüberschuss", "Q3 2025", "-10", "Mio. USD"),
+                figure("Finanzschulden", "2025", "1", "Mio. USD"), figure("Finanzschulden", "Q3 2026", "300", "Mio. USD")));
+        assertTrue(trend.quarters());
+        assertEquals("Letztes Quartal: Umsatz und Gewinn wachsen", trend.answer());
+        assertEquals(trend.answer(), trend.finding());
+        BusinessTrend.Row revenue = trend.row(Kind.REVENUE).orElseThrow();
+        assertEquals(java.util.List.of("Q3 2025", "Q3 2026"), revenue.bars().stream().map(BusinessTrend.Bar::time).toList());
+        assertEquals("im 3. Quartal 2026", revenue.last().when());
+        assertEquals("+50 % zum Vorjahr", revenue.change(), "never against the quarter before");
+        assertEquals("wieder im Plus", trend.row(Kind.PROFIT).orElseThrow().word());
+        assertEquals("20 %", trend.row(Kind.MARGIN).orElseThrow().value());
+        BusinessTrend.Row debt = trend.row(Kind.DEBT).orElseThrow();
+        assertEquals("300 Mio. $", debt.value(), "what it owes now, not at the end of last year");
+        assertEquals(1, debt.bars().size());
+        assertEquals("tragbar", debt.word(), "two and a half years at the profit of this quarter");
+    }
+
+    @Test void twoQuartersWithALossAreNotTwoYears() {
+        BusinessTrend trend = BusinessTrend.of(figures(figure("Umsatz", "Q3 2026", "100", "Mio. USD"), figure("Umsatz", "Q3 2025", "100", "Mio. USD"),
+                figure("Jahresüberschuss", "Q3 2026", "-20", "Mio. USD"), figure("Jahresüberschuss", "Q3 2025", "-10", "Mio. USD")));
+        assertEquals("Letztes Quartal: Umsatz steht, dazu Verlust", trend.answer());
+        assertEquals("zuletzt Verlust", trend.row(Kind.PROFIT).orElseThrow().word());
     }
 
     @Test void marginsNeedBothFiguresInOneCurrency() {

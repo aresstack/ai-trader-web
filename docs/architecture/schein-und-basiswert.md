@@ -41,7 +41,8 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 
 ## Woher die Antworten kommen
 
-1. Die Kategorie des Brokers sagt, ob das Wertpapier für sich steht (`ProductKinds`, die einzige Stelle dafür).
+1. Die Kategorie des Brokers sagt, ob das Wertpapier für sich steht (`ProductKinds`, die einzige Stelle dafür). Eine Firma,
+   die das Programm selbst kennt (`CompanyDirectory`), ist eine Aktie, auch wenn der Broker sie nicht führt.
 2. Die Produktseite nennt Basispreis, Barriere, Daten und den Basiswert, bei comdirect mit der ISIN im Link.
 3. Steht dort nur ein Name, sucht der Broker danach. Passen mehrere, entscheidet der Nutzer.
 4. ISIN und WKN der Aktie kommen aus den gemeinsamen Stammdaten (`InstrumentMasterData`), denn Analysten, Unternehmensdaten und
@@ -50,6 +51,22 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 Es läuft immer nur ein Nachschlagen, denn eine Produktseite wird mit einem unsichtbaren Browser gelesen. Der Basiswert
 wird für immer gemerkt (`research/product/links.json`), die Bedingungen werden aufgefrischt: täglich bei Produkten ohne
 Ende, weil der Emittent Basispreis und Barriere jeden Tag anpasst, sonst wöchentlich, nach dem Verfall gar nicht mehr.
+
+## Was im Protokoll steht
+
+In der Demo ist alles sofort da. Ob es mit den echten Scheinen genauso geht, zeigt nach dem Login das Protokoll
+(`~/.ai-trader/logs/aitrader-0.log`). Diese Zeilen schreibt `ProductLog`; was der Nutzer besitzt und was es wert ist, steht nie
+darin.
+
+| Zeile | Was sie sagt |
+|---|---|
+| `Demo Call (DEMOW1): Basiswert Demo Corp (DEMOA1), Call, Basispreis 110 USD, bis 19.06.2026, Kurs von Nasdaq (nach 3,4 s)` | Nachgeschlagen und vollständig: einmal je Schein, danach nur beim Auffrischen |
+| `…, es fehlt: Börsenplatz, ISIN (nach 3,4 s)` | Ohne ISIN bleiben Analysten und Unternehmen leer, ohne Börsenplatz fehlt der Kurs der Aktie |
+| `…: Basiswert nicht gefunden (nach 8,1 s), nächster Versuch in 2 min` | Weder der Broker noch die Produktseite nennt ihn |
+| `…: Lage berechnet (nach 1,2 s)` | So lange dauerte es vom Klick bis zum Satz und zu den Zahlen, beim ersten Mal |
+| `…: Für das Papier gibt es gerade keinen Kurs.` | Was der Rechnung fehlt, jeder Grund einmal |
+| `Demo Corp (DEMOA1): Kurs von Tradegate, am eigenen Börsenplatz gibt es keinen aktuellen (nach 0,9 s)` | Ein anderer Handelsplatz springt ein, solange die Heimatbörse geschlossen ist |
+| `…: 3 Nachfolger (nach 2,0 s)` | So lange suchte das Programm nach einem Ersatz |
 
 ## Wie es um einen Schein steht
 
@@ -108,6 +125,33 @@ Handelsplatz für den Schein, etwa ohne Verbindung, wird alle zehn Sekunden wied
 `ProductFigures.of(situation)` liefert dazu die benannten Zahlen („Zeitwert je Tag“, „Gewinnschwelle“, „Knock-out“, „Hebel“ …), je
 mit Text, Erklärung für den Tooltip und Vorzeichen für die Farbe. Was sich nicht berechnen lässt, steht als „–“ da und sagt im
 Tooltip, warum. Eine Tabelle oder ein Werkzeug nimmt diese Texte und schreibt keine eigenen.
+
+### Was die Quartalszahlen aus einem Schein machen
+
+Vor den Zahlen rechnen alle mit einem Sprung, und das macht einen Optionsschein teurer. Am nächsten Morgen ist dieser Aufschlag
+weg, egal was die Firma gemeldet hat. Deshalb kann ein Call fallen, obwohl die Aktie gestiegen ist. `ReportOutcome` rechnet das aus:
+
+```java
+Optional<ReportOutcome> outcome = upcomingEvent.outcome(situation);          // ein Termin aus UpcomingEvents
+ReportOutcome.of(situation, ersterTagMitReaktion, ueblicherSprungInProzent); // dasselbe ohne Termin
+```
+
+| Text | Beispiel |
+|---|---|
+| `sentence()` | „Erst wenn die Aktie danach um etwa 1 % steigt, ist der Schein mehr wert als jetzt.“ Vor einem Kauf: „Kaufst du vorher, muss die Aktie danach um etwa 1,5 % steigen, damit du im Plus bist.“ |
+| `amounts()` | „jetzt 996 €, danach bei +6,9 % etwa 1.248 €, ohne Bewegung etwa 951 €, bei −6,9 % etwa 693 €“ |
+| `rows()` | dieselben drei Fälle als Tabelle, mit dem Unterschied zu jetzt |
+| `reason()` | warum er auch ohne Bewegung verliert; leer bei einem Schein, der das nicht tut |
+
+- Der übliche Sprung ist der mittlere der letzten acht Berichte, also ist jeder zweite größer.
+- Wie viel von der erwarteten Schwankung wegfällt, hängt vom Sprung und von der Restlaufzeit ab: Bis zum letzten Tag zählen die
+  Quadrate aller Schwankungen zusammen, die des Berichtstags ist eine davon. Je kürzer der Schein läuft, desto mehr fällt weg, höchstens
+  die Hälfte. Das ist eine Schätzung, und alle Sätze sagen „etwa“.
+- Liegt der Knock-out in Reichweite, steht das zuerst da.
+- Es gibt keine Antwort, wenn niemand den üblichen Sprung kennt, ein Kurs fehlt oder der Schein vorher ausläuft.
+
+Die Rechnung steht im Ereigniskalender („Was das für dich heißt“), im Orderfenster, in der Meldung „Quartalszahlen in 3 Tagen“, in der
+Positionsüberwachung und bei `product_read`.
 
 ## Die kleine Ansicht
 
@@ -199,8 +243,8 @@ arbeitet, steht nur in `PanelKind`:
 
 Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
 gemeinsame Rahmen (`InstrumentPanelFrame` mit `ShownInstrument`): Er gibt dem Fenster in `selectionChanged` schon die
-Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nur dem
-Kennzahlen-Chart; der Chart sucht sich den besten selbst (`HistoricalChartView.venueProperty`).
+Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nur dem Fenster
+„Unternehmen“; der Chart sucht sich den besten selbst (`HistoricalChartView.venueProperty`).
 
 - **Das Instrument des Fensters bleibt der Schein.** Kürzel, Stern, Verknüpfung und Rechtsklick gehören ihm. Nur was das
   Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo
@@ -274,7 +318,7 @@ Nutzers darauf gemeint, ohne Angabe alle, auch die im Übungskonto.
 
 | Werkzeug | Antwortet auf |
 |---|---|
-| `product_read` | Wie steht mein Schein da? Bedingungen, Bestand, der Satz zur Lage, nächste Quartalszahlen, Kennzahlen, „was wäre, wenn“ |
+| `product_read` | Wie steht mein Schein da? Bedingungen, Bestand, der Satz zur Lage, nächste Quartalszahlen und was sie aus dem Schein machen, Kennzahlen, „was wäre, wenn“ |
 | `product_what_if` | Was wird daraus, wenn die Aktie 5 % fällt (`change_percent`) oder bei 95 € steht (`price`)? Und wo muss sie stehen, damit der Schein 2 € bringt (`product_price`)? |
 | `product_switch` | Halten, verkaufen oder wechseln? Die drei Wege nebeneinander, mit bis zu drei Nachfolgern und den Kosten |
 
@@ -295,7 +339,7 @@ einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit de
 |---|---|---|
 | Der letzte Tag rückt näher | „Noch 10 Tage: Call auf Demo Chemie AG“ mit dem Satz zur Lage | 30, 10 und 3 Tage vorher |
 | Der Zeitwert schmilzt schnell | „Zeitwert schmilzt: …“ mit dem Verlust je Tag in Euro und Prozent | ab 1,5 % am Tag |
-| Quartalszahlen vor dem letzten Tag | Termin, üblicher Kurssprung und was der Schein danach in beide Richtungen wert wäre | 3 Tage vorher |
+| Quartalszahlen vor dem letzten Tag | Termin, üblicher Kurssprung und [was der Schein danach bringt](#was-die-quartalszahlen-aus-einem-schein-machen): nach oben, nach unten und ohne Bewegung | 3 Tage vorher |
 | Niemand stellt einen Geldkurs | „Kein Geldkurs: …“; bleibt stehen, bis es wieder einen gibt | an, nach 5 Minuten in der Handelszeit |
 | Der Knock-out ist nah | ein gewöhnlicher [Kursalarm](kursalarme.md) der Art `knock_out`, mit Linie im Chart der Aktie | ab 5 % Abstand |
 
