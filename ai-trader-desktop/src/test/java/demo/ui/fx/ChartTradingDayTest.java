@@ -99,7 +99,7 @@ class ChartTradingDayTest {
             // The finished day is seen as a whole, with the trading before and after it on a faint band.
             assertEquals(market.size(), (int) onFx(() -> chart.visibleSlots()));
             assertEquals(2, (int) onFx(() -> bands(chart)));
-            String expected = DateTimeFormatter.ofPattern("EE, dd.MM.", Locale.GERMAN).format(day);
+            String expected = DateTimeFormatter.ofPattern("EE dd.MM.", Locale.GERMAN).format(day);
             Label title = onFx(() -> (Label) view[0].lookup("#chart-day"));
             assertEquals(expected, onFx(title::getText));
             assertTrue(onFx(title::isVisible));

@@ -199,7 +199,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** The trading day on screen as text beside the price; empty while another range is chosen. */
     private final javafx.beans.property.StringProperty dayText = new javafx.beans.property.SimpleStringProperty("");
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EE, dd.MM.", java.util.Locale.GERMAN);
+    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EE dd.MM.", java.util.Locale.GERMAN);
     /** The period the provider's candles really have; differs from the selected one when it answers coarser. */
     private AggregationPeriod deliveredPeriod;
     /** Second candles ask anew regularly, so their range never outgrows what the provider delivers. */
