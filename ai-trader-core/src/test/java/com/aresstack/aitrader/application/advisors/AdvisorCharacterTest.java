@@ -26,6 +26,16 @@ class AdvisorCharacterTest {
     }
 
     @Test
+    void everybodyMayCalculateAndTheResearchAdvisorIsToldThatItIsTheirWork() {
+        LocalDate today = LocalDate.of(2026, 12, 30);
+        for (Advisor advisor : Advisor.staff()) {
+            assertTrue(AdvisorBrief.of(advisor, today, true).contains("python_run"), advisor.id());
+            assertFalse(AdvisorBrief.of(advisor, today, false).contains("python_run"), "without tools there is no Python");
+            assertTrue(AdvisorBrief.of(advisor, today, true).contains("Das Rechnen ist deine eigentliche Arbeit") == advisor.id().equals(Advisor.RESEARCH), advisor.id());
+        }
+    }
+
+    @Test
     void anAdvisorWithoutCharacterKeepsThePlainBrief() {
         Advisor plain = new Advisor("test", "Test", "Testberater", "Nichts.", Advisor.Answer.MODEL);
         assertFalse(AdvisorBrief.of(plain, LocalDate.of(2026, 12, 28)).contains("Deine Rolle"));

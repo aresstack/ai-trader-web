@@ -139,6 +139,7 @@ class IndexAutoUpdateTest {
 
     @Test void technicalMessagesBecomePlainGerman() {
         assertTrue(IndexAutoUpdate.describe("Chromium distribution 'msedge' is not found").contains("Microsoft Edge"));
+        assertTrue(IndexAutoUpdate.describe("Chromium distribution 'chrome' is not found").contains("Google Chrome"));
         assertTrue(IndexAutoUpdate.describe("Only 2 index entries were found across all Comdirect filters").contains("Seite"));
         assertTrue(IndexAutoUpdate.describe("Timeout 45000ms exceeded.").contains("nicht erreichbar"));
         assertEquals("Die Comdirect-Daten konnten nicht gelesen werden.", IndexAutoUpdate.describe(null));

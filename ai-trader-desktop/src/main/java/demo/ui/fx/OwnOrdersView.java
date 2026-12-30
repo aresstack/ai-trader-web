@@ -4,12 +4,19 @@ import com.aresstack.aitrader.application.OrderFilter;
 import com.aresstack.aitrader.application.OwnOrderBook;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.OrderExecution;
+import com.aresstack.aitrader.domain.practice.PracticeOrder;
+import demo.ui.fx.account.InstrumentNames;
 import demo.ui.fx.account.OrderText;
 import demo.ui.fx.account.OwnOrdersController;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
@@ -17,31 +24,46 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Read-only list of the user's own orders with a detail area for the single executions. Filters
- * by state and, optionally, by the instrument selected in the workspace. Double-click or Enter
- * selects the order's instrument; nothing here changes an order.
+ * The user's own orders of the chosen depot. Filters by state and, optionally, by the instrument
+ * selected in the workspace. Double-click or Enter selects the order's instrument. Selecting an order
+ * shows its executions below, and what can be done with it: changing and cancelling go through the
+ * {@link OrderDesk} and its question, and stay greyed out where the depot takes no orders.
  */
 public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private final OwnOrdersController controller;
     private final demo.ui.fx.ui.CompactComboBox<OrderFilter> filter =
             new demo.ui.fx.ui.CompactComboBox<OrderFilter>(OrderFilter::label);
     private final demo.ui.fx.ui.ToggleIconButton onlySelected = new demo.ui.fx.ui.ToggleIconButton(
-            demo.ui.fx.toolwindow.Icons.FILTER, "Nur Orders des ausgewählten Instruments");
+            demo.ui.fx.toolwindow.Icons.FILTER, "Nur Orders des ausgewählten Wertpapiers");
     private final TableView<BrokerOrder> table = new TableView<BrokerOrder>();
     private final TableView<OrderExecution> executions = new TableView<OrderExecution>();
     private final Label detail = new Label();
+    private final IconButton changeButton = new IconButton(Icons.SLIDERS, "Order ändern");
+    private final IconButton cancelButton = new IconButton(Icons.CLOSE, "Order streichen");
+    /** Say why a button is greyed out; a disabled button itself shows no tooltip. */
+    private final Tooltip locked = new Tooltip();
+    private final HBox buttons = new HBox(2, changeButton, cancelButton);
+    private final HBox about = new HBox(8, detail, buttons);
+    private final VBox details = new VBox(2, about, executions);
+    private final SplitPane split = new SplitPane(table);
     private final Label status = new Label();
     private final Set<String> changed = new HashSet<String>();
     private final ListChangeListener<BrokerOrder> orderListener = change -> show();
@@ -55,20 +77,32 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         return thread;
     });
     private OrderFlow.Asker asker = new FxOrderAsker(() -> getScene() == null ? null : getScene().getWindow());
+    private InstrumentNames names;
+    /** The practice orders by id, for what the bank's form of an order cannot say. */
+    private Map<String, PracticeOrder> practiceOrders = Map.of();
+    private TableColumns columns;
+    private TableColumn<BrokerOrder, String> hint;
     private Consumer<String> onInstrument = id -> { };
     private String selectedInstrument;
 
     public OwnOrdersView(OwnOrdersController controller) {
+        this(controller, null);
+    }
+
+    /** @param names of the instruments; without it the orders show the ids the broker sent */
+    public OwnOrdersView(OwnOrdersController controller, InstrumentNames names) {
         this.controller = controller;
+        this.names = names;
+        if (names != null) names.onChange(this::namesArrived);
         setId("own-orders");
         filter.setId("own-orders-filter");
+        filter.setAccessibleText("Welche Orders gezeigt werden");
         filter.getItems().setAll(OrderFilter.values());
         filter.setValue(OrderFilter.ALL);
         filter.valueProperty().addListener((observable, oldValue, value) -> show());
         onlySelected.setId("own-orders-only-selected");
         onlySelected.selectedProperty().addListener((observable, oldValue, value) -> show());
-        demo.ui.fx.ui.IconButton refresh = new demo.ui.fx.ui.IconButton(
-                demo.ui.fx.toolwindow.Icons.REFRESH, "Orders neu laden");
+        IconButton refresh = demo.ui.fx.present.AdvisorMay.press(new IconButton(Icons.REFRESH, "Orders neu laden"));
         refresh.setOnAction(event -> controller.refresh());
         demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(filter, onlySelected).spacer();
         top.getChildren().add(refresh);
@@ -77,12 +111,17 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         configureExecutions();
         detail.setId("own-orders-detail");
         detail.setWrapText(true);
-        detail.setPadding(new Insets(4, 6, 2, 6));
-        VBox details = new VBox(2, detail, executions);
-        VBox.setVgrow(executions, javafx.scene.layout.Priority.ALWAYS);
-        SplitPane split = new SplitPane(table, details);
+        detail.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(detail, Priority.ALWAYS);
+        about.setPadding(new Insets(4, 6, 2, 6));
+        about.setAlignment(Pos.TOP_LEFT);
+        changeButton.setId("own-orders-change");
+        cancelButton.setId("own-orders-cancel");
+        changeButton.setOnAction(event -> change(table.getSelectionModel().getSelectedItem()));
+        cancelButton.setOnAction(event -> cancel(table.getSelectionModel().getSelectedItem()));
+        buttons.setMinWidth(Region.USE_PREF_SIZE);
+        VBox.setVgrow(executions, Priority.ALWAYS);
         split.setOrientation(Orientation.VERTICAL);
-        split.setDividerPositions(0.66);
         setCenter(split);
         status.setId("own-orders-status");
         status.getStyleClass().add("panel-status");
@@ -120,21 +159,36 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
 
     private void configureTable() {
         table.setId("own-orders-table");
-        table.getColumns().add(column("Order-ID", order -> order.id(), 80));
-        table.getColumns().add(column("Instrument", order -> OrderText.text(order.instrumentId()), 100));
-        table.getColumns().add(column("Seite", order -> OrderText.side(order.side()), 72));
-        table.getColumns().add(column("Typ", order -> OrderText.text(order.type()), 60));
-        table.getColumns().add(typed("Menge", BrokerOrder::quantity, OrderText::quantity, 64));
-        table.getColumns().add(typed("Limit", BrokerOrder::limit, OrderText::price, 64));
-        table.getColumns().add(typed("Stop", BrokerOrder::stop, OrderText::price, 64));
-        table.getColumns().add(column("Handelsplatz", order -> OrderText.text(order.exchangeId()), 100));
-        table.getColumns().add(column("Gültigkeit", order -> OrderText.text(order.validity()), 80));
-        table.getColumns().add(column("Zustand", OrderText::state, 170));
-        table.getColumns().add(typed("Ausgeführt", BrokerOrder::executedQuantity, OrderText::quantity, 92));
-        table.getColumns().add(typed("Ø Ausf.-Preis", BrokerOrder::averageExecutionPrice, OrderText::price, 100));
-        table.getColumns().add(typed("Erstellt", BrokerOrder::created, OrderText::time, 128));
-        table.getColumns().add(typed("Geändert", BrokerOrder::modified, OrderText::time, 128));
-        table.setPlaceholder(new Label("Keine Orders."));
+        TableColumn<BrokerOrder, String> name = column("Wertpapier", this::name, 150);
+        TableColumn<BrokerOrder, String> side = column("Seite", order -> OrderText.side(order.side()), 72);
+        TableColumn<BrokerOrder, String> type = column("Typ", order -> OrderText.text(order.type()), 60);
+        TableColumn<BrokerOrder, java.math.BigDecimal> quantity = typed("Menge", BrokerOrder::quantity, OrderText::quantity, 64);
+        TableColumn<BrokerOrder, java.math.BigDecimal> limit = typed("Limit", BrokerOrder::limit, OrderText::price, 64);
+        TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stop", BrokerOrder::stop, OrderText::price, 64);
+        TableColumn<BrokerOrder, String> state = column("Zustand", OrderText::state, 120);
+        // Without room for the state, the price says that an order is over; otherwise it would look like a waiting one.
+        TableColumn<BrokerOrder, String> price = column("Preis",
+                order -> state.isVisible() || !over(order) ? OrderText.condition(order) : OrderText.status(order.status()), 90);
+        state.visibleProperty().addListener((observable, before, visible) -> table.refresh());
+        TableColumn<BrokerOrder, java.math.BigDecimal> average = typed("Ø Ausf.-Preis", BrokerOrder::averageExecutionPrice, OrderText::price, 100);
+        hint = column("Hinweis", this::hint, 200);
+        TableColumn<BrokerOrder, java.time.Instant> created = typed("Erstellt", BrokerOrder::created, OrderText::time, 128);
+        TableColumn<BrokerOrder, String> venue = column("Handelsplatz", this::venue, 100);
+        TableColumn<BrokerOrder, String> validity = column("Gültigkeit", order -> OrderText.text(order.validity()), 80);
+        TableColumn<BrokerOrder, java.math.BigDecimal> executed = typed("Ausgeführt", BrokerOrder::executedQuantity, OrderText::quantity, 92);
+        TableColumn<BrokerOrder, java.time.Instant> modified = typed("Geändert", BrokerOrder::modified, OrderText::time, 128);
+        TableColumn<BrokerOrder, String> id = column("Order-Nr.", BrokerOrder::id, 80);
+        table.getColumns().addAll(List.of(name, side, quantity, price, state, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
+        columns = TableColumns.of(table, "own-orders").always(side, quantity, price).fills(name, 110)
+                .optional(state, hint, created, type, venue, validity, average, limit, stop, executed, modified, id)
+                .numbers(quantity, price, limit, stop, average, executed).offAtFirst(limit, stop, average, executed, modified, id)
+                .explain(price, "Der Preis, zu dem die Order ausgeführt wurde, oder der, auf den sie wartet.")
+                .explain(stop, "Preis, ab dem die Order auslöst.")
+                .explain(average, "Durchschnittlicher Preis der Ausführungen.")
+                .explain(hint, "Worauf die Order gerade wartet, oder woher die Idee kam.")
+                .explain(id, "Nummer der Order bei der Bank.");
+        columns.show(hint, false);
+        columns.install();
         table.setRowFactory(ignored -> {
             TableRow<BrokerOrder> row = new TableRow<BrokerOrder>() {
                 @Override protected void updateItem(BrokerOrder item, boolean empty) {
@@ -148,19 +202,20 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
                     pick(row.getItem());
                 }
             });
-            MenuItem select = new MenuItem("Instrument auswählen");
+            MenuItem select = new MenuItem("Wertpapier auswählen");
             select.setOnAction(event -> pick(row.getItem()));
             MenuItem change = new MenuItem("Ändern…");
             change.setOnAction(event -> change(row.getItem()));
             MenuItem cancel = new MenuItem("Streichen…");
             cancel.setOnAction(event -> cancel(row.getItem()));
-            // Greyed out where it cannot work: a locked desk, or an order that is no longer open.
-            javafx.beans.binding.BooleanBinding notPossible = javafx.beans.binding.Bindings.createBooleanBinding(
-                    () -> !modifiable(row.getItem()), desk, row.itemProperty());
-            change.disableProperty().bind(notPossible);
-            cancel.disableProperty().bind(notPossible);
+            ContextMenu menu = new ContextMenu(select, change, cancel);
+            // Greyed out where it cannot work: a depot that takes no orders, or an order that is no longer open.
+            menu.setOnShowing(event -> {
+                change.setDisable(!modifiable(row.getItem()));
+                cancel.setDisable(!modifiable(row.getItem()));
+            });
             row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty())
-                    .then((ContextMenu) null).otherwise(new ContextMenu(select, change, cancel)));
+                    .then((ContextMenu) null).otherwise(menu));
             return row;
         });
         table.setOnKeyPressed(event -> {
@@ -180,9 +235,54 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         executions.setPrefHeight(110);
     }
 
+    /** Whether the order ended without being executed. */
+    private static boolean over(BrokerOrder order) {
+        return switch (order.status()) {
+            case CANCELED, REJECTED, EXPIRED, EXPIRED_IMMEDIATE -> true;
+            default -> false;
+        };
+    }
+
     /** Let the list change and cancel open orders through the order desk; locked desks leave both greyed out. */
     public void attachOrderDesk(OrderDesk value) {
         desk.set(value);
+        show();
+    }
+
+    private void namesArrived() {
+        table.refresh();
+        columns.refresh();
+        showDetail(table.getSelectionModel().getSelectedItem());
+    }
+
+    private String name(BrokerOrder order) {
+        return names == null ? OrderText.text(order.instrumentId()) : names.name(order.instrumentId());
+    }
+
+    private String venue(BrokerOrder order) {
+        PracticeOrder practice = practiceOrders.get(order.id());
+        return OrderText.text(practice == null ? order.exchangeId() : practice.terms().listing().venue());
+    }
+
+    private String hint(BrokerOrder order) {
+        PracticeOrder practice = practiceOrders.get(order.id());
+        return practice == null ? "" : practice.waitingFor().isBlank() ? practice.origin() : practice.waitingFor();
+    }
+
+    /** What the practice account knows about its orders beyond the common form. */
+    private void readPracticeOrders() {
+        OrderDesk current = desk.get();
+        boolean practising = current != null && current.practising();
+        columns.show(hint, practising);
+        Map<String, PracticeOrder> found = new HashMap<>();
+        if (practising) {
+            try {
+                current.practiceBroker().orElseThrow().practiceOrders(current.account()).forEach(order -> found.put(order.id(), order));
+            } catch (IllegalArgumentException deleted) {
+                // The account has just been deleted; the list is on its way.
+            }
+        }
+        practiceOrders = found;
     }
 
     /** How the list asks before sending; tests answer without a dialog. */
@@ -215,6 +315,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     }
 
     private void show() {
+        readPracticeOrders();
         BrokerOrder previous = table.getSelectionModel().getSelectedItem();
         String instrument = onlySelected.isSelected() ? selectedInstrument : null;
         if (onlySelected.isSelected() && instrument == null) {
@@ -222,8 +323,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         } else {
             table.getItems().setAll(OwnOrderBook.filter(controller.orders(), filter.getValue(), instrument));
         }
-        table.setPlaceholder(new Label(controller.orders().isEmpty() ? "Keine Orders."
-                : "Keine Orders für diesen Filter."));
+        table.setPlaceholder(placeholder());
         if (previous != null) {
             table.getItems().stream().filter(order -> order.id().equals(previous.id())).findFirst()
                     .ifPresent(order -> table.getSelectionModel().select(order));
@@ -231,12 +331,31 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         showDetail(table.getSelectionModel().getSelectedItem());
     }
 
+    private EmptyState placeholder() {
+        if (!controller.orders().isEmpty()) return new EmptyState(Icons.FILTER, "Keine Orders für diesen Filter.");
+        EmptyState empty = new EmptyState(Icons.LIST, "Keine Orders.");
+        return desk.get() != null && desk.get().practising() && desk.get().open()
+                ? empty.reason("Rechtsklick auf ein Wertpapier, dann „Im Übungskonto kaufen“.") : empty;
+    }
+
     private void showDetail(BrokerOrder order) {
         if (order == null) {
-            detail.setText("Order auswählen, um die Ausführungen zu sehen.");
+            split.getItems().remove(details);
             executions.getItems().clear();
             return;
         }
+        if (!split.getItems().contains(details)) {
+            split.getItems().add(details);
+            split.setDividerPositions(0.66);
+        }
+        boolean open = OrderFilter.OPEN.matches(order);
+        buttons.setVisible(open);
+        buttons.setManaged(open);
+        changeButton.setDisable(!modifiable(order));
+        cancelButton.setDisable(!modifiable(order));
+        locked.setText(desk.get() == null ? "Orderaufgabe gesperrt" : desk.get().lockReason());
+        if (open && changeButton.isDisabled()) Tooltip.install(buttons, locked);
+        else Tooltip.uninstall(buttons, locked);
         BrokerOrder.FillState fill = order.fillState();
         String state = switch (fill) {
             case FULL -> "vollständig ausgeführt";
@@ -244,11 +363,14 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             case NONE -> "nicht ausgeführt";
             case UNKNOWN -> "Ausführungsstand unbekannt";
         };
-        detail.setText("Order " + order.id() + " · " + OrderText.status(order.status()) + " · " + state + " · "
+        boolean practice = practiceOrders.containsKey(order.id());
+        String title = practice ? "Übung: " + OrderText.side(order.side()) + " " + name(order) : "Order " + order.id();
+        String hint = hint(order);
+        detail.setText(title + " · " + OrderText.status(order.status()) + " · " + state + " · "
                 + OrderText.quantity(order.executedQuantity()) + " von " + OrderText.quantity(order.quantity())
-                + " · " + order.executions().size()
-                + (order.executions().size() == 1 ? " Ausführung" : " Ausführungen"));
+                + (hint.isBlank() ? "" : "\n" + hint));
         executions.getItems().setAll(order.executions());
+        executions.setVisible(!order.executions().isEmpty());
     }
 
     private void markChanged(List<OwnOrderBook.Change> value) {
