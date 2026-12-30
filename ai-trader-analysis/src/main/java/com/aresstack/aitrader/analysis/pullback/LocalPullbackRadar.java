@@ -320,6 +320,15 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         return () -> later(() -> end(exam));
     }
 
+    @Override public void askAgain() {
+        later(() -> {
+            causes.askAgain();
+            // The sentence of the language model was written about what was known then.
+            for (Exam exam : exams) exam.writerAsked = false;
+            refresh(0);
+        });
+    }
+
     @Override public void mark(Pullback pullback, PullbackMark.Kind kind) {
         later(() -> {
             List<PullbackMark> kept = new ArrayList<>(marks());

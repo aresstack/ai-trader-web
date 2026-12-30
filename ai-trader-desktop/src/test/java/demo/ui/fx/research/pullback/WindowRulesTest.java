@@ -11,7 +11,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackMark;
 import com.aresstack.aitrader.domain.pullback.PullbackReview;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
-import demo.ui.fx.ui.KeyPage;
+import demo.ui.fx.research.sources.SourceCatalog;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -66,9 +66,11 @@ class WindowRulesTest {
         assertEquals(List.of("a", "b", "d"), CauseBox.numbered(finding).stream().map(CauseReport::headline).toList());
     }
 
-    @Test void aMissingKeyLeadsToThePageWhereItIsToBeHad() {
-        assertEquals(Optional.of(KeyPage.FINNHUB), CauseBox.key(List.of("Demo Wire: nicht erreichbar", "Finnhub: kein Schlüssel hinterlegt", "Marketaux: kein Schlüssel hinterlegt")));
-        assertEquals(Optional.empty(), CauseBox.key(List.of("Finnhub: antwortet nicht")));
+    @Test void aSilentSourceTheUserCanSetUpIsNamed() {
+        assertEquals(Optional.of(SourceCatalog.FINNHUB), CauseBox.lacking(List.of("Demo Wire: nicht erreichbar", "Marketaux: KeePass ist noch nicht mit dem Programm gekoppelt",
+                "Finnhub: in KeePass fehlt der Eintrag „Finnhub“ mit dem Schlüssel")));
+        assertEquals(Optional.of(SourceCatalog.MARKETAUX), CauseBox.lacking(List.of("Marketaux: das Tageskontingent ist verbraucht")), "whether there is anything to do, its access says");
+        assertEquals(Optional.empty(), CauseBox.lacking(List.of("Demo Wire: nicht erreichbar", "SEC: nicht lesbar")));
     }
 
     private static PullbackReview review(PullbackMark.Kind kind, int sessions, double percent, LocalDate day) {

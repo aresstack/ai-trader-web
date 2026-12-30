@@ -19,6 +19,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -30,6 +31,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Menu;
 import javafx.scene.input.MouseButton;
 import javafx.scene.robot.Robot;
+import javafx.scene.text.Text;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -128,6 +130,37 @@ class PullbackWindowTest {
         return table.lookupAll(".scroll-bar").stream().anyMatch(node -> node instanceof ScrollBar bar && bar.getOrientation() == Orientation.HORIZONTAL && bar.isVisible());
     }
 
+    /** What a label really draws: the text, or what is left of it before the dots. */
+    private static String drawn(Label label) {
+        return label.lookup(".text") instanceof Text text ? text.getText() : "";
+    }
+
+    /** On a notebook the tile is small. Which company it is about can still be read, in the list and above the detail. */
+    private void smallScreen() throws Exception {
+        onFx(() -> {
+            desk.stage().setWidth(1366);
+            desk.stage().setHeight(728);
+            return null;
+        });
+        Thread.sleep(900);
+        onFx(() -> {
+            Label name = (Label) control("pullback-name", Label.class).orElseThrow();
+            assertEquals(name.getText(), drawn(name), "above the detail");
+            List<Label> names = table().lookupAll(".stock-name").stream().map(Label.class::cast).filter(label -> !label.getText().isEmpty() && label.getWidth() > 0).toList();
+            assertTrue(names.size() >= 5, "rows on screen: " + names.size());
+            for (Label one : names) assertEquals(one.getText(), drawn(one).replace('\n', ' '), "in the list, " + one.getWidth() + " wide");
+            assertFalse(sideways(table()));
+            return null;
+        });
+        desk.shot("pullback-window-small.png");
+        onFx(() -> {
+            desk.stage().setWidth(1920);
+            desk.stage().setHeight(1080);
+            return null;
+        });
+        Thread.sleep(300);
+    }
+
     private static boolean selected(String toggle) throws Exception {
         return onFx(() -> control(toggle, ToggleButton.class).orElseThrow().isSelected());
     }
@@ -182,6 +215,7 @@ class PullbackWindowTest {
         Thread.sleep(700);
         assertFalse(onFx(() -> sideways(table())), "in the place it opens in, nothing has to be scrolled sideways");
         desk.shot("pullback-window-tile.png");
+        smallScreen();
         desk.run(new WorkspaceCommand.MaximizePanel(panel, true));
 
         choose("pullback-span", "1 Woche");

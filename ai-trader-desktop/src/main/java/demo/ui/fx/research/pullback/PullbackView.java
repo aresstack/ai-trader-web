@@ -732,6 +732,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
             @Override public void browse(String url) {
                 MarketIntelUi.browse(url);
             }
+
+            @Override public void again() {
+                desk.radar().askAgain();
+            }
         };
     }
 

@@ -19,7 +19,6 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.util.EnumMap;
@@ -63,9 +62,6 @@ final class DetailHead extends VBox {
         this.acts = acts;
         getStyleClass().add("detail-head");
         name.setId("pullback-name");
-        name.setMinHeight(0);
-        HBox.setHgrow(name, Priority.ALWAYS);
-        name.setMaxWidth(Double.MAX_VALUE);
         watch.setId("pullback-watch");
         watch.setOnAction(event -> acts.watch(watch.isSelected()));
         dismiss.setId("pullback-dismiss");
@@ -77,11 +73,11 @@ final class DetailHead extends VBox {
         trade.getItems().add(new MenuItem(""));
         trade.setOnShowing(event -> trade.getItems().setAll(acts.menu()));
         AdvisorMay.open(trade, acts::menu);
-        HBox title = new HBox(6, name, watch, dismiss, trade);
-        title.setAlignment(Pos.TOP_LEFT);
+        HBox buttons = new HBox(6, watch, dismiss, trade);
+        buttons.setAlignment(Pos.CENTER_LEFT);
         for (PullbackSpan span : PullbackSpan.values()) changes.getChildren().add(span(span));
         verdict.setId("pullback-verdict");
-        getChildren().addAll(title, about, new HeadFigures(price, when, changes), verdict);
+        getChildren().addAll(new HeadLayout(name, buttons, about, price, when, changes), verdict);
     }
 
     private Button span(PullbackSpan span) {

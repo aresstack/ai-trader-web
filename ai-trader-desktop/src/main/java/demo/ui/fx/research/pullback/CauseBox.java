@@ -6,8 +6,10 @@ import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackCause;
+import com.aresstack.aitrader.application.sources.DataSource;
 import demo.ui.fx.present.AdvisorMay;
-import demo.ui.fx.ui.KeyPage;
+import demo.ui.fx.research.sources.SourceCatalog;
+import demo.ui.fx.setup.access.AccessHint;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -20,6 +22,7 @@ import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -32,6 +35,8 @@ final class CauseBox extends VBox {
     /** Reports shown for one reason; further ones say the same again. */
     private static final int PER_CAUSE = 2;
     private static final int CAUSES = 3;
+    /** Providers of reports the user has to set up, the one with the most reports first. */
+    private static final List<DataSource> SET_UP = List.of(SourceCatalog.FINNHUB, SourceCatalog.MARKETAUX);
 
     /** Opens reports. */
     interface Reader {
@@ -40,6 +45,9 @@ final class CauseBox extends VBox {
 
         /** Opens the page of a report in the browser. */
         void browse(String url);
+
+        /** Looks for the reasons once more: a source that was silent answers now. */
+        void again();
     }
 
     private final ReasonWords words;
@@ -50,7 +58,8 @@ final class CauseBox extends VBox {
     private final Hyperlink more = new Hyperlink();
     private final VBox others = new VBox(4);
     private final Label silent = PullbackUi.wrapped("", "caption");
-    private final Hyperlink key = KeyPage.link();
+    private final VBox access = new VBox();
+    private DataSource lacking;
     private CauseFinding shown;
     private List<CauseReport> numbered = List.of();
     private boolean open;
@@ -75,7 +84,7 @@ final class CauseBox extends VBox {
             fillOthers();
         });
         AdvisorMay.press(more);
-        getChildren().addAll(head, none, causes, more, others, silent, key);
+        getChildren().addAll(head, none, causes, more, others, silent, access);
     }
 
     /** The reports behind the reasons in the order of their numbers. */
@@ -125,12 +134,25 @@ final class CauseBox extends VBox {
         boolean missing = shown.state() == CauseFinding.State.NONE && !shown.silent().isEmpty();
         silent.setText(missing ? "Nicht befragt: " + String.join("; ", shown.silent()) : "");
         PullbackUi.show(silent, missing);
-        KeyPage.show(key, missing ? key(shown.silent()) : Optional.empty());
+        lead(missing ? lacking(shown.silent()).orElse(null) : null);
     }
 
-    /** Where the first missing key is to be had. */
-    static Optional<KeyPage.Page> key(List<String> silent) {
-        return Stream.of(KeyPage.FINNHUB, KeyPage.MARKETAUX).filter(page -> silent.stream().anyMatch(text -> text.contains(page.provider()) && text.contains("chlüssel"))).findFirst();
+    /** The first silent source the user can do something about; whether it really waits for him, its access knows. */
+    static Optional<DataSource> lacking(List<String> silent) {
+        return SET_UP.stream().filter(source -> silent.stream().anyMatch(text -> text.startsWith(source.name() + ":"))).findFirst();
+    }
+
+    /** One click to where the source is set up. */
+    private void lead(DataSource source) {
+        PullbackUi.show(access, source != null);
+        if (Objects.equals(lacking, source)) return;
+        lacking = source;
+        access.getChildren().clear();
+        if (source == null) return;
+        // Why the source was silent stands above already.
+        AccessHint hint = AccessHint.of(source.id(), "").then(reader::again);
+        hint.setStyle("-fx-padding: 0;");
+        access.getChildren().add(hint);
     }
 
     private void fillOthers() {

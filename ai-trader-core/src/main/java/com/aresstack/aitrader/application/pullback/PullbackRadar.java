@@ -51,6 +51,10 @@ public interface PullbackRadar {
     default void wish(PullbackUniverse universe, PullbackSpan span, Collection<String> isins) {
     }
 
+    /** Look for the reasons once more: the user has set up a source, or one that was silent answers again. */
+    default void askAgain() {
+    }
+
     /** One stock with everything there is to know; empty when it has no price history. Blocking. */
     Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span);
 

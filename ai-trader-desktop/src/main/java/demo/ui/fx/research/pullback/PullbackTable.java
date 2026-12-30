@@ -195,7 +195,7 @@ final class PullbackTable {
 
     private final class NameCell extends NodeCell<TwoLines> {
         NameCell() {
-            super(new TwoLines(false), (lines, row) -> {
+            super(new TwoLines(false).keepsFirstWhole(), (lines, row) -> {
                 lines.show(row.stock().name(), row.stock().sector());
                 boolean watched = row.mark() != null && row.mark().kind() == PullbackMark.Kind.WATCHED;
                 lines.first.setGraphic(watched ? Icons.of(Icons.EYE, 11) : null);
@@ -264,7 +264,7 @@ final class PullbackTable {
 
     private final class ReasonCell extends NodeCell<TwoLines> {
         ReasonCell() {
-            super(new TwoLines(false), (lines, row) -> lines.show(words.kind(row), words.said(row)));
+            super(new TwoLines(false).keepsFirstWhole(), (lines, row) -> lines.show(words.kind(row), words.said(row)));
         }
 
         @Override protected void updateItem(Pullback row, boolean empty) {

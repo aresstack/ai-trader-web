@@ -33,6 +33,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -253,6 +254,25 @@ class LocalPullbackRadarTest {
         assertEquals(first.rows().size(), again.rows().size());
         assertEquals(requests, asked.size());
         assertEquals(again.rows().size(), radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 10).rows().size());
+    }
+
+    @Test void aSourceTheUserHasJustSetUpIsAskedAtOnce() {
+        Instrument seventh = new Instrument("ID-" + isin(7), "Demo 7", "NYSE", "USD", isin(7), "", BigDecimal.ONE, List.of());
+        assertEquals(CauseFinding.State.NONE, radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG).rows().get(1).finding().state());
+        List<PullbackCase> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar.examine(seventh, PullbackSpan.TODAY, told::add, Assertions::fail)) {
+            until(() -> told.isEmpty() ? null : told.getLast(), found -> found.pullback().finding().state() == CauseFinding.State.NONE);
+            // Not a minute has passed, but now there is somebody who knows more.
+            report(7, "Demo 7 von Musterbank herabgestuft");
+            radar.askAgain();
+            until(told::getLast, found -> found.pullback().finding().state() == CauseFinding.State.FOUND);
+            assertEquals("Demo 7 von Musterbank herabgestuft", told.getLast().pullback().finding().brief(), "in the detail that is open");
+        }
+        PullbackList list = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 10), found -> found.progress().settled());
+        assertEquals(CauseKind.DOWNGRADE, list.rows().get(1).finding().leading().orElseThrow().kind(), "and in the list");
+        int requests = asked.size();
+        radar.await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG);
+        assertEquals(requests, asked.size(), "once is enough");
     }
 
     @Test void whoeverWantsMoreRowsLaterGetsThem() {
