@@ -49,6 +49,14 @@ ein einzelner Sprung nicht die Regel macht. Gerechnet wird vom letzten Schlussku
 steht auch dort. Ohne eigene Tageskurse gilt bei den neuesten Berichten die Bewegung, die Finviz dazu nennt. So steht sie bei
 jeder Firma, auch wenn nie jemand ihren Chart geöffnet hat.
 
+Vor dem Bericht steht dort auch „Was das für dich heißt“ (`ReportStakes`), solange der Nutzer etwas von der Firma hat:
+
+- Aktien im Depot: „Deine 25 Aktien: üblich sind danach etwa ±251 €.“
+- Scheine im Depot und auf der Watchlist: was ein Verkauf nach dem üblichen Sprung nach oben, ohne Bewegung und nach dem
+  Sprung nach unten bringt, und wie weit die Aktie steigen muss, damit der Schein mehr wert ist als jetzt. „Warum verliert er
+  ohne Bewegung?“ öffnet die Lektion dazu. Gerechnet wird an einer Stelle, siehe
+  [Was die Quartalszahlen aus einem Schein machen](../architecture/schein-und-basiswert.md#was-die-quartalszahlen-aus-einem-schein-machen).
+
 ### Einzelheiten eines Konjunkturtermins
 
 Was gemessen wird, warum es zählt, letzter Wert, Erwartung, Ergebnis, und was Dow, Dax und Dollar am Tag der letzten
@@ -120,6 +128,9 @@ nennen dieselben Termine mit denselben Worten.
 | Index, Fonds | Notenbanken und großen Konjunkturdaten bis zum nächsten Werktag |
 
 - Die Haltedauer kommt aus „Mein Handel“ (`TraderProfiles`), wenn das Fenster keinen Ausstieg kennt.
+- Bei einem Schein sagt die Zeile auch, was die Zahlen mit seinem Preis machen: „Kaufst du vorher, muss die Aktie danach um
+  etwa 1,5 % steigen, damit du im Plus bist.“ Kommen die Zahlen, während hier niemand handelt, steht im Tooltip, dass ein Stopp
+  den Sprung nicht aufhält.
 - Weiß der Kalender nichts über die Firma, sagt die Zeile das. Kein Termin gefunden ist keine Entwarnung
   (`UpcomingEvents.reportsKnown`).
 - Eine Warnung sperrt nichts.
@@ -145,6 +156,7 @@ dates.nextReport(instrument);
 dates.history(instrument);                   // die letzten Berichte mit üblicher Bewegung, soweit gelesen; prepare liest sie
 dates.readHistory(instrument);               // dasselbe, wartet darauf; nur auf einem Hintergrund-Thread
 dates.reports(instrument);                   // steht dahinter überhaupt eine Firma, die berichtet?
+event.outcome(situation);                    // was dieser Bericht aus einem Schein macht (ReportOutcome), mit fertigen Sätzen
 ```
 
 `between`, `warnings`, `nextReport` und `history` warten nie. Sie antworten mit dem, was bekannt ist, und `onChange` meldet,
