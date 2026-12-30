@@ -299,7 +299,8 @@ public final class SchoolFiles {
             show.done();
         }
         return new GlossaryTerm(fields.text("term"), fields.texts("also"), fields.text("short"), fields.optional("example"),
-                fields.optional("watch"), place, about, fields.texts("related"), fields.optional("lesson"), sources(fields), fields.date("asOf", false));
+                fields.optional("watch"), place, about, fields.texts("evidence"), fields.texts("related"), fields.optional("lesson"), sources(fields),
+                fields.date("asOf", false));
     }
 
     private HowTo howTo(Fields fields) {
