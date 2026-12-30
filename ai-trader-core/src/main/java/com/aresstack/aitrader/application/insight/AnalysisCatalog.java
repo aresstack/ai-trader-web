@@ -16,10 +16,14 @@ import java.util.Optional;
 public final class AnalysisCatalog {
     private final Map<String, AnalysisMethod> methods = new LinkedHashMap<>();
 
-    /** The fixed methods shipped with the application: three partial analyses, the review of a hypothesis against the prices since, and the synthesis. */
+    /**
+     * The fixed methods shipped with the application: three partial analyses, the review of a hypothesis against the prices since,
+     * and the synthesis. They run in this order: first the prices, which answer the question and come quickly, and the company
+     * figures last, because reading those can take a while.
+     */
     public static AnalysisCatalog standard() {
-        return new AnalysisCatalog().add(new GeopoliticalMethod()).add(new FundamentalMethod())
-                .add(new TechnicalMethod()).add(new ReviewMethod()).add(new SynthesisMethod());
+        return new AnalysisCatalog().add(new TechnicalMethod()).add(new ReviewMethod()).add(new GeopoliticalMethod())
+                .add(new FundamentalMethod()).add(new SynthesisMethod());
     }
 
     public synchronized AnalysisCatalog add(AnalysisMethod method) {

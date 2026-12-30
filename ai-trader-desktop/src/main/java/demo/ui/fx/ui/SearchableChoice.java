@@ -65,6 +65,7 @@ public final class SearchableChoice extends HBox {
     private boolean onlyListed;
     private String chosen = "";
     private String nothing = "Keine Einträge";
+    private String empty = "";
     private boolean searching;
     private long closedAt;
 
@@ -174,6 +175,12 @@ public final class SearchableChoice extends HBox {
         if (searching) narrow(field.getText());
     }
 
+    /** What the closed field says while nothing is chosen. */
+    public void setPrompt(String text) {
+        empty = text;
+        if (!searching) field.setPromptText(text);
+    }
+
     /**
      * Shows a star before every name. The listener hears the marked names after each click on a star, so they
      * can be kept and handed to other lists of the same kind.
@@ -277,7 +284,7 @@ public final class SearchableChoice extends HBox {
         pseudoClassStateChanged(SEARCHING, false);
         glass.setVisible(false);
         glass.setManaged(false);
-        field.setPromptText("");
+        field.setPromptText(empty);
         field.setEditable(!onlyListed);
         field.setText(chosen);
         field.positionCaret(chosen.length());

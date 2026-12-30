@@ -17,7 +17,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -30,11 +29,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The event dossier of a hypothesis: what the available news report about its countries and sectors in the
- * last days, sorted by the kind of development (trade policy, sanctions, conflict, regulation, supply, monetary
- * policy, government). It collects and counts; it does not judge. Headlines are placed by the names they use,
- * so a headline that names no country is not in the dossier, and what a headline means for a company is left
- * to the synthesis and to the reader.
+ * The news about a hypothesis: what the available headlines report about its countries and sectors in the last days, sorted
+ * by the kind of development (trade policy, sanctions, conflict, regulation, supply, monetary policy, government). It
+ * collects and counts; it does not judge. Headlines are placed by the names they use, so one that names no country is not
+ * in the report, and what a headline means for a company is left to the assessment and to the reader.
  */
 public final class GeopoliticalMethod implements AnalysisMethod {
     public static final String ID = "geopolitical_dossier";
@@ -65,8 +63,8 @@ public final class GeopoliticalMethod implements AnalysisMethod {
     private volatile HeadlinePlaces places;
 
     @Override public String id() { return ID; }
-    @Override public String version() { return "1.1"; }
-    @Override public String label() { return "Geopolitisches Dossier"; }
+    @Override public String version() { return "1.2"; }
+    @Override public String label() { return "Nachrichtenlage"; }
     @Override public ReportKind kind() { return ReportKind.GEOPOLITICAL; }
     @Override public Scope scope() { return Scope.HYPOTHESIS; }
     @Override public Duration validFor() { return Duration.ofHours(6); }
@@ -104,7 +102,7 @@ public final class GeopoliticalMethod implements AnalysisMethod {
         Map<String, Integer> topicTotals = new LinkedHashMap<>();
         Set<String> counted = new LinkedHashSet<>();
         if (hypothesis.countries().isEmpty()) {
-            gaps.add(Finding.gap("Die Hypothese nennt kein Land. Ohne Land lässt sich keine Meldung zuordnen."));
+            gaps.add(Finding.gap("Die Hypothese nennt kein Land, deshalb lässt sich ihr keine Meldung zuordnen."));
         }
         for (String code : hypothesis.countries()) {
             List<NewsHeadline> headlines = world.of(code);
@@ -112,8 +110,7 @@ public final class GeopoliticalMethod implements AnalysisMethod {
             observations.add(new Observation(ID, Observation.Layer.DERIVED, "country:" + code, "headlines_" + days + "d",
                     BigDecimal.valueOf(headlines.size()), "", "Meldungen", today, null, now));
             if (headlines.isEmpty()) {
-                findings.add(Finding.gap("In den letzten " + days + " Tagen nennt keine der " + world.total()
-                        + " gelesenen Meldungen " + Text.country(code) + "."));
+                findings.add(Finding.gap("In den letzten " + days + " Tagen hat keine der " + world.total() + " gelesenen Meldungen " + Text.country(code) + " genannt."));
             } else {
                 Map<String, Integer> topics = new LinkedHashMap<>();
                 for (NewsHeadline headline : headlines) {
@@ -124,26 +121,16 @@ public final class GeopoliticalMethod implements AnalysisMethod {
                         if (first) topicTotals.merge(topic, 1, Integer::sum);
                     }
                 }
-                StringBuilder count = new StringBuilder(headlines.size() + " Meldungen in " + days + " Tagen");
-                if (!topics.isEmpty()) {
-                    count.append(", davon ");
-                    topics.forEach((topic, number) -> count.append(topic).append(' ').append(number).append(", "));
-                    count.setLength(count.length() - 2);
-                }
-                findings.add(Finding.metric(count.append('.').toString(), ID));
+                findings.add(Finding.metric(news(headlines.size()) + " in " + days + " Tagen"
+                        + (topics.isEmpty() ? "" : ", davon " + String.join(", ", topics.entrySet().stream().map(topic -> topic.getKey() + " " + topic.getValue()).toList())) + ".", Text.OWN));
                 // Headlines of a topic first: they are what a geopolitical hypothesis rests on.
                 List<NewsHeadline> ordered = new ArrayList<>(headlines.stream().filter(headline -> !topics(headline.headline()).isEmpty()).toList());
                 headlines.stream().filter(headline -> topics(headline.headline()).isEmpty()).forEach(ordered::add);
                 for (NewsHeadline headline : ordered.subList(0, Math.min(SHOWN_PER_COUNTRY, ordered.size()))) {
-                    List<String> kinds = topics(headline.headline());
-                    String source = (headline.source().isBlank() ? read.sourceId() : headline.source()) + ", "
-                            + Text.moment(headline.time(), ZoneId.systemDefault());
-                    findings.add(Finding.fact((kinds.isEmpty() ? "" : "[" + String.join(", ", kinds) + "] ") + headline.headline(), source));
+                    findings.add(Finding.fact(headline.headline(), source(headline, now)));
                     if (!headline.source().isBlank()) used.add(headline.source());
                 }
-                if (headlines.size() > SHOWN_PER_COUNTRY) {
-                    findings.add(Finding.metric((headlines.size() - SHOWN_PER_COUNTRY) + " weitere Meldungen stehen im Fenster Nachrichten.", ID));
-                }
+                if (headlines.size() > SHOWN_PER_COUNTRY) findings.add(Finding.metric("Dazu " + news(headlines.size() - SHOWN_PER_COUNTRY).replace("Meldung", "weitere Meldung") + " im Fenster „Nachrichten“.", Text.OWN));
             }
             sections.add(new ReportSection(Text.country(code), findings));
         }
@@ -154,15 +141,11 @@ public final class GeopoliticalMethod implements AnalysisMethod {
                 Pattern word = Pattern.compile("(?iu)(?<![\\p{L}])" + Pattern.quote(sector));
                 List<NewsHeadline> hits = read.items().stream().filter(headline -> word.matcher(headline.headline()).find()).toList();
                 if (hits.isEmpty()) {
-                    findings.add(Finding.gap("Keine gelesene Meldung nennt „" + sector + "“ im Titel. Die Quellen ordnen "
-                            + "Meldungen keiner Branche zu; gesucht wird nur das Wort."));
+                    findings.add(Finding.gap("Keine Schlagzeile der letzten " + days + " Tage enthält das Wort „" + sector + "“."));
                     continue;
                 }
-                findings.add(Finding.metric(hits.size() + " Meldungen nennen „" + sector + "“ im Titel.", ID));
-                for (NewsHeadline headline : hits.subList(0, Math.min(3, hits.size()))) {
-                    findings.add(Finding.fact(headline.headline(), (headline.source().isBlank() ? read.sourceId() : headline.source())
-                            + ", " + Text.moment(headline.time(), ZoneId.systemDefault())));
-                }
+                findings.add(Finding.metric(news(hits.size()) + " mit dem Wort „" + sector + "“ in der Schlagzeile.", Text.OWN));
+                for (NewsHeadline headline : hits.subList(0, Math.min(3, hits.size()))) findings.add(Finding.fact(headline.headline(), source(headline, now)));
             }
             sections.add(new ReportSection("Branchen", findings));
         }
@@ -170,26 +153,30 @@ public final class GeopoliticalMethod implements AnalysisMethod {
         if (!hypothesis.instruments().isEmpty() && !hypothesis.countries().isEmpty()) {
             sections.add(new ReportSection("Betroffene Unternehmen", affected(run, hypothesis, gaps)));
         }
-        gaps.add(Finding.gap("Meldungen werden an Namen erkannt (Land, Hauptstadt, Notenbank, Leitindex), nicht am Inhalt."));
-        if (world.total() == 0) gaps.add(Finding.gap("Im Zeitraum wurde keine einzige Meldung gelesen."));
-        sections.add(new ReportSection("Datenlücken", gaps));
+        if (world.total() == 0) gaps.add(Finding.gap("Aus den letzten " + days + " Tagen liegt keine einzige Meldung vor."));
+        if (!gaps.isEmpty()) sections.add(new ReportSection("Datenlücken", gaps));
         run.record().accept(observations);
 
-        StringBuilder summary = new StringBuilder(counted.size() + " von " + world.total() + " Meldungen der letzten "
-                + days + " Tage nennen eines der " + hypothesis.countries().size() + " Länder");
-        if (!topicTotals.isEmpty()) {
-            summary.append("; häufigste Themen: ");
-            topicTotals.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(3)
-                    .forEach(entry -> summary.append(entry.getKey()).append(" (").append(entry.getValue()).append("), "));
-            summary.setLength(summary.length() - 2);
-        }
-        summary.append('.');
+        String most = String.join(", ", topicTotals.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(3).map(topic -> topic.getKey() + " (" + topic.getValue() + ")").toList());
+        String summary = world.total() == 0 ? "Es liegen keine Meldungen vor." : counted.isEmpty() ? "Keine von " + news(world.total()) + " der letzten " + days + " Tage nennt ein Land der Hypothese."
+                : counted.size() + " von " + news(world.total()) + " der letzten " + days + " Tage " + (counted.size() == 1 ? "nennt" : "nennen") + " ein Land der Hypothese"
+                + (most.isEmpty() ? "." : "; häufigste Themen: " + most + ".");
         List<String> sources = new ArrayList<>();
         if (!read.sourceId().isBlank()) sources.add(read.sourceId());
         sources.addAll(used);
         return new Report(reportId, 0, kind(), hypothesis.subject(), hypothesis.id(), label() + " · " + hypothesis.title(), now,
                 LocalDate.ofInstant(since, ZoneOffset.UTC), LocalDate.ofInstant(now, ZoneOffset.UTC), newest, id(), version(),
-                run.parameters(), sources, List.of(), summary.toString(), sections);
+                run.parameters(), sources, List.of(), summary, sections);
+    }
+
+    private static String news(int count) {
+        return count == 1 ? "1 Meldung" : count + " Meldungen";
+    }
+
+    /** Who reported it and when, with the kind of development in front. */
+    private static String source(NewsHeadline headline, Instant now) {
+        String topics = String.join(", ", topics(headline.headline()));
+        return (topics.isEmpty() ? "" : topics + " · ") + (headline.source().isBlank() ? "Nachrichten" : headline.source()) + ", " + Text.moment(headline.time(), now);
     }
 
     /**
@@ -211,14 +198,12 @@ public final class GeopoliticalMethod implements AnalysisMethod {
                 if (!link.note().isBlank()) text.append(" (").append(link.note()).append(')');
                 text.append('.');
                 findings.add(link.origin() == CountryLink.Origin.MACHINE_SUGGESTED
-                        ? Finding.assumption(text + " Von der KI eingetragen, an der Quelle zu prüfen.", link.source())
+                        ? Finding.assumption(text + " Von einem Berater eingetragen und noch nicht geprüft.", link.source())
                         : Finding.fact(text.toString(), link.source()));
             }
             if (matching.isEmpty()) {
-                String known = links.isEmpty() ? "Zu dem Unternehmen ist kein Land bekannt."
-                        : "Bekannt ist: " + String.join("; ", links.stream().map(link -> link.kind().label() + " "
-                        + Text.country(link.country())).toList()) + ".";
-                gaps.add(Finding.gap(security.name() + " hat keinen hinterlegten Bezug zu " + named + ". " + known));
+                gaps.add(Finding.gap("Ein Bezug von " + security.name() + " zu diesen Ländern ist nicht bekannt: " + named + "." + (links.isEmpty() ? ""
+                        : " Bekannt ist: " + String.join(", ", links.stream().map(link -> link.kind().label() + " " + Text.country(link.country())).toList()) + ".")));
             }
             if (links.stream().noneMatch(link -> link.kind().entered())) {
                 gaps.add(Finding.gap("Für " + security.name() + " sind weder Standorte noch Absatzmärkte noch Zulieferer eingetragen."));
@@ -229,8 +214,7 @@ public final class GeopoliticalMethod implements AnalysisMethod {
                     .filter(subject -> hypothesis.instruments().stream().noneMatch(security -> security.subject().equals(subject)))
                     .map(subject -> subject.substring(subject.indexOf(':') + 1)).distinct().toList();
             if (!others.isEmpty()) {
-                findings.add(Finding.metric("Weitere Wertpapiere mit eingetragenem Bezug zu " + Text.country(code) + ", die nicht "
-                        + "zur Hypothese gehören: " + String.join(", ", others) + ".", ID));
+                findings.add(Finding.metric("Auch mit Bezug zu " + Text.country(code) + " eingetragen, aber nicht Teil der Hypothese: " + String.join(", ", others) + ".", Text.OWN));
             }
         }
         if (findings.isEmpty()) findings.add(Finding.gap("Kein Wertpapier der Hypothese ist mit einem ihrer Länder verbunden."));
