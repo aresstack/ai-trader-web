@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.ObservationId;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
@@ -69,9 +70,21 @@ final class SignalReplay {
      * @param until    newest moment the run may see
      * @param finish   whether the run ends here: an order still waiting then counts as not executed
      * @param execution where orders fill when that is not the listing the signals come from; empty to trade the signal listing
+     * @param accounting the currency the run counts in
      */
     record Input(RunSpec spec, Listing listing, BarSeries bars, Optional<BarSeries> daily, Optional<TradePlan> plan,
-                 TradingCalendar calendar, Instant from, Instant until, boolean finish, Optional<Execution> execution) {
+                 TradingCalendar calendar, Instant from, Instant until, boolean finish, Optional<Execution> execution, Accounting accounting) {
+    }
+
+    /**
+     * The currency a run counts in. Prices, signals and limits stay as the venue quotes them; capital, results and
+     * the comparison are in the currency of the capital.
+     *
+     * @param books     converts what is bought and sold
+     * @param benchmark converts the prices of the signal listing for the comparison with buying and holding it
+     * @param note      what the run says about its currency; {@code null} when there is nothing to say
+     */
+    record Accounting(Books books, Books benchmark, Finding note) {
     }
 
     /**
@@ -143,7 +156,9 @@ final class SignalReplay {
     /** The mutable state of one pass over the bars. */
     private final class Session {
         private final Input in;
+        /** Currency or price unit of the prices the orders fill at. */
         private final String currency;
+        private final Books books;
         /** Listing and bars the orders fill on: the product's, or the signal listing's own. */
         private final Listing traded;
         private final BarSeries tradedBars;
@@ -170,7 +185,8 @@ final class SignalReplay {
             // What kind of price the product's bars hold is not stated: they never count as a proven ask or bid.
             this.tradedKind = in.execution().isPresent() ? StrategySpec.PriceKind.LAST : in.spec().entry().priceKind();
             this.fullInsteadOfPartial = HistoryVariants.option(in.spec().variant(), "partial").filter("full"::equalsIgnoreCase).isPresent();
-            this.currency = traded.currency().isBlank() ? "EUR" : traded.currency();
+            this.currency = ReplayMarket.currency(traded);
+            this.books = in.accounting().books();
             for (SimulatedTrade trade : frozen) {
                 if (trade.outcome() == SimulatedTrade.Outcome.OPEN) open = TradeDraft.of(trade);
                 else done.add(trade);
@@ -187,6 +203,7 @@ final class SignalReplay {
             if (in.spec().initialCapital() == null) {
                 findings.put(NO_CAPITAL, Finding.info(NO_CAPITAL, "Ohne Anfangskapital rechnet der Lauf je Signal mit einem Stück."));
             }
+            if (in.accounting().note() != null) findings.put(in.accounting().note().code(), in.accounting().note());
             if (in.execution().isPresent()) {
                 findings.put(EXECUTION_IN_PRODUCT, Finding.info(EXECUTION_IN_PRODUCT, "Signale aus " + in.listing().id().value()
                         + ", Ausführung in " + traded.id().value() + " zu dessen Kursen und Gebühren."));
@@ -249,7 +266,7 @@ final class SignalReplay {
                 TradeDraft unfilled = new TradeDraft(order.tradeId(), order.observation().isEmpty() ? null : new ObservationId(order.observation()),
                         in.plan().map(TradePlan::id).orElse(null));
                 unfilled.note(why);
-                done.add(unfilled.toTrade(tradedBars, asOf, currency));
+                done.add(unfilled.toTrade(tradedBars, asOf, books));
             }
         }
 
@@ -267,7 +284,7 @@ final class SignalReplay {
             held.exits.add(settlement.fill());
             held.note(Finding.warning(ProductLife.ENDED_UNVALUED, "Das Produkt ist am " + terms.valuationDate()
                     + " ausgelaufen, seine Auszahlung ist nicht belegt. Das gebundene Kapital wird im Lauf nicht wieder freigegeben."));
-            done.add(held.toTrade(tradedBars, at, currency));
+            done.add(held.toTrade(tradedBars, at, books));
             open = null;
         }
 
@@ -304,7 +321,7 @@ final class SignalReplay {
                 position.note(Finding.warning(ENTRY_IN_KNOCK_OUT_BAR, why));
                 position.note(Finding.warning(ProductLife.ENDED_UNVALUED, "Das Produkt endete an seiner Barriere, der Ausgang dieser Position ist nicht belegt. "
                         + "Das gebundene Kapital wird im Lauf nicht wieder freigegeben."));
-                done.add(position.toTrade(tradedBars, bar.time().plus(BarSeries.nominal(in.bars().period())), currency));
+                done.add(position.toTrade(tradedBars, bar.time().plus(BarSeries.nominal(in.bars().period())), books));
                 open = null;
                 return;
             }
@@ -367,44 +384,44 @@ final class SignalReplay {
                     in.plan().map(TradePlan::id).orElse(null));
             if (knockedOutBefore()) {
                 draft.note(Finding.info(ProductLife.KNOCKED_OUT, "Das Produkt endete zuvor an seiner Barriere: kein Einstieg."));
-                done.add(draft.toTrade(tradedBars, asOf, currency));
+                done.add(draft.toTrade(tradedBars, asOf, books));
                 return;
             }
             if (expiredOn(bar.time())) {
                 draft.note(Finding.info(ProductLife.PRODUCT_EXPIRED, "Der nächste Kurs des Produkts liegt am oder nach dem Bewertungstag "
                         + termsAt(bar.time()).valuationDate() + ": kein Einstieg."));
-                done.add(draft.toTrade(tradedBars, asOf, currency));
+                done.add(draft.toTrade(tradedBars, asOf, books));
                 return;
             }
             if (in.bars().gaps() || tradedBars.gaps()) {
                 draft.entries.add(new VirtualFill(order.tradeId() + "-E1", OrderDraft.Side.BUY, OrderIntent.ENTRY, VirtualFill.Certainty.INDETERMINATE,
                         null, null, null, null, List.of(Finding.warning(Finding.Codes.FILL_INDETERMINATE,
                         "Die Kursreihe hat bekannte Lücken: der Einstieg ist nicht belegt."))));
-                done.add(draft.toTrade(tradedBars, asOf, currency));
+                done.add(draft.toTrade(tradedBars, asOf, books));
                 return;
             }
             VirtualFill probe = ReplayMarket.atOpen("", OrderDraft.Side.BUY, OrderIntent.ENTRY, BigDecimal.ONE, bar, tradedKind,
                     in.spec().slippagePercent(), null);
             BigDecimal quantity = BigDecimal.ONE;
             if (freeCapital != null) {
-                quantity = freeCapital.divide(probe.price(), 0, RoundingMode.DOWN);
+                quantity = freeCapital.divide(books.price(probe.price(), bar.time()), 0, RoundingMode.DOWN);
                 // The fee must fit into the budget as well; a fee may step with the volume, so check again after each cut.
                 while (quantity.signum() > 0) {
-                    Optional<BigDecimal> fee = market.fee(traded, OrderDraft.Side.BUY, false, quantity, probe.price(), bar.time())
-                            .total().map(com.aresstack.aitrader.domain.trading.Money::amount);
-                    if (quantity.multiply(probe.price()).add(fee.orElse(BigDecimal.ZERO)).compareTo(freeCapital) <= 0) break;
+                    BigDecimal fee = market.fee(traded, OrderDraft.Side.BUY, false, quantity, probe.price(), bar.time())
+                            .total().map(Money::amount).orElse(BigDecimal.ZERO);
+                    if (books.value(quantity.multiply(probe.price()), bar.time()).add(books.value(fee, bar.time())).compareTo(freeCapital) <= 0) break;
                     quantity = quantity.subtract(BigDecimal.ONE);
                 }
             }
             if (quantity.signum() <= 0) {
                 draft.note(Finding.info(CAPITAL_BOUND, "Das freie Kapital reicht für kein Stück zum Kurs " + probe.price().toPlainString() + "."));
-                done.add(draft.toTrade(tradedBars, asOf, currency));
+                done.add(draft.toTrade(tradedBars, asOf, books));
                 return;
             }
             FeeQuote fee = market.fee(traded, OrderDraft.Side.BUY, false, quantity, probe.price(), bar.time());
             draft.entries.add(ReplayMarket.atOpen(order.tradeId() + "-E1", OrderDraft.Side.BUY, OrderIntent.ENTRY, quantity, bar,
                     tradedKind, in.spec().slippagePercent(), fee));
-            if (freeCapital != null) freeCapital = freeCapital.subtract(draft.stake());
+            if (freeCapital != null) freeCapital = freeCapital.subtract(books.stake(draft.entries));
             DerivativeTerms terms = termsAt(bar.time());
             if (terms != null && terms.valuationDate() != null) draft.note(ProductLife.term(terms, in.calendar().dayOf(bar.time()), null));
             open = draft;
@@ -454,24 +471,22 @@ final class SignalReplay {
                     VirtualFill.Certainty.INDETERMINATE, quantity, null, null, fee, List.of(Finding.warning(Finding.Codes.FILL_INDETERMINATE,
                     "Kerzenhoch " + bar.high().toPlainString() + " über dem Limit " + order.limit().toPlainString()
                             + ", aber kein ausführbares Geldvolumen belegt. Weitergerechnet wird ohne Ausführung."))));
-            Optional<BigDecimal> entryFees = TradeDraft.fees(open.entries);
-            Optional<BigDecimal> exitFees = TradeDraft.fees(open.exits);
-            Optional<BigDecimal> limitFee = fee.total().map(com.aresstack.aitrader.domain.trading.Money::amount);
-            if (entryFees.isPresent() && exitFees.isPresent() && limitFee.isPresent()) {
-                open.favourable = open.gross().add(quantity.multiply(order.limit())).subtract(entryFees.get()).subtract(exitFees.get()).subtract(limitFee.get());
+            Optional<BigDecimal> soFar = books.net(open.entries, open.exits);
+            Optional<BigDecimal> limitFee = fee.total().map(Money::amount);
+            if (soFar.isPresent() && limitFee.isPresent()) {
+                open.favourable = soFar.get().add(books.value(quantity.multiply(order.limit()), bar.time())).subtract(books.value(limitFee.get(), bar.time()));
             }
         }
 
         private void sold(VirtualFill fill) {
             open.exits.add(fill);
             if (freeCapital != null) {
-                freeCapital = freeCapital.add(fill.quantity().multiply(fill.price()))
-                        .subtract(fill.fee() == null ? BigDecimal.ZERO : fill.fee().total().map(com.aresstack.aitrader.domain.trading.Money::amount).orElse(BigDecimal.ZERO));
+                freeCapital = freeCapital.add(books.volume(List.of(fill))).subtract(books.fees(List.of(fill)).orElse(BigDecimal.ZERO));
             }
             if (open.closed()) {
                 TradeDraft closed = open;
                 pending.removeIf(order -> order.tradeId().equals(closed.id));
-                done.add(closed.toTrade(tradedBars, fill.time(), currency));
+                done.add(closed.toTrade(tradedBars, fill.time(), books));
                 open = null;
             }
         }
@@ -503,7 +518,7 @@ final class SignalReplay {
                 }
                 TradeDraft skipped = new TradeDraft(nextId(), signal.observation(), plan.map(TradePlan::id).orElse(null));
                 skipped.note(refusal);
-                done.add(withMissedMove(skipped.toTrade(in.bars(), close, currency), close, signal.referencePrice()));
+                done.add(withMissedMove(skipped.toTrade(in.bars(), close, books), close, signal.referencePrice()));
             }
             for (Observation observation : evaluation.observations()) {
                 boolean ended = observation.state() == Observation.State.EXPIRED || observation.state() == Observation.State.DISCARDED;
@@ -511,7 +526,7 @@ final class SignalReplay {
                 TradeDraft missed = new TradeDraft(nextId(), observation.id(), plan.map(TradePlan::id).orElse(null));
                 missed.note(Finding.info("SIGNAL_NOT_CONFIRMED", observation.state() == Observation.State.EXPIRED
                         ? "Beobachtung ohne Bestätigung abgelaufen." : "Beobachtung verworfen."));
-                done.add(withMissedMove(missed.toTrade(in.bars(), close, currency), close, null));
+                done.add(withMissedMove(missed.toTrade(in.bars(), close, books), close, null));
             }
         }
 
@@ -652,12 +667,13 @@ final class SignalReplay {
             if (benchmarkStart == null) benchmarkStart = firstOpen();
             if (benchmarkStart == null || benchmarkStart.signum() <= 0) return;
             BigDecimal capital = in.spec().initialCapital().amount();
-            benchmark = capital.multiply(bar.close()).divide(benchmarkStart, 2, RoundingMode.HALF_UP).subtract(capital);
+            BigDecimal worth = in.accounting().benchmark().price(bar.close(), bar.time());
+            benchmark = capital.multiply(worth).divide(benchmarkStart, 2, RoundingMode.HALF_UP).subtract(capital);
         }
 
         private BigDecimal firstOpen() {
             for (Candle candle : in.bars().closedCandles()) {
-                if (in.from() == null || !candle.time().isBefore(in.from())) return candle.open();
+                if (in.from() == null || !candle.time().isBefore(in.from())) return in.accounting().benchmark().price(candle.open(), candle.time());
             }
             return null;
         }
@@ -671,7 +687,7 @@ final class SignalReplay {
                         && order.tradeId().equals(shown.id))) {
                     shown.note(Finding.info(ReplayMarket.NO_FOLLOWING_PRICE, "Nach dem Verkaufssignal liegt bis zum Ende des Laufs kein Kurs vor: die Position bleibt offen."));
                 }
-                all.add(open.toTrade(known, asOf, currency));
+                all.add(open.toTrade(known, asOf, books));
             }
             if (finished) {
                 // An entry that found no later bar was never executed; it stays visible as a skipped signal.
@@ -681,14 +697,24 @@ final class SignalReplay {
                     TradeDraft unfilled = new TradeDraft(order.tradeId(), order.observation().isEmpty() ? null : new ObservationId(order.observation()),
                             in.plan().map(TradePlan::id).orElse(null));
                     unfilled.note(Finding.info(ReplayMarket.NO_FOLLOWING_PRICE, "Nach der Bestätigung liegt bis zum Ende des Laufs kein Kurs vor: kein Einstieg."));
-                    all.add(unfilled.toTrade(known, asOf, currency));
+                    all.add(unfilled.toTrade(known, asOf, books));
                 }
             }
             all.sort(java.util.Comparator.comparing(SimulatedTrade::id));
             return all;
         }
 
+        /** How much of all results so far the prices made and how much the exchange rate. */
+        private Optional<Finding> effect() {
+            SplitSum sum = new SplitSum(books.currency());
+            for (SimulatedTrade trade : done) {
+                trade.result().ifPresent(result -> sum.add(result.amount(), books.foreign(), books.split(trade.entries(), trade.exits())));
+            }
+            return sum.whole();
+        }
+
         RunProgress progress() {
+            effect().ifPresent(line -> findings.put(line.code(), line));
             return new RunProgress(asOf, freeCapital, observations, pending, new ArrayList<>(recorded), new ArrayList<>(findings.values()), benchmark);
         }
     }

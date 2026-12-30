@@ -34,7 +34,7 @@ public final class ViewTools {
     }
 
     public static void register(DeskToolbox toolbox, FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
-        Stagehand hands = Stagehand.install(perspectives, host, overview);
+        Stagehand hands = Stagehand.install(toolbox, perspectives, host, overview);
         ViewTools tools = new ViewTools(perspectives, host, hands);
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the window as view_list and view_open give it, "
                 + "e.g. chart-3; the kind (e.g. news) is enough while only one window of that kind is open.",
@@ -112,6 +112,7 @@ public final class ViewTools {
                             hands.unpoint();
                             return DeskToolResult.text("Die Hervorhebung ist weg.");
                         }));
+        StepTools.register(toolbox);
         // Inside a chart an advisor also draws, switches indicators and lets patterns glow.
         ChartTools.register(toolbox, hands);
     }
