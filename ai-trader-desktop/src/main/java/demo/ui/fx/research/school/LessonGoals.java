@@ -83,7 +83,11 @@ final class LessonGoals {
                 return !again && System.nanoTime() - begun > reading * 1_000_000;
             }
             if (now instanceof Set<?> things) {
-                if (((Set<?>) before).containsAll(things)) return false;
+                if (((Set<?>) before).containsAll(things)) {
+                    // What the user has taken away and puts back again counts.
+                    before = things;
+                    return false;
+                }
                 if (goal instanceof Goal.Drawn) things.stream().filter(id -> !((Set<?>) before).contains(id)).forEach(id -> practised.add((String) id));
                 return true;
             }

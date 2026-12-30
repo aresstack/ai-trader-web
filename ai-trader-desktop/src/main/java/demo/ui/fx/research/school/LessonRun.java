@@ -346,7 +346,7 @@ final class LessonRun implements Runnable {
         LessonStep.Task task = (LessonStep.Task) at.part.from();
         switch (help) {
             case HINT -> voice.say(task.hint());
-            case FRAME -> make(stage.move(task.place()));
+            case FRAME -> make(stage.place(task));
             case SHOWN -> show(at, task);
             case NONE -> {
             }

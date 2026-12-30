@@ -93,6 +93,10 @@ final class LessonBar extends HBox {
         setVisible(false);
     }
 
+    void aloud(boolean on) {
+        aloud.setSelected(on);
+    }
+
     /** @param status null when the lesson is over */
     void show(LessonRun shown, LessonRun.Status status) {
         if (status == null) {

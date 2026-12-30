@@ -297,6 +297,17 @@ final class LessonStage {
         };
     }
 
+    /** Frames where the user can do a task; null when it names no place. */
+    Move place(LessonStep.Task task) {
+        Act.Point place = task.place();
+        if (task.goal() instanceof Goal.Setting setting && !setting.anyChange() && place != null && place.target().equals(setting.setting())) {
+            // Some choices have a button of their own beside the menu, as the time spans of a chart do.
+            Move own = Move.point(setting.window(), setting.value());
+            if (hands.missing(own).isEmpty()) return own;
+        }
+        return place == null ? null : move(place);
+    }
+
     /** What the window shall show, as one would type it into the search; empty for whatever it shows by itself. */
     private String security(Act.Open open) {
         boolean bound = kind(open.window()).map(PanelKind::instrumentBound).orElse(false);

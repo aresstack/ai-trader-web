@@ -91,6 +91,7 @@ public final class StepCard {
         card.getChildren().addAll(text, foot);
         card.setId("step-card");
         card.getStyleClass().add("step-card");
+        if (!steered) card.getStyleClass().add("beside");
         card.getStylesheets().add(StepCard.class.getResource("/demo/ui/fx/present.css").toExternalForm());
         card.setManaged(false);
         AdvisorMark.of(card);
@@ -153,7 +154,11 @@ public final class StepCard {
         boolean waits = now.state() == WalkthroughPlayer.State.WAITING;
         boolean task = now.what().until().task();
         show(turn, waits && task);
-        if (!steered) show(foot, turn.isVisible());
+        if (!steered) {
+            show(foot, turn.isVisible());
+            // Nothing more to read or to do here: what goes on is elsewhere, e.g. an exercise that fills the desk.
+            card.setVisible(added != null || turn.isVisible() || !silent && !(waits && now.what().until() instanceof Until.Told));
+        }
         // The way on is marked when nothing but the user's click is missing.
         next.getStyleClass().remove("step-ready");
         if (waits && !task) next.getStyleClass().add("step-ready");

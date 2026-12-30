@@ -1,5 +1,6 @@
 package demo.ui.fx.research.school;
 
+import com.aresstack.aitrader.application.school.SchoolTools;
 import com.aresstack.aitrader.application.school.Schooling;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
@@ -38,6 +39,7 @@ public final class SchoolFeature {
         CompletableFuture<Schooling> loading = CompletableFuture.supplyAsync(() -> read(setup, store), setup.environment().worker());
         School school = new School(setup.context(), store, loading);
         setup.services().provide(SchoolDesk.class, school);
+        SchoolTools.register(setup.tools(), school::schooling, () -> Optional.ofNullable(school.player().get()).map(School.Player::forAdvisors).orElse(null));
         setup.views().panel(PanelKind.SCHOOL, (state, context, workspace) -> new SchoolPanel(school, workspace));
         // Before the first window is built: its menu ends with "Hilfe".
         SchoolHelp.install(school);
