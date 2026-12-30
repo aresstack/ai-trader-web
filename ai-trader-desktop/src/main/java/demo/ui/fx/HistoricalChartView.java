@@ -69,6 +69,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final CandleChart chart = new CandleChart();
     /** Other securities over the candles, in percent. */
     private final demo.ui.fx.chart.ComparisonControl comparison = new demo.ui.fx.chart.ComparisonControl(chart, java.time.ZoneId.systemDefault());
+    private final demo.ui.fx.chart.EventControl happened = new demo.ui.fx.chart.EventControl(chart, java.time.ZoneId.systemDefault());
     private final Label status = new Label();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private final Label price = new Label("–");
@@ -547,6 +548,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** The securities compared with, e.g. for tests and the assistant. */
     public demo.ui.fx.chart.ComparisonControl comparison() {
         return comparison;
+    }
+
+    /** What happened to the charted security, as marks at the time axis; {@code null} takes them out of the chart. */
+    public void setEvents(com.aresstack.aitrader.application.chart.ChartEvents events) {
+        // Only a chart of one day begins with the price its change is measured from.
+        happened.setPriceBefore(() -> oneDay() ? changeReference : null);
+        happened.setSource(events);
+    }
+
+    public demo.ui.fx.chart.EventControl events() {
+        return happened;
     }
 
     /** Offer the index contributions; {@code null} hides them. */
@@ -1098,8 +1110,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         for (javafx.scene.layout.Region region : List.of(price, search, instrumentChip)) {
             region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         }
-        for (demo.ui.fx.ui.IconButton tool : List.of(drawingButton, patternButton, indicatorButton, comparison.button())) tool.enlarge();
-        javafx.scene.layout.HBox tools = new javafx.scene.layout.HBox(2, drawingButton, patternButton, indicatorButton, comparison.button());
+        List<demo.ui.fx.ui.IconButton> buttons = List.of(drawingButton, patternButton, indicatorButton, comparison.button(), happened.button());
+        buttons.forEach(demo.ui.fx.ui.IconButton::enlarge);
+        javafx.scene.layout.HBox tools = new javafx.scene.layout.HBox(2);
+        tools.getChildren().addAll(buttons);
         tools.setId("chart-tools");
         tools.setAlignment(javafx.geometry.Pos.CENTER);
         tools.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -2711,6 +2725,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setCandles(candles);
         if (before.isEmpty() || anotherDay) showStart();
         comparison.candles(candles, hours);
+        happened.candles(picker.instrument(), picker.listing(), candles, candlePeriod(), hours);
         showDay();
         if (anotherDay) reloadContributions(true);
         return before.size() != next.size() || !before.isEmpty() && !before.getFirst().time().equals(next.getFirst().time());
@@ -3000,6 +3015,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         priceLineEvents.close();
         patternRules.run();
         comparison.close();
+        happened.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
         OPEN.remove(this);
