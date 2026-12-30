@@ -69,7 +69,8 @@ class WorldPiecesTest {
         WorldMemory memory = new WorldMemory(file, Runnable::run);
         assertEquals(WorldMemory.State.STANDARD, memory.state());
         memory.change(state -> state.withFilter(Set.of("Zölle", "Zinsen"), "Taiwan", WorldSubject.Kind.SHARE, "XX0000DEMOA9").withEvent("zoelle-chips"));
-        memory.change(state -> state.withMap(GlobePane.Mode.EVENTS).withGlobe(false).withSince("week").withList(true));
+        memory.change(state -> state.withMap(GlobePane.Mode.EVENTS).withSince("week")
+                .withLook(look -> look.withGlobe(false).withAlone(true).withList(true).withFolded(true).withTicker(false)));
         memory.change(state -> state.withBorders(new WorldLayout.Borders(280, 0.5, 0.35, 0.45)));
 
         WorldMemory.State read = new WorldMemory(file, Runnable::run).state();

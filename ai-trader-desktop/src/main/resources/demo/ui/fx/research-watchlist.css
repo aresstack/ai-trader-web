@@ -38,7 +38,7 @@
 .watchlist .tree-table-row-cell:filled:selected .watch-hint:urgent { -fx-text-fill: -at-text; }
 
 /* ── Two lines per value ── */
-.watchlist .watch-lines .list-cell { -fx-cell-size: 42; -fx-padding: 0; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; }
+.watchlist .watch-lines .list-cell { -fx-cell-size: 43; -fx-padding: 0; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; }
 .watchlist .watch-lines .list-cell:empty { -fx-border-color: transparent; }
 .watchlist .watch-lines .list-cell.quote-group { -fx-cell-size: 24; -fx-background-color: -at-table-header; -fx-padding: 0 8; -fx-cursor: hand; }
 .watchlist .watch-lines .list-cell.urgent-group { -fx-cursor: default; }

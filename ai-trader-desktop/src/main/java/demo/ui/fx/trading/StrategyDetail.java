@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.TableColumns;
@@ -67,6 +68,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     private final BigFigure hold = new BigFigure("strategy-hold", HOLD_NAME);
     private final BigFigure won = new BigFigure("strategy-won", "Käufe mit Gewinn");
     private final FlowPane figures = new FlowPane(28, 4, result, hold, won);
+    private final Label judgement = new Label();
     private final Label summary = new Label();
     private final Hyperlink measured = new Hyperlink();
     private final Tooltip measuredTip = new Tooltip();
@@ -110,6 +112,9 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         HBox head = new HBox(8, name, gap, planHolder);
         head.setAlignment(Pos.CENTER_LEFT);
         figures.setId("strategy-figures");
+        judgement.setId("strategy-judgement");
+        judgement.getStyleClass().add("strategy-judgement");
+        judgement.setMinWidth(0);
         summary.setId("strategy-summary");
         summary.setWrapText(true);
         summary.setMinHeight(Region.USE_PREF_SIZE);
@@ -152,7 +157,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         measured.setTooltip(measuredTip);
         AdvisorMay.press(measured);
         evidence("", "", null);
-        getChildren().addAll(head, sentence, figures, summary, measured, chart, tabs);
+        getChildren().addAll(head, sentence, figures, judgement, summary, measured, chart, tabs);
     }
 
     private static TableColumn<Entry, String> text(TableColumn<Entry, String> column, double width, Function<Entry, String> text) {
@@ -257,7 +262,11 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         }
         entries.setPlaceholder(new Label(past == null || review == null ? "" : selling ? sellerNote(strategy) : "Kein Kauf in dieser Zeit."));
         figures(hold, trial.orElse(null), checked ? review : null);
-        String outcome = summary(strategy, hold, trial.orElse(null), checked ? review : null);
+        judgement.setText(checked && !hold ? trial.map(made -> StrategyWords.judgement(made, review)).orElse("") : "");
+        judgement.setTooltip(checked && !judgement.getText().isEmpty() ? PlanPriceField.tip(StrategyWords.provenMeans(review)) : null);
+        judgement.setVisible(!judgement.getText().isEmpty());
+        judgement.setManaged(judgement.isVisible());
+        String outcome = summary(strategy, hold, trial.orElse(null), checked ? review : null, past);
         summary.setText(Ui.unitsKept(signal.isBlank() || outcome.isBlank() ? signal + outcome : signal + "\n" + outcome));
         summary.setVisible(!summary.getText().isBlank());
         summary.setManaged(summary.isVisible());
@@ -276,7 +285,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     /** Selling rules that only work on a position have no past of their own. */
     private static String sellerNote(StrategyDefinition strategy) {
         return CatalogStrategyIds.entryOf(strategy.id()).isPresent()
-                ? "Kein Verkaufssignal in dieser Zeit." : "Rechnet mit Ihrem eigenen Kaufkurs und meldet sich, sobald sie im Handelsplan steht.";
+                ? "Kein Verkaufssignal in dieser Zeit." : "Rechnet mit deinem Kaufkurs und meldet sich, sobald sie im Handelsplan steht.";
     }
 
     private static int firstShown(List<Candle> candles, Instant from) {
@@ -317,11 +326,11 @@ final class StrategyDetail extends VBox implements AutoCloseable {
                 review == null ? 0 : review.hold());
     }
 
-    private static String summary(StrategyDefinition strategy, boolean hold, StrategyTrial trial, StrategyReview review) {
+    private static String summary(StrategyDefinition strategy, boolean hold, StrategyTrial trial, StrategyReview review, PastOfSecurity past) {
         if (hold) return review == null ? "" : "Größter Rückschlag unterwegs " + TradingText.wholePercent(review.holdSetback()) + ".";
         if (strategy == null || strategy.kind() == StrategyDefinition.Kind.EXIT) return "";
         if (trial == null) return "";
-        return review == null ? trial.note() : StrategyWords.summary(trial, review);
+        return review == null ? trial.note() : StrategyWords.summary(trial, review, TypicalTrade.of(trial, past.daily().closedCandles()));
     }
 
     /**

@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.company;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.context.CompanyFactsPort;
 import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
@@ -61,6 +62,7 @@ public final class CompanyTools {
     private final SecurityInformation information;
     private final Function<String, Optional<SecurityFundamentals>> bySymbol;
     private final Supplier<MarketContext> context;
+    private final CurrencyRates rates;
     private final Executor worker;
     private final ZoneId zone;
     private Duration firstRead = Duration.ofSeconds(75);
@@ -69,14 +71,16 @@ public final class CompanyTools {
     /**
      * @param bySymbol figures of a company of which only the US symbol is known; empty when there are none
      * @param context  estimates and report dates per US symbol; may answer null while no such source is set up
+     * @param rates    bring the price targets of several houses into one currency
      * @param worker   runs the slow reading, so an answer can come before it is done
      */
     public CompanyTools(SecurityLookup lookup, SecurityInformation information, Function<String, Optional<SecurityFundamentals>> bySymbol,
-                        Supplier<MarketContext> context, Executor worker, ZoneId zone) {
+                        Supplier<MarketContext> context, CurrencyRates rates, Executor worker, ZoneId zone) {
         this.lookup = lookup;
         this.information = information;
         this.bySymbol = bySymbol == null ? symbol -> Optional.empty() : bySymbol;
         this.context = context == null ? () -> null : context;
+        this.rates = rates;
         this.worker = worker;
         this.zone = zone;
     }
@@ -369,7 +373,7 @@ public final class CompanyTools {
                 if (read.problem() != null) text.append("Nicht aufgefrischt: ").append(read.problem()).append('\n');
                 if (snapshot.error() != null) text.append("Hinweis: ").append(snapshot.error()).append('\n');
                 snapshot.provider().ifPresent(consensus -> text.append("Urteil laut Quelle: ").append(consensus(consensus)).append('\n'));
-                snapshot.derived().ifPresent(consensus -> text.append("Aus den Einzelbewertungen berechnet: ").append(consensus(consensus)).append('\n'));
+                snapshot.derived(rates::convert).ifPresent(consensus -> text.append("Aus den Einzelbewertungen berechnet: ").append(consensus(consensus)).append('\n'));
                 ratings(text, snapshot, best);
                 if (snapshot.ratings().isEmpty()) sections(text, snapshot.sections());
             }

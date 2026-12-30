@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.news.ExternalNewsStore;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
@@ -82,6 +83,38 @@ class NewsDeskTest {
     private final List<ExternalNewsItem> outside = new ArrayList<>();
     private final List<NewsDesk> open = new ArrayList<>();
     private volatile boolean online = true;
+    /** The broker's public pages: the headlines of one security page by page, and the lists that are due. */
+    private final List<List<PublicNews.Headline>> pages = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.Queue<PublicNews.Listing> lists = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final List<Integer> pagesRead = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** What was read of the site, one after the other, and what happens while the next list is read. */
+    private final List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.concurrent.atomic.AtomicReference<Runnable> meanwhile = new java.util.concurrent.atomic.AtomicReference<>(() -> { });
+    private volatile String refusal = "";
+
+    private final PublicNews site = new PublicNews() {
+        @Override public Page about(String isin, Kind kind, int page) {
+            if (!refusal.isEmpty()) throw new IllegalStateException(refusal);
+            pagesRead.add(page);
+            order.add("security");
+            return page < pages.size() ? new Page(pages.get(page), page + 1 < pages.size()) : new Page(List.of(), false);
+        }
+
+        @Override public java.util.Optional<Listing> next(boolean everything) {
+            Listing list = lists.poll();
+            if (list != null) order.add(list.category());
+            meanwhile.getAndSet(() -> { }).run();
+            return java.util.Optional.ofNullable(list);
+        }
+    };
+
+    private PublicNews.Headline listed(String id, String title, Duration ago) {
+        return new PublicNews.Headline(id, title, clock.now.minus(ago), "https://demo.invalid/inf/news/" + id);
+    }
+
+    private static List<String> titles(NewsDesk desk) {
+        return desk.board().stories().stream().map(NewsStory::title).toList();
+    }
 
     @AfterEach void close() {
         open.forEach(NewsDesk::close);
@@ -112,7 +145,7 @@ class NewsDeskTest {
             }
         }, ExternalNewsStore.inMemory(), instrument -> new SymbolMatch("MUST", true, ""), clock, Duration.ZERO);
         NewsDesk desk = new NewsDesk(() -> feed, () -> combined, StoryMakerTest.reader(), id -> id.startsWith("DEMO") ? id : "", shelf, look,
-                () -> Map.of(MOTOREN, Stake.WATCHED), NewsInGerman::none, clock, BERLIN).start();
+                () -> Map.of(MOTOREN, Stake.WATCHED), NewsInGerman::none, clock, BERLIN).with(site).start();
         open.add(desk);
         await(() -> !desk.board().loading());
         return desk;
@@ -192,6 +225,135 @@ class NewsDeskTest {
         assertTrue(desk.board().stories().getFirst().concerns(MOTOREN, ""));
     }
 
+    private static final Instrument SHARE = new Instrument(MOTOREN, "Mustermotoren", "", "EUR", "DE0000000009", "", java.math.BigDecimal.ONE, List.of(), "", "Aktie");
+
+    @Test void thePublicPagesOfASecurityReachBeyondTheBrokersList() {
+        headline("n1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(20), "DE0000000009");
+        pages.add(List.of(listed("p1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(21)), listed("p2", "Wochenrückblick: Was die Anleger bewegte", Duration.ofDays(12))));
+        pages.add(List.of(listed("p3", "Mustermotoren baut Werk in Portugal", Duration.ofDays(30))));
+        pages.add(List.of(listed("p4", "Mustermotoren vor hundert Jahren", Duration.ofDays(200))));
+        pages.add(List.of(listed("p5", "Nie gelesen", Duration.ofDays(300))));
+        NewsDesk desk = desk(look());
+        desk.about(SHARE);
+        await(() -> titles(desk).contains("Wochenrückblick: Was die Anleger bewegte"));
+        NewsStory first = desk.board().stories().getFirst();
+        assertEquals("n1", first.id(), "the broker's report stays the one its text is read with");
+        assertEquals(List.of("comdirect", "comdirect-web"), first.lead().carriers().stream().map(NewsReport.Carrier::provider).toList());
+        assertEquals(List.of("Agentur"), first.publishers(), "one report read at two places has one publisher");
+        NewsStory week = desk.board().stories().stream().filter(story -> story.title().startsWith("Wochenrückblick")).findFirst().orElseThrow();
+        assertTrue(week.concerns("", "DE0000000009"), "the page says that it belongs to the security");
+        assertTrue(desk.board().reach().isAfter(LocalDate.of(2026, 12, 1)));
+
+        desk.olderAbout(SHARE);
+        await(() -> titles(desk).contains("Mustermotoren baut Werk in Portugal"));
+        assertEquals(LocalDate.of(2026, 11, 28), desk.board().reach());
+        desk.olderAbout(SHARE);
+        await(() -> pagesRead.size() == 3);
+        desk.olderAbout(SHARE);
+        desk.about(SHARE);
+        NewsDesk.Source state = desk.board().sources().getLast();
+        assertEquals("comdirect-Nachrichtenseiten", state.name());
+        assertFalse(state.failed());
+        settle(desk);
+        assertEquals(List.of(0, 1, 2), pagesRead, "older than the program keeps news it does not read on, and the first page not twice in a moment");
+        assertFalse(titles(desk).contains("Mustermotoren vor hundert Jahren"));
+    }
+
+    @Test void whereTheSiteHasNoMoreTheArchiveGoesOn() {
+        Instant earlier = clock.now.minus(Duration.ofDays(40));
+        shelf.add(earlier.atZone(BERLIN).toLocalDate(), List.of(NewsReport.of(new NewsHeadline("a", earlier, "Mustermotoren eröffnet Museum", "Agentur"), earlier)));
+        pages.add(List.of(listed("p1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(3))));
+        NewsDesk desk = desk(look());
+        desk.about(SHARE);
+        await(() -> titles(desk).contains("Mustermotoren hebt Prognose an"));
+        for (int step = 1; step <= 2; step++) {
+            LocalDate wanted = desk.board().reach().minusDays(14);
+            desk.olderAbout(SHARE);
+            await(() -> desk.board().reach().equals(wanted));
+        }
+        assertTrue(titles(desk).contains("Mustermotoren eröffnet Museum"));
+        assertEquals(List.of(0), pagesRead);
+        LocalDate before = desk.board().reach();
+        // A bond has no page of its own there.
+        desk.olderAbout(new Instrument("X", "Musteranleihe", "", "EUR", "DE0000000009", "", java.math.BigDecimal.ONE, List.of(), "", "Anleihe"));
+        await(() -> desk.board().reach().isBefore(before));
+        assertEquals(List.of(0), pagesRead);
+    }
+
+    @Test void aHeadlineReadOnAPageFirstBecomesTheBrokersReportLater() {
+        pages.add(List.of(listed("p1", "ROUNDUP: Mustermotoren hebt Prognose an", Duration.ofMinutes(3))));
+        lists.add(new PublicNews.Listing("Top News", List.of(listed("p1", "ROUNDUP: Mustermotoren hebt Prognose an", Duration.ofMinutes(3)))));
+        NewsDesk desk = desk(look());
+        await(() -> desk.board().categories().equals(List.of("Top News")));
+        assertEquals("comdirect-web:p1", desk.board().stories().getFirst().id());
+        headline("n1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(1), MOTOREN);
+        desk.read();
+        await(() -> desk.board().stories().getFirst().id().equals("n1"));
+        assertEquals(1, desk.board().stories().size());
+        assertEquals(List.of("Top News"), desk.board().stories().getFirst().categories(), "what the page knew stays");
+    }
+
+    @Test void categoriesOfTheSiteFilterTheNews() {
+        headline("n1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(20), MOTOREN);
+        lists.add(new PublicNews.Listing("Marktberichte", List.of(listed("m1", "Aktien Frankfurt Schluss: Dax kaum verändert", Duration.ofHours(9)))));
+        lists.add(new PublicNews.Listing("USA", List.of(listed("p1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(20)))));
+        NewsDesk desk = desk(look());
+        await(() -> desk.board().categories().equals(List.of("Marktberichte", "USA")));
+        List<NewsStory> all = desk.board().stories();
+        assertEquals(List.of("comdirect-web:m1"), ids(StoryFilter.of(Scope.ALL).withThemes(Set.of(StoryFilter.category("Marktberichte"))), all, Focus.none()));
+        assertEquals(List.of("n1"), ids(StoryFilter.of(Scope.ALL).withThemes(Set.of(StoryFilter.category("USA"), "Übernahmen")), all, Focus.none()));
+        assertEquals(List.of(), ids(StoryFilter.of(Scope.ALL).withThemes(Set.of("USA")), all, Focus.none()), "a theme is no category");
+    }
+
+    @Test void theCategoriesAreThereSoonAfterTheStartAndASecurityDoesNotWaitForThem() {
+        List<String> names = List.of("Adhoc", "DAX und MDAX", "Konjunktur", "Marktberichte", "Top News", "USA");
+        names.forEach(this::list);
+        NewsDesk desk = desk(look());
+        await(() -> desk.board().categories().equals(names));
+
+        // The user opens a share while categories nobody has read yet are on their way.
+        List.of("Fonds", "Politik", "Rohstoffe").forEach(this::list);
+        order.clear();
+        pages.add(List.of());
+        meanwhile.set(() -> desk.about(SHARE));
+        desk.readSite();
+        await(() -> order.size() == 4);
+        assertEquals(List.of("Fonds", "security", "Politik", "Rohstoffe"), order);
+
+        // From then on two at a time.
+        names.forEach(this::list);
+        order.clear();
+        desk.readSite();
+        settle(desk);
+        assertEquals(names.subList(0, 2), order);
+    }
+
+    private void list(String category) {
+        lists.add(new PublicNews.Listing(category, List.of(listed("m-" + category, "Aktien Frankfurt Schluss: Dax kaum verändert", Duration.ofHours(9)))));
+    }
+
+    @Test void aSiteThatRefusesIsNamedAndTakesNothingAway() {
+        headline("n1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(20), MOTOREN);
+        refusal = "comdirect lehnt den Abruf ab (HTTP 403).";
+        NewsDesk desk = desk(look());
+        desk.about(SHARE);
+        await(() -> desk.board().sources().getLast().name().equals("comdirect-Nachrichtenseiten"));
+        assertTrue(desk.board().sources().getLast().failed());
+        assertEquals(refusal, desk.board().sources().getLast().trouble());
+        assertTrue(titles(desk).contains("Mustermotoren hebt Prognose an"));
+    }
+
+    /** Waits until everything asked for so far is done. */
+    private static void settle(NewsDesk desk) {
+        for (int i = 0; i < 20; i++) {
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException interrupted) {
+                throw new IllegalStateException(interrupted);
+            }
+        }
+    }
+
     @Test void olderDaysComeWhenAskedFor() {
         Instant long_ago = clock.now.minus(Duration.ofDays(40));
         shelf.add(long_ago.atZone(BERLIN).toLocalDate(), List.of(NewsReport.of(new NewsHeadline("a", long_ago, "Mustermotoren eröffnet Museum", "Agentur"), long_ago)));
@@ -210,7 +372,7 @@ class NewsDeskTest {
         headline("n2", "EZB senkt Leitzins um 25 Basispunkte", Duration.ofHours(3));
         headline("n3", "Stadtfest in Musterhausen gut besucht", Duration.ofHours(30));
         List<NewsStory> all = desk(look()).board().stories();
-        Focus focus = new Focus(MOTOREN, "", "", "", Set.of(MOTOREN));
+        Focus focus = new Focus(MOTOREN, "", "", "", Set.of(MOTOREN), "Muster Motoren");
         assertEquals(List.of("n1", "n2", "n3"), ids(StoryFilter.of(Scope.ALL), all, focus));
         assertEquals(List.of("n1", "n2"), ids(StoryFilter.of(Scope.IMPORTANT), all, focus));
         assertEquals(List.of("n1"), ids(StoryFilter.of(Scope.MINE), all, focus));
@@ -220,7 +382,7 @@ class NewsDeskTest {
         assertEquals(List.of("n1", "n2"), ids(StoryFilter.of(Scope.ALL).withPeriod(NewsPeriod.TODAY), all, focus));
         assertEquals(List.of("n3"), ids(StoryFilter.of(Scope.ALL).withText("musterhausen BESUCHT"), all, focus));
         assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.ALL).withRegions(Set.of(StoryRegion.EUROPE)).withText("leitzins"), all, focus));
-        assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.THIS), all, new Focus("X", "", "Leitzins", "", Set.of())));
+        assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.THIS), all, new Focus("X", "", "Leitzins", "", Set.of(), "Leitzins")));
     }
 
     private List<String> ids(StoryFilter filter, List<NewsStory> stories, Focus focus) {

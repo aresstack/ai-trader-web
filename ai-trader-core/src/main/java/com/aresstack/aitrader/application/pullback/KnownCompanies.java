@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.pullback;
 
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
@@ -17,6 +18,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackFacts;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.research.screener.StockFigures;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -43,19 +45,22 @@ public final class KnownCompanies implements PullbackCompanies {
     private final Supplier<SecurityInformation> information;
     private final Supplier<InsiderTrades> insiders;
     private final Function<String, Optional<StockFigures>> figures;
+    private final CurrencyRates rates;
     private final Clock clock;
 
     /**
      * Each supplier may give null while its part of the application is not there.
      *
      * @param figures profit and revenue by ISIN, from memory
+     * @param rates   for a dividend paid in another currency than the share is quoted in
      */
     public KnownCompanies(Supplier<EventCalendar> calendar, Supplier<SecurityInformation> information, Supplier<InsiderTrades> insiders,
-                          Function<String, Optional<StockFigures>> figures, Clock clock) {
+                          Function<String, Optional<StockFigures>> figures, CurrencyRates rates, Clock clock) {
         this.calendar = calendar;
         this.information = information;
         this.insiders = insiders;
         this.figures = figures;
+        this.rates = rates;
         this.clock = clock;
     }
 
@@ -65,10 +70,18 @@ public final class KnownCompanies implements PullbackCompanies {
         List<ExDividend> found = new ArrayList<>();
         for (CalendarEntry entry : events.entries(EventQuery.between(from, to).ofKinds(Set.of(EventKind.EX_DIVIDEND)).forSubjects(Set.of(stock.isin())))) {
             if (entry.details() instanceof EventDetails.Dividend dividend && dividend.amount() != null && dividend.amount().signum() > 0) {
-                found.add(new ExDividend(entry.timing().date(), dividend.amount().doubleValue(), dividend.currency(), entry.source().name(), entry.source().url()));
+                found.add(dividend(entry, dividend, stock.currency()));
             }
         }
         return found;
+    }
+
+    /** The amount as it shows in the price: in the currency of the share, at the rate of the ex day. Without a rate it stays as it was stated. */
+    private ExDividend dividend(CalendarEntry entry, EventDetails.Dividend dividend, String currency) {
+        LocalDate day = entry.timing().date();
+        Optional<BigDecimal> converted = rates.rateOn(dividend.currency(), currency, day).map(rate -> rate.convert(dividend.amount()));
+        return new ExDividend(day, converted.orElse(dividend.amount()).doubleValue(), converted.isPresent() ? currency : dividend.currency(),
+                entry.source().name(), entry.source().url());
     }
 
     @Override public PullbackFacts facts(PullbackStock stock, boolean thorough) {

@@ -281,7 +281,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     }
 
     private void configureResults() {
-        results.setFixedCellSize(25);
+        results.fixedCellSizeProperty().bind(demo.ui.fx.theme.ThemeManager.get().row(25));
         results.getColumns().add(actionColumn(Icons.CANDLES, "Chart öffnen", actions.openChart()));
         results.getColumns().add(actionColumn(Icons.TICKET, "Order vorbereiten", actions.openOrder()));
         TableColumn<Instrument, String> symbol = textColumn("Symbol", Instrument::symbol, 80);

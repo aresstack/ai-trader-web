@@ -18,6 +18,10 @@ public interface InterestRateSource {
      */
     Sourced<BigDecimal> rate(String currency, LocalDate on, long tenorDays);
 
+    /** Asks the publications again at once if the last attempt failed. A source that asks nobody has nothing to do. */
+    default void readAgain() {
+    }
+
     static InterestRateSource none(String reason) {
         return (currency, on, tenorDays) -> Sourced.unavailable("", reason);
     }

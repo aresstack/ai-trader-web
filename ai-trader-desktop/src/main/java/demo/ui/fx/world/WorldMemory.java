@@ -22,38 +22,67 @@ final class WorldMemory {
      * @param share  ISIN of the share the list is about when one was chosen here
      * @param event  the chosen line of the list
      * @param since  id of the moment prices are compared with; empty for the sensible one
-     * @param list   in a window with room for one part only: the events instead of the globe
+     * @param look   what of the window is to be seen
      */
-    record State(Set<String> themes, String place, WorldSubject.Kind subject, String share, String event, GlobePane.Mode map, boolean globe,
-                 WorldLayout.Borders borders, String since, boolean list) {
-        static final State STANDARD = new State(Set.of(), "", WorldSubject.Kind.ALL, "", "", GlobePane.Mode.CASES, true, WorldLayout.Borders.STANDARD, "", false);
+    record State(Set<String> themes, String place, WorldSubject.Kind subject, String share, String event, GlobePane.Mode map,
+                 WorldLayout.Borders borders, String since, Look look) {
+        static final State STANDARD = new State(Set.of(), "", WorldSubject.Kind.ALL, "", "", GlobePane.Mode.CASES, WorldLayout.Borders.STANDARD, "", Look.STANDARD);
 
         State withFilter(Set<String> themes, String place, WorldSubject.Kind subject, String share) {
-            return new State(Set.copyOf(themes), place, subject, share, event, map, globe, borders, since, list);
+            return new State(Set.copyOf(themes), place, subject, share, event, map, borders, since, look);
         }
 
         State withEvent(String value) {
-            return new State(themes, place, subject, share, value, map, globe, borders, since, list);
+            return new State(themes, place, subject, share, value, map, borders, since, look);
         }
 
         State withMap(GlobePane.Mode value) {
-            return new State(themes, place, subject, share, event, value, globe, borders, since, list);
-        }
-
-        State withGlobe(boolean value) {
-            return new State(themes, place, subject, share, event, map, value, borders, since, list);
+            return new State(themes, place, subject, share, event, value, borders, since, look);
         }
 
         State withBorders(WorldLayout.Borders value) {
-            return new State(themes, place, subject, share, event, map, globe, value, since, list);
+            return new State(themes, place, subject, share, event, map, value, since, look);
         }
 
         State withSince(String value) {
-            return new State(themes, place, subject, share, event, map, globe, borders, value, list);
+            return new State(themes, place, subject, share, event, map, borders, value, look);
         }
 
-        State withList(boolean value) {
-            return new State(themes, place, subject, share, event, map, globe, borders, since, value);
+        State withLook(UnaryOperator<Look> change) {
+            return new State(themes, place, subject, share, event, map, borders, since, change.apply(look));
+        }
+    }
+
+    /**
+     * Which parts of the window the user wants to see.
+     *
+     * @param globe  the globe is there at all
+     * @param alone  the globe has the window to itself where there would be room for the events beside it
+     * @param list   in a window with room for one part only: the events instead of the globe
+     * @param folded the card of a country is folded up to its name
+     * @param ticker the headlines run along the top
+     */
+    record Look(boolean globe, boolean alone, boolean list, boolean folded, boolean ticker) {
+        static final Look STANDARD = new Look(true, false, false, false, true);
+
+        Look withGlobe(boolean value) {
+            return new Look(value, alone, list, folded, ticker);
+        }
+
+        Look withAlone(boolean value) {
+            return new Look(globe, value, list, folded, ticker);
+        }
+
+        Look withList(boolean value) {
+            return new Look(globe, alone, value, folded, ticker);
+        }
+
+        Look withFolded(boolean value) {
+            return new Look(globe, alone, list, value, ticker);
+        }
+
+        Look withTicker(boolean value) {
+            return new Look(globe, alone, list, folded, value);
         }
     }
 
@@ -91,9 +120,12 @@ final class WorldMemory {
             data.put("share", next.share());
             data.put("event", next.event());
             data.put("map", next.map().name().toLowerCase(Locale.ROOT));
-            data.put("globe", next.globe());
             data.put("since", next.since());
-            data.put("list", next.list());
+            data.put("globe", next.look().globe());
+            data.put("alone", next.look().alone());
+            data.put("list", next.look().list());
+            data.put("folded", next.look().folded());
+            data.put("ticker", next.look().ticker());
             ObjectNode borders = data.putObject("borders");
             borders.put("list", next.borders().list());
             borders.put("detail", next.borders().detail());
@@ -115,10 +147,10 @@ final class WorldMemory {
         WorldLayout.Borders standard = usual.borders();
         return new State(Set.copyOf(themes), data.path("place").asText(""), value(WorldSubject.Kind.class, data.path("subject"), usual.subject()),
                 data.path("share").asText(""), data.path("event").asText(""), value(GlobePane.Mode.class, data.path("map"), usual.map()),
-                data.path("globe").asBoolean(true),
                 new WorldLayout.Borders(size(borders.path("list"), 100, 1000, standard.list()), size(borders.path("detail"), 0.1, 0.9, standard.detail()),
                         size(borders.path("top"), 0.1, 0.9, standard.top()), size(borders.path("below"), 0.1, 0.9, standard.below())),
-                data.path("since").asText(""), data.path("list").asBoolean(false));
+                data.path("since").asText(""), new Look(data.path("globe").asBoolean(true), data.path("alone").asBoolean(false), data.path("list").asBoolean(false),
+                        data.path("folded").asBoolean(false), data.path("ticker").asBoolean(true)));
     }
 
     private static double size(JsonNode value, double least, double most, double usual) {

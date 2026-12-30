@@ -1,5 +1,8 @@
 package com.aresstack.aitrader.application.news.story;
 
+import com.aresstack.aitrader.application.briefing.NewsRanking;
+import com.aresstack.aitrader.application.news.NewsMerger;
+
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -19,20 +22,35 @@ import java.util.Set;
  * @param themes      the themes it can be filtered by
  * @param countries   ISO codes of the countries it concerns
  * @param companies   ISINs of the companies it concerns, those named in the headline first
- * @param instruments ids of all securities the broker tagged one of its reports with
+ * @param subjects    ISINs or ids of the securities it is about itself: named in a headline, or the only ones a report is tagged with
+ * @param instruments ids or ISINs of all securities a source relates one of its reports to
  * @param weight      how much it matters; from {@link StoryWeight#IMPORTANT} on it counts as important
  * @param reasons     why it matters, in words for the user
  */
 public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, Instant time, String label, boolean rumour, Set<String> themes,
-                        Set<String> countries, List<String> companies, Set<String> instruments, int weight, List<String> reasons) {
+                        Set<String> countries, List<String> companies, Set<String> subjects, Set<String> instruments, int weight, List<String> reasons) {
+    /** The category of the broker's site for notices a company has to publish at once. */
+    private static final String NOTICES = "Adhoc";
+
     public NewsStory {
         reports = List.copyOf(reports);
         label = label == null ? "" : label;
         themes = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(themes));
         countries = Set.copyOf(countries);
         companies = List.copyOf(companies);
+        subjects = Set.copyOf(subjects);
         instruments = Set.copyOf(instruments);
         reasons = List.copyOf(reasons);
+    }
+
+    /** Whether one of its reports is a notice the company had to publish at once. */
+    public boolean mandatory() {
+        return reports.stream().anyMatch(report -> NewsRanking.mandatory(report.title()) || report.categories().contains(NOTICES));
+    }
+
+    /** The categories the broker's site files its reports under, in its words. */
+    public List<String> categories() {
+        return reports.stream().flatMap(report -> report.categories().stream()).distinct().toList();
     }
 
     /** The headline as its publisher wrote it, without the agency's label in front. */
@@ -64,7 +82,14 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
                 if (!name.isEmpty() && known.add(name.toLowerCase(Locale.ROOT))) names.add(name);
             }
         }
+        // The broker's public pages do not say which agency wrote a report.
+        if (names.isEmpty() && reports.stream().anyMatch(NewsReport::fromPages)) return List.of(NewsMerger.COMDIRECT);
         return List.copyOf(names);
+    }
+
+    /** Where it can be read in the browser: where the leading report stands, otherwise at the first other place with an address. */
+    public java.util.Optional<NewsReport.Place> page() {
+        return lead.page().or(() -> reports.stream().flatMap(report -> report.page().stream()).findFirst());
     }
 
     /** What the sources say beyond the title: the longest such sentence, that of the leading report first. */
@@ -80,9 +105,16 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
 
     /** Whether it concerns the security with this id or ISIN. */
     public boolean concerns(String instrumentId, String isin) {
-        if (isin != null && !isin.isBlank() && companies.contains(isin)) return true;
-        if (instrumentId == null || instrumentId.isBlank()) return false;
-        return companies.contains(instrumentId) || instruments.stream().anyMatch(id -> id.equalsIgnoreCase(instrumentId));
+        return in(companies, instrumentId, isin) || in(instruments, instrumentId, isin);
+    }
+
+    /** Whether it is about this security itself and does not only mention it beside others. */
+    public boolean about(String instrumentId, String isin) {
+        return in(subjects, instrumentId, isin);
+    }
+
+    private static boolean in(Collection<String> securities, String instrumentId, String isin) {
+        return securities.stream().anyMatch(id -> !id.isBlank() && (id.equalsIgnoreCase(instrumentId) || id.equalsIgnoreCase(isin)));
     }
 
     public boolean concernsAny(Collection<String> isins) {
@@ -90,6 +122,6 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
     }
 
     NewsStory with(int weight, List<String> reasons) {
-        return new NewsStory(id, reports, lead, time, label, rumour, themes, countries, companies, instruments, weight, reasons);
+        return new NewsStory(id, reports, lead, time, label, rumour, themes, countries, companies, subjects, instruments, weight, reasons);
     }
 }

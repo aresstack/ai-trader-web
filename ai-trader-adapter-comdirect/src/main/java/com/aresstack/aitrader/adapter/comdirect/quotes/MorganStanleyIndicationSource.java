@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.adapter.comdirect.quotes;
 
+import com.aresstack.aitrader.application.sources.RequestReport;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.marketdata.PriceSource;
 import com.aresstack.aitrader.application.trading.marketdata.UnderlyingRequest;
@@ -50,6 +52,7 @@ public final class MorganStanleyIndicationSource implements PriceSource {
 
     private final TradingData data;
     private final Clock clock;
+    private final RequestReport requests;
     private final PageFetcher fetcher;
     private final Limits limits;
 
@@ -68,13 +71,15 @@ public final class MorganStanleyIndicationSource implements PriceSource {
      */
     static final boolean READING_CONFIRMED = false;
 
-    public MorganStanleyIndicationSource(TradingData data, Clock clock) {
-        this(data, clock, http(), SHARED);
+    /** @param requests told how every request for a page went */
+    public MorganStanleyIndicationSource(TradingData data, Clock clock, RequestReport requests) {
+        this(data, clock, requests, http(), SHARED);
     }
 
-    MorganStanleyIndicationSource(TradingData data, Clock clock, PageFetcher fetcher, Limits limits) {
+    MorganStanleyIndicationSource(TradingData data, Clock clock, RequestReport requests, PageFetcher fetcher, Limits limits) {
         this.data = data;
         this.clock = clock;
+        this.requests = requests;
         this.fetcher = fetcher;
         this.limits = limits;
     }
@@ -112,26 +117,35 @@ public final class MorganStanleyIndicationSource implements PriceSource {
             limits.lastRequest = now;
             PriceCandidate candidate;
             Duration keep;
+            long asked = System.nanoTime();
             try {
                 Optional<String> body = fetcher.fetch(isin);
                 if (body.isEmpty()) {
                     candidate = unavailable(product, "Produkt beim Emittenten nicht gefunden.");
                     keep = RETRY_UNKNOWN_PRODUCT;
+                    requests.answered(0, since(asked));
                 } else {
                     candidate = interpret(product, IssuerProductPage.parse(body.get()));
                     keep = candidate.available() ? MIN_INTERVAL : RETRY_AFTER_FAILURE;
+                    if (candidate.available()) requests.answered(1, since(asked));
+                    else requests.failed(candidate.note(), since(asked));
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return unavailable(product, "Abruf abgebrochen.");
             } catch (IOException | RuntimeException e) {
-                candidate = unavailable(product, "Emittentenseite nicht erreichbar: "
-                        + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                String reason = Unreached.describe(ISSUER, e);
+                candidate = unavailable(product, reason);
                 keep = RETRY_AFTER_FAILURE;
+                requests.failed(reason, since(asked));
             }
             limits.cache.put(isin, new Cached(candidate, now.plus(keep)));
             return candidate;
         }
+    }
+
+    private static Duration since(long start) {
+        return Duration.ofNanos(System.nanoTime() - start);
     }
 
     private PriceCandidate interpret(InstrumentRef product, Optional<IssuerProductPage> parsed) {
@@ -211,7 +225,7 @@ public final class MorganStanleyIndicationSource implements PriceSource {
                     .header("Accept-Language", "de").GET().build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 404 || response.statusCode() == 410) return Optional.empty();
-            if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode());
+            if (response.statusCode() != 200) throw new Unreached.Refused(response.statusCode());
             return Optional.of(response.body());
         };
     }

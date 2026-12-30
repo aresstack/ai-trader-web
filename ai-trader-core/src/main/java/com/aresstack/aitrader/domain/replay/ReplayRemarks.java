@@ -113,7 +113,7 @@ final class ReplayRemarks {
         double stop = result.entry() - result.stopRange() * figures.usualRange(moment) * factor;
         double low = figures.lastLow(moment, 30) * factor;
         String usual = percent(figures.usualRange(moment) / figures.close(moment) * 100);
-        if (result.stopRange() < 1) {
+        if (result.stopRange() < ReplaySession.TIGHT_STOP) {
             return "Dein Stopp lag " + percent((1 - stop / result.entry()) * 100) + " unter dem Kauf, das schwankt die Aktie an einem gewöhnlichen Tag ("
                     + usual + ").";
         }

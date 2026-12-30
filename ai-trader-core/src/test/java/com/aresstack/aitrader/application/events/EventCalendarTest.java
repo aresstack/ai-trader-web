@@ -391,6 +391,7 @@ class EventCalendarTest {
         assertEquals(REPORT_DAY, entry.timing().date());
         assertTrue(entry.conflicting());
         assertTrue(entry.conflict().contains("Finviz") && entry.conflict().contains("comdirect"));
+        assertFalse(entry.conflict().contains("2027-"), entry.conflict());
         assertEquals(MarketPhase.UNKNOWN, entry.timing().phase());
 
         calendar.setSourcePriority(List.of("Finviz", "comdirect"));
@@ -496,6 +497,25 @@ class EventCalendarTest {
     }
 
     // --- Review findings on the first version ---------------------------------------------------
+
+    @Test void companiesWithoutAShareAreToldApartByTheirNames() {
+        EventCalendar calendar = new EventCalendar(clock);
+        LocalDate day = LocalDate.of(2027, 1, 25);
+        for (String name : List.of("Demo Neuland AG", "Demo Neufeld AG", "DEMO NEULAND AG")) {
+            calendar.record(List.of(MarketEvent.of(EventKind.LISTING, EventSubject.company("", "", name), EventTiming.on(day, MarketPhase.UNKNOWN, BERLIN),
+                    EventStatus.CONFIRMED, source("comdirect"))));
+        }
+        assertEquals(List.of("Demo Neufeld AG", "Demo Neuland AG"), calendar.all().stream().map(entry -> entry.subject().display()).toList());
+    }
+
+    @Test void aSourceIsKnownByTheDatesItNamesFromTodayOn() {
+        EventCalendar calendar = new EventCalendar(clock);
+        LocalDate today = LocalDate.of(2027, 1, 18);
+        EventSubject other = EventSubject.company("TESTB", "", "Test B AG"), third = EventSubject.company("TESTC", "", "Test C AG");
+        calendar.record(List.of(report(TESTCO, today, MarketPhase.UNKNOWN, "comdirect"), report(other, today.plusDays(3), MarketPhase.UNKNOWN, "comdirect"),
+                report(third, today.minusDays(1), MarketPhase.UNKNOWN, "comdirect"), report(TESTCO, today, MarketPhase.AFTER_CLOSE, "Finviz")));
+        assertEquals(List.of(2, 1, 0), List.of("comdirect", "Finviz", "Nasdaq").stream().map(calendar::ahead).toList());
+    }
 
     @Test void changingTheSourceOrderCountsAsAChangeOfDate() {
         EventCalendar calendar = new EventCalendar(clock);

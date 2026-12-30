@@ -1,19 +1,15 @@
 package demo.ui.fx.window;
 
+import demo.ui.fx.ui.PanelHeader;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
-import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
@@ -21,20 +17,18 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+
+import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * A freely movable and resizable internal widget that lives inside a {@link DockPane}.
  * <p>
- * The widget has a universal action bar at the top:
- * <ul>
- *   <li>Left side: widget-specific actions (added via {@link #getActionsBox()})</li>
- *   <li>Right side: dock/undock arrow + close button</li>
- * </ul>
- * Double-click on the title bar undocks the widget into a separate window.
- * The same action bar is shown in both docked and undocked state.
+ * The bar at the top ({@link PanelHeader}) carries the title, what the widget's content puts there and the window's
+ * buttons. A double click on it maximizes the widget. The same bar is shown while the widget is docked and in a
+ * window of its own.
  */
 public class DockWidget extends Region {
 
@@ -51,27 +45,13 @@ public class DockWidget extends Region {
     private String title;
     private final Node content;
 
-    /**
-     * Left side of the action bar – widgets put their actions here.
-     */
-    private final HBox actionsBox;
-    /**
-     * The complete action bar (actions left, controls right).
-     */
-    private final HBox actionBar;
-    private final HBox controlsBox;
-    /** The panel's own buttons before the window buttons; only used together with a node in the bar's middle. */
-    private final HBox panelControlsBox;
-
-    private final demo.ui.fx.ui.WindowTitle titleLabel;
+    private final PanelHeader actionBar;
     private final Label statusTextLabel;
     private final HBox statusBar;
 
     private final demo.ui.fx.ui.IconButton dockUndockLabel;
     private final demo.ui.fx.ui.IconButton closeLabel;
     private final demo.ui.fx.ui.IconButton refreshLabel;
-    private final ContextMenu optionsMenu;
-    private final demo.ui.fx.ui.IconButton optionsLabel;
     private final demo.ui.fx.ui.IconButton maximizeLabel;
     private final demo.ui.fx.ui.IconButton minimizeLabel;
     private boolean maximized;
@@ -88,7 +68,7 @@ public class DockWidget extends Region {
 
     private Runnable onClose;
     private Runnable onRefresh;
-    private Runnable onOptions;
+    private Supplier<List<MenuItem>> options = List::of;
 
     // undock state
     private boolean undocked = false;
@@ -116,15 +96,6 @@ public class DockWidget extends Region {
         this.content = new demo.ui.fx.ui.FittedContent(content);
 
         // ── Action bar ───────────────────────────────────────────
-        // Title label (left)
-        titleLabel = new demo.ui.fx.ui.WindowTitle(title);
-
-        // Left: widget actions
-        actionsBox = new HBox(6);
-        actionsBox.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(actionsBox, Priority.ALWAYS);
-
-        // Right: refresh + dock/undock + close
         refreshLabel = icon(demo.ui.fx.toolwindow.Icons.REFRESH, "Aktualisieren");
         refreshLabel.setOnAction(e -> {
             if (onRefresh != null) onRefresh.run();
@@ -142,35 +113,22 @@ public class DockWidget extends Region {
             if (onClose != null) onClose.run();
         });
 
-        // Options dropdown – single ▼, click opens ContextMenu
-        optionsMenu = new ContextMenu();
-        optionsLabel = icon(demo.ui.fx.toolwindow.Icons.MORE, "Optionen");
         maximizeLabel = icon(demo.ui.fx.toolwindow.Icons.EXPAND, "Maximieren");
         maximizeLabel.setOnAction(e -> toggleMaximized());
-        optionsLabel.setOnAction(e -> {
-            options();
-            optionsMenu.show(optionsLabel, Side.BOTTOM, 0, 0);
-        });
         minimizeLabel = icon(demo.ui.fx.toolwindow.Icons.MINIMIZE, "Minimieren (in die Statusleiste)");
         minimizeLabel.setId("window-minimize");
         minimizeLabel.setOnAction(e -> {
             if (onMinimize != null) onMinimize.run();
         });
         // Without a handler there is nowhere to park the window, so the button stays hidden.
-        minimizeLabel.setVisible(false);
-        minimizeLabel.setManaged(false);
+        show(minimizeLabel, false);
 
-        controlsBox = new HBox(2, optionsLabel, refreshLabel, minimizeLabel, maximizeLabel, dockUndockLabel, closeLabel);
-        controlsBox.setAlignment(Pos.CENTER_RIGHT);
-
-        panelControlsBox = new HBox(2);
-        panelControlsBox.setAlignment(Pos.CENTER_RIGHT);
-        actionBar = new HBox(4, titleLabel, actionsBox, panelControlsBox, controlsBox);
-        actionBar.setAlignment(Pos.CENTER_LEFT);
-        actionBar.getStyleClass().add("panel-header");
-        actionBar.setPrefHeight(BAR_HEIGHT);
-        actionBar.setMinHeight(BAR_HEIGHT);
-        actionBar.setMaxHeight(BAR_HEIGHT);
+        actionBar = new PanelHeader(title);
+        actionBar.addButton(refreshLabel, PanelHeader.Stays.SHORT);
+        actionBar.addButton(minimizeLabel, PanelHeader.Stays.SHORT);
+        actionBar.addButton(maximizeLabel, PanelHeader.Stays.LONG);
+        actionBar.addButton(dockUndockLabel, PanelHeader.Stays.SHORT);
+        actionBar.addButton(closeLabel, PanelHeader.Stays.ALWAYS);
 
         // ── Status bar ───────────────────────────────────────────
         statusTextLabel = new Label();
@@ -186,6 +144,8 @@ public class DockWidget extends Region {
         getChildren().addAll(actionBar, this.content, statusBar);
         getStyleClass().add("panel-frame");
         setManaged(false);
+        // The shadow counts to the bounds: by them the window would take the clicks at the edges of its neighbours.
+        setPickOnBounds(false);
 
         setupDrag();
         setupResize();
@@ -268,9 +228,12 @@ public class DockWidget extends Region {
     /** Called by the minimize button; the host parks the window and later brings it back. */
     public void setOnMinimize(Runnable handler) {
         onMinimize = handler;
-        boolean shown = handler != null && !undocked;
-        minimizeLabel.setVisible(shown);
-        minimizeLabel.setManaged(shown);
+        show(minimizeLabel, handler != null && !undocked);
+    }
+
+    private static void show(Node button, boolean shown) {
+        button.setVisible(shown);
+        button.setManaged(shown);
     }
 
     /**
@@ -381,48 +344,20 @@ public class DockWidget extends Region {
         content.resizeRelocate(0, BAR_HEIGHT, w, Math.max(0, h - BAR_HEIGHT - statusH));
     }
 
-    /**
-     * Returns the left-side actions area of the action bar.
-     * Widgets should add their controls here (buttons, labels, combos etc.).
-     */
-    public HBox getActionsBox() {
-        return actionsBox;
+    /** What the content puts into the title bar, see {@link PanelHeader#setContent}. It stays there in a window of its own, too. */
+    public void setHeaderContent(Node centre, List<Node> besideTitle, List<Node> ownControls) {
+        actionBar.setContent(centre, besideTitle, ownControls);
     }
 
-    /**
-     * Puts a node of the panel into the middle of the title bar, see {@link demo.ui.fx.ui.HeaderCentre}, and the
-     * panel's own buttons before the window buttons, set apart by a line. The bar keeps both when the window
-     * leaves the main window.
-     */
-    public void setHeaderCentre(Node centre, java.util.List<Node> besideTitle, java.util.List<Node> ownControls) {
-        actionsBox.getChildren().setAll(besideTitle);
-        panelControlsBox.getChildren().setAll(ownControls);
-        if (!ownControls.isEmpty()) panelControlsBox.getChildren().add(demo.ui.fx.ui.HeaderCentre.separator());
-        demo.ui.fx.ui.HeaderCentre.install(actionBar, titleLabel, actionsBox, centre,
-                ownControls.isEmpty() ? null : panelControlsBox, controlsBox);
+    /** @param options what the options menu offers; asked every time, because it depends on what the window shows */
+    public void setOptions(Supplier<List<MenuItem>> options) {
+        this.options = options;
+        actionBar.setOptions(options);
     }
 
-    /** Right-aligned window controls; hosts may insert their own, e.g. a link button. */
-    public HBox getControlsBox() {
-        return controlsBox;
-    }
-
-    /**
-     * Returns the options dropdown menu. Widgets add their MenuItem/CheckMenuItem here.
-     */
-    public ContextMenu getOptionsMenu() {
-        return optionsMenu;
-    }
-
-    /** @param onOptions fills the options menu; asked every time, because what a window offers depends on what it shows */
-    public void setOnOptions(Runnable onOptions) {
-        this.onOptions = onOptions;
-    }
-
-    /** What the options menu offers right now. */
-    public java.util.List<javafx.scene.control.MenuItem> options() {
-        if (onOptions != null) onOptions.run();
-        return optionsMenu.getItems();
+    /** What the options menu offers right now, without what is only there because it has no room in the bar. */
+    public List<MenuItem> options() {
+        return options.get();
     }
 
     public void setOnClose(Runnable onClose) {
@@ -439,16 +374,21 @@ public class DockWidget extends Region {
      */
     public void setTitle(String newTitle) {
         this.title = newTitle;
-        if (titleLabel.lead() == null) titleLabel.name().setText(newTitle);
+        if (!actionBar.hasTitleLead()) actionBar.setTitle(newTitle);
         if (undockedStage != null) {
             undockedStage.setTitle(newTitle);
         }
     }
 
+    /** What opens below the window's name while the mouse rests on it, see {@link demo.ui.fx.ui.WindowTitle#setCard}. */
+    public void setTitleCard(Supplier<? extends Node> card) {
+        actionBar.setTitleCard(card);
+    }
+
     /** In a window that shows an instrument: what stands before its name in the bar, and that name. */
     public void setTitleLead(Node lead, String name) {
-        titleLabel.setLead(lead);
-        titleLabel.name().setText(name);
+        actionBar.setTitleLead(lead);
+        actionBar.setTitle(name);
     }
 
     public void setStatusText(String text) {
@@ -514,7 +454,8 @@ public class DockWidget extends Region {
         actionBar.setCursor(Cursor.MOVE);
 
         actionBar.setOnMouseClicked(e -> {
-            if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && !undocked) {
+            // Two quick clicks on a button are two clicks on that button.
+            if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && !undocked && !PanelHeader.onControl(e.getTarget())) {
                 toggleMaximized();
                 e.consume();
             }
@@ -526,9 +467,11 @@ public class DockWidget extends Region {
 
         // The buttons are the logical ones: a left-handed mouse setting swaps them in the system, not here.
         actionBar.setOnMousePressed(e -> {
+            // The window of its own is moved by the bar around this one.
+            if (undocked) return;
             if (e.getButton() == MouseButton.SECONDARY) {
                 // During a drag the second button toggles the snap zones; it never resets or ends the drag.
-                if (snapZones == null || maximized || undocked) return;
+                if (snapZones == null || maximized) return;
                 boolean wasDragging = gesture.dragging();
                 SnapGesture.Result result = gesture.secondaryPressed(e.isPrimaryButtonDown());
                 if (result == SnapGesture.Result.IGNORED) return;
@@ -868,11 +811,6 @@ public class DockWidget extends Region {
         getChildren().remove(content);
 
         // Build custom title bar with window controls (same style as main window)
-        Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12; -fx-padding: 0 8 0 4;");
-        Region titleSpacer = new Region();
-        HBox.setHgrow(titleSpacer, Priority.ALWAYS);
-
         Button winMin = new Button();
         winMin.setGraphic(createWinIcon("min"));
         winMin.getStyleClass().add("win-btn");
@@ -891,7 +829,8 @@ public class DockWidget extends Region {
         HBox winControls = new HBox(winMin, winMax, winClose);
         winControls.setAlignment(Pos.CENTER);
 
-        HBox topBar = new HBox(4, actionBar, titleSpacer, winControls);
+        HBox topBar = new HBox(4, actionBar, winControls);
+        HBox.setHgrow(actionBar, Priority.ALWAYS);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.setPadding(new Insets(3, 4, 3, 0));
         topBar.getStyleClass().add("title-bar");
@@ -971,10 +910,10 @@ public class DockWidget extends Region {
 
         undocked = true;
         updateDockIcon();
-        closeLabel.setVisible(false);
-        closeLabel.setManaged(false);
-        minimizeLabel.setVisible(false);
-        minimizeLabel.setManaged(false);
+        // The window has these buttons at its right end.
+        show(closeLabel, false);
+        show(minimizeLabel, false);
+        show(maximizeLabel, false);
         undockedStage.show();
         NativeWindows.attach(undockedStage);
         undockedStage.focusedProperty().addListener((observable, oldValue, value) -> {
@@ -984,14 +923,7 @@ public class DockWidget extends Region {
     }
 
     private static boolean isOnBar(MouseEvent e) {
-        Object target = e.getTarget();
-        if (target instanceof javafx.scene.Node node) {
-            while (node != null) {
-                if (node instanceof Button || node instanceof javafx.scene.control.TextField) return false;
-                node = node.getParent();
-            }
-        }
-        return true;
+        return !PanelHeader.onControl(e.getTarget());
     }
 
     private static final double WIN_ICON_SIZE = 10;
@@ -1031,10 +963,9 @@ public class DockWidget extends Region {
         undockedStage = null;
         undocked = false;
         updateDockIcon();
-        closeLabel.setVisible(true);
-        closeLabel.setManaged(true);
-        minimizeLabel.setVisible(onMinimize != null);
-        minimizeLabel.setManaged(onMinimize != null);
+        show(closeLabel, true);
+        show(minimizeLabel, onMinimize != null);
+        show(maximizeLabel, true);
         if (onDockingChanged != null) onDockingChanged.accept(false);
     }
 
