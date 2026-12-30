@@ -5,8 +5,10 @@ import java.util.Arrays;
 /**
  * Plain-array calculations for the indicators Ta4j 0.18 either lacks (Momentum, historical
  * volatility, the A/D oscillator, the weighted close), computes with a division by zero on
- * bars without range (Stochastik, Williams %R, the A/D line) or takes far too long for on many
- * bars (Parabolic SAR). Every result is aligned with the input; {@code NaN} marks warm-up bars.
+ * bars without range (Stochastik, Williams %R, the A/D line), takes far too long for on many
+ * bars (Parabolic SAR) or starts differently from their inventor (everything with an average
+ * after Wilder: RSI, ATR, ADX, Supertrend). Every result is aligned with the input; {@code NaN}
+ * marks warm-up bars.
  */
 final class IndicatorMath {
     private IndicatorMath() {
@@ -39,6 +41,117 @@ final class IndicatorMath {
             sar[i] = rising ? Math.min(next, Math.min(low[i - 1], low[i - 2])) : Math.max(next, Math.max(high[i - 1], high[i - 2]));
         }
         return sar;
+    }
+
+    /**
+     * Wilder's average: the plain average of the first {@code period} values, from then on every new value
+     * counts one part in {@code period}. Ta4j starts with the first value alone, which still counts a third
+     * after 14 bars; a share with a short history, or a chart of months, never gets rid of that.
+     */
+    static double[] wilder(double[] values, int period) {
+        double[] result = nan(values.length);
+        double sum = 0;
+        int known = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (Double.isNaN(values[i])) {
+                sum = 0;
+                known = 0;
+                continue;
+            }
+            known++;
+            if (known <= period) {
+                sum += values[i];
+                if (known == period) result[i] = sum / period;
+            } else {
+                result[i] = (result[i - 1] * (period - 1) + values[i]) / period;
+            }
+        }
+        return result;
+    }
+
+    /** Relative strength index after Wilder, 0 to 100: the share of the gains in all moves. 50 while the price has not moved. */
+    static double[] rsi(double[] close, int period) {
+        double[] gains = nan(close.length);
+        double[] losses = nan(close.length);
+        for (int i = 1; i < close.length; i++) {
+            gains[i] = Math.max(0, close[i] - close[i - 1]);
+            losses[i] = Math.max(0, close[i - 1] - close[i]);
+        }
+        double[] up = wilder(gains, period);
+        double[] down = wilder(losses, period);
+        double[] result = nan(close.length);
+        for (int i = period; i < close.length; i++) result[i] = up[i] + down[i] > 0 ? 100 * up[i] / (up[i] + down[i]) : 50;
+        return result;
+    }
+
+    /** What the price covered with each bar, a jump since the last close included. */
+    static double[] trueRange(double[] high, double[] low, double[] close) {
+        double[] result = new double[close.length];
+        for (int i = 0; i < close.length; i++) {
+            result[i] = i == 0 ? high[i] - low[i] : Math.max(high[i], close[i - 1]) - Math.min(low[i], close[i - 1]);
+        }
+        return result;
+    }
+
+    /** Average true range after Wilder. */
+    static double[] averageTrueRange(double[] high, double[] low, double[] close, int period) {
+        return wilder(trueRange(high, low, close), period);
+    }
+
+    /**
+     * Directional movement after Wilder: how much of the range led to higher highs (+DI) and how much to lower
+     * lows (-DI), in percent; how far the two lie apart (DX) and the average of that (ADX). Zero without any move.
+     *
+     * @return +DI, -DI, DX and ADX, each aligned with the bars
+     */
+    static double[][] directional(double[] high, double[] low, double[] close, int period) {
+        int count = close.length;
+        double[] range = trueRange(high, low, close);
+        double[] rise = nan(count);
+        double[] fall = nan(count);
+        // The first bar has none before it to be compared with.
+        if (count > 0) range[0] = Double.NaN;
+        for (int i = 1; i < count; i++) {
+            double up = high[i] - high[i - 1];
+            double down = low[i - 1] - low[i];
+            rise[i] = up > down && up > 0 ? up : 0;
+            fall[i] = down > up && down > 0 ? down : 0;
+        }
+        double[] whole = wilder(range, period);
+        double[] plus = wilder(rise, period);
+        double[] minus = wilder(fall, period);
+        double[] apart = nan(count);
+        for (int i = period; i < count; i++) {
+            plus[i] = whole[i] > 0 ? 100 * plus[i] / whole[i] : 0;
+            minus[i] = whole[i] > 0 ? 100 * minus[i] / whole[i] : 0;
+            double both = plus[i] + minus[i];
+            apart[i] = both > 0 ? 100 * Math.abs(plus[i] - minus[i]) / both : 0;
+        }
+        return new double[][] {plus, minus, apart, wilder(apart, period)};
+    }
+
+    /**
+     * Supertrend: a line so many average true ranges away from the middle of the bars, below a rising price and
+     * above a falling one. It only ever moves towards the price and changes sides when the price closes beyond it.
+     * It begins on the side the first {@code period} bars point to.
+     */
+    static double[] supertrend(double[] high, double[] low, double[] close, int period, double multiplier) {
+        double[] result = nan(close.length);
+        double[] average = averageTrueRange(high, low, close, period);
+        int first = period - 1;
+        if (first >= close.length) return result;
+        boolean rising = close[first] >= close[0];
+        double above = Double.NaN;
+        double below = Double.NaN;
+        for (int i = first; i < close.length; i++) {
+            double middle = (high[i] + low[i]) / 2;
+            double reach = multiplier * average[i];
+            above = i == first || close[i - 1] > above ? middle + reach : Math.min(above, middle + reach);
+            below = i == first || close[i - 1] < below ? middle - reach : Math.max(below, middle - reach);
+            rising = rising ? close[i] >= below : close[i] > above;
+            result[i] = rising ? below : above;
+        }
+        return result;
     }
 
     /**
