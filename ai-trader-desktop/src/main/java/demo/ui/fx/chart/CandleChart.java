@@ -427,6 +427,7 @@ public final class CandleChart extends Region {
     private List<SignalMark> signalMarks = List.of();
     private final PatternLayer patternLayer = new PatternLayer();
     private final HoursLayer hoursLayer = new HoursLayer();
+    private final ComparisonLayer comparisonLayer = new ComparisonLayer();
     private int patternResets;
 
     /** Counts how often another series removed the patterns; whoever computes them sees that its last result is gone. */
@@ -542,6 +543,38 @@ public final class CandleChart extends Region {
     List<HoursLayer.Band> hourBands() {
         current();
         return frame == null ? List.of() : hoursLayer.bands(plot());
+    }
+
+    /**
+     * Other securities over the candles, in percent since the left edge.
+     *
+     * @param fit fits the price axis anew, so a line that has just been added is seen
+     */
+    void setComparisons(ComparisonLayer.Group group, boolean fit) {
+        comparisonLayer.set(group);
+        if (fit) viewport.autoPrice();
+        // A held range gives way to the newest price of a line as it does to that of the candles.
+        else if (!candles.isEmpty() && viewport.first() + viewport.count() == candles.size()) {
+            comparisonLayer.prepare(candles, period, viewport.first(), viewport.count(), zone);
+            comparisonLayer.latest().forEach(viewport::keepInView);
+        }
+        draw();
+    }
+
+    ComparisonLayer.Group comparisons() {
+        return comparisonLayer.group();
+    }
+
+    /** What the charted security and the ones beside it moved since the left edge, up to the latest visible candle; empty without comparisons. */
+    List<ComparisonLayer.Reading> comparisonReadings() {
+        current();
+        return frame == null ? List.of() : comparisonLayer.readings(candles, frame.first + frame.count - 1);
+    }
+
+    /** Since when those percentages count, e.g. "seit 15:30". */
+    String comparisonSince() {
+        current();
+        return frame == null ? "" : comparisonLayer.since();
     }
 
     /** Horizontal price lines of other parts of the program: alarms, orders, entry, stop, target, knock-out. */
@@ -891,6 +924,7 @@ public final class CandleChart extends Region {
         copy.tradeMarkers = tradeMarkers;
         copy.priceLines.setLines(priceLines.lines());
         copy.hoursLayer.setHours(hoursLayer.hours());
+        copy.comparisonLayer.set(comparisonLayer.group());
         copy.patternLayer.setFilter(patternLayer.filter());
         copy.patternLayer.setRestLines(patternLayer.restLines());
         copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
@@ -1330,14 +1364,18 @@ public final class CandleChart extends Region {
             return;
         }
         boolean volumeArea = showVolume && hasVolume && !lowerCollapsed;
-        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, includedPrices);
+        double[] compared = comparisonLayer.prepare(candles, period, viewport.first(), viewport.count(), zone);
+        double[] included = java.util.stream.DoubleStream.concat(java.util.Arrays.stream(includedPrices), java.util.Arrays.stream(compared)).toArray();
+        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, included);
         hoursLayer.draw(graphics, plot());
         drawSelection(graphics);
         drawGrid(graphics);
+        comparisonLayer.drawBase(graphics, plot());
         patternLayer.drawBehind(graphics, patternView(), candles);
         drawSeries(graphics);
         glowLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
+        comparisonLayer.draw(graphics, plot());
         drawDrawings(graphics);
         drawPanes(graphics);
         if (volumeArea) drawVolume(graphics);
@@ -1346,6 +1384,7 @@ public final class CandleChart extends Region {
         drawSignalMarks(graphics);
         List<Double> onAxis = new ArrayList<>(List.of(frame.y(candles.getLast().close().doubleValue())));
         for (TradeMarker marker : tradeMarkers) if (marker.kind().isLine()) onAxis.add(frame.y(marker.price().doubleValue()));
+        comparisonLayer.drawLabels(graphics, plot(), onAxis);
         priceLines.draw(graphics, plot(), tags, onAxis);
         drawLastPrice(graphics);
         // Whatever reached above the plot is covered; the header texts lie on the layer on top.
@@ -1785,11 +1824,15 @@ public final class CandleChart extends Region {
     /** Legend of the price-scale indicators: name and value at the hovered or latest candle, each in its own colour. */
     private void drawOverlayLegend(GraphicsContext graphics) {
         List<IndicatorResult> overlays = overlayIndicators();
-        if (overlays.isEmpty()) return;
+        if (overlays.isEmpty() && comparisonLayer.empty()) return;
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
         double x = LEFT + 4;
         double y = TOP + 4;
+        // The compared securities come first, the indicators below them. At rest both name what the picture ends with.
+        y += comparisonLayer.drawLegend(graphics, plot(), hovering ? index : frame.first + frame.count - 1, x, y);
+        if (hovering && mouseY <= frame.priceBottom) comparisonLayer.drawHover(graphics, plot(), index);
+        graphics.setTextBaseline(VPos.TOP);
         graphics.setTextBaseline(VPos.TOP);
         graphics.setFont(LABEL);
         for (IndicatorResult result : overlays) {

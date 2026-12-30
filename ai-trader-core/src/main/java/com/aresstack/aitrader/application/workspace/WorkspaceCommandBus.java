@@ -156,6 +156,10 @@ public final class WorkspaceCommandBus implements CommandBus {
                     ? focusWindow(workspace(), focus.panelId())
                     : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
+            case KeepChart keep -> updatePanel(workspace(), keep.panelId(),
+                    panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(keep.settings()
+                            .withAnalysis(current.analysis()).withContributions(current.contributions())) : panel,
+                    (version, panel) -> new PanelConfigured(version, panel));
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
             case ConfigureWatchlist configure -> updatePanel(workspace(), configure.panelId(),

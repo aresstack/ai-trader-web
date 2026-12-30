@@ -203,6 +203,17 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /**
+     * Keep the settings a chart window has now, all of them at once: candles, indicators, comparisons and
+     * patterns. What the window around it decides stays: the multi-timeframe analysis and the index contributions.
+     */
+    record KeepChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
+        public KeepChart {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
+        }
+    }
+
     /** Change filters of one news panel; null values keep the current setting. */
     record ConfigureNews(String panelId, Boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
                          Set<String> countries) implements WorkspaceCommand {

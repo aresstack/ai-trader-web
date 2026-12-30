@@ -76,6 +76,40 @@ class WorkspaceCommandBusTest {
         assertFalse(state.panels().get(state.panels().size() - 1).linked());
     }
 
+    @Test void aChartKeepsAllOfItsSettingsAndTheWindowAroundItKeepsItsOwn() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get();
+        bus.execute(new OpenPanel(PanelKind.QUOTE, "A", null, false)).get();
+        String chart = bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).findFirst().orElseThrow().panelId();
+        String quote = bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.QUOTE).findFirst().orElseThrow().panelId();
+        bus.execute(new ConfigureChart(chart, null, null, null, null, null, null, true, true)).get();
+        List<PanelSettings.ComparisonSpec> comparisons = List.of(new PanelSettings.ComparisonSpec("@index", "S&P 500"),
+                new PanelSettings.ComparisonSpec("SIE", "Siemens", "#0F9AA8", true));
+        ChartSettings wanted = ChartSettings.defaults().withComparisons(comparisons).withPatterns(List.of("DOJI")).withPatternLines(40);
+        events.clear();
+        assertTrue(bus.execute(new KeepChart(chart, wanted)).get().ok());
+        ChartSettings kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
+        assertEquals(wanted.withAnalysis(true).withContributions(true), kept, "Analyse und Indexbeiträge gehören dem Fenster");
+        assertEquals(1, events.stream().filter(PanelConfigured.class::isInstance).count());
+        bus.execute(new KeepChart(chart, wanted)).get();
+        assertEquals(1, events.stream().filter(PanelConfigured.class::isInstance).count(), "dasselbe noch einmal ist keine Änderung");
+        bus.execute(new ConfigureChart(chart, null, ChartRange.ONE_YEAR, null, null, null)).get();
+        kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
+        assertEquals(comparisons, kept.comparisons());
+        assertEquals(List.of("DOJI"), kept.patterns());
+        PanelSettings before = bus.workspace().state().panel(quote).orElseThrow().settings();
+        bus.execute(new KeepChart(quote, wanted)).get();
+        assertEquals(before, bus.workspace().state().panel(quote).orElseThrow().settings(), "nur ein Chart hat solche Einstellungen");
+        assertFalse(bus.execute(new KeepChart("gibt-es-nicht", wanted)).get().ok());
+    }
+
+    @Test void aChartNeverHasMoreThanThreeComparisons() {
+        List<PanelSettings.ComparisonSpec> four = List.of(new PanelSettings.ComparisonSpec("A", null), new PanelSettings.ComparisonSpec("B", null),
+                new PanelSettings.ComparisonSpec("C", null), new PanelSettings.ComparisonSpec("D", null));
+        assertEquals(four.subList(0, 3), ChartSettings.defaults().withComparisons(four).comparisons());
+        assertEquals("", four.getFirst().label());
+    }
+
     @Test void resolvesInstrumentAndListingByIdAndRejectsForeignListing() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         assertTrue(bus.execute(SelectInstrument.byId("A", "716460")).get().ok());
