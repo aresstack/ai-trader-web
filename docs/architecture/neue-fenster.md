@@ -16,8 +16,10 @@ gibt es vorbereitete Steckplätze und gemeinsame Anschlüsse.
 | Forschungslabor | `LAB` | `research.lab.LabFeature` | `research-lab.css` |
 | Aktienüberblick als Seite | `STOCK_BRIEFING` | `research.briefing.BriefingFeature` | `research-briefing.css` |
 | [Datenquellen](datenquellen.md) | `DATA_SOURCES` | `research.sources.DataSourcesFeature` | `research-sources.css` |
+| [Volatilität](volatilitaet.md) | `VOLATILITY` | `research.volatility.VolatilityFeature` | `research-volatility.css` |
 | Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
+| Tagesberichte (erster Reiter von „Investmentanalyse“) | `INSIGHT` | `research.daily.DailyFeature` | `research-daily.css` |
 
 Symbol, Platz, Größe, Menügruppe, der Satz neben dem Menüeintrag und weitere Suchwörter (`PanelAbout` im Kern) und die
 Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
@@ -39,6 +41,10 @@ Zeigt das Fenster ein einzelnes Wertpapier, steht seine Art in `PanelKind.instru
 Suche, Drop-Ziel und das Merken über Neustarts erbt es dann vom gemeinsamen Rahmen (`InstrumentPanelFrame`), und sein Inhalt reagiert nur auf
 `selectionChanged(…)`. Kein Fenster baut dafür eine eigene Auswahl ein. Die Kette ist als Symbol für diese
 [Verknüpfung](workspace-and-commands.md#verknüpfung-der-fenster) reserviert; ein Link auf eine Webseite bekommt ein anderes.
+
+Erzählt das Fenster über das Unternehmen und nicht über den Kurs, steht seine Art auch in `PanelKind.aboutUnderlying()`. Bei einem
+Optionsschein bekommt es dann in `selectionChanged(…)` gleich die Aktie dahinter, siehe
+[Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
 
 Daten liegen unter `setup.folder("<name>")` und werden mit `VersionedJsonFile` geschrieben. Sie sind damit von selbst Teil
 der [täglichen Sicherung](sicherung.md); was das Programm jederzeit wieder laden kann, kommt in den Unterordner `cache` und
@@ -99,9 +105,14 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   öffnet oder ihm ein anderes Wertpapier gibt. Jedes Mal neu fragen, denn der Nutzer wechselt die Ansicht.
 - **`application.notify.Notifications`**: eine Meldung an den Nutzer (`tell(new Notice(…))`), egal in welchem Fenster
   er gerade arbeitet. Wie sie erscheint, entscheidet, wer zuhört.
+- **`demo.ui.fx.research.daily.Newsroom`**: die [Tagesberichte](../research/tagesberichte.md). `reports().newest()` ist der
+  letzte, `reports().onReport(…)` sagt Bescheid, wenn einer entstanden ist, `show(…)` bringt ihn auf den Bildschirm.
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
   Knock-out), meldet eine `Source` an und ruft `changed()`, wenn sich etwas ändert. Der Chart fragt und zeichnet, eine
   verschobene Linie geht an ihre Quelle zurück (`moved`).
+- **`application.chart.ChartEvents`**: was mit einem Wert geschehen ist, als Marken an der Zeitachse. Wer Ereignisse kennt,
+  meldet eine `Source` an; der Chart zeigt sie und gibt den Klick an sie zurück
+  ([Ereignisse im Chart](../oberflaeche/ereignisse-im-chart.md)).
 - **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
   gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
   meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.

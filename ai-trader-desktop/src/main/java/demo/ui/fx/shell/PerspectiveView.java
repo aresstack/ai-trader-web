@@ -18,6 +18,7 @@ import demo.ui.fx.toolwindow.ToolWindowLayout;
 import demo.ui.fx.toolwindow.ToolWindowModel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.layout.StackPane;
 
 import java.util.List;
@@ -123,7 +124,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                             demo.ui.fx.research.school.SchoolHelp.addTo(options, panel.kind());
                             return options;
                         },
-                        () -> header(registry.panel(registry.state(panel.panelId())))));
+                        () -> header(registry.panel(registry.state(panel.panelId())), panel.kind())));
             }
             ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());
             if (!target.equals(model.capture())) model.apply(target);
@@ -133,13 +134,11 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     }
 
     /** What a panel puts into the bar of its side window; null for the plain name. */
-    private static ToolHeader header(WorkspacePanel panel) {
-        if (panel.titleLead() != null && panel.headerCentre() == null) {
-            // The panel's buttons are only in the menu here; a side window is too narrow for them.
-            return new ToolHeader(panel.titleName(), panel.titleLead(), List.of(), null, List.of());
+    private static ToolHeader header(WorkspacePanel panel, PanelKind kind) {
+        if (panel.headerCentre() != null) {
+            return new ToolHeader(panel.titleName(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls(), panel::titleCard);
         }
-        return panel.headerCentre() == null ? null
-                : new ToolHeader(panel.titleName(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls());
+        return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, panel.headerControls(), panel::titleCard);
     }
 
     public static String icon(PanelKind kind) {
@@ -166,7 +165,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case WORLD -> Icons.GLOBE;
             case WHITEBOARD -> Icons.WHITEBOARD;
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL ->
+                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, VOLATILITY ->
                     demo.ui.fx.research.ResearchPanels.icon(kind);
             default -> demo.ui.fx.trading.TradingPanels.icon(kind);
         };

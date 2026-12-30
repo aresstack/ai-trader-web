@@ -34,8 +34,10 @@ final class ReplayStart extends ScrollPane {
     private final Label welcome = new Label("Ein alter Kursverlauf, Name und Datum sind verdeckt. Du entscheidest, dann läuft die Zeit weiter.");
     private final ReplayGrid grid = new ReplayGrid(244, 340, 12);
     private final VBox balance = new VBox(10);
+    private final ReplayFigures.Remedies remedies;
 
-    ReplayStart(Consumer<ReplayExercise> open) {
+    ReplayStart(Consumer<ReplayExercise> open, ReplayFigures.Remedies remedies) {
+        this.remedies = remedies;
         getStyleClass().add("replay-scroll");
         setFitToWidth(true);
         setHbarPolicy(ScrollBarPolicy.NEVER);
@@ -123,7 +125,7 @@ final class ReplayStart extends ScrollPane {
         if (figures.cases() > 0) balance.getChildren().setAll(balance(figures));
     }
 
-    private static List<Node> balance(ReplayBalance figures) {
+    private List<Node> balance(ReplayBalance figures) {
         List<Node> parts = new ArrayList<>();
         Label title = new Label("Deine Bilanz");
         title.getStyleClass().add("heading");
@@ -133,7 +135,7 @@ final class ReplayStart extends ScrollPane {
         line.setAlignment(Pos.BASELINE_LEFT);
         parts.add(line);
         parts.add(new ReplayFigures(figures));
-        parts.addAll(ReplayFigures.habits(figures));
+        parts.addAll(ReplayFigures.habits(figures, null, remedies));
         return parts;
     }
 

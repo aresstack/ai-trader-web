@@ -65,6 +65,11 @@ final class AlertNotices implements AutoCloseable {
 
         /** Brings the list of all alarms on screen; null while there is none. */
         Runnable list();
+
+        /** What the user will want to do now that it has gone off, e.g. sell at the stop; empty for most alarms. */
+        default Optional<Notice.Action> next(Alert alert) {
+            return Optional.empty();
+        }
     }
 
     private final AlertDesk desk;
@@ -159,13 +164,14 @@ final class AlertNotices implements AutoCloseable {
         return alerts.stream().allMatch(alert -> alert.last().time().isBefore(started));
     }
 
-    /** An alarm that was confirmed, deleted or answered anywhere takes its card along. */
+    /** An alarm that was confirmed, deleted or answered anywhere takes its card along; that it is set is news while it is there. */
     private void changed() {
         List<String> done = new ArrayList<>();
         synchronized (open) {
             open.entrySet().removeIf(card -> {
+                boolean set = card.getKey().startsWith(SET);
                 boolean still = card.getValue().stream().map(desk::find).flatMap(Optional::stream)
-                        .anyMatch(alert -> alert.unseen() || alert.proposed());
+                        .anyMatch(alert -> set || alert.unseen() || alert.proposed());
                 if (!still) done.add(card.getKey());
                 return !still;
             });
@@ -180,7 +186,7 @@ final class AlertNotices implements AutoCloseable {
         }
         // A notice of an earlier run, confirmed in the history.
         if (about == null && notice.startsWith(ALERT)) about = Set.of(notice.substring(ALERT.length()));
-        if (about == null || notice.startsWith(PROPOSAL)) return;
+        if (about == null || notice.startsWith(PROPOSAL) || notice.startsWith(SET)) return;
         for (String id : about) {
             Alert alert = desk.find(id).orElse(null);
             if (alert == null) continue;
@@ -208,7 +214,8 @@ final class AlertNotices implements AutoCloseable {
         boolean order = alert.condition() instanceof OrderCondition;
         Notice notice = new Notice(ALERT + alert.id(), order ? Notice.Kind.ORDER : Notice.Kind.ALARM, headline(alert), String.join("\n", lines),
                 alert.instrument(), hit.time(), places.of(alert)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said);
-        return order ? notice : notice.offering(later(alert));
+        if (order) return notice;
+        return places.next(alert).map(next -> notice.offering(next, later(alert))).orElseGet(() -> notice.offering(later(alert)));
     }
 
     /** "Demo Industrie AG unter 200,00 €", "Demo Industrie AG: Gewinnmitnahme prüfen". */
@@ -272,6 +279,9 @@ final class AlertNotices implements AutoCloseable {
         String title = set.size() == 1 ? reminders ? "Erinnerung gesetzt" : "Alarm gesetzt" : set.size() + (reminders ? " Erinnerungen gesetzt" : " Alarme gesetzt");
         String text = set.size() == 1 ? line(set.getFirst())
                 : set.stream().map(alert -> alert.name().isEmpty() ? alert.text() : alert.name()).distinct().limit(NAMED).collect(Collectors.joining(", "));
+        synchronized (open) {
+            open.put(SET + set.getFirst().id(), set.stream().map(Alert::id).collect(Collectors.toSet()));
+        }
         mentions.mention(new Notice(SET + set.getFirst().id(), Notice.Kind.INFO, title, text, set.getFirst().instrument(), clock.instant(), places.list())
                 .offering(Notice.Action.of("Rückgängig", () -> set.forEach(alert -> desk.remove(alert.id())))), false);
     }

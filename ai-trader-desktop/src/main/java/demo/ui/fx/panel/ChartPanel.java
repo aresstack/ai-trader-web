@@ -67,6 +67,13 @@ final class ChartPanel implements WorkspacePanel {
             if (selection != null && listing.instrumentId().equals(selection.instrument().id())) {
                 selection = selection.withListing(listing);
             }
+            // The share behind a warrant: the window's instrument keeps its own venue, only the choice is remembered.
+            if (workspace.selection(this.state.selectionGroup()).filter(own -> !own.instrument().id().equals(listing.instrumentId())).isPresent()) {
+                if (context.listingPreference() instanceof com.aresstack.aitrader.application.defaults.Defaults defaults) {
+                    defaults.rememberManualChoice(listing.instrumentId(), listing.exchangeId());
+                }
+                return;
+            }
             workspace.execute(new WorkspaceCommand.SelectListing(
                     this.state.selectionGroup(), listing, null, this.state.panelId()));
         });
@@ -85,7 +92,10 @@ final class ChartPanel implements WorkspacePanel {
         view.setSpotActions(price -> selection == null ? List.of() : context.research().find(InstrumentActions.class)
                 .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
                         com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));
+        view.setDrawingActions(this::drawingActions);
         context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
+        context.research().find(com.aresstack.aitrader.application.chart.ChartEvents.class).ifPresent(view::setEvents);
+        view.events().setOnAskAdvisor(this::askAdvisor);
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {
@@ -97,15 +107,36 @@ final class ChartPanel implements WorkspacePanel {
         showLastState();
     }
 
+    /** An alarm for the moment the price comes to a drawn line; a note or a circle has none. */
+    private java.util.List<javafx.scene.control.MenuItem> drawingActions(demo.ui.fx.HistoricalChartView.DrawingSpot spot) {
+        var alarms = context.research().find(demo.ui.fx.research.alerts.AlertActions.class).orElse(null);
+        if (alarms == null || selection == null || !demo.ui.fx.research.alerts.AlertActions.touchable(spot.drawing())) return java.util.List.of();
+        var item = new javafx.scene.control.MenuItem("Alarm bei Berührung …");
+        item.setId("drawing-alarm");
+        item.setOnAction(event -> alarms.onDrawing(view, spot.screenX(), spot.screenY(), selection.instrument(), selection.listing(), spot.drawing(),
+                spot.price(), view.settings().period()));
+        return java.util.List.of(item);
+    }
+
     /**
      * A chart restored before the login shows the candles it showed last for the instrument it
      * waits for, instead of an empty window; the connection replaces them.
      */
     private void showLastState() {
         var waiting = selection != null ? java.util.Optional.<String>empty()
-                : workspace.pendingSelection(state.selectionGroup()).map(reference -> reference.listingId());
+                : workspace.pendingSelection(state.selectionGroup()).flatMap(this::lastVenue);
         if (waiting.isEmpty()) view.stopWaiting();
         remembered = waiting.isPresent() && view.showRemembered(waiting.get());
+    }
+
+    /** Where the instrument the window waits for was charted last; for a warrant whose share is shown, where that one was. */
+    private java.util.Optional<String> lastVenue(com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference reference) {
+        var links = context.research().findOr(com.aresstack.aitrader.application.product.ProductLinks.class,
+                com.aresstack.aitrader.application.product.ProductLinks.none());
+        var underlying = state.showsUnderlying() ? links.find(reference.instrument()).underlying() : java.util.Optional.<com.aresstack.aitrader.domain.Instrument>empty();
+        if (underlying.isEmpty()) return java.util.Optional.ofNullable(reference.listingId());
+        PanelSettings.ChartSettings now = view.settings();
+        return demo.ui.fx.chart.ChartMemory.get().lastVenue(underlying.get().id(), now.range(), now.period());
     }
 
     @Override public boolean showsLastState() {
@@ -161,6 +192,7 @@ final class ChartPanel implements WorkspacePanel {
                 label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).filter(style -> style.toString().equals(label))
                         .findFirst().ifPresent(style -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, null, style, null))),
                 "Chartstil > " + now.style()));
+        choices.addAll(view.events().choices());
         return choices;
     }
 
@@ -170,6 +202,27 @@ final class ChartPanel implements WorkspacePanel {
      */
     private void askAdvisor(com.aresstack.aitrader.analysis.pattern.PatternMatch match) {
         boolean candle = match.kind().category() == com.aresstack.aitrader.analysis.pattern.PatternCategory.CANDLE;
+        StringBuilder details = shown();
+        details.append(demo.ui.fx.present.ChartPresentation.describe(match, view.chart().candles())).append('\n');
+        details.append("Muster-Id ").append(demo.ui.fx.chart.PatternLayer.id(match))
+                .append(" · view_point mit dieser Id als target rahmt genau dieses Muster ein; view_read mit dieser Id "
+                        + "als containing liest es. Die Id gilt auch, wenn die Musterliste des Fensters gekürzt ist.");
+        demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
+                candle ? demo.ui.fx.assistant.Suggestions.CANDLE_PATTERN : demo.ui.fx.assistant.Suggestions.CHART_PATTERN,
+                match.kind().label(), details.toString()));
+    }
+
+    /** The same for something that happened to the security: what the box beside its mark says. */
+    private void askAdvisor(com.aresstack.aitrader.application.chart.ChartEvents.Event event, String description) {
+        boolean news = event.kind() == com.aresstack.aitrader.application.chart.ChartEvents.Kind.NEWS;
+        demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
+                news ? demo.ui.fx.assistant.Suggestions.NEWS_ITEM : demo.ui.fx.assistant.Suggestions.CHART_EVENT, event.title(),
+                shown().append(event.kind().label()).append(" · ").append(description).append("\nId der Marke ")
+                        .append(demo.ui.fx.present.ChartPresentation.id(event)).append(" · view_point mit dieser Id als target zeigt die Marke.").toString()));
+    }
+
+    /** What the chart shows, as the first line of what an advisor gets. */
+    private StringBuilder shown() {
         StringBuilder details = new StringBuilder("Fenster ").append(state.panelId()).append(" (Chart)");
         if (selection != null) {
             var instrument = selection.instrument();
@@ -178,15 +231,8 @@ final class ChartPanel implements WorkspacePanel {
             if (!instrument.isin().isBlank()) details.append(" · ISIN ").append(instrument.isin());
         }
         PanelSettings.ChartSettings now = view.settings();
-        details.append(" · Zeitraum ").append(now.range()).append(" · Intervall ")
+        return details.append(" · Zeitraum ").append(now.range()).append(" · Intervall ")
                 .append(com.aresstack.aitrader.domain.ChartRange.periodLabel(now.period())).append('\n');
-        details.append(demo.ui.fx.present.ChartPresentation.describe(match, view.chart().candles())).append('\n');
-        details.append("Muster-Id ").append(demo.ui.fx.chart.PatternLayer.id(match))
-                .append(" · view_point mit dieser Id als target rahmt genau dieses Muster ein; view_read mit dieser Id "
-                        + "als containing liest es. Die Id gilt auch, wenn die Musterliste des Fensters gekürzt ist.");
-        demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
-                candle ? demo.ui.fx.assistant.Suggestions.CANDLE_PATTERN : demo.ui.fx.assistant.Suggestions.CHART_PATTERN,
-                match.kind().label(), details.toString()));
     }
 
     @Override public demo.ui.fx.present.Presentable presentable() {
@@ -204,6 +250,7 @@ final class ChartPanel implements WorkspacePanel {
     }
 
     @Override public void apply(PanelState updated) {
+        boolean other = state.showsUnderlying() != updated.showsUnderlying();
         state = updated;
         boolean on = false;
         if (updated.settings() instanceof PanelSettings.ChartSettings settings) {
@@ -218,6 +265,7 @@ final class ChartPanel implements WorkspacePanel {
             applying = false;
         }
         showAnalysis(on);
+        if (other && selection == null) showLastState();
     }
 
     /** Swap the window's content; the analysis view is created on first use and fed the current selection. */

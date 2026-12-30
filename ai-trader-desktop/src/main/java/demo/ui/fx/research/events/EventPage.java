@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
 import com.aresstack.aitrader.application.events.CalendarSelection;
+import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.ExchangeDay;
 import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 
@@ -33,8 +34,11 @@ record EventPage(EventChoices.Layout layout, CalendarSelection selection, LocalD
     static final int LIST_WEEKS = 5;
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN);
 
-    /** @param items the important ones first */
-    record Day(LocalDate day, ExchangeDay exchange, List<CalendarItem> items) {
+    /**
+     * @param abroad cities of other exchanges that stay closed, whatever is chosen
+     * @param items  the important ones first
+     */
+    record Day(LocalDate day, ExchangeDay exchange, List<String> abroad, List<CalendarItem> items) {
         boolean weekend() {
             return day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY;
         }
@@ -78,7 +82,8 @@ record EventPage(EventChoices.Layout layout, CalendarSelection selection, LocalD
         for (int index = 0; index <= ChronoUnit.DAYS.between(from, to); index++) {
             LocalDate day = from.plusDays(index);
             List<CalendarItem> items = byDay.getOrDefault(day, List.of()).stream().sorted(CalendarItems.BY_IMPORTANCE).toList();
-            Day entry = new Day(day, ExchangeDay.of(day, VenueCalendars.newYork(), VenueCalendars.of("ETR")), items);
+            List<String> abroad = all.stream().filter(item -> item.day().equals(day)).flatMap(item -> CalendarText.closedCities(item).stream()).distinct().toList();
+            Day entry = new Day(day, ExchangeDay.of(day, VenueCalendars.newYork(), VenueCalendars.of("ETR")), abroad, items);
             if (!entry.weekend() || !items.isEmpty()) days.add(entry);
         }
         return new EventPage(layout, selection, today, from, to, List.copyOf(days), chosen, List.copyOf(all));

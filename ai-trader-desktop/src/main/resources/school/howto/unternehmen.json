@@ -4,9 +4,9 @@
     "question": "Wie finde ich Nachrichten zu einer Aktie?",
     "also": ["Meldungen zu einer Firma", "was ist passiert", "News anzeigen", "warum bewegt sich die Aktie"],
     "window": "news",
-    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit.\nSiehst du zu wenig, schalte Branchenmeldungen und Marktmeldungen dazu.",
+    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
     "steps": [
-      {"say": "Dieser Schalter zeigt nur Meldungen zu deinem Wert.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Nur Nachrichten zum ausgewählten Instrument"}}]}
+      {"say": "Hier wählst du, worum es geht. „Dieser Wert“ zeigt nur Meldungen zu deiner Aktie, „Wichtiges“ das, was heute zählt.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
     "lesson": "nachrichten/erwartung-zaehlt"
   },
@@ -15,9 +15,9 @@
     "question": "Wie filtere ich Nachrichten?",
     "also": ["nur bestimmte Quellen", "Nachrichten von heute", "Land filtern", "weniger Meldungen", "nach einem Wort suchen"],
     "window": "news",
-    "answer": "Über der Liste wählst du Zeitraum, Quelle und Land. Im Feld „Filtern …“ suchst du nach einem Wort.\nKommt gar nichts mehr, steht meistens noch ein alter Filter drin.",
+    "answer": "Über der Liste wählst du Themen, Regionen und Zeitraum, im Feld daneben suchst du nach einem Wort. Ist das Fenster schmal, stecken die drei hinter dem Trichter. Quellen wählst du im Menü „…“.\nKommt gar nichts mehr, nimmt „Alles zeigen“ jeden Filter weg.",
     "steps": [
-      {"say": "Hier stellst du den Zeitraum ein, daneben Quellen und Länder.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeitraum"}}]}
+      {"say": "Hier suchst du nach einem Wort, daneben wählst du Themen, Regionen und Zeitraum.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Suchen"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },
@@ -25,12 +25,12 @@
     "id": "warum-faellt-die-aktie",
     "question": "Warum fällt meine Aktie heute?",
     "also": ["Kurssturz Grund", "warum ist der Kurs eingebrochen", "schlechte Nachricht", "was ist da los", "warum steigt die Aktie"],
-    "window": "stock_briefing",
-    "answer": "Der „Aktienüberblick“ beantwortet genau das: Bewegt sie sich allein, mit ihrer Branche oder mit dem ganzen Markt? Darüber steht der Anlass, wenn es einen gibt.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findest du gar keinen Grund, warte lieber einen Tag.",
+    "window": "pullbacks",
+    "answer": "Klick sie mit der rechten Maustaste an und nimm „Warum gefallen?“, das geht in jedem Fenster. Dort steht der Grund mit Quelle und Uhrzeit, und wie viel davon Markt, Branche und Firma waren. Steigt sie, hilft der „Aktienüberblick“.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findet das Programm gar keinen Grund, warte lieber einen Tag.",
     "steps": [
-      {"say": "Hier siehst du, ob sie allein fällt oder mit allen anderen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Warum bewegt sie sich?"}}]},
-      {"say": "Dann die Nachrichten zu genau dieser Aktie.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]},
-      {"say": "Und der Kalender: Vielleicht gab es Zahlen, oder die Dividende ist abgegangen.", "do": [{"open": {"window": "event_calendar"}}]}
+      {"say": "Hier steht zu jeder gefallenen Aktie der Grund, und ein Klick darauf zeigt die Meldung dazu.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
+      {"say": "Fallen alle, liegt es nicht an der Firma. Das siehst du hier.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+      {"say": "Und wenn du selbst nachlesen willst: Die Nachrichten zu genau dieser Aktie stehen hier.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -41,7 +41,7 @@
     "window": "news",
     "answer": "Drei Fragen: Wer meldet es, wann genau, und wer meldet es noch? Pflichtmitteilungen der Firma sind am verlässlichsten.\nEin Aktientipp, um den du nicht gebeten hast, ist fast immer eine Falle.",
     "steps": [
-      {"say": "Schau zuerst auf die Uhrzeit und auf die Quelle.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeit"}}]}
+      {"say": "Jede Zeile nennt Uhrzeit und Quelle. Steht dort „3 Quellen“, melden es drei, und im geöffneten Artikel stehen sie untereinander.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },
@@ -326,13 +326,46 @@
     "lesson": "programm/berater"
   },
   {
+    "id": "tagesbericht-anhoeren",
+    "question": "Wie höre ich mir den Bericht des Tages an?",
+    "also": ["Tagesbericht vorlesen", "Morgenbericht anhören", "Abendbericht lesen", "Wochenbericht", "was war heute los"],
+    "window": "insight",
+    "answer": "Öffne „Investmentanalyse“. Unter „Tagesberichte“ steht der Bericht, der gerade passt: am Morgen, vor New York, am Abend oder über die Woche.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
+    "steps": [
+      {"say": "Hier startest du das Vorlesen, und derselbe Knopf hält es wieder an.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Vorlesen"}}]}
+    ],
+    "lesson": "programm/mein-alltag"
+  },
+  {
+    "id": "tagesbericht-von-selbst",
+    "question": "Wie bekomme ich den Bericht jeden Tag von selbst?",
+    "also": ["Berichte automatisch", "Uhrzeit der Berichte", "Berichte abschalten", "was kostet ein Bericht"],
+    "window": "insight",
+    "answer": "Klick über der Liste der Berichte auf das Zahnrad. Dort wählst du, ob sie von selbst kommen, welche und um wie viel Uhr.\nAus Daten kosten sie nichts. Schreiben deine Berater sie, steht der Preis je Bericht gleich daneben.",
+    "steps": [
+      {"say": "Hinter diesem Zahnrad stellst du die Uhrzeiten ein.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Uhrzeiten, und ob Berichte von selbst kommen"}}]}
+    ],
+    "lesson": "programm/mein-alltag"
+  },
+  {
+    "id": "bericht-wiederfinden",
+    "question": "Wie finde ich wieder, was die Berater gesagt haben?",
+    "also": ["alte Berichte", "Berichte durchsuchen", "was hast du letzte Woche dazu gesagt", "Bericht von gestern"],
+    "window": "insight",
+    "answer": "Tipp über der Liste der Berichte ein, was du suchst, zum Beispiel „Zölle letzte Woche“ oder „Abendbericht vom Freitag“.\nOder frag einen Berater: „Was hast du letzte Woche dazu gesagt?“",
+    "steps": [
+      {"say": "Hier suchst du in allen Berichten nach einem Wort oder einem Tag.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Berichte durchsuchen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
     "id": "vermutung-verfolgen",
     "question": "Wie verfolge ich eine Vermutung über mehrere Wochen?",
     "also": ["Hypothese anlegen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
     "window": "insight",
-    "answer": "Öffne „Investmentanalyse“ und leg mit dem Plus eine Hypothese an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
+    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und leg mit dem Plus eine an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
     "steps": [
-      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
+      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
@@ -343,7 +376,7 @@
     "window": "insight",
     "answer": "Wähl die Hypothese aus und klick auf den runden Pfeil. Mit „Stündlich aktualisieren“ geschieht das von allein, solange das Programm läuft.",
     "steps": [
-      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
+      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
@@ -354,7 +387,7 @@
     "window": "insight",
     "answer": "Lies zuerst, was gegen deine Vermutung spricht, und danach erst den Rest. In der Spalte „Datenstand“ steht, wie frisch die Zahlen sind.",
     "steps": [
-      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
+      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },

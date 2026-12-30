@@ -1,0 +1,25 @@
+# One exchange-traded fund for each sector, to buy a whole sector instead of a single share: names and ISINs of the funds, read on 2026-12-30
+# from their pages at justetf.com, finanzen.net and test.de. Costs and size are not stated here, they change; the ETF screener reads them.
+# region <tab> sector <tab> ISIN <tab> name
+USA	Technologie	IE00B3WJKG14	iShares S&P 500 Information Technology Sector UCITS ETF
+USA	Kommunikation	IE00BDDRF478	iShares S&P 500 Communication Sector UCITS ETF
+USA	Zyklischer Konsum	IE00B4MCHD36	iShares S&P 500 Consumer Discretionary Sector UCITS ETF
+USA	Basiskonsum	IE00B40B8R38	iShares S&P 500 Consumer Staples Sector UCITS ETF
+USA	Gesundheit	IE00B43HR379	iShares S&P 500 Health Care Sector UCITS ETF
+USA	Finanzen	IE00B4JNQZ49	iShares S&P 500 Financials Sector UCITS ETF
+USA	Industrie	IE00B4LN9N13	iShares S&P 500 Industrials Sector UCITS ETF
+USA	Energie	IE00B42NKQ00	iShares S&P 500 Energy Sector UCITS ETF
+USA	Grundstoffe	IE00B4MKCJ84	iShares S&P 500 Materials Sector UCITS ETF
+USA	Versorger	IE00B4KBBD01	iShares S&P 500 Utilities Sector UCITS ETF
+USA	Immobilien	IE00BYM8JD58	Invesco Real Estate S&P US Select Sector UCITS ETF
+Europa	Technologie	IE00BKWQ0K51	SPDR MSCI Europe Technology UCITS ETF
+Europa	Kommunikation	IE00BKWQ0N82	SPDR MSCI Europe Communication Services UCITS ETF
+Europa	Zyklischer Konsum	IE00BKWQ0C77	SPDR MSCI Europe Consumer Discretionary UCITS ETF
+Europa	Basiskonsum	IE00BKWQ0D84	SPDR MSCI Europe Consumer Staples UCITS ETF
+Europa	Gesundheit	IE00BKWQ0H23	SPDR MSCI Europe Health Care UCITS ETF
+Europa	Finanzen	IE00BKWQ0G16	SPDR MSCI Europe Financials UCITS ETF
+Europa	Industrie	IE00BKWQ0J47	SPDR MSCI Europe Industrials UCITS ETF
+Europa	Energie	IE00BKWQ0F09	SPDR MSCI Europe Energy UCITS ETF
+Europa	Grundstoffe	IE00BKWQ0L68	SPDR MSCI Europe Materials UCITS ETF
+Europa	Versorger	IE00BKWQ0P07	SPDR MSCI Europe Utilities UCITS ETF
+Europa	Immobilien	DE000A0Q4R44	iShares STOXX Europe 600 Real Estate UCITS ETF

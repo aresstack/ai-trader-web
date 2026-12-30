@@ -2,7 +2,6 @@ package demo.ui.fx.research.alerts;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertView;
-import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -123,6 +122,7 @@ final class AlertsPanel implements WorkspacePanel {
     private final AlertSupplies supplies;
     private final AlertPlaces places;
     private final NoticeCenter center;
+    private final AlertUndo undo;
     private final DesktopContext context;
     private final FxWorkspace workspace;
     private final AlertMemo memo;
@@ -163,6 +163,7 @@ final class AlertsPanel implements WorkspacePanel {
         this.supplies = supplies;
         this.places = places;
         this.center = center;
+        undo = new AlertUndo(desk, center::mention, clock);
         this.context = context;
         this.workspace = workspace;
         this.memo = memo;
@@ -244,7 +245,7 @@ final class AlertsPanel implements WorkspacePanel {
             select(row.alert());
         });
         table.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.DELETE) remove(ids(selected()));
+            if (event.getCode() == KeyCode.DELETE) undo.remove(ids(selected()));
             else if (event.getCode() == KeyCode.ENTER && selected().size() == 1) open(selected().getFirst());
             else if (event.getCode() == KeyCode.SPACE) selected().forEach(this::toggle);
             else return;
@@ -580,7 +581,7 @@ final class AlertsPanel implements WorkspacePanel {
         seen.setDisable(desk.all().stream().noneMatch(Alert::unseen));
         List<String> done = desk.views().stream().filter(view -> view.state() == AlertView.State.DONE || view.state() == AlertView.State.EXPIRED)
                 .map(view -> view.alert().id()).toList();
-        MenuItem clear = item("Erledigte löschen", () -> remove(done));
+        MenuItem clear = item("Erledigte löschen", () -> undo.remove(done));
         clear.setDisable(done.isEmpty());
         return List.of(columns.menu(), new SeparatorMenuItem(), seen, clear, new SeparatorMenuItem(), item("Ton und Ansage …", center::openSettings));
     }
@@ -631,7 +632,7 @@ final class AlertsPanel implements WorkspacePanel {
         }));
         else if (!states.contains(AlertView.State.PROPOSED)) items.add(item("Einschalten", () -> chosen.forEach(row -> desk.arm(row.id))));
         if (chosen.size() == 1) trigger.apply(chosen.getFirst().view()).ifPresent(run -> items.add(item("Jetzt auslösen (Demo)", run)));
-        items.add(item(chosen.size() == 1 ? "Löschen" : chosen.size() + " Alarme löschen", () -> remove(ids(chosen))));
+        items.add(item(chosen.size() == 1 ? "Löschen" : chosen.size() + " Alarme löschen", () -> undo.remove(ids(chosen))));
         return items;
     }
 
@@ -662,15 +663,6 @@ final class AlertsPanel implements WorkspacePanel {
 
     private static List<String> ids(List<Row> rows) {
         return rows.stream().map(row -> row.id).toList();
-    }
-
-    private void remove(List<String> gone) {
-        List<Alert> removed = gone.stream().map(desk::remove).flatMap(Optional::stream).toList();
-        if (removed.isEmpty()) return;
-        String text = removed.size() == 1 ? removed.getFirst().line() : removed.stream().map(alert -> alert.name().isEmpty() ? alert.text() : alert.name())
-                .distinct().limit(4).collect(Collectors.joining(", "));
-        center.mention(new Notice("alerts-removed", Notice.Kind.INFO, removed.size() == 1 ? "Alarm gelöscht" : removed.size() + " Alarme gelöscht", text, null,
-                clock.instant(), null).offering(Notice.Action.of("Rückgängig", () -> removed.forEach(desk::restore))), false);
     }
 
     private void select(Alert alert) {

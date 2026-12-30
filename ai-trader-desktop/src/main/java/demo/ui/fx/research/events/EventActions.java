@@ -90,6 +90,7 @@ final class EventActions {
     String chartGap(CalendarItem item) {
         if (!desk.connected()) return "Für Kurse und Charts bitte zuerst anmelden.";
         if (item.group() == CalendarItem.Group.PRODUCT_END) return "";
+        if (item.entry().subject().named()) return "Einen Chart gibt es, sobald die Aktie gehandelt wird.";
         return desk.companies().missing(item.entry().subject()) ? item.title() + " gibt es bei comdirect nicht, oder der Name ist nicht eindeutig." : "";
     }
 
@@ -134,7 +135,7 @@ final class EventActions {
             Optional<Instrument> known = known(item);
             known.ifPresent(instrument -> InstrumentActions.attach(desk.context().research(), menu,
                     () -> Optional.of(new InstrumentActions.Target(instrument, null, null, PanelKind.EVENT_CALENDAR, owner))));
-            if (known.isEmpty() && desk.connected() && !desk.companies().missing(item.entry().subject())) {
+            if (known.isEmpty() && chartGap(item).isEmpty()) {
                 find(item, found -> {
                     if (found.isPresent() && menu.isShowing()) {
                         menu.hide();

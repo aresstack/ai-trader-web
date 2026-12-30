@@ -1,8 +1,16 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.trading.cost.CostModule;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.trading.DataQuality;
+import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 import demo.ui.fx.Theme;
 import org.junit.jupiter.api.Test;
@@ -11,8 +19,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static demo.ui.fx.trading.FxHarness.onFx;
 import static demo.ui.fx.trading.TradePlanFeeCaseTest.text;
@@ -29,18 +39,54 @@ class TradingHandOverTest {
         TradingDesk desk = TradingTestDesk.desk(data, new FixtureCostPlanning(TradingFixtures.tariff()), new TradingTestDesk.Plans());
 
         String small = OrderTicketNote.describe(desk, TradingTestDesk.PRODUCT, TradingFixtures.PRODUCT_LISTING, OrderDraft.Side.SELL,
-                OrderDraft.Type.LIMIT, new BigDecimal("400"), new BigDecimal("840.00"));
+                OrderDraft.Type.LIMIT, new BigDecimal("400"), new BigDecimal("840.00"), null);
         assertTrue(small.contains("Gebühr laut Tarif: 3,90 €"), small);
         assertTrue(small.contains("1.000 Stück, 0 reserviert, 1.000 frei"), small);
         assertTrue(small.contains("Danach frei: 600 Stück."), small);
 
         String free = OrderTicketNote.describe(desk, TradingTestDesk.PRODUCT, TradingFixtures.PRODUCT_LISTING, OrderDraft.Side.SELL,
-                OrderDraft.Type.LIMIT, new BigDecimal("500"), new BigDecimal("1060.00"));
+                OrderDraft.Type.LIMIT, new BigDecimal("500"), new BigDecimal("1060.00"), null);
         assertTrue(free.contains("Gebühr laut Tarif: 0,00 €"), free);
 
         String tooMany = OrderTicketNote.describe(desk, TradingTestDesk.PRODUCT, TradingFixtures.PRODUCT_LISTING, OrderDraft.Side.SELL,
-                OrderDraft.Type.LIMIT, new BigDecimal("1200"), new BigDecimal("2520.00"));
+                OrderDraft.Type.LIMIT, new BigDecimal("1200"), new BigDecimal("2520.00"), null);
         assertTrue(tooMany.contains("Es fehlen 200 freie Stück"), tooMany);
+    }
+
+    @Test void anOrderInDollarsNamesTheFeeInTheMoneyItIsChargedIn() {
+        Listing dollars = new Listing(new ListingId("DEMO-DC1.DEMO-NY"), "DEMO-DC1", TradingFixtures.PRODUCT_LISTING.exchangeId(), "Demo New York",
+                "USD", BigDecimal.ONE);
+        TradingDesk desk = TradingTestDesk.desk(new TradingTestDesk.Data(),
+                CostModule.create(TradingTestDesk.environment(), TradingFixtures::tariff, new DollarRate()), new TradingTestDesk.Plans());
+
+        String note = OrderTicketNote.describe(desk, TradingTestDesk.PRODUCT, dollars, OrderDraft.Side.SELL, OrderDraft.Type.LIMIT,
+                new BigDecimal("400"), new BigDecimal("840.00"), Money.of("672.00", "EUR"));
+        assertTrue(note.startsWith("Gebühr laut Tarif: 3,90 €"), note);
+
+        // Nobody knows the account's currency: the fee is stated in the one of the order.
+        String converted = OrderTicketNote.describe(desk, TradingTestDesk.PRODUCT, dollars, OrderDraft.Side.SELL, OrderDraft.Type.LIMIT,
+                new BigDecimal("400"), new BigDecimal("840.00"), null);
+        assertTrue(converted.startsWith("Gebühr laut Tarif: 4,88 USD"), converted);
+    }
+
+    /** One euro is 1.25 dollars on every day. */
+    private static final class DollarRate implements CurrencyRates {
+        @Override public Optional<ExchangeRate> rate(String from, String to) {
+            return rateOn(from, to, LocalDate.of(2026, 3, 2));
+        }
+
+        @Override public Optional<ExchangeRate> rateOn(String from, String to, LocalDate day) {
+            BigDecimal value = from.equals(to) ? BigDecimal.ONE : new BigDecimal(from.equals("EUR") ? "1.25" : "0.8");
+            return Optional.of(new ExchangeRate(from, to, value, ExchangeRate.Kind.REFERENCE, day, TradingFixtures.NOW, "Testkurs", DataQuality.FIXTURE));
+        }
+
+        @Override public String missing(String from, String to) {
+            return "";
+        }
+
+        @Override public Subscription onChange(Runnable listener) {
+            return () -> { };
+        }
     }
 
     @Test void anUnconfirmedTariffAndAMissingDeskNeverReadAsFree() {
@@ -48,14 +94,14 @@ class TradingHandOverTest {
         TradingDesk unverified = TradingTestDesk.desk(data, new FixtureCostPlanning(TradingFixtures.tariff(VolumeOperator.GTE, false)),
                 new TradingTestDesk.Plans());
         String note = OrderTicketNote.describe(unverified, TradingTestDesk.PRODUCT, TradingFixtures.PRODUCT_LISTING, OrderDraft.Side.BUY,
-                OrderDraft.Type.LIMIT, new BigDecimal("500"), new BigDecimal("1060.00"));
+                OrderDraft.Type.LIMIT, new BigDecimal("500"), new BigDecimal("1060.00"), null);
         assertTrue(note.startsWith("Gebühr laut Tarif: unbekannt"), note);
 
         String none = OrderTicketNote.describe(TradingDesk.unavailable(), TradingTestDesk.PRODUCT, TradingFixtures.PRODUCT_LISTING,
-                OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, new BigDecimal("500"), new BigDecimal("1060.00"));
+                OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, new BigDecimal("500"), new BigDecimal("1060.00"), null);
         assertTrue(note.contains("unbekannt") && none.contains("unbekannt"), none);
         assertTrue(!none.contains("0,00"), none);
-        assertEquals("", OrderTicketNote.describe(null, null, null, null, null, null, null));
+        assertEquals("", OrderTicketNote.describe(null, null, null, null, null, null, null, null));
     }
 
     @Test void venuesAreListedByNetProceedsAndAnUnknownOneIsNotRanked() {

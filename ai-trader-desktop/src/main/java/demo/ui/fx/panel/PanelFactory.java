@@ -88,7 +88,7 @@ public final class PanelFactory {
                     demo.ui.fx.trading.TradingPanels.create(state, context, workspace);
             // The research windows are built from what their features registered.
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL ->
+                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, VOLATILITY ->
                     demo.ui.fx.research.ResearchPanels.create(state, context, workspace);
         };
     }

@@ -21,7 +21,7 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 |---|---|---|
 | `ITSELF` | Aktie, Index, Fonds | das Wertpapier selbst |
 | `SEARCHING` | wird noch nachgeschlagen, ohne Verbindung wartet die Frage | das Wertpapier; `product()` sagt schon, ob es ein Schein ist |
-| `KNOWN` | Basiswert bekannt | `underlying()`, `listing()`, `terms()` |
+| `KNOWN` | Basiswert bekannt | `underlying()`, `listing()`, `terms()`; siehe [Welche Fenster die Aktie zeigen](#welche-fenster-die-aktie-hinter-dem-schein-zeigen) |
 | `AMBIGUOUS` | mehrere passen, z. B. Stamm- und Vorzugsaktie | `candidates()` zur Auswahl; die Antwort geht an `choose` |
 | `UNKNOWN` | niemand weiß es, später wird noch einmal gefragt | das Wertpapier selbst |
 
@@ -90,6 +90,10 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 - `brief(link)`: „Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)“, für Menüs und Listen mit mehreren Scheinen
 - `kind(link)`: nur „Discount-Call 78,00 €“, wenn Tag und WKN schon daneben stehen
 
+`ProductFigures.of(situation)` liefert dazu die benannten Zahlen („Zeitwert je Tag“, „Gewinnschwelle“, „Knock-out“, „Hebel“ …), je
+mit Text, Erklärung für den Tooltip und Vorzeichen für die Farbe. Was sich nicht berechnen lässt, steht als „–“ da und sagt im
+Tooltip, warum. Eine Tabelle oder ein Werkzeug nimmt diese Texte und schreibt keine eigenen.
+
 ## Die kleine Ansicht
 
 `ProductView` (`demo.ui.fx.research.product`) zeigt das alles in jedem Fenster:
@@ -123,11 +127,42 @@ Sind es mehrere Scheine, steht die WKN davor. Zeigt der Chart eine andere Währu
 die Linie nennt den ursprünglichen Kurs. Welche Marken zu sehen sind, stellt der Nutzer im Chart der Aktie unter „Marken im
 Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `ProductMemory`).
 
+## Welche Fenster die Aktie hinter dem Schein zeigen
+
+Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Analysten, Unternehmen, Kennzahlen-Chart und Insidergeschäfte die Aktie
+dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
+nur in `PanelKind`:
+
+| Methode | Fenster |
+|---|---|
+| `aboutUnderlying()` | erzählt über das Unternehmen: immer die Aktie |
+| `choosesUnderlying()` | beides ergibt Sinn, der Nutzer wechselt im Titel: der Chart |
+
+Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
+gemeinsame Rahmen (`InstrumentPanelFrame` mit `ShownInstrument`): Er gibt dem Fenster in `selectionChanged` schon die
+Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt.
+
+- **Das Instrument des Fensters bleibt der Schein.** Kürzel, Stern, Verknüpfung und Rechtsklick gehören ihm. Nur was das
+  Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo
+  Chemie AG, Basiswert von Call 70,00 €, bis 20.03.2026 (DEMO06)“ (`WindowTitle.Lead`). Auch `view_list` und `view_read` sagen
+  es den Beratern.
+- **Im Chart** steht statt des Namens der Knopf „⇄ DMC“ hinter dem Kürzel (`ProductSwap`). Er wechselt zum Kurs des Scheins
+  und zurück und wird mit dem Fenster gemerkt (`ChartSettings.productPrices`, `ConfigureChart.productPrices`). Wählt der
+  Nutzer im Chart der Aktie einen anderen Handelsplatz, bleibt der Platz des Scheins, wie er ist.
+- **Noch unbekannt:** Das Fenster wartet mit „Der Basiswert wird nachgeschlagen.“ Weiß es niemand oder passen mehrere, fragt
+  es „Worauf bezieht sich der Schein?“ (`UnderlyingQuestion`). Eine Antwort in einem Fenster gilt überall und für immer.
+  Der Chart zeigt so lange den Kurs des Scheins.
+- **Vor dem Login** zählt die Antwort vom letzten Mal, und der Chart zeigt die zuletzt gesehenen Kerzen der Aktie
+  (`ChartMemory.lastVenue`).
+
+Der Aktienüberblick zeigt Schein und Aktie selbst zusammen. Die Finder bekommen den Schein und fragen `ProductLinks`.
+
 ## Vom Schein zur Aktie und zurück
 
 `ProductActions` steht im Rechtsklick-Menü jedes Wertpapiers (`InstrumentActions`, Platz 50): bei einem Schein „Zur Aktie …“
-und „Lage des Scheins …“, bei einer Aktie „Deine Scheine“ und im Chart „Marken im Chart“. Im Fenster eines Wertpapiers
-wechselt dieses Fenster, aus einer Liste heraus die Auswahl für alle Fenster, die ihr folgen.
+und „Lage des Scheins …“, bei einer Aktie „Deine Scheine“ und im Chart „Marken im Chart“. Aus einer Liste heraus wechselt die
+Auswahl für alle Fenster, die ihr folgen, im Fenster eines Wertpapiers nur dieses. Der Chart eines Scheins wechselt dabei
+nur, wessen Kurs er zeigt.
 
 ## Was der Nutzer hält
 
@@ -169,6 +204,26 @@ In der Karte „Lage des Scheins“ steht das unter „Nachfolger“ (`ProductSu
 selbst auf und sucht, sonst mit einem Klick. Die Tabelle „was wäre, wenn“ bekommt dann die Spalte „mit Wechsel“; fett ist, was
 mehr bringt. „Verkaufen“ und „Kaufen“ füllen nur die Order aus, im Konto, das gerade gewählt ist (`ProductOrders`). Ist der
 alte Schein verkauft, bietet eine Meldung den Kauf des Nachfolgers an.
+„Mehr …“ öffnet das Fenster der [Suche](../oberflaeche/derivate-finden.md) mit denselben Grenzen (`ProductSuccessors.request`).
+
+## Was die Berater dazu können
+
+`ProductTools` (`application/product`) sind drei Werkzeuge des Themas `product`. Sie lesen dieselben Dienste wie die Fenster, ein
+Modell rechnet also nie selbst. Ein Papier nennen sie mit Name, WKN oder ISIN; nennt das Modell die Aktie, sind die Scheine des
+Nutzers darauf gemeint, ohne Angabe alle, auch die im Übungskonto.
+
+| Werkzeug | Antwortet auf |
+|---|---|
+| `product_read` | Wie steht mein Schein da? Bedingungen, Bestand, der Satz zur Lage, nächste Quartalszahlen, Kennzahlen, „was wäre, wenn“ |
+| `product_what_if` | Was wird daraus, wenn die Aktie 5 % fällt (`change_percent`) oder bei 95 € steht (`price`)? Und wo muss sie stehen, damit der Schein 2 € bringt (`product_price`)? |
+| `product_switch` | Halten, verkaufen oder wechseln? Die drei Wege nebeneinander, mit bis zu drei Nachfolgern und den Kosten |
+
+Mit `show` legt der Berater dem Nutzer die Karte „Lage des Scheins“ auf den Bildschirm. Keines der Werkzeuge füllt eine Order aus.
+
+Im leeren Eingabefeld des Beraterfensters stehen Fragen zu dem Schein, den der Nutzer gerade ansieht, in der Watchlist oder im
+Depot angeklickt oder mit „Berater fragen“ angehängt hat: „Aktie fällt?“ und „Halten oder wechseln?“, bei einem Schein, den er
+nicht hat, „Gibt es Besseres?“. Die Worte richten sich nach dem Papier: Bei einem Put heißt es „Aktie steigt?“, bei einem Turbo auf
+einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit der Frage die Bedingungen und die WKN.
 
 ## Hinweise zu eigenen Scheinen
 

@@ -124,12 +124,17 @@ public final class ProductSuccessors {
             environment.worker().execute(() -> listener.accept(new Answer(true, List.of(), refusal)));
             return () -> { };
         }
-        ProductLink link = old.link();
-        ProductFamily family = ProductFamily.of(link.type()).orElseThrow();
-        FittingProducts.Request request = FittingProducts.Request.usual(link.subject(), link.type().gainsWhenUnderlyingRises() ? View.RISES : View.FALLS)
-                .of(family).within(limits(old));
+        ProductFamily family = ProductFamily.of(old.link().type()).orElseThrow();
         Sale sale = new Sale(old);
-        return search.get().orElseGet(FittingProducts::none).search(request, result -> listener.accept(answer(sale, result.of(family), result)));
+        return search.get().orElseGet(FittingProducts::none).search(request(old).orElseThrow(), result -> listener.accept(answer(sale, result.of(family), result)));
+    }
+
+    /** What successors are looked for with, e.g. to open the window of the search with it; empty when there can be none. */
+    public static Optional<FittingProducts.Request> request(ProductSituation old) {
+        if (!possible(old)) return Optional.empty();
+        ProductLink link = old.link();
+        return Optional.of(FittingProducts.Request.usual(link.subject(), link.type().gainsWhenUnderlyingRises() ? View.RISES : View.FALLS)
+                .of(ProductFamily.of(link.type()).orElseThrow()).within(limits(old)));
     }
 
     /** The same for a caller who may wait; what was found by then counts. Blocks. */

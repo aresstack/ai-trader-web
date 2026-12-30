@@ -63,7 +63,7 @@ public interface UpcomingEvents {
     AutoCloseable onChange(Runnable listener);
 
     /**
-     * Only what deserves a warning before buying: reports and the end of the product. A product on an index, on gold
+     * Only what deserves a warning before buying: reports, the end of the product, a split or new shares. A product on an index, on gold
      * or a currency has no reports; there the central banks and economic figures up to the next weekday count.
      */
     default List<UpcomingEvent> warnings(Instrument instrument, LocalDate from, LocalDate to) {

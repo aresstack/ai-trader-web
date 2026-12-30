@@ -25,11 +25,12 @@ public final class OwnValues {
     static final int MOST = 60;
 
     /**
-     * @param listing the venue the user watches it at, or the usual one for a holding; null when none is known
-     * @param held    it is in the depot; what is only in the practice account counts as watched
-     * @param behind  what a derivative follows; null for a share, and as long as it is not known
+     * @param listing   the venue the user watches it at, or the usual one for a holding; null when none is known
+     * @param held      it is in the depot
+     * @param practised it is in the practice account and not in the depot
+     * @param behind    what a derivative follows; null for a share, and as long as it is not known
      */
-    public record Own(Instrument instrument, Listing listing, boolean held, Underlyings.Behind behind) {
+    public record Own(Instrument instrument, Listing listing, boolean held, boolean practised, Underlyings.Behind behind) {
         /** The paper at its venue; null when none is known. */
         TodayInstruments.Found paper() {
             return listing == null ? null : new TodayInstruments.Found(instrument, listing);
@@ -37,7 +38,7 @@ public final class OwnValues {
 
         /** The security that news and dates are about: the one behind a product, otherwise this one. */
         Own subject() {
-            return behind == null || behind.instrument() == null ? this : new Own(behind.instrument(), behind.listing(), held, null);
+            return behind == null || behind.instrument() == null ? this : new Own(behind.instrument(), behind.listing(), held, practised, null);
         }
 
         /** Every identifier the security is known by, for headlines and dates. */
@@ -117,7 +118,7 @@ public final class OwnValues {
                 found = looked.get();
                 pending |= looked.pending();
             }
-            found.ifPresent(value -> own.computeIfAbsent(key(value.instrument()), ignored -> own(value.instrument(), value.listing(), held)));
+            found.ifPresent(value -> own.computeIfAbsent(key(value.instrument()), ignored -> own(value.instrument(), value.listing(), held, !held)));
         }
         return pending;
     }
@@ -135,11 +136,11 @@ public final class OwnValues {
 
     private void add(Map<String, Own> values, WatchlistEntry entry) {
         Instrument instrument = TodayInstruments.named(entry.listing(), entry.instrumentName(), entry.isin(), entry.wkn());
-        if (!values.containsKey(key(instrument))) values.put(key(instrument), own(instrument, entry.listing(), false));
+        if (!values.containsKey(key(instrument))) values.put(key(instrument), own(instrument, entry.listing(), false, false));
     }
 
-    private Own own(Instrument instrument, Listing listing, boolean held) {
-        return new Own(instrument, listing, held, underlyings.of(instrument).orElse(null));
+    private Own own(Instrument instrument, Listing listing, boolean held, boolean practised) {
+        return new Own(instrument, listing, held, practised, underlyings.of(instrument).orElse(null));
     }
 
     /** The same security counts once, whichever venue it is watched at. */

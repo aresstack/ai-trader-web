@@ -72,6 +72,8 @@ final class SignalChart extends StackPane implements AutoCloseable {
             if (chart.style() != style) Platform.runLater(() -> chart.setStyle(style));
         });
         addEventHandler(MouseEvent.MOUSE_RELEASED, event -> pickedByMouse());
+        // How small the picture may get is said by what stands around it; a chart that keeps more is painted over its neighbours.
+        chart.setMinSize(0, 0);
         setMinSize(120, 90);
         getChildren().add(chart);
     }

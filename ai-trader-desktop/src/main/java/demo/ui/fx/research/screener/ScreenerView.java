@@ -1,7 +1,5 @@
 package demo.ui.fx.research.screener;
 
-import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.research.sectors.SectorBoards;
 import com.aresstack.aitrader.application.research.screener.ScreenerPort;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.research.screener.EarningsMerge;
@@ -125,7 +123,16 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     private boolean updatingProfiles;
     private long resolveGeneration;
     private boolean closed;
-    private Subscription boardSubscription;
+    private final StockDesk stocks;
+    private final StockDesk.Listener markets = new StockDesk.Listener() {
+        @Override public void changed(String market) {
+            Platform.runLater(() -> {
+                if (closed) return;
+                rows.forEach(ScreenerView.this::industry);
+                table.refresh();
+            });
+        }
+    };
 
     /** One row of the list: the screener's row plus what the broker knows about it. */
     public static final class Hit {
@@ -194,14 +201,9 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         this.desk = desk;
         this.screeners = desk.screeners();
         getStyleClass().add("screener-view");
-        // A sector board arriving later fills the two industry columns of the hits already shown.
-        if (context != null && context.research() != null) {
-            boardSubscription = context.research().find(SectorBoards.class).map(boards -> boards.observe(view -> Platform.runLater(() -> {
-                if (closed) return;
-                rows.forEach(this::industry);
-                table.refresh();
-            }))).orElse(null);
-        }
+        // A market that becomes known later fills the two industry columns of the hits already shown.
+        stocks = context == null || context.research() == null ? null : context.research().find(StockDesk.class).orElse(null);
+        if (stocks != null) stocks.listen(markets);
 
         profileChoice.setId("screener-profile");
         profileChoice.setMaxWidth(Double.MAX_VALUE);
@@ -364,8 +366,6 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             if (hit != null && hit.link != null && workspace != null && table.getSelectionModel().getSelectedItems().size() == 1) {
                 workspace.pick(hit.link.instrumentId());
             }
-            // The other research views (sectors, map, calendar) follow the selected stock.
-            if (hit != null && context != null && context.research() != null) context.research().focus().symbol(hit.row.symbol());
         });
         InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem())
                 .filter(hit -> hit.link != null).map(hit -> InstrumentTransfer.byId(hit.link.instrumentId(), hit.link.name())));
@@ -613,15 +613,9 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         }
     }
 
-    /** Industry and the gap to it, when the sector comparison is installed and one of its boards lists the stock. */
+    /** Industry and the gap to it, when one of the markets lists the stock. */
     private void industry(Hit hit) {
-        try {
-            hit.industryInfo = context == null || context.research() == null ? HitIndustry.NONE
-                    : context.research().find(SectorBoards.class).map(boards -> HitIndustry.of(boards, hit.row.symbol())).orElse(HitIndustry.NONE);
-        } catch (RuntimeException unavailable) {
-            // The list works without the sector comparison; the two columns stay empty.
-            hit.industryInfo = HitIndustry.NONE;
-        }
+        hit.industryInfo = HitIndustry.of(stocks, hit.row.symbol());
     }
 
     /**
@@ -1035,7 +1029,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
-        if (boardSubscription != null) boardSubscription.close();
+        if (stocks != null) stocks.forget(markets);
         resolveGeneration++;
         if (context != null && context.connection() != null) context.connection().stateProperty().removeListener(connectionListener);
         progressSubscription.run();

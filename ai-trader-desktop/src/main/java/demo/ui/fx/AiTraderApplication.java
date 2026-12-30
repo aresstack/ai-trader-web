@@ -110,6 +110,7 @@ public final class AiTraderApplication extends Application {
     @Override public void start(Stage stage) {
         // Own icon in every window, and on Windows an own task bar button instead of Java's; both before the first window.
         demo.ui.fx.window.NativeWindows.identifyProcess();
+        demo.ui.fx.theme.ProgramSize.started();
         demo.ui.fx.ui.AppIcon.install();
         // The advisors appear as their portraits; during a call the one on the phone stands there as a live figure.
         demo.ui.fx.assistant.AdvisorFigure.install();
@@ -217,7 +218,7 @@ public final class AiTraderApplication extends Application {
         // Exchange rates for every window and calculation: the pairs of the connection, else the reference rates of the ECB.
         var tradingHome = home.resolve("trading");
         var tradingEnvironment = demoMode ? sources.demo().environment() : TradingDeskAssembly.environment(worker);
-        var rates = com.aresstack.aitrader.adapter.local.currency.CurrencyStorage.rates(tradingHome, tradingEnvironment);
+        var rates = demo.ui.fx.research.sources.RateReaders.exchange(tradingHome, tradingEnvironment);
         if (demoMode) {
             trading = TradingDeskAssembly.create(tradingEnvironment, tradingHome,
                     TradingDeskAssembly.quoting(rates, sources.demo().tradingData()), rates);
@@ -253,7 +254,7 @@ public final class AiTraderApplication extends Application {
         // A practice account has a counter of its own at this desk, which reaches the practice broker alone.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
         OrderDesk orderDesk = (demoMode
-                ? OrderDesk.simulated(sources.orderCosts(), sources.orderTrading(), depot, DemoMode.clock())
+                ? OrderDesk.simulated(sources.orderCosts(), sources.demo().orderTradingPort(), depot, DemoMode.clock())
                 : OrderDesk.locked(sources.orderCosts(), sources.orderTrading(), depot, java.time.Clock.systemDefaultZone(),
                         "Orderaufgabe gesperrt")).withPractice(practice, practiceClock);
         research.provide(OrderDesk.class, orderDesk);
@@ -312,6 +313,7 @@ public final class AiTraderApplication extends Application {
         });
         research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
         research.find(com.aresstack.aitrader.application.product.ProductMemory.class).ifPresent(settingsPages::products);
+        research.find(demo.ui.fx.research.daily.Newsroom.class).ifPresent(room -> settingsPages.daily(room.preferences(), () -> room.reports().quote(room.reports().fitting())));
         research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
                 notices.settings(() -> settingsWindow.show(stage, "advisors/background-cents")));
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
@@ -339,11 +341,7 @@ public final class AiTraderApplication extends Application {
         // its suggestions name the window the user worked in last.
         var composer = demo.ui.fx.assistant.AdvisorComposer.get();
         composer.setOpener(() -> show(com.aresstack.aitrader.application.workspace.PanelKind.ASSISTANT));
-        composer.setViews(id -> {
-            var state = fxPerspectives.active().state();
-            return state.panel(id).map(panel -> new demo.ui.fx.assistant.AdvisorComposer.View(id, panel.kind(),
-                    state.selectionOf(id).map(selection -> selection.instrument().name()).orElse(null)));
-        });
+        composer.setViews(id -> demo.ui.fx.assistant.AskAboutInstrument.view(research, fxPerspectives.active().state(), id));
         // The trading school: help for each window, and lessons that are shown in the real windows.
         demo.ui.fx.research.school.SchoolFeature.attach(context, stage, fxPerspectives, host, mainWindow.shortcuts(),
                 () -> show(com.aresstack.aitrader.application.workspace.PanelKind.SCHOOL));

@@ -69,6 +69,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final CandleChart chart = new CandleChart();
     /** Other securities over the candles, in percent. */
     private final demo.ui.fx.chart.ComparisonControl comparison = new demo.ui.fx.chart.ComparisonControl(chart, java.time.ZoneId.systemDefault());
+    private final demo.ui.fx.chart.EventControl happened = new demo.ui.fx.chart.EventControl(chart, java.time.ZoneId.systemDefault());
     private final Label status = new Label();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private final Label price = new Label("–");
@@ -550,6 +551,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return comparison;
     }
 
+    /** What happened to the charted security, as marks at the time axis; {@code null} takes them out of the chart. */
+    public void setEvents(com.aresstack.aitrader.application.chart.ChartEvents events) {
+        // Only a chart of one day begins with the price its change is measured from.
+        happened.setPriceBefore(() -> oneDay() ? changeReference : null);
+        happened.setSource(events);
+    }
+
+    public demo.ui.fx.chart.EventControl events() {
+        return happened;
+    }
+
     /** Offer the index contributions; {@code null} hides them. */
     public void setIndexContributions(demo.ui.fx.chart.IndexContributionSupport support) {
         contributionSupport = support;
@@ -760,7 +772,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (getScene() != null) dialog.initOwner(getScene().getWindow());
             return dialog.showAndWait();
         });
-        chart.setOnDrawingMenu((x, y) -> withActions(drawingMenu.drawingMenu()).show(chart, x, y));
+        chart.setOnDrawingMenu((x, y) -> drawingMenu(x, y).show(chart, x, y));
         chart.setOnPatternMenu((matches, x, y) -> withActions(patternMenu(matches)).show(chart, x, y));
         chart.setOnGlowMenu((found, at) -> withActions(glowMenu(found)).show(chart, at.getX(), at.getY()));
         chart.setOnSpotMenu(spot -> spotMenu(spot).show(chart, spot.screenX(), spot.screenY()));
@@ -768,7 +780,33 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     // ── Right click and price lines ────────────────────────────
 
+    /**
+     * A drawing the user has clicked with the right button.
+     *
+     * @param price the price under the mouse, or null below the price area
+     */
+    public record DrawingSpot(com.aresstack.aitrader.analysis.drawing.Drawing drawing, java.math.BigDecimal price, double screenX, double screenY) {
+    }
+
+    private java.util.function.Function<DrawingSpot, List<MenuItem>> drawingActions = spot -> List.of();
     private java.util.function.Function<java.math.BigDecimal, List<MenuItem>> spotActions = price -> List.of();
+
+    /** What the program offers for a drawing, above the entries that change how it looks. */
+    public void setDrawingActions(java.util.function.Function<DrawingSpot, List<MenuItem>> actions) {
+        drawingActions = actions == null ? spot -> List.of() : actions;
+    }
+
+    /** The menu of the drawing that is selected. */
+    javafx.scene.control.ContextMenu drawingMenu(double screenX, double screenY) {
+        javafx.scene.control.ContextMenu menu = drawingMenu.drawingMenu();
+        List<MenuItem> actions = chart.drawings().selected()
+                .map(drawing -> drawingActions.apply(new DrawingSpot(drawing, chart.spot().price(), screenX, screenY))).orElse(List.of());
+        if (!actions.isEmpty()) {
+            menu.getItems().add(0, new SeparatorMenuItem());
+            menu.getItems().addAll(0, actions);
+        }
+        return withActions(menu);
+    }
 
     /**
      * What the program offers for the charted security at a price: the common entries every window with
@@ -834,10 +872,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         onAskAdvisor = handler;
     }
 
-    /** Who knows how often a pattern was right: a line in the box at its symbol and an entry in its menu. */
+    /** Who knows how often a pattern was right: a line in the box at its symbol, an entry in its menu and the figures in the list. */
     public void setPatternRecords(demo.ui.fx.research.evidence.PatternRecords records) {
         patternRecords = records;
         chart.patternLayer().setRemark(match -> patternRecords == null ? "" : patternRecords.line(match, candlePeriod()));
+        patternPopup.setRecords(records, this::candlePeriod);
     }
 
     /** What opens the settings of the recognition from the list of patterns; without it the list has no button for them. */
@@ -1078,7 +1117,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * The price row. Top left, where the eye goes first, sit the indicators as small coloured boxes:
      * the legend of what the chart draws. Then the price with its change, unless the window shows
      * them in its title bar, and in the right corner the tools that put something into the chart
-     * (drawings, patterns, indicators, comparisons) with the tools used last beside them and, for "Heute", the
+     * (drawings, patterns, indicators, comparisons, events) with the tools used last beside them and, for "Heute", the
      * trading day it shows. In a narrow window whole parts leave the row instead of being squeezed:
      * the quick access first, then the search, the change, the instrument name and the day; the
      * indicator boxes leave last, one by one.
@@ -1099,8 +1138,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         for (javafx.scene.layout.Region region : List.of(price, search, instrumentChip)) {
             region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         }
-        for (demo.ui.fx.ui.IconButton tool : List.of(drawingButton, patternButton, indicatorButton, comparison.button())) tool.enlarge();
-        javafx.scene.layout.HBox tools = new javafx.scene.layout.HBox(2, drawingButton, patternButton, indicatorButton, comparison.button());
+        List<demo.ui.fx.ui.IconButton> buttons = List.of(drawingButton, patternButton, indicatorButton, comparison.button(), happened.button());
+        buttons.forEach(demo.ui.fx.ui.IconButton::enlarge);
+        javafx.scene.layout.HBox tools = new javafx.scene.layout.HBox(2);
+        tools.getChildren().addAll(buttons);
         tools.setId("chart-tools");
         tools.setAlignment(javafx.geometry.Pos.CENTER);
         tools.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -2554,6 +2595,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         updateCaption(listing);
         if (listing == null) {
             comparison.cleared();
+            happened.cleared();
             chart.setPlaceholder(waitingListing == null ? "Kein Instrument ausgewählt" : WAITING);
             // Still waiting for the login, e.g. after another range was chosen: what is remembered for that one.
             if (waitingListing != null) showRemembered(waitingListing);
@@ -2712,6 +2754,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setCandles(candles);
         if (before.isEmpty() || anotherDay) showStart();
         comparison.candles(candles, hours);
+        happened.candles(picker.instrument(), picker.listing(), candles, candlePeriod(), hours);
         showDay();
         if (anotherDay) reloadContributions(true);
         return before.size() != next.size() || !before.isEmpty() && !before.getFirst().time().equals(next.getFirst().time());
@@ -3001,6 +3044,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         priceLineEvents.close();
         patternRules.run();
         comparison.close();
+        happened.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
         OPEN.remove(this);

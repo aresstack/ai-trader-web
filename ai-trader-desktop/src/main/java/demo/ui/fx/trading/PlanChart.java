@@ -76,6 +76,7 @@ final class PlanChart extends Pane implements AutoCloseable {
             repaint();
         });
         getChildren().addAll(chart, cover);
+        chart.setMinSize(0, 0);
         setMinSize(120, 120);
         chart.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getClickCount() == 2) frame();

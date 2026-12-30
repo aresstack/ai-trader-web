@@ -117,6 +117,19 @@ public final class StockMarkets {
         return all().stream().filter(market -> market.id().equals(id)).findFirst();
     }
 
+    /** A market as somebody types or says it: "s&p500" and "S&P 500" are the same one. */
+    public Optional<Market> named(String text) {
+        String asked = letters(text);
+        if (asked.isEmpty()) return Optional.empty();
+        List<Market> all = all();
+        return all.stream().filter(market -> market.id().equalsIgnoreCase(text.strip()) || letters(market.label()).equals(asked)).findFirst()
+                .or(() -> all.stream().filter(market -> letters(market.label()).contains(asked) || asked.contains(letters(market.label()))).findFirst());
+    }
+
+    private static String letters(String text) {
+        return text == null ? "" : text.toLowerCase(java.util.Locale.GERMAN).replaceAll("[^\\p{L}\\p{Nd}]", "");
+    }
+
     /** The members of a market as the collector of daily bars reads them; empty while they are not known. */
     public Optional<HistoryGroup> group(String id) {
         if (id == null || !id.startsWith(LIST)) return index(id);

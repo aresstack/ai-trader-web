@@ -132,6 +132,14 @@ class ChartSpotMenuTest {
             return null;
         });
         assertEquals(1, onFx(() -> chart.drawings().drawings().size()).intValue());
+        List<HistoricalChartView.DrawingSpot> asked = new ArrayList<>();
+        onFx(() -> {
+            view.setDrawingActions(spot -> {
+                asked.add(spot);
+                return List.of(new MenuItem("Alarm bei Berührung …"));
+            });
+            return null;
+        });
         // The line lies on a whole cent, which can be some pixels away from where the mouse was.
         double line = onFx(() -> chart.projection().y(chart.drawings().drawings().getFirst().anchors().getFirst().price()));
         rightClick(robot, chart, 400, line);
@@ -139,6 +147,9 @@ class ChartSpotMenuTest {
         List<String> texts = onFx(() -> menu().getItems().stream().map(MenuItem::getText).toList());
         assertTrue(texts.stream().anyMatch(text -> text != null && text.startsWith("Zeichnung löschen")), "" + texts);
         assertEquals(1, texts.stream().filter("Alarm setzen"::equals).count(), "" + texts);
+        assertEquals("Alarm bei Berührung …", texts.getFirst(), "what the program offers for this very drawing comes first");
+        assertEquals(chart.drawings().drawings().getFirst().id(), asked.getFirst().drawing().id());
+        assertEquals(chart.drawings().drawings().getFirst().anchors().getFirst().price(), asked.getFirst().price().doubleValue(), 0.05);
         onFx(() -> { menu().hide(); return null; });
 
         // Below the price area there is no price to offer.

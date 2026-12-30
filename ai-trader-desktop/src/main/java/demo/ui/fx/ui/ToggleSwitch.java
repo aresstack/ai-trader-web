@@ -53,6 +53,11 @@ public class ToggleSwitch extends HBox {
         StackPane.setAlignment(thumb, on ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
     }
 
+    /** The caption, which names the switch. */
+    public String text() {
+        return caption.getText();
+    }
+
     public BooleanProperty selectedProperty() {
         return selected;
     }

@@ -139,7 +139,7 @@ public final class DatesAhead extends VBox implements AutoCloseable {
     }
 
     private Node warning(UpcomingEvent event, String more) {
-        Button line = AdvisorMay.press(new Button(event.sentence()));
+        Button line = AdvisorMay.press(new Button(EventTile.together(event.sentence())));
         line.getStyleClass().setAll("dates-ahead-line");
         line.setWrapText(true);
         line.setMinHeight(Region.USE_PREF_SIZE);

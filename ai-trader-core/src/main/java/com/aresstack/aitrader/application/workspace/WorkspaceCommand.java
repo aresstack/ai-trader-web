@@ -1,14 +1,15 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketScope;
-import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
+import com.aresstack.aitrader.domain.WatchlistPlace;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -224,8 +225,10 @@ public sealed interface WorkspaceCommand {
     /**
      * Link a window to the one with the focus ({@link WorkspaceState#FOCUS_GROUP}), to a colour
      * ({@link ColourGroup#id()}), or to none. The first window of a colour gives it its instrument, the
-     * others take the colour's. Without a link ({@code group == null}) the window goes back to the last
-     * instrument of its own; one that never had any keeps what it shows. The window stays where it is.
+     * others take the colour's. A window that leads the linked ones and is linked itself keeps its instrument, and
+     * so do they, until the user turns to another window or picks an instrument. Without a link
+     * ({@code group == null}) the window goes back to the last instrument of its own; one that never had any keeps
+     * what it shows. The window stays where it is.
      * The place and the line of business a list is narrowed to go the same way, but an unlinked list always
      * keeps the ones it shows.
      *
@@ -244,11 +247,22 @@ public sealed interface WorkspaceCommand {
     /** Null fields stay as they are; {@code overlays} replaces the whole indicator list when given. */
     record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
                           ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
-                          Boolean contributions)
+                          Boolean contributions, Boolean productPrices)
             implements WorkspaceCommand {
         public ConfigureChart {
             if (panelId == null && group == null) throw new IllegalArgumentException("Panel or group is required.");
             overlays = overlays == null ? null : List.copyOf(overlays);
+        }
+
+        /** With a warrant or a certificate chosen: its own prices, or those of the share behind it. */
+        public static ConfigureChart productPrices(String panelId, boolean own) {
+            return new ConfigureChart(panelId, null, null, null, null, null, null, null, null, own);
+        }
+
+        public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
+                              ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
+                              Boolean contributions) {
+            this(panelId, group, range, period, style, showVolume, overlays, analysis, contributions, null);
         }
 
         public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
@@ -269,7 +283,8 @@ public sealed interface WorkspaceCommand {
 
     /**
      * Keep the settings a chart window has now, all of them at once: candles, indicators, comparisons and
-     * patterns. What the window around it decides stays: the multi-timeframe analysis and the index contributions.
+     * patterns. What the window around it decides stays: the multi-timeframe analysis, the index contributions and
+     * whether it shows a product's own prices.
      */
     record KeepChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
         public KeepChart {
@@ -278,21 +293,16 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    /** Change filters of one news panel; null values keep the current setting. */
-    record ConfigureNews(String panelId, Boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
-                         Set<String> countries) implements WorkspaceCommand {
+    /** Change what one news window shows. */
+    record ConfigureNews(String panelId, PanelSettings.NewsSettings settings) implements WorkspaceCommand {
         public ConfigureNews {
-            sources = sources == null ? null : Set.copyOf(sources);
-            countries = countries == null ? null : Set.copyOf(countries);
-        }
-
-        public ConfigureNews(String panelId, boolean onlySelectedInstrument) {
-            this(panelId, onlySelectedInstrument, null, null, null);
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
         }
     }
 
-    /** Change window and/or minimum size of a Time-&amp;-Sales panel; null keeps the current value. */
-    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, BigDecimal minimumSize)
+    /** Change the time a Time-&amp;-Sales panel looks back on and/or which trades it shows; null keeps the current value. */
+    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, TradeFilter filter)
             implements WorkspaceCommand {
         public ConfigureTimeAndSales {
             Objects.requireNonNull(panelId, "panelId");
@@ -380,11 +390,20 @@ public sealed interface WorkspaceCommand {
 
     // ── Watchlist, order, news, session ────────────────────────
 
-    /** Add a listing; ISIN and WKN are optional and only kept for display in the quote table. */
-    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn)
+    /**
+     * Add a listing; ISIN and WKN are optional and only kept for display in the quote table.
+     *
+     * @param watchlistId null for the list the user means when none is named, e.g. the standard list
+     * @param place       where on the list; null for behind everything else
+     */
+    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn, WatchlistPlace place)
             implements WorkspaceCommand {
         public AddToWatchlist {
             Objects.requireNonNull(listing, "listing");
+        }
+
+        public AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn) {
+            this(watchlistId, instrumentName, listing, isin, wkn, null);
         }
 
         public AddToWatchlist(String watchlistId, String instrumentName, Listing listing) {
@@ -393,6 +412,21 @@ public sealed interface WorkspaceCommand {
     }
 
     record RemoveFromWatchlist(String watchlistId, String listingId) implements WorkspaceCommand { }
+
+    /**
+     * Put entries of a list somewhere else: on another list, into another group, in front of another entry. What is on the other
+     * list already only leaves the first one.
+     *
+     * @param listingIds in the order in which they shall stand
+     * @param place      where they go; null for behind everything else
+     */
+    record MoveWatchlistEntries(String fromId, String toId, List<String> listingIds, WatchlistPlace place) implements WorkspaceCommand {
+        public MoveWatchlistEntries {
+            Objects.requireNonNull(fromId, "fromId");
+            Objects.requireNonNull(toId, "toId");
+            listingIds = List.copyOf(listingIds);
+        }
+    }
 
     /** Delete a whole list; like every closing and removing it can be taken back with {@link Undo}. */
     record DeleteWatchlist(String watchlistId) implements WorkspaceCommand {
@@ -412,6 +446,7 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Shows a report for reading in the news window, which is opened or brought to the front for it. */
     record OpenNewsArticle(String articleId) implements WorkspaceCommand { }
 
     record Connect() implements WorkspaceCommand { }

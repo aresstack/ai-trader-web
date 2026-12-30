@@ -4,9 +4,9 @@ Zeichnungen für die manuelle technische Analyse im Kurschart: Trendlinie, paral
 
 ## Bedienung
 
-- Der Stift-Button in der Fußleiste des Charts öffnet die Werkzeugauswahl, nach Gruppen geordnet, darunter Linienfarbe, Strichstärke, Linienstil und Löschen.
+- Der Stift oben rechts im Chart öffnet die Werkzeugauswahl, nach Gruppen geordnet, darunter Linienfarbe, Strichstärke, Linienstil und Löschen.
 - Im Zeichenmodus setzt ein Klick oder Ziehen die Ankerpunkte. Beim Trendkanal folgt nach der Grundlinie ein dritter Klick für die Breite. Der Modus bleibt aktiv, bis Escape gedrückt oder das Werkzeug im Menü abgewählt wird.
-- Außerhalb des Zeichenmodus wählt ein Klick eine Zeichnung aus. Ziehen am Körper verschiebt sie als Ganzes, Ziehen an einem Anfasspunkt verändert sie. Beim Trendkanal ändert der mittlere Anfasspunkt der Parallele die Breite. Entf löscht die Auswahl, ein Rechtsklick öffnet Stil und Löschen.
+- Außerhalb des Zeichenmodus wählt ein Klick eine Zeichnung aus. Ziehen am Körper verschiebt sie als Ganzes, Ziehen an einem Anfasspunkt verändert sie. Beim Trendkanal ändert der mittlere Anfasspunkt der Parallele die Breite. Entf löscht die Auswahl. Ein Rechtsklick öffnet Stil und Löschen und bei allem, was ein Kurs berühren kann, zuerst „Alarm bei Berührung …“ (siehe [Kursalarme](kursalarme.md), „Gezeichnete Linien“). `ChartPanel` reicht den Eintrag über `HistoricalChartView.setDrawingActions` herein; der Chart selbst kennt keine Alarme.
 - Ein Klick ins Leere verhält sich wie bisher: Ziehen verschiebt den Chart, das Mausrad zoomt, ein Doppelklick setzt die Ansicht zurück.
 
 ## Architektur

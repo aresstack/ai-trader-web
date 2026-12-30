@@ -1,6 +1,7 @@
 package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.product.ProductLines;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -8,10 +9,14 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketScope;
+import com.aresstack.aitrader.domain.product.ProductText;
+import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.research.product.UnderlyingQuestion;
 import demo.ui.fx.setup.access.AccessHint;
 import demo.ui.fx.setup.access.BrokerAccess;
+import demo.ui.fx.ui.PanelHeader;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -26,6 +31,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -45,15 +51,21 @@ import java.util.stream.Stream;
  * <p>Every choice becomes {@link WorkspaceCommand.AssignInstrument} for this panel: it changes this window, or
  * all windows of its colour, and unlinks a window that followed another one. The wrapped panel only reacts to
  * {@link #selectionChanged(Selection)}.
+ *
+ * <p>With a warrant or a certificate chosen, a window about the company gets the share behind it, see
+ * {@link ShownInstrument}; the title names both.
  */
 final class InstrumentPanelFrame implements WorkspacePanel {
     static final String SEARCH_HINT = "Instrument für dieses Fenster suchen, Enter nimmt den besten Treffer. "
             + "Es lässt sich auch aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
     static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
+    static final String LOOKING_UP = "Der Basiswert wird nachgeschlagen.";
+    private static final double QUESTION_WIDTH = 320;
 
     private final WorkspacePanel panel;
     private final FxWorkspace workspace;
     private final MarketOverview overview;
+    private final DesktopContext context;
     private final StackPane root = new StackPane();
     private final VBox empty = new VBox(10);
     private final Label heading = new Label();
@@ -65,6 +77,12 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
     private final ReadOnlyStringWrapper name;
     private final WatchlistStar star;
+    /** What the panel tells about: the instrument chosen, or the share behind it. */
+    private final ShownInstrument shown;
+    /** What is behind the product chosen, asked where only the user can tell. */
+    private final UnderlyingQuestion question;
+    /** Between the prices of the share and those of the product itself; only in a chart, and only for a product. */
+    private final ProductSwap swap = new ProductSwap(this::changePrices);
     private final ContextMenu chartMenu = new ContextMenu();
     private PanelState state;
     private Selection selection;
@@ -73,6 +91,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         this.panel = panel;
         this.state = state;
         this.workspace = workspace;
+        this.context = context;
         root.getStyleClass().add("instrument-panel");
         root.setId("instrument-panel-" + state.panelId());
         heading.getStyleClass().add("heading");
@@ -82,23 +101,35 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         hint.setAlignment(Pos.CENTER);
         hint.setTextAlignment(TextAlignment.CENTER);
         login.setMaxWidth(Region.USE_PREF_SIZE);
-        empty.getChildren().addAll(heading, hint, login);
         empty.setAlignment(Pos.CENTER);
         empty.getStyleClass().add("instrument-empty-state");
         empty.setId("instrument-empty-" + state.panelId());
-        root.getChildren().addAll(panel.node(), empty);
+        ProductLinks links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+        question = new UnderlyingQuestion(links, context.overview(), context.worker(), "underlying-" + state.panelId());
+        // A chart has the prices of the product under the question, the other windows have nothing without the answer.
+        BorderPane content = new BorderPane(panel.node());
+        empty.getChildren().addAll(heading, hint, login);
+        question.setMaxWidth(QUESTION_WIDTH);
+        if (state.kind().choosesUnderlying()) content.setTop(question);
+        else {
+            question.setAlignment(Pos.CENTER);
+            empty.getChildren().add(question);
+        }
+        root.getChildren().addAll(content, empty);
 
         CompactInstrumentSearch search = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
         search.field().setTooltip(new Tooltip(SEARCH_HINT));
         overview = context.overview();
         name = new ReadOnlyStringWrapper(state.kind().label());
         lead = new InstrumentTitle(new WindowChain(state, workspace, overview::asKnown), new ScopeChips(state, workspace, panel.outOfScope()),
-                search, overview::asKnown, context.research().findOr(ProductLinks.class, ProductLinks.none()),
-                instrument -> assign(InstrumentTransfer.of(instrument)));
+                search, overview::asKnown, links, instrument -> assign(InstrumentTransfer.of(instrument)));
         lead.code().setId("instrument-code-" + state.panelId());
         lead.chips().text().addListener((observable, before, text) -> showTitle());
 
         star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
+        swap.setId("product-swap-" + state.panelId());
+        lead.setBeside(swap);
+        shown = new ShownInstrument(state, links, this::show, this::showInstrument);
         if (state.kind() == PanelKind.CHART) {
             // Right-click on the chart area, wherever the chart itself has no menu of its own (drawings, buttons).
             root.setOnContextMenuRequested(event -> {
@@ -171,7 +202,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public List<Node> headerControls() {
         List<Node> controls = new ArrayList<>();
-        if (state.kind() == PanelKind.CHART) controls.add(star.button());
+        if (state.kind() == PanelKind.CHART) controls.add(PanelHeader.alsoInMenu(star.button()));
         controls.addAll(panel.headerControls());
         return controls;
     }
@@ -184,14 +215,24 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         state = updated;
         lead.apply(updated);
         panel.apply(updated);
+        shown.apply(updated);
         showInstrument();
     }
 
     @Override public void selectionChanged(Selection selected) {
         selection = selected;
         star.selectionChanged(selected);
-        panel.selectionChanged(selected);
+        shown.choose(selected);
         showInstrument();
+    }
+
+    /** What the panel gets to show. */
+    private void show(Selection content) {
+        panel.selectionChanged(content);
+        // Strike, break-even and knock-out of the warrant somebody looks at stand in the chart of its share.
+        if (state.kind() == PanelKind.CHART && content != null && shown.behind() != null) {
+            context.research().find(ProductLines.class).ifPresent(lines -> lines.look(selection.instrument()));
+        }
     }
 
     /** For a window whose content can also be narrowed, such as the news. */
@@ -206,8 +247,14 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     /** Names the instrument, also one the window still waits for after a start before the login. */
     private void showInstrument() {
-        lead.show(instrument());
+        Instrument instrument = instrument();
+        shown.expect(instrument);
+        lead.show(instrument);
+        String behind = behind();
+        lead.about(behind, behind.isEmpty() ? "" : behind + ", Basiswert von " + ProductText.brief(shown.link()));
         showTitle();
+        question.show(shown.open() ? shown.link() : null);
+        if (state.kind().choosesUnderlying()) swap.show(shown.product() ? shown.link() : null, state.showsUnderlying());
         showEmptyState();
     }
 
@@ -215,19 +262,41 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         return selection != null ? selection.instrument() : workspace.instrument(state.selectionGroup()).orElse(null);
     }
 
+    /** The name of the share behind the product while the window shows that one, else nothing. */
+    private String behind() {
+        return shown.behind() == null ? "" : overview.commonName(shown.behind());
+    }
+
     private void showTitle() {
         Instrument instrument = instrument();
         title.set(WindowTitle.text(Stream.of(instrument == null ? "" : overview.commonName(instrument), lead.chips().text().get())
-                .filter(part -> !part.isEmpty()).collect(Collectors.joining(", ")), name.get()));
+                .filter(part -> !part.isEmpty()).collect(Collectors.joining(", ")), WindowTitle.about(name.get(), behind())));
+    }
+
+    /** In a chart the user changes between the prices of the share and those of the product. */
+    private void changePrices() {
+        workspace.execute(WorkspaceCommand.ConfigureChart.productPrices(state.panelId(), state.showsUnderlying()));
     }
 
     /** A panel that still works without an instrument (news) shows its content instead. */
     private void showEmptyState() {
+        boolean asks = shown.open() && !state.kind().choosesUnderlying();
         // A panel that still shows the last state of the instrument it waits for stays visible.
-        boolean show = selection == null && panel.needsInstrument() && !panel.showsLastState();
+        boolean show = asks || shown.waiting() || selection == null && panel.needsInstrument() && !panel.showsLastState();
         empty.setVisible(show);
         empty.setManaged(show);
         if (!show) return;
+        login.setManaged(!asks);
+        if (asks || shown.waiting()) {
+            boolean connected = context.connection().stateProperty().get() == ConnectionController.State.CONNECTED;
+            heading.setText(overview.commonName(selection.instrument()));
+            heading.setVisible(true);
+            hint.setText(asks ? "Worauf bezieht sich " + ProductText.product(shown.link()) + "?" : connected ? LOOKING_UP : WAITING_HINT);
+            hint.setVisible(true);
+            login.setVisible(!asks && !connected);
+            return;
+        }
+        hint.setText(WAITING_HINT);
         // Nothing to say: the search in the title waits for a name. Only a window restored before the login
         // tells which instrument it is going to show.
         var waiting = workspace.pendingSelection(state.selectionGroup());
@@ -251,6 +320,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     }
 
     @Override public void close() {
+        shown.close();
+        question.close();
         lead.close();
         chartMenu.hide();
         star.close();

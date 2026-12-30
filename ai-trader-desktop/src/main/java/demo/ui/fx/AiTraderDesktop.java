@@ -23,6 +23,8 @@ public final class AiTraderDesktop {
         if (!demoMode) demo.ui.fx.setup.FirstStart.look(AiTraderApplication.dataDirectory());
         DiagnosticLog.install(AiTraderApplication.dataDirectory());
         demo.ui.fx.setup.BackupDesk.open(AiTraderApplication.dataDirectory(), demoMode);
+        // JavaFX takes the size everything is drawn with only now, before its toolkit starts.
+        demo.ui.fx.theme.ProgramSize.begin(demo.ui.fx.window.NativeWindows::mainScreenScale);
         // Only a real start of the program offers the desk's tools over MCP; the smoke test must end by itself.
         if (!java.util.Arrays.asList(args).contains("--smoke-test")) {
             System.setProperty(demo.ui.fx.assistant.DeskServer.AUTOSTART, "true");
