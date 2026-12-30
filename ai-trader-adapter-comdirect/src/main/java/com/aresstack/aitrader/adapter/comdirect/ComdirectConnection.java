@@ -103,11 +103,15 @@ public final class ComdirectConnection implements BrokerSessionPort {
         return new com.aresstack.aitrader.adapter.tbmx.TbmxOrderTradingPort(client);
     }
 
-    /** LiveTrading price requests and their acceptance in one use case; locked like the order services. */
+    /**
+     * LiveTrading price requests; locked like the order services. Trading at an offered price has a second lock, as
+     * orders have with the order desk: whoever releases the services in the connection has still not released this.
+     */
     public com.aresstack.aitrader.application.livetrading.LiveTrading liveTrading(
             java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> account, java.util.concurrent.Executor worker) {
         var port = new com.aresstack.aitrader.adapter.tbmx.TbmxLiveTradingPort(client, account, worker);
-        return new com.aresstack.aitrader.application.livetrading.LiveTrading(port, port, java.time.Clock.systemUTC(),
+        return new com.aresstack.aitrader.application.livetrading.LiveTrading(port,
+                com.aresstack.aitrader.application.port.QuoteAcceptancePort.disabled(), java.time.Clock.systemUTC(),
                 com.aresstack.aitrader.application.livetrading.LiveTrading.DEFAULT_RESPONSE_TIMEOUT);
     }
 

@@ -129,6 +129,26 @@ public enum PanelKind {
     }
 
     /**
+     * Kinds that tell about the company or the market behind an instrument. A warrant or a certificate has no news,
+     * ratings or figures of its own, so with one chosen these windows show the share or index behind it. The page of
+     * one stock is not among them: it shows the product and what is behind it by itself.
+     */
+    public boolean aboutUnderlying() {
+        return switch (this) {
+            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Kinds that make sense for a warrant or a certificate as well as for what is behind it, so that the user decides in
+     * each window which of the two it shows, see {@link PanelState#showsUnderlying()}.
+     */
+    public boolean choosesUnderlying() {
+        return this == CHART;
+    }
+
+    /**
      * Instance strategy per kind. A plain open always focuses the existing instance; kinds that
      * allow several instances (charts of different instruments, watchlists per strategy, general
      * next to instrument news, several quote boards) may deliberately open an additional view.

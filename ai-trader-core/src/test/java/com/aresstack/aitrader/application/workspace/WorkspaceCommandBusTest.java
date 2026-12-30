@@ -99,6 +99,16 @@ class WorkspaceCommandBusTest {
         kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
         assertEquals(comparisons, kept.comparisons());
         assertEquals(List.of("DOJI"), kept.patterns());
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying(), "with a warrant chosen a chart begins with the share behind it");
+        assertTrue(bus.execute(ConfigureChart.productPrices(chart, true)).get().ok());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying());
+        bus.execute(new KeepChart(chart, wanted.withPatternLines(20))).get();
+        kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
+        assertEquals(20, kept.patternLines());
+        assertTrue(kept.productPrices(), "ob der Chart den Schein oder die Aktie zeigt, gehört dem Fenster");
+        bus.execute(ConfigureChart.productPrices(chart, false)).get();
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying());
+        assertFalse(bus.workspace().state().panel(quote).orElseThrow().showsUnderlying(), "Kurse gehören zum Schein");
         PanelSettings before = bus.workspace().state().panel(quote).orElseThrow().settings();
         bus.execute(new KeepChart(quote, wanted)).get();
         assertEquals(before, bus.workspace().state().panel(quote).orElseThrow().settings(), "nur ein Chart hat solche Einstellungen");

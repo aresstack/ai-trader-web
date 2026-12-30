@@ -6,3 +6,12 @@
 .product-succession { -fx-padding: 2 0 0 0; }
 .button.product-fold { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 2 0; -fx-graphic-text-gap: 4; }
 .product-outlook .label:best { -fx-font-weight: bold; }
+
+/* In the title of a chart, behind the code of a warrant: the share on screen, and the way to the other of the two. */
+.button.product-swap { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-effect: null;
+    -fx-padding: 0 4 0 4; -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22; -fx-graphic-text-gap: 4;
+    -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; -fx-cursor: hand; }
+.button.product-swap:hover { -fx-background-color: -at-hover; }
+
+/* Above a window that needs to know what is behind a warrant. */
+.instrument-panel .underlying-question { -fx-padding: 6; }
