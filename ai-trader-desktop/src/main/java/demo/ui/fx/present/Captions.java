@@ -20,6 +20,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -41,6 +42,9 @@ final class Captions {
     private static final Set<String> JOINING = Set.of("in", "bis", "von", "zu", "ab", "und", "oder", "–", "-", "höchstens",
             "mindestens", "×", "x", "/", "auf", "je", "mit", "um", "am", "nach");
 
+    /** What a figure is measured in is not part of a name: "Basispreis bis" and not "Basispreis bis EUR". */
+    private static final Set<String> MEASURES = Set.of("%", "€", "EUR", "USD", "$", "CHF", "GBP");
+
     /** A caption and the label nodes it was read from, so that their words are not listed a second time. */
     record Caption(String text, List<Node> labels) {
     }
@@ -52,7 +56,7 @@ final class Captions {
     static Caption of(Node control) {
         Node child = control;
         String joined = "";
-        List<Node> used = new java.util.ArrayList<>();
+        List<Node> used = new ArrayList<>();
         for (int level = 0; level < MOST_LEVELS; level++) {
             Parent parent = child.getParent();
             if (parent == null || parent instanceof ScrollPane || parent instanceof SplitPane || parent instanceof TabPane
@@ -64,11 +68,15 @@ final class Captions {
             if (found.label() != null) {
                 String text = clean(found.label().getText());
                 used.add(found.label());
-                boolean joins = JOINING.contains(text.toLowerCase(Locale.ROOT));
+                boolean joins = joins(text);
                 String unit = joins ? unitAfter(parent, child, used) : "";
-                joined = (text + " " + joined + (unit.isEmpty() ? "" : " " + unit)).strip().replaceAll("\\s+", " ");
+                // "Basispreis [ ] – [ ]": the dash of a range is read as the word it stands for.
+                String word = text.equals("–") || text.equals("-") ? "bis" : text;
+                joined = (word + " " + joined + (unit.isEmpty() ? "" : " " + unit)).strip().replaceAll("\\s+", " ");
                 if (!joins) return new Caption(joined, used);
-                // "bis" alone names nothing: the caption of the whole row goes before it.
+                // "bis" alone names nothing: the caption of the field before it in the row goes before it, or that of the whole row.
+                Label shared = before(parent, found.label());
+                if (shared != null) return new Caption(clean(shared.getText()) + " " + joined, used);
                 child = parent;
                 continue;
             }
@@ -81,6 +89,35 @@ final class Captions {
 
     /** @param blocked another control stands between the wanted one and any label */
     private record Found(Label label, boolean blocked) {
+    }
+
+    private static boolean joins(String text) {
+        return JOINING.contains(text.toLowerCase(Locale.ROOT));
+    }
+
+    /** The nearest label before another one in the same row that names something by itself; null when there is none. */
+    private static Label before(Parent row, Label label) {
+        Label nearest = null;
+        if (row instanceof GridPane grid) {
+            int at = -1;
+            for (Node other : grid.getChildren()) {
+                int column = index(GridPane.getColumnIndex(other));
+                if (!(other instanceof Label candidate) || index(GridPane.getRowIndex(other)) != index(GridPane.getRowIndex(label))
+                        || column >= index(GridPane.getColumnIndex(label)) || column <= at || !namesByItself(candidate)) continue;
+                nearest = candidate;
+                at = column;
+            }
+        } else if (row instanceof HBox || row instanceof FlowPane) {
+            for (Node other : row.getChildrenUnmodifiable()) {
+                if (other == label) break;
+                if (other instanceof Label candidate && namesByItself(candidate)) nearest = candidate;
+            }
+        }
+        return nearest;
+    }
+
+    private static boolean namesByItself(Label label) {
+        return label.isVisible() && names(label) && !joins(clean(label.getText()));
     }
 
     private static Found inRow(Parent row, Node child) {
@@ -144,7 +181,7 @@ final class Captions {
         if (at + 1 >= siblings.size() || !(siblings.get(at + 1) instanceof Label label) || !label.isVisible()) return "";
         if (at + 2 < siblings.size() && holdsControl(siblings.get(at + 2))) return "";
         String text = clean(label.getText());
-        if (text.isEmpty() || text.length() > LONGEST) return "";
+        if (text.isEmpty() || text.length() > LONGEST || MEASURES.contains(text)) return "";
         used.add(label);
         return text;
     }
@@ -153,7 +190,7 @@ final class Captions {
     private static boolean names(Label label) {
         String text = clean(label.getText());
         if (text.isEmpty() || text.length() > LONGEST || Character.isDigit(text.charAt(0))) return false;
-        if (JOINING.contains(text.toLowerCase(Locale.ROOT))) return true;
+        if (joins(text)) return true;
         return text.codePoints().filter(Character::isLetter).count() >= 2 && !text.endsWith(".");
     }
 

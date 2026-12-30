@@ -51,7 +51,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
     private final DesktopContext context;
     private final SecurityInformation information;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Unternehmen");
-    private final ToggleGroup sections = new ToggleGroup();
+    private final ToggleGroup sections = AdvisorMay.name(new ToggleGroup(), "Ansicht");
     private final StackPane content = new StackPane();
     private final Label status = new Label();
     private final IconButton source = new IconButton(Icons.LINK, "Quelle im Browser öffnen");

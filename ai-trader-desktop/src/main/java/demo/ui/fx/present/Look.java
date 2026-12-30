@@ -2,15 +2,16 @@ package demo.ui.fx.present;
 
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumnBase;
 import javafx.scene.control.TextInputControl;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +46,8 @@ final class Look {
     /** The buttons of the window's own frame: its menu, minimise, close. */
     private final PanelReader frame;
     private final List<Presentable.Choice> choices = new ArrayList<>();
+    /** The choices that are entries of a menu, with the menu they are in. */
+    private final Map<Presentable.Choice, MenuChoice> menus = new IdentityHashMap<>();
     private final List<MenuItem> menu;
 
     /**
@@ -61,7 +64,9 @@ final class Look {
         this.presentable = presentable;
         this.menu = menu;
         if (presentable != null) choices.addAll(presentable.choices());
-        choices.addAll(choices(menu));
+        add(menu, OPTIONS, "");
+        // A menu in the window whose submenus are choices, e.g. "Kennzahlen" with those of the balance sheet among them.
+        for (Press press : reader.presses()) if (press.opensMenu()) addInside(press.items(), press.name());
     }
 
     PanelReader reader() {
@@ -88,15 +93,15 @@ final class Look {
             text.append(operable ? "Einstellungen (view_set):\n" : "Einstellungen (nur zum Lesen):\n");
             for (Presentable.Choice choice : choices) {
                 text.append("  ").append(choice.name()).append(" = ").append(choice.value().isBlank() ? Setting.EMPTY : choice.value())
-                        .append(options(choice.options())).append('\n');
+                        .append(options(choice.options(), menus.containsKey(choice) && menus.get(choice).several())).append('\n');
             }
             for (Setting setting : settings) {
                 text.append("  ").append(setting.name()).append(" = ").append(setting.value().isBlank() ? Setting.EMPTY : shorten(setting.value(), 160));
                 if (setting.kind().equals("text")) text.append(" · Textfeld");
                 else if (setting.kind().equals("switch")) text.append(" · an/aus");
-                else text.append(options(setting.options()));
+                else text.append(options(setting.options(), setting.several()));
                 if (!setting.limits().isEmpty()) text.append(" · ").append(setting.limits());
-                if (setting.node().isDisabled()) text.append(" · gerade nicht wählbar");
+                if (setting.disabled()) text.append(" · gerade nicht wählbar");
                 text.append('\n');
             }
         }
@@ -126,9 +131,11 @@ final class Look {
                 .toList();
     }
 
-    private static String options(List<String> options) {
+    private static String options(List<String> options, boolean several) {
         if (options.isEmpty()) return "";
-        return " · zur Wahl: " + String.join(", ", options.stream().limit(MOST_OPTIONS).map(option -> option.isBlank() ? Setting.EMPTY : option).toList())
+        if (options.equals(List.of("an", "aus"))) return " · an/aus";
+        return (several ? " · mehrere zur Wahl: " : " · zur Wahl: ")
+                + String.join(", ", options.stream().limit(MOST_OPTIONS).map(option -> option.isBlank() ? Setting.EMPTY : option).toList())
                 + (options.size() > MOST_OPTIONS ? ", … (" + options.size() + " insgesamt)" : "");
     }
 
@@ -187,6 +194,10 @@ final class Look {
     private void describePainted(StringBuilder text, String needle, String containing) {
         List<Presentable.Item> everything = presentable.all();
         List<Presentable.Item> items;
+        if (everything.isEmpty()) {
+            text.append(presentable.heading()).append(": keine\n");
+            return;
+        }
         if (needle.isEmpty()) {
             items = presentable.items();
             text.append(presentable.heading()).append(" (").append(everything.size()).append(", zeigen mit view_point und der Id):\n");
@@ -216,8 +227,10 @@ final class Look {
     String set(String settingName, String value) {
         for (Presentable.Choice choice : choices) {
             if (!choice.name().equalsIgnoreCase(settingName.strip())) continue;
-            String option = option(choice, value);
-            choice.choose().accept(option);
+            MenuChoice entries = menus.get(choice);
+            if (entries != null) entries.ready(choice.name(), value).run();
+            String option = entries != null ? entries.value() : option(choice, value);
+            if (entries == null) choice.choose().accept(option);
             return choice.name() + " steht jetzt auf „" + option + "“.";
         }
         Setting setting = needed(settingName);
@@ -249,7 +262,8 @@ final class Look {
     void check(String settingName, String value) {
         Presentable.Choice choice = choices.stream().filter(candidate -> candidate.name().equalsIgnoreCase(settingName.strip())).findFirst().orElse(null);
         if (choice != null) {
-            if (value != null) option(choice, value);
+            if (value != null && menus.containsKey(choice)) menus.get(choice).ready(choice.name(), value);
+            else if (value != null) option(choice, value);
             return;
         }
         Setting setting = needed(settingName);
@@ -276,27 +290,36 @@ final class Look {
                 .or(() -> reader.setting(settingName).map(Setting::value)).orElse(null);
     }
 
-    /** The choices in the window's menu: a submenu with one to choose, and entries to switch on and off. */
-    private static List<Presentable.Choice> choices(List<MenuItem> items) {
-        List<Presentable.Choice> choices = new ArrayList<>();
+    /** The choices in a menu: each submenu that holds some, and the entries that are switched on and off. */
+    private void add(List<MenuItem> items, String way, String before) {
+        addInside(items, way, before);
         for (MenuItem item : items) {
-            if (!(item instanceof Menu sub) || sub.isDisable()) continue;
-            List<String> names = Setting.choices(sub.getItems());
-            if (names.isEmpty()) continue;
-            String chosen = String.join(", ", sub.getItems().stream().filter(inside -> inside instanceof RadioMenuItem radio && radio.isSelected()
-                    || inside instanceof javafx.scene.control.CheckMenuItem check && check.isSelected()).map(Press::textOf).toList());
-            choices.add(new Presentable.Choice(Press.textOf(sub), chosen.isEmpty() ? "nichts" : chosen, names,
-                    name -> Setting.choose(sub.getItems(), name), OPTIONS + " > " + Press.textOf(sub)));
-        }
-        for (MenuItem item : items) {
-            if (!(item instanceof javafx.scene.control.CheckMenuItem check) || check.isDisable()) continue;
-            choices.add(new Presentable.Choice(Press.textOf(check), check.isSelected() ? "an" : "aus", List.of("an", "aus"), wanted -> {
+            if (!(item instanceof CheckMenuItem check) || check.isDisable()) continue;
+            choices.add(new Presentable.Choice(before + Press.textOf(check), check.isSelected() ? "an" : "aus", List.of("an", "aus"), wanted -> {
                 if (check.isSelected() == wanted.equals("an")) return;
                 check.setSelected(!check.isSelected());
                 check.fire();
-            }, OPTIONS + " > " + Press.textOf(check)));
+            }, way + " > " + Press.textOf(check)));
         }
-        return choices;
+    }
+
+    /** The submenus of a menu in the window; one the window already names itself, e.g. the interval of a chart, is not named twice. */
+    private void addInside(List<MenuItem> items, String press) {
+        addInside(items, press, press + ": ");
+    }
+
+    private void addInside(List<MenuItem> items, String way, String before) {
+        for (MenuItem item : items) {
+            if (!(item instanceof Menu sub) || sub.isDisable()) continue;
+            MenuChoice entries = new MenuChoice(sub.getItems());
+            String name = Press.textOf(sub);
+            String where = way + " > " + name;
+            if (entries.isEmpty() || choices.stream().anyMatch(known -> known.where().equalsIgnoreCase(where) || known.name().equalsIgnoreCase(name))) continue;
+            Presentable.Choice choice = new Presentable.Choice(before + name, entries.value(), entries.options(),
+                    wanted -> entries.ready(name, wanted).run(), where);
+            choices.add(choice);
+            menus.put(choice, entries);
+        }
     }
 
     // ── Finding and pointing ───────────────────────────────────
@@ -471,9 +494,9 @@ final class Look {
     }
 
     private Found at(Setting setting) {
-        Node node = setting.node();
         return () -> {
-            Spotlight.get().show(node, node::getLayoutBounds, null);
+            Presentable.Spot spot = setting.spot();
+            Spotlight.get().show(spot.node(), spot.area(), null);
             return "Hervorgehoben: die Einstellung „" + setting.name() + "“ (steht auf „" + shorten(setting.value(), 80) + "“)."
                     + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
         };

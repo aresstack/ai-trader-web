@@ -5,6 +5,7 @@ import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ToggleGroup;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -19,12 +20,14 @@ import java.util.function.Supplier;
  * window nothing can be pressed whatever is marked there ({@link Stagehand#operable}).</p>
  *
  * <p>With {@link #open} a window names the menu behind a button, so that an advisor can say what is in it and
- * open it to show an entry. With {@link #read} a label that has room for a short form only tells the whole of it.</p>
+ * open it to show an entry. With {@link #read} a label that has room for a short form only tells the whole of it, and
+ * {@link #name} says what a row of buttons chooses.</p>
  */
 public final class AdvisorMay {
     private static final String PRESS = "aitrader.advisor.may-press";
     private static final String MENU = "aitrader.advisor.opens-menu";
     private static final String WORDS = "aitrader.advisor.words";
+    private static final String NAME = "aitrader.advisor.name";
 
     private AdvisorMay() {
     }
@@ -50,6 +53,16 @@ public final class AdvisorMay {
     public static void read(Labeled label, String whole) {
         if (whole != null) label.getProperties().put(WORDS, whole);
         else if (label.hasProperties()) label.getProperties().remove(WORDS);
+    }
+
+    /** What the user chooses with a row of buttons of which one is pressed, e.g. "Ansicht", where no label beside them says so. */
+    public static ToggleGroup name(ToggleGroup buttons, String name) {
+        buttons.getProperties().put(NAME, name);
+        return buttons;
+    }
+
+    static String name(ToggleGroup buttons) {
+        return buttons.getProperties().get(NAME) instanceof String name ? name : null;
     }
 
     static String words(Labeled label) {

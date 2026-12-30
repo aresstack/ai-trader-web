@@ -191,7 +191,7 @@ public final class WorldPanel implements WorkspacePanel {
     // ── The bar below the globe ─────────────────────────────────
 
     private Node buildBar() {
-        ToggleGroup group = new ToggleGroup();
+        ToggleGroup group = AdvisorMay.name(new ToggleGroup(), "Karte zeigt");
         ToggleGroup menuGroup = new ToggleGroup();
         for (MapMode value : MapMode.values()) {
             ToggleButton button = new ToggleButton();

@@ -195,15 +195,18 @@ public final class Grid {
 
     /** Whether a column or a sign in every row is called so. */
     boolean has(String heading) {
+        return named(heading).isPresent();
+    }
+
+    /** The column with this heading, also without what stands above it, or the one with this sign in every row. */
+    private Optional<TableColumnBase<?, ?>> named(String heading) {
         String wanted = heading.strip();
-        return leaves().stream().anyMatch(column -> header(column).equalsIgnoreCase(wanted) || action(column).equalsIgnoreCase(wanted));
+        return column(wanted).or(() -> leaves().stream().filter(column -> action(column).equalsIgnoreCase(wanted)).findFirst());
     }
 
     /** Where one cell of a row is, by the heading of its column or the name of what is pressed there. */
     Optional<Presentable.Spot> spot(int index, String heading) {
-        String wanted = heading.strip();
-        TableColumnBase<?, ?> found = leaves().stream().filter(column -> header(column).equalsIgnoreCase(wanted)
-                || action(column).equalsIgnoreCase(wanted)).findFirst().orElse(null);
+        TableColumnBase<?, ?> found = named(heading).orElse(null);
         if (found == null || !shows(found)) return Optional.empty();
         scrollTo(found);
         if (rendered(index) == null) spot(index);
@@ -217,10 +220,7 @@ public final class Grid {
     /** What one cell says. */
     String text(int index, String heading) {
         IndexedCell<?> row = rendered(index);
-        for (TableColumnBase<?, ?> column : leaves()) {
-            if (row != null && header(column).equalsIgnoreCase(heading.strip())) return cellText(row, column);
-        }
-        return "";
+        return row == null ? "" : column(heading).map(column -> cellText(row, column)).orElse("");
     }
 
     /** The row's node as it is on screen, laid out if it was just scrolled into view; null when it cannot be shown. */
@@ -230,13 +230,12 @@ public final class Grid {
         return rendered(index);
     }
 
-    /** The column with this heading, case ignored. */
+    /** The column with this heading, case ignored; "Kurs" is the first of "Geld Kurs" and "Brief Kurs". */
     Optional<TableColumnBase<?, ?>> column(String heading) {
         String wanted = heading.strip();
-        for (TableColumnBase<?, ?> column : leaves()) {
-            if (header(column).equalsIgnoreCase(wanted)) return Optional.of(column);
-        }
-        return Optional.empty();
+        List<TableColumnBase<?, ?>> leaves = leaves();
+        return leaves.stream().filter(column -> header(column).equalsIgnoreCase(wanted)).findFirst()
+                .or(() -> leaves.stream().filter(column -> own(column).equalsIgnoreCase(wanted)).findFirst());
     }
 
     /** Where a column is, from its heading down to the end of the table; it is scrolled into view. */
@@ -433,7 +432,16 @@ public final class Grid {
         });
     }
 
+    /** What stands above a column; one under a common heading is called with it, e.g. "Geld Kurs" beside "Brief Kurs". */
     private static String header(TableColumnBase<?, ?> column) {
+        String own = own(column);
+        TableColumnBase<?, ?> above = column.getParentColumn();
+        if (above == null || own.equals(NO_HEADING)) return own;
+        String common = own(above);
+        return common.equals(NO_HEADING) ? own : common + " " + own;
+    }
+
+    private static String own(TableColumnBase<?, ?> column) {
         String text = column.getText();
         if ((text == null || text.isBlank()) && column.getGraphic() != null) text = PanelReader.textOf(column.getGraphic());
         return text == null || text.isBlank() ? NO_HEADING : text.replace('\n', ' ').strip();

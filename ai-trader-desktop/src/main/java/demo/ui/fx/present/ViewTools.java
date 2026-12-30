@@ -46,8 +46,8 @@ public final class ViewTools {
                         arguments -> DeskToolResult.text(tools.list())))
                 .register(new DeskTool("view_open",
                         "Open a window or bring it to the front, e.g. kind chart with an instrument to show its chart. "
-                                + "Returns the window's id. A chart needs an instrument. With the name of a perspective "
-                                + "it switches to that perspective.",
+                                + "Returns the window's id. A chart needs an instrument. With the name of a perspective, "
+                                + "e.g. Depot, it switches to that perspective; the window of the same name has its own id, e.g. portfolio.",
                         List.of(new DeskTool.Parameter("kind", "Kind of window as view_list names it, e.g. chart, news, "
                                         + "indices, sectors; or the name of a perspective.",
                                         DeskTool.Kind.TEXT, true),
@@ -77,8 +77,9 @@ public final class ViewTools {
                 .register(new DeskTool("view_set",
                         "Set one of a window's settings as the user would: choose in a drop-down, type into a filter "
                                 + "field, flip a switch, change the tab. The names and choices are in view_read; leer empties a "
-                                + "field, numbers are written as in German (0,5). The user's window really changes, so say what "
-                                + "you are doing.",
+                                + "field, numbers are written as in German (0,5). Where several can be chosen, a name adds it, "
+                                + "\"KGV aus\" takes it away, \"nur KGV, KUV\" leaves just these. The user's window really changes, "
+                                + "so say what you are doing.",
                         List.of(panel,
                                 new DeskTool.Parameter("setting", "Name of the setting as view_read lists it.", DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("value", "The choice, the text, or an / aus for a switch.", DeskTool.Kind.TEXT, true)),
@@ -128,7 +129,7 @@ public final class ViewTools {
             if (state.panels().isEmpty()) text.append("  keine\n");
             for (PanelState panel : state.panels()) {
                 text.append("  ").append(panel.panelId()).append(" · ").append(panel.kind().id()).append(" · ").append(panel.kind().label());
-                state.selectionOf(panel.panelId()).ifPresent(selection -> text.append(" · ").append(selection.instrument().name()));
+                hands.security(state, panel).ifPresent(name -> text.append(" · ").append(name));
                 text.append(Stagehand.onScreen(state, panel) ? " · zu sehen" : " · nicht zu sehen");
                 if (!Stagehand.operable(panel.kind())) text.append(" · nur zeigen");
                 text.append('\n');
@@ -150,17 +151,23 @@ public final class ViewTools {
 
     private String open(String kind, String instrument) {
         PanelKind known = Stagehand.kind(kind).filter(host::offers).orElse(null);
-        if (known == null) {
-            if (hands.perspectives().stream().noneMatch(name -> name.equalsIgnoreCase(kind.strip()))) {
-                throw new IllegalArgumentException("Kein Fenster und keine Perspektive heißt „" + kind + "“. view_list nennt, was es gibt.");
-            }
+        boolean perspective = hands.perspectives().stream().anyMatch(name -> name.equalsIgnoreCase(kind.strip()));
+        if (known == null && !perspective) {
+            throw new IllegalArgumentException("Kein Fenster und keine Perspektive heißt „" + kind + "“. view_list nennt, was es gibt.");
+        }
+        // "Depot" is a perspective and a window: the user reads the name on the tab, and the window has its id besides.
+        if (perspective && instrument.isBlank() && (known == null || !known.id().equalsIgnoreCase(kind.strip()))) {
             hands.perspective(kind);
             return Stagehand.onFx(() -> "Die Perspektive „" + perspectives.active().state().name() + "“ ist zu sehen, mit den Fenstern: "
                     + String.join(", ", perspectives.active().state().panels().stream()
-                    .map(panel -> panel.panelId() + " (" + panel.kind().label() + ")").toList()) + ".");
+                    .map(panel -> panel.panelId() + " (" + panel.kind().label() + ")").toList()) + "."
+                    + (known == null ? "" : " Nur das Fenster „" + known.label() + "“ öffnet kind=" + known.id() + "."));
         }
         String id = hands.open(kind, instrument);
-        String name = Stagehand.onFx(() -> perspectives.active().state().selectionOf(id).map(selection -> " mit " + selection.instrument().name()).orElse(""));
+        String name = Stagehand.onFx(() -> {
+            WorkspaceState state = perspectives.active().state();
+            return hands.security(state, state.panel(id).orElseThrow()).map(shown -> " mit " + shown).orElse("");
+        });
         return "Fenster " + id + " (" + known.label() + ")" + name + " ist zu sehen."
                 + (!instrument.isBlank() && !known.instrumentBound() ? " Dieses Fenster zeigt kein einzelnes Wertpapier." : "");
     }
