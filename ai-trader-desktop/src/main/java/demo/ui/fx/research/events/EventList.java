@@ -26,9 +26,11 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /** The dates one below the other, five weeks of them: to sort, to look through and to find the day a company reports. */
 final class EventList extends TableView<CalendarItem> {
@@ -36,11 +38,10 @@ final class EventList extends TableView<CalendarItem> {
 
     private final Function<EventSubject, EarningsRecord> records;
     private final TableColumns columns;
-    /** Only reports have values for these. */
-    private final List<TableColumn<CalendarItem, CalendarItem>> ofReports;
-    /** Those of them that left because no report is listed. */
+    /** Columns only some dates have a value for, each with the question whether a date can have one. */
+    private final Map<TableColumn<CalendarItem, CalendarItem>, Predicate<CalendarItem>> occasional;
+    /** Those of them that left because no date listed has a value. */
     private final Set<TableColumn<CalendarItem, CalendarItem>> away = new HashSet<>();
-    private boolean reports = true;
     private LocalDate today = LocalDate.EPOCH;
     private boolean filling;
 
@@ -71,7 +72,8 @@ final class EventList extends TableView<CalendarItem> {
                 .explain(usual, "So weit bewegt sich der Kurs nach Quartalszahlen gewöhnlich, in beide Richtungen. Aus den letzten acht Berichten.")
                 .explain(after, "Was der Kurs an dem Handelstag gemacht hat, der auf die Zahlen geantwortet hat.").install();
 
-        ofReports = List.of(usual, after);
+        Predicate<CalendarItem> report = item -> item.group() == CalendarItem.Group.REPORT;
+        occasional = Map.of(time, item -> !item.moment().shortText().isEmpty(), usual, report, after, report);
 
         setRowFactory(view -> new Row(clicks));
         getSelectionModel().selectedItemProperty().addListener((observable, before, item) -> {
@@ -138,7 +140,7 @@ final class EventList extends TableView<CalendarItem> {
         try {
             List<TableColumn<CalendarItem, ?>> order = List.copyOf(getSortOrder());
             getItems().setAll(page.chosen());
-            reports(page.chosen().stream().anyMatch(item -> item.group() == CalendarItem.Group.REPORT));
+            leaveEmpty(page.chosen());
             if (!order.isEmpty()) sort();
             choose(chosen);
         } finally {
@@ -146,15 +148,14 @@ final class EventList extends TableView<CalendarItem> {
         }
     }
 
-    /** Columns nobody has a value for leave, and come back with the first report unless the user has switched them off. */
-    private void reports(boolean listed) {
-        if (listed == reports) return;
-        reports = listed;
-        for (TableColumn<CalendarItem, CalendarItem> column : ofReports) {
-            if (listed ? !away.remove(column) : !columns.isWanted(column)) continue;
-            if (!listed) away.add(column);
-            columns.show(column, listed);
-        }
+    /** Columns nobody has a value for leave, and come back with the first date that has one unless the user has switched them off. */
+    private void leaveEmpty(List<CalendarItem> listed) {
+        occasional.forEach((column, has) -> {
+            boolean needed = listed.isEmpty() || listed.stream().anyMatch(has);
+            if (needed ? !away.remove(column) : away.contains(column) || !columns.isWanted(column)) return;
+            if (!needed) away.add(column);
+            columns.show(column, needed);
+        });
     }
 
     /** Marks a date without counting that as a click. */

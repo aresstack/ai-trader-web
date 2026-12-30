@@ -55,7 +55,7 @@ name in Euroraum = Zinsentscheid der EZB
 name in Großbritannien = Zinsentscheid der Bank of England
 name in Japan = Zinsentscheid der Bank of Japan
 name in Schweiz = Zinsentscheid der Schweizerischen Nationalbank
-match = *interest rate decision*; *zinsentscheid*; *zinssatzentscheid*; *leitzins*; *ratssitzung*; interest rate projection*; fomc economic projections; fed press conference; ecb press conference; *deposit facility rate*; *marginal lending rate*; *loan prime rate*; *notenbanksitzung*
+match = *interest rate decision*; *zinsentscheid*; *zinssatzentscheid*; *leitzins*; *ratssitzung*; interest rate projection*; fomc economic projections; fomc statement; fed press conference; ecb press conference; *deposit facility rate*; *marginal lending rate*; *loan prime rate*; *notenbanksitzung*
 main = *interest rate decision*; *zinsentscheid*; *zinssatzentscheid*; *leitzins*; *ratssitzung*
 weight = high
 low = interest rate projection*; *marginal lending rate*
@@ -65,6 +65,7 @@ why = Der Leitzins bestimmt, was Kredite kosten und was sicheres Geld abwirft. H
 higher = Der Zins liegt höher als erwartet. Das belastet Aktien meist.
 lower = Der Zins liegt niedriger als erwartet. Das hilft Aktien meist.
 row = fed interest rate decision > Leitzins, obere Grenze
+row = fomc statement > Erklärung der Fed zum Entscheid
 row = fomc economic projections > Prognosen der Fed
 row = fed press conference > Pressekonferenz der Fed
 row = ecb press conference > Pressekonferenz der EZB
@@ -72,6 +73,7 @@ row = deposit facility rate > Einlagenzins
 row = marginal lending rate > Spitzenrefinanzierungssatz
 row = interest rate projection - 1st yr > Zinsprognose für in einem Jahr
 row = interest rate projection - 2nd yr > Zinsprognose für in zwei Jahren
+row = interest rate projection - 3rd yr > Zinsprognose für in drei Jahren
 row = interest rate projection - current > Zinsprognose für dieses Jahr
 row = interest rate projection - longer > Zinsprognose auf lange Sicht
 
@@ -138,20 +140,21 @@ row = personal income mom > Einkommen zum Vormonat
 row = personal spending mom > Ausgaben zum Vormonat
 row = real personal spending mom > Ausgaben ohne Preisanstieg
 
-[fruehschaetzung]
-name = Schnellschätzung der Konjunktur
-match = atlanta fed gdpnow; cleveland cpi*; *nowcast*; cb leading index*; *frühindikator*; *leading index*; *leading economic index*; chicago fed national activity index
+[fruehindikator]
+name = Frühindikator
+match = atlanta fed gdpnow; *nowcast*; cb leading index*; cb employment trends index; *frühindikator*; *leading index*; *leading economic index*; chicago fed national activity index
 weight = low
 kind = growth
-what = Ein Modell rechnet aus den schon bekannten Zahlen hoch, wie die Wirtschaft gerade läuft.
+what = Aus vielen schon bekannten Zahlen wird eine einzige gerechnet, die zeigt, wohin sich die Wirtschaft gerade bewegt.
 why = Ein grober Anhaltspunkt, der sich mit jeder neuen Zahl ändert. Für sich genommen bewegt er selten Kurse.
-row = atlanta fed gdpnow > Wachstum, laufende Schätzung
-row = cleveland cpi mom > Inflation zum Vormonat, geglättet
+row = atlanta fed gdpnow > Wachstum im laufenden Quartal, geschätzt
 row = cb leading index mom > Sammelindex zum Vormonat
+row = cb employment trends index > Sammelindex zum Arbeitsmarkt
+row = chicago fed national activity index > Index der Fed in Chicago aus 85 Zahlen
 
 [inflation]
 name = Inflation
-match = inflation rate*; core inflation rate*; harmonised inflation*; cpi; cpi *; core cpi*; *verbraucherpreis*; inflationsrate*; inflation; hvpi*; vpi*; kerninflation*
+match = inflation rate*; core inflation rate*; harmonised inflation*; cpi; cpi *; core cpi*; cleveland cpi*; *verbraucherpreis*; inflationsrate*; inflation; hvpi*; vpi*; kerninflation*
 main = inflation rate yoy*; *verbraucherpreis*; inflationsrate*; cpi yoy*; inflation rate mom*; cpi
 weight = high
 kind = prices
@@ -166,16 +169,17 @@ row = core inflation rate mom > Kernrate zum Vormonat
 row = cpi > Preisindex
 row = cpi s.a > Preisindex, saisonbereinigt
 row = core cpi s.a > Kernindex, saisonbereinigt
+row = cleveland cpi mom > Inflation zum Vormonat, ohne Ausreißer
 row = harmonised inflation rate yoy > Inflation zum Vorjahr, europäisch gerechnet
 row = harmonised inflation rate mom > Inflation zum Vormonat, europäisch gerechnet
 
 [erzeugerpreise]
 name = Erzeugerpreise
-match = ppi*; core ppi*; producer price*; *erzeugerpreis*; import prices*; export prices*; *einfuhrpreis*; *importpreis*; *ausfuhrpreis*; *exportpreis*; *großhandelspreis*; *großhandelsverkaufspreis*
-main = ppi mom; core ppi mom; *erzeugerpreis*; import prices mom
+match = ppi*; core ppi*; producer price*; *erzeugerpreis*; *großhandelspreis*; *großhandelsverkaufspreis*
+main = ppi mom; core ppi mom; *erzeugerpreis*
 weight = medium
 weight in Deutschland = low
-low = import prices*; export prices*; *einfuhrpreis*; *importpreis*; *ausfuhrpreis*; *exportpreis*; *großhandelspreis*; *großhandelsverkaufspreis*
+low = *großhandelspreis*; *großhandelsverkaufspreis*
 kind = prices
 what = Zu welchen Preisen Hersteller ihre Waren verkaufen, bevor sie im Laden liegen.
 why = Steigende Herstellerpreise kommen oft einige Monate später bei den Verbrauchern an. Die Zahl ist deshalb ein Vorgeschmack auf die Inflation.
@@ -188,6 +192,15 @@ row = core ppi yoy > Kernrate zum Vorjahr
 row = ppi > Preisindex
 row = ppi ex food, energy and trade mom > Ohne Nahrung, Energie und Handel zum Vormonat
 row = ppi ex food, energy and trade yoy > Ohne Nahrung, Energie und Handel zum Vorjahr
+
+[einfuhrpreise]
+name = Einfuhrpreise
+match = import prices*; export prices*; *einfuhrpreis*; *importpreis*; *ausfuhrpreis*; *exportpreis*
+main = import prices mom; *einfuhrpreis*; *importpreis*
+weight = low
+kind = prices
+what = Was Waren kosten, die ein Land im Ausland einkauft, und was es für seine eigenen dort bekommt.
+why = Teurere Einfuhren kommen oft einige Monate später bei den Verbrauchern an. Für den Tageskurs selten wichtig.
 row = import prices mom > Einfuhrpreise zum Vormonat
 row = import prices yoy > Einfuhrpreise zum Vorjahr
 row = export prices mom > Ausfuhrpreise zum Vormonat
@@ -459,7 +472,7 @@ row = rcm/tipp economic optimism index > Zuversicht der Verbraucher
 only = USA
 name = Regionaler Konjunkturindex
 name in USA = Regionaler US-Konjunkturindex
-match = ny empire state*; philadelphia fed*; philly fed*; dallas fed*; richmond fed*; kansas fed*
+match = ny empire state*; ny fed services*; philadelphia fed*; philly fed*; dallas fed*; richmond fed*; kansas fed*
 main = philadelphia fed manufacturing index; ny empire state manufacturing index; dallas fed manufacturing index; richmond fed manufacturing index; kansas fed*index
 weight = low
 kind = mood
@@ -468,7 +481,13 @@ why = Ein früher Hinweis auf den landesweiten ISM-Index. Für sich genommen bew
 higher = Die Stimmung der Firmen dort ist besser als erwartet.
 lower = Die Stimmung der Firmen dort ist schlechter als erwartet.
 row = ny empire state manufacturing index > Industrie im Staat New York
+row = ny fed services activity index > Dienstleister im Raum New York
 row = philadelphia fed manufacturing index > Industrie im Raum Philadelphia
+row = philly fed business conditions > Raum Philadelphia, Erwartung für die nächsten sechs Monate
+row = philly fed new orders > Raum Philadelphia, neue Aufträge
+row = philly fed employment > Raum Philadelphia, Beschäftigung
+row = philly fed prices paid > Raum Philadelphia, Einkaufspreise
+row = philly fed capex index > Raum Philadelphia, geplante Investitionen
 row = dallas fed manufacturing index > Industrie in Texas
 row = dallas fed services index > Dienstleister in Texas
 row = dallas fed services revenues index > Umsatz der Dienstleister in Texas
@@ -584,10 +603,10 @@ row = opec monthly report > Monatsbericht der OPEC
 
 [oelvorraete]
 name = Ölvorräte
-match = eia crude*; eia cushing*; eia gasoline*; eia distillate*; eia heating oil*; eia refinery*; api crude oil*; baker hughes*; eia short-term*; iea oil*
-main = eia crude oil stocks change; api crude oil stock change; baker hughes oil rig count
+match = eia crude*; eia cushing*; eia gasoline*; eia distillate*; eia heating oil*; eia refinery*; api crude oil*
+main = eia crude oil stocks change; api crude oil stock change
 weight = medium
-low = api crude oil*; baker hughes*; eia short-term*; iea oil*
+low = api crude oil*
 kind = energy
 what = Wie viel Rohöl und Benzin in den US-Lagern dazugekommen oder abgeflossen ist. Die amtliche Zahl kommt meist mittwochs.
 why = Schrumpfen die Vorräte stärker als erwartet, steigt oft der Ölpreis und mit ihm die Aktien der Förderer. Fluglinien leiden dann.
@@ -603,9 +622,30 @@ row = eia crude oil imports change > Einfuhren, Veränderung
 row = eia gasoline production change > Benzinherstellung, Veränderung
 row = eia distillate fuel production change > Dieselherstellung, Veränderung
 row = eia refinery crude runs change > Verarbeitung in Raffinerien, Veränderung
-row = eia short-term energy outlook > Prognose der Energiebehörde
-row = baker hughes oil rig count > Aktive Ölbohrungen
-row = baker hughes total rigs count > Alle aktiven Bohrungen
+
+[bohrungen]
+only = USA
+name = Ölbohrungen
+name in USA = Ölbohrungen in den USA
+match = baker hughes*
+main = baker hughes oil rig count
+weight = low
+kind = energy
+what = Wie viele Bohranlagen in den USA gerade nach Öl und Gas bohren. Die Firma Baker Hughes zählt sie, meist freitags.
+why = Mehr Bohrungen bedeuten einige Monate später mehr Öl. Am selben Tag bewegt die Zahl selten etwas.
+row = baker hughes oil rig count > Bohranlagen für Öl
+row = baker hughes total rigs count > Alle Bohranlagen
+
+[energieausblick]
+name = Ausblick auf den Ölmarkt
+name in USA = Ausblick auf den Ölmarkt
+match = eia short-term*; iea oil*
+weight = low
+kind = energy
+what = Eine Energiebehörde schätzt, wie viel Öl und Gas in den nächsten Monaten gefördert und verbraucht wird.
+why = Erwartet sie plötzlich deutlich mehr oder weniger, bewegt das den Ölpreis und die Aktien der Förderer.
+row = eia short-term energy outlook > Monatsbericht der US-Energiebehörde
+row = iea oil market report > Monatsbericht der Internationalen Energieagentur
 
 [gasvorraete]
 name = Erdgasvorräte
@@ -650,11 +690,11 @@ row = ny fed bill purchases* > Ankäufe der Fed in New York
 
 [aussenhandel]
 name = Außenhandel
-match = balance of trade*; goods trade balance*; exports*; imports*; current account*; *handelsbilanz*; *außenhandel*; *leistungsbilanz*; *tic flows*; foreign bond investment; overall net capital flows; *ausfuhr*; *einfuhr*; exporte*; importe*
+match = balance of trade*; goods trade balance*; exports*; imports*; current account*; *handelsbilanz*; *außenhandel*; *leistungsbilanz*; *ausfuhr*; *einfuhr*; exporte*; importe*
 main = balance of trade*; goods trade balance*; *handelsbilanz*; *außenhandel*; current account*
 weight = medium
 weight in Deutschland = low
-low = *tic flows*; foreign bond investment; overall net capital flows; current account*; *leistungsbilanz*; goods trade balance*
+low = current account*; *leistungsbilanz*; goods trade balance*
 kind = trade
 what = Wie viel ein Land ins Ausland verkauft und wie viel es dort einkauft.
 why = Zölle und Handelsstreit zeigen sich hier zuerst. Einzelne Aktien bewegt die Zahl selten direkt.
@@ -663,9 +703,28 @@ row = goods trade balance > Nur Waren
 row = exports > Ausfuhren
 row = imports > Einfuhren
 row = current account > Leistungsbilanz
-row = net long-term tic flows > Geldzufluss aus dem Ausland, langfristig
-row = overall net capital flows > Geldzufluss aus dem Ausland
-row = foreign bond investment > Anleihekäufe aus dem Ausland
+
+[kapitalzufluss]
+name = Geldzufluss aus dem Ausland
+name in USA = Geldzufluss in die USA
+match = *tic flows*; foreign bond investment; overall net capital flows
+main = net long-term tic flows; overall net capital flows
+weight = low
+kind = bonds
+what = Wie viel Geld Anleger aus dem Ausland in Aktien und Anleihen des Landes gesteckt oder daraus abgezogen haben.
+why = Ziehen sie lange Zeit Geld ab, schwächt das die Währung und lässt die Zinsen steigen. Für den Tageskurs selten wichtig.
+row = net long-term tic flows > Langfristige Anlagen
+row = overall net capital flows > Alle Anlagen
+row = foreign bond investment > Käufe von Staatsanleihen
+
+[geldmenge]
+name = Geldmenge
+match = money supply*; *geldmenge*
+weight = low
+kind = other
+what = Wie viel Geld als Bargeld umläuft und auf Konten liegt.
+why = Wächst sie viel schneller als die Wirtschaft, können später die Preise steigen. Für den Tageskurs selten wichtig.
+row = money supply > Geldmenge M2
 
 [lagerbestaende]
 name = Lagerbestände
@@ -706,18 +765,28 @@ kind = spending
 what = Um wie viel die Schulden der Haushalte gestiegen sind, etwa über Kreditkarten und Autokredite.
 why = Zeigt, ob der Konsum auf Pump läuft. Für Kurse selten wichtig.
 row = consumer credit change > Neue Kredite
+row = total household debt > Schulden aller Haushalte
 
 [autos]
 name = Autoverkäufe
-match = total vehicle sales*; used car prices*; *neuzulassung*; new car registrations*; *pkw*
+match = total vehicle sales*; *neuzulassung*; new car registrations*; *pkw*
 main = total vehicle sales
 weight = low
 kind = spending
-what = Wie viele Autos verkauft wurden und wie sich die Preise für Gebrauchtwagen entwickeln.
+what = Wie viele neue Autos verkauft wurden.
 why = Wichtig für Autobauer und Händler, für den Gesamtmarkt nebensächlich.
 row = total vehicle sales > Verkaufte Autos im Jahr
-row = used car prices mom > Gebrauchtwagenpreise zum Vormonat
-row = used car prices yoy > Gebrauchtwagenpreise zum Vorjahr
+
+[gebrauchtwagen]
+name = Gebrauchtwagenpreise
+match = used car prices*; *gebrauchtwagen*
+main = used car prices mom; used car prices yoy
+weight = low
+kind = prices
+what = Zu welchen Preisen Händler gebrauchte Autos einkaufen.
+why = Gebrauchtwagen haben die US-Inflation schon mehrmals spürbar bewegt. Die Zahl ist ein früher Hinweis darauf.
+row = used car prices mom > Preise zum Vormonat
+row = used car prices yoy > Preise zum Vorjahr
 
 [logistik]
 name = Logistikindex
@@ -730,7 +799,7 @@ row = lmi logistics managers index > Auslastung von Lagern und Transport
 
 [agrar]
 name = Getreidebericht
-match = *grain stocks*; wasde*; *crop*; *ernte*; prospective plantings*; acreage*
+match = *grain stocks*; wasde*; nopa*; *crop*; *ernte*; prospective plantings*; acreage*
 weight = low
 kind = other
 what = Das US-Landwirtschaftsministerium meldet Vorräte und Ernten von Mais, Weizen und Soja.
@@ -739,6 +808,7 @@ row = quarterly grain stocks - corn > Maisvorräte
 row = quarterly grain stocks - soy > Sojavorräte
 row = quarterly grain stocks - wheat > Weizenvorräte
 row = wasde report > Bericht zu Angebot und Nachfrage
+row = nopa crush report > Verarbeitete Sojabohnen
 
 [insolvenzen]
 name = Insolvenzen
@@ -769,3 +839,6 @@ what = Ein politischer Termin, der die Börse bewegen kann.
 why = Zölle, Gesetze und Wahlen ändern, wie viel Firmen verdienen. Wie stark die Kurse reagieren, lässt sich vorher kaum sagen.
 row = president * speech > Rede von Präsident *
 row = state of the union* > Rede zur Lage der Nation
+row = g20 summit > G20-Gipfel
+row = g7 summit > G7-Gipfel
+row = nato summit > NATO-Gipfel

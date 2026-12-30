@@ -32,6 +32,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Meldungen:** Jede Ausführung steht in den Meldungen an der Glocke, auch eine sofortige. Schließt sich die Ordermaske
   nach dem Senden, sagt eine Karte, worauf die Order wartet.
 - **Neu, umbenennen, neu beginnen, Gebühren, Buchungen:** Menü „…“ im Depotfenster. Vorgabe sind 10.000 € Spielgeld.
+  Die Buchungen dürfen offen bleiben: Was gerade passiert, steht sofort oben. Wie im Depot steht dort die WKN, der Name im
+  Tooltip, und was angehakt ist, bleibt; reicht die Breite nicht, wird gescrollt.
 - **Im Chart:** Einstand, offene Orders, Stopp und Ziel als Linien mit „Übung“. Die Linie einer Order lässt sich ziehen.
 
 ## Wie ausgeführt wird

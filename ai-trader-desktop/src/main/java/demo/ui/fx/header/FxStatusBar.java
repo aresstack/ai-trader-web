@@ -107,7 +107,7 @@ public final class FxStatusBar extends HBox {
         overview.practice().ifPresent(broker -> {
             items.add(new javafx.scene.control.SeparatorMenuItem());
             javafx.scene.control.MenuItem open = new javafx.scene.control.MenuItem("Neues Übungskonto…");
-            open.setOnAction(event -> new demo.ui.fx.practice.PracticeDialogs(broker, overview, () -> getScene().getWindow()).open());
+            open.setOnAction(event -> demo.ui.fx.practice.PracticeDialogs.open(broker, overview, getScene().getWindow()));
             items.add(open);
         });
         if (items.isEmpty()) return;

@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.tools.data;
 
 import com.aresstack.aitrader.application.briefing.ReportReactions;
 import com.aresstack.aitrader.application.events.EarningsRecord;
+import com.aresstack.aitrader.application.events.GermanMoment;
 import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
@@ -9,6 +10,7 @@ import com.aresstack.aitrader.application.tools.ToolArguments;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketPhase;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +27,7 @@ import java.util.OptionalDouble;
 import static com.aresstack.aitrader.application.tools.data.SmallMarket.CHIP;
 import static com.aresstack.aitrader.application.tools.data.SmallMarket.INDEX;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** "What usually happens after the figures?", asked by an advisor. Invented companies only. */
@@ -70,6 +73,25 @@ class EarningsToolsTest {
                 - Mittwoch, 3. September 2025: Gewinn je Aktie 1,05 $ (erwartet 1,10 $), Umsatz 3,1 Mrd. $, schlechter als erwartet, Kurs danach +4 %
                 - Mittwoch, 4. Juni 2025: Gewinn je Aktie 1,00 $ (erwartet 1,00 $), Umsatz 3,1 Mrd. $, wie erwartet, Kursbewegung danach nicht bekannt
                 - Mittwoch, 5. März 2025: Gewinn je Aktie 0,90 $ (erwartet 0,80 $), Umsatz 3,1 Mrd. $, besser als erwartet, Kurs danach +6 %""", ask("DEMO10"));
+    }
+
+    @Test
+    void howTheCompanyUsuallyReportsIsSaidAsLongAsTheTimeIsOpen() {
+        record = new EarningsRecord(EventSubject.company("DMC", CHIP.isin(), CHIP.name()), List.of(report(LocalDate.of(2025, 12, 3), "1.20", "1.10", -9.0),
+                report(LocalDate.of(2025, 9, 3), "1.05", "1.10", 4.0), report(LocalDate.of(2025, 6, 4), "1.00", "1.00", 6.0)), "", NOW);
+        String usual = "Bisher kamen sie meist nach Handelsschluss der Heimatbörse.";
+        assertTrue(ask("DEMO10").contains("Wann die nächsten Zahlen kommen, ist nicht bekannt.\n" + usual), ask("DEMO10"));
+
+        next = report(MarketPhase.UNKNOWN);
+        assertTrue(ask("DEMO10").contains("Als Nächstes: Quartalszahlen morgen.\n" + usual), ask("DEMO10"));
+
+        next = report(MarketPhase.BEFORE_OPEN);
+        assertFalse(ask("DEMO10").contains("Bisher kamen sie"), "the time is announced");
+    }
+
+    private static UpcomingEvent report(MarketPhase phase) {
+        return new UpcomingEvent(UpcomingEvent.Type.REPORT, TODAY.plusDays(1), GermanMoment.of(EventTiming.us(TODAY.plusDays(1), phase)), !phase.known(), "",
+                "Quartalszahlen morgen.", OptionalDouble.empty(), Optional.empty());
     }
 
     @Test
