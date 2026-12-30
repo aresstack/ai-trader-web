@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.Theme;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Toolbar;
@@ -106,7 +107,7 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
         figures.setTooltip(new Tooltip("Kennzahlen für den Verlauf wählen.\nJeder Balken ist ein Geschäftsjahr, gezeichnet über das Kalenderjahr.\n"
                 + "Blass und gestrichelt: Schätzung des Anbieters. Grau im Menü: nur ein einzelnes Jahr vorhanden."));
         IconButton refresh = new IconButton(Icons.REFRESH, "Vom Comdirect Informer neu lesen");
-        refresh.setOnAction(event -> refresh());
+        AdvisorMay.press(refresh).setOnAction(event -> refresh());
         Region grow = new Region();
         javafx.scene.layout.HBox.setHgrow(grow, Priority.ALWAYS);
         setTop(new Toolbar(figures, grow, refresh));

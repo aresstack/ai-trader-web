@@ -44,12 +44,6 @@ public final class ContextTools {
                         + "reports, each with time and link to the original document.",
                 List.of(text("symbol", "US ticker symbol, e.g. NVDA.", true)),
                 arguments -> DeskToolResult.text(filings(context, string(arguments, "symbol")))));
-        toolbox.register(new DeskTool("data_company",
-                "Figures about one US company beyond news: how its last quarterly results compared with the analysts' "
-                        + "estimates, how the analysts' recommendations shifted, and when it reports next. A part the "
-                        + "provider does not release is named as missing.",
-                List.of(text("symbol", "US ticker symbol, e.g. NVDA.", true)),
-                arguments -> DeskToolResult.text(company(context, string(arguments, "symbol")))));
         toolbox.register(new DeskTool("data_rates",
                 "US interest rates as their publishers state them: yields of US government bonds by maturity and the "
                         + "overnight rates (SOFR, effective federal funds rate with the Fed's target range).",
@@ -112,26 +106,6 @@ public final class ContextTools {
         for (ExternalNewsItem item : answer.items()) {
             if (count++ == MAX_ITEMS) break;
             text.append(line(item, answer.label())).append('\n');
-        }
-        return text.toString().stripTrailing();
-    }
-
-    static String company(MarketContext context, String symbol) {
-        if (symbol.isBlank()) return "Nenne das US-Symbol des Unternehmens.";
-        List<MarketContext.Answer<CompanyFactsPort.Part>> answers = context.facts(symbol);
-        if (answers.isEmpty()) return "Keine Quelle für Unternehmenskennzahlen eingerichtet.";
-        StringBuilder text = new StringBuilder(symbol.strip().toUpperCase(java.util.Locale.ROOT) + "\n");
-        for (MarketContext.Answer<CompanyFactsPort.Part> answer : answers) {
-            if (answer.failed()) {
-                text.append(answer.label()).append(": nichts, weil: ").append(answer.failure()).append('\n');
-                continue;
-            }
-            for (CompanyFactsPort.Part part : answer.items()) {
-                text.append(part.title()).append(" (").append(answer.label()).append(")\n");
-                if (!part.failure().isEmpty()) text.append("  fehlt: ").append(part.failure()).append('\n');
-                else if (part.lines().isEmpty()) text.append("  keine Angaben\n");
-                for (String line : part.lines()) text.append("  ").append(line).append('\n');
-            }
         }
         return text.toString().stripTrailing();
     }

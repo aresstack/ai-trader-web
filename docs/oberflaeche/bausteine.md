@@ -80,3 +80,15 @@ day.clear();                               // nichts bekannt; der Platz in der Z
 
 Mit `places` füllt ein halber Handelstag die halbe Breite. Die Größe bestimmt der Besitzer (`setPrefSize`), in einer
 Tabelle ist die Spalte schmal und fest. Farben kommen aus dem Theme, ein Wechsel wirkt sofort.
+
+## Mehreres auswählen: `MultiChoiceMenu`
+
+Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei
+allen „Alle Märkte“). Der letzte Haken lässt sich nicht wegnehmen, eine leere Auswahl gibt es also nicht. Für genau eine
+Wahl gibt es `CompactComboBox` und `ChoiceMenu`.
+
+```java
+var markets = new MultiChoiceMenu<Market>("Wo gesucht wird", "Alle Märkte").add(Market.USA, "USA").add(Market.GERMANY, "Deutschland");
+markets.setChosen(profile.markets());
+markets.setOnChosen(chosen -> …);
+```

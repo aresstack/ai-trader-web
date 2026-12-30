@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.research.sectors.ReturnPeriod;
 import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -112,7 +113,7 @@ public final class BoardPanel extends BorderPane implements WorkspacePanel {
         });
         IconButton refresh = new IconButton(Icons.REFRESH, "Jetzt neu lesen");
         refresh.setId("market-board-refresh");
-        refresh.setOnAction(event -> model.load());
+        AdvisorMay.press(refresh).setOnAction(event -> model.load());
         Button importTable = new Button("Tabelle importieren …");
         importTable.setId("market-import");
         importTable.getStyleClass().add("link-button");
@@ -147,7 +148,7 @@ public final class BoardPanel extends BorderPane implements WorkspacePanel {
         emptyImport.setOnAction(event -> importTable());
         Button example = new Button("Beispieldaten ansehen");
         example.setId("market-example");
-        example.setOnAction(event -> focus.universe(DemoSectorBoard.UNIVERSE));
+        AdvisorMay.press(example).setOnAction(event -> focus.universe(DemoSectorBoard.UNIVERSE));
         HBox emptyActions = new HBox(8, emptyImport, example);
         emptyActions.setAlignment(Pos.CENTER);
         emptyState.getChildren().addAll(emptyText, emptyActions);
