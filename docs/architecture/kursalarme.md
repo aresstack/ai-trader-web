@@ -43,6 +43,7 @@ der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So 
 | `entry` | Abstand zum Einstandskurs |
 | `extreme` | neues 52-Wochen-Hoch oder -Tief |
 | `volume` | ein Vielfaches des üblichen Handels |
+| `pattern` | ein Muster im Tageschart: irgendein Kaufmuster, irgendein Verkaufsmuster oder ein bestimmtes |
 | `knock_out` | Abstand des Basiswerts zur Schwelle eines Knock-out-Produkts |
 | `order_near`, `order_done` | Kurs nahe an einer offenen Order, Order ausgeführt |
 | `news`, `insider`, `analysts`, `screener` | etwas, das einmal geschieht, siehe `AlertSource` |
@@ -53,6 +54,12 @@ Basiswert eines Knock-outs (`ProductBarriers`), Termine (`ComingDates`), offene 
 (`OwnOrders`), Nachrichten (`Headlines`), Insidergeschäfte (`InsiderReports`) und Bewertungen
 (`AnalystRatings`). `AlertSupplies` verbindet sie mit den laufenden Diensten. Bei einem Schein zählen Nachrichten,
 Termine und Zahlen des Basiswerts, denn die bewegen ihn.
+
+`pattern` wohnt als einzige Art nicht im Kern, sondern bei der Mustererkennung (`analysis.evidence.PatternCondition`).
+Sie sieht jeden fertigen Tag genau einmal an, mit denselben Regeln wie der Chart. Eine Kerzenform zählt mit ihrem
+letzten Tag, eine Formation erst, wenn ein Schlusskurs sie bestätigt. Einzelne Kerzen, die alle paar Tage vorkommen
+(Doji, lange Schatten), meldet sie nur, wenn man genau sie wählt. In der Meldung steht darunter, wie oft das Muster
+bisher recht hatte, sobald es genug Fälle gibt.
 
 Fehlt einer Bedingung etwas, sagt sie es mit `missing()` („Einstandskurs fehlt“, „noch kein Termin bekannt“);
 im Fenster steht der Alarm dann auf „wartet“.
