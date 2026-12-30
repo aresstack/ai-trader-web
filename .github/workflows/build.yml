@@ -20,10 +20,19 @@ concurrency:
 
 jobs:
   build:
+    name: ${{ matrix.machine == 0 && 'program' || format('interface {0}', matrix.machine) }}
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      # A red test on one machine must not hide what the others find.
+      fail-fast: false
+      matrix:
+        # Number 0 builds the program and tests everything but the interface; those tests take an hour on one machine, so
+        # the others share them. One more machine is one more number here, ai-trader-desktop/build.gradle deals them out.
+        machine: [0, 1, 2, 3, 4]
     env:
+      AITRADER_TEST_MACHINE: ${{ matrix.machine }}/${{ strategy.job-total }}
       AITRADER_FX_TEST: "1"
       # So many tests of the interface run side by side, each on a virtual screen of its own.
       AITRADER_FX_SCREENS: "3"
@@ -47,20 +56,23 @@ jobs:
 
       - name: Build and test (JavaFX under Xvfb)
         # Without --continue the first module with a red test hides whether the others still work.
-        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew build --continue --no-daemon --console=plain
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew ${{ matrix.machine == 0 && 'build' || ':ai-trader-desktop:test' }} --continue --no-daemon --console=plain
 
       - name: Smoke test of the desktop application
+        if: matrix.machine == 0
         run: timeout 300 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew :ai-trader-desktop:run --args=--smoke-test --no-daemon --console=plain -q
 
       - name: Executable jar with the Java 8 launcher
+        if: matrix.machine == 0
         run: ./gradlew :ai-trader-desktop:appJar --no-daemon --console=plain -q
 
       # Started without the preview flags: the launcher restarts the same Java 21 with them and runs the smoke test.
       - name: Smoke test through the executable jar and its launcher
+        if: matrix.machine == 0
         run: timeout 300 xvfb-run -a --server-args="-screen 0 1920x1080x24" java -jar ai-trader-desktop/build/libs/AiTrader.jar --smoke-test
 
       - name: Keep the executable jar
-        if: always()
+        if: always() && matrix.machine == 0
         uses: actions/upload-artifact@v4
         with:
           name: AiTrader-jar-linux
@@ -71,7 +83,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-preview
+          name: ui-preview-${{ matrix.machine }}
           path: ai-trader-desktop/build/ui-preview/*.png
           if-no-files-found: ignore
 
@@ -79,7 +91,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
+          name: test-reports-${{ matrix.machine }}
           path: |
             **/build/reports/tests/test/
             **/build/test-results/test/*.xml

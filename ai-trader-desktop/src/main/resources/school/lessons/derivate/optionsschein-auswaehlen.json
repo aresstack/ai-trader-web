@@ -28,6 +28,6 @@
   ],
   "remember": "Erst Ziel und Datum, dann Laufzeit, Basispreis, Schwankung und Spanne. Und immer auch auf den schlechten Fall schauen.",
   "next": ["derivate/zeitwert", "derivate/erwartete-schwankung", "derivate/durchrechnen"],
-  "terms": ["Basispreis", "Restlaufzeit", "Implizite Volatilität", "Spread", "Call", "Put", "Stopp"],
+  "terms": ["Basispreis", "Restlaufzeit", "Implizite Volatilität", "Spanne", "Call", "Put", "Stopp"],
   "asOf": "2026-12-30"
 }

@@ -47,8 +47,10 @@ import java.util.stream.Stream;
 public final class Setting {
     /** What is said of a control that holds nothing. */
     static final String EMPTY = "leer";
-    /** What the instrument in the title of a window is called, also while the search field stands in its place. */
-    public static final String INSTRUMENT = "Instrument";
+    /** What the security in the title of a window is called, also while the search field stands in its place. */
+    public static final String INSTRUMENT = "Wertpapier";
+    /** The same in the words of a model or of a lesson from before. */
+    private static final String INSTRUMENT_BEFORE = "Instrument";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
     /** The marks by which the windows show that they do not take what stands in a field: a style class or a pseudo-class. */
     private static final List<String> REFUSED = List.of("refused", "invalid", "wrong");
@@ -68,6 +70,11 @@ public final class Setting {
         this.help = help == null ? "" : help;
         this.aliases = List.copyOf(aliases);
         this.members = List.of();
+    }
+
+    /** Whether this is a name of the security in the title of a window. */
+    static boolean instrument(String name) {
+        return INSTRUMENT.equalsIgnoreCase(name.strip()) || INSTRUMENT_BEFORE.equalsIgnoreCase(name.strip());
     }
 
     /** Buttons that belong together: pressing one lets go of the others. */
@@ -304,7 +311,7 @@ public final class Setting {
         if (!members.isEmpty()) return pressed(wanted);
         // Which instrument is meant takes a search, see Stagehand.
         if (node instanceof InstrumentCodeLink) return () -> {
-            throw new IllegalStateException("Das Instrument eines Fensters wird gesucht, nicht hier gesetzt.");
+            throw new IllegalStateException("Das Wertpapier eines Fensters wird gesucht, nicht hier gesetzt.");
         };
         if (node instanceof TextInputControl field) {
             return () -> {

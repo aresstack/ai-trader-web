@@ -806,7 +806,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     private String details(PositionValuation item) {
         List<String> lines = new ArrayList<String>();
         lines.add(instruments.describe(item));
-        if (item.instrumentIfKnown().isEmpty()) lines.add("Instrumentdetails nicht verfügbar.");
+        if (item.instrumentIfKnown().isEmpty()) lines.add("Mehr weiß das Programm über dieses Wertpapier gerade nicht.");
         if (item.listing() != null) lines.add("Kurs von: " + InstrumentText.listing(item.listing()));
         if (!item.priceQuality().isBlank()) lines.add("Kursqualität: " + item.priceQuality());
         lines.add(priceStatus(item));

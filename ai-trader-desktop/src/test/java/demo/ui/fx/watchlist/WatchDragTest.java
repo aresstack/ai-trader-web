@@ -66,6 +66,7 @@ class WatchDragTest {
                 intoGroupsAndPastNeighbours();
                 aFoldedGroup();
                 aSortedList();
+                toTheEndOfALongList();
                 ontoAnotherList();
                 fromAListThatFillsItself();
                 close();
@@ -125,6 +126,25 @@ class WatchDragTest {
         drag(row(left, "A"), row(left, "C"));
         done(TransferMode.MOVE, "left", "Chips[B] Banken[C A] D E");
         settings(settings -> WatchOrder.OWN.in(settings));
+        reset();
+    }
+
+    /** The end is out of sight, but the empty row stands for it. */
+    private void toTheEndOfALongList() throws Exception {
+        onFx(() -> {
+            stage.setHeight(260);
+            return null;
+        });
+        desk.context().watchlists().update("left", list -> list.withEntries(entries("Chips[A B C D] Banken[E F G H] I J")));
+        await("more rows than room", () -> onFx(() -> cell(left, "A") != null && cell(left, "J") == null));
+        drag(row(left, "A"), onFx(() -> left.node().lookup(".watch-adder").localToScreen(120, 12)));
+        await("it stands at the end", () -> layout("left").equals("Chips[B C D] Banken[E F G H] I J A"));
+        assertEquals(TransferMode.MOVE, ended);
+        await("it is seen there", () -> onFx(() -> cell(left, "A") != null && marked(left).equals(List.of("A"))));
+        onFx(() -> {
+            stage.setHeight(620);
+            return null;
+        });
         reset();
     }
 
@@ -230,7 +250,7 @@ class WatchDragTest {
         put("right", "F G");
     }
 
-    private void put(String id, String layout) throws Exception {
+    private List<WatchlistEntry> entries(String layout) {
         List<WatchlistEntry> entries = new ArrayList<>();
         String group = "";
         for (String word : layout.split("\\s+")) {
@@ -239,6 +259,11 @@ class WatchDragTest {
             entries.add(values.get(word.replace("]", "").substring(opens + 1).charAt(0) - 'A').withGroup(group));
             if (word.endsWith("]")) group = "";
         }
+        return entries;
+    }
+
+    private void put(String id, String layout) throws Exception {
+        List<WatchlistEntry> entries = entries(layout);
         Watchlists lists = desk.context().watchlists();
         if (lists.find(id).isEmpty()) lists.insert(new Watchlist(id, id, entries), 0);
         else lists.update(id, list -> list.withEntries(entries));

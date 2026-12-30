@@ -203,6 +203,10 @@ class IdeasInProgramTest {
         assertEquals(warrant.name(), onFx(() -> control("idea-products", ProductTable.class).orElseThrow().chosenProperty().get().name()), "the buttons are about it");
         assertTrue(text("idea-paper").contains("WKN " + warrant.product().terms().product().wkn()) && text("idea-paper").contains("Hebel"), text("idea-paper"));
         assertTrue(warrant.chance() > best.levels().chancePercent(), "a warrant makes more of the way to the target than the share: " + warrant);
+        // Whether it is dear at the moment, and what the rule brought with warrants so far.
+        assertTrue(text("idea-paper").endsWith(" bewertet"), text("idea-paper"));
+        assertEquals(warrant.calm().replace('\u00a0', ' '), text("idea-calm"));
+        assertEquals(IdeaText.warrant(best.record()).replace('\u00a0', ' '), text("idea-measured-warrant"));
         String everything = Stagehand.get().read(window, 60, 0, "").toString().replace('\u00a0', ' ');
         for (String part : List.of("Kaufen", "Halten oder Verkaufen", "Dafür", "Einstieg", "Stopp", "Ziel")) {
             assertTrue(everything.contains(part), part + " is missing in " + everything);

@@ -119,7 +119,7 @@
     "window": "chart",
     "answer": "Weil die Aktie entscheidet, was aus deinem Schein wird. Unterstützungen und Trends siehst du nur bei ihr.\nWillst du den Kurs des Scheins sehen, klick oben im Titel des Charts auf den Knopf mit den zwei Pfeilen. Noch ein Klick, und du bist wieder bei der Aktie.",
     "steps": [
-      {"say": "Bei einem Schein steht der Knopf mit den zwei Pfeilen gleich hinter diesem Kürzel.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Instrument"}}]}
+      {"say": "Bei einem Schein steht der Knopf mit den zwei Pfeilen gleich hinter diesem Kürzel.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Wertpapier"}}]}
     ],
     "lesson": "derivate/optionsschein-verstehen"
   },
@@ -320,12 +320,13 @@
   {
     "id": "wert-beobachten",
     "question": "Wie nehme ich eine Aktie in die Watchlist auf?",
-    "also": ["Wert merken", "Aktie beobachten", "Stern", "zur Watchlist hinzufügen", "Aktie aus der Watchlist entfernen"],
+    "also": ["Wert hinzufügen", "neuer Eintrag", "leere Zeile", "Wert merken", "Aktie beobachten", "Stern", "zur Watchlist hinzufügen", "Aktie aus der Watchlist entfernen"],
     "window": "watchlist",
-    "answer": "Klick im Chart auf den Stern neben dem Namen, dann steht der Wert auf der Liste, die du offen hast. Noch ein Klick nimmt ihn wieder heraus.\nSind mehrere Listen offen, zeigt der Klick alle zum Ankreuzen. Ein schraffierter Stern heißt: Der Wert steht nur auf einigen davon.",
+    "answer": "Klick in der Watchlist in die leere Zeile am Ende, tipp den Namen, die WKN oder die ISIN und drück Enter. Danach kannst du gleich den nächsten Wert eintippen.\nSiehst du den Wert gerade im Chart, klick dort auf den Stern neben dem Namen. Noch ein Klick nimmt ihn wieder heraus.\nSind mehrere Listen offen, zeigt der Klick auf den Stern alle zum Ankreuzen. Ein schraffierter Stern heißt: Der Wert steht nur auf einigen davon.",
     "steps": [
-      {"say": "Das ist der Stern. Ein Klick, und der Wert ist gemerkt.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Stern:"}}]},
-      {"say": "Danach steht er hier. Mit dieser Auswahl wechselst du zwischen deinen Listen.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist"}}]}
+      {"say": "Hier steht alles, was du beobachtest. In die leere Zeile am Ende tippst du den nächsten Wert.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Wert hinzufügen"}}]},
+      {"say": "Mit dieser Auswahl wechselst du zwischen deinen Listen.", "do": [{"point": {"window": "watchlist", "target": "Watchlist"}}]},
+      {"say": "Und das ist der Stern im Chart. Ein Klick, und der Wert ist gemerkt.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Stern:"}}]}
     ],
     "lesson": "programm/watchlist"
   },
@@ -367,7 +368,7 @@
     "question": "Wie ordne ich meine Watchlist in Gruppen?",
     "also": ["Gruppen in der Watchlist", "Gruppe anlegen", "Wert in eine Gruppe ziehen", "Reihenfolge ändern", "Zeile verschieben", "Watchlist sortieren"],
     "window": "watchlist",
-    "answer": "Klick mit der rechten Maustaste auf eine Zeile, dann auf „Gruppe zuweisen“ und „Neue Gruppe …“. Die anderen Zeilen ziehst du danach einfach mit der Maus hinein.\nAuch die Reihenfolge änderst du durch Ziehen, eine Linie zeigt dir vorher die Stelle. Unter der letzten Zeile abgelegt, hat ein Wert keine Gruppe mehr.",
+    "answer": "Klick mit der rechten Maustaste auf eine Zeile, dann auf „Gruppe zuweisen“ und „Neue Gruppe …“. Die anderen Zeilen ziehst du danach einfach mit der Maus hinein.\nAuch die Reihenfolge änderst du durch Ziehen, eine Linie zeigt dir vorher die Stelle. Unter der letzten Zeile abgelegt, hat ein Wert keine Gruppe mehr.\nSoll ein neuer Wert gleich in eine Gruppe, klick mit der rechten Maustaste auf ihren Titel und wähl „Wert hinzufügen …“.",
     "steps": [
       {"say": "Ein Rechtsklick auf eine Zeile legt die erste Gruppe an, danach ziehst du die Zeilen hinein.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Gruppe zuweisen"}}]}
     ],

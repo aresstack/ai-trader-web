@@ -14,9 +14,11 @@ import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSetti
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.Line;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.View;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
+import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
@@ -41,6 +43,8 @@ import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -100,7 +104,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final WatchPreview preview;
     private final HintOpening openings;
     private final Stars stars;
+    private final WatchArrivals arrivals;
     private final WatchDrop drop;
+    private final WatchAdder adder;
     private final InSight inSight;
     private final Actions actions = new Actions();
     private final EmptyState empty = new EmptyState(Icons.STAR, "").loading("Watchlist wird geladen …");
@@ -162,14 +168,16 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         root.setBottom(footer);
         body.getChildren().setAll(empty);
         body.setMinSize(0, 0);
-        drop = new WatchDrop(body, workspace, stars, new Dropping());
+        Dropping dropping = new Dropping();
+        arrivals = new WatchArrivals(workspace, stars, dropping);
+        drop = new WatchDrop(body, arrivals, dropping);
+        adder = new WatchAdder(context, new Adding());
+        StackPane.setAlignment(adder, Pos.TOP_LEFT);
+        // Its height follows the choice for all rows of the program.
+        adder.prefHeightProperty().addListener((observable, before, height) -> offerRow());
         body.addEventFilter(MouseEvent.MOUSE_MOVED, event -> moved = System.currentTimeMillis());
         body.addEventFilter(DragEvent.DRAG_OVER, event -> moved = System.currentTimeMillis());
-        root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() != KeyCode.F || !event.isShortcutDown() || event.isAltDown() || event.isShiftDown()) return;
-            bar.startSearching("");
-            event.consume();
-        });
+        root.addEventFilter(KeyEvent.KEY_PRESSED, this::pressed);
         root.addEventHandler(KeyEvent.KEY_TYPED, this::typed);
         bar.setOnStopped(() -> { if (view != null) view.node().requestFocus(); });
         Button columns = bar.columns();
@@ -274,8 +282,11 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             layout.lend(broughtOrder());
         }
         list = next == null || automatic != null ? null : own.stream().filter(each -> each.id().equals(next.id())).findFirst().orElse(null);
+        Listing selected = workspace.selection(WorkspaceState.DEFAULT_GROUP).map(Selection::listing).orElse(null);
+        boolean known = !another && selected != null && model.row(selected) != null;
         fill();
-        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing(), !another));
+        // What the user has marked stays marked, unless the selected value has just come to the list.
+        if (!known) highlight(selected, !another);
         // Another list begins with what matters most on it, wherever the last one stood.
         if (another && view != null) view.toTop();
     }
@@ -290,6 +301,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (closed) return;
         refill.stop();
         if (automatic != null) list = new Watchlist(automatic.id(), automatic.name(), automatic.entries());
+        offerRow();
         model.show(list == null ? null : list.id(), list == null ? List.of() : list.entries(), automatic == null ? entry -> Set.of() : automatic::reasons);
         tellShown();
         stars();
@@ -361,12 +373,14 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     }
 
     private void sayWhyEmpty(boolean nothing) {
-        empty.setVisible(nothing);
-        empty.setManaged(nothing);
-        if (!nothing || !loaded) return;
+        // On an empty list of the user the empty row at the end is the only one, and says all there is to say.
+        boolean said = nothing && !(loaded && list != null && list.entries().isEmpty() && adder.isVisible());
+        empty.setVisible(said);
+        empty.setManaged(said);
+        if (!said || !loaded) return;
         if (list == null) empty.show(Icons.STAR, "Du hast noch keine Watchlist.").action("Anlegen", () -> menus.create(this::showList));
         else if (list.entries().isEmpty() && automatic != null) sayWhyEmpty(automatic);
-        else if (list.entries().isEmpty()) empty.show(Icons.STAR, "Diese Watchlist ist noch leer. Zieh einen Wert hierher oder such ihn oben.").action(null, null);
+        else if (list.entries().isEmpty()) empty.show(Icons.STAR, "Diese Watchlist ist leer.").action(null, null);
         else empty.show(Icons.SEARCH, "Kein Wert dieser Liste passt zu „" + words.strip() + "“.").action("Alle zeigen", bar::stopSearching);
     }
 
@@ -456,7 +470,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         List<WatchRow> marked = view == null ? List.of() : view.marked();
         shape = next;
         view = next == View.LINES ? lines() : table();
-        body.getChildren().setAll(view.node(), empty, drop.marks());
+        body.getChildren().setAll(view.node(), empty, adder, drop.marks());
+        adder.below(view.node());
+        offerRow();
         dim();
         lined();
         arrange();
@@ -491,7 +507,46 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (view != null) StaleData.mark(view.node(), context.connection().state() != ConnectionController.State.CONNECTED);
     }
 
+    // ── Values that join the list ──────────────────────────────
+
+    /** Why nobody can put a value on the list in the window; null when it can be done. */
+    private String closedBecause() {
+        if (automatic != null) return "„" + automatic.name() + "“ füllt sich selbst.";
+        if (list == null) return "Es ist keine Watchlist gewählt.";
+        return list.index().isPresent() ? "„" + list.name() + "“ folgt dem Index." : null;
+    }
+
+    /** The rows leave room for the empty one at the end, on every list that takes values. */
+    private void offerRow() {
+        boolean offered = closedBecause() == null;
+        adder.setVisible(offered);
+        adder.setManaged(offered);
+        if (view != null) StackPane.setMargin(view.node(), new Insets(0, 0, offered ? adder.prefHeight(-1) : 0, 0));
+    }
+
+    /** What has just arrived is marked, and seen: a search that hides it is over. */
+    private void showArrived(List<ListingId> entries) {
+        if (closed || view == null) return;
+        List<WatchRow> rows = entries.stream().map(model::row).filter(Objects::nonNull).toList();
+        if (!words.isBlank() && rows.stream().noneMatch(row -> arranged.stream().anyMatch(section -> section.rows().contains(row)))) bar.endSearch();
+        view.mark(rows, true);
+        foot();
+    }
+
     // ── Keys ───────────────────────────────────────────────────
+
+    private void pressed(KeyEvent event) {
+        boolean plain = !event.isShortcutDown() && !event.isControlDown() && !event.isAltDown() && !event.isShiftDown();
+        if (event.getCode() == KeyCode.F && event.isShortcutDown() && !event.isAltDown() && !event.isShiftDown()) bar.startSearching("");
+        else if (plain && adder.isVisible() && (event.getCode() == KeyCode.INSERT || event.getCode() == KeyCode.DOWN && belowAll())) adder.open(null);
+        else return;
+        event.consume();
+    }
+
+    /** From the last row the arrow key goes on to the empty one. */
+    private boolean belowAll() {
+        return view != null && view.node().isFocused() && view.atEnd();
+    }
 
     /** Whoever types while the list has the focus is looking for a value. */
     private void typed(KeyEvent event) {
@@ -656,8 +711,20 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             return list == null ? List.of() : stars.lists().own().stream().filter(each -> !each.id().equals(list.id())).toList();
         }
 
+        /** A list that has just been made waits for its first value. */
         @Override public void show(String id) {
             showList(id);
+            if (adder.isVisible() && list.id().equals(id) && list.entries().isEmpty()) adder.open(null);
+        }
+
+        @Override public boolean takes() {
+            return adder.isVisible();
+        }
+
+        @Override public void add(String group) {
+            open(group);
+            arrange();
+            adder.open(group);
         }
 
         @Override public List<MenuItem> exports() {
@@ -672,9 +739,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
 
         @Override public String closed() {
-            if (automatic != null) return "„" + automatic.name() + "“ füllt sich selbst.";
-            if (list == null) return "Es ist keine Watchlist gewählt.";
-            return list.index().isPresent() ? "„" + list.name() + "“ folgt dem Index." : null;
+            return closedBecause();
         }
 
         @Override public List<WatchSection> sections() {
@@ -694,13 +759,22 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
 
         @Override public void arrived(List<ListingId> entries) {
-            if (closed || view == null) return;
-            view.mark(entries.stream().map(model::row).filter(Objects::nonNull).toList(), true);
-            foot();
+            showArrived(entries);
         }
 
         @Override public void notice(String text) {
             footer.notice(text);
+        }
+    }
+
+    /** What the user types into the empty row at the end. */
+    private final class Adding implements WatchAdder.Owner {
+        @Override public void add(Instrument found, String group, Runnable done) {
+            arrivals.typed(InstrumentTransfer.of(found), group, done);
+        }
+
+        @Override public void left() {
+            if (view != null) view.node().requestFocus();
         }
     }
 
