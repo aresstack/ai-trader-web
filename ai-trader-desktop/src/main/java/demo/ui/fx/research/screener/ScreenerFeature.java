@@ -6,11 +6,13 @@ import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.research.history.CachedDailyHistory;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.research.screener.ScreenerEvents;
 import com.aresstack.aitrader.application.research.screener.Screeners;
 import com.aresstack.aitrader.application.research.sectors.ScreenerHits;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.workspace.DesktopContext;
@@ -52,16 +54,37 @@ public final class ScreenerFeature {
     /**
      * The screener computed from collected index members and the broker's daily bars; null when
      * the application runs without them. The daily bars are offered to the other features as
-     * {@link DailyHistory}, so several hundred histories are read from the broker only once.
+     * {@link DailyHistory}, so several hundred histories are read from the broker only once, and
+     * one {@link HistoryKeeper} collects them in the background for everybody.
      */
     private static LocalScreener local(ResearchSetup setup) {
         DesktopContext context = setup.context();
         if (context == null || context.indices() == null || context.overview() == null) return null;
         BooleanSupplier connected = () -> context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED;
-        DailyHistory history = new CachedDailyHistory(new BrokerDailySource(context), new JsonDailyHistoryStore(setup.folder("history")),
-                connected, setup.environment().clock());
+        CachedDailyHistory history = new CachedDailyHistory(DemoMode.active() ? new BrokerDailySource(context, 0) : new BrokerDailySource(context),
+                new DailyHistoryFiles(setup.folder("history")), connected, setup.environment().clock());
         setup.services().provide(DailyHistory.class, history);
         IndexDirectory directory = context.indices();
-        return new LocalScreener(new IndexUniverses(directory::catalog, directory::composition), history, connected);
+        IndexUniverses universes = new IndexUniverses(directory::catalog, directory::composition);
+        setup.services().provide(IndexUniverses.class, universes);
+        setup.services().provide(HistoryKeeper.class, keeper(setup, history, universes, connected));
+        return new LocalScreener(universes, history, connected);
+    }
+
+    /** Keeps the daily bars of every market the screener offers; other features add their own wishes. */
+    private static HistoryKeeper keeper(ResearchSetup setup, CachedDailyHistory history, IndexUniverses universes, BooleanSupplier connected) {
+        HistoryKeeper keeper = new HistoryKeeper(history, universes::group, connected, setup.environment().clock(),
+                DemoMode.active() ? HistoryKeeper.Pace.immediate() : HistoryKeeper.Pace.gentle());
+        for (IndexUniverses.Definition market : universes.definitions()) keeper.want("markets", market.code(), HistoryKeeper.FIRST_SESSIONS);
+        setup.context().indices().observe(event -> {
+            if (event instanceof IndexDirectory.Event.CompositionUpdated) keeper.regroup();
+        });
+        if (setup.context().connection() != null) {
+            setup.context().connection().stateProperty().addListener((observable, before, now) -> {
+                if (now == ConnectionController.State.CONNECTED) keeper.wake();
+            });
+        }
+        keeper.start();
+        return keeper;
     }
 }

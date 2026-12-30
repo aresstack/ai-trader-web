@@ -21,6 +21,19 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JsonWorkspaceStoreTest {
+    @Test void remembersWhichTemplatesTheUserAlreadyGot(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        WorkspaceConfiguration market = new WorkspaceConfiguration("market", "Markt", ToolArrangement.empty(), List.of(), Map.of());
+        store.save(new PerspectiveSet(List.of(market), "market", List.of("market", "today")));
+        assertEquals(List.of("market", "today"), store.load().introduced());
+
+        // A file from before the record: its owner had the first templates, whatever is left of them.
+        Files.writeString(file, "{\"schemaVersion\":3,\"activeId\":\"market\",\"perspectives\":[{\"id\":\"market\",\"name\":\"Markt\"}]}");
+        assertTrue(store.load().introduced().containsAll(List.of("market", "analysis", "world")));
+        assertFalse(store.load().introduced().contains("today"));
+    }
+
     @Test void restoresNewsFiltersPerPanelAndToleratesOldFiles(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);
