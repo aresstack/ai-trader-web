@@ -28,8 +28,6 @@ public final class UnderlyingLink {
     public static DerivativeTerms attach(DerivativeTerms terms, Instrument underlying) {
         Optional<UnderlyingId> id = of(underlying);
         if (terms == null || terms.underlying().isPresent() || id.isEmpty()) return terms;
-        return new DerivativeTerms(terms.product(), terms.type(), id, terms.underlyingCurrency(), terms.settlementCurrency(), terms.strike(),
-                terms.cap(), terms.barrier(), terms.ratio(), terms.valuationDate(), terms.maturity(), terms.minimumAmount(), terms.quanto(),
-                terms.adjusted(), terms.issuer(), terms.unverified(), terms.source(), terms.collectedAt());
+        return terms.withUnderlying(id.get());
     }
 }

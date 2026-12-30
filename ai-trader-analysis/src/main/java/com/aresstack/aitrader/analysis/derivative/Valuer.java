@@ -9,7 +9,10 @@ import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.Valuation;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Valuation.Calibration;
+import com.aresstack.aitrader.domain.trading.derivative.pricing.PricingPoint;
+import com.aresstack.aitrader.domain.trading.derivative.pricing.ProductPricing;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * Put model figures next to the observed quote. Fit the volatility to the observed mid price where
@@ -33,6 +37,10 @@ final class Valuer {
     private static final double SCAN_FROM = 0.01;
     private static final double SCAN_TO = 3.00;
     private static final double SCAN_STEP = 0.01;
+    /** An express certificate costs far more work per value; a coarser search finds the same volatility. */
+    private static final double SCAN_STEP_EXPRESS = 0.04;
+    /** What issuers add to the interest rate for endless knock-out products, per year; a usual figure, not a term. */
+    static final double FINANCING_MARGIN = 0.025;
 
     private final ZoneId zone;
     private final CarrySupply carry;
@@ -49,15 +57,25 @@ final class Valuer {
      * @param fitted     whether that volatility was fitted to the observed mid price
      * @param daysToValuation calendar days to the valuation date; {@code null} for products without one
      * @param dividends  what the underlying is expected to pay until the valuation date
+     * @param premium    what a knock-out product costs above its intrinsic value today
      */
     record Basis(double underlying, Double volatility, boolean fitted, double rate, BigDecimal fxRate, LocalDate today,
-                 Long daysToValuation, Optional<BigDecimal> mid, DividendOutlook dividends) {
+                 Long daysToValuation, Optional<BigDecimal> mid, DividendOutlook dividends, double premium) {
         double years(int afterDays) {
             return daysToValuation == null ? Double.POSITIVE_INFINITY : (daysToValuation - afterDays) / 365.0;
         }
 
+        /** Years the interest of a bond bought today counts for. */
+        double interestYears() {
+            return daysToValuation == null ? 0 : Math.max(0, daysToValuation) / 365.0;
+        }
+
         Basis with(Double newVolatility, boolean nowFitted) {
-            return new Basis(underlying, newVolatility, nowFitted, rate, fxRate, today, daysToValuation, mid, dividends);
+            return new Basis(underlying, newVolatility, nowFitted, rate, fxRate, today, daysToValuation, mid, dividends, premium);
+        }
+
+        Basis withPremium(double value) {
+            return new Basis(underlying, volatility, fitted, rate, fxRate, today, daysToValuation, mid, dividends, value);
         }
 
         /**
@@ -80,19 +98,92 @@ final class Valuer {
         }
     }
 
-    /**
-     * Calculate the model value of one piece {@code afterDays} from now at an underlying price,
-     * dividends until the valuation date taken off first. Knock-out products and settled products
-     * are valued at the price itself.
-     */
     static OptionalDouble model(DerivativeTerms terms, Basis basis, double underlying, Double volatility, BigDecimal fxRate, int afterDays) {
+        return model(terms, basis, underlying, volatility, fxRate, afterDays, false);
+    }
+
+    /**
+     * Calculate the model value of one piece {@code afterDays} from now at an underlying price.
+     * Dividends until the valuation date count as a yield the holder does not receive. Products
+     * that only follow a move start from the observed price.
+     *
+     * @param touched whether the barrier of a bonus or a protection was touched before
+     */
+    static OptionalDouble model(DerivativeTerms terms, Basis basis, double underlying, Double volatility, BigDecimal fxRate, int afterDays, boolean touched) {
         double years = basis.years(afterDays);
-        double spot = PricingModel.needsVolatility(terms.type()) && years > 0 ? basis.withoutDividends(underlying, afterDays) : underlying;
-        return PricingModel.value(terms, spot, volatility, basis.rate(), fxRate, years);
+        switch (terms.type()) {
+            case FACTOR_LONG, FACTOR_SHORT -> {
+                if (basis.mid().isEmpty()) return OptionalDouble.empty();
+                double factor = terms.certificate().factor().doubleValue() * (terms.type() == ProductType.FACTOR_LONG ? 1 : -1);
+                return OptionalDouble.of(basis.mid().get().doubleValue() * ProductPricing.factorGrowth(factor, underlying / basis.underlying(),
+                        volatility == null ? 0 : volatility, basis.rate(), afterDays / 365.0));
+            }
+            case INDEX_CERTIFICATE, BASKET_CERTIFICATE -> {
+                if (basis.mid().isPresent()) {
+                    double currency = terms.needsFx() && basis.fxRate() != null && fxRate != null ? basis.fxRate().doubleValue() / fxRate.doubleValue() : 1;
+                    return OptionalDouble.of(basis.mid().get().doubleValue() * underlying / basis.underlying() * currency);
+                }
+                return terms.ratio() == null ? OptionalDouble.empty()
+                        : PricingModel.value(terms, point(basis, underlying, 0, 0, volatility, touched, afterDays), fxRate, 0);
+            }
+            case TURBO_LONG, TURBO_SHORT -> {
+                return knockOut(terms, basis, underlying, fxRate, afterDays);
+            }
+            default -> {
+                double yield = 0;
+                if (PricingModel.needsVolatility(terms.type()) && years > 0) {
+                    double held = basis.withoutDividends(underlying, afterDays);
+                    yield = held >= underlying ? 0 : Math.log(underlying / held) / years;
+                }
+                return PricingModel.value(terms, point(basis, underlying, yield, years, volatility, touched, afterDays), fxRate, basis.interestYears());
+            }
+        }
+    }
+
+    private static PricingPoint point(Basis basis, double underlying, double yield, double years, Double volatility, boolean touched, int afterDays) {
+        return new PricingPoint(underlying, yield, volatility == null ? 0 : volatility, basis.rate(), years, touched, basis.today().plusDays(afterDays));
+    }
+
+    /**
+     * A knock-out product: distance to the strike plus today's premium. Without an end the strike
+     * moves by the financing costs, with an end the premium fades until that day.
+     */
+    private static OptionalDouble knockOut(DerivativeTerms terms, Basis basis, double underlying, BigDecimal fxRate, int afterDays) {
+        if (PricingModel.knockedOut(terms, BigDecimal.valueOf(underlying))) return OptionalDouble.of(PricingModel.knockOutAmount(terms).doubleValue());
+        OptionalDouble inner = PricingModel.value(terms, point(basis, underlying, 0, 0, null, false, afterDays), fxRate, 0);
+        if (inner.isEmpty() || afterDays == 0 && basis.premium() == 0) return inner;
+        if (basis.daysToValuation() != null) {
+            double left = basis.daysToValuation() <= 0 ? 0 : Math.max(0, 1 - afterDays / (double) basis.daysToValuation());
+            return OptionalDouble.of(inner.getAsDouble() + basis.premium() * left);
+        }
+        double perPiece = terms.strike().doubleValue() * terms.ratio().doubleValue() / (PricingModel.converts(terms) ? fxRate.doubleValue() : 1);
+        double cost = terms.type() == ProductType.TURBO_LONG ? basis.rate() + FINANCING_MARGIN : FINANCING_MARGIN - basis.rate();
+        return OptionalDouble.of(Math.max(0, inner.getAsDouble() + basis.premium() - perPiece * cost * afterDays / 365.0));
+    }
+
+    /** The value at several prices of the underlying at once, for kinds whose calculation yields them together. */
+    static double[] models(DerivativeTerms terms, Basis basis, double[] underlyings, double volatility, int afterDays) {
+        double years = basis.years(afterDays);
+        double held = basis.withoutDividends(basis.underlying(), afterDays);
+        double yield = years <= 0 || held >= basis.underlying() ? 0 : Math.log(basis.underlying() / held) / years;
+        double[] values = ProductPricing.values(terms, point(basis, basis.underlying(), yield, years, volatility, false, afterDays),
+                basis.interestYears(), underlyings).orElseGet(() -> new double[underlyings.length]);
+        if (PricingModel.converts(terms)) for (int i = 0; i < values.length; i++) values[i] /= basis.fxRate().doubleValue();
+        return values;
+    }
+
+    private static Optional<BigDecimal> mid(QuoteSnapshot observed) {
+        return observed == null ? Optional.empty()
+                : observed.bid().known().flatMap(bid -> observed.ask().known().map(ask -> bid.add(ask).divide(BigDecimal.valueOf(2))));
     }
 
     /** Resolve the inputs; empty when the terms have no model or the underlying price is missing. */
     Optional<Basis> basis(DerivativeTerms terms, MarketInputs inputs, QuoteSnapshot observed, List<Finding> findings) {
+        return basis(terms, inputs, mid(observed), true, findings);
+    }
+
+    /** @param ahead whether later days are looked at, where also products without time value cost interest */
+    Optional<Basis> basis(DerivativeTerms terms, MarketInputs inputs, Optional<BigDecimal> mid, boolean ahead, List<Finding> findings) {
         List<Finding> gaps = PricingModel.gaps(terms);
         findings.addAll(gaps);
         if (Finding.anyBlocks(gaps)) return Optional.empty();
@@ -105,7 +196,7 @@ final class Valuer {
             findings.add(Finding.warning(Finding.Codes.DATA_STALE, "Kurs des Basiswerts ist nicht aktuell (" + inputs.underlyingPrice().quality().label() + ")."));
         }
         BigDecimal fx = null;
-        if (terms.needsFx()) {
+        if (PricingModel.converts(terms)) {
             fx = inputs.fxRate().known().filter(value -> value.signum() > 0).orElse(null);
             if (fx == null) {
                 findings.add(Finding.blocking(Finding.Codes.FX_MISSING, "Wechselkurs " + terms.underlyingCurrency() + " je "
@@ -119,12 +210,13 @@ final class Valuer {
         if (PricingModel.needsVolatility(terms.type()) && days != null && days > 0) {
             rate = rate(terms, inputs, today, days, findings);
             dividends = dividends(terms, inputs, today, findings);
+        } else if (ahead && terms.type().leveraged()) {
+            rate = rate(terms, inputs, today, days == null ? 365 : Math.max(days, 1), findings);
         }
-        Optional<BigDecimal> mid = observed == null ? Optional.empty()
-                : observed.bid().known().flatMap(bid -> observed.ask().known().map(ask -> bid.add(ask).divide(BigDecimal.valueOf(2))));
         Double given = inputs.volatility().known().filter(value -> value.signum() > 0).map(BigDecimal::doubleValue).orElse(null);
-        Basis open = new Basis(spot.get().doubleValue(), given, false, rate, fx, today, days, mid, dividends);
-        if (terms.needsFx() && fx == null) return Optional.of(open);
+        Basis open = new Basis(spot.get().doubleValue(), given, false, rate, fx, today, days, mid, dividends, 0);
+        if (PricingModel.converts(terms) && fx == null) return Optional.of(open);
+        if (terms.type().hasBarrier()) return Optional.of(open.withPremium(premium(terms, open)));
         if (!PricingModel.needsVolatility(terms.type()) || days == null || days <= 0 || mid.isEmpty() || mid.get().signum() <= 0) {
             return Optional.of(open);
         }
@@ -141,6 +233,19 @@ final class Valuer {
                 ? String.format(java.util.Locale.GERMANY, "Der beobachtete Kurs verlangt eine unplausible Volatilität von %.0f %%.", fitted.getAsDouble() * 100)
                 : "Der beobachtete Kurs lässt sich mit keiner Volatilität nachbilden."));
         return Optional.of(open);
+    }
+
+    /**
+     * What a knock-out product costs above its intrinsic value. A small premium is normal; a price
+     * below that value or far above it does not fit the terms and counts as none.
+     */
+    private static double premium(DerivativeTerms terms, Basis basis) {
+        if (basis.mid().isEmpty()) return 0;
+        OptionalDouble inner = PricingModel.value(terms, point(basis, basis.underlying(), 0, 0, null, false, 0), basis.fxRate(), 0);
+        if (inner.isEmpty() || inner.getAsDouble() <= 0) return 0;
+        double premium = basis.mid().get().doubleValue() - inner.getAsDouble();
+        double usual = 0.05 * basis.underlying() * terms.ratio().doubleValue() / (PricingModel.converts(terms) ? basis.fxRate().doubleValue() : 1);
+        return premium < 0 || premium > usual ? 0 : premium;
     }
 
     /** Take the delivered rate, else the reference rate for the product's term; without both use zero and say so. */
@@ -197,49 +302,68 @@ final class Valuer {
     }
 
     /**
-     * Find the lowest volatility that reproduces a price. A capped product is not monotone in the
-     * volatility, so scan for the first crossing instead of assuming one.
+     * Find the volatility that reproduces a price. A capped product is not monotone in the
+     * volatility, so several may do: take the one nearest to the volatility known for the
+     * underlying, without one the lowest.
      */
     private static OptionalDouble fit(DerivativeTerms terms, Basis basis, double price) {
-        double previousVol = SCAN_FROM;
-        OptionalDouble first = model(terms, basis, basis.underlying(), previousVol, basis.fxRate(), 0);
-        if (first.isEmpty()) return OptionalDouble.empty();
-        double previous = first.getAsDouble() - price;
-        for (double vol = SCAN_FROM + SCAN_STEP; vol <= SCAN_TO + 1e-9; vol += SCAN_STEP) {
-            double current = model(terms, basis, basis.underlying(), vol, basis.fxRate(), 0).orElse(Double.NaN) - price;
-            if (previous == 0) return OptionalDouble.of(previousVol);
-            if (previous * current <= 0) {
-                double low = previousVol;
-                double high = vol;
-                for (int i = 0; i < 50; i++) {
-                    double middle = (low + high) / 2;
-                    double value = model(terms, basis, basis.underlying(), middle, basis.fxRate(), 0).orElse(Double.NaN) - price;
-                    if (previous * value <= 0) high = middle; else low = middle;
-                }
-                return OptionalDouble.of((low + high) / 2);
+        double step = terms.type() == ProductType.EXPRESS_CERTIFICATE ? SCAN_STEP_EXPRESS : SCAN_STEP;
+        DoubleUnaryOperator gap = volatility -> model(terms, basis, basis.underlying(), volatility, basis.fxRate(), 0).orElse(Double.NaN) - price;
+        double start = basis.volatility() == null ? SCAN_FROM : Math.min(SCAN_TO, Math.max(SCAN_FROM, basis.volatility()));
+        double startGap = gap.applyAsDouble(start);
+        if (Double.isNaN(startGap)) return OptionalDouble.empty();
+        double above = start;
+        double aboveGap = startGap;
+        double below = start;
+        double belowGap = startGap;
+        while (above < SCAN_TO || below > SCAN_FROM) {
+            if (above < SCAN_TO) {
+                double next = Math.min(SCAN_TO, above + step);
+                double nextGap = gap.applyAsDouble(next);
+                if (aboveGap * nextGap <= 0) return OptionalDouble.of(crossing(gap, above, aboveGap, next));
+                above = next;
+                aboveGap = nextGap;
             }
-            previous = current;
-            previousVol = vol;
+            if (below > SCAN_FROM) {
+                double next = Math.max(SCAN_FROM, below - step);
+                double nextGap = gap.applyAsDouble(next);
+                if (belowGap * nextGap <= 0) return OptionalDouble.of(crossing(gap, below, belowGap, next));
+                below = next;
+                belowGap = nextGap;
+            }
         }
         return OptionalDouble.empty();
     }
 
+    /** Where a gap closes between {@code from}, where it is {@code fromGap}, and {@code to}. */
+    private static double crossing(DoubleUnaryOperator gap, double from, double fromGap, double to) {
+        if (fromGap == 0) return from;
+        double open = from;
+        double closed = to;
+        for (int i = 0; i < 40 && Math.abs(closed - open) > 1e-7; i++) {
+            double middle = (open + closed) / 2;
+            if (fromGap * gap.applyAsDouble(middle) <= 0) closed = middle; else open = middle;
+        }
+        return (open + closed) / 2;
+    }
+
     Valuation value(DerivativeTerms terms, MarketInputs inputs, QuoteSnapshot observed) {
         List<Finding> findings = new ArrayList<>();
-        Optional<Basis> resolved = basis(terms, inputs, observed, findings);
+        Optional<Basis> resolved = basis(terms, inputs, mid(observed), false, findings);
         String modelId = PricingModel.modelId(terms.type());
         if (resolved.isEmpty()) {
             Calibration calibration = Finding.contains(findings, Finding.Codes.DATA_MISSING) ? Calibration.INPUTS_MISSING : Calibration.NO_MODEL;
             return new Valuation(modelId, PricingModel.VERSION, calibration, null, null, null, null, null, null, null, null, null, findings);
         }
-        Basis basis = resolved.get();
-        if (terms.needsFx() && basis.fxRate() == null) {
+        // The premium of a knock-out product is what the model leaves open; show it as a deviation instead of hiding it.
+        Basis basis = resolved.get().withPremium(0);
+        if (PricingModel.converts(terms) && basis.fxRate() == null) {
             return new Valuation(modelId, PricingModel.VERSION, Calibration.INPUTS_MISSING, null, null, null, null, null, null, null, null, null, findings);
         }
         Optional<BigDecimal> intrinsic = PricingModel.payout(terms, inputs.underlyingPrice().value(), basis.fxRate());
         Optional<BigDecimal> maxPayout = PricingModel.maxPayout(terms, basis.fxRate());
         Optional<BigDecimal> ask = observed == null ? Optional.empty() : observed.ask().known();
-        Optional<BigDecimal> breakEven = ask.flatMap(price -> PricingModel.breakEven(terms, price, basis.fxRate()))
+        Optional<BigDecimal> breakEven = ask.flatMap(price -> PricingModel.breakEven(terms, price, basis.fxRate(), basis.interestYears()))
                 .map(level -> level.setScale(4, RoundingMode.HALF_UP).stripTrailingZeros());
         if (ask.isPresent() && maxPayout.isPresent() && ask.get().compareTo(maxPayout.get()) >= 0) {
             findings.add(Finding.warning(DerivativeCodes.ASK_ABOVE_MAX_PAYOUT,
@@ -265,6 +389,7 @@ final class Valuer {
         double up = model(terms, basis, basis.underlying() + bump, basis.volatility(), basis.fxRate(), 0).orElse(value);
         double down = model(terms, basis, basis.underlying() - bump, basis.volatility(), basis.fxRate(), 0).orElse(value);
         double delta = (up - down) / (2 * bump);
+        Valuation.Greeks greeks = greeks(terms, basis, value, delta);
         Optional<BigDecimal> omega = value > 1e-9 ? Optional.of(round(delta * basis.underlying() / value, 2)) : Optional.empty();
         Optional<BigDecimal> deviation = basis.mid().map(mid -> round(value - mid.doubleValue(), 4));
 
@@ -289,7 +414,18 @@ final class Valuer {
         BigDecimal modelValue = round(value, 4);
         return new Valuation(modelId, PricingModel.VERSION, calibration, Optional.of(modelValue), intrinsic,
                 intrinsic.map(inner -> modelValue.subtract(inner).max(BigDecimal.ZERO)), Optional.of(round(delta, 6)), omega, implied,
-                breakEven, maxPayout, deviation, findings);
+                breakEven, maxPayout, deviation, findings, Optional.of(greeks));
+    }
+
+    /** How the value reacts to the underlying, to a passing day and to the volatility, by recalculating with small changes. */
+    private static Valuation.Greeks greeks(DerivativeTerms terms, Basis basis, double value, double delta) {
+        double step = basis.underlying() * 0.01;
+        double above = model(terms, basis, basis.underlying() + step, basis.volatility(), basis.fxRate(), 0).orElse(value);
+        double below = model(terms, basis, basis.underlying() - step, basis.volatility(), basis.fxRate(), 0).orElse(value);
+        double tomorrow = model(terms, basis, basis.underlying(), basis.volatility(), basis.fxRate(), 1).orElse(value);
+        double wilder = basis.volatility() == null ? value
+                : model(terms, basis, basis.underlying(), basis.volatility() + 0.01, basis.fxRate(), 0).orElse(value);
+        return new Valuation.Greeks(round(delta, 6), round((above - 2 * value + below) / (step * step), 8), round(tomorrow - value, 6), round(wilder - value, 6));
     }
 
     static BigDecimal round(double value, int scale) {
