@@ -1,8 +1,10 @@
 package com.aresstack.aitrader.application.daily;
 
+import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.background.BackgroundTask;
+import com.aresstack.aitrader.application.background.ModelPrice;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
-import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.briefing.daily.DailyAuthor;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
@@ -15,10 +17,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The reports of the advisors: written from the data of the moment, filed as they were said, and found again.
@@ -30,33 +32,36 @@ public final class DailyReports {
     public enum Words {
         /** The program, from its data alone and free of charge. */
         PROGRAM,
-        /** The advisors, checked against the data. */
-        ADVISORS
+        /** The advisors, because the user has just asked for it: counted, but the daily limit does not stop it. */
+        ADVISORS,
+        /** The advisors without a click of the user, at the time set or on an advisor's own account: within the daily limit. */
+        ADVISORS_WITHIN_LIMIT
     }
 
-    /** What the question of an ordinary report weighs, for an estimate before the first one is written. */
-    private static final long USUAL_QUESTION = 2600;
     private static final DateTimeFormatter ID = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss");
 
     private final Clock clock;
     private final ZoneId zone;
     private final DailySources sources;
-    private final DailyModel model;
+    private final Supplier<Optional<BackgroundModel>> model;
     private final DailyReportStore store;
     private final HeadlinePlaces places;
-    private final WorldCountries countries;
     private final List<Consumer<DailyReport>> listeners = new CopyOnWriteArrayList<>();
-    private final Map<DailyKind, Long> questions = new ConcurrentHashMap<>();
+    private final Map<DailyKind, BackgroundTask> tasks = new ConcurrentHashMap<>();
     private final Object writing = new Object();
 
-    public DailyReports(Clock clock, ZoneId zone, DailySources sources, DailyModel model, DailyReportStore store, HeadlinePlaces places, WorldCountries countries) {
+    /**
+     * @param model  asked each time, because it may come later; every question goes through it, so that all of the
+     *               program's own questions share one daily limit
+     * @param places finds countries in a sentence, so that one no statement names is noticed
+     */
+    public DailyReports(Clock clock, ZoneId zone, DailySources sources, Supplier<Optional<BackgroundModel>> model, DailyReportStore store, HeadlinePlaces places) {
         this.clock = clock;
         this.zone = zone;
         this.sources = sources;
         this.model = model;
         this.store = store;
         this.places = places;
-        this.countries = countries;
     }
 
     public LocalDate today() {
@@ -81,12 +86,13 @@ public final class DailyReports {
             LocalDate today = now.atZone(zone).toLocalDate();
             DailyInputs in = sources.read(kind, now, progress);
             WatchBook book = WatchBook.of(kind, today, store);
-            DailyDraft draft = DailyDraft.of(in, book.due(), book.settled(), places, countries);
-            questions.put(kind, DailyPrompt.tokens(DailyPrompt.role(kind, draft.sections()), DailyPrompt.material(kind, now, zone, draft.sections(), draft.shareable())));
+            DailyDraft draft = DailyDraft.of(in, book.due(), book.settled());
+            BackgroundTask task = DailyPrompt.task(draft, now, zone);
+            tasks.put(kind, task);
             DailyWording.Worded worded = new DailyWording.Worded(draft.parts(), DailyAuthor.program());
-            if (words == Words.ADVISORS) {
+            if (words != Words.PROGRAM) {
                 progress.accept("Die Berater schreiben");
-                worded = new DailyWording(model, this::named).word(draft, now, zone, sources.knownNames());
+                worded = new DailyWording(model.get().orElse(null), places::countries).word(draft, words == Words.ADVISORS ? task.wishedByUser() : task, today, sources.knownNames());
             }
             report = new DailyReport(id(kind, now), kind, today, now, worded.parts(), draft.facts(), draft.points(), draft.outcomes(), worded.author(), in.gaps());
             store.save(report);
@@ -102,13 +108,13 @@ public final class DailyReports {
         return free;
     }
 
-    private Set<String> named(String sentence) {
-        return places.countries(sentence);
-    }
-
-    /** Who would word a report right now and what that would cost. May look up prices; call from a worker thread. */
-    public DailyModel.Offer offer(DailyKind kind) {
-        return model.offer(questions.getOrDefault(kind, USUAL_QUESTION), DailyPrompt.USUAL_ANSWER_TOKENS);
+    /**
+     * What it would cost at the most to have the advisors word such a report on the user's click, or why nobody can
+     * be asked. May look up prices; call from a worker thread.
+     */
+    public BackgroundModel.Quote quote(DailyKind kind) {
+        BackgroundTask task = tasks.computeIfAbsent(kind, DailyPrompt::usual).wishedByUser();
+        return model.get().map(asked -> asked.quote(task)).orElseGet(() -> new BackgroundModel.Quote("", ModelPrice.UNKNOWN, 0, DailyWording.NOBODY));
     }
 
     public Optional<DailyReport> find(String id) {

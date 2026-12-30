@@ -51,7 +51,7 @@ public final class DailyTools {
                 arguments -> {
                     DailyKind kind = kind(arguments);
                     boolean worded = Boolean.parseBoolean(String.valueOf(arguments.get("worded")));
-                    DailyReport report = reports.create(kind == null ? reports.fitting() : kind, worded ? DailyReports.Words.ADVISORS : DailyReports.Words.PROGRAM, step -> { });
+                    DailyReport report = reports.create(kind == null ? reports.fitting() : kind, worded ? DailyReports.Words.ADVISORS_WITHIN_LIMIT : DailyReports.Words.PROGRAM, step -> { });
                     return DeskToolResult.text(text(report, zone));
                 }));
     }

@@ -89,7 +89,7 @@ final class MarketPart {
         // Three sentences are the markets; interest rates and the dollar fill the third place when it is free.
         if (!rates.isEmpty() && draft.lines().size() < 3) {
             draft.line(rates.size() == 1 ? rates.getFirst().statement() : rates.get(0).statement() + " " + rates.get(1).statement(),
-                    rates.size() == 1 ? rates : rates.subList(0, 2));
+                    rates.size() == 1 ? rates : rates.subList(0, 2), 3);
         }
         return draft;
     }
@@ -138,8 +138,17 @@ final class MarketPart {
                 read.add(next.getFirst());
                 text += " " + next.getFirst().statement();
             }
-            draft.line(text, read);
+            draft.line(text, read, rank(region));
         }
+    }
+
+    /** What trades next or has just closed comes first; what the reader heard in the last report can go. */
+    private int rank(Region region) {
+        return switch (in.kind()) {
+            case MORNING -> region == Region.ASIA ? 6 : 9;
+            case BEFORE_NEW_YORK -> region == Region.GERMANY ? 7 : 5;
+            case EVENING, WEEK -> 9;
+        };
     }
 
     /** "Vor der Eröffnung liegt der S&P 500 0,4 % im Plus und der Nasdaq 100 0,6 %." */
@@ -158,7 +167,7 @@ final class MarketPart {
                     .append(still ? "fast unverändert" : DailyText.percent(fact.change()) + (said != null && said == up ? "" : side(fact.change())));
             said = still ? null : (Boolean) up;
         }
-        draft.line(text.append('.').toString(), read);
+        draft.line(text.append('.').toString(), read, 9);
     }
 
     private boolean sameDay(List<DailyFact> facts) {
@@ -217,7 +226,7 @@ final class MarketPart {
         DailyFact best = all.getLast();
         if (best.change() <= 0 || worst.change() >= 0) return;
         draft.line("Am stärksten war der " + best.subject() + " mit " + DailyText.percent(best.change()) + " Plus, am schwächsten der "
-                + worst.subject() + " mit " + DailyText.percent(worst.change()) + " Minus.", List.of(best, worst));
+                + worst.subject() + " mit " + DailyText.percent(worst.change()) + " Minus.", List.of(best, worst), 4);
     }
 
     private List<DailyFact> rates(int from) {

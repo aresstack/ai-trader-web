@@ -1,13 +1,12 @@
 package com.aresstack.aitrader.application.daily;
 
-import com.aresstack.aitrader.application.world.HeadlinePlaces;
+import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPlace;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
 import com.aresstack.aitrader.domain.events.EventDetails;
-import com.aresstack.aitrader.domain.events.EventKind;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -28,28 +27,29 @@ final class WatchPart {
     private static final double NEAR_LOW = 3;
     private static final double NEAR_BARRIER = 5;
     private static final int POINTS = 4;
+    /** Below this weight a date is worth a line among the dates, not a look ahead. */
+    private static final int LEAST_DATE = 6;
+    private static final int WORDS_THAT_SAY_IT = 10;
 
     /** The part and the points it names. */
     record Outlook(PartDraft draft, List<WatchPoint> points) {
     }
 
     private final DailyInputs in;
-    private final HeadlinePlaces places;
     private final Map<String, List<String>> names;
     private final PartDraft draft = new PartDraft(DailySection.WATCH);
     private final List<WatchPoint> points = new ArrayList<>();
     private final LocalDate day;
     private int weight = 100;
 
-    private WatchPart(DailyInputs in, HeadlinePlaces places) {
+    private WatchPart(DailyInputs in) {
         this.in = in;
-        this.places = places;
         names = ValuePart.names(in);
         day = DatePart.span(in.kind(), in.today())[0];
     }
 
-    static Outlook of(DailyInputs in, HeadlinePlaces places) {
-        WatchPart part = new WatchPart(in, places);
+    static Outlook of(DailyInputs in) {
+        WatchPart part = new WatchPart(in);
         part.draft();
         return new Outlook(part.draft, List.copyOf(part.points));
     }
@@ -67,13 +67,13 @@ final class WatchPart {
                 case MORNING, BEFORE_NEW_YORK -> "Heute drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
                 case EVENING -> "Für den nächsten Handelstag drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
                 case WEEK -> "Für die nächste Woche drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
-            }, 1));
+            }, 1), 5);
         }
     }
 
-    private void add(DailyFact fact, WatchPoint point) {
+    private void add(DailyFact fact, WatchPoint point, int rank) {
         if (points.size() >= POINTS) return;
-        draft.say(fact);
+        draft.say(fact, rank);
         points.add(point);
     }
 
@@ -121,44 +121,46 @@ final class WatchPart {
         add(DailyFact.of(DailySection.WATCH, index.name(), statement, weight--).named(MarketPart.names(index.name())).from("eigene Auswertung", in.now(), "")
                         .shownIn(new DailyPlace(DailyPlace.Window.CHART, index.isin().isEmpty() ? index.name() : index.isin())),
                 new WatchPoint(up ? WatchPoint.Kind.MARKET_UP : WatchPoint.Kind.MARKET_DOWN, index.name(), MarketPart.names(index.name()), index.country(), null, statement,
-                        up ? "ein Tag im Plus" : "ein Tag im Minus", day));
+                        up ? "ein Tag im Plus" : "ein Tag im Minus", day), 7);
     }
 
-    /** The heaviest dates ahead with what a surprise would mean. */
+    /** The heaviest dates ahead with why they matter. */
     private void dates() {
         int most = in.kind() == DailyKind.WEEK ? 3 : 2;
         int told = 0;
-        for (DatePart.Due due : DatePart.due(in, places)) {
+        for (DatePart.Due due : DatePart.due(in)) {
             if (told == most) break;
             String when = due.day().equals(in.today()) ? "" : " " + DailyText.coming(due.day(), in.today());
             String hour = due.time() == null ? "" : " um " + DailyText.time(due.time());
-            if (due.name() != null && due.weight() >= 6) {
-                EventDetails.Economic economic = (EventDetails.Economic) due.entry().details();
-                String meaning = due.name().sort().meaning(due.name().form());
-                if (meaning.isEmpty()) continue;
-                String statement = "Auf " + accusative(due.name()) + when + hour + ": " + meaning;
-                add(DailyFact.of(DailySection.WATCH, due.name().name(), statement, weight--).named(DatePart.words(due.name().name())).on(due.day(), due.time())
-                                .from(due.entry().source().name(), due.entry().source().observedAt(), "").shownIn(DailyPlace.of(DailyPlace.Window.CALENDAR)),
-                        new WatchPoint(WatchPoint.Kind.RELEASE, due.name().name(), DatePart.words(due.name().name()), due.entry().id(),
-                                economic.consensus() == null ? null : economic.consensus().value(), statement,
-                                economic.consensus() == null ? "" : EconomicNames.value(economic.consensus()), due.day()));
-                told++;
-            } else if (due.own() != null && due.entry().kind() == EventKind.EARNINGS_RELEASE) {
-                String name = ValuePart.spoken(names, due.own());
+            String subject = DatePart.subject(due, names);
+            if (due.own() != null && due.report()) {
                 boolean product = in.values().stream().anyMatch(value -> value.derivative() && value.held() && value.underlying() != null && value.underlying().key().equals(due.own().key()));
-                String statement = "Auf die Zahlen von " + name + when + ": Danach sind Sprünge von mehreren Prozent üblich, nach oben wie nach unten"
-                        + (product ? ", und dein Schein darauf bewegt sich um ein Vielfaches." : ".");
-                add(DailyFact.of(DailySection.WATCH, name, statement, weight--).named(names.getOrDefault(due.own().key(), List.of(name))).on(due.day(), due.time())
-                                .from(due.entry().source().name(), due.entry().source().observedAt(), "").shownIn(DailyPlace.of(DailyPlace.Window.CALENDAR)),
-                        new WatchPoint(WatchPoint.Kind.RESULTS, name, names.getOrDefault(due.own().key(), List.of(name)), due.entry().id(), null, statement, "Zahlen", due.day()));
+                Double usual = due.appointment().usual();
+                String jump = usual == null ? "Danach sind Sprünge von mehreren Prozent üblich, nach oben wie nach unten"
+                        : "Der Kurs springt danach meist um " + DailyText.percent(usual) + ", nach oben oder nach unten";
+                String statement = "Auf die Zahlen von " + subject + when + ": " + jump + (product ? ", und dein Schein darauf bewegt sich um ein Vielfaches." : ".");
+                add(DatePart.fact(due, names, DailySection.WATCH, statement, weight--),
+                        new WatchPoint(WatchPoint.Kind.RESULTS, subject, DatePart.called(due, names), due.item().key(), null, statement, "Zahlen", due.day()), 8);
+                told++;
+            } else if (due.item().topic() != null && due.weight() >= LEAST_DATE) {
+                String why = why(due.item().topic().why());
+                if (why.isEmpty()) continue;
+                EventDetails.Economic figure = CalendarText.keyFigure(due.item());
+                EventDetails.Reading expected = figure == null ? null : figure.consensus();
+                String statement = "Auf „" + subject + "“" + when + hour + ": " + why;
+                add(DatePart.fact(due, names, DailySection.WATCH, statement, weight--),
+                        new WatchPoint(WatchPoint.Kind.RELEASE, subject, DatePart.called(due, names), due.item().key(), expected == null ? null : expected.value(), statement,
+                                expected == null ? "" : DatePart.value(expected), due.day()), due.weight() > LEAST_DATE ? 6 : 4);
                 told++;
             }
         }
     }
 
-    /** "die US-Verbraucherpreise", "den US-Arbeitsmarktbericht", "das Protokoll …". */
-    private static String accusative(EconomicNames.Name name) {
-        return (name.form() == EconomicNames.Form.MALE ? "den" : name.form().article()) + " " + name.name();
+    /** What a figure is about in one sentence, or in two when the first is only a heading. */
+    private static String why(String text) {
+        List<String> sentences = ReportSentences.of(text);
+        if (sentences.size() < 2 || sentences.getFirst().split("\\s+").length >= WORDS_THAT_SAY_IT) return sentences.isEmpty() ? "" : sentences.getFirst();
+        return sentences.get(0) + " " + sentences.get(1);
     }
 
     /** Knock-outs that a few days could end. */
@@ -173,7 +175,7 @@ final class WatchPart {
             String statement = "Auf " + name + ": Fällt der Kurs auf " + mark + ", ist dein " + ValuePart.kind(value.type()) + " wertlos. Es fehlen nur noch "
                     + DailyText.percent(distance) + ".";
             add(fact(name, value.underlying(), statement), new WatchPoint(WatchPoint.Kind.HOLDS_ABOVE, name, names.getOrDefault(value.underlying().key(), List.of(name)),
-                    value.underlying().key(), barrier, statement, "die Marke von " + mark, day));
+                    value.underlying().key(), barrier, statement, "die Marke von " + mark, day), 9);
         }
     }
 
@@ -186,7 +188,7 @@ final class WatchPart {
             String name = ValuePart.spoken(names, value);
             String statement = "Auf " + name + ": Nach dem Rückgang um " + DailyText.percent(value.move(in.kind())) + " zeigt sich, ob Käufer zurückkommen.";
             add(fact(name, value, statement).withFigures(DailyText.price(value.price(), value.currency()), value.move(in.kind())),
-                    new WatchPoint(WatchPoint.Kind.RECOVERS, name, names.getOrDefault(value.key(), List.of(name)), value.key(), value.price(), statement, "eine Erholung", day));
+                    new WatchPoint(WatchPoint.Kind.RECOVERS, name, names.getOrDefault(value.key(), List.of(name)), value.key(), value.price(), statement, "eine Erholung", day), 5);
         }
     }
 
@@ -201,7 +203,7 @@ final class WatchPart {
             String mark = DailyText.price(value.low(), value.currency());
             String statement = "Auf " + name + ": Der Kurs liegt nur noch " + DailyText.percent(above) + " über dem tiefsten Stand seit einem Jahr. Entscheidend ist, ob " + mark + " halten.";
             add(fact(name, value, statement), new WatchPoint(WatchPoint.Kind.HOLDS_ABOVE, name, names.getOrDefault(value.key(), List.of(name)), value.key(), value.low(), statement,
-                    "die Marke von " + mark, day));
+                    "die Marke von " + mark, day), 5);
             return;
         }
     }
@@ -209,7 +211,7 @@ final class WatchPart {
     private void idea() {
         in.ideas().stream().filter(idea -> idea.state() == DailyInputs.Idea.State.NEW).limit(1).forEach(idea -> draft.say(
                 DailyFact.of(DailySection.WATCH, idea.name(), idea.sentence(), weight--).named(DailyNames.of(idea.name())).from("Handelsideen", in.now(), "")
-                        .shownIn(DailyPlace.of(DailyPlace.Window.IDEAS))));
+                        .shownIn(DailyPlace.of(DailyPlace.Window.IDEAS)), 4));
     }
 
     private DailyFact fact(String name, DailyInputs.Value value, String statement) {

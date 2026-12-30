@@ -1,6 +1,6 @@
 package com.aresstack.aitrader.application.daily;
 
-import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
@@ -11,7 +11,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Everything the program knows at the moment a report is written. Plain data without a word of the report:
@@ -23,13 +22,13 @@ import java.util.Set;
  * @param rates     interest rates and exchange rates
  * @param values    the securities in the depot and on the watchlists, each once
  * @param depot     how the depot as a whole moved; null when unknown
- * @param headlines news of the period the report covers, newest first
+ * @param world     what was reported about the world in the period of the report; null when nothing could be read
  * @param dates     dates of any kind, from a week back, because an evening looks up what came of them, to ten days ahead
  * @param ideas     what became of the program's trade ideas; empty when it has none
  * @param gaps      what could not be read and why, one line each
  */
 public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market> markets, List<Rate> rates, List<Value> values,
-                          Depot depot, List<Headline> headlines, List<CalendarEntry> dates, List<Idea> ideas, List<String> gaps) {
+                          Depot depot, World world, List<Appointment> dates, List<Idea> ideas, List<String> gaps) {
 
     /**
      * How an index stands.
@@ -130,11 +129,69 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
     }
 
     /**
-     * @param countries ISO codes of the countries it names
-     * @param company   true when it is about a single company
+     * World affairs of the period.
+     *
+     * @param reports how many headlines were read, those about single companies included
+     * @param affairs the events they tell of, the most important first
      */
-    public record Headline(String id, Instant time, String text, boolean german, Set<String> countries, boolean company, String source,
-                           String url) {
+    public record World(int reports, List<Affair> affairs) {
+        public World {
+            affairs = copy(affairs);
+        }
+    }
+
+    /**
+     * An event in the world that was reported about in the period, with what usually follows from it.
+     *
+     * @param id        the event's id in the world situation
+     * @param title     e.g. "Zinspolitik der Fed"
+     * @param reports   how many headlines of the period belong to it
+     * @param course    the direction the consequences are told for, in the event's own words, e.g. "Zinsen sinken"
+     * @param reported  true when that is where the headlines point, false when it is only assumed
+     * @param headlines the best of them
+     * @param effects   which industries feel it, the surest first
+     * @param own       which of the user's securities it reaches, the surest first
+     */
+    public record Affair(String id, String title, int reports, String course, boolean reported, List<Headline> headlines, List<Effect> effects,
+                         List<Effect> own) {
+        public Affair {
+            title = text(title);
+            course = text(course);
+            headlines = copy(headlines);
+            effects = copy(effects);
+            own = copy(own);
+        }
+    }
+
+    public record Headline(String id, Instant time, String text, boolean german, String source, String url) {
+    }
+
+    /**
+     * What an event means for an industry or a company.
+     *
+     * @param who    e.g. "Autohersteller außerhalb der USA", or the company's name
+     * @param isin   the company's ISIN; empty for an industry
+     * @param helps  true when it gains, false when it suffers
+     * @param guess  true when the connection is plausible and nothing more
+     * @param reason in whole sentences
+     * @param source where the reason was read; empty for a guess
+     */
+    public record Effect(String who, String isin, boolean helps, boolean guess, String reason, String source, String url) {
+        public Effect {
+            who = text(who);
+            isin = text(isin);
+            reason = text(reason);
+            source = text(source);
+            url = text(url);
+        }
+    }
+
+    /**
+     * A date of the calendar.
+     *
+     * @param usual how far the price usually jumps after the company's results, in percent; null when unknown
+     */
+    public record Appointment(CalendarItem item, Double usual) {
     }
 
     /**
@@ -153,7 +210,6 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
         markets = copy(markets);
         rates = copy(rates);
         values = copy(values);
-        headlines = copy(headlines);
         dates = copy(dates);
         ideas = copy(ideas);
         gaps = copy(gaps);

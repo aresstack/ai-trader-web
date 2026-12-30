@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MarketHoursTest {
     private static List<String> notes(String first, String last, String today) {
@@ -30,8 +29,7 @@ class MarketHoursTest {
     @Test
     void theWeeksBetweenTheClockChangesAreExplainedOnce() {
         List<String> notes = notes("2026-03-09", "2026-03-13", "2026-03-07");
-        assertEquals(1, notes.size());
-        assertTrue(notes.getFirst().startsWith("Am Montag öffnet die Wall Street schon um 14:30 Uhr, weil die Uhren"), notes.getFirst());
+        assertEquals(List.of("Wegen der Zeitumstellung öffnet die Wall Street am Montag schon um 14:30 Uhr."), notes);
         assertEquals(List.of(), notes("2026-03-30", "2026-04-02", "2026-03-28"));
         assertEquals(1, notes("2026-10-26", "2026-10-30", "2026-10-24").size());
     }

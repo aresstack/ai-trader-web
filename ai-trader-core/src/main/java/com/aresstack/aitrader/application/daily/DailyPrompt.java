@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.daily;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorCharacter;
+import com.aresstack.aitrader.application.background.BackgroundTask;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
@@ -21,18 +22,29 @@ import java.util.Set;
  * it, because three questions would pay three times for the same statements.
  */
 final class DailyPrompt {
+    /** What the work is called in the list of costs. */
+    private static final String PURPOSE = "Tagesberichte schreiben";
     /** The longest answer: seven parts of a few short sentences with their marks. */
-    static final int ANSWER_TOKENS = 1600;
-    /** What an answer usually takes; the estimate the user sees counts with it. */
-    static final int USUAL_ANSWER_TOKENS = 1000;
-    /** Characters per token of German text, on the careful side. */
-    private static final double CHARACTERS_PER_TOKEN = 3;
+    private static final int ANSWER_TOKENS = 1600;
+    /** Letters of the statements of an ordinary report, for an estimate before the first one is written. */
+    private static final int USUAL_MATERIAL = 5000;
     private static final DateTimeFormatter NOW = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy, HH:mm 'Uhr'", Locale.GERMAN);
 
     private DailyPrompt() {
     }
 
-    static String role(DailyKind kind, List<DailySection> sections) {
+    /** The question for this report. The advisors get nothing the user keeps secret. */
+    static BackgroundTask task(DailyDraft draft, Instant now, ZoneId zone) {
+        List<DailySection> sections = draft.sections();
+        return BackgroundTask.of(PURPOSE, role(draft.kind(), sections), material(draft.kind(), now, zone, sections, draft.shareable())).answer(ANSWER_TOKENS);
+    }
+
+    /** A question of the usual length, to know roughly what a report costs before the first one is written. */
+    static BackgroundTask usual(DailyKind kind) {
+        return BackgroundTask.of(PURPOSE, role(kind, List.of(DailySection.values())), " ".repeat(USUAL_MATERIAL)).answer(ANSWER_TOKENS);
+    }
+
+    private static String role(DailyKind kind, List<DailySection> sections) {
         StringBuilder role = new StringBuilder("Du schreibst den Bericht „").append(kind.title()).append("“ für einen privaten Anleger, der wenig Zeit hat. ")
                 .append("Drei Berater teilen ihn sich; du schreibst jeden Teil in der Art seines Beraters. Der Text wird vorgelesen.\n\n");
         Set<String> ids = new LinkedHashSet<>();
@@ -72,19 +84,13 @@ final class DailyPrompt {
         };
     }
 
-    static String material(DailyKind kind, Instant now, ZoneId zone, List<DailySection> sections, List<DailyFact> facts) {
+    private static String material(DailyKind kind, Instant now, ZoneId zone, List<DailySection> sections, List<DailyFact> facts) {
         StringBuilder text = new StringBuilder("Jetzt ist ").append(NOW.format(now.atZone(zone))).append(".\n\nBausteine:\n");
         for (DailySection section : sections) {
             text.append("\n## ").append(section.mark()).append(" (").append(section.title(kind)).append(")\n");
             for (DailyFact fact : facts) if (fact.section() == section) text.append('[').append(fact.id()).append("] ").append(DailyText.plain(fact.statement())).append('\n');
         }
         return text.toString();
-    }
-
-    static long tokens(String... texts) {
-        long characters = 0;
-        for (String text : texts) characters += text.length();
-        return Math.round(Math.ceil(characters / CHARACTERS_PER_TOKEN));
     }
 
     /** The parts of an answer by their headings; text before the first heading and unknown headings are left out. */

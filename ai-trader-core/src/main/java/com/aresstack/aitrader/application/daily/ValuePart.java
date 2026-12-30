@@ -89,7 +89,7 @@ final class ValuePart {
             // The underlying of a warrant has been told with it.
             if (!told.add(value.key())) continue;
             boolean aloud = left > 0 && remarkable(value);
-            share(value, aloud);
+            share(value, aloud, value.held() ? 9 : 4 + left);
             if (aloud) left--;
         }
         if (draft.lines().isEmpty()) quiet(plain);
@@ -133,7 +133,7 @@ final class ValuePart {
                 : "Von deinen " + moved.size() + " " + whose + " " + verb(down, "hat", "haben") + " " + when + down + " verloren, keiner hat gewonnen.";
         else statement = running ? "Von deinen " + moved.size() + " " + whose + " " + verb(up, "liegt", "liegen") + " " + up + " im Plus und " + down + " im Minus."
                 : "Von deinen " + moved.size() + " " + whose + " " + verb(up, "hat", "haben") + " " + when + up + " gewonnen und " + down + " verloren.";
-        draft.say(DailyFact.of(DailySection.MINE, "Deine Werte", statement, weight--).named(List.of("Werte", "Werten")).from("eigene Auswertung", in.now(), ""));
+        draft.say(DailyFact.of(DailySection.MINE, "Deine Werte", statement, weight--).named(List.of("Werte", "Werten")).from("eigene Auswertung", in.now(), ""), 5);
     }
 
     private static String verb(long count, String one, String many) {
@@ -158,7 +158,7 @@ final class ValuePart {
         draft.must(statement, List.of(fact), fact);
     }
 
-    private void share(DailyInputs.Value value, boolean aloud) {
+    private void share(DailyInputs.Value value, boolean aloud, int rank) {
         List<String> called = names.getOrDefault(value.key(), DailyNames.of(value.name()));
         String name = DailyNames.spoken(called);
         DailyFact move = draft.fact(fact(name, called, value, moved(name, value, true)));
@@ -167,9 +167,9 @@ final class ValuePart {
         DailyFact cause = cause(name, called, value);
         if (cause != null) {
             behind.add(cause);
-            line.append(' ').append(cause.statement());
+            if (telling(value)) line.append(' ').append(cause.statement());
         }
-        if (aloud) draft.line(line.toString(), behind);
+        if (aloud) draft.line(line.toString(), behind, rank);
     }
 
     private DailyFact fact(String name, List<String> called, DailyInputs.Value value, String statement) {
@@ -219,10 +219,16 @@ final class ValuePart {
             statement = "Dazu die Meldung" + by + ": „" + text + "“.";
         } else {
             NewsRanking.Topic topic = NewsRanking.topic(text);
-            statement = topic == null ? "Dazu gibt es eine englische Meldung" + by + "." : "Dazu gibt es eine englische Meldung" + by + " zum Thema " + topic.label() + ".";
+            statement = topic == null ? "Dazu gibt es eine englische Meldung" + by + "." : "Dazu passt eine englische Meldung zum Thema " + topic.label() + ".";
         }
         return draft.fact(DailyFact.of(DailySection.MINE, name, statement, weight--).named(called).from(cause.source(), cause.at(), cause.url())
                 .shownIn(new DailyPlace(DailyPlace.Window.NEWS, value.isin().isEmpty() ? value.name() : value.isin())));
+    }
+
+    /** That there is some English headline helps nobody who listens; its topic does. */
+    private static boolean telling(DailyInputs.Value value) {
+        String text = value.causes().getFirst().text();
+        return NewsRanking.german(text) || NewsRanking.topic(text) != null;
     }
 
     /** A warrant: what its underlying did, how long it still runs, and whether it is time to move on. */
@@ -247,7 +253,7 @@ final class ValuePart {
             DailyFact cause = cause(on, names.getOrDefault(under.key(), List.of()), under);
             if (cause != null && !line.isEmpty()) {
                 behind.add(cause);
-                if (!brief) line.append(' ').append(cause.statement());
+                if (!brief && telling(under)) line.append(' ').append(cause.statement());
             }
         }
         StringBuilder state = new StringBuilder(mine);
@@ -328,12 +334,12 @@ final class ValuePart {
 
     private void quiet(List<DailyInputs.Value> values) {
         if (values.isEmpty() && in.values().isEmpty()) {
-            draft.say(DailyFact.of(DailySection.MINE, "Auf deiner Watchlist und im Depot steht noch kein Wert, über den es etwas zu berichten gäbe.", weight--));
+            draft.say(DailyFact.of(DailySection.MINE, "Auf deiner Watchlist und im Depot steht noch kein Wert, über den es etwas zu berichten gäbe.", weight--), 5);
             return;
         }
         long known = values.stream().filter(value -> value.move(in.kind()) != null).count();
         draft.say(DailyFact.of(DailySection.MINE, "Deine Werte", known == 0 ? "Zu deinen Werten liegen gerade keine Kurse vor."
-                : "Bei deinen Werten gab es nichts Auffälliges.", weight--));
+                : "Bei deinen Werten gab es nichts Auffälliges.", weight--), 5);
     }
 
     static String kind(ProductType type) {

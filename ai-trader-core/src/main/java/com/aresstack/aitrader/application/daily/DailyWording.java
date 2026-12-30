@@ -1,13 +1,14 @@
 package com.aresstack.aitrader.application.daily;
 
+import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.background.BackgroundTask;
 import com.aresstack.aitrader.domain.briefing.daily.DailyAuthor;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPart;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import com.aresstack.aitrader.domain.briefing.daily.DailySentence;
 
-import java.time.Instant;
-import java.time.ZoneId;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -21,6 +22,7 @@ import java.util.function.Function;
  * statements; a part of which too little is left stands as the program wrote it.
  */
 final class DailyWording {
+    static final String NOBODY = "Es ist kein Sprachmodell eingerichtet.";
     /** Two minutes read aloud, with a little room for what the program adds. */
     private static final int MOST_WORDS = 340;
 
@@ -28,28 +30,29 @@ final class DailyWording {
     record Worded(List<DailyPart> parts, DailyAuthor author) {
     }
 
-    private final DailyModel model;
+    private final BackgroundModel model;
     private final Function<String, Set<String>> countriesNamed;
 
-    DailyWording(DailyModel model, Function<String, Set<String>> countriesNamed) {
+    /** @param model null when the program has none */
+    DailyWording(BackgroundModel model, Function<String, Set<String>> countriesNamed) {
         this.model = model;
         this.countriesNamed = countriesNamed;
     }
 
-    /** @param strangers names the program knows; one that no statement names must not turn up */
-    Worded word(DailyDraft draft, Instant now, ZoneId zone, Collection<String> strangers) {
+    /**
+     * @param task      the question about this draft, see {@link DailyPrompt#task}
+     * @param strangers names the program knows; one that no statement names must not turn up
+     */
+    Worded word(DailyDraft draft, BackgroundTask task, LocalDate today, Collection<String> strangers) {
+        if (model == null) return new Worded(draft.parts(), DailyAuthor.program(NOBODY));
         List<DailyFact> facts = draft.shareable();
-        String role = DailyPrompt.role(draft.kind(), draft.sections());
-        String material = DailyPrompt.material(draft.kind(), now, zone, draft.sections(), facts);
-        DailyModel.Answer answer;
+        BackgroundModel.Answer answer;
         try {
-            answer = model.write(role, material, DailyPrompt.ANSWER_TOKENS);
-        } catch (DailyModel.Unanswered unanswered) {
-            return new Worded(draft.parts(), new DailyAuthor("", unanswered.cents(), false, List.of(), reason(unanswered)));
-        } catch (RuntimeException failed) {
-            return new Worded(draft.parts(), DailyAuthor.program(reason(failed)));
+            answer = model.ask(task);
+        } catch (RuntimeException refused) {
+            return new Worded(draft.parts(), DailyAuthor.program(reason(refused)));
         }
-        SentenceCheck check = new SentenceCheck(facts, strangers, now.atZone(zone).toLocalDate(), countriesNamed);
+        SentenceCheck check = new SentenceCheck(facts, strangers, today, countriesNamed);
         Map<DailySection, String> written = DailyPrompt.parts(answer.text());
         List<DailyPart> parts = new ArrayList<>();
         List<String> dropped = new ArrayList<>();
@@ -63,7 +66,7 @@ final class DailyWording {
         }
         String note = parts.stream().anyMatch(DailyPart::worded) ? "" : written.isEmpty() ? "Die Antwort des Sprachmodells hatte nicht die verlangte Form."
                 : "Was das Sprachmodell geschrieben hat, war nicht durch die Daten gedeckt.";
-        return new Worded(shortened(draft, parts), new DailyAuthor(answer.model(), answer.cents(), answer.exact(), dropped, note));
+        return new Worded(shortened(draft, parts), new DailyAuthor(answer.model(), answer.cents(), !answer.estimated(), dropped, note));
     }
 
     private static String reason(RuntimeException failure) {

@@ -73,8 +73,8 @@ final class MarketHours {
             boolean moved = zone.equals(VenueCalendars.BERLIN) && !opening.equals(USUAL_OPENING);
             if (moved && !shifted) {
                 shifted = true;
-                notes.add(new Note(day, "Wall Street", List.of("New York"), DailyText.upper(when) + " öffnet die Wall Street schon um " + DailyText.time(opening)
-                        + ", weil die Uhren in den USA und in Europa an verschiedenen Tagen umgestellt werden."));
+                notes.add(new Note(day, "Wall Street", List.of("New York"), "Wegen der Zeitumstellung öffnet die Wall Street " + when + " schon um "
+                        + DailyText.time(opening) + "."));
             }
             if (NEW_YORK.shortDay(day)) {
                 LocalTime close = day.atTime(NEW_YORK.sessionClose(day)).atZone(NEW_YORK.zone()).withZoneSameInstant(zone).toLocalTime();

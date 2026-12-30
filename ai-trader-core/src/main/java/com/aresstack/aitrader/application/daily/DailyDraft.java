@@ -1,7 +1,5 @@
 package com.aresstack.aitrader.application.daily;
 
-import com.aresstack.aitrader.application.world.HeadlinePlaces;
-import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPart;
@@ -12,7 +10,6 @@ import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,19 +52,19 @@ public record DailyDraft(DailyKind kind, List<DailyFact> facts, List<DailyPart> 
      * @param due     points earlier reports named for today
      * @param settled outcomes the reports of this week already found
      */
-    public static DailyDraft of(DailyInputs in, List<WatchPoint> due, List<WatchOutcome> settled, HeadlinePlaces places, WorldCountries countries) {
+    public static DailyDraft of(DailyInputs in, List<WatchPoint> due, List<WatchOutcome> settled) {
         List<PartDraft> drafts = new ArrayList<>();
         drafts.add(MarketPart.of(in));
         drafts.add(ValuePart.of(in));
-        drafts.add(WorldPart.of(in, countries));
+        drafts.add(WorldPart.of(in));
         List<WatchOutcome> outcomes = List.of();
         if (in.kind() == DailyKind.EVENING || in.kind() == DailyKind.WEEK) {
-            ReviewPart.Review review = ReviewPart.of(in, due, settled, places);
+            ReviewPart.Review review = ReviewPart.of(in, due, settled);
             drafts.add(review.draft());
             outcomes = review.outcomes();
         }
-        drafts.add(DatePart.of(in, places));
-        WatchPart.Outlook outlook = WatchPart.of(in, places);
+        drafts.add(DatePart.of(in));
+        WatchPart.Outlook outlook = WatchPart.of(in);
         drafts.add(outlook.draft());
 
         Map<DailyFact, String> ids = new IdentityHashMap<>();
@@ -97,30 +94,33 @@ public record DailyDraft(DailyKind kind, List<DailyFact> facts, List<DailyPart> 
         return new DailyDraft(in.kind(), List.copyOf(facts), List.copyOf(parts), outlook.points(), outcomes, List.copyOf(musts));
     }
 
-    /** Drops the least important line of the longest part until the report can be read aloud in two minutes; every part keeps two. */
+    /** Leaves out what the reader would miss least until the report can be read aloud in two minutes. */
     private static void shorten(List<PartDraft> drafts) {
         while (drafts.stream().mapToInt(DailyDraft::words).sum() > MOST_WORDS) {
-            PartDraft longest = drafts.stream().filter(draft -> draft.lines().size() > 2 || draft.section() == DailySection.WORLD && draft.lines().size() > 1)
-                    .filter(draft -> lightest(draft) >= 0).max(Comparator.comparingInt(DailyDraft::words)).orElse(null);
-            if (longest == null) return;
-            longest.lines().remove(lightest(longest));
+            PartDraft from = null;
+            PartDraft.Line least = null;
+            for (PartDraft draft : drafts) {
+                if (draft.lines().size() <= kept(draft.section())) continue;
+                for (PartDraft.Line line : draft.lines()) {
+                    if (line.must() || least != null && line.rank() > least.rank()) continue;
+                    // Of two that matter alike the longer one makes more room.
+                    if (least != null && line.rank() == least.rank() && line.words() <= least.words()) continue;
+                    from = draft;
+                    least = line;
+                }
+            }
+            if (least == null) return;
+            from.lines().remove(least);
         }
     }
 
-    /** The line that can go first; -1 when all have to stay. Dates are read by the clock, everything else by its weight. */
-    private static int lightest(PartDraft draft) {
-        int found = -1;
-        for (int i = draft.lines().size() - 1; i >= 0; i--) {
-            PartDraft.Line line = draft.lines().get(i);
-            if (line.must() || line.facts().isEmpty()) continue;
-            if (draft.section() != DailySection.DATES) return i == draft.lines().size() - 1 ? i : -1;
-            if (found < 0 || line.facts().getFirst().weight() < draft.lines().get(found).facts().getFirst().weight()) found = i;
-        }
-        return found;
+    /** So many lines every part keeps: none of them may be missing from a report. */
+    private static int kept(DailySection section) {
+        return section == DailySection.DATES || section == DailySection.MINE ? 1 : 2;
     }
 
     private static int words(PartDraft draft) {
-        return draft.lines().stream().mapToInt(line -> line.text().split("\\s+").length).sum();
+        return draft.lines().stream().mapToInt(PartDraft.Line::words).sum();
     }
 
     /** The statements a sentence was taken from literally; all of the line when it was put together from them. */
