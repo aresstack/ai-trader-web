@@ -1,0 +1,20 @@
+/* "Trefferquote": the small card with the measured track record of a signal; the card loads this file itself. */
+.evidence-card.search-popup { -fx-padding: 12 14 12 14; }
+.evidence-card .info-sign .icon { -fx-stroke: -at-text-muted; }
+.evidence-card .info-sign:hover .icon { -fx-stroke: -at-accent; }
+.evidence-verdict { -fx-font-weight: bold; }
+.evidence-bars .zero { -fx-stroke: -at-border-strong; -fx-stroke-width: 1; }
+.evidence-bars .signal { -fx-fill: -at-accent; -fx-stroke: null; }
+/* Pale: the difference may be chance. */
+.evidence-bars .signal.unsure { -fx-opacity: 0.45; }
+.evidence-bars .usual { -fx-fill: -at-text-faint; -fx-stroke: null; -fx-opacity: 0.75; }
+.evidence-bars .range { -fx-stroke: -at-text; -fx-stroke-width: 1.2; -fx-fill: null; }
+.evidence-mark { -fx-min-width: 9; -fx-min-height: 9; -fx-max-width: 9; -fx-max-height: 9; -fx-background-radius: 2; }
+.evidence-mark.signal { -fx-background-color: -at-accent; }
+.evidence-mark.usual { -fx-background-color: -at-text-faint; -fx-opacity: 0.75; }
+.evidence-column { -fx-background-radius: 4; -fx-cursor: hand; }
+.evidence-column:hover { -fx-background-color: -at-hover; }
+.evidence-column:chosen { -fx-background-color: -at-accent-soft; }
+.evidence-figure { -fx-font-size: 12px; }
+.evidence-figure.days { -fx-font-weight: bold; }
+.evidence-figure.measurable { -fx-font-weight: bold; -fx-font-size: 11px; }

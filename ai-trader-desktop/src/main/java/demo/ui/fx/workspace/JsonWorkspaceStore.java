@@ -90,7 +90,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             JsonNode bounds = panel.path("bounds");
             com.aresstack.aitrader.application.workspace.PanelBounds placed = bounds.isObject() && bounds.path("width").asDouble(0) > 0
                     ? new com.aresstack.aitrader.application.workspace.PanelBounds(bounds.path("x").asDouble(0), bounds.path("y").asDouble(0),
-                            bounds.path("width").asDouble(0), bounds.path("height").asDouble(0)) : null;
+                            bounds.path("width").asDouble(0), bounds.path("height").asDouble(0),
+                            bounds.path("areaWidth").asDouble(0), bounds.path("areaHeight").asDouble(0)) : null;
             String placement = panel.path("placement").asText(null);
             if (placement != null && !ToolArrangement.SLOTS.contains(placement)) placement = null;
             panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
@@ -203,8 +204,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             if (panel.placement() != null) written.put("placement", panel.placement());
             if (panel.open()) written.put("open", true);
             if (panel.bounds() != null) {
-                written.putObject("bounds").put("x", panel.bounds().x()).put("y", panel.bounds().y())
+                var bounds = written.putObject("bounds").put("x", panel.bounds().x()).put("y", panel.bounds().y())
                         .put("width", panel.bounds().width()).put("height", panel.bounds().height());
+                if (panel.bounds().measured()) bounds.put("areaWidth", panel.bounds().areaWidth()).put("areaHeight", panel.bounds().areaHeight());
             }
             if (panel.maximized()) written.put("maximized", true);
             if (panel.minimized()) written.put("minimized", true);

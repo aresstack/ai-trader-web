@@ -52,8 +52,8 @@ final class Tally {
     TrackRecord record(String rule) {
         if (cases == 0) return null;
         double mean = sum / cases;
-        return new TrackRecord(cases, hits, gains, mean, error(mean), compared == 0 ? null : usual / compared, securities, LocalDate.ofEpochDay(from),
-                LocalDate.ofEpochDay(to), rule);
+        return new TrackRecord(cases, hits, gains, mean, error(mean), compared == 0 ? null : usual / compared, 0, securities,
+                LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to), rule);
     }
 
     private double error(double mean) {

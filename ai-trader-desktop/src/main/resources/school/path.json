@@ -1,0 +1,19 @@
+[
+  { "about": "erfahrung", "ask": "Wie gut kennst du dich an der Börse aus?",
+    "choices": [
+      { "text": "Ich fange gerade an", "means": ["BEGINNER"], "courses": ["programm", "chart", "order", "risiko"] },
+      { "text": "Ich handle ab und zu", "means": ["SOME"], "courses": ["programm", "ruecksetzer", "risiko"] },
+      { "text": "Ich handle regelmäßig", "means": ["EXPERT"], "courses": ["pruefen", "ruecksetzer"] } ] },
+  { "about": "produkte", "ask": "Womit willst du handeln?",
+    "choices": [
+      { "text": "Nur mit Aktien und Fonds", "means": ["SHARE", "ETF"], "courses": ["unternehmen", "usa", "ruecksetzer"] },
+      { "text": "Nur mit Optionsscheinen, Knock-outs und Zertifikaten", "means": ["WARRANT", "KNOCK_OUT", "CERTIFICATE"], "courses": ["derivate", "risiko"] },
+      { "text": "Mit allem", "means": ["SHARE", "ETF", "WARRANT", "KNOCK_OUT", "CERTIFICATE"], "courses": ["ruecksetzer", "derivate"] } ] },
+  { "about": "ziel", "ask": "Was willst du zuerst können?",
+    "choices": [
+      { "text": "Mich im Programm zurechtfinden", "courses": ["programm", "chart"] },
+      { "text": "Gefallene Werte finden, die wieder steigen", "courses": ["ruecksetzer", "chart", "unternehmen"] },
+      { "text": "Den passenden Optionsschein auswählen", "courses": ["derivate", "risiko"] },
+      { "text": "Verluste klein halten", "courses": ["risiko", "order", "pruefen"] },
+      { "text": "Verstehen, was Nachrichten auslösen", "courses": ["nachrichten", "usa"] } ] }
+]

@@ -50,8 +50,9 @@ final class FixtureCosts implements CostPlanning {
         return FeeQuote.unknown(tariff.version(), "Keine Regel.");
     }
 
+    /** Several names of one rule are separated by a bar. */
     private static boolean matches(String rule, String value) {
-        return rule.isEmpty() || rule.equals(value);
+        return rule.isEmpty() || List.of(rule.split("\\|")).contains(value);
     }
 
     @Override public SalePlan planExit(SalePlanRequest request) { throw new UnsupportedOperationException(); }
