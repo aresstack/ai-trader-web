@@ -9,7 +9,7 @@ import java.util.Arrays;
 /** How far back the small curve in the head of the page reaches. */
 enum CurvePeriod {
     DAY("1 Tag", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE, 0),
-    WEEK("1 Woche", ChartRange.SEVEN_DAYS, AggregationPeriod.THIRTY_MINUTES, 0),
+    WEEK("1 Woche", ChartRange.FIVE_DAYS, AggregationPeriod.THIRTY_MINUTES, 0),
     MONTH("1 Monat", ChartRange.THIRTY_DAYS, AggregationPeriod.ONE_DAY, 1),
     HALF_YEAR("6 Monate", ChartRange.SIX_MONTHS, AggregationPeriod.ONE_DAY, 6),
     YEAR("1 Jahr", ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY, 12),
