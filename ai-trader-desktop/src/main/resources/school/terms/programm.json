@@ -202,8 +202,8 @@
   {
     "term": "Investmentanalyse",
     "also": ["Hypothese", "Hypothesen"],
-    "short": "Eine Vermutung über die Zukunft, die ein Berater immer wieder mit neuen Nachrichten abgleicht.",
-    "example": "„Die Zinsen sinken, und Wohnungsfirmen erholen sich“: Jeder Bericht sagt, was dafür und was dagegen spricht.",
+    "short": "Hier stellst du eine Vermutung über die Zukunft auf, und das Programm misst sie an Kursen, Firmenzahlen und Nachrichten.",
+    "example": "„Die Zinsen sinken, und Wohnungsfirmen erholen sich“: Du siehst die Kurse seit diesem Tag und was dafür und was dagegen spricht.",
     "watch": "Schreib gleich dazu, was sie widerlegen würde. Sonst findest du immer einen Grund weiterzuhoffen.",
     "show": {"window": "insight", "target": "Hypothesen"},
     "related": ["Berater", "Forschungsberater", "Handelsplan"]

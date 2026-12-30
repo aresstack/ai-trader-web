@@ -59,7 +59,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [US-Marktdaten für die Berater](research/us-marktdaten.md): Anbieter, Kosten, Werkzeuge `data_*`, Artikel lesen über Argos, Anbieter tauschen
 - [Unternehmensdaten](research/unternehmensdaten.md): Geschäftszahlen und Analystenbewertungen jeder Aktie, Quellen, Zusammenführung, Werkzeuge `data_company` und `data_analysts`
 - [Tagesberichte: vier Berichte der Berater zum Lesen und Anhören, Prüfung jeder Zahl, Kosten, Archiv](research/tagesberichte.md)
-- [Investmentanalyse: Hypothesen, Teilberichte, Synthese, Berichtsspeicher (Issue 50)](research/investmentanalyse.md)
+- [Investmentanalyse: Hypothesen aufstellen, an Kursen messen, Meldung, wenn eine widerlegt ist; Verfahren und Berichtsspeicher](research/investmentanalyse.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
 - [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)
