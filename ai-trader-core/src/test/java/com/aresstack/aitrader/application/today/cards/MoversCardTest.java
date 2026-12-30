@@ -30,6 +30,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MoversCardTest {
@@ -129,6 +130,18 @@ class MoversCardTest {
         assertEquals("Meine Werte in dieser Woche", content.title());
         assertEquals("+10,00 %", content.lines().get(0).change());
         assertEquals(6, content.lines().get(0).course().values().size());
+    }
+
+    @Test
+    void theCourseOfTheDayStandsBesideWhatIsShown() {
+        market.quarters.put(market.listings.get(ALPHA).id(), List.of(TodayMarket.candle(TodayMarket.berlin("2026-03-03T17:15:00"), 101, 100),
+                TodayMarket.candle(TodayMarket.berlin("2026-03-04T09:00:00"), 101, 103), TodayMarket.candle(TodayMarket.berlin("2026-03-04T13:00:00"), 103, 105)));
+        List<TodayLine> lines = card().load(market.moment()).lines();
+        assertEquals(List.of("Demo Beta AG", "Demo Alpha AG"), lines.stream().map(TodayLine::text).toList());
+        assertNull(lines.get(0).course());
+        TodayLine.Course course = lines.get(1).course();
+        assertEquals(List.of(101.0, 103.0, 105.0, 106.0), course.values());
+        assertEquals(100.0, course.reference());
     }
 
     @Test

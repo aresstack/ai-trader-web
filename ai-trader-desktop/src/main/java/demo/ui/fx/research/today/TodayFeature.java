@@ -3,6 +3,8 @@ package demo.ui.fx.research.today;
 import com.aresstack.aitrader.adapter.demo.app.DemoTodayMarkets;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.events.CalendarReader;
+import com.aresstack.aitrader.application.events.EarningsHistory;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
@@ -28,11 +30,11 @@ import com.aresstack.aitrader.application.today.cards.TodayInstruments;
 import com.aresstack.aitrader.application.today.cards.TodayQuotes;
 import com.aresstack.aitrader.application.today.cards.Underlyings;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.events.EventKind;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
-import demo.ui.fx.research.events.EventsFeature;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.school.SchoolDesk;
 import demo.ui.fx.toolwindow.Icons;
@@ -87,7 +89,8 @@ public final class TodayFeature {
                 keys -> overview.choose(MarketsCard.KEY, keys), instruments, quotes, courses, rates(clock), worker, nanos));
         cards.register(new DepotCard(depot, instruments, quotes, underlyings));
         services.find(EventCalendar.class).ifPresent(calendar -> {
-            cards.register(new EventsCard(calendar, values, () -> calendar.group(EventsFeature.POSITIONS), clock::instant, worker, nanos));
+            services.find(CalendarReader.class).ifPresent(dates -> cards.register(new EventsCard(dates,
+                    day -> calendar.covered(EventKind.EARNINGS_RELEASE, day) || calendar.covered(EventKind.ECONOMIC_RELEASE, day), reports(services), values, nanos)));
             cards.register(new MoversCard(values, quotes, courses, headlines, calendar));
         });
         cards.register(new NewsCard(headlines, values));
@@ -102,6 +105,14 @@ public final class TodayFeature {
             TodayNavigator navigator = new TodayNavigator(kind -> ResearchPanels.offered(desktop, kind), services, worker, workspace);
             return new TodayPanel(overview, new TodayPage(overview, cards, navigator, services, connection, invitations), connection);
         });
+    }
+
+    /** What former reports did to a price is read in the background once a company stands on the page. */
+    private static EventsCard.Reports reports(ResearchServices services) {
+        return services.find(EarningsHistory.class).<EventsCard.Reports>map(history -> company -> {
+            history.request(company);
+            return history.known(company).orElse(null);
+        }).orElse(EventsCard.Reports.none());
     }
 
     /** The publishers of interest rates; the demo has one of its own. */

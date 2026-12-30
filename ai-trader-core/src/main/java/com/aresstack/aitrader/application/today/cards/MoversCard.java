@@ -17,6 +17,7 @@ import com.aresstack.aitrader.application.today.TodayLine.Trend;
 import com.aresstack.aitrader.application.today.TodayMoment;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.today.TodayText;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -85,6 +86,14 @@ public final class MoversCard implements TodayCard {
      * @param day the trading day the change belongs to
      */
     private record Moved(OwnValues.Own own, double change, BigDecimal price, LocalDate day, Course course) {
+        Moved with(Course course) {
+            return new Moved(own, change, price, day, course);
+        }
+    }
+
+    /** When prices are made at a venue: in dollars that is New York's day, wherever the broker sends them from. */
+    private static TradingCalendar hours(Listing listing) {
+        return "USD".equalsIgnoreCase(listing.currency()) ? TodayMoment.newYork() : VenueCalendars.of(listing.exchangeId());
     }
 
     @Override public TodayContent load(TodayMoment moment) {
@@ -112,8 +121,8 @@ public final class MoversCard implements TodayCard {
             MarketDataSnapshot quote = prices.get(value.listing().id());
             BigDecimal price = TodayQuotes.price(quote).orElse(null);
             if (moment.weekend()) {
-                pending |= courses.weekPending(value.listing());
                 courses.week(value.listing(), quote).ifPresent(week -> moves.add(new Moved(value, week.change(), price, week.to(), week.course())));
+                pending |= courses.weekPending(value.listing());
                 continue;
             }
             OptionalDouble change = TodayQuotes.change(quote);
@@ -129,6 +138,11 @@ public final class MoversCard implements TodayCard {
         if (shown.isEmpty()) {
             if (pending) return TodayContent.PENDING.titled(title);
             return moves.isEmpty() ? TodayContent.NOTHING : TodayContent.nothing(moment.weekend() ? "Kaum Bewegung in dieser Woche." : "Bisher kaum Bewegung.").titled(title);
+        }
+        // Only what is shown needs its course through the day.
+        if (!moment.weekend()) {
+            shown = shown.stream().map(move -> move.with(courses.day(move.own().listing(), hours(move.own().listing()), prices.get(move.own().listing().id())).orElse(null))).toList();
+            pending |= shown.stream().anyMatch(move -> courses.dayPending(move.own().listing()));
         }
         List<NewsEntry> news = moment.weekend() ? List.of() : headlines.recent();
         List<TodayLine> lines = shown.stream().map(move -> line(move, moment, prices, news)).toList();
