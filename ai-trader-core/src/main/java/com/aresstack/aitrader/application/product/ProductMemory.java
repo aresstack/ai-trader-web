@@ -1,14 +1,17 @@
 package com.aresstack.aitrader.application.product;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
- * What the user has set about products, kept between two runs.
+ * What the user has set about products and what they were told already, kept between two runs.
  *
  * <p>Thread-safe. Saving happens in the background, so a change on the user interface never waits for the disk.
  */
@@ -20,16 +23,43 @@ public final class ProductMemory {
         void save(State state);
     }
 
-    /** @param marks whether a product is drawn into the chart of its underlying, where the user decided it by hand; by its strongest identifier */
-    public record State(Map<String, Boolean> marks) {
+    /**
+     * @param marks     whether a product is drawn into the chart of its underlying, where the user decided it by hand; by
+     *                  its strongest identifier
+     * @param reminders when the user wants to hear of a product
+     * @param told      occasions that were dealt with, and the last day they were seen
+     */
+    public record State(Map<String, Boolean> marks, ProductReminders reminders, Map<String, LocalDate> told) {
+        /** Longer than any product runs that is still worth a reminder. */
+        private static final int KEPT_DAYS = 400;
+
         public State {
             marks = marks == null ? Map.of() : Map.copyOf(marks);
+            reminders = reminders == null ? ProductReminders.USUAL : reminders;
+            told = told == null ? Map.of() : Map.copyOf(told);
         }
 
         State marking(String product, boolean on) {
             Map<String, Boolean> next = new HashMap<>(marks);
             next.put(product, on);
-            return new State(next);
+            return new State(next, reminders, told);
+        }
+
+        public State with(ProductReminders others) {
+            return new State(marks, others, told);
+        }
+
+        State telling(Collection<String> occasions, LocalDate today) {
+            Map<String, LocalDate> next = new HashMap<>(told);
+            next.values().removeIf(day -> day.isBefore(today.minusDays(KEPT_DAYS)));
+            occasions.forEach(occasion -> next.put(occasion, today));
+            return new State(marks, reminders, next);
+        }
+
+        State forgetting(Predicate<String> occasions) {
+            Map<String, LocalDate> next = new HashMap<>(told);
+            next.keySet().removeIf(occasions);
+            return new State(marks, reminders, next);
         }
     }
 
@@ -40,7 +70,7 @@ public final class ProductMemory {
     public ProductMemory(Store store, Executor writer) {
         this.store = Objects.requireNonNull(store, "store");
         this.writer = Objects.requireNonNull(writer, "writer");
-        current = store.load().orElseGet(() -> new State(null));
+        current = store.load().orElseGet(() -> new State(null, null, null));
     }
 
     /** Forgets everything with the program. */

@@ -59,6 +59,15 @@ class TradeMarkerTextTest {
         assertEquals("Einstand Ø 97,00 · 40 Stk.", rows.get(0));
     }
 
+    @Test void aConvertedEntryNamesWhatTheDepotSays() {
+        TradeActivity.Position position = new TradeActivity.Position("SYN", new BigDecimal("40"), new BigDecimal("77.6"), "EUR");
+        TradeMarker onDollarChart = new TradeMarker(TradeMarker.Kind.POSITION_ENTRY, Side.BUY, new BigDecimal("97"), new BigDecimal("40"), -1, List.of(position));
+        assertEquals(List.of("Einstand Ø 97,00 · 40 Stk.", "Depotposition", "Im Depot 77,60 EUR, umgerechnet zum heutigen Wechselkurs"),
+                TradeMarkerText.details(onDollarChart, ZoneOffset.UTC));
+        TradeMarker onEuroChart = new TradeMarker(TradeMarker.Kind.POSITION_ENTRY, Side.BUY, new BigDecimal("77.60"), new BigDecimal("40"), -1, List.of(position));
+        assertEquals(2, TradeMarkerText.details(onEuroChart, ZoneOffset.UTC).size());
+    }
+
     @Test void unconfirmedTypeAndStaleDataAreSaidPlainly() {
         TradeActivity.Order order = new TradeActivity.Order("O1", "SYN", "XETR", null, Side.BUY, null,
                 BigDecimal.ONE, new BigDecimal("97"), null, OrderLifecycleStatus.ACTIVE);

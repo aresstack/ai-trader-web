@@ -26,8 +26,9 @@ import java.util.stream.Collectors;
 final class LabMarkets {
     private static final String OWNER = "forschungslabor";
     private static final Duration PATIENCE = Duration.ofSeconds(50);
-    /** So much of a market says enough: a few shares are always unknown or just being read. */
+    /** So much of a market says enough, a few shares are always unknown; those just being read get a moment more. */
     private static final double ENOUGH = 0.9;
+    private static final Duration MOMENT = Duration.ofSeconds(4);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final ResearchServices services;
@@ -78,14 +79,20 @@ final class LabMarkets {
     /** Waits only for a market nobody has looked at yet: its prices are collected before all others meanwhile. */
     private static Optional<MarketFacts> facts(StockDesk desk, String market) {
         long until = System.nanoTime() + PATIENCE.toNanos();
+        boolean enough = false;
         desk.show(OWNER, market);
         try {
             while (true) {
                 Optional<MarketFacts> known = desk.await(market, Duration.ofSeconds(2)).filter(facts -> facts.session() != null);
-                boolean enough = known.filter(facts -> facts.stocks().size() >= ENOUGH * facts.members()).isPresent();
-                boolean coming = desk.progress(market).map(progress -> progress.state() == HistoryKeeper.State.LOADING
-                        || known.map(facts -> facts.stocks().size()).orElse(0) < progress.stored()).orElse(true);
-                if (enough || !coming || System.nanoTime() > until) return known;
+                int have = known.map(facts -> facts.stocks().size()).orElse(0);
+                int members = known.map(MarketFacts::members).orElse(Integer.MAX_VALUE);
+                boolean coming = desk.progress(market)
+                        .map(progress -> progress.state() == HistoryKeeper.State.LOADING || have < progress.stored()).orElse(true);
+                if (have >= ENOUGH * members && !enough) {
+                    enough = true;
+                    until = Math.min(until, System.nanoTime() + MOMENT.toNanos());
+                }
+                if (have >= members || !coming || System.nanoTime() > until) return known;
                 Thread.sleep(100);
             }
         } catch (InterruptedException interrupted) {

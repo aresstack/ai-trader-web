@@ -80,6 +80,11 @@ final class ChosenDepot implements Holdings {
         return mine == null ? bank.all() : mine;
     }
 
+    @Override public Optional<String> account() {
+        AccountId chosen = account;
+        return practised == null ? bank.account() : Optional.ofNullable(chosen).map(AccountId::value);
+    }
+
     @Override public Subscription onChange(Runnable listener) {
         listeners.add(listener);
         Subscription bankToo = bank.onChange(() -> {

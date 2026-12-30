@@ -1,12 +1,14 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.alerts.Alert;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Spotlight;
 import javafx.application.Platform;
@@ -51,7 +53,19 @@ public final class DemoDesk implements AutoCloseable {
      * page; a test finds itself one perspective further, where the chart, the watchlist and the news are.
      */
     public static DemoDesk open(Path home, String time) throws Exception {
-        DemoDesk desk = start(home, time);
+        DemoDesk desk = windows(start(home, time));
+        // A test sees only the alarms it has set, in the list as well as in the charts.
+        desk.services().find(AlertDesk.class).ifPresent(alarms -> alarms.all().stream().map(Alert::id).filter(id -> id.startsWith("demo-")).forEach(alarms::remove));
+        return desk;
+    }
+
+    /** With the alarms the demo sets on its first start, so that there is something to look at. */
+    public static DemoDesk openWithAlarms(Path home) throws Exception {
+        return windows(start(home, "2026-03-02T11:30:00Z"));
+    }
+
+    /** From the start page to the windows of the first perspective behind it. */
+    private static DemoDesk windows(DemoDesk desk) throws Exception {
         if (onFx(() -> desk.perspectives().activeId()).equals(PerspectiveTemplates.TODAY_ID)) {
             desk.run(new WorkspaceCommand.ActivatePerspective("market"));
             await("the windows of the perspective are there", () -> onFx(() -> desk.perspectives().activeId().equals("market")));
@@ -59,7 +73,7 @@ public final class DemoDesk implements AutoCloseable {
         return desk;
     }
 
-    /** As the user finds it after the start: with the start page, or with what was open last. */
+    /** As the user finds it after the start: with the start page, or with what was open last, and with the alarms of the demo. */
     public static DemoDesk start(Path home, String time) throws Exception {
         DemoDesk desk = new DemoDesk(home);
         System.setProperty(DemoMode.PROPERTY, "true");
@@ -119,6 +133,11 @@ public final class DemoDesk implements AutoCloseable {
     /** The perspectives of the running program with their windows. */
     public demo.ui.fx.workspace.FxPerspectives perspectives() {
         return application.workspaces();
+    }
+
+    /** The windows in front: what is in focus, and commands like the ones a click gives. */
+    public demo.ui.fx.workspace.FxWorkspace workspace() {
+        return application.workspaces().active();
     }
 
     /** What the features of the running program offer each other. */

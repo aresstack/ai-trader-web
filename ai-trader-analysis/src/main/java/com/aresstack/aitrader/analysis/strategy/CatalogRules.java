@@ -113,7 +113,7 @@ final class CatalogRules {
 
     // ── Helpers ─────────────────────────────────────────────────
 
-    private static Marks start(Run run, int need) {
+    static Marks start(Run run, int need) {
         if (run.n < need) {
             run.tooShort("abgeschlossenen Kerzen", run.n, need);
             return null;
