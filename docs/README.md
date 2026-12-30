@@ -20,6 +20,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Bausteine der Oberfläche: lesbare Tabellen (`TableColumns`) und leere Fenster (`EmptyState`)](oberflaeche/bausteine.md)
 - [Wo Fenster stehen: freier Platz, Anteile statt Pixel, Größen je Fensterart](oberflaeche/fensterplaetze.md)
 - [Ein neues Fenster einhängen: Steckplätze, Rechtsklick-Menü, Meldungen, Preislinien, Begriffe](architecture/neue-fenster.md)
+- [Übungskonto: handeln ohne echtes Geld, Regeln der Ausführung, Trennung von der Bank](architecture/uebungskonto.md)
 - [Kursalarme: setzen, eigene Arten, Regeln der Überwachung](architecture/kursalarme.md)
 - [Einstellungsfenster: eine Einstellung oder Seite ergänzen, was wo steht](architecture/settings-window.md)
 - [Trading-Schule: Aufbau, Dateiformat der Lektionen, des Lexikons und der Anleitungen](architecture/trading-schule.md)

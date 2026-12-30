@@ -165,6 +165,16 @@ public final class PracticeWords {
         return text + broker.resultOf(account, fill.bookingId()).map(result -> ", Ergebnis " + signed(result)).orElse("") + ".";
     }
 
+    /** What is special about a booking: that it was caught up from the candles, or that nobody confirmed its fee. */
+    static String remark(PracticeBooking booking) {
+        List<String> parts = new ArrayList<>();
+        if (!booking.note().isBlank()) parts.add(booking.note());
+        boolean trade = booking.kind() == PracticeBooking.Kind.BUY || booking.kind() == PracticeBooking.Kind.SELL;
+        if (trade && booking.caughtUp()) parts.add("Nachgeholt, das Programm war aus.");
+        if (trade && booking.feeAssumed()) parts.add("Gebühr angenommen.");
+        return String.join(" ", parts);
+    }
+
     /** Headline of something that happened while the user did something else. */
     static String headline(PracticeEvent event) {
         String name = event.instrument().name();

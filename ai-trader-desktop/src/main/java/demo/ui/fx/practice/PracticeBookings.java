@@ -62,7 +62,7 @@ final class PracticeBookings {
         TableColumn<PracticeBooking, BigDecimal> cash = column("Betrag", PracticeBooking::cash, PracticeWords::signed);
         TableColumn<PracticeBooking, BigDecimal> result = column("Ergebnis", booking -> broker.resultOf(account, booking.id()).orElse(null),
                 PracticeWords::signed);
-        TableColumn<PracticeBooking, String> note = column("Bemerkung", PracticeBooking::note, text -> text);
+        TableColumn<PracticeBooking, String> note = column("Bemerkung", PracticeWords::remark, text -> text);
         table.getColumns().setAll(List.of(time, kind, name, pieces, price, fee, cash, result, note));
         List<PracticeBooking> newestFirst = new ArrayList<>(broker.bookings(account));
         Collections.reverse(newestFirst);
