@@ -196,6 +196,9 @@ public final class AiTraderApplication extends Application {
                 : OrderDesk.locked(sources.orderCosts(), sources.orderTrading(), depot, java.time.Clock.systemDefaultZone(),
                         "Orderaufgabe gesperrt"));
         if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
+        // The tools of the advisors, before the features: each one registers its own (ResearchSetup.tools).
+        var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
+        research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
@@ -210,7 +213,6 @@ public final class AiTraderApplication extends Application {
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages.shortcuts(shortcuts)::create);
         new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
-        var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
