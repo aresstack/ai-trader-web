@@ -1,0 +1,491 @@
+package com.aresstack.aitrader.application.trading.plan;
+
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.plan.Direction;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.plan.PlanChange;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
+import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
+import com.aresstack.aitrader.domain.trading.plan.Thesis;
+import com.aresstack.aitrader.domain.trading.plan.ThesisState;
+import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * A plan while somebody works on it, without any window: the idea, the three prices, the number of pieces and the
+ * product. Whatever the user has not decided is proposed and moves along when something else changes, so there is
+ * a complete plan from the first moment and nothing has to be filled in twice.
+ *
+ * <p>Whoever shows it asks again after every change. It is used on one thread.
+ */
+public final class PlanEditor {
+    private final TradePlans plans;
+    private final Clock clock;
+
+    private PlanBasis basis;
+    private TraderProfile profile = TraderProfile.standard();
+    /** The plan in work; null while it is a new one. */
+    private TradePlan plan;
+    private PlanVersion version;
+    private boolean touched;
+
+    private String idea = "";
+    private String source = "";
+    private Instant publishedAt;
+    private Integer holdingDays;
+    /** The user's own prices; null where the proposal counts. */
+    private BigDecimal entry;
+    private BigDecimal stop;
+    private BigDecimal target;
+    private Money risk;
+    /** The number the user typed; null while it follows from the risk. */
+    private BigDecimal pieces;
+    /** The number a kept version holds; it counts until something it rests on is changed. */
+    private BigDecimal keptPieces;
+    private TraderProfile.Product kind;
+    private PlanProduct product;
+    private boolean ownProduct;
+    private StrategySpec entryRule;
+    private List<StrategySpec> exitRules = List.of();
+    private PlanDraft.Reasoning reasoning = PlanDraft.Reasoning.NONE;
+    private PlanMarks marks;
+
+    public PlanEditor(TradePlans plans, Clock clock) {
+        this.plans = Objects.requireNonNull(plans, "plans");
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    // ---- what it is about ----
+
+    /** Begin a new plan; everything is proposed. */
+    public void begin(PlanBasis share, TraderProfile user) {
+        clear(share, user);
+    }
+
+    /** Go on with a kept plan. */
+    public void open(PlanBasis share, TraderProfile user, TradePlan kept) {
+        show(share, user, kept, kept.current());
+    }
+
+    /** Look at an earlier version of a plan; it can only be read. */
+    public void show(PlanBasis share, TraderProfile user, TradePlan kept, PlanVersion shown) {
+        clear(share, user);
+        plan = kept;
+        version = shown;
+        PlanDraft draft = PlanDraft.of(shown);
+        idea = draft.idea();
+        source = draft.source();
+        publishedAt = draft.publishedAt();
+        holdingDays = draft.holdingDays() > 0 ? draft.holdingDays() : null;
+        entryRule = draft.entry();
+        exitRules = draft.exits();
+        reasoning = draft.reasoning();
+        PlanLevels levels = draft.levels();
+        if (levels != null) {
+            entry = levels.entry();
+            stop = levels.stop();
+            target = levels.target();
+            risk = levels.maxLoss();
+            if (risk == null) pieces = levels.quantity();
+            else keptPieces = levels.quantity();
+        } else if (shown.thesis().targetPrice() != null && !falling()) {
+            // A plan from before the prices has at least its target.
+            BigDecimal wanted = shown.thesis().targetPrice();
+            if (entry() != null && wanted.compareTo(entry()) > 0) target = wanted;
+        }
+        ownProduct = draft.product() != null;
+        if (ownProduct) kind = draft.product().sameInstrument(shareRef()) ? TraderProfile.Product.SHARE : draft.terms() == null ? null : PlanProducts.kind(draft.terms().type());
+    }
+
+    private void clear(PlanBasis share, TraderProfile user) {
+        basis = Objects.requireNonNull(share, "share");
+        profile = Objects.requireNonNull(user, "user");
+        plan = null;
+        version = null;
+        touched = false;
+        idea = "";
+        source = "";
+        publishedAt = null;
+        holdingDays = null;
+        entry = stop = target = null;
+        risk = null;
+        pieces = keptPieces = null;
+        kind = null;
+        product = null;
+        ownProduct = false;
+        entryRule = null;
+        exitRules = List.of();
+        reasoning = PlanDraft.Reasoning.NONE;
+        marks = null;
+    }
+
+    /** Newer prices or another profile; what the user has decided stays. */
+    public void refresh(PlanBasis share, TraderProfile user) {
+        basis = Objects.requireNonNull(share, "share");
+        profile = Objects.requireNonNull(user, "user");
+        marks = null;
+    }
+
+    public PlanBasis basis() {
+        return basis;
+    }
+
+    public Optional<TradePlan> plan() {
+        return Optional.ofNullable(plan);
+    }
+
+    /** The kept version everything is compared with; empty for a new plan. */
+    public Optional<PlanVersion> version() {
+        return Optional.ofNullable(version);
+    }
+
+    /** An earlier version, or a plan that is finished. */
+    public boolean readOnly() {
+        return plan != null && (version.number() != plan.current().number() || version.state() == ThesisState.CLOSED);
+    }
+
+    /** A plan from the time when falling prices could be planned; its prices can no longer be worked with. */
+    public boolean falling() {
+        return version != null && version.thesis().direction() == Direction.SHORT;
+    }
+
+    private InstrumentRef shareRef() {
+        return InstrumentRef.of(basis.share());
+    }
+
+    // ---- step 1: the idea ----
+
+    public String idea() {
+        return idea;
+    }
+
+    public String source() {
+        return source;
+    }
+
+    public void idea(String text) {
+        String clean = text == null ? "" : text;
+        if (clean.equals(idea)) return;
+        idea = clean;
+        touched = true;
+    }
+
+    /** Where the idea comes from, e.g. the publisher of a report. */
+    public void source(String text, Instant published) {
+        source = text == null ? "" : text;
+        publishedAt = published;
+        touched = true;
+    }
+
+    /** Take a suggested idea with everything it brings along. */
+    public void take(PlanIdea suggestion) {
+        idea = suggestion.text();
+        source = suggestion.source();
+        publishedAt = suggestion.at();
+        if (suggestion.entry() != null) entryRule = suggestion.entry();
+        if (!suggestion.exits().isEmpty()) exitRules = suggestion.exits();
+        PlanIdea.Prices prices = suggestion.prices();
+        if (prices != null && prices.currency().equalsIgnoreCase(basis.currency()) && prices.stop().compareTo(prices.entry()) < 0 && prices.target().compareTo(prices.entry()) > 0) {
+            entry = prices.entry();
+            stop = prices.stop();
+            target = prices.target();
+            keptPieces = null;
+        }
+        touched = true;
+    }
+
+    /** Trading days the position is held at most. */
+    public int holdingDays() {
+        return holdingDays == null ? profile.horizon().tradingDays() : holdingDays;
+    }
+
+    public void holdingDays(int days) {
+        if (days == holdingDays() || days < 1) return;
+        holdingDays = days;
+        marks = null;
+        changedSize();
+    }
+
+    /** The day by which it should have worked out: that of the kept plan until another holding time is chosen. */
+    public LocalDate until() {
+        LocalDate kept = version == null ? null : version.thesis().deadline();
+        return kept != null && version.thesis().maxHoldingDays() == holdingDays() ? kept : basis.until(holdingDays());
+    }
+
+    // ---- step 2: the prices ----
+
+    /** Prices worth taking, for the holding time as it is now. */
+    public PlanMarks marks() {
+        if (marks == null) marks = basis.marks(holdingDays());
+        return marks;
+    }
+
+    /** {@code null} while neither a price of the share nor one of the user is known. */
+    public BigDecimal entry() {
+        return entry != null ? entry : basis.price();
+    }
+
+    public BigDecimal stop() {
+        return stop != null ? stop : entry() == null ? null : marks().stop(entry()).price();
+    }
+
+    public BigDecimal target() {
+        return target != null ? target : entry() == null ? null : marks().target(entry(), stop()).price();
+    }
+
+    public boolean ownEntry() {
+        return entry != null;
+    }
+
+    public boolean ownStop() {
+        return stop != null;
+    }
+
+    public boolean ownTarget() {
+        return target != null;
+    }
+
+    /**
+     * A stop or a target the new entry makes impossible is proposed anew.
+     *
+     * @param price {@code null} for the proposal
+     * @return why it cannot be, for the user; empty when it was taken
+     */
+    public Optional<String> entry(BigDecimal price) {
+        if (price != null && price.signum() <= 0) return Optional.of("Der Einstieg muss über null liegen.");
+        if (same(price, entry)) return Optional.empty();
+        entry = price;
+        BigDecimal now = entry();
+        if (now != null && stop != null && stop.compareTo(now) >= 0) stop = null;
+        if (now != null && target != null && target.compareTo(now) <= 0) target = null;
+        changedSize();
+        return Optional.empty();
+    }
+
+    /** @see #entry(BigDecimal) */
+    public Optional<String> stop(BigDecimal price) {
+        if (price != null && price.signum() <= 0) return Optional.of("Der Stopp muss über null liegen.");
+        if (price != null && entry() != null && price.compareTo(entry()) >= 0) return Optional.of("Der Stopp muss unter dem Einstieg liegen.");
+        if (same(price, stop)) return Optional.empty();
+        stop = price;
+        changedSize();
+        return Optional.empty();
+    }
+
+    /** @see #entry(BigDecimal) */
+    public Optional<String> target(BigDecimal price) {
+        if (price != null && entry() != null && price.compareTo(entry()) <= 0) return Optional.of("Das Ziel muss über dem Einstieg liegen.");
+        if (same(price, target)) return Optional.empty();
+        target = price;
+        touched = true;
+        return Optional.empty();
+    }
+
+    private static boolean same(BigDecimal one, BigDecimal other) {
+        return one == null || other == null ? one == other : one.compareTo(other) == 0;
+    }
+
+    private void changedSize() {
+        keptPieces = null;
+        touched = true;
+    }
+
+    /** The three prices as they stand; empty while no price of the share is known. */
+    public Optional<PlanLevels> prices() {
+        if (entry() == null || falling()) return Optional.empty();
+        try {
+            return Optional.of(new PlanLevels(entry(), stop(), target(), basis.currency(), basis.listing().exchangeId(), null, null));
+        } catch (IllegalArgumentException impossible) {
+            return Optional.empty();
+        }
+    }
+
+    // ---- step 3: how much ----
+
+    /** The most the trade may lose, fees included. */
+    public Money risk() {
+        return risk == null ? profile.lossPerTrade() : risk;
+    }
+
+    /** The number of pieces follows from it again. */
+    public void risk(Money amount) {
+        if (amount != null && amount.signum() <= 0) return;
+        if (pieces == null && amount != null && amount.sameValue(risk())) return;
+        risk = amount;
+        pieces = null;
+        changedSize();
+    }
+
+    /** @param number {@code null} to let it follow from the risk */
+    public void pieces(BigDecimal number) {
+        if (number != null && number.signum() <= 0) return;
+        if (same(number, pieces)) return;
+        pieces = number;
+        changedSize();
+    }
+
+    public boolean ownPieces() {
+        return pieces != null;
+    }
+
+    /** What one trade may lose and tie up in this plan. */
+    public TraderProfile limits() {
+        return profile.withLossPerTrade(risk());
+    }
+
+    // ---- step 4: with what ----
+
+    /** What is looked for: the user's choice, else what they usually buy; for an index always a product on it. */
+    public TraderProfile.Product kind() {
+        if (kind != null) return kind;
+        TraderProfile.Product usual = profile.preferred() == TraderProfile.Product.ETF ? TraderProfile.Product.SHARE : profile.preferred();
+        return usual == TraderProfile.Product.SHARE && basis.share().isIndex() ? TraderProfile.Product.WARRANT : usual;
+    }
+
+    /** Another kind of product; the search proposes one of it. */
+    public void kind(TraderProfile.Product wanted) {
+        if (wanted == kind()) return;
+        kind = wanted;
+        product = null;
+        ownProduct = false;
+        changedSize();
+    }
+
+    /** What to search for now; empty while there are no prices. */
+    public Optional<PlanProducts.Wish> wish() {
+        return prices().map(levels -> {
+            InstrumentRef named = ownProduct && product != null ? product.product() : ownProduct && version != null ? version.product().orElse(null) : null;
+            DerivativeTerms terms = ownProduct && product != null ? product.terms() : ownProduct && version != null ? version.productTerms().orElse(null) : null;
+            return new PlanProducts.Wish(basis, kind(), levels, holdingDays(), limits(), named, terms);
+        });
+    }
+
+    /** What the search came up with: the first of it is taken as long as the user has not chosen. */
+    public void offer(PlanProducts.Offer offer) {
+        if (!ownProduct) {
+            // A calculated product does not replace a real one that was found for almost the same prices.
+            PlanProduct next = offer.suggestion().orElse(null);
+            if (next != null && (next.real() || product == null || !offer.searching())) product = next;
+            return;
+        }
+        InstrumentRef wanted = product != null ? product.product() : version == null ? null : version.product().orElse(null);
+        if (wanted == null) return;
+        if (offer.share() != null && offer.share().product().sameInstrument(wanted)) product = offer.share();
+        offer.products().stream().filter(found -> found.product() != null && found.product().sameInstrument(wanted)).findFirst().ifPresent(found -> product = found);
+    }
+
+    public void choose(PlanProduct chosen) {
+        if (chosen.same(product) && ownProduct) return;
+        boolean other = !chosen.same(product);
+        product = chosen;
+        ownProduct = chosen.real();
+        if (other) changedSize();
+        else touched = true;
+    }
+
+    public Optional<PlanProduct> product() {
+        return Optional.ofNullable(product);
+    }
+
+    /** Whether the user has decided on the product, now or in a kept version. */
+    public boolean ownProduct() {
+        return ownProduct;
+    }
+
+    // ---- the second level ----
+
+    public PlanDraft.Reasoning reasoning() {
+        return reasoning;
+    }
+
+    public void reasoning(PlanDraft.Reasoning written) {
+        if (written.equals(reasoning)) return;
+        reasoning = written;
+        touched = true;
+    }
+
+    // ---- what comes of it ----
+
+    /** Risk, chance and number of pieces; empty while prices or product are unknown. */
+    public Optional<PlanOutlook> outlook() {
+        if (product == null) return Optional.empty();
+        return prices().map(levels -> product.outlook(levels, basis.daysTo(until()), limits(), pieces != null ? pieces : keptPieces));
+    }
+
+    /** The same plan with something else, e.g. the share next to a warrant: at the same risk. */
+    public Optional<PlanOutlook> outlook(PlanProduct other) {
+        if (other.same(product)) return outlook();
+        return prices().map(levels -> other.outlook(levels, basis.daysTo(until()), limits(), null));
+    }
+
+    public PlanDraft draft() {
+        BigDecimal quantity = pieces != null ? pieces : keptPieces != null ? keptPieces
+                : outlook().filter(outlook -> product.real() && !outlook.none()).map(PlanOutlook::quantity).orElse(null);
+        PlanLevels levels = prices().map(found -> new PlanLevels(found.entry(), found.stop(), found.target(), found.currency(), found.listingId(),
+                pieces != null ? null : risk(), quantity)).orElse(null);
+        boolean real = product != null && product.real();
+        return new PlanDraft(idea, source, publishedAt, holdingDays(), levels, real ? product.product() : version == null ? null : version.product().orElse(null),
+                real ? product.terms() : version == null ? null : version.productTerms().orElse(null), entryRule, exitRules, reasoning);
+    }
+
+    /** What still has to be said before it can be kept; empty when nothing is missing. */
+    public Optional<String> missing() {
+        if (falling()) return Optional.empty();
+        return draft().missing();
+    }
+
+    /** Whether there is something that is not kept yet. */
+    public boolean changed() {
+        if (readOnly()) return false;
+        if (plan == null) return true;
+        if (!touched) return false;
+        PlanDraft draft = draft();
+        return draft.change(version, thesis(draft)).isPresent();
+    }
+
+    /** Whether the user has decided anything that would be lost. */
+    public boolean touched() {
+        return touched;
+    }
+
+    private Thesis thesis(PlanDraft draft) {
+        return draft.thesis(version == null ? null : version.thesis(), clock.instant(), until());
+    }
+
+    /**
+     * Keep it: as a new plan, or as the next version with a reason that says what was changed.
+     *
+     * @throws IllegalStateException when something is still missing, with a sentence for the user
+     */
+    public TradePlan save(TradePlan.OpenedFrom from) {
+        missing().ifPresent(sentence -> {
+            throw new IllegalStateException(sentence);
+        });
+        PlanDraft draft = draft();
+        Thesis thesis = thesis(draft);
+        TradePlan kept;
+        if (plan == null) {
+            kept = plans.open(shareRef(), thesis, from, draft.opening());
+        } else {
+            Optional<PlanChange> change = draft.change(version, thesis);
+            if (change.isEmpty()) return plan;
+            kept = plans.revise(plan.id(), change.get(), draft.reason(version));
+        }
+        PlanProduct chosen = product;
+        open(basis, profile, kept);
+        // Its price and what it is worth were just looked up.
+        if (chosen != null && kept.current().product().map(ref -> chosen.product() != null && chosen.product().sameInstrument(ref)).orElse(false)) product = chosen;
+        else if (!ownProduct) product = chosen;
+        return kept;
+    }
+}
