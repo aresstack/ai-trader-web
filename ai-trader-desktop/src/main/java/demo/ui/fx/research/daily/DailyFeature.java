@@ -9,13 +9,16 @@ import com.aresstack.aitrader.application.daily.DailySchedule;
 import com.aresstack.aitrader.application.daily.DailySources;
 import com.aresstack.aitrader.application.daily.DailyTools;
 import com.aresstack.aitrader.application.daily.DeskDailySources;
+import com.aresstack.aitrader.application.daily.ReportCard;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.search.ProgramSearch;
+import com.aresstack.aitrader.application.today.TodayCards;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.ResearchSetup;
@@ -54,7 +57,29 @@ public final class DailyFeature {
         services.provide(Newsroom.class, room[0]);
         DailyTools.register(setup.tools(), reports, DailyDesks.ZONE);
         services.find(ProgramSearch.class).ifPresent(search -> offer(search, room[0]));
+        services.find(TodayCards.class).ifPresent(cards -> cards.register(card(room[0])));
         room[0].start();
+    }
+
+    /** The report of the time of day on the page "Heute". */
+    private static ReportCard card(Newsroom room) {
+        return new ReportCard(new ReportCard.Room() {
+            @Override public DailyReports reports() {
+                return room.begun();
+            }
+
+            @Override public boolean possible() {
+                return room.possible();
+            }
+
+            @Override public boolean writing() {
+                return room.writing();
+            }
+
+            @Override public int minutes(DailyReport report) {
+                return ReportScript.of(report).minutes();
+            }
+        });
     }
 
     /** The four reports in the search of the title bar, right after the windows. */

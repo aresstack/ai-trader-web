@@ -45,8 +45,10 @@ public record DailyDraft(DailyKind kind, List<DailyFact> facts, List<DailyPart> 
 
     /** Statements of one part a language model gets; the rest is evidence the reader can look up. */
     private static final int MOST_PER_PART = 16;
-    /** Two minutes read aloud. Whatever goes beyond is left to the evidence. */
-    private static final int MOST_WORDS = 290;
+    /** With the headings two minutes read aloud, and one to read. Whatever goes beyond is left to the evidence. */
+    private static final int MOST_WORDS = 275;
+    /** Lines up to this rank go first. */
+    private static final int MINOR = 6;
 
     /**
      * @param due     points earlier reports named for today
@@ -95,15 +97,24 @@ public record DailyDraft(DailyKind kind, List<DailyFact> facts, List<DailyPart> 
         return new DailyDraft(in.kind(), List.copyOf(facts), List.copyOf(parts), outlook.points(), outcomes, List.copyOf(musts));
     }
 
-    /** Leaves out what the reader would miss least until the report can be read aloud in two minutes. */
+    /**
+     * Leaves out what the reader would miss least until the report can be read aloud in two minutes: first what matters
+     * little anyway, and where a full depot takes the room, all but one line of what may be short.
+     */
     private static void shorten(List<PartDraft> drafts) {
+        shorten(drafts, MINOR, false);
+        shorten(drafts, Integer.MAX_VALUE, true);
+    }
+
+    /** @param highest lines that matter more than this stay */
+    private static void shorten(List<PartDraft> drafts, int highest, boolean tight) {
         while (drafts.stream().mapToInt(DailyDraft::words).sum() > MOST_WORDS) {
             PartDraft from = null;
             PartDraft.Line least = null;
             for (PartDraft draft : drafts) {
-                if (draft.lines().size() <= kept(draft.section())) continue;
+                if (draft.lines().size() <= kept(draft.section(), tight)) continue;
                 for (PartDraft.Line line : draft.lines()) {
-                    if (line.must() || least != null && line.rank() > least.rank()) continue;
+                    if (line.must() || line.rank() > highest || least != null && line.rank() > least.rank()) continue;
                     // Of two that matter alike the longer one makes more room.
                     if (least != null && line.rank() == least.rank() && line.words() <= least.words()) continue;
                     from = draft;
@@ -115,9 +126,13 @@ public record DailyDraft(DailyKind kind, List<DailyFact> facts, List<DailyPart> 
         }
     }
 
-    /** So many lines every part keeps: none of them may be missing from a report. */
-    private static int kept(DailySection section) {
-        return section == DailySection.DATES || section == DailySection.MINE ? 1 : 2;
+    /** So many lines a part keeps. The markets are at least two, and to world affairs belongs what follows from them. */
+    private static int kept(DailySection section, boolean tight) {
+        return switch (section) {
+            case MARKETS, WORLD -> 2;
+            case REVIEW, WATCH -> tight ? 1 : 2;
+            case MINE, DATES -> 1;
+        };
     }
 
     private static int words(PartDraft draft) {
