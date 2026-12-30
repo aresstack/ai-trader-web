@@ -70,10 +70,18 @@ final class FittedCurve implements ProductCurve {
         double mid = both ? (bid.doubleValue() + ask.doubleValue()) / 2 : known.doubleValue();
         double spread = both ? ask.doubleValue() - bid.doubleValue() : 0;
         if (!both) findings.add(Finding.warning(DerivativeCodes.SPREAD_UNKNOWN, "Nur ein Kurs bekannt: Die Kosten der Spanne fehlen."));
-        Optional<Valuer.Basis> resolved = valuer.basis(terms, inputs, Optional.of(BigDecimal.valueOf(mid)), true, findings);
-        if (resolved.isEmpty()) return Optional.empty();
-        Valuer.Basis basis = resolved.get();
-        if (PricingModel.converts(terms) && basis.fxRate() == null) return Optional.empty();
+        Optional<Valuer.Basis> open = valuer.open(terms, inputs, Optional.of(BigDecimal.valueOf(mid)), true, findings);
+        if (open.isEmpty() || PricingModel.converts(terms) && open.get().fxRate() == null) return Optional.empty();
+        if (terms.type() != ProductType.EXPRESS_CERTIFICATE) return fit(valuer, terms, open.get(), mid, spread, findings);
+        return valuer.kept(new Quoted(terms, open.get(), mid, spread), more -> fit(valuer, terms, open.get(), mid, spread, more), findings);
+    }
+
+    /** What a curve follows from. */
+    record Quoted(DerivativeTerms terms, Valuer.Basis basis, double mid, double spread) {
+    }
+
+    private static Optional<FittedCurve> fit(Valuer valuer, DerivativeTerms terms, Valuer.Basis open, double mid, double spread, List<Finding> findings) {
+        Valuer.Basis basis = valuer.fitted(terms, open, findings);
         double volatility = 0;
         boolean fluctuates = PricingModel.needsVolatility(terms.type()) || terms.type() == ProductType.FACTOR_LONG || terms.type() == ProductType.FACTOR_SHORT;
         if (fluctuates) {

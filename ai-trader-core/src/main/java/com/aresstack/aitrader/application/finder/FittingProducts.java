@@ -4,11 +4,13 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,12 +22,25 @@ import java.util.function.Consumer;
  * Which warrant, knock-out product or certificate fits a share, a target and a day? The one answer for the
  * search window, every suggestion and the advisors; it works without a window.
  *
- * <p>{@link #search} returns at once. The listener is called on a background thread: soon with the first
- * products, again after every further kind, and last with a finished result. Closing the returned
- * subscription ends the search.
+ * <p>{@link #search} returns at once. The listener is called on a background thread: soon with the price of
+ * the underlying and the first products, again after every further kind, and last with a finished result.
+ * Closing the returned subscription ends the search. The latest search goes first when several wait.
  */
 public interface FittingProducts {
     Subscription search(Request request, Consumer<Result> onResult);
+
+    /**
+     * What can be said without asking anybody, from products read some minutes ago; empty when nothing was.
+     * For a target that is being dragged. Calculates for some tenths of a second, so call it on a worker.
+     */
+    default Optional<Result> known(Request request) {
+        return Optional.empty();
+    }
+
+    /** Issuers the provider offers to choose from, as far as its forms were read. */
+    default List<String> issuers() {
+        return List.of();
+    }
 
     /** The issuer whose products are looked for when a request names none; empty for all. */
     default String usualIssuer() {
@@ -39,33 +54,49 @@ public interface FittingProducts {
     /**
      * What is looked for.
      *
-     * @param underlying the share or index
-     * @param families   kinds of products in the wanted order; empty for all that suit the expectation and
-     *                   what the user trades, the preferred ones first
-     * @param issuer     name of the issuer, empty for all; {@code null} for the one the user usually takes
+     * @param underlying  the share or index
+     * @param expectation {@code null} for what the user usually trades: the holding time, stake and loss from
+     *                    "Mein Handel" with a target the price often reaches in that time
+     * @param currency    currency of target and stop, e.g. that of the chart they were drawn in; empty for that of
+     *                    the {@link Result}
+     * @param families    kinds of products in the wanted order; empty for all that suit the expectation and
+     *                    what the user trades, the preferred ones first
+     * @param issuer      name of the issuer, empty for all; {@code null} for the one the user usually takes
      */
-    record Request(Instrument underlying, Expectation expectation, List<ProductFamily> families, String issuer, Limits limits) {
+    record Request(Instrument underlying, View view, Expectation expectation, String currency, List<ProductFamily> families, String issuer, Limits limits) {
         public Request {
             Objects.requireNonNull(underlying, "underlying");
-            Objects.requireNonNull(expectation, "expectation");
+            view = expectation == null ? Objects.requireNonNull(view, "view") : expectation.view();
+            currency = currency == null ? "" : currency.strip();
             families = families == null ? List.of() : List.copyOf(families);
             limits = limits == null ? Limits.NONE : limits;
         }
 
+        /** An expectation with levels in the currency of the {@link Result}, which is usually that of the home exchange. */
         public static Request of(Instrument underlying, Expectation expectation) {
-            return new Request(underlying, expectation, List.of(), null, Limits.NONE);
+            return new Request(underlying, null, expectation, "", List.of(), null, Limits.NONE);
+        }
+
+        /** What the user usually trades, without any figure of their own. */
+        public static Request usual(Instrument underlying, View view) {
+            return new Request(underlying, view, null, "", List.of(), null, Limits.NONE);
+        }
+
+        /** Target and stop are in this currency. */
+        public Request in(String levels) {
+            return new Request(underlying, view, expectation, levels, families, issuer, limits);
         }
 
         public Request of(ProductFamily... wanted) {
-            return new Request(underlying, expectation, List.of(wanted), issuer, limits);
+            return new Request(underlying, view, expectation, currency, List.of(wanted), issuer, limits);
         }
 
         public Request from(String wantedIssuer) {
-            return new Request(underlying, expectation, families, wantedIssuer, limits);
+            return new Request(underlying, view, expectation, currency, families, wantedIssuer, limits);
         }
 
         public Request within(Limits wanted) {
-            return new Request(underlying, expectation, families, issuer, wanted);
+            return new Request(underlying, view, expectation, currency, families, issuer, wanted);
         }
     }
 
@@ -74,7 +105,7 @@ public interface FittingProducts {
      *
      * @param endsAfter       the product ends later than this day or never; {@code null} for no limit
      * @param highestLeverage percent it moves at most when the underlying moves by one; {@code null} for no limit
-     * @param barrierDistance how far the knock-out barrier is away at least, as a part of the price; {@code null} for no limit
+     * @param barrierDistance how far the barrier is away at least, as a part of the price; {@code null} for no limit
      */
     record Limits(LocalDate endsAfter, Double highestLeverage, Double barrierDistance) {
         public static final Limits NONE = new Limits(null, null, null);
@@ -94,23 +125,25 @@ public interface FittingProducts {
     }
 
     /**
-     * @param products the products of every kind looked at, the best one first; kinds in the order asked for
-     * @param share    the share itself with the same money, for comparison; {@code null} while unknown
-     * @param gaps     kinds that have nothing to show
-     * @param inputs   price, volatility and rates everything was worked out with; {@code null} while unknown
-     * @param currency the currency of the underlying's price and of all levels
-     * @param done     kinds looked at so far
-     * @param total    kinds that are looked at
-     * @param message  what is going on or what went wrong, a sentence for the user; may be empty
+     * @param expectation what everything was worked out for, target and stop in {@code currency}; {@code null} while
+     *                    the price of the underlying is unknown
+     * @param products    the products of every kind looked at, the best one first; kinds in the order asked for
+     * @param share       the share itself with the same money, for comparison; {@code null} while unknown
+     * @param gaps        kinds that have nothing to show
+     * @param inputs      price, volatility and rates everything was worked out with; {@code null} while unknown
+     * @param currency    the currency of the underlying's price and of all levels
+     * @param done        kinds looked at so far
+     * @param total       kinds that are looked at
+     * @param message     what is going on or what went wrong, a sentence for the user; may be empty
      */
-    record Result(Request request, State state, Map<ProductFamily, List<FittingProduct>> products, FittingProduct share, List<Gap> gaps,
-                  MarketInputs inputs, String currency, int done, int total, String message, Instant at) {
+    record Result(Request request, State state, Expectation expectation, Map<ProductFamily, List<FittingProduct>> products, FittingProduct share,
+                  List<Gap> gaps, MarketInputs inputs, String currency, int done, int total, String message, Instant at) {
         public Result {
             Objects.requireNonNull(request, "request");
             Objects.requireNonNull(state, "state");
             Map<ProductFamily, List<FittingProduct>> copy = new LinkedHashMap<>();
             if (products != null) products.forEach((family, list) -> copy.put(family, List.copyOf(list)));
-            products = java.util.Collections.unmodifiableMap(copy);
+            products = Collections.unmodifiableMap(copy);
             gaps = gaps == null ? List.of() : List.copyOf(gaps);
             currency = currency == null ? "" : currency;
             message = message == null ? "" : message;
@@ -145,7 +178,8 @@ public interface FittingProducts {
     /** Finds nothing and says so; for parts that run without the finders. */
     static FittingProducts none() {
         return (request, onResult) -> {
-            onResult.accept(new Result(request, State.FAILED, Map.of(), null, List.of(), null, "", 0, 0, "Die Suche nach Produkten ist hier nicht verfügbar.", Instant.now()));
+            onResult.accept(new Result(request, State.FAILED, request.expectation(), Map.of(), null, List.of(), null, "", 0, 0,
+                    "Die Suche nach Produkten ist hier nicht verfügbar.", Instant.now()));
             return () -> { };
         };
     }

@@ -89,6 +89,24 @@ class NewsAndReasonsTest {
                 "a report after the close cannot have moved the session before it");
     }
 
+    @Test void figuresAsExpectedAreNotSaidTwice() {
+        Release report = new Release(TODAY, MarketPhase.BEFORE_OPEN, "Q4 2025", Surprise.AS_EXPECTED, "");
+        var entry = entry(EventKind.EARNINGS_RELEASE, TODAY, MarketPhase.BEFORE_OPEN, EventStatus.CONFIRMED, earnings("0.461", "0.46"));
+        assertEquals("Neue Quartalszahlen, wie erwartet: Gewinn je Aktie 0,46 $",
+                MoveReasons.find(0.4, WINDOW, US, List.of(entry), List.of(report), List.of(), List.of(), null).getFirst().text());
+    }
+
+    @Test void anIndexIsExplainedByItsMembers() {
+        var before = entry(EventKind.EARNINGS_RELEASE, TODAY.minusDays(1), MarketPhase.AFTER_CLOSE, EventStatus.CONFIRMED, earnings("1.00", "0.80"));
+        var tonight = entry(EventKind.EARNINGS_RELEASE, TODAY, MarketPhase.AFTER_CLOSE, EventStatus.CONFIRMED, earnings("1.00", "0.80"));
+        IndexPulse pulse = new IndexPulse("DEMO-IX", "Demo-Index", TODAY, 3, List.of(new IndexPulse.MemberMove("A", "A", -1, null, ""), new IndexPulse.MemberMove("B", "B", -3, null, "")),
+                List.of(new IndexPulse.Section("Banken", 2, -2.0)));
+        var reasons = MoveReasons.ofIndex(-1.1, WINDOW, List.of(before, tonight), pulse, List.of());
+        assertEquals(List.of("Banken (−2 %) fallen am stärksten", "Zahlen von " + before.subject().name()), reasons.stream().map(MoveReasons.Reason::text).toList());
+        assertTrue(MoveReasons.ofIndex(-1.1, new MoveReasons.Window(TODAY, TODAY.plusDays(1), NOW, NOW), List.of(), pulse, List.of()).isEmpty(),
+                "die Bewegungen der Werte von gestern erklären den Index von heute nicht");
+    }
+
     @Test void onlyNewsOfTheSessionCount() {
         List<NewsRanking.Ranked> ranked = NewsRanking.of(List.of(news("old", "2026-03-03T15:00:00Z", "Demo US Corp senkt Prognose"),
                 news("new", "2026-03-04T12:00:00Z", "Demo US Corp: Behörde verbietet Übernahme"),

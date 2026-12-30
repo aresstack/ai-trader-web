@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.OrderFormRules;
 import com.aresstack.aitrader.application.practice.PracticeExit;
 import com.aresstack.aitrader.application.practice.PracticeOrderForms;
 import com.aresstack.aitrader.application.ReviewOrderDraft;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -76,7 +77,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final MarketOverview overview;
     private final ConnectionController connection;
     private final ObservableList<AccountCash> cash;
-    private final ReviewOrderDraft reviewer = new ReviewOrderDraft();
+    private CurrencyRates rates = CurrencyRates.none();
+    private ReviewOrderDraft reviewer = new ReviewOrderDraft();
     private final OrderFormRules rules = new OrderFormRules();
     private final OrderCapabilitiesPort capabilitiesPort;
     private final ChangeListener<ConnectionController.State> connectionListener =
@@ -528,6 +530,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         stop.setId("order-stop");
         type.setId("order-type");
         estimate.setId("order-estimate");
+        estimate.setWrapText(true);
+        available.setWrapText(true);
         bid.setId("order-bid");
         ask.setId("order-ask");
         buy.setId("order-buy");
@@ -751,6 +755,13 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateEstimate();
     }
 
+    /** Exchange rates, so that an order in a foreign currency can be compared with the cash in the account. */
+    public void attachRates(CurrencyRates service) {
+        rates = service;
+        reviewer = new ReviewOrderDraft(service);
+        updateEstimate();
+    }
+
     private void updateTradingNote(Optional<OrderDraft> draft, Optional<BigDecimal> value) {
         if (practising()) {
             // Fee and free pieces of the bank's depot say nothing about the practice account.
@@ -782,7 +793,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void showCosts(EstimateOrderCosts.Preview preview) {
         if (closed) return;
-        costPreview.setText(OrderCostText.describe(preview));
+        costPreview.setText(OrderCostText.describe(preview, rates));
         costPreview.setVisible(!(preview instanceof EstimateOrderCosts.Preview.NotRequested));
     }
 
@@ -980,18 +991,17 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
         updateTradingNote(draft, result.estimatedValue());
-        estimate.setText(result.estimatedValue()
-                .map(value -> "Kurswert ca. " + money(value) + " " + result.currency() + " (ohne Kosten und Steuern)")
-                .orElse(""));
+        estimate.setText(OrderReviewText.value(result).map(value -> "Kurswert ca. " + value + " (ohne Kosten und Steuern)").orElse(""));
     }
 
     private String availableText() {
         Listing listing = picker.listing();
-        if (cash.isEmpty()) return "";
-        String currency = listing == null ? "" : listing.currency();
-        return cash.stream().filter(entry -> entry.amount() != null && currency.equalsIgnoreCase(entry.currency()))
-                .findFirst().map(entry -> "Verfügbares Guthaben: " + money(entry.amount()) + " " + entry.currency())
-                .orElse("");
+        if (listing == null) return "";
+        // An order in a currency the account does not hold is paid from the cash there is.
+        List<AccountCash> stated = cash.stream().filter(entry -> entry.amount() != null).toList();
+        List<AccountCash> matching = stated.stream().filter(entry -> listing.currency().equalsIgnoreCase(entry.currency())).limit(1).toList();
+        return (matching.isEmpty() ? stated : matching).stream().map(entry -> money(entry.amount()) + " " + entry.currency())
+                .reduce((one, other) -> one + ", " + other).map(amounts -> "Verfügbares Guthaben: " + amounts).orElse("");
     }
 
     private void preview() {

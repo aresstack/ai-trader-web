@@ -24,11 +24,16 @@ import com.aresstack.aitrader.application.port.TickHistoryPort;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -68,7 +73,7 @@ public final class DemoBroker implements BrokerSessionPort {
         supply = DemoDataSupply.create(environment);
         market = new DemoAppMarket(supply.market(), environment.clock());
         news = new DemoNews(environment.clock());
-        securityInfo = new DemoSecurityInfo(environment.clock(), this::lastPrice);
+        securityInfo = new DemoSecurityInfo(environment.clock(), this::lastPrice, this::yearEnds);
         derivatives = new DemoDerivatives(supply.market(), environment.clock());
         supply.products(derivatives);
         finders = new DemoDerivativeFinder(environment.clock(), derivatives);
@@ -194,6 +199,19 @@ public final class DemoBroker implements BrokerSessionPort {
     /** Follow the account the application shows, as its account selector does. */
     public void selectAccount(AccountId account) {
         if (account != null && connected) supply.selectAccount(account);
+    }
+
+    /** The last close of every past year, for the price/earnings ratios of those years. */
+    private Map<Integer, BigDecimal> yearEnds(String instrumentId) {
+        Instrument instrument = supply.market().resolve(instrumentId).orElse(null);
+        if (instrument == null || instrument.exchangeIds().isEmpty()) return Map.of();
+        LocalDate today = LocalDate.now(environment.clock());
+        Map<Integer, BigDecimal> closes = new HashMap<>();
+        for (Candle candle : supply.market().load(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst()),
+                new HistoryRequest(LocalDate.of(today.getYear() - 6, 12, 1), AggregationPeriod.ONE_DAY)).candles()) {
+            closes.put(candle.time().atZone(environment.clock().getZone()).getYear(), candle.close());
+        }
+        return closes;
     }
 
     private BigDecimal lastPrice(String instrumentId) {

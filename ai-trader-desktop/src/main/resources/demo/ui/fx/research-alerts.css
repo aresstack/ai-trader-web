@@ -46,3 +46,27 @@
 .notice-row.opens:hover { -fx-background-color: -at-hover; }
 .notice-older { -fx-alignment: center; -fx-padding: 8; -fx-text-fill: -at-text-muted; }
 .notice-older:hover { -fx-text-fill: -at-text; }
+
+/* ── The strip an alarm is entered in ── */
+.alert-input {
+    -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-border-width: 1;
+    -fx-background-radius: 5; -fx-border-radius: 5; -fx-padding: 8 10 10 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 14, 0.05, 0, 3);
+}
+.alert-input .text-field, .alert-input .date-picker { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-padding: 0 6; }
+.alert-input .date-picker { -fx-padding: 0; }
+/* A popup never counts as the active window, so what is selected in it would stay pale. */
+.alert-input .text-field { -fx-highlight-fill: -at-accent; -fx-highlight-text-fill: white; }
+.menu-button.alert-subject { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0; -fx-font-size: 13px; -fx-font-weight: bold; }
+.menu-button.alert-subject:hover, .menu-button.alert-subject:showing { -fx-background-color: -at-hover; -fx-background-radius: 3; }
+.menu-button.alert-subject > .label { -fx-padding: 2 2 2 0; }
+.menu-button.alert-subject > .arrow-button { -fx-padding: 0 5 0 4; }
+.menu-button.alert-subject:disabled { -fx-opacity: 1; }
+.alert-price { -fx-font-size: 13px; -fx-font-weight: bold; }
+.button.alert-offer {
+    -fx-background-color: -at-surface-raised; -fx-border-color: -at-border; -fx-border-radius: 9; -fx-background-radius: 9;
+    -fx-font-size: 11px; -fx-text-fill: -at-text; -fx-padding: 1 8; -fx-cursor: hand; -fx-effect: null;
+}
+.button.alert-offer:hover { -fx-background-color: -at-hover; -fx-border-color: -at-accent; }
+.alert-other { -fx-padding: 3 0 2 0; -fx-border-color: -at-border transparent transparent transparent; }
+.alert-other .icon-button { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
