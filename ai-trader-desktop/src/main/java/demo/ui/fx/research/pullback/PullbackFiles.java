@@ -39,34 +39,46 @@ final class PullbackFiles implements PullbackStore {
      * @param universe  the user's choice; empty follows the time of day
      * @param smallest  falls smaller than this many percent are not listed
      * @param dismissed whether dismissed falls stay in the list
-     * @param divider   share of the window the list takes beside the detail
+     * @param beside    share of the window the list takes beside the detail
+     * @param above     the same where the list stands above the detail
+     * @param reviewed  when the user last looked at what became of the marked falls; null for never
      */
-    record Choices(Optional<PullbackUniverse> universe, PullbackSpan span, double smallest, boolean dismissed, double divider) {
-        static final Choices STANDARD = new Choices(Optional.empty(), PullbackSpan.TODAY, 0, false, 0.56);
+    record Choices(Optional<PullbackUniverse> universe, PullbackSpan span, double smallest, boolean dismissed, double beside, double above, LocalDate reviewed) {
+        private static final double BESIDE = 0.56, ABOVE = 0.4;
+        static final Choices STANDARD = new Choices(Optional.empty(), PullbackSpan.TODAY, 0, false, BESIDE, ABOVE, null);
 
         Choices {
             smallest = Math.max(0, Math.min(50, smallest));
-            divider = divider < 0.2 || divider > 0.85 ? 0.56 : divider;
+            beside = beside < 0.15 || beside > 0.85 ? BESIDE : beside;
+            above = above < 0.15 || above > 0.85 ? ABOVE : above;
         }
 
         Choices with(Optional<PullbackUniverse> chosen) {
-            return new Choices(chosen, span, smallest, dismissed, divider);
+            return new Choices(chosen, span, smallest, dismissed, beside, above, reviewed);
         }
 
         Choices with(PullbackSpan chosen) {
-            return new Choices(universe, chosen, smallest, dismissed, divider);
+            return new Choices(universe, chosen, smallest, dismissed, beside, above, reviewed);
         }
 
         Choices withSmallest(double chosen) {
-            return new Choices(universe, span, chosen, dismissed, divider);
+            return new Choices(universe, span, chosen, dismissed, beside, above, reviewed);
         }
 
         Choices withDismissed(boolean chosen) {
-            return new Choices(universe, span, smallest, chosen, divider);
+            return new Choices(universe, span, smallest, chosen, beside, above, reviewed);
         }
 
-        Choices withDivider(double chosen) {
-            return new Choices(universe, span, smallest, dismissed, chosen);
+        Choices withBeside(double chosen) {
+            return new Choices(universe, span, smallest, dismissed, chosen, above, reviewed);
+        }
+
+        Choices withAbove(double chosen) {
+            return new Choices(universe, span, smallest, dismissed, beside, chosen, reviewed);
+        }
+
+        Choices reviewed(LocalDate day) {
+            return new Choices(universe, span, smallest, dismissed, beside, above, day);
         }
     }
 
@@ -131,7 +143,7 @@ final class PullbackFiles implements PullbackStore {
         if (current == null) {
             current = choices.read().map(data -> new Choices(PullbackUniverse.of(data.path("universe").asText("")),
                     PullbackSpan.of(data.path("span").asText("")).orElse(PullbackSpan.TODAY), data.path("smallest").asDouble(0), data.path("dismissed").asBoolean(false),
-                    data.path("divider").asDouble(0))).orElse(Choices.STANDARD);
+                    data.path("beside").asDouble(0), data.path("above").asDouble(0), day(data.path("reviewed").asText("")))).orElse(Choices.STANDARD);
         }
         return current;
     }
@@ -140,7 +152,16 @@ final class PullbackFiles implements PullbackStore {
         if (changed.equals(choices())) return;
         current = changed;
         write(choices, mapper().createObjectNode().put("universe", changed.universe().map(PullbackUniverse::id).orElse("")).put("span", changed.span().id())
-                .put("smallest", changed.smallest()).put("dismissed", changed.dismissed()).put("divider", changed.divider()));
+                .put("smallest", changed.smallest()).put("dismissed", changed.dismissed()).put("beside", changed.beside()).put("above", changed.above())
+                .put("reviewed", changed.reviewed() == null ? "" : changed.reviewed().toString()));
+    }
+
+    private static LocalDate day(String text) {
+        try {
+            return text.isBlank() ? null : LocalDate.parse(text);
+        } catch (java.time.DateTimeException unreadable) {
+            return null;
+        }
     }
 
     // ---- reading and writing

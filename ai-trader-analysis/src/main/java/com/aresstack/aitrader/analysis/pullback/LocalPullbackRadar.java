@@ -95,8 +95,10 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         }
     }
 
-    /** Rows whose reason is looked for although nobody opened them. */
+    /** Rows whose reason is looked for although nobody opened them; more only for {@link #wish}. */
     static final int SEARCHED = 12;
+    /** So many rows of one list may be wished for. */
+    private static final int MOST_WISHED = 60;
     private static final int MOST_ROWS = 100;
     private static final int MOST_QUOTES = 40;
     private static final int MOST_MARKS = 500;
@@ -156,6 +158,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         private Instant keptUntil = Instant.EPOCH;
         /** The most rows anybody wanted; kept as long as the view, so that whoever comes back finds all of them. */
         private int asked;
+        /** Rows somebody has on screen. */
+        private final Set<String> wished = new HashSet<>();
         private PullbackList latest;
 
         private View(PullbackUniverse universe, PullbackSpan span) {
@@ -264,6 +268,17 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             // Whoever switches back at once finds everything as it was.
             view.keptUntil = clock.instant().plus(LINGER);
             if (view.followers.isEmpty()) hide(view);
+        });
+    }
+
+    @Override public void wish(PullbackUniverse universe, PullbackSpan span, Collection<String> isins) {
+        List<String> rows = List.copyOf(isins);
+        later(() -> {
+            View view = views.get(key(universe, span));
+            if (view == null) return;
+            boolean more = false;
+            for (String isin : rows) if (view.wished.size() < MOST_WISHED) more |= view.wished.add(isin);
+            if (more) refresh(SOON);
         });
     }
 
@@ -699,7 +714,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             MarketBoard.Reading reading = each.board().read(each.stock(), view.span, each.fall(), each.day(), parts.companies(), complete(each.board().home));
             // What moves every other day anyway needs no reason.
             boolean worth = !noLoss(reading) && !view.span.slight(reading.drop().percent());
-            boolean counted = worth && toSearch < SEARCHED;
+            boolean counted = worth && (toSearch < SEARCHED || view.wished.contains(each.stock().stock.isin()));
             CauseDesk.Depth depth = counted ? CauseDesk.Depth.LIGHT : CauseDesk.Depth.MEMORY;
             // The first list is told before anybody is asked, so it stands at once.
             if (worth && view.latest != null) {

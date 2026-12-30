@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +43,13 @@ public interface PullbackRadar {
      * cases, then the reasons; running prices keep it up to date.
      */
     Subscription follow(PullbackUniverse universe, PullbackSpan span, int limit, Consumer<PullbackList> listener);
+
+    /**
+     * Rows somebody is looking at: their reasons are looked for as well. Without a wish the radar only asks about
+     * the largest falls, so that a list nobody scrolls through costs the sources little.
+     */
+    default void wish(PullbackUniverse universe, PullbackSpan span, Collection<String> isins) {
+    }
 
     /** One stock with everything there is to know; empty when it has no price history. Blocking. */
     Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span);
