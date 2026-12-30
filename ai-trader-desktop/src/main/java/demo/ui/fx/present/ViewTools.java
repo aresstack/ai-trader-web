@@ -150,8 +150,7 @@ public final class ViewTools {
                 if (!kind.inMenu() || !host.offers(kind)) continue;
                 text.append("  ").append(kind.id()).append(" · ").append(kind.label());
                 if (kind != kind.window()) text.append(" · ein Reiter im Fenster ").append(kind.window().label());
-                else if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
-                else if (Stagehand.aboutOne(kind)) text.append(" · auch zu einem Wertpapier");
+                else if (Stagehand.aboutOne(kind)) text.append(kind.instrumentBound() ? " · zeigt ein Wertpapier" : " · auch zu einem Wertpapier");
                 text.append('\n');
             }
             text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Wertpapier, beide auch für view_set. "

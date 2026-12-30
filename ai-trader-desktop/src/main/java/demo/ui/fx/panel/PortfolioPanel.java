@@ -78,19 +78,17 @@ final class PortfolioPanel implements WorkspacePanel {
     }
 
     private void prepareOrder(PositionValuation position) {
-        select(position);
-        workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        workspace.execute(order(position));
     }
 
     /** Pre-fill a sale of the held quantity; the order type and limit stay with the user. */
     private void prepareSale(PositionValuation position) {
-        // Only after this position's instrument is selected, so the quantity never lands on another one.
-        select(position).thenAccept(selected -> {
-            if (!selected.ok()) return; // execute() already reported the failure.
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL,
-                    null, position.position().quantity(), null, null, null));
-        });
+        workspace.execute(order(position).with(OrderDraft.Side.SELL, null, position.position().quantity(), null));
+    }
+
+    private static WorkspaceCommand.PrepareOrder order(PositionValuation position) {
+        return position.instrument() != null ? WorkspaceCommand.PrepareOrder.of(position.instrument(), position.listing())
+                : WorkspaceCommand.PrepareOrder.byId(position.position().instrumentId());
     }
 
     @Override public Node node() {

@@ -4,9 +4,7 @@ import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -120,11 +118,8 @@ final class HandOver {
      * @param limit    the price it is offered at, or null
      */
     void order(Paper paper, Instrument underlying, BigDecimal quantity, BigDecimal limit) {
-        with(paper, underlying, (instrument, listing) -> workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).thenAccept(selected -> {
-            if (!selected.ok()) return;
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, quantity, limit, null, null));
-        }));
+        with(paper, underlying, (instrument, listing) -> workspace.execute(
+                WorkspaceCommand.PrepareOrder.of(instrument, listing).with(OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, quantity, limit)));
     }
 
     boolean practice() {

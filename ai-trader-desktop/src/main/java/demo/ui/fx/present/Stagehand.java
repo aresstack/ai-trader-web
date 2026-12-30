@@ -124,9 +124,9 @@ public final class Stagehand {
         return program(kind) || guided(kind).isPresent() || kind(kind).filter(host::offers).isPresent();
     }
 
-    /** Whether a window of this kind can be opened at a security. */
+    /** Whether a window of this kind can be opened at a security. What an order is for only the user chooses. */
     static boolean aboutOne(PanelKind kind) {
-        return kind.instrumentBound() || ABOUT_ONE.contains(kind);
+        return operable(kind) && (kind.instrumentBound() || ABOUT_ONE.contains(kind));
     }
 
     /** Whether controls may be set, rows selected and buttons pressed in windows of this kind. */
