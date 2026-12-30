@@ -30,6 +30,9 @@ import java.util.Objects;
 public record Outcome(int days, int cases, int dates, double mean, double median, double higher, double usualMean,
                       double usualHigher, double low, double high, double anyDay, int checkCases, double checkAdvantage,
                       Verdict verdict) {
+    /** With fewer cases nothing is said about a signal, however clear they look. */
+    public static final int FEWEST_CASES = 30;
+
     public Outcome {
         Objects.requireNonNull(verdict, "verdict");
     }

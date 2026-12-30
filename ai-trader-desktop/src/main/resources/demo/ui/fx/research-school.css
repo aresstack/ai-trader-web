@@ -1,1 +1,101 @@
 /* Styles of the package demo.ui.fx.research.school only; every rule starts below .school. */
+
+/* ── The three areas ────────────────────────────────────── */
+.school { -fx-background-color: -at-surface; }
+.school .school-tabs > .tab-header-area { -fx-padding: 4 10 0 10; }
+.school .school-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.school .school-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; -fx-padding: 4 14 6 14; }
+.school .school-tabs > .tab-header-area > .headers-region > .tab:hover { -fx-background-color: -at-hover; }
+.school .school-tabs > .tab-header-area > .headers-region > .tab .tab-label { -fx-font-size: 13px; -fx-text-fill: -at-text-muted; }
+.school .school-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-accent transparent; }
+.school .school-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label { -fx-text-fill: -at-text; -fx-font-weight: bold; }
+.school .school-tabs > .tab-header-area > .headers-region > .tab .focus-indicator { -fx-border-color: transparent; }
+.school .school-tabs > .tab-content-area { -fx-background-color: transparent; }
+
+/* ── Text to read ───────────────────────────────────────── */
+.school .article { -fx-spacing: 9; }
+.school .article-title { -fx-font-size: 18px; -fx-font-weight: bold; }
+.school .article-text { -fx-font-size: 13px; -fx-line-spacing: 2; }
+.school .article-note { -fx-text-fill: -at-text-muted; -fx-font-size: 12px; }
+.school .article-heading { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-padding: 8 0 0 0; }
+.school .article-box { -fx-background-color: -at-surface-raised; -fx-background-radius: 5; -fx-border-color: -at-border; -fx-border-radius: 5; -fx-padding: 9 12 10 12; -fx-spacing: 3; }
+.school .box-heading { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.school .article-links, .school .article-actions { -fx-hgap: 6; -fx-vgap: 6; -fx-alignment: center-left; }
+.school .article-actions { -fx-padding: 4 0 2 0; }
+.school .article-sources { -fx-padding: 12 0 0 0; -fx-spacing: 1; }
+.school .article-sources .hyperlink { -fx-padding: 0; -fx-font-size: 11px; -fx-text-fill: -at-accent; -fx-border-color: transparent; }
+.school .article-steps { -fx-spacing: 7; }
+.school .article-step { -fx-spacing: 9; }
+.school .step-number { -fx-min-width: 20; -fx-min-height: 20; -fx-max-height: 20; -fx-alignment: center; -fx-background-color: -at-accent-soft; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: bold; }
+.school .button.primary { -fx-font-size: 13px; -fx-padding: 5 14 5 12; -fx-graphic-text-gap: 6; }
+.school .button.primary .icon { -fx-stroke: white; }
+.school .button.school-link { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border; -fx-background-radius: 11; -fx-border-radius: 11; -fx-padding: 3 11 3 11; }
+.school .button.school-link:hover { -fx-border-color: -at-accent; }
+.school .button.school-back { -fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: -at-text-muted; -fx-padding: 8 12 0 19; }
+.school .button.school-back:hover { -fx-text-fill: -at-accent; }
+
+/* ── A list with its page: glossary, instructions ───────── */
+.school .shelf { -fx-background-color: transparent; -fx-padding: 0; }
+.school .shelf > .split-pane-divider { -fx-background-color: -at-border; -fx-padding: 0 0.5 0 0.5; }
+.school .page-content { -fx-padding: 12 20 24 20; }
+.school .page-scroll { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.school .entries { -fx-padding: 8 0 0 0; -fx-spacing: 6; }
+.school .entries .list-cell { -fx-padding: 5 8 5 14; -fx-font-size: 12px; -fx-graphic-text-gap: 7; }
+.school .entries .list-cell.section { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-faint; -fx-padding: 9 8 2 14; }
+.school .entries .list-cell:empty { -fx-padding: 0; }
+
+/* ── Lessons ────────────────────────────────────────────── */
+.school .learn-head { -fx-padding: 12 16 12 16; -fx-background-color: -at-surface-raised; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.school .next-lesson { -fx-spacing: 14; }
+.school .next-title { -fx-font-size: 17px; -fx-font-weight: bold; }
+.school .courses { -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 0 1 0 0; -fx-padding: 6 0 6 0; }
+.school .courses .list-cell { -fx-padding: 6 10 6 13; -fx-border-color: transparent; -fx-border-width: 0 0 0 3; }
+.school .courses .list-cell:filled:selected, .school .courses .list-cell:filled:selected:hover { -fx-background-color: -at-accent-soft; -fx-border-color: transparent transparent transparent -at-accent; }
+.school .course-line { -fx-spacing: 8; }
+.school .course-title { -fx-font-size: 13px; }
+.school .lessons { -fx-padding: 14 12 18 8; -fx-spacing: 2; }
+.school .lessons-top { -fx-padding: 0 8 8 10; -fx-spacing: 2; }
+.school .lesson-row { -fx-padding: 8 8 8 10; -fx-spacing: 12; -fx-background-radius: 5; -fx-cursor: hand; }
+.school .lesson-row:hover { -fx-background-color: -at-hover; }
+.school .lesson-title { -fx-font-size: 13px; -fx-font-weight: bold; }
+.school .lesson-sign { -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-background-radius: 12; -fx-border-radius: 12; -fx-border-color: -at-border-strong; }
+.school .lesson-sign .label { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.school .lesson-sign.done { -fx-background-color: -at-accent; -fx-border-color: -at-accent; }
+.school .lesson-sign.done .icon { -fx-stroke: white; }
+.school .lesson-sign.known { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
+.school .lesson-sign.known .icon { -fx-stroke: -at-accent; }
+.school .reading { -fx-padding: 0 20 24 0; }
+.school .reading > .article { -fx-padding: 8 0 0 20; }
+.school .lesson-picture { -fx-background-color: -at-surface; -fx-border-color: -at-border; -fx-border-radius: 5; -fx-background-radius: 5; -fx-padding: 8; }
+
+/* ── Questions ──────────────────────────────────────────── */
+.school .round { -fx-spacing: 8; }
+.school .round-top { -fx-spacing: 8; }
+.school .round-top .article-heading { -fx-padding: 0; }
+.school .round-bottom { -fx-spacing: 8; -fx-alignment: center-left; }
+.school .question-card { -fx-spacing: 6; }
+.school .question { -fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 0 0 3 0; }
+.school .button.answer { -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-background-radius: 5; -fx-border-radius: 5; -fx-padding: 6 11 6 11; }
+.school .button.answer:hover { -fx-border-color: -at-accent; -fx-background-color: -at-accent-soft; }
+.school .answer-line { -fx-spacing: 9; }
+.school .answer-text { -fx-font-size: 13px; }
+.school .answer-sign { -fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; -fx-background-radius: 9; -fx-border-radius: 9; -fx-border-color: -at-border-strong; }
+.school .answer-box { -fx-spacing: 3; }
+.school .answer-box.current .answer-sign, .school .answer-box.right .answer-sign { -fx-background-color: -at-accent; -fx-border-color: -at-accent; }
+.school .answer-box.current .answer-sign .icon, .school .answer-box.right .answer-sign .icon { -fx-stroke: white; }
+.school .answer-box.right .button.answer { -fx-border-color: -at-accent; -fx-background-color: -at-accent-soft; }
+.school .answer-box.passed { -fx-opacity: 0.6; }
+.school .because { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; -fx-padding: 0 11 5 39; }
+
+/* ── Calculators ────────────────────────────────────────── */
+.school .calculator-form { -fx-hgap: 14; -fx-vgap: 7; -fx-padding: 4 0 4 0; }
+.school .calculator-form .label { -fx-font-size: 13px; }
+.school .calculator-field { -fx-spacing: 6; }
+.school .calculator-field .text-field { -fx-font-size: 13px; }
+.school .calculator-field .text-field:invalid { -fx-border-color: -at-warn; }
+.school .result { -fx-spacing: 5; }
+.school .result-figure { -fx-font-size: 24px; -fx-font-weight: bold; }
+.school .result-sentence { -fx-font-size: 13px; }
+.school .loss-table { -fx-spacing: 4; -fx-padding: 8 0 0 0; }
+.school .loss-row { -fx-spacing: 9; -fx-alignment: center-left; }
+.school .loss-bar { -fx-background-color: -at-accent; -fx-background-radius: 2; -fx-min-height: 9; -fx-max-height: 9; -fx-opacity: 0.75; }

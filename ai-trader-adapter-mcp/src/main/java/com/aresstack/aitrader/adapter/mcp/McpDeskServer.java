@@ -3,6 +3,7 @@ package com.aresstack.aitrader.adapter.mcp;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolSchema;
 import org.noear.solon.Solon;
 import org.noear.solon.ai.chat.content.ImageBlock;
 import org.noear.solon.ai.chat.tool.FunctionToolDesc;
@@ -10,7 +11,6 @@ import org.noear.solon.ai.chat.tool.ToolResult;
 import org.noear.solon.ai.mcp.server.McpServerEndpointProvider;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Type;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
@@ -78,20 +78,8 @@ public final class McpDeskServer implements AutoCloseable {
     }
 
     private static FunctionToolDesc describe(DeskTool tool) {
-        FunctionToolDesc description = new FunctionToolDesc(tool.name()).description(tool.description());
-        for (DeskTool.Parameter parameter : tool.parameters()) {
-            description.paramAdd(parameter.name(), type(parameter.kind()), parameter.required(), parameter.description());
-        }
-        description.doHandle(arguments -> convert(tool.handler().call(arguments == null ? Map.of() : arguments)));
-        return description;
-    }
-
-    private static Type type(DeskTool.Kind kind) {
-        return switch (kind) {
-            case TEXT -> String.class;
-            case NUMBER -> Double.class;
-            case FLAG -> Boolean.class;
-        };
+        return new FunctionToolDesc(tool.name()).description(tool.description()).inputSchema(ToolSchema.of(tool))
+                .doHandle(arguments -> convert(tool.handler().call(arguments == null ? Map.of() : arguments)));
     }
 
     private static Object convert(DeskToolResult result) {

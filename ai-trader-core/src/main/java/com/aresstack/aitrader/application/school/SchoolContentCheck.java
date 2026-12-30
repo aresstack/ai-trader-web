@@ -7,7 +7,9 @@ import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.HowTo;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
+import com.aresstack.aitrader.domain.school.PathQuestion;
 import com.aresstack.aitrader.domain.school.WindowHelp;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -71,6 +73,7 @@ public final class SchoolContentCheck {
         terms();
         howTos();
         windows();
+        path();
         return List.copyOf(problems);
     }
 
@@ -88,6 +91,31 @@ public final class SchoolContentCheck {
                 if (before != null) wrong(where, "Die Lektion „" + lesson + "“ steht zweimal in den Kursen.");
             }
         }
+    }
+
+    private void path() {
+        Set<String> courses = new HashSet<>();
+        content.courses().forEach(course -> courses.add(course.id()));
+        for (int index = 0; index < content.path().size(); index++) {
+            String where = "path.json, Frage " + (index + 1);
+            PathQuestion question = content.path().get(index);
+            for (PathQuestion.Choice choice : question.choices()) {
+                for (String course : choice.courses()) if (!courses.contains(course)) wrong(where, "Einen Kurs „" + course + "“ gibt es nicht.");
+                Set<String> known = switch (question.about()) {
+                    case GOAL -> Set.of();
+                    case EXPERIENCE -> names(TraderProfile.Experience.values());
+                    case PRODUCTS -> names(TraderProfile.Product.values());
+                };
+                if (question.about() != PathQuestion.About.GOAL && choice.means().isEmpty()) wrong(where, "Zur Antwort „" + choice.text() + "“ fehlt „means“.");
+                for (String means : choice.means()) if (!known.contains(means)) wrong(where, "„means“ kennt „" + means + "“ nicht. Zur Wahl: " + String.join(", ", new java.util.TreeSet<>(known)) + ".");
+            }
+        }
+    }
+
+    private static Set<String> names(Enum<?>[] values) {
+        Set<String> names = new HashSet<>();
+        for (Enum<?> value : values) names.add(value.name());
+        return names;
     }
 
     private void lesson(Lesson lesson) {

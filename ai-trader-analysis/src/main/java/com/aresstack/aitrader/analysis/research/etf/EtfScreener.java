@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.research.etf;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.research.etf.EtfSourcePort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.domain.Instrument;
@@ -35,6 +36,7 @@ public final class EtfScreener {
     private final Clock clock;
     private final Map<String, EtfSourcePort.Result> lastValid = new ConcurrentHashMap<>();
     private final EtfMasterData master;
+    private final CurrencyRates rates;
 
     /**
      * @param broker the broker's search for the tradability check of external products; {@code null} leaves them unchecked
@@ -48,10 +50,16 @@ public final class EtfScreener {
      *               {@link #complete} reads the missing ones. {@code null} leaves products as their sources state them
      */
     public EtfScreener(List<EtfSourcePort> sources, InstrumentSearchPort broker, Clock clock, EtfMasterData master) {
+        this(sources, broker, clock, master, CurrencyRates.none());
+    }
+
+    /** @param rates compare a fund volume in dollars with a minimum in euros */
+    public EtfScreener(List<EtfSourcePort> sources, InstrumentSearchPort broker, Clock clock, EtfMasterData master, CurrencyRates rates) {
         this.sources = List.copyOf(sources);
         this.broker = broker;
         this.clock = clock;
         this.master = master;
+        this.rates = rates;
     }
 
     /** Whether {@link #complete} would read master data for this screening now. */
@@ -95,7 +103,7 @@ public final class EtfScreener {
         List<EtfScreening.Row> rows = new ArrayList<>();
         for (EtfScreening.Row row : screening.rows()) {
             EtfProduct product = master.apply(row.product());
-            rows.add(new EtfScreening.Row(product, EtfMatcher.match(product, screening.profile()), row.tradability()));
+            rows.add(new EtfScreening.Row(product, EtfMatcher.match(product, screening.profile(), rates), row.tradability()));
         }
         return new EtfScreening(screening.profile(), rows, reports, clock.instant());
     }
@@ -169,7 +177,7 @@ public final class EtfScreener {
             }
             // Master data kept from earlier readings completes the row at once.
             if (master != null) shown = master.apply(shown);
-            rows.add(new EtfScreening.Row(shown, EtfMatcher.match(shown, profile), tradability));
+            rows.add(new EtfScreening.Row(shown, EtfMatcher.match(shown, profile, rates), tradability));
         }
         if (master != null) {
             List<String> isins = rows.stream().map(row -> row.product().isin()).filter(isin -> !isin.isEmpty()).distinct().toList();

@@ -1,5 +1,6 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Spotlight;
@@ -53,6 +54,11 @@ public final class DemoDesk implements AutoCloseable {
 
     public Stage stage() {
         return stage;
+    }
+
+    /** What the features of the running program offer each other. */
+    public ResearchServices services() {
+        return application.context().research();
     }
 
     /** Calls one of the desk's tools as a model would. */

@@ -67,6 +67,12 @@ final class TestMarket implements TradingData {
         return this;
     }
 
+    /** Make another listing known, e.g. one in dollars. */
+    TestMarket listing(Listing listing) {
+        listings.add(listing);
+        return this;
+    }
+
     /** Replace the bars of a listing and interval. */
     TestMarket bars(Listing listing, AggregationPeriod period, List<Candle> candles) {
         bars.put(listing.id().value() + '/' + period, List.copyOf(candles));

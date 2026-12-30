@@ -25,15 +25,15 @@ import java.util.Map;
 import java.util.Optional;
 
 /** Invented shares, prices and sources for the tests of the ideas. */
-final class IdeaFixtures {
+public final class IdeaFixtures {
     /** A Tuesday; Xetra closed at 17:30. */
-    static final LocalDate TODAY = LocalDate.of(2026, 3, 10);
-    static final Instant EVENING = Instant.parse("2026-03-10T18:00:00Z");
+    public static final LocalDate TODAY = LocalDate.of(2026, 3, 10);
+    public static final Instant EVENING = Instant.parse("2026-03-10T18:00:00Z");
 
     private IdeaFixtures() {
     }
 
-    static IdeaSecurity share(String letter, String sector) {
+    public static IdeaSecurity share(String letter, String sector) {
         return new IdeaSecurity("XX000000000" + letter, "demo-" + letter, "DEM" + letter, "Demo " + letter + " AG", "EUR", "de", sector);
     }
 
@@ -42,7 +42,7 @@ final class IdeaFixtures {
     }
 
     /** Trading days up to and including the last one, oldest first; weekends are left out. */
-    static List<LocalDate> sessions(LocalDate last, int count) {
+    public static List<LocalDate> sessions(LocalDate last, int count) {
         List<LocalDate> days = new ArrayList<>();
         for (LocalDate day = last; days.size() < count; day = day.minusDays(1)) {
             if (day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY) days.add(0, day);
@@ -50,16 +50,16 @@ final class IdeaFixtures {
         return days;
     }
 
-    static DailyBar bar(LocalDate day, double open, double high, double low, double close) {
+    public static DailyBar bar(LocalDate day, double open, double high, double low, double close) {
         return new DailyBar(day, d(open), d(high), d(low), d(close), d(500_000));
     }
 
-    static BigDecimal d(double value) {
+    public static BigDecimal d(double value) {
         return BigDecimal.valueOf(value);
     }
 
     /** That many quiet days at one price, ending on a day. */
-    static List<DailyBar> flat(LocalDate last, int count, double price) {
+    public static List<DailyBar> flat(LocalDate last, int count, double price) {
         List<DailyBar> bars = new ArrayList<>();
         for (LocalDate day : sessions(last, count)) bars.add(bar(day, price, price * 1.005, price * 0.995, price));
         return bars;
