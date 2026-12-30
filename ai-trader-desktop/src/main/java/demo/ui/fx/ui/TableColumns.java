@@ -105,7 +105,7 @@ public final class TableColumns {
     private final Map<TableColumnBase<?, ?>, Boolean> watched = new java.util.WeakHashMap<>();
     private int optional;
     private boolean scrolls;
-    /** The columns that tell what a row is about, the most welcome first; see {@link #scrolls}. */
+    /** The columns that tell what a row is about, the most welcome first; see {@link #names}. */
     private List<TableColumnBase<?, ?>> naming = List.of();
     /** How far such a column has to be moved to stay at the left edge while the others are scrolled sideways. */
     private final Map<TableColumnBase<?, ?>, javafx.beans.property.DoubleProperty> pinned = new java.util.IdentityHashMap<>();
@@ -179,14 +179,22 @@ public final class TableColumns {
     }
 
     /**
-     * Whatever is switched on stays: where the room does not suffice, the table is scrolled sideways. For tables in which
-     * the user looks things up, like the depot. Only among these columns, which all tell what a row is about, one is enough:
-     * the first named one that is wanted stays, still at the left edge when it is the first of the table, and the others
-     * leave before anything has to be scrolled. The last of them cannot be switched off.
+     * These columns all tell what a row is about, e.g. WKN, name and ISIN; the first named is the most welcome. One of them
+     * is always there: the last one cannot be switched off, and where the room does not suffice, the first wanted one stays
+     * while the others may leave.
      */
-    public TableColumns scrolls(TableColumnBase<?, ?>... names) {
-        scrolls = true;
+    public TableColumns names(TableColumnBase<?, ?>... names) {
         naming = List.of(names);
+        return changed();
+    }
+
+    /**
+     * Whatever is switched on stays: where the room does not suffice, the table is scrolled sideways. For tables in which
+     * the user looks things up, like the depot. Only of the {@link #names} those that say it once more leave before anything
+     * has to be scrolled; the one that stays stands still at the left edge when it is the first column.
+     */
+    public TableColumns scrolls() {
+        scrolls = true;
         return changed();
     }
 
@@ -293,7 +301,7 @@ public final class TableColumns {
     }
 
     private void pinning(TableColumnBase<?, ?> name, boolean on) {
-        for (Node node : table.lookupAll(".table-cell")) if (node.hasProperties() && node.getProperties().get(PINNED_STYLE) == name) pinning(node, on);
+        for (Node node : table.lookupAll(".indexed-cell")) if (node.hasProperties() && node.getProperties().get(PINNED_STYLE) == name) pinning(node, on);
     }
 
     /** Only while the table is scrolled the cell lies above the others and hides them. */
@@ -598,6 +606,7 @@ public final class TableColumns {
             boolean lead = k == 0 && !anyNamed;
             // What the user has asked for is worth more than what came by itself, among each other as named.
             int rank = spec.rank == 0 || spec.rank < 0 && lead ? 0 : (spec.rank > 0 ? spec.rank : UNNAMED + k) + (spec.asked ? 0 : ASKED);
+            if (naming.contains(column)) rank = column == naming.stream().filter(columns::contains).findFirst().orElse(null) ? 0 : Math.max(rank, 1);
             double header = TextWidths.of(title(column), TITLE_FONT) + TITLE_PADDING + (grid.sorted(column) ? ARROW : 0);
             double content = Math.max(spec.content, spec.seen);
             // Columns of nodes only know their width once they were drawn; until then what the application set counts.

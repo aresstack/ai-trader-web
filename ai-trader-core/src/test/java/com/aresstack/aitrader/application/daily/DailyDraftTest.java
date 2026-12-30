@@ -87,6 +87,33 @@ class DailyDraftTest {
     }
 
     @Test
+    void aBarrierInAnotherCurrencyIsComparedWithThePriceTheWarrantKnows() {
+        DailyInputs.Value morning = knockOutInKroner("384.00");
+        DailyDraft draft = DailyFixtures.draft(DailyFixtures.with(DailyFixtures.morning(), List.of(morning)));
+        WatchPoint barrier = draft.points().stream().filter(point -> point.kind() == WatchPoint.Kind.HOLDS_ABOVE).findFirst().orElseThrow();
+        assertEquals("die Marke von 372,00 DKK", DailyText.plain(barrier.expected()));
+
+        says(evening(barrier, knockOutInKroner("390.00")), "Demo Nordisk A/S hat die Marke von 372,00 DKK gehalten und steht bei 390,00 DKK.");
+        says(evening(barrier, knockOutInKroner("370.50")), "Demo Nordisk A/S ist unter die Marke von 372,00 DKK gefallen und steht bei 370,50 DKK.");
+        // The product is gone and with it the price in kroner; the euros of the home market say nothing about the mark.
+        says(evening(barrier, morning.underlying()), "Demo Nordisk A/S: Zum Vergleich fehlt ein Kurs.");
+    }
+
+    private static String evening(WatchPoint point, DailyInputs.Value own) {
+        return DailyFixtures.text(DailyFixtures.draft(DailyFixtures.with(DailyFixtures.evening(), List.of(own)), List.of(point), List.of()));
+    }
+
+    /** A knock-out with its barrier in kroner on a share the program follows in Germany, in euros. */
+    private static DailyInputs.Value knockOutInKroner(String price) {
+        DailyInputs.Value kroner = DailyFixtures.share("i9", "Demo Nordisk A/S", "DK000DEMO091", "DEMON", "DK", false, price, "DKK", -0.4, -1.2, 1.1, null);
+        DailyInputs.Value product = DailyFixtures.warrant(kroner, 210, "372.00");
+        DailyInputs.Value euros = DailyFixtures.share("i9", "Demo Nordisk A/S", "DK000DEMO091", "DEMON", "DK", false, "51.50", "EUR", -0.4, -1.2, 1.1, null);
+        return new DailyInputs.Value(product.key(), product.name(), product.isin(), product.symbol(), product.country(), product.held(), product.price(), product.currency(), product.session(),
+                product.running(), product.early(), product.percent(), product.week(), product.usual(), product.low(), product.causes(), product.product(), euros, product.advice(), product.source(),
+                product.at());
+    }
+
+    @Test
     void aSentenceEndsOnceAlsoBehindAnAbbreviation() {
         EventDetails.Reading before = new EventDetails.Reading(new BigDecimal("128"), "Tsd.", "Jan");
         DailyInputs in = DailyFixtures.withDates(DailyFixtures.morning(), DailyFixtures.appointments(DailyFixtures.entry("jobs", EventKind.ECONOMIC_RELEASE, EventSubject.country("US"),

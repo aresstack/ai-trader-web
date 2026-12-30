@@ -133,7 +133,7 @@ Marktübersicht.
 - **1.1.0** `BrokerOrderState` trägt zusätzlich `limit` (Limit der Order, sonst ihr Stop, sonst
   `null`). Der bisherige Konstruktor mit sieben Argumenten bleibt. Neu: `open()` und
   `reservedValue()` (gebundener Betrag einer offenen Kauforder; leer, wenn kein Preis bekannt ist).
-  Neu für die Marktrecherche: `ResearchServices`, `ResearchFocus`, acht weitere Panel-Arten,
+  Neu für die Marktrecherche: `ResearchServices`, `ResearchFocus` (seit Dezember 2026 entfallen), acht weitere Panel-Arten,
   Modul `ai-trader-adapter-finviz`; siehe `ownership.md`.
   Ohne Versionssprung ergänzt: `ProductType.tariffGroup()` und `ProductType.tariffGroupOf(text)`
   als die eine Zuordnung von Produkttyp zu Tarifgruppe (Optionsschein, Zertifikat, Aktie); Modul

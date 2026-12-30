@@ -90,6 +90,10 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 - `brief(link)`: „Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)“, für Menüs und Listen mit mehreren Scheinen
 - `kind(link)`: nur „Discount-Call 78,00 €“, wenn Tag und WKN schon daneben stehen
 
+`ProductFigures.of(situation)` liefert dazu die benannten Zahlen („Zeitwert je Tag“, „Gewinnschwelle“, „Knock-out“, „Hebel“ …), je
+mit Text, Erklärung für den Tooltip und Vorzeichen für die Farbe. Was sich nicht berechnen lässt, steht als „–“ da und sagt im
+Tooltip, warum. Eine Tabelle oder ein Werkzeug nimmt diese Texte und schreibt keine eigenen.
+
 ## Die kleine Ansicht
 
 `ProductView` (`demo.ui.fx.research.product`) zeigt das alles in jedem Fenster:
@@ -201,6 +205,25 @@ selbst auf und sucht, sonst mit einem Klick. Die Tabelle „was wäre, wenn“ b
 mehr bringt. „Verkaufen“ und „Kaufen“ füllen nur die Order aus, im Konto, das gerade gewählt ist (`ProductOrders`). Ist der
 alte Schein verkauft, bietet eine Meldung den Kauf des Nachfolgers an.
 „Mehr …“ öffnet das Fenster der [Suche](../oberflaeche/derivate-finden.md) mit denselben Grenzen (`ProductSuccessors.request`).
+
+## Was die Berater dazu können
+
+`ProductTools` (`application/product`) sind drei Werkzeuge des Themas `product`. Sie lesen dieselben Dienste wie die Fenster, ein
+Modell rechnet also nie selbst. Ein Papier nennen sie mit Name, WKN oder ISIN; nennt das Modell die Aktie, sind die Scheine des
+Nutzers darauf gemeint, ohne Angabe alle, auch die im Übungskonto.
+
+| Werkzeug | Antwortet auf |
+|---|---|
+| `product_read` | Wie steht mein Schein da? Bedingungen, Bestand, der Satz zur Lage, nächste Quartalszahlen, Kennzahlen, „was wäre, wenn“ |
+| `product_what_if` | Was wird daraus, wenn die Aktie 5 % fällt (`change_percent`) oder bei 95 € steht (`price`)? Und wo muss sie stehen, damit der Schein 2 € bringt (`product_price`)? |
+| `product_switch` | Halten, verkaufen oder wechseln? Die drei Wege nebeneinander, mit bis zu drei Nachfolgern und den Kosten |
+
+Mit `show` legt der Berater dem Nutzer die Karte „Lage des Scheins“ auf den Bildschirm. Keines der Werkzeuge füllt eine Order aus.
+
+Im leeren Eingabefeld des Beraterfensters stehen Fragen zu dem Schein, den der Nutzer gerade ansieht, in der Watchlist oder im
+Depot angeklickt oder mit „Berater fragen“ angehängt hat: „Aktie fällt?“ und „Halten oder wechseln?“, bei einem Schein, den er
+nicht hat, „Gibt es Besseres?“. Die Worte richten sich nach dem Papier: Bei einem Put heißt es „Aktie steigt?“, bei einem Turbo auf
+einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit der Frage die Bedingungen und die WKN.
 
 ## Hinweise zu eigenen Scheinen
 

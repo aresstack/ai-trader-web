@@ -1,9 +1,10 @@
 package demo.ui.fx.research.product;
 
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.product.ProductFigures;
+import com.aresstack.aitrader.domain.product.ProductFigures.Figure;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductText;
-import demo.ui.fx.research.product.ProductPicture.Figure;
 import demo.ui.fx.ui.CompactComboBox;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -86,7 +87,7 @@ final class ProductWhatIf extends FlowPane {
             if (!key.equals(about)) {
                 about = key;
                 given = underlying;
-                underlying.setText(next.underlying().map(now -> ProductPicture.number(now, 2)).orElse(""));
+                underlying.setText(next.underlying().map(now -> ProductFigures.number(now, 2)).orElse(""));
             }
         } finally {
             writing = false;
@@ -107,8 +108,8 @@ final class ProductWhatIf extends FlowPane {
         boolean forwards = given == underlying;
         Optional<BigDecimal> asked = typed(given);
         Optional<BigDecimal> found = asked.flatMap(value -> forwards ? situation.priceAt(value, day.getValue()) : situation.underlyingAt(value, day.getValue()));
-        write(forwards ? price : underlying, found.map(value -> ProductPicture.number(value, forwards ? ProductPicture.digits(situation) : 2)).orElse(""));
-        Optional<Figure> outcome = (forwards ? asked : found).flatMap(level -> situation.valueAt(level, day.getValue())).map(value -> ProductPicture.outcome(value, situation));
+        write(forwards ? price : underlying, found.map(value -> ProductFigures.number(value, forwards ? ProductFigures.digits(situation) : 2)).orElse(""));
+        Optional<Figure> outcome = (forwards ? asked : found).flatMap(level -> situation.valueAt(level, day.getValue())).map(value -> ProductFigures.outcome(value, situation));
         result.setVisible(outcome.isPresent());
         outcome.ifPresent(figure -> ProductView.show(result, new Figure("", figure.explanation(), "", figure.tone(), false)));
         if (outcome.isEmpty()) result.setText("");

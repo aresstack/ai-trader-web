@@ -26,7 +26,8 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `optional(…)` | gehen, wenn es eng wird, und kommen von selbst zurück; Reihenfolge = Wichtigkeit |
 | `together(…)` | wie `optional`, aber als Gruppe: Stückzahl von Geld und Brief gehen zusammen |
 | `numbers(…)` | rechtsbündig, nie gekürzt (unabhängig davon, ob die Spalte bleibt) |
-| `scrolls(…)` | nichts Angehaktes geht, bei wenig Platz wird waagerecht gescrollt; genannt werden die Spalten, die sagen, worum es in der Zeile geht (siehe unten) |
+| `names(…)` | diese Spalten sagen alle, worum es in der Zeile geht (WKN, Name, ISIN), die wichtigste zuerst; eine steht immer da, die letzte lässt sich nicht abwählen |
+| `scrolls()` | nichts Angehaktes geht, bei wenig Platz wird waagerecht gescrollt (siehe unten) |
 | `offAtFirst(…)` | steht nur im Menü, bis der Nutzer sie einschaltet |
 | `explain(spalte, text)` | Erklärung als Tooltip am Titel; ohne sie erklärt das Lexikon (`Terms`) den Titel, wenn es ihn kennt, mit „Mehr“ zum ganzen Eintrag |
 | `menu()` | Untermenü „Spalten“ für das „⋯“-Menü des Fensters |
@@ -178,6 +179,21 @@ gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
 Knopf zum Kopieren, bei einem Schein auch Art, Basiswert, Basispreis und Laufzeit. `links` sind die `ProductLinks` aus
 `context.research()`. In der Titelleiste jedes Fensters ist sie schon da. Die Karte steht unter dem Feld, bei wenig Platz darüber,
 und bleibt immer ganz auf dem Bildschirm.
+
+## Der Stern: `StarButton` und `Stars`
+
+Für „auf die Watchlist“ gibt es im ganzen Programm einen Weg. Welche Liste gemeint ist, entscheidet der Stern selbst, die
+Regel steht in [watchlist.md](watchlist.md#der-stern-auf-die-liste-und-wieder-herunter).
+
+```java
+var star = new StarButton(context, workspace, () -> InstrumentTransfer.of(instrument));   // Knopf, sagt immer den Stand
+star.refresh();                                                                           // wenn er für einen anderen Wert steht
+menu.getItems().add(Stars.of(context).entry(workspace, value));                           // Eintrag für ein Rechtsklick-Menü
+Stars.of(context).add(node, workspace, value);                                            // für eine Taste: nur hinzufügen
+```
+
+Ein Rechtsklick-Menü, das `InstrumentActions` benutzt, hat den Eintrag schon. In einer Tabellenzelle bekommt der Knopf dazu die Klasse
+`row-button`; sie macht jeden `IconButton` klein genug für eine Zeile.
 
 ## Karte am Fensternamen: `titleCard`
 

@@ -49,7 +49,7 @@ public final class InstrumentColumns<S> {
 
     /** The table keeps whatever is switched on and is scrolled sideways; of these columns one stays at its left edge. */
     public TableColumns install(TableColumns columns) {
-        return columns.scrolls(wkn, name, isin).offAtFirst(name, isin).fills(name)
+        return columns.names(wkn, name, isin).scrolls().offAtFirst(name, isin).fills(name)
                 .explain(wkn, "Kurze Nummer des Wertpapiers. Hat es keine, steht hier die ISIN oder der Name.");
     }
 
