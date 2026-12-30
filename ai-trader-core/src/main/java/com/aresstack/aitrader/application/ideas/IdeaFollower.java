@@ -104,7 +104,7 @@ public final class IdeaFollower {
     }
 
     /** What today's prices are of the prices the idea was written down with: 1, or e.g. 0.5 after a split into two. */
-    static double factor(TradeIdea idea, List<DailyBar> bars) {
+    public static double factor(TradeIdea idea, List<DailyBar> bars) {
         for (int i = bars.size() - 1; i >= 0; i--) {
             DailyBar bar = bars.get(i);
             if (bar.session().isBefore(idea.session())) break;

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DebateVoiceTest {
+class ReadAloudTest {
     private static final Speech PRO = new Speech(Advisor.RESEARCH, List.of("Der Trend hält.", "Die Branche hilft.")),
             CONTRA = new Speech(Advisor.TRADE, List.of("Unter 95 € war die Idee falsch."));
 
@@ -69,7 +69,7 @@ class DebateVoiceTest {
     private final Mouth mouth = new Mouth();
     private final VoiceActivity activity = new VoiceActivity();
     private final BlockingQueue<Runnable> ui = new LinkedBlockingQueue<>();
-    private final DebateVoice voice = new DebateVoice(() -> mouth, activity, ui::add, () -> { });
+    private final ReadAloud voice = new ReadAloud(() -> mouth, activity, ui::add);
 
     private void next() throws InterruptedException {
         Runnable told = ui.poll(5, TimeUnit.SECONDS);
@@ -93,7 +93,7 @@ class DebateVoiceTest {
 
         assertEquals("de_DE-thorsten-high: Unter 95 € war die Idee falsch.", mouth.heard.getLast());
         assertFalse(voice.reading("both"));
-        assertEquals("", voice.problem());
+        assertEquals("", voice.problem("both"));
     }
 
     @Test void whatWasBeingReadEndsAtOnce() throws Exception {
@@ -107,7 +107,7 @@ class DebateVoiceTest {
         heard(4);
         assertFalse(voice.reading("contra"));
         while (!ui.isEmpty()) next();
-        assertEquals("", voice.problem());
+        assertEquals("", voice.problem("contra"));
     }
 
     @Test void aVoiceThatCannotSpeakSaysWhy() throws Exception {
@@ -116,16 +116,17 @@ class DebateVoiceTest {
         next();
 
         assertFalse(voice.reading("contra"));
-        assertEquals("Auf diesem Rechner ist noch keine Stimme.", voice.problem());
+        assertEquals("Auf diesem Rechner ist noch keine Stimme.", voice.problem("contra"));
+        assertEquals("", voice.problem("both"), "it is said where it was asked for");
         voice.stop();
-        assertEquals("", voice.problem());
+        assertEquals("", voice.problem("contra"));
     }
 
     @Test void nobodyTalksIntoACall() {
         Runnable call = activity.beginConversing();
         voice.read("both", List.of(PRO));
         assertFalse(voice.reading("both"));
-        assertEquals("Während du mit einem Berater sprichst, wird nichts vorgelesen.", voice.problem());
+        assertEquals("Während du mit einem Berater sprichst, wird nichts vorgelesen.", voice.problem("both"));
         call.run();
         voice.read("both", List.of(PRO));
         assertTrue(voice.reading("both"));

@@ -289,7 +289,7 @@
   {
     "window": "ideas",
     "purpose": "Wenige begründete Vorschläge, was du kaufen oder verkaufen könntest, und eine ehrliche Bilanz der alten.",
-    "howto": ["was-koennte-ich-kaufen", "idee-pruefen", "ideen-bilanz"],
+    "howto": ["was-koennte-ich-kaufen", "idee-pruefen", "ideen-bilanz", "beraterdepots"],
     "lesson": "pruefen/handelsideen",
     "terms": ["Handelsidee", "Chance-Risiko-Verhältnis", "Trefferquote"]
   },
