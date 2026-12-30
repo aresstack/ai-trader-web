@@ -64,7 +64,7 @@ public final class VenueText {
             case DELAYED -> Optional.of("der Kurs ist verzögert");
             case BEFORE -> Optional.of(offer.session().closed() ? "geschlossen" + opens(offer.session(), now, zone).map(when -> ", öffnet " + when).orElse("")
                     : offer.priceTime().map(time -> "letzter Kurs " + QuoteText.age(time, now, zone)).orElse("der Kurs ist alt"));
-            case NONE -> Optional.of(offer.quote().unpriced(buy ? BookSide.ASK : BookSide.BID) ? "dort warten gerade nur Aufträge ohne Limit"
+            case NONE -> Optional.of(offer.quote().unpriced(buy ? BookSide.ASK : BookSide.BID) ? "dort warten gerade nur Orders ohne Limit"
                     : offer.quote().freshness() == Freshness.WAITING ? "noch kein Kurs" : buy ? "niemand verkauft dort gerade" : "niemand kauft dort gerade");
         };
     }

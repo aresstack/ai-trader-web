@@ -11,7 +11,7 @@ import java.util.Objects;
  * @param parts      market, sector and company; null when there is not enough history
  * @param adjustment dividend or split within the span; null when there is none
  * @param finding    the reason, as far as the search has come
- * @param cases      what similar falls led to; null while it is not worked out
+ * @param cases      what similar falls led to; null while it is not worked out and where no other fall compares, see {@link CauseFinding#grave()}
  * @param verdict    what to make of it; null while it is not worked out
  * @param turn       whether it still falls; null while unknown
  * @param mark       what the user did with it; null when nothing

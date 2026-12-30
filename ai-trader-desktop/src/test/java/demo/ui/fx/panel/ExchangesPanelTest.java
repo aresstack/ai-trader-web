@@ -1,23 +1,32 @@
 package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.exchanges.VenueOffer;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.ui.TableColumns;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.TableView;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static demo.ui.fx.panel.QuoteBench.ABROAD;
+import static demo.ui.fx.panel.QuoteBench.INDEX;
 import static demo.ui.fx.panel.QuoteBench.LOCAL;
 import static demo.ui.fx.panel.QuoteBench.MORNING;
 import static demo.ui.fx.panel.QuoteBench.SHARE;
@@ -33,7 +42,7 @@ class ExchangesPanelTest {
 
     @BeforeEach void open() throws Exception {
         bench = QuoteBench.open(QuoteBench.fees(Map.of("ETR", "9.90", "STU", "4.90", "NYSE", "24.90")));
-        bench.show(PanelKind.EXCHANGES, state -> new ExchangesPanel(state, bench.context, null), 820, 300);
+        bench.show(PanelKind.EXCHANGES, state -> new ExchangesPanel(state, bench.context, bench.workspace), 820, 300);
     }
 
     @AfterEach void close() throws Exception {
@@ -109,6 +118,43 @@ class ExchangesPanelTest {
         bench.quote(XETRA, "101.90", "102.10");
         await("the venue that still sends prices", () -> bench.text("#venue-answer-venue").equals("Demo Xetra"));
         assertEquals("alter Kurs", onFx(() -> cells("behind").get(cells("venue").indexOf("Demo Stuttgart"))));
+    }
+
+    @Test void anIndexLeadsToTheProductsOnIt() throws Exception {
+        bench.connect();
+        bench.venues.put(INDEX.id(), List.of(new Listing(new ListingId("DEMO-X.IX"), INDEX.id(), "IX", "Demo Indizes", "", BigDecimal.ONE)));
+        onFx(() -> { bench.panel.selectionChanged(new Selection(INDEX, null)); return null; });
+        await("why there is no answer", () -> bench.text("#venue-answer-facts").equals("Einen Index kann man nicht kaufen, nur Produkte darauf."));
+        assertTrue(onFx(() -> List.of("#venue-side", "#venue-amount", "#venue-unit").stream().allMatch(part -> bench.panel.node().lookup(part).isDisabled())), "there is nothing to ask");
+        assertEquals("", onFx(() -> cells("behind").getFirst()), "no price is missing where nobody trades");
+        assertEquals("Optionsscheine", onFx(() -> bench.text("#venue-answer-way")));
+        bench.shot("venues-index.png");
+        assertEquals(PanelKind.WARRANTS, products(".venue-answer-way"));
+
+        // Whoever trades knock-outs finds them among the certificates.
+        TraderProfiles trader = new TraderProfiles(new TraderProfiles.Store() {
+            @Override public Optional<TraderProfile> load() { return Optional.of(TraderProfile.standard().withPreferred(TraderProfile.Product.KNOCK_OUT)); }
+            @Override public void save(TraderProfile profile) { }
+        }, Runnable::run);
+        bench.services.provide(TraderProfiles.class, trader);
+        onFx(() -> { bench.panel.refresh(); return null; });
+        await("the other kind", () -> bench.text("#venue-answer-way").equals("Zertifikate"));
+        assertEquals(PanelKind.CERTIFICATES, products(".venue-answer-way"));
+
+        // A share can be bought again.
+        onFx(() -> { bench.panel.selectionChanged(new Selection(SHARE, XETRA)); return null; });
+        prices();
+        await("the answer", () -> bench.text("#venue-answer-venue").equals("Demo Stuttgart"));
+        assertFalse(onFx(() -> bench.panel.node().lookup("#venue-amount").isDisabled()));
+        assertFalse(onFx(() -> QuoteBench.shown(bench.panel.node().lookup("#venue-answer-way"))));
+    }
+
+    /** Clicks on the way to the products and says which window it opens. */
+    private PanelKind products(String way) throws Exception {
+        onFx(() -> { bench.find(way, Hyperlink.class).fire(); return null; });
+        WorkspaceCommand.OpenInstrumentPanel opened = (WorkspaceCommand.OpenInstrumentPanel) bench.commands.getLast();
+        assertEquals(INDEX, opened.instrument());
+        return opened.kind();
     }
 
     /** What a click on the entry does: the tick first, then the action. */

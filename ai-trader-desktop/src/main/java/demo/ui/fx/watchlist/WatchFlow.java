@@ -57,6 +57,18 @@ final class WatchFlow {
         return rows;
     }
 
+    /** What a row is drawn with, as long as it is on screen. */
+    Optional<Node> cell(WatchRow row) {
+        VirtualFlow<?> flow = flow();
+        IndexedCell<?> first = flow == null ? null : flow.getFirstVisibleCell(), last = flow == null ? null : flow.getLastVisibleCell();
+        if (first == null || last == null) return Optional.empty();
+        for (int i = first.getIndex(); i <= last.getIndex(); i++) {
+            IndexedCell<?> cell = flow.getVisibleCell(i);
+            if (cell != null && !cell.isEmpty() && cell.getItem() == row) return Optional.of(cell);
+        }
+        return Optional.empty();
+    }
+
     /** Where the room for the rows begins, below the titles of the columns, and where it ends; also as long as there are none. */
     double top(Node asking) {
         Node titles = view.lookup(".column-header-background");

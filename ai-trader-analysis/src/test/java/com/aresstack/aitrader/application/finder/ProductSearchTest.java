@@ -7,6 +7,7 @@ import com.aresstack.aitrader.analysis.derivative.FixtureCosts;
 import com.aresstack.aitrader.application.DerivativeFinder;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.finder.FittingProducts.Limits;
+import com.aresstack.aitrader.application.finder.FittingProducts.Picked;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
 import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.FittingProducts.State;
@@ -378,6 +379,73 @@ class ProductSearchTest {
         assertEquals(List.of(ProductFamily.KNOCK_OUT, ProductFamily.WARRANT, ProductFamily.DISCOUNT_WARRANT), SearchRun.families(request, profile));
         // Somebody who only trades shares and opens the search all the same sees every kind.
         assertEquals(11, SearchRun.families(request, TraderProfile.standard().withProducts(List.of(TraderProfile.Product.SHARE))).size());
+    }
+
+    // ── Products somebody has picked ────────────────────────────
+
+    @Test void whatSomebodyHasPickedMeansTheSameAsInTheSearch() {
+        ProductSearch search = search();
+        Request request = Request.usual(instrument(DOLLAR_SHARE), View.RISES).of(ProductFamily.WARRANT, ProductFamily.KNOCK_OUT, ProductFamily.DISCOUNT);
+        Result found = all(search, request).getLast();
+        int asked = provider.asked.size();
+        List<FittingProduct> best = found.bestOfEach();
+        assertEquals(3, best.size());
+        // The order is that of whoever picked them, not that of the search.
+        Result valued = search.value(Request.usual(request.underlying(), View.RISES), best.reversed().stream().map(product -> Picked.of(product, found.at())).toList());
+        assertEquals(State.DONE, valued.state(), valued.message());
+        assertEquals(asked, provider.asked.size(), "nothing is looked for");
+        assertEquals(best.reversed().stream().map(FittingProduct::product).toList(), valued.all().stream().map(FittingProduct::product).toList());
+        assertEquals(found.expectation(), valued.expectation());
+        assertEquals(found.share().answer().atTarget(), valued.share().answer().atTarget());
+        for (FittingProduct product : best) {
+            FittingProduct again = valued.all().stream().filter(other -> other.product().equals(product.product())).findFirst().orElseThrow();
+            assertEquals(product.answer().atTarget(), again.answer().atTarget(), product.product().name());
+            assertEquals(product.answer().badCase(), again.answer().badCase(), product.product().name());
+            assertEquals(product.answer().quantity(), again.answer().quantity());
+        }
+    }
+
+    @Test void aPickedProductIsWorkedOutEvenWhenItGoesTheOtherWay() {
+        ProductSearch search = search();
+        Instrument share = instrument(EURO_SHARE);
+        FittingProduct put = all(search, Request.usual(share, View.FALLS).of(ProductFamily.WARRANT).within(new Limits(LocalDate.of(2026, 6, 1), null, null))).getLast().best().orElseThrow();
+        // Of something in the depot nobody knows the price before.
+        Result valued = search.value(Request.usual(share, View.RISES), List.of(Picked.of(put.answer().terms())));
+        FittingProduct same = valued.all().getFirst();
+        assertEquals(put.product(), same.product());
+        assertEquals(0, put.answer().ask().compareTo(same.answer().ask()));
+        assertTrue(same.answer().atTarget().result().signum() < 0, "a put loses when the share rises");
+        assertFalse(same.answer().suitable());
+        assertEquals(List.of(), valued.gaps());
+        assertEquals(TradingFixtures.NOW, valued.at());
+    }
+
+    @Test void whileTheBrokerIsAwayAPickedProductKeepsItsPrice() {
+        ProductSearch search = search(offline);
+        Request request = Request.usual(instrument(EURO_SHARE), View.RISES).of(ProductFamily.WARRANT);
+        Instant before = TradingFixtures.NOW.minus(Duration.ofMinutes(3));
+        // Without a price of the share nothing can be said.
+        Result none = search.value(request, List.of());
+        assertEquals(State.FAILED, none.state());
+        assertEquals("Für " + request.underlying().name() + " gibt es gerade keinen Kurs.", none.message());
+
+        FittingProduct best = all(search, request).getLast().best().orElseThrow();
+        Result valued = search.value(request, List.of(Picked.of(best, before), Picked.of(best.answer().terms())));
+        assertEquals(State.DONE, valued.state(), valued.message());
+        assertEquals(1, valued.all().size());
+        assertEquals(before, valued.at(), "the answer is as old as its prices");
+        assertEquals("Dafür gibt es gerade keinen Kurs.", valued.gaps().getFirst().reason());
+    }
+
+    @Test void everyWindowWorksWithTheSameFluctuation() {
+        ProductSearch search = search();
+        Request discount = Request.usual(instrument(DOLLAR_SHARE), View.RISES).of(ProductFamily.DISCOUNT);
+        BigDecimal past = all(search, discount).getLast().inputs().volatility().value();
+        BigDecimal expected = all(search, discount.of(ProductFamily.WARRANT)).getLast().inputs().volatility().value();
+        assertTrue(Math.abs(expected.doubleValue() / past.doubleValue() - 1) > 0.001, "otherwise this says nothing");
+        // Once the warrants have told what the market expects, the certificates are worked out with it as well.
+        assertEquals(expected, all(search, discount).getLast().inputs().volatility().value());
+        assertEquals(expected, search.value(discount, List.of()).inputs().volatility().value());
     }
 
     @Test void anIndexHasCertificatesOfItsOwn() {

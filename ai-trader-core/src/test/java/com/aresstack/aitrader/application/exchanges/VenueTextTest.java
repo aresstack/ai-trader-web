@@ -126,7 +126,7 @@ class VenueTextTest {
         assertEquals(Optional.of("geschlossen, öffnet morgen um 07:30"), VenueText.caution(closed, true, night, BERLIN));
         assertEquals(Optional.of("geschlossen, öffnet um 09:00"), VenueText.caution(offer("5", Instant.parse("2026-01-14T07:00:00Z"),
                 quote(XETRA, "3.78", "3.87", "200", Instant.parse("2026-01-14T07:00:00Z"))), true, Instant.parse("2026-01-14T07:00:00Z"), BERLIN));
-        assertEquals(Optional.of("dort warten gerade nur Aufträge ohne Limit"),
+        assertEquals(Optional.of("dort warten gerade nur Orders ohne Limit"),
                 VenueText.caution(offer("5", EVENING, quote(XETRA, "0", "0", "200", EVENING)), true, EVENING, BERLIN));
         assertEquals(Optional.of("9 Cent (2,35 %)"), VenueText.spread(partly.quote()));
         assertEquals(Optional.of("1.935,00 €"), VenueText.amount(partly));

@@ -10,7 +10,7 @@
 .school .article-heading { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-padding: 8 0 0 0; }
 .school .article-box { -fx-background-color: -at-surface-raised; -fx-background-radius: 5; -fx-border-color: -at-border; -fx-border-radius: 5; -fx-padding: 9 12 10 12; -fx-spacing: 3; }
 .school .box-heading { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
-.school .article-links, .school .article-actions { -fx-hgap: 6; -fx-vgap: 6; -fx-alignment: center-left; }
+.school .article-list { -fx-spacing: 6; }
 .school .article-actions { -fx-padding: 4 0 2 0; }
 .school .article-sources { -fx-padding: 12 0 0 0; -fx-spacing: 1; }
 .school .article-sources .hyperlink { -fx-padding: 0; -fx-font-size: 11px; -fx-text-fill: -at-accent; -fx-border-color: transparent; }
