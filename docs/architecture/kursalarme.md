@@ -180,6 +180,14 @@ Sekunden von selbst. „Setzen“ legt beide an, danach lassen sich die Linien i
 
 Geprüft mit `PositionAlarmsTest` und, vom Kauf bis zum Verkauf, mit `PositionOffersTest`.
 
+## Alarme eines Handelsplans
+
+„Alarme“ im Handelsplan setzt je einen an Einstieg, Stopp und Ziel (`PlanAlarms`, Schlüssel `plan:<Plan>:entry`, `:stop`,
+`:target`). Sie gehören dem Plan: Wird dort oder im Chart ein Preis verschoben, zieht der Alarm mit, und ist der Plan
+abgeschlossen oder widerlegt, sind sie weg. Im Chart steht dafür nur die Linie des Plans, solange sie zu sehen ist.
+Löst einer aus, führt seine Karte zum Plan. Mehr in
+[strategien-und-handelsplan.md](../trading-system/strategien-und-handelsplan.md).
+
 ## Werkzeuge der Berater
 
 „Sag Bescheid, wenn SAP unter 200 fällt“ genügt. Das Thema `alarm` (`AlertTools`) öffnet sich bei Wörtern wie „Alarm“,

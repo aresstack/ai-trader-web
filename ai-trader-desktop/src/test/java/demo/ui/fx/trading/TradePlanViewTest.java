@@ -137,8 +137,15 @@ class TradePlanViewTest {
 
     @Test void whatCannotBeDoneSaysWhy() throws Exception {
         withDesk((fx, desk) -> {
-            // A program without alarms, practice account and depot.
+            // A program without alarms, practice account and depot, whose bank knows no warrant on this share.
             TradePlanView view = opened(fx, Theme.METAL, 1240, 820);
+            onFx(() -> {
+                assertEquals("Das ist nur ein Beispiel. Such im vierten Schritt ein Papier aus, das es gibt.", grey(view, "#plan-practise"));
+                assertEquals(grey(view, "#plan-practise"), grey(view, "#plan-order"));
+                choose((ChoiceMenu<?>) view.lookup("#plan-kind"), "Aktie");
+                return null;
+            });
+            settled(view);
             onFx(() -> {
                 assertEquals(Map.of("plan-alarms", "Kursalarme sind gerade nicht verfügbar.", "plan-practise", "Das Übungskonto ist gerade nicht verfügbar.",
                         "plan-order", "Dafür muss dein Depot bei der Bank verbunden sein."), Map.of("plan-alarms", grey(view, "#plan-alarms"),
