@@ -52,9 +52,10 @@ public final class OrderPanel implements AutoCloseable {
         Runnable fetch = () -> practice.take(workspace).ifPresent(handed -> view.prepare(handed.ticket(), handed.send()));
         tickets = practice.onTicket(fetch);
         fetch.run();
-        view.setOnSent(() -> {
+        view.setOnSent(result -> {
             if (context.accountOverview().practising() && !practice.settingsProperty().get().keepTicketOpen()) {
                 workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, false));
+                practice.sent(result);
             }
         });
     }

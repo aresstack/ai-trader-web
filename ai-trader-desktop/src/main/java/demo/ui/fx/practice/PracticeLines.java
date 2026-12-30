@@ -124,7 +124,7 @@ final class PracticeLines implements PriceLines.Source, AutoCloseable {
         BrokerOrder reported = desk.broker().order(account, id).orElse(null);
         if (order == null || reported == null) return;
         moving.put(line.id(), price);
-        flows.get().onAccepted(() -> settled(line.id())).onRefused(reason -> {
+        flows.get().onAccepted(result -> settled(line.id())).onRefused(reason -> {
             settled(line.id());
             if (!reason.isBlank()) problem.accept(reason);
         }).change(reported, limit ? new OrderChange(null, price, null, null) : new OrderChange(null, followingLimit(order, price), price, null));

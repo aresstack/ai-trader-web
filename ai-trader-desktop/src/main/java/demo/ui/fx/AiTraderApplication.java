@@ -223,7 +223,14 @@ public final class AiTraderApplication extends Application {
                     () -> accountOverview.bankAccountProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
         }
         practice.attach(new com.aresstack.aitrader.application.practice.DeskPracticeMarket(trading.data(), trading.costs(), trading.derivatives(),
-                TradingDeskAssembly.dividends(securityInfo, rates), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
+                () -> research == null ? com.aresstack.aitrader.application.product.ProductLinks.none()
+                        : research.findOr(com.aresstack.aitrader.application.product.ProductLinks.class, com.aresstack.aitrader.application.product.ProductLinks.none()),
+                rates, TradingDeskAssembly.dividends(securityInfo, rates), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
+        // Nothing is known before the login: what the practice account looked for in vain, it looks for again then.
+        rates.onChange(practice::lookAgain);
+        connection.stateProperty().addListener((observable, before, state) -> {
+            if (state == ConnectionController.State.CONNECTED) practice.lookAgain();
+        });
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
                 sources.orderCapabilities(), liveTrading(sources, worker), ownOrders, trades, indicatorProfiles,

@@ -176,7 +176,7 @@ public final class PracticeWords {
         String message = result.message().isBlank() ? "Nicht ausgeführt." : result.message();
         if (result.outcome() != OrderSubmission.Outcome.ACCEPTED) return message;
         if (result.preview().operation() == OrderOperation.CANCEL) return "Order gestrichen.";
-        Optional<PracticeOrder> found = result.order().flatMap(sent -> find(broker, account, sent.id()));
+        Optional<PracticeOrder> found = order(result, broker);
         if (found.isEmpty()) return "Order angenommen.";
         PracticeOrder order = found.get();
         return switch (order.state()) {
@@ -187,8 +187,18 @@ public final class PracticeWords {
         };
     }
 
-    private static Optional<PracticeOrder> find(PracticeBroker broker, AccountId account, String orderId) {
-        return broker.practiceOrders(account).stream().filter(order -> order.id().equals(orderId)).findFirst();
+    /** The order the user has just sent, changed or cancelled, as it stands now. */
+    static Optional<PracticeOrder> order(OrderSubmission result, PracticeBroker broker) {
+        return result.order().flatMap(sent -> broker.practiceOrders(result.preview().account()).stream()
+                .filter(order -> order.id().equals(sent.id())).findFirst());
+    }
+
+    /** An order that waits, e.g. "50 Stück kaufen, Limit 19,00 €.", and what holds it up besides the price. */
+    static String waiting(PracticeOrder order) {
+        PracticeOrder.Terms terms = order.terms();
+        return pieces(terms.quantity()) + (terms.side() == OrderDraft.Side.BUY ? " kaufen, " : " verkaufen, ")
+                + conditions(terms.type(), terms.limit(), terms.stop(), terms.trailingOffset(), terms.listing().currency()) + "."
+                + (order.waitingFor().isBlank() ? "" : " " + order.waitingFor());
     }
 
     private static String executed(PracticeBroker broker, AccountId account, PracticeOrder order) {
