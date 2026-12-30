@@ -53,7 +53,7 @@ class TradingDeskDemoRunTest {
                 return null;
             });
             fx.focus(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
-            for (PanelKind kind : List.of(PanelKind.TRADE_PLAN, PanelKind.PRODUCT_COMPARISON, PanelKind.POSITIONS,
+            for (PanelKind kind : List.of(PanelKind.TRADE_PLAN, PanelKind.POSITIONS,
                     PanelKind.STRATEGIES, PanelKind.EVALUATION)) {
                 WorkspacePanel panel = onFx(() -> TradingPanels.create(new PanelState("demo-" + kind.name(), kind, null, null, 0, 0, false),
                         fx.context, fx.workspace));

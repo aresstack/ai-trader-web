@@ -74,10 +74,11 @@ public final class PanelFactory {
             case TIME_AND_SALES -> new TimeAndSalesPanel(state, context, workspace);
             case DEPTH -> new MarketDepthPanel(state, context, workspace);
             case WHITEBOARD -> new demo.ui.fx.whiteboard.WhiteboardPanel();
-            case WARRANTS -> finder(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, workspace);
-            case CERTIFICATES -> finder(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, workspace);
+            case WARRANTS -> products(state, desk -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, desk, context, workspace));
+            case CERTIFICATES -> products(state, desk -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, desk, context, workspace));
+            case PRODUCT_COMPARISON -> products(state, desk -> new ProductComparisonPanel(state, desk, context, workspace));
             // The trading system's panels are built by its own factory.
-            case TRADE_PLAN, PRODUCT_COMPARISON, POSITIONS, STRATEGIES, EVALUATION ->
+            case TRADE_PLAN, POSITIONS, STRATEGIES, EVALUATION ->
                     demo.ui.fx.trading.TradingPanels.create(state, context, workspace);
             // The research windows are built from what their features registered.
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
@@ -87,9 +88,10 @@ public final class PanelFactory {
         };
     }
 
-    private WorkspacePanel finder(PanelState state, com.aresstack.aitrader.domain.finder.FinderKind kind, FxWorkspace workspace) {
-        return context.research().find(demo.ui.fx.research.finder.FinderDesk.class).<WorkspacePanel>map(desk -> new DerivativeFinderPanel(state, kind, desk, context, workspace))
-                .orElseGet(() -> placeholder(kind.label(), "Die Produktsuche ist in dieser Umgebung nicht verfügbar."));
+    /** The windows around the search for products share one desk. */
+    private WorkspacePanel products(PanelState state, java.util.function.Function<demo.ui.fx.research.finder.FinderDesk, WorkspacePanel> window) {
+        return context.research().find(demo.ui.fx.research.finder.FinderDesk.class).map(window)
+                .orElseGet(() -> placeholder(state.kind().label(), "Die Produktsuche ist in dieser Umgebung nicht verfügbar."));
     }
 
     /** Views that manage their own subscriptions and ignore group selection and settings. */
