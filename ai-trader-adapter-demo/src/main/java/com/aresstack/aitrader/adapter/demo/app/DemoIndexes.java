@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Invented indexes: one over the twelve {@link DemoCompanies} of Demo Xetra, one over the sixty
@@ -79,9 +81,29 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     /** Near 7,000 points at the members' given prices. */
     private static final Basket US = new Basket(US_INSTRUMENT, "DEMOUS", "Demo-USA", "Demo US ", "DEMOUX", DemoUsCompanies.all(), new BigDecimal("2150"));
 
-    /** Every index with a level of its own. */
+    /** The two indexes over whole markets. */
     public static List<Basket> baskets() {
         return List.of(XETRA, US);
+    }
+
+    /** The two markets and one index per sector of each, near 1,000 points at the members' given prices. */
+    private static final List<Basket> PRICED = Stream.concat(baskets().stream(), baskets().stream().flatMap(market -> {
+        List<String> sectors = market.sectors();
+        return IntStream.range(0, sectors.size()).mapToObj(position -> sector(market, sectors.get(position), position));
+    })).toList();
+
+    private static Basket sector(Basket market, String sector, int position) {
+        Instrument whole = market.instrument();
+        List<DemoCompanies.Company> members = market.inSector(sector);
+        BigDecimal worth = members.stream().map(company -> new BigDecimal(company.open() == null ? "100" : company.open()).multiply(BigDecimal.valueOf(company.shares()))).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Instrument instrument = new Instrument(whole.id() + "-" + (position + 1), market.sectorPrefix() + sector, whole.venue(), "PKT",
+                market.sectorIsin(position), "", BigDecimal.ONE, whole.exchangeIds(), "", "Index");
+        return new Basket(instrument, market.region(), market.regionLabel(), "", "", members, worth.divide(new BigDecimal(1000), 4, RoundingMode.HALF_EVEN));
+    }
+
+    /** Every index with a level of its own: the two markets and their sectors. */
+    static List<Basket> priced() {
+        return PRICED;
     }
 
     public static Optional<Basket> basket(String isin) {
@@ -89,7 +111,7 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     }
 
     static Optional<Basket> basketOfInstrument(String instrumentId) {
-        return baskets().stream().filter(basket -> basket.instrument().id().equals(instrumentId)).findFirst();
+        return priced().stream().filter(basket -> basket.instrument().id().equals(instrumentId)).findFirst();
     }
 
     private final Clock clock;

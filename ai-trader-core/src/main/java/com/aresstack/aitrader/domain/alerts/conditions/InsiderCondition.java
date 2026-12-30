@@ -94,7 +94,7 @@ public record InsiderCondition(Trade trade) implements AlertCondition {
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return instrument.isIndex() ? Optional.of("Für einen Index gibt es keine Insidergeschäfte.") : Optional.empty();
+            return instrument.isIndex() ? Optional.of("nicht bei einem Index") : Optional.empty();
         }
 
         @Override public AlertCondition read(Map<String, String> settings) {

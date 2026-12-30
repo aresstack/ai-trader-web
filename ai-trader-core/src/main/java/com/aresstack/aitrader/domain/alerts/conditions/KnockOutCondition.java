@@ -15,7 +15,6 @@ import com.aresstack.aitrader.domain.alerts.Situation;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -91,7 +90,7 @@ public record KnockOutCondition(BigDecimal percent, Barriers barriers) implement
     private BigDecimal markOf(Barrier barrier) {
         // So many percent of the underlying's price at that moment, as the distance to the barrier is usually given.
         BigDecimal share = percent.divide(BigDecimal.valueOf(100), MathContext.DECIMAL64);
-        return barrier.level().divide(barrier.lower() ? BigDecimal.ONE.subtract(share) : BigDecimal.ONE.add(share), 4, RoundingMode.HALF_UP);
+        return AlertText.rounded(barrier.level().divide(barrier.lower() ? BigDecimal.ONE.subtract(share) : BigDecimal.ONE.add(share), MathContext.DECIMAL64));
     }
 
     private static double way(Barrier barrier, BigDecimal price) {
@@ -156,7 +155,7 @@ public record KnockOutCondition(BigDecimal percent, Barriers barriers) implement
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return barriers.barrier(instrument).isEmpty() ? Optional.of("Dieser Wert hat keine bekannte Knock-out-Schwelle.") : Optional.empty();
+            return barriers.barrier(instrument).isEmpty() ? Optional.of("keine Knock-out-Schwelle") : Optional.empty();
         }
 
         @Override public AlertCondition read(Map<String, String> settings) {
