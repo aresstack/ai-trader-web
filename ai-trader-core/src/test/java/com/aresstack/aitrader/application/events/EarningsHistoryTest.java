@@ -138,6 +138,46 @@ class EarningsHistoryTest {
         assertTrue(work.isEmpty(), "what was read lately is not read again");
     }
 
+    @Test void whatLackedPricesIsReadAgainOnceThereAreSome() {
+        boolean[] login = {false};
+        EarningsHistory history = history(documents(), figures(), (subject, market, sessions) -> login[0] ? bars(subject, market, sessions) : List.of());
+        history.request(COMPANY);
+        work.removeFirst().run();
+        assertTrue(history.usual(COMPANY).isEmpty());
+        history.request(COMPANY);
+        assertTrue(work.isEmpty(), "a gap alone is no reason to ask without end");
+
+        login[0] = true;
+        history.again();
+        work.removeFirst().run();
+
+        assertEquals(5.5, history.usual(COMPANY).orElseThrow(), 0.01);
+        assertTrue(work.isEmpty());
+        history.again();
+        assertTrue(work.isEmpty(), "what is complete waits until somebody asks for it");
+        history.request(COMPANY);
+        assertEquals(1, work.size());
+    }
+
+    @Test void aLoginWhileACompanyIsBeingReadIsNotMissed() {
+        boolean[] login = {false};
+        EarningsHistory[] history = new EarningsHistory[1];
+        int[] asked = {0};
+        history[0] = history(documents(), figures(), (subject, market, sessions) -> {
+            asked[0]++;
+            if (login[0]) return bars(subject, market, sessions);
+            // The login comes just after the prices were asked for.
+            login[0] = true;
+            history[0].again();
+            return List.of();
+        });
+        history[0].request(COMPANY);
+        work.removeFirst().run();
+
+        assertEquals(2, asked[0]);
+        assertEquals(5.5, history[0].usual(COMPANY).orElseThrow(), 0.01);
+    }
+
     @Test void theUsualMoveReachesTheWarning() {
         calendar.record(List.of(MarketEvent.earnings(COMPANY, EventTiming.us(LocalDate.of(2027, 1, 14), MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, EventSource.of("Finviz", NOW))));
         EarningsHistory history = history(documents(), figures(), EarningsHistoryTest::bars);
