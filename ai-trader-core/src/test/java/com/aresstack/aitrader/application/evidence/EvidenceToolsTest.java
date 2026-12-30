@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -64,7 +65,8 @@ class EvidenceToolsTest {
         EvidenceSubject subject = subjects.stream().filter(one -> one.id().equals(id)).findFirst().orElseThrow();
         List<Outcome> outcomes = new ArrayList<>();
         for (int days : new int[] {1, 5, 10, 20, 60}) {
-            outcomes.add(new Outcome(days, 214, 180, mean, mean, 54, usual, 52, mean - usual - 0.4, mean - usual + 0.4, 0.4, 70, 0.4, verdict));
+            Outcome share = new Outcome(days, 214, 180, mean, mean, 54, usual, 52, mean - usual - 0.4, mean - usual + 0.4, 0.4, 70, 0.4, verdict);
+            outcomes.add(id.startsWith("pullback/") ? share.with(new WarrantOutcome(210, 5 * mean - 4.2, 47, 5 * usual - 4.2, 41)) : share);
         }
         reports.put(id + situation, new EvidenceReport(subject, situation, 512, TODAY.minusYears(9), TODAY.minusYears(3), TODAY, 0.7, outcomes));
     }
@@ -144,6 +146,16 @@ class EvidenceToolsTest {
         // Too few cases in exactly this situation, so the wider one answers and says so.
         assertTrue(answer.contains("daher die nächstweitere"), answer);
         assertTrue(answer.contains("In der Vergangenheit ja."), answer);
+    }
+
+    @Test void whoTradesWarrantsReadsWhatOneHadBroughtAndHowThatWasReckoned() throws Exception {
+        String answer = call("evidence_ask", Map.of("signal", "Tagesverlust 5"));
+        assertTrue(answer.contains("Mit einem Optionsschein waren es nach zehn Handelstagen im Mittel +8 %, 47 % der Käufe endeten mit Gewinn, sonst 41 %."), answer);
+        assertTrue(answer.contains("| mit Optionsschein im Mittel +8 %, sonst -2 %, Gewinn in 47 %, sonst 41 %"), answer);
+        assertEquals(answer.indexOf(EvidenceText.WARRANT), answer.lastIndexOf(EvidenceText.WARRANT));
+        assertTrue(answer.contains(EvidenceText.WARRANT), answer);
+        assertTrue(call("evidence_ranking", Map.of()).contains(EvidenceText.WARRANT));
+        assertFalse(call("evidence_ask", Map.of("signal", "Hammer")).contains("Optionsschein"), "nothing was reckoned there");
     }
 
     @Test void anUnclearNameIsAskedBack() {

@@ -47,8 +47,9 @@ final class FinderRows {
     /**
      * @param page  the provider's page of the product
      * @param price price of the underlying when the row was read, in the currency of the product's levels
+     * @param at    when the row was read
      */
-    record Row(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, String page, Sourced<BigDecimal> price) {
+    record Row(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, String page, Sourced<BigDecimal> price, Instant at) {
     }
 
     /**
@@ -188,16 +189,17 @@ final class FinderRows {
         FinderResultPage page = page(query);
         String spread = page.sortKeys().entrySet().stream().filter(entry -> entry.getKey().toLowerCase(Locale.ROOT).startsWith("spread")).map(Map.Entry::getValue).findFirst().orElse("");
         if (!spread.isBlank()) spreadKeys.put(query.kind() + "/" + query.productType(), spread + ":ASCENDING");
+        Instant now = clock.instant();
         List<Row> rows = new ArrayList<>();
         Map<String, Integer> written = new LinkedHashMap<>();
         for (DerivativeHit hit : page.hits()) {
             Optional<DerivativeTerms> terms = derivatives.terms(query.kind(), hit, searched).filter(read -> read.type() == searched);
             if (terms.isEmpty()) continue;
             if (!terms.get().underlyingCurrency().isBlank()) written.merge(terms.get().underlyingCurrency(), 1, Integer::sum);
-            row(hit, terms.get(), underlying, price, currency).ifPresent(rows::add);
+            row(hit, terms.get(), underlying, price, currency, now).ifPresent(rows::add);
         }
         String levels = written.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("");
-        Fetched result = new Fetched(List.copyOf(rows), page.hasNext(), levels, clock.instant());
+        Fetched result = new Fetched(List.copyOf(rows), page.hasNext(), levels, now);
         synchronized (fetched) {
             fetched.put(query, result);
         }
@@ -267,13 +269,13 @@ final class FinderRows {
     }
 
     /** A product somebody can buy and sell now, with everything its row says; empty for any other. */
-    private static Optional<Row> row(DerivativeHit hit, DerivativeTerms terms, Instrument underlying, Sourced<BigDecimal> price, String currency) {
+    private static Optional<Row> row(DerivativeHit hit, DerivativeTerms terms, Instrument underlying, Sourced<BigDecimal> price, String currency, Instant at) {
         BigDecimal bid = amount(hit, "geld");
         BigDecimal ask = amount(hit, "brief");
         if (bid == null || ask == null || ask.compareTo(bid) < 0) return Optional.empty();
         DerivativeTerms full = UnderlyingLink.attach(terms, underlying);
         if (full.underlyingCurrency().isBlank() && !currency.isBlank()) full = full.withConcludedCurrency(currency);
-        return Optional.of(new Row(full, bid, ask, hit.url(), price));
+        return Optional.of(new Row(full, bid, ask, hit.url(), price, at));
     }
 
     private static BigDecimal amount(DerivativeHit hit, String label) {

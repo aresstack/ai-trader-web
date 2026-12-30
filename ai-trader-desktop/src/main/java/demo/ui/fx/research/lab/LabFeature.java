@@ -49,7 +49,8 @@ public final class LabFeature {
         // Closed with the other research services when the application ends.
         setup.services().provide(Calculations.class, calculations);
         PythonTools.register(setup.tools(), calculations, LabFeature::show);
-        setup.views().panel(PanelKind.LAB, (state, context, workspace) -> new LabPanel(calculations, width::set));
+        LabMarkets markets = new LabMarkets(setup.services());
+        setup.views().panel(PanelKind.LAB, (state, context, workspace) -> new LabPanel(calculations, width::set, markets, context, workspace));
         return calculations;
     }
 

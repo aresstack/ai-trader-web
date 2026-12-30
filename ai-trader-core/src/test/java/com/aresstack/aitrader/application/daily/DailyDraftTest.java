@@ -45,7 +45,6 @@ class DailyDraftTest {
                 "Asiens Börsen geben heute früh nach: Der Nikkei 225 liegt 0,8 % im Minus und der Hang Seng 1,3 %.",
                 "Demo Industrie hat gestern 4,2 % verloren, etwa dreimal so viel wie an einem normalen Tag.",
                 "Das wichtigste Thema ist „Handelsstreit zwischen den USA und China“ mit 5 Meldungen seit gestern Abend. Die Meldungen deuten darauf hin: Neue Zölle und Gegenzölle.",
-                "„USA drohen China mit neuen Zöllen auf Maschinen“, meldet Demo-Agentur.",
                 "Von deinen Werten hat Demo Industrie dadurch Gegenwind: Teurere Einfuhr trifft Hersteller, die viel in die USA liefern.",
                 "Um 14:30 Uhr: US-Inflation. Erwartet werden 3,1 %, beim letzten Mal waren es 3,0 %.",
                 "Auf den DAX: Die Vorgaben aus New York und Asien sind schwach, ein Tag im Minus liegt nahe.");
@@ -57,8 +56,8 @@ class DailyDraftTest {
     void aWarrantIsToldWithItsUnderlyingItsTimeAndWhatIsToDo() {
         String mine = DailyText.plain(DailyFixtures.draft(DailyFixtures.morning()).part(DailySection.MINE).text());
         says(mine, "Demo Industrie hat gestern 4,2 % verloren", "Dein Call auf Demo Industrie hat gestern 18,5 % verloren und läuft noch 45 Tage, bis zum 17. April.",
-                "Bis zum letzten Tag muss Demo Industrie noch 9,8 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet etwa 2,2 % vom Wert.",
-                "Der Wechsel in einen Schein mit längerer Laufzeit rückt näher.");
+                "Bis zum letzten Tag muss Demo Industrie noch 9,8 % steigen, damit du im Plus bist.",
+                "Jeder Tag ohne Bewegung kostet etwa 2,2 % vom Wert, der Wechsel in einen Schein mit längerer Laufzeit rückt näher.");
         assertTrue(mine.indexOf("Demo Industrie hat gestern") < mine.indexOf("Dein Call"), mine);
     }
 
@@ -67,7 +66,7 @@ class DailyDraftTest {
         DailyReport morning = DailyFixtures.report(DailyFixtures.morning());
         List<String> mine = paragraphs(morning, DailySection.MINE);
         assertEquals(2, mine.size(), mine.toString());
-        says(mine.getFirst(), "Demo Industrie hat gestern 4,2 % verloren", "Dein Call auf Demo Industrie hat gestern 18,5 % verloren", "Der Wechsel in einen Schein");
+        says(mine.getFirst(), "Demo Industrie hat gestern 4,2 % verloren", "Dein Call auf Demo Industrie hat gestern 18,5 % verloren", "der Wechsel in einen Schein");
         assertTrue(mine.getLast().startsWith("Demo Halbleiter hat gestern"), mine.toString());
         // What all of them did stands before the first one.
         DailyReport evening = DailyFixtures.report(DailyFixtures.evening());
@@ -182,7 +181,7 @@ class DailyDraftTest {
         assertEquals(List.of(WatchOutcome.State.CAME_TRUE, WatchOutcome.State.OPEN, WatchOutcome.State.CAME_DIFFERENTLY, WatchOutcome.State.CAME_TRUE),
                 evening.outcomes().stream().map(WatchOutcome::state).toList());
         says(DailyFixtures.text(evening), "Die Werte in deinem Depot haben heute zusammen 0,8 % gewonnen, das sind 96,40 €.", "Morgen um 10 Uhr: ifo-Geschäftsklima. Beim letzten Mal waren es 88,4 Punkte.",
-                "Worauf ich morgen achten würde");
+                "Worauf ich als Nächstes achten würde");
         // Without a morning report the evening still says what came out.
         says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.evening())), "US-Inflation, veröffentlicht um 14:30 Uhr: 3,3 %, mehr als die erwarteten 3,1 %. Die Preise steigen schneller als erwartet.");
     }
@@ -203,6 +202,8 @@ class DailyDraftTest {
         List<String> world = morning.facts().stream().filter(fact -> fact.section() == DailySection.WORLD).map(fact -> DailyText.plain(fact.statement())).toList();
         assertTrue(world.contains("Dazu kommt „Zinspolitik der EZB“ mit 1 Meldung seit gestern Abend."), world.toString());
         assertTrue(world.contains("Wohin es geht, ist offen."), world.toString());
+        // One headline as an example, where two minutes have room for it.
+        assertTrue(world.contains("„USA drohen China mit neuen Zöllen auf Maschinen“, meldet Demo-Agentur."), world.toString());
         assertTrue(world.contains("Für den Fall „Zinsen sinken“ gilt: Für Banken aus dem Euroraum wäre das meist Gegenwind: Kredite werden schneller billiger als Einlagen."), world.toString());
         // A connection without a source is called a guess, and an English headline is left to the evidence.
         assertTrue(world.contains("Von deinen Werten hat Demo Autobau vermutlich Gegenwind: Autos werden in China teurer."), world.toString());

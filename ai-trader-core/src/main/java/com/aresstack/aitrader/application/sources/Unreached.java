@@ -19,9 +19,16 @@ import java.util.Locale;
 public final class Unreached {
     /** The provider answered, but not with what was asked for. */
     public static final class Refused extends IOException {
+        private final int status;
+
         /** @param status the HTTP status of the answer */
         public Refused(int status) {
             super("HTTP " + status);
+            this.status = status;
+        }
+
+        public int status() {
+            return status;
         }
     }
 

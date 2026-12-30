@@ -47,6 +47,12 @@ public final class Ui {
         popup.show(anchor, x, below ? bounds.getMaxY() + 4 : bounds.getMinY() - height - 4);
     }
 
+    /** Whether somebody could look at it: neither it nor anything around it is hidden, as another perspective or a minimized window is. */
+    public static boolean inSight(javafx.scene.Node node) {
+        for (javafx.scene.Node step = node; step != null; step = step.getParent()) if (!step.isVisible()) return false;
+        return node.getScene() != null && node.getScene().getWindow() != null && node.getScene().getWindow().isShowing();
+    }
+
     /**
      * Keep a toolbar row inside the window: whatever does not fit is cut at the row's edge instead
      * of widening the whole content beyond its frame.
