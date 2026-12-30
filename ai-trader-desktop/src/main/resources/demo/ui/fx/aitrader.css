@@ -328,8 +328,6 @@
 .tree-table-cell.quote-missing { -fx-text-fill: -at-text-faint; }
 .tree-table-cell.price-up { -fx-text-fill: -at-up; }
 .tree-table-cell.price-down { -fx-text-fill: -at-down; }
-.tree-table-cell.tick-up { -fx-background-color: -at-tick-up; }
-.tree-table-cell.tick-down { -fx-background-color: -at-tick-down; }
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .track { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -at-border-strong; -fx-background-radius: 3; }

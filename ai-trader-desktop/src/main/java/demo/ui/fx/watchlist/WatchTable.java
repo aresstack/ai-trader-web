@@ -1,39 +1,26 @@
 package demo.ui.fx.watchlist;
 
-import com.aresstack.aitrader.application.briefing.BriefingText;
-import com.aresstack.aitrader.application.briefing.PriceRange;
-import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
-import com.aresstack.aitrader.application.watchlist.WatchHint;
-import com.aresstack.aitrader.application.watchlist.Watched;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ColumnLayout;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.ColumnMemory;
-import demo.ui.fx.ui.RangeBar;
-import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
-import demo.ui.fx.ui.TextWidths;
 import javafx.beans.property.ReadOnlyObjectWrapper;
-import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
-import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeSortMode;
-import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 
-import java.math.BigDecimal;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -46,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** The watchlist as a table for a wide window: columns to choose, move and sort by, groups that fold, several rows to mark. */
 public final class WatchTable implements WatchView {
@@ -55,21 +43,22 @@ public final class WatchTable implements WatchView {
     /** The column that is indented in a list without groups: none that is shown, so no room is lost to arrows nobody sees. */
     private final TreeTableColumn<WatchRow, String> nowhere = new TreeTableColumn<>();
     private final Map<QuoteColumn, TreeTableColumn<WatchRow, WatchRow.Cell>> columns = new EnumMap<>(QuoteColumn.class);
-    private final Map<QuoteColumn, SuppliedColumn> supplied;
+    private final WatchCells cells;
     private final Map<WatchRow, TreeItem<WatchRow>> items = new HashMap<>();
     /** The heads by their group, so a group keeps its item, and with it the state of folding, while its rows change. */
     private final Map<String, TreeItem<WatchRow>> heads = new HashMap<>();
     private final TableColumns fit;
     private final WatchLayout layout;
     private final WatchActions actions;
-    private final ZoneId zone = ZoneId.systemDefault();
+    /** Whether the list has groups at all. */
+    private boolean grouped;
     /** The table follows its window at the moment; what it reports meanwhile is not the user's doing. */
     private boolean following;
 
     WatchTable(WatchLayout layout, Map<QuoteColumn, SuppliedColumn> supplied, WatchActions actions) {
         this.layout = layout;
-        this.supplied = supplied;
         this.actions = actions;
+        cells = new WatchCells(actions, supplied);
         table.setId("watchlist-entries");
         table.setShowRoot(false);
         table.setRoot(new TreeItem<>());
@@ -81,7 +70,7 @@ public final class WatchTable implements WatchView {
         for (QuoteColumn quote : QuoteColumn.values()) {
             if (quote.shown() && (!quote.supplied() || supplied.containsKey(quote))) columns.put(quote, column(quote));
         }
-        table.setTreeColumn(columns.get(QuoteColumn.NAME));
+        table.setTreeColumn(nowhere);
         table.setRowFactory(ignored -> row());
         // Entries go into any instrument-bound window by drag-and-drop; the head of a group does not drag.
         InstrumentDrag.source(table, () -> single().map(WatchTransfers::of));
@@ -106,12 +95,25 @@ public final class WatchTable implements WatchView {
         } finally {
             following = false;
         }
+        table.getVisibleLeafColumns().addListener((ListChangeListener<TreeTableColumn<WatchRow, ?>>) change -> arrangeCells());
+        arrangeCells();
+    }
+
+    /** The boxes stand at the left edge, whichever column is there. Groups fold in the name, or in the number that stands for it. */
+    private void arrangeCells() {
+        TreeTableColumn<WatchRow, ?> first = table.getVisibleLeafColumns().isEmpty() ? null : table.getVisibleLeafColumn(0);
+        TreeTableColumn<WatchRow, ?> folding = !grouped ? null : Stream.of(QuoteColumn.NAME, QuoteColumn.WKN, QuoteColumn.ISIN).map(columns::get)
+                .filter(TreeTableColumn::isVisible).findFirst().orElse(null);
+        if (!cells.arrange(first, folding, !columns.get(QuoteColumn.NAME).isVisible())) return;
+        table.setTreeColumn(folding == null ? nowhere : folding);
+        table.refresh();
     }
 
     private TableColumns fitted() {
         TableColumns fitted = TableColumns.of(table, new Memory()).fills(columns.get(QuoteColumn.NAME))
+                .names(of(QuoteColumn.NAME, QuoteColumn.WKN, QuoteColumn.ISIN))
                 .always(of(QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT))
-                .optional(of(QuoteColumn.HINT, QuoteColumn.CHANGE, QuoteColumn.LINE, QuoteColumn.ALERT, QuoteColumn.NEXT_DATE, QuoteColumn.TIME,
+                .optional(of(QuoteColumn.CHANGE, QuoteColumn.LINE, QuoteColumn.ALERT, QuoteColumn.NEXT_DATE, QuoteColumn.TIME,
                         QuoteColumn.SINCE_ADDED, QuoteColumn.YEAR_RANGE, QuoteColumn.BID, QuoteColumn.ASK, QuoteColumn.SPREAD,
                         QuoteColumn.HIGH, QuoteColumn.LOW, QuoteColumn.PREVIOUS_CLOSE, QuoteColumn.OPEN, QuoteColumn.VOLUME_RATIO, QuoteColumn.VOLUME,
                         QuoteColumn.BID_SIZE, QuoteColumn.ASK_SIZE, QuoteColumn.EXCHANGE, QuoteColumn.VENUE, QuoteColumn.WKN,
@@ -195,12 +197,7 @@ public final class WatchTable implements WatchView {
         column.setCellValueFactory(cell -> cell.getValue().getValue() == null ? new ReadOnlyObjectWrapper<>()
                 : cell.getValue().getValue().cell(quote));
         column.setComparator(Comparator.comparing(cell -> cell == null ? null : cell.raw(), QuoteColumn::compare));
-        column.setCellFactory(ignored -> switch (quote) {
-            case NAME -> new NameCell();
-            case LINE -> new LineCell();
-            case YEAR_RANGE -> new RangeCell();
-            default -> new QuoteCell(quote);
-        });
+        column.setCellFactory(ignored -> cells.of(quote, column));
         column.sortTypeProperty().addListener((observable, oldValue, value) -> {
             if (table.getSortOrder().contains(column)) sorted();
         });
@@ -211,11 +208,8 @@ public final class WatchTable implements WatchView {
 
     @Override public void show(List<WatchSection> sections) {
         List<WatchRow> marked = marked();
-        TreeTableColumn<WatchRow, ?> folding = sections.stream().anyMatch(section -> section.head() != null) ? columns.get(QuoteColumn.NAME) : nowhere;
-        if (table.getTreeColumn() != folding) {
-            table.setTreeColumn(folding);
-            table.refresh();
-        }
+        grouped = sections.stream().anyMatch(section -> section.head() != null);
+        arrangeCells();
         boolean top = WatchLines.atTop(table);
         following = true;
         boolean moved;
@@ -360,6 +354,7 @@ public final class WatchTable implements WatchView {
         };
         row.setOnMouseEntered(event -> actions.hovered(row.isEmpty() ? null : row.getItem(), row));
         row.setOnMouseExited(event -> actions.hovered(null, row));
+        RowMark.beforeTheCard(row, () -> row.isEmpty() ? null : row.getItem(), actions);
         row.setOnContextMenuRequested(event -> {
             if (row.isEmpty() || row.getItem() == null) return;
             if (!row.isSelected()) table.getSelectionModel().clearAndSelect(row.getIndex());
@@ -408,164 +403,10 @@ public final class WatchTable implements WatchView {
             for (QuoteColumn quote : order) {
                 String name = COLUMN_ID + quote.id();
                 boolean visible = chosen.shown().contains(name) || quote.defaultVisible() && !chosen.hidden().contains(name);
-                next.add(new ColumnLayout(quote.id(), visible || !quote.hideable(), chosen.widths().getOrDefault(name, quote.defaultWidth())));
+                next.add(new ColumnLayout(quote.id(), visible, chosen.widths().getOrDefault(name, quote.defaultWidth())));
             }
             // A dragged divider says something new with every move of the mouse.
             layout.changeSoon(settings -> settings.withColumns(next));
         }
-    }
-
-    // ── Cells ──────────────────────────────────────────────────
-
-    /** The row a cell stands in; null for an empty one. */
-    private static WatchRow rowOf(TreeTableCell<WatchRow, ?> cell) {
-        return cell.getTableRow() == null ? null : cell.getTableRow().getItem();
-    }
-
-    /** The name of the value or of its group. A narrow column gets a short form, never a name that ends in dots. */
-    private final class NameCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
-        private final RowStar star = new RowStar(actions);
-        private final ChangeListener<WatchRow.Star> starred = (observable, before, now) -> setGraphic(now == null ? null : star);
-        private WatchRow followed;
-        private String whole = "";
-
-        @Override protected void updateItem(WatchRow.Cell item, boolean empty) {
-            super.updateItem(item, empty);
-            WatchRow row = empty ? null : rowOf(this);
-            if (row != followed) {
-                if (followed != null) followed.starProperty().removeListener(starred);
-                followed = row;
-                if (row != null) row.starProperty().addListener(starred);
-                star.show(row);
-            }
-            setGraphic(row == null || row.starProperty().get() == null ? null : star);
-            whole = row == null ? "" : row.isHead() ? row.headline() : row.entry().instrumentName();
-            AdvisorMay.read(this, row == null ? null : whole);
-            setText(row == null ? null : whole);
-        }
-
-        @Override protected void layoutChildren() {
-            super.layoutChildren();
-            Node text = whole.isEmpty() ? null : lookup(".text");
-            if (text == null) return;
-            // Where the text begins tells how far a member of a group is indented.
-            double room = getWidth() - snappedRightInset() - text.getBoundsInParent().getMinX() - 1;
-            String fitting = ShortName.of(whole, room, part -> TextWidths.of(part, getFont()) + 1);
-            if (fitting.equals(getText())) return;
-            setText(fitting);
-            super.layoutChildren();
-        }
-    }
-
-    private final class QuoteCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
-        private final QuoteColumn quote;
-
-        private QuoteCell(QuoteColumn quote) {
-            this.quote = quote;
-            if (quote != QuoteColumn.HINT) return;
-            getStyleClass().add(HintLook.STYLE);
-            HintLook.follow(this, hint -> actions.follow(rowOf(this), hint));
-        }
-
-        @Override protected void updateItem(WatchRow.Cell item, boolean empty) {
-            super.updateItem(item, empty);
-            getStyleClass().removeAll("quote-missing", "price-up", "price-down", "tick-up", "tick-down");
-            WatchRow row = rowOf(this);
-            if (quote == QuoteColumn.HINT) {
-                HintLook.put(this, !empty && row != null && item != null && item.raw() instanceof WatchHint hint ? hint : null);
-                return;
-            }
-            setGraphic(null);
-            if (empty || row == null) {
-                setText(null);
-                return;
-            }
-            if (row.isHead()) {
-                setText(null);
-                return;
-            }
-            Object raw = item == null ? null : item.raw();
-            SuppliedColumn supplier = supplied.get(quote);
-            if (supplier != null) {
-                supplier.show(this, row.entry(), raw);
-                return;
-            }
-            // Most values have no date at all; a dash for each of them would only be noise.
-            if (quote.kind() == QuoteColumn.Kind.DATE) {
-                setText(raw instanceof NextDate next ? next.text() : null);
-                return;
-            }
-            setText(QuoteFormat.format(quote, raw, zone, row.value().now().toLocalDate()));
-            if (raw == null) getStyleClass().add("quote-missing");
-            if (quote.kind() == QuoteColumn.Kind.CHANGE) {
-                int direction = QuoteFormat.direction(raw);
-                if (direction > 0) getStyleClass().add("price-up");
-                if (direction < 0) getStyleClass().add("price-down");
-            }
-            if (item != null && item.tick() > 0) getStyleClass().add("tick-up");
-            if (item != null && item.tick() < 0) getStyleClass().add("tick-down");
-        }
-    }
-
-    /** The small line; it follows its row by itself, because a line has no value to compare. */
-    private static final class LineCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
-        private final Sparkline line = new Sparkline();
-        private final ChangeListener<WatchRow.Course> drawn = (observable, before, course) -> draw(course);
-        private WatchRow followed;
-
-        private LineCell() {
-            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            line.setPrefSize(64, 16);
-            line.maxWidthProperty().bind(widthProperty().subtract(10));
-        }
-
-        @Override protected void updateItem(WatchRow.Cell item, boolean empty) {
-            super.updateItem(item, empty);
-            WatchRow row = empty ? null : rowOf(this);
-            if (row != null && row.isHead()) row = null;
-            if (row != followed) {
-                if (followed != null) followed.courseProperty().removeListener(drawn);
-                followed = row;
-                if (row != null) row.courseProperty().addListener(drawn);
-            }
-            setGraphic(row == null ? null : line);
-            if (row != null) draw(row.courseProperty().get());
-        }
-
-        private void draw(WatchRow.Course course) {
-            if (course == null) line.clear();
-            else line.show(course.places(), course.prices(), course.reference());
-        }
-    }
-
-    /** Where the price stands between the low and the high of the last 52 weeks. */
-    private static final class RangeCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
-        private final RangeBar bar = new RangeBar();
-
-        private RangeCell() {
-            bar.setPrefWidth(64);
-        }
-
-        @Override protected void updateItem(WatchRow.Cell item, boolean empty) {
-            super.updateItem(item, empty);
-            WatchRow row = empty ? null : rowOf(this);
-            BigDecimal place = item == null || !(item.raw() instanceof BigDecimal position) ? null : position;
-            boolean known = row != null && !row.isHead() && place != null;
-            setGraphic(known ? bar : null);
-            if (!known) {
-                setAccessibleText(null);
-                return;
-            }
-            bar.set(0, place.doubleValue(), 100);
-            setAccessibleText(yearText(row.value()));
-        }
-    }
-
-    /** E.g. "12 % unter dem Hoch, 45 % über dem Tief der letzten 52 Wochen". */
-    static String yearText(Watched value) {
-        PriceRange year = value.year().orElse(null);
-        BigDecimal last = value.last().orElse(value.figures() == null ? null : value.figures().newest().close());
-        if (year == null || last == null) return "";
-        return BriefingText.percent(year.belowHigh(last)) + " unter dem Hoch, " + BriefingText.percent(year.aboveLow(last)) + " über dem Tief der letzten 52 Wochen";
     }
 }

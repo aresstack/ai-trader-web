@@ -1,4 +1,4 @@
-/* Styles of the package demo.ui.fx.watchlist only; every rule starts below .watchlist or .watch-preview. */
+/* Styles of the package demo.ui.fx.watchlist only; every rule starts below .watchlist, .watch-preview or .watch-reasons. */
 
 /* ── Controls ── */
 .watchlist .icon-choice { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-effect: null; -fx-padding: 0; -fx-font-size: 11px; -fx-cursor: hand; }
@@ -34,8 +34,22 @@
 .watchlist .watch-hint .icon { -fx-stroke: -at-text-faint; }
 .watchlist .watch-hint:urgent { -fx-text-fill: -at-text; -fx-font-weight: bold; }
 .watchlist .watch-hint:urgent .icon { -fx-stroke: -at-warn; -fx-stroke-width: 2; }
-.watchlist .tree-table-row-cell:filled:selected .watch-hint { -fx-text-fill: -at-text-muted; }
-.watchlist .tree-table-row-cell:filled:selected .watch-hint:urgent { -fx-text-fill: -at-text; }
+/* The box at the beginning of a row in the table, and what its tooltip says. */
+.watchlist .hint-box { -fx-background-color: -at-active; -fx-background-radius: 3; }
+.watchlist .hint-box:hover { -fx-background-color: -at-active, -at-active; }
+.watchlist .hint-box .icon { -fx-stroke: -at-text-muted; }
+.watchlist .hint-box:urgent .icon { -fx-stroke: -at-warn; -fx-stroke-width: 2.2; }
+.watch-reasons { -fx-padding: 2 1 3 0; }
+.watch-reasons .label { -fx-font-size: 11.5px; }
+.watch-reasons .reason-words { -fx-font-weight: bold; }
+.watch-reasons .reason-sentence { -fx-text-fill: -at-text-muted; }
+.watch-reasons .reason .icon { -fx-stroke: -at-text-muted; }
+.watch-reasons .reason:urgent .icon { -fx-stroke: -at-warn; }
+
+/* A price that has just come, in the lines as in the table. */
+.watchlist .tick-up { -fx-background-color: -at-tick-up; }
+.watchlist .tick-down { -fx-background-color: -at-tick-down; }
+.watchlist .tick-same { -fx-background-color: -at-active; }
 
 /* ── Two lines per value ── */
 .watchlist .watch-lines .list-cell { -fx-cell-size: 43; -fx-padding: 0; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; }
@@ -43,11 +57,9 @@
 .watchlist .watch-lines .list-cell.quote-group { -fx-cell-size: 24; -fx-background-color: -at-table-header; -fx-padding: 0 8; -fx-cursor: hand; }
 .watchlist .watch-lines .list-cell.urgent-group { -fx-cursor: default; }
 .watchlist .watch-lines .watch-head { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-graphic-text-gap: 4; }
-.watchlist .watch-lines .urgent-group .watch-head, .watchlist .tree-table-row-cell.urgent-group .tree-table-cell { -fx-text-fill: -at-text; }
+.watchlist .watch-lines .urgent-group .watch-head { -fx-text-fill: -at-text; }
 .watchlist .watch-line .watch-name { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
 .watchlist .watch-line .watch-price { -fx-font-size: 12px; -fx-font-weight: bold; -fx-alignment: center-right; -fx-background-radius: 2; -fx-padding: 0 1 0 2; -fx-text-fill: -at-text; }
-.watchlist .watch-line .watch-price.tick-up { -fx-background-color: -at-tick-up; }
-.watchlist .watch-line .watch-price.tick-down { -fx-background-color: -at-tick-down; }
 .watchlist .watch-line .watch-change { -fx-font-size: 11px; -fx-alignment: center-right; -fx-text-fill: -at-text-muted; -fx-padding: 0 1 0 2; }
 .watchlist .watch-line .watch-change.price-up, .watchlist .list-cell:filled:selected .watch-change.price-up { -fx-text-fill: -at-up; }
 .watchlist .watch-line .watch-change.price-down, .watchlist .list-cell:filled:selected .watch-change.price-down { -fx-text-fill: -at-down; }
@@ -56,8 +68,8 @@
 
 /* ── Table ── */
 .watchlist .tree-table-row-cell { -fx-indent: 0; }
-.watchlist .tree-table-row-cell:filled:selected .tree-table-cell.price-up { -fx-text-fill: -at-up; }
-.watchlist .tree-table-row-cell:filled:selected .tree-table-cell.price-down { -fx-text-fill: -at-down; }
+.watchlist .quote-group .watch-title { -fx-text-fill: -at-text-muted; }
+.watchlist .urgent-group .watch-title { -fx-text-fill: -at-text; }
 
 /* ── Footer ── */
 .watchlist .watch-footer .label { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }

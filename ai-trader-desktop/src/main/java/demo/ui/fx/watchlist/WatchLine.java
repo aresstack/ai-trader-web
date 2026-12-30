@@ -35,7 +35,7 @@ final class WatchLine extends Region {
     private final ZoneId zone = ZoneId.systemDefault();
     private final ChangeListener<Watched> known = (observable, before, value) -> say(value);
     private final ChangeListener<WatchRow.Course> drawn = (observable, before, course) -> draw(course);
-    private final ChangeListener<Number> ticked = (observable, before, tick) -> light(tick.intValue());
+    private final ChangeListener<WatchRow.Light> lit = (observable, before, light) -> light.on(price);
     private WatchRow row;
     private String wholeName = "";
     /** Whether there is a course to draw; without one the name has the place to itself. */
@@ -63,17 +63,17 @@ final class WatchLine extends Region {
         if (row != null) {
             row.valueProperty().removeListener(known);
             row.courseProperty().removeListener(drawn);
-            row.tickProperty().removeListener(ticked);
+            row.lightProperty().removeListener(lit);
         }
         row = next;
         star.show(row);
         if (row == null) return;
         row.valueProperty().addListener(known);
         row.courseProperty().addListener(drawn);
-        row.tickProperty().addListener(ticked);
+        row.lightProperty().addListener(lit);
         say(row.value());
         draw(row.courseProperty().get());
-        light(row.tickProperty().get());
+        row.lightProperty().get().on(price);
     }
 
     private void say(Watched value) {
@@ -96,11 +96,6 @@ final class WatchLine extends Region {
         else line.show(shown.places(), shown.prices(), shown.reference());
         course = shown != null;
         requestLayout();
-    }
-
-    private void light(int tick) {
-        price.getStyleClass().removeAll("tick-up", "tick-down");
-        if (tick != 0) price.getStyleClass().add(tick > 0 ? "tick-up" : "tick-down");
     }
 
     @Override protected double computePrefHeight(double width) {

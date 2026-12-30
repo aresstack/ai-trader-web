@@ -170,6 +170,7 @@ final class WatchLines implements WatchView {
             });
             setOnMouseEntered(event -> actions.hovered(isEmpty() ? null : getItem(), this));
             setOnMouseExited(event -> actions.hovered(null, this));
+            RowMark.beforeTheCard(this, () -> isEmpty() ? null : getItem(), actions);
         }
 
         @Override protected void updateItem(WatchRow row, boolean empty) {
