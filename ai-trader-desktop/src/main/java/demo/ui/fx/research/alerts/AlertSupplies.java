@@ -97,6 +97,12 @@ final class AlertSupplies implements AutoCloseable {
         return instrument == null ? Optional.empty() : Optional.ofNullable(paid.get(instrument.id()));
     }
 
+    /** An amount in the currency of a venue, at the rate of now; empty while there is none. */
+    Optional<Money> in(Money amount, String currency) {
+        return amount.currency().equalsIgnoreCase(currency) ? Optional.of(amount)
+                : services.findOr(CurrencyRates.class, CurrencyRates.none()).convert(amount, currency);
+    }
+
     private EntryCondition.Entries entries() {
         return new EntryCondition.Entries() {
             @Override public Optional<Money> entry(Instrument instrument) {
@@ -104,7 +110,7 @@ final class AlertSupplies implements AutoCloseable {
             }
 
             @Override public Optional<Money> in(Money paid, String currency) {
-                return services.findOr(CurrencyRates.class, CurrencyRates.none()).convert(paid, currency);
+                return AlertSupplies.this.in(paid, currency);
             }
         };
     }

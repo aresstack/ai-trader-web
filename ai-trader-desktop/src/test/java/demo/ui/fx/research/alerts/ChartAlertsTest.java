@@ -17,6 +17,7 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.SearchableChoice;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -29,6 +30,8 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.skin.ComboBoxListViewSkin;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -145,22 +148,26 @@ class ChartAlertsTest {
         AlertInput strip = strip();
         kind(strip, "Gleitender Durchschnitt");
         assertEquals("SMA 200", onFx(() -> choice(strip, "average").getValue().toString()));
-        await("the average is known", () -> hint(strip).startsWith("Bei ") || hint(strip).startsWith("Der Kurs steht schon"));
+        await("the average is known", () -> hint(strip).startsWith("Bei "));
+        assertEquals("Kurs fällt unter", onFx(() -> choice(strip, "side").getValue().toString()), "the price is above it already, so this comes next");
         picture("alert-average.png");
-        assertEquals(List.of("Tage", "[Stunden (nicht bei SMA 200)]", "[15 Minuten (nicht bei SMA 200)]", "[5 Minuten (nicht bei SMA 200)]"), entries(strip, "bars"));
+        assertEquals(List.of("im Tageschart", "[im Stundenchart (zu kurz für SMA 200)]", "[im 15-Minuten-Chart (zu kurz für SMA 200)]",
+                "[im 5-Minuten-Chart (zu kurz für SMA 200)]"), entries(strip, "bars"));
         picture("alert-average-bars.png");
         onFx(() -> {
             choice(strip, "bars").hide();
             return null;
         });
         choose(strip, "average", "SMA 20");
-        assertEquals(List.of("Tage", "Stunden", "15 Minuten", "5 Minuten"), entries(strip, "bars"));
+        assertEquals(List.of("im Tageschart", "im Stundenchart", "im 15-Minuten-Chart", "im 5-Minuten-Chart"), entries(strip, "bars"));
         onFx(() -> {
             choice(strip, "bars").hide();
             return null;
         });
-        choose(strip, "bars", "Stunden");
-        await("the average of the hours is known", () -> hint(strip).startsWith("Bei ") || hint(strip).startsWith("Der Kurs steht schon"));
+        choose(strip, "bars", "im Stundenchart");
+        await("the average of the hours is known", () -> hint(strip).startsWith("Bei "));
+        choose(strip, "side", "Kurs steigt über");
+        assertEquals("Kurs steigt über", onFx(() -> choice(strip, "side").getValue().toString()), "what the user says counts");
 
         kind(strip, "RSI");
         assertEquals("30", onFx(() -> ((TextField) strip.lookup("#alert-level")).getText()));
@@ -171,10 +178,18 @@ class ChartAlertsTest {
 
         kind(strip, "Signal eines Indikators");
         assertFalse(onFx(() -> strip.lookup("#alert-set").isDisabled()));
-        assertTrue(entries(strip, "signal").getFirst().contains("Goldenes Kreuz") || entries(strip, "signal").contains("MACD steigt über seine Signallinie"));
+        SearchableChoice signals = onFx(() -> (SearchableChoice) strip.lookup("#alert-signal"));
+        assertEquals("MACD steigt über seine Signallinie", onFx(signals::getText));
+        onFx(() -> {
+            signals.open();
+            signals.textField().setText("macd");
+            return null;
+        });
+        assertEquals(List.of("MACD steigt über seine Signallinie", "MACD fällt unter seine Signallinie"), onFx(signals::listed));
         picture("alert-signal.png");
         onFx(() -> {
-            choice(strip, "signal").hide();
+            signals.textField().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            assertEquals("MACD steigt über seine Signallinie", signals.getText());
             MenuButton kinds = (MenuButton) strip.lookup("#alert-kind");
             kinds.show();
             assertEquals("Gezeichnete Linie (nichts gezeichnet)", entry(kinds, "Gezeichnete Linie").getText());

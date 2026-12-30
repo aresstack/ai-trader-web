@@ -102,7 +102,7 @@ class IndicatorAlertsTest {
     @Test void longAveragesNeedDays() {
         assertEquals("Für 200 Kerzen reicht der Kursverlauf nur im Tageschart.",
                 assertThrows(IllegalArgumentException.class, () -> AVERAGE.read(Map.of("average", "sma-200", "bars", "hour"))).getMessage());
-        assertEquals(Optional.of("nicht bei SMA 200"), AVERAGE.impossible(Map.of("average", "sma-200", "bars", "hour"), "bars"));
+        assertEquals(Optional.of("zu kurz für SMA 200"), AVERAGE.impossible(Map.of("average", "sma-200", "bars", "hour"), "bars"));
         assertEquals(Optional.of("nur im Tageschart"), AVERAGE.impossible(Map.of("average", "sma-200", "bars", "hour"), "average"));
         assertEquals(Optional.empty(), AVERAGE.impossible(Map.of("average", "sma-50", "bars", "hour"), "average"));
     }

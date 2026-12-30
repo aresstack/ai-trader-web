@@ -28,6 +28,8 @@ import demo.ui.fx.ui.ChangeBadge;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.SearchableChoice;
+import demo.ui.fx.ui.TextWidths;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
@@ -64,13 +66,16 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * The strip an alarm is set or changed with, right where the user is: whom it is about, what to wait for, and prices
@@ -83,8 +88,13 @@ final class AlertInput extends VBox {
     /** So long the strip waits for the candles before it proposes a price without them. */
     private static final int PATIENCE = 700;
     private static final int OTHERS = 4;
+    /** A drop-down with more entries than this gets a search. */
+    private static final int LONG = 15;
     private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    /** The setting that says from which side the price has to come. */
+    private static final String SIDE = "side";
 
     /** Until when an alarm counts. */
     private enum End { NEVER, TODAY, WEEK, MONTH, EXPIRY, DAY }
@@ -138,8 +148,8 @@ final class AlertInput extends VBox {
     private long version;
     private boolean closed;
     private boolean filling;
-    /** The user has said from which side the price has to come; it no longer follows from the price. */
-    private boolean sideChosen;
+    /** The kinds for which the user has said from which side the price has to come; it no longer follows from the price. */
+    private final Set<String> sideChosen = new HashSet<>();
     private boolean timesChosen;
     /** The price was typed, picked or clicked, so no proposal takes its place any more. */
     private boolean priced;
@@ -215,7 +225,7 @@ final class AlertInput extends VBox {
         AlertKind known = desk.kinds().find(alert.condition().kind()).orElse(null);
         if (known != null) {
             priced = true;
-            sideChosen = true;
+            sideChosen.add(known.id());
             timesChosen = true;
             entered.put(known.id(), new HashMap<>(alert.condition().settings()));
             kind(known);
@@ -473,7 +483,7 @@ final class AlertInput extends VBox {
         words.getChildren().clear();
         for (Input input : inputs) {
             // Words need the whole width, everything else is short and stands in one row with the kind.
-            if (input.field.type() == AlertField.Type.TEXT) words.getChildren().add(input.control);
+            if (input.field.type() == AlertField.Type.TEXT || input.control instanceof SearchableChoice) words.getChildren().add(input.control);
             else settings.getChildren().add(withUnit(input));
         }
         words.setVisible(!words.getChildren().isEmpty());
@@ -504,19 +514,25 @@ final class AlertInput extends VBox {
     }
 
     private Input input(AlertField field) {
+        if (field.type() == AlertField.Type.CHOICE && field.choices().size() > LONG) return search(field);
         if (field.type() == AlertField.Type.CHOICE) {
             CompactComboBox<AlertField.Choice> choice = new CompactComboBox<>(AlertField.Choice::label);
             choice.setId("alert-" + field.name());
             choice.getItems().setAll(field.choices());
             choice.setCellFactory(list -> new Option(field));
-            choice.setButtonCell(new Option(null));
+            Option shown = new Option(null);
+            choice.setButtonCell(shown);
+            // As wide as its names; the reasons behind the grey ones are seen in the open list only.
+            Runnable fit = () -> choice.setPrefWidth(32 + field.choices().stream().mapToDouble(one -> TextWidths.of(one.label(), shown.getFont())).max().orElse(60));
+            shown.fontProperty().addListener((observable, before, now) -> fit.run());
+            fit.run();
             // What goes with the other fields may have changed since the list was open last.
             choice.setOnShowing(event -> {
                 if (choice.getSkin() instanceof ComboBoxListViewSkin<?> skin && skin.getPopupContent() instanceof ListView<?> list) list.refresh();
             });
             choice.valueProperty().addListener((observable, before, now) -> {
                 if (filling) return;
-                if (field.name().equals("side")) sideChosen = true;
+                if (field.name().equals(SIDE)) sideChosen.add(kind.id());
                 followPresets(field, before, now);
                 refresh();
             });
@@ -542,6 +558,20 @@ final class AlertInput extends VBox {
         });
         text.setOnAction(event -> submit());
         return new Input(field, text, text::getText, value -> text.setText(shown(field, value)));
+    }
+
+    /** A long list with a search above it: 64 patterns, 20 signals. */
+    private Input search(AlertField field) {
+        SearchableChoice choice = new SearchableChoice("Suchen");
+        choice.setId("alert-" + field.name());
+        choice.setItems(field.choices().stream().map(AlertField.Choice::label).toList());
+        choice.setOnlyListed();
+        choice.setOnOpening(() -> choice.setUnavailable(field.choices().stream().filter(one -> !impossible(field, one).isEmpty())
+                .collect(Collectors.toMap(AlertField.Choice::label, one -> impossible(field, one)))));
+        choice.setOnChosen(name -> refresh());
+        return new Input(field, choice, () -> field.choices().stream().filter(one -> one.label().equals(choice.getText())).map(AlertField.Choice::value).findFirst().orElse(""),
+                value -> field.choices().stream().filter(one -> one.value().equals(value)).findFirst().or(() -> field.choices().stream().findFirst())
+                        .ifPresent(one -> choice.setText(one.label())));
     }
 
     /** An entry of a drop-down; what does not go with the other fields is grey and says why. */
@@ -613,8 +643,8 @@ final class AlertInput extends VBox {
 
     /** "fällt unter" for a price below the one now, "steigt über" for one above, until the user says otherwise. */
     private void followPrice() {
-        if (sideChosen || spot == null || !kind.id().equals(PriceCondition.KIND)) return;
-        Input at = input("price").orElse(null), side = input("side").orElse(null);
+        if (sideChosen.contains(kind.id()) || spot == null || !kind.id().equals(PriceCondition.KIND)) return;
+        Input at = input("price").orElse(null), side = input(SIDE).orElse(null);
         if (at == null || side == null) return;
         try {
             BigDecimal mark = AlertText.read(at.value.get(), "");
@@ -637,8 +667,7 @@ final class AlertInput extends VBox {
     }
 
     private BigDecimal paid() {
-        Money paid = supplies.entry(instrument).orElse(null);
-        return paid != null && paid.currency().equalsIgnoreCase(currency()) ? paid.amount() : null;
+        return supplies.entry(instrument).flatMap(paid -> supplies.in(paid, currency())).map(Money::amount).orElse(null);
     }
 
     /** Something sensible stands there at once: for most the place where the price turned last. */
@@ -677,7 +706,7 @@ final class AlertInput extends VBox {
         for (AlertPreset preset : offered) {
             String at = AlertText.price(preset.price());
             row.getChildren().add(chip(preset.label() + " " + at, () -> {
-                sideChosen = false;
+                sideChosen.remove(kind.id());
                 input("price").ifPresent(field -> ((TextField) field.control).setText(at));
             }));
         }
@@ -806,7 +835,7 @@ final class AlertInput extends VBox {
         BigDecimal mark = null;
         boolean possible = true;
         try {
-            AlertPreview preview = outlook.of(request(), spot);
+            AlertPreview preview = ahead(outlook.of(request(), spot));
             mark = preview.mark();
             said = !preview.hint().isEmpty() ? preview.hint() : said(preview);
         } catch (IllegalArgumentException incomplete) {
@@ -817,6 +846,28 @@ final class AlertInput extends VBox {
         hint.setText(said);
         set.setDisable(!possible);
         lines.preview(instrument, listing, changing == null ? mark : null);
+    }
+
+    /**
+     * Where the price stands above the average already, the next thing to happen is that it falls below. The proposed
+     * side follows, until the user says otherwise; not where a number belongs to the side, as for the RSI.
+     */
+    private AlertPreview ahead(AlertPreview preview) {
+        Input side = input(SIDE).orElse(null);
+        if (!preview.already() || side == null || sideChosen.contains(kind.id()) || fields.stream().anyMatch(field -> !field.presets().isEmpty())) return preview;
+        String before = side.value.get();
+        filling = true;
+        try {
+            for (AlertField.Choice other : side.field.choices()) {
+                side.show.accept(other.value());
+                AlertPreview turned = outlook.of(request(), spot);
+                if (!turned.already()) return turned;
+            }
+            side.show.accept(before);
+            return preview;
+        } finally {
+            filling = false;
+        }
     }
 
     /** "Noch 2,1 %" where the user has named the price, "Bei 98,20 €, noch 2,1 %" where it follows from something else. */

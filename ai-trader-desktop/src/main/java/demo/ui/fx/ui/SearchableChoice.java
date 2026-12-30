@@ -60,6 +60,7 @@ public final class SearchableChoice extends HBox {
     private final Set<String> favourites = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     private Consumer<Set<String>> onFavourites;
     private Consumer<String> onChosen = name -> { };
+    private Runnable onOpening = () -> { };
     private Map<String, String> unavailable = Map.of();
     private boolean onlyListed;
     private String chosen = "";
@@ -157,6 +158,11 @@ public final class SearchableChoice extends HBox {
         hits.refresh();
     }
 
+    /** Called before the list opens, e.g. to say what cannot be chosen now. */
+    public void setOnOpening(Runnable listener) {
+        onOpening = listener;
+    }
+
     /** Told whenever the user has chosen another name from the list. */
     public void setOnChosen(Consumer<String> listener) {
         onChosen = listener;
@@ -245,6 +251,7 @@ public final class SearchableChoice extends HBox {
     /** Turns the field into the search and shows the list. */
     public void open() {
         if (searching || isDisabled()) return;
+        onOpening.run();
         chosen = field.getText() == null ? "" : field.getText();
         searching = true;
         pseudoClassStateChanged(SEARCHING, true);
