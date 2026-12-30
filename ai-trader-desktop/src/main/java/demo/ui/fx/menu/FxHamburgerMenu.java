@@ -35,6 +35,8 @@ public final class FxHamburgerMenu {
         settings.disableProperty().bind(connection.stateProperty().isEqualTo(ConnectionController.State.CONNECTING));
         MenuItem help = shortcuts.decorate(new MenuItem("Hilfe"), DeskShortcuts.HELP);
         help.setOnAction(event -> shortcuts.run(DeskShortcuts.HELP));
+        MenuItem report = shortcuts.decorate(new MenuItem("Etwas stimmt nicht …"), DeskShortcuts.REPORT);
+        report.setOnAction(event -> shortcuts.run(DeskShortcuts.REPORT));
 
         ContextMenu menu = new ContextMenu();
         Runnable fill = () -> {
@@ -43,6 +45,7 @@ public final class FxHamburgerMenu {
             theme.getItems().setAll(themes(scene));
             List<MenuItem> entries = new ArrayList<>(List.of(connect, disconnect, new SeparatorMenuItem(),
                     open, windows.arrangements(), windows.undo(), new SeparatorMenuItem(), theme, settings));
+            if (shortcuts.handles(DeskShortcuts.REPORT)) entries.add(report);
             if (shortcuts.handles(DeskShortcuts.HELP)) entries.add(help);
             menu.getItems().setAll(entries);
         };

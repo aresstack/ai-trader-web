@@ -86,6 +86,13 @@ class TradeMarkerChartTest {
                                 assertTrue(close(pixel, expected), marker + " drawn as " + pixel);
                             }
                         }
+                        // In the picture of a problem report the words and numbers of the user's own lines are covered.
+                        for (TradeMarker marker : markers) {
+                            if (!marker.kind().isLine()) continue;
+                            double y = chart.tradeMarkerPoint(marker)[1];
+                            assertTrue(chart.ownTags().stream().anyMatch(tag -> tag.contains(chart.getWidth() - 40, y)), marker + " on the axis");
+                            assertTrue(chart.ownTags().stream().anyMatch(tag -> tag.getMaxX() < chart.getWidth() - 60 && Math.abs(tag.getCenterY() - y) < 40), marker + " beside its line");
+                        }
                         assertNull(chart.tradeMarkerPoint(farAway), "outside the price scale only an edge hint remains");
                         double[] edge = chart.edgeTagPoint(farAway);
                         assertNotNull(edge, "edge hint drawn");
@@ -111,11 +118,13 @@ class TradeMarkerChartTest {
                         Event.fireEvent(chart.getChildrenUnmodifiable().get(0), move(point[0], point[1]));
                         assertSame(fill, chart.hoveredTradeMarker());
                         WritableImage hovered = chart.snapshot(null, null);
+                        assertTrue(chart.ownTags().stream().anyMatch(box -> box.getHeight() > 40), "the box with the details");
                         write(hovered, new File(directory, "trades-" + (dark ? "dark" : "light") + "-details.png"));
                         Event.fireEvent(chart.getChildrenUnmodifiable().get(0), move(5, 5));
                         assertNull(chart.hoveredTradeMarker());
                         chart.setTradeMarkers(List.of());
                         assertTrue(chart.tradeMarkers().isEmpty());
+                        assertEquals(List.of(), chart.ownTags());
                     } finally {
                         stage.close();
                     }
