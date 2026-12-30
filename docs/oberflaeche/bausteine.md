@@ -44,6 +44,8 @@ Was die Tabelle dann von selbst tut:
 - Breiten nach dem Inhalt, auf das Pixel genau so breit wie das Fenster. Nichts muss seitlich gescrollt
   werden, die Tabelle beginnt immer links.
 - Wird ein Kurs länger, wächst seine Spalte. Sie zittert nicht bei jedem Kurs.
+- Erscheint der senkrechte Balken, werden die Zeilen schmaler und kein Querbalken bleibt stehen. JavaFX verliert die
+  Bitte um eine neue Anordnung dabei manchmal, `settle` stellt sie einen Takt später noch einmal.
 - Ein gekürzter Text steht ganz in seinem Tooltip. Ein eigener Tooltip der Zelle hat Vorrang.
 - Rechtsklick auf die Titel: Spalten an- und abschalten, zurücksetzen. Doppelklick auf eine Trennlinie:
   wieder automatische Breite.
