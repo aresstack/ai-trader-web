@@ -127,14 +127,6 @@ public enum PanelKind {
     }
 
     /**
-     * Whether a new window of this kind keeps the instrument it was opened with instead of following the
-     * window with the focus. Charts do: several of them stand side by side for different instruments.
-     */
-    public boolean keepsInstrument() {
-        return this == CHART || this == TIMEFRAMES;
-    }
-
-    /**
      * Instance strategy per kind. A plain open always focuses the existing instance; kinds that
      * allow several instances (charts of different instruments, watchlists per strategy, general
      * next to instrument news, several quote boards) may deliberately open an additional view.

@@ -155,7 +155,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         return switch (command) {
             case SelectInstrument select -> selectInstrument(workspace(), select);
             case SelectListing select -> selectListing(workspace(), select);
-            case OpenPanel open -> openPanelWithFocus(workspace(), open);
+            case OpenPanel open -> openFresh(workspace(), open);
             case ClosePanel close -> closePanel(workspace(), close.panelId());
             case UndockPanel undock -> undockPanel(workspace(), undock);
             case PlaceWindows place -> placeWindows(place);
@@ -402,29 +402,12 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     /**
-     * A fresh instrument window (menu, shortcut). A chart starts with the instrument in focus as its own,
-     * because several of them stand side by side for different instruments. Any other window follows the one
-     * with the focus, unless that would only repeat what a window of its kind shows already, or the user has
-     * just picked another instrument in a list.
+     * A fresh instrument window (menu, shortcut) follows the one with the focus, a chart like any other. It gets
+     * an instrument of its own, and is unlinked by that, as soon as the user names one in it.
      */
-    private CommandResult openPanelWithFocus(Workspace workspace, OpenPanel command) {
-        if (command.group() != null || command.focusExisting() || !command.kind().instrumentBound()) {
-            return openPanel(workspace, command);
-        }
-        WorkspaceState state = workspace.state();
-        Selection focus = activeWindows.inFocus(state).orElse(null);
-        if (focus == null && command.kind() == PanelKind.CHART) {
-            // A chart is opened for an instrument; an empty chart window is not offered.
-            return CommandResult.failed(state,
-                    "Kein Instrument gewählt. Ein Chart öffnet sich per Doppelklick in der Watchlist oder über die Suche.");
-        }
-        boolean repeats = state.panels().stream().anyMatch(panel -> panel.kind() == command.kind() && panel.followsFocus());
-        boolean other = focus != null && state.selection(WorkspaceState.FOCUS_GROUP)
-                .filter(followed -> !followed.instrument().sameAs(focus.instrument())).isPresent();
-        if (focus != null && (command.kind().keepsInstrument() || repeats || other)) {
-            return openInstrumentPanel(workspace, new OpenInstrumentPanel(command.kind(), focus.instrument(), focus.listing(), null));
-        }
-        return openPanel(workspace, new OpenPanel(command.kind(), WorkspaceState.FOCUS_GROUP, command.settings(), false));
+    private CommandResult openFresh(Workspace workspace, OpenPanel command) {
+        boolean fresh = command.group() == null && !command.focusExisting() && command.kind().instrumentBound();
+        return openPanel(workspace, fresh ? new OpenPanel(command.kind(), WorkspaceState.FOCUS_GROUP, command.settings(), false) : command);
     }
 
     /** The instrument in focus of a perspective, if any. */

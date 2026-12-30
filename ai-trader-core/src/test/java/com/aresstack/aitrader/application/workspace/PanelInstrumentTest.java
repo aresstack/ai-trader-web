@@ -73,17 +73,16 @@ class PanelInstrumentTest {
         assertEquals(eonFra, bus.workspace().state().selectionOf(venues).orElseThrow().listing(), "it is not left empty");
     }
 
-    @Test void freshPanelTakesOverTheInstrumentOfTheWindowWorkedInLast() throws Exception {
+    @Test void aFreshWindowShowsTheInstrumentOfTheWindowWorkedInLast() throws Exception {
         WorkspaceCommandBus bus = bus();
         bus.execute(SelectInstrument.of("A", eon, eonEtr)).get();
         String chart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         String company = open(bus, OpenPanel.fresh(PanelKind.COMPANY));
         WorkspaceState state = bus.workspace().state();
-        PanelState panel = state.panel(company).orElseThrow();
-        assertFalse(panel.linked(), "a second company window would only repeat the one at the side if it followed as well");
+        assertTrue(state.panel(company).orElseThrow().followsFocus());
         assertEquals(sapTgt, state.selectionOf(company).orElseThrow().listing(), "the active chart's instrument and venue");
 
-        // The new window stays independent: changing it leaves the chart alone, and vice versa.
+        // With an instrument of its own it stays independent: changing it leaves the chart alone, and vice versa.
         bus.execute(AssignInstrument.of(company, eon, null)).get();
         assertEquals(sapTgt, bus.workspace().state().selectionOf(chart).orElseThrow().listing());
         bus.execute(AssignInstrument.of(chart, sap, sapFra)).get();
@@ -107,22 +106,21 @@ class PanelInstrumentTest {
         assertEquals(eonFra, bus.workspace().state().selectionOf(quote).orElseThrow().listing());
     }
 
-    @Test void aWatchlistClickMovesTheFocusToTheMainGroup() throws Exception {
+    @Test void aClickInAListLeavesTheWindowsWithTheirChart() throws Exception {
         WorkspaceCommandBus bus = bus();
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         bus.execute(SelectInstrument.of("A", eon, eonFra)).get();
-        String news = open(bus, OpenPanel.fresh(PanelKind.TIME_AND_SALES));
-        assertEquals(eonFra, bus.workspace().state().selectionOf(news).orElseThrow().listing());
-        assertFalse(bus.workspace().state().panel(news).orElseThrow().linked());
+        String sales = open(bus, OpenPanel.fresh(PanelKind.TIME_AND_SALES));
+        assertEquals(sapTgt, bus.workspace().state().selectionOf(sales).orElseThrow().listing(), "a list has no instrument of its own");
     }
 
-    @Test void aFreshChartFromTheFocusGetsChartDefaults() throws Exception {
+    @Test void aFreshChartShowsWhatWasPickedInAListWhileNoWindowLeads() throws Exception {
         WorkspaceCommandBus bus = bus();
         bus.execute(SelectInstrument.of("A", sap, sapEtr)).get();
         String chart = open(bus, OpenPanel.fresh(PanelKind.CHART));
         WorkspaceState state = bus.workspace().state();
         assertEquals(sapEtr, state.selectionOf(chart).orElseThrow().listing());
-        assertFalse(state.panel(chart).orElseThrow().linked());
+        assertTrue(state.panel(chart).orElseThrow().followsFocus());
     }
 
     private static PanelState sideOfKind(WorkspaceState state, PanelKind kind) {
@@ -401,10 +399,12 @@ class PanelInstrumentTest {
     @Test void aChartWithoutAnInstrumentIsNotOpenedAgain() throws Exception {
         WorkspaceCommandBus bus = bus();
         assertTrue(chartIds(bus).isEmpty(), "the templates open no empty chart");
-        CommandResult refused = bus.execute(OpenPanel.fresh(PanelKind.CHART)).get();
-        assertFalse(refused.ok(), "with nothing in focus there is no instrument to open a chart for");
-        assertTrue(refused.message().contains("Doppelklick"), refused.message());
-        assertTrue(chartIds(bus).isEmpty());
+        String empty = open(bus, OpenPanel.fresh(PanelKind.CHART));
+        assertTrue(bus.workspace().state().selectionOf(empty).isEmpty(), "opened by the user, it waits for an instrument");
+        perspectives.saveNow();
+        perspectives.close();
+        bus = bus();
+        assertTrue(chartIds(bus).isEmpty(), "but it is not there again after a restart");
         // A chart with a colour that has no instrument, e.g. because it could not be found any more.
         open(bus, new OpenPanel(PanelKind.CHART, "GELB", null, false));
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));

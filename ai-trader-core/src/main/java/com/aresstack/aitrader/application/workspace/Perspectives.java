@@ -294,7 +294,8 @@ public final class Perspectives implements AutoCloseable {
         if (!panel.kind().instrumentBound()) return group;
         if (group == null) return panel.inCenter() && panel.selection() != null ? null : WorkspaceState.FOCUS_GROUP;
         if (!WorkspaceState.DEFAULT_GROUP.equals(group)) return group;
-        return panel.inCenter() && panel.kind().keepsInstrument() && stored.contains(group) ? null : WorkspaceState.FOCUS_GROUP;
+        boolean chart = panel.kind() == PanelKind.CHART || panel.kind() == PanelKind.TIMEFRAMES;
+        return chart && panel.inCenter() && stored.contains(group) ? null : WorkspaceState.FOCUS_GROUP;
     }
 
     private void add(WorkspaceConfiguration configuration, int index, boolean announce) {

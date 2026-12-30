@@ -72,8 +72,8 @@ public sealed interface WorkspaceCommand {
         }
 
         /**
-         * A new, independent panel without a presupposed instrument and without a link; the user
-         * chooses its instrument in the panel or drops one onto it.
+         * A further window, whichever ones are open. One that shows an instrument follows the window with the
+         * focus until the user names an instrument in it or drops one onto it.
          */
         public static OpenPanel fresh(PanelKind kind) {
             return new OpenPanel(kind, null, null, false);

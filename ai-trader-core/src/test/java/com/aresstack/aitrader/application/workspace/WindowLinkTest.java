@@ -247,18 +247,33 @@ class WindowLinkTest {
         assertEquals("EOAN", shown(analysts), "and what it remembers stays, too");
     }
 
-    @Test void freshWindowsFollowUnlessThatWouldRepeatAnotherOrMissTheChoiceInAList() {
+    @Test void everyFreshWindowFollowsUntilTheUserNamesAnInstrumentInIt() {
         start();
         String chart = chart(sap, sapEtr);
         assertFalse(panel(chart).linked(), "a chart opened for an instrument keeps it");
-        assertFalse(panel(run(OpenPanel.fresh(PanelKind.CHART)).reference()).linked());
-        String depth = run(OpenPanel.fresh(PanelKind.DEPTH)).reference();
-        assertTrue(panel(depth).followsFocus());
-        assertFalse(panel(run(OpenPanel.fresh(PanelKind.DEPTH)).reference()).linked(), "a second one next to it is there to compare");
-        run(SelectInstrument.of("A", eon, eonEtr));
-        String quote = run(OpenPanel.fresh(PanelKind.QUOTE)).reference();
-        assertEquals("EOAN", shown(quote), "just picked in the list, so that is what the user wants to see");
-        assertFalse(panel(quote).linked());
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        for (PanelKind kind : List.of(PanelKind.CHART, PanelKind.DEPTH, PanelKind.DEPTH, PanelKind.COMPANY)) {
+            String fresh = run(OpenPanel.fresh(kind)).reference();
+            assertTrue(panel(fresh).followsFocus(), "linked is where every window starts, " + kind + " as well");
+            assertEquals("SAP", shown(fresh), "it has the focus now, but the last window with an instrument of its own still leads");
+            run(AssignInstrument.of(fresh, eon, eonFra));
+            assertFalse(panel(fresh).linked(), "unlinked by the instrument it was given");
+            assertEquals("EOAN", shown(fresh));
+            assertEquals("SAP", shown(chart));
+            run(new ClosePanel(fresh));
+        }
+    }
+
+    @Test void aChartFollowsAnotherWindowWhenItIsLinked() {
+        start();
+        String chart = chart(sap, sapEtr);
+        String analysts = side(PanelKind.ANALYSTS);
+        run(AssignInstrument.of(analysts, eon, eonFra));
+        run(new LinkPanel(chart, WorkspaceState.FOCUS_GROUP));
+        click(analysts);
+        assertEquals("EOAN", shown(chart), "the other way round works, too");
+        run(new LinkPanel(chart, null));
+        assertEquals("SAP", shown(chart));
     }
 
     // ── The coloured chain ─────────────────────────────────────
