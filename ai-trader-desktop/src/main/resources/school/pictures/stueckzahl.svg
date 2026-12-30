@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="60" y1="40" x2="60" y2="200" stroke-width="1" stroke-opacity="0.4"/>
+  <line x1="50" y1="62" x2="128" y2="62" stroke="#3f8fd2" stroke-width="3"/>
+  <text x="140" y="67" font-size="16">40 € Kauf</text>
+  <line x1="50" y1="162" x2="128" y2="162" stroke="#d0524f" stroke-width="3"/>
+  <text x="140" y="167" font-size="16">38 € Stopp</text>
+  <polyline points="140,78 147,78 147,146 140,146" fill="none" stroke-width="1.5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="156" y="117" font-size="16">2 € Abstand</text>
+  <text x="372" y="62" font-size="15" text-anchor="middle">Höchstverlust</text>
+  <text x="372" y="88" font-size="22" text-anchor="middle" font-weight="bold">100 €</text>
+  <line x1="312" y1="102" x2="432" y2="102" stroke-width="1.5"/>
+  <text x="372" y="128" font-size="22" text-anchor="middle" font-weight="bold">2 €</text>
+  <text x="372" y="149" font-size="15" text-anchor="middle">Abstand</text>
+  <text x="372" y="196" font-size="24" text-anchor="middle" font-weight="bold">= 50 Stück</text>
+  <text x="240" y="246" font-size="15" text-anchor="middle">Je weiter der Stopp weg ist, desto weniger Stück</text>
+</svg>

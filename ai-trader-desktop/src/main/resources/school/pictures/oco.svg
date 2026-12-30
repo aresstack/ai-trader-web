@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="16" y1="47" x2="464" y2="47" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="464" y="39" font-size="15" text-anchor="end">Ziel 58 €</text>
+  <line x1="16" y1="219.8" x2="464" y2="219.8" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="464" y="239.8" font-size="15" text-anchor="end">Stopp 46 €</text>
+  <polyline points="16,162.2 26.3,158.3 36.6,150.1 46.9,149.8 57.1,142.6 67.4,139.9 77.7,137.2 88,126.7 98.3,122.5 108.6,119 118.7,120 128.9,119.6 139.1,123.3 149.2,124.8 159.4,131.9 169.6,136.9 179.8,142.1 190,137.2 200.3,133 210.6,129.2 220.9,120.4 231.2,111.4 241.5,102.8 251.8,92.9 262,88.1 272.3,78.7 283,70.9 293.7,61.3 304.4,57.4 315,51.9 325.7,52.2 336.4,47" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="16,162.2 26.7,165.3 37.4,168.3 48,167.4 58.7,172.9 69.4,173.8 80.1,179.2 90.8,177.3 101.4,177.4 112.1,175 122.8,176.6 134.2,173.3 145.6,171.4 157,170.6 168.4,167.8 179.8,168 190.4,175.7 201.1,181.2 211.8,188 222.5,195.9 233.2,198.1 243.8,205 254.5,213.2 265.2,219.8" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="16" cy="162.2" r="5.5" stroke="none"/>
+  <text x="16" y="195.4" font-size="15">gekauft 50 €</text>
+  <circle cx="336.4" cy="47" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <circle cx="265.2" cy="219.8" r="5.5" fill="#d0524f" stroke="none"/>
+  <text x="464" y="124.8" font-size="14" text-anchor="end">Was zuerst kommt,</text>
+  <text x="464" y="142.8" font-size="14" text-anchor="end">löscht das andere</text>
+</svg>

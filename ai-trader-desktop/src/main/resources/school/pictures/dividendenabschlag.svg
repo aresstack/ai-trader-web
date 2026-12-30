@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <rect x="226.6" y="24" width="35.8" height="206" fill-opacity="0.09" stroke="none"/>
+  <text x="244.5" y="250" font-size="14" text-anchor="middle">Nacht</text>
+  <polyline points="16,116.9 23.8,119.8 31.7,116.1 39.5,110 47.4,109.9 55.2,113.2 63,111.4 70.9,107.3 78.7,100.8 86.7,108.1 94.6,115.7 102.6,115.3 110.6,115.8 118.5,112 126.5,110.5 134.5,113.3 142.4,116.8 150.4,108.8 158,107.5 165.6,108.1 173.2,110.1 180.9,107.2 188.5,104 196.1,102.9 203.7,100.6 211.3,96.9 218.9,91.6 226.6,84.6" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="262.4,165.4 269.9,165 277.3,158.1 284.8,160.4 292.3,166.9 299.7,164.9 307.2,161.5 314.7,158.9 322.1,155.9 329.6,155.3 337.4,159.6 345.3,164.4 353.1,167.1 361,170.5 368.8,168.5 376.6,167.7 384.5,174.6 392.3,173.5 399.5,172.1 406.7,166 413.8,158.4 421,154.6 428.2,160.3 435.3,156.1 442.5,160.9 449.7,152.9 456.8,154.1 464,153.3" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="226.6" cy="84.6" r="4.5" stroke="none"/>
+  <circle cx="262.4" cy="165.4" r="4.5" stroke="none"/>
+  <text x="220.6" y="72.6" font-size="15" text-anchor="end">abends 100 €</text>
+  <text x="264.4" y="193.4" font-size="15">morgens 96 €</text>
+  <polyline points="268.4,84.6 275.4,84.6 275.4,156.4 268.4,156.4" fill="none" stroke-width="1.5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="284.4" y="122" font-size="15">4 € Dividende:</text>
+  <text x="284.4" y="141" font-size="15">liegen auf deinem Konto</text>
+</svg>
