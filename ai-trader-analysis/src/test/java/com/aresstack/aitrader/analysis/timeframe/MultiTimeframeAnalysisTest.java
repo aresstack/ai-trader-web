@@ -170,6 +170,6 @@ class MultiTimeframeAnalysisTest {
         assertEquals(LocalDate.of(2022, 12, 19), Timeframe.FOUR_YEARS.request(today).startDate());
         assertEquals(LocalDate.of(2024, 12, 19), Timeframe.TWO_YEARS.request(today).startDate());
         assertEquals(LocalDate.of(2026, 12, 9), Timeframe.ONE_AND_HALF_WEEKS.request(today).startDate());
-        assertEquals(LocalDate.of(2026, 12, 13), Timeframe.ONE_DAY.request(today).startDate(), "a few days so a weekend still yields a session");
+        assertEquals(LocalDate.of(2026, 12, 15), Timeframe.ONE_DAY.request(today).startDate(), "a few days so a weekend still yields a session, but no more than come back in minutes");
     }
 }
