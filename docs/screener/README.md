@@ -57,7 +57,7 @@ Das Profil trägt dieselben fünf Filter wie das Finviz-Profil:
 |---|---|---|
 | `idx_sp500` | S&P 500 | gesammelte Indexmitglieder der Marktübersicht |
 | `ta_sma200_pa` | Kurs über SMA 200 | Schlusskurs über dem Mittel der letzten 200 Schlusskurse |
-| `ta_rsi_os40` | RSI (14) unter 40 | RSI nach Wilder über 14 Tage (Ta4j) |
+| `ta_rsi_os40` | RSI (14) unter 40 | RSI nach Wilder über 14 Tage |
 | `ta_change_d2` | Tagesverlust über 2 % | letzter Schlusskurs gegen den Schlusskurs davor |
 | `sh_avgvol_o2000` | Ø Tagesvolumen über 2 Mio. Aktien | Mittel der letzten 63 Handelstage (3 Monate) an der Heimatbörse |
 

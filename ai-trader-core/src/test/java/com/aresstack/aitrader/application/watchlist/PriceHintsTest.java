@@ -2,8 +2,10 @@ package com.aresstack.aitrader.application.watchlist;
 
 import com.aresstack.aitrader.application.watchlist.WatchHint.Symbol;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.pullback.PullbackTrend;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static com.aresstack.aitrader.application.watchlist.Watching.EVENING;
@@ -12,10 +14,11 @@ import static com.aresstack.aitrader.application.watchlist.Watching.price;
 import static com.aresstack.aitrader.application.watchlist.Watching.texts;
 import static com.aresstack.aitrader.application.watchlist.Watching.watched;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PriceHintsTest {
-    private final PriceHints source = new PriceHints(null, null, null);
+    private final PriceHints source = new PriceHints(null, null, null, null);
 
     private List<WatchHint> hints(MarketDataSnapshot price) {
         return source.hints(watched(price)).stream().sorted(java.util.Comparator.reverseOrder()).toList();
@@ -43,8 +46,8 @@ class PriceHintsTest {
         assertEquals(Symbol.LOW, low.getFirst().symbol());
         assertEquals("Heute so billig wie nie in den letzten 52 Wochen: 79,50 $. Das Tief davor waren 80,00 $ am 4. Mai.", low.getFirst().detail());
         assertEquals("neues Jahreshoch", hints(price("130.5", "130")).getFirst().text());
-        assertEquals("nahe am Jahrestief", hints(price("80.9", "81")).getFirst().text());
-        assertEquals(List.of(), hints(price("85", "85")));
+        assertEquals(List.of("−19,1 % in vier Wochen", "nahe am Jahrestief"), texts(hints(price("80.9", "81"))));
+        assertEquals(List.of(), hints(price("93", "93")));
     }
 
     @Test void yesterdaysMoveIsToldAsPast() {
@@ -63,6 +66,33 @@ class PriceHintsTest {
         assertEquals("4× so viel Handel", hint.text());
         assertEquals("Schon 4,2 Mio. Stück gehandelt heute, an einem üblichen ganzen Tag sind es 1 Mio. Stück.", hint.detail());
         assertEquals(List.of(), hints(price("101", "101", "101", "101", "1500000", EVENING.toInstant())));
+    }
+
+    @Test void aFallOverWeeksIsTold() {
+        WatchHint hint = hints(price("88", "88.5")).getFirst();
+        assertEquals("−12 % in vier Wochen", hint.text());
+        assertEquals(Symbol.PULLBACK, hint.symbol());
+        assertFalse(hint.attention(), "it is no matter of today");
+        assertEquals(List.of(), hints(price("92", "92.5")), "that much comes and goes");
+        List<BigDecimal> weeks = Watching.figures(TODAY.minusDays(1)).weeks();
+        WatchFigures lively = new WatchFigures(Watching.figures(TODAY.minusDays(1)).newest(), null, weeks, null, 2.5, List.of(), EVENING.toInstant());
+        assertEquals(List.of(), source.hints(new Watched(Watching.ENTRY, price("88", "88.5"), lively, null, List.of(), EVENING)),
+                "a price that moves 2.5 % every day has often lost 12 % in a month");
+    }
+
+    @Test void whatTheRadarKnowsAboutAFallIsToldWithItsReason() {
+        FallsForTest falls = new FallsForTest();
+        PriceHints informed = new PriceHints(null, null, falls.falls, null);
+        falls.tell(falls.fall(-8.4, PullbackTrend.Turn.FALLING, null));
+        WatchHint hint = informed.hints(watched(price("101", "101"))).getFirst();
+        assertEquals("−8,4 % in einer Woche", hint.text());
+        assertEquals("−8,4 % in einer Woche, fällt noch.", hint.detail());
+        falls.tell(falls.fall(-8.4, PullbackTrend.Turn.TURNED, "Analysten stufen ab"));
+        hint = informed.hints(watched(price("101", "101"))).getFirst();
+        assertEquals("dreht nach −8,4 %", hint.text());
+        assertEquals("−8,4 % in einer Woche, hat gedreht. Grund: Analysten stufen ab. Einschätzung: einen Blick wert: fängt sich.", hint.detail());
+        falls.tell();
+        assertEquals(List.of(), informed.hints(watched(price("101", "101"))));
     }
 
     @Test void aFreshPatternIsNamed() {

@@ -80,11 +80,12 @@
   {
     "id": "termin-quartalszahlen",
     "question": "Wann legt eine Firma ihre Zahlen vor?",
-    "also": ["Quartalszahlen Termin", "Earnings Date", "wann kommen die Zahlen", "Bericht der Firma"],
+    "also": ["Quartalszahlen Termin", "Earnings Date", "wann kommen die Zahlen", "Bericht der Firma", "üblicher Kurssprung nach Zahlen"],
     "window": "event_calendar",
-    "answer": "Öffne den Ereigniskalender und lass „Zahlen“ eingeschaltet. Bei „Für wen die Termine gelten“ wählst du nur deinen Wert.\nSchau vor jedem Kauf nach, ob in deiner Haltedauer Zahlen kommen.",
+    "answer": "Öffne den Ereigniskalender und wähl „Quartalszahlen“. Bei „Meine Werte“ siehst du nur die Termine der Firmen, die du hast oder beobachtest.\nEin Klick auf den Termin zeigt, was erwartet wird und wie weit die Aktie nach früheren Berichten gesprungen ist. Schau vor jedem Kauf nach, ob in deiner Haltedauer Zahlen kommen.",
     "steps": [
-      {"say": "Mit diesem Schalter siehst du alle Termine für Quartalszahlen.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Zahlen"}}]}
+      {"say": "Hier wählst du aus, welche Termine du sehen willst.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Quartalszahlen"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
+      {"say": "Klick eine Firma an, dann steht daneben, was erwartet wird und welche Bewegung nach Zahlen üblich ist."}
     ],
     "lesson": "usa/quartalszahlen"
   },
@@ -93,9 +94,9 @@
     "question": "Wann zahlt eine Aktie Dividende?",
     "also": ["Ex-Tag", "Dividendentermin", "bis wann muss ich die Aktie haben", "Dividende bekommen"],
     "window": "event_calendar",
-    "answer": "Im Ereigniskalender stehen unter „Dividenden“ die Ex-Tage. Du musst die Aktie spätestens am Handelstag davor gekauft haben.\nAm Ex-Tag fällt der Kurs ungefähr um die Dividende. Geschenkt ist sie also nicht.",
+    "answer": "Wähl im Ereigniskalender „Dividenden“, dann stehen dort die Ex-Tage. Du musst die Aktie spätestens am Handelstag davor gekauft haben.\nAm Ex-Tag fällt der Kurs ungefähr um die Dividende. Geschenkt ist sie also nicht.",
     "steps": [
-      {"say": "Hier schaltest du die Dividenden ein.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Dividenden"}}]}
+      {"say": "Mit dieser Auswahl siehst du nur noch die Dividenden.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Dividenden"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]}
     ],
     "lesson": "ruecksetzer/abschlag-und-split"
   },
@@ -104,11 +105,34 @@
     "question": "Wann kommen wichtige Wirtschaftsdaten?",
     "also": ["Inflation Termin", "Arbeitsmarktbericht wann", "Zinsentscheid Termin", "Notenbank heute", "Wirtschaftskalender"],
     "window": "event_calendar",
-    "answer": "Der Ereigniskalender zeigt unter „Wirtschaftsdaten“ Inflation, Arbeitsmarkt und die Sitzungen der Notenbanken.\nDie wichtigsten US-Zahlen kommen um halb drei nachmittags deutscher Zeit. Eröffne in dieser Minute nichts mit Hebel.",
+    "answer": "Wähl im Ereigniskalender „Notenbanken und Konjunktur“. Dort stehen Inflation, Arbeitsmarkt und die Sitzungen der Notenbanken, und ein Klick erklärt, was gemessen wird und warum es zählt.\nDie wichtigsten US-Zahlen kommen um halb drei nachmittags deutscher Zeit. Eröffne in dieser Minute nichts mit Hebel.",
     "steps": [
-      {"say": "Dieser Schalter zeigt die Termine, die den ganzen Markt bewegen.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Wirtschaftsdaten"}}]}
+      {"say": "Diese Auswahl zeigt die Termine, die den ganzen Markt bewegen.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Notenbanken und Konjunktur"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]}
     ],
     "lesson": "nachrichten/inflation-und-arbeitsmarkt"
+  },
+  {
+    "id": "termin-erinnern",
+    "question": "Wie lasse ich mich an einen Termin erinnern?",
+    "also": ["Erinnerung an Quartalszahlen", "Termin merken", "Bescheid vor den Zahlen", "Termin im Handy", "Termine in Outlook"],
+    "window": "event_calendar",
+    "answer": "Klick im Ereigniskalender auf den Termin und dann auf die Glocke daneben. Die Erinnerung kommt wie ein Alarm.\nFür Outlook oder das Handy speicherst du den Termin als Kalenderdatei. Der Knopf dafür sitzt gleich neben der Glocke.",
+    "steps": [
+      {"say": "Klick einen Termin an, dann erscheint daneben die Glocke zum Erinnern.", "do": [{"open": {"window": "event_calendar"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "diese-woche-wichtig",
+    "question": "Was ist diese Woche wichtig?",
+    "also": ["Termine der Woche", "Wochenvorschau", "was steht an", "nächste Woche", "Kalender als Monat", "Kalender als Liste"],
+    "window": "event_calendar",
+    "answer": "Wähl im Ereigniskalender „Wichtiges“. Dann bleiben nur die großen Berichte und Termine übrig, dazu alles, was deine Werte betrifft.\nMit den Pfeilen blätterst du Woche für Woche weiter. Als Liste oder Monat zeigt er dasselbe.",
+    "steps": [
+      {"say": "So bleibt nur übrig, was den Markt oder deine Werte bewegt.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Wichtiges"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
+      {"say": "Mit diesem Pfeil bist du eine Woche weiter.", "do": [{"point": {"window": "event_calendar", "target": "Eine Woche weiter"}}]}
+    ],
+    "lesson": "usa/quartalszahlen"
   },
   {
     "id": "welt-heute",
@@ -137,7 +161,7 @@
     "question": "Wie sehe ich, was in den nächsten Tagen ansteht?",
     "also": ["Zeit vordrehen", "kommende Termine auf der Karte", "nächste Woche", "Blick in die Zukunft"],
     "window": "world",
-    "answer": "In der „Weltlage“ springst du mit dem Pfeil einen Tag weiter. Als Liste stehen dieselben Termine im Ereigniskalender unter „Kommende Woche“.",
+    "answer": "In der „Weltlage“ springst du mit dem Pfeil einen Tag weiter. Als Woche, Liste oder Monat stehen dieselben Termine im Ereigniskalender.",
     "steps": [
       {"say": "Mit dem Pfeil drehst du die Zeit einen Tag weiter.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Einen Tag voraus"}}]}
     ],

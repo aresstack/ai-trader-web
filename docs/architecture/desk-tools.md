@@ -15,6 +15,7 @@ außen (über MCP) benutzen dieselben Werkzeuge; was nicht als Werkzeug angemeld
 |---|---|---|
 | `DeskTool`, `DeskToolResult`, `DeskToolbox` | `ai-trader-core`, `application.tools` | Beschreibung und Verzeichnis der Werkzeuge; kennt weder JavaFX noch MCP |
 | `ToolTopic`, `ToolOffer` | ebenda | Worum es bei einer Gruppe von Werkzeugen geht, und welche ein Modell gerade hat |
+| `Discretion` | ebenda | Was kein Werkzeug sagt: die Nummern der Depots bei der Bank |
 | `AdvisorTools` | `ai-trader-core`, `application.advisors` | Wählt für jede Antwort die passenden Themen |
 | `McpDeskServer` | `ai-trader-adapter-mcp` | Bietet die Werkzeuge als MCP-Server an (Solon AI MCP 3.10.1, Streamable HTTP) |
 | `DeskTools` | `ai-trader-desktop`, `demo.ui.fx.assistant` | Die Werkzeuge der Oberfläche |
@@ -43,6 +44,20 @@ ein Werkzeug mit Liste nimmt deshalb beides.
 Ein Aufruf geht immer über `DeskTool.call`. Fehlt genau eine nötige Angabe und kam genau eine unbekannte, ist diese gemeint
 (`window` statt `panel`). Fehlt sonst etwas, sagt der Fehler, was das Werkzeug nimmt; eine überzählige Angabe steht als Hinweis
 unter dem Ergebnis.
+
+## Was kein Werkzeug sagt
+
+Die Depotnummer der Bank steht im Depot- und im Orderfenster und in der Statusleiste. Ein Sprachmodell braucht sie nicht, und
+was ein Werkzeug einmal gesagt hat, ist draußen. Deshalb geht jede Antwort eines Werkzeugs durch `Discretion`, gleich wer es
+geschrieben hat und ob ein Berater im Programm fragt oder jemand über MCP:
+
+- Im Text steht statt der Nummer „Depot …678“, auch in Fehlermeldungen. Auf dem Bild von `desk_screenshot` ist sie grau
+  abgedeckt; wer ein anderes Werkzeug mit Bild schreibt, fragt `toolbox.discretion().in(text)`.
+- Schickt ein Modell „Depot …678“ zurück, etwa um das Depot umzuschalten, bekommt das Werkzeug die richtige Nummer. Mitten in
+  einem Satz bleibt der Ersatz stehen, damit eine Notiz des Beraters die Nummer nicht weiterträgt.
+- Bekannt gibt die Nummern `DataTools.keepDepotNumbers`. Übungskonten sind keine und heißen, wie der Nutzer sie nennt.
+
+Weiteres dieser Art kommt mit `toolbox.discretion().keep("Konto", nummer)` dazu.
 
 ## Themen: nicht alle Werkzeuge auf einmal
 

@@ -3,6 +3,7 @@ package demo.ui.fx.whiteboard;
 import com.aresstack.aitrader.application.whiteboard.BoardElement;
 import com.aresstack.aitrader.application.whiteboard.SvgReader;
 import com.aresstack.aitrader.application.whiteboard.Whiteboard;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
@@ -76,7 +77,7 @@ public final class WhiteboardView extends BorderPane implements Presentable {
     private final Group overlay = new Group();
     private final Rectangle frame = new Rectangle();
     private final Map<String, Node> nodes = new LinkedHashMap<>();
-    private final ToggleGroup tools = new ToggleGroup();
+    private final ToggleGroup tools = AdvisorMay.name(new ToggleGroup(), "Werkzeug");
     private final IconButton undo = new IconButton(UNDO_ICON, "Rückgängig", "Strg+Z");
     private final IconButton redo = new IconButton(REDO_ICON, "Wiederherstellen", "Strg+Y");
     private final IconButton delete = new IconButton(TRASH_ICON, "Ausgewähltes Element löschen", "Entf");

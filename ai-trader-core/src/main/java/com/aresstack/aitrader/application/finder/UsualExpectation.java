@@ -25,7 +25,11 @@ public final class UsualExpectation {
      * @param annualVolatility as a fraction, e.g. 0.3; zero or less when unknown
      */
     public static Expectation of(TraderProfile profile, BigDecimal price, double annualVolatility, View view) {
-        int days = days(profile.horizon());
+        return of(profile, price, annualVolatility, view, days(profile.horizon()));
+    }
+
+    /** The same for another time than the usual one: the longer it lasts, the farther the price often gets. */
+    public static Expectation of(TraderProfile profile, BigDecimal price, double annualVolatility, View view, int days) {
         double usual = ProductRules.usualMove(annualVolatility > 0 ? annualVolatility : ASSUMED_VOLATILITY, days);
         double move = Math.min(LARGEST_MOVE, Math.max(SMALLEST_MOVE, usual));
         double now = price.doubleValue();

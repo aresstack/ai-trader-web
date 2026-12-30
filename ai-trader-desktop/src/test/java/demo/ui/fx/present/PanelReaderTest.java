@@ -10,6 +10,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
@@ -20,6 +21,8 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -130,7 +133,7 @@ class PanelReaderTest {
         assertTrue(text.contains("  Laufzeit bis = leer · Datum"), text);
         assertTrue(text.contains("  Art = leer · zur Wahl: leer, Call, Put"), text);
         assertTrue(text.contains("  Nur mit Umsatz = aus · an/aus"), text);
-        assertTrue(text.contains("  Leise = aus · zur Wahl: an, aus"), text);
+        assertTrue(text.contains("  Leise = aus · an/aus"), text);
         assertTrue(text.contains("  Spalten = nichts · zur Wahl: Kurz, Lang"), text);
         assertTrue(text.contains("Knöpfe, die du drücken darfst (view_press): Suchen\n"), text);
         assertTrue(text.contains("Knöpfe, die der Nutzer drückt (zeigen mit view_point): Senden · Mehr (Menü: Drucken …, Speichern …)\n"), text);
@@ -288,6 +291,118 @@ class PanelReaderTest {
         String style = onFx(() -> more.getItems().get(0).getStyle());
         assertTrue(style == null || style.isEmpty(), "and the mark is gone: " + style);
         assertEquals(List.of(), done);
+    }
+
+    @Test void theSecondFieldOfARangeIsCalledByTheCaptionOfTheFirst() throws Exception {
+        beside(new HBox(new Label("Basispreis"), new TextField("90"), new Label("–"), new TextField("110"), new Label("EUR")),
+                new HBox(new Label("Verkaufen"), new TextField(), new Label("in"), new TextField("5"), new Label("Tagen")));
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("  Basispreis = 90 · Textfeld"), text);
+        assertTrue(text.contains("  Basispreis bis = 110 · Textfeld"), text);
+        assertTrue(text.contains("  Verkaufen in Tagen = 5 · Textfeld"), text);
+    }
+
+    @Test void buttonsOfWhichOneIsPressedAreOneSetting() throws Exception {
+        ToggleGroup views = AdvisorMay.name(new ToggleGroup(), "Ansicht");
+        ToggleGroup spans = new ToggleGroup();
+        List<ToggleButton> pages = List.of(new ToggleButton("Profil"), new ToggleButton("Bilanz"), new ToggleButton("Prognose"));
+        List<ToggleButton> days = List.of(new ToggleButton("Heute"), new ToggleButton("5 Tage"), new ToggleButton("1 Jahr"));
+        onFx(() -> {
+            pages.forEach(button -> button.setToggleGroup(views));
+            days.forEach(button -> button.setToggleGroup(spans));
+            pages.get(0).setSelected(true);
+            pages.get(2).setDisable(true);
+            return null;
+        });
+        HBox row = new HBox(pages.toArray(Node[]::new));
+        beside(row, new HBox(days.toArray(Node[]::new)));
+
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("  Ansicht = Profil · zur Wahl: Profil, Bilanz\n"), text);
+        assertTrue(text.contains("  Zeitraum = leer · zur Wahl: Heute, 5 Tage, 1 Jahr\n"), text);
+        assertFalse(text.contains("Bilanz = "), text);
+        assertEquals("Profil", onFx(() -> look(true).values().get("Ansicht")));
+        assertFalse(onFx(() -> look(true).values().containsKey("Bilanz")), "what is put back after a lesson is the choice, not its buttons");
+
+        assertEquals("Ansicht steht jetzt auf „Bilanz“.", onFx(() -> look(true).set("Ansicht", "bilanz")));
+        assertTrue(onFx(() -> pages.get(1).isSelected() && !pages.get(0).isSelected()));
+        assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).set("Ansicht", "Prognose")), "greyed out it cannot be chosen");
+        // A button is still meant by its own name.
+        assertEquals("Profil steht jetzt auf „an“.", onFx(() -> look(true).set("Profil", "an")));
+        assertEquals("aus", onFx(() -> look(true).valueOf("Bilanz")));
+        assertEquals("Hervorgehoben: die Einstellung „Bilanz“ (steht auf „aus“).", onFx(() -> look(true).point("Bilanz", "")));
+        double one = framed(pages.get(1)).getWidth();
+        assertTrue(onFx(() -> look(true).point("Ansicht", "")).startsWith("Hervorgehoben: die Einstellung „Ansicht“ (steht auf „Profil“)."));
+        double all = framed(pages.get(2)).getWidth();
+        assertTrue(all > 2 * one && all < onFx(row::getWidth) + 40, "all of its buttons are framed and nothing else: " + one + ", " + all);
+    }
+
+    @Test void severalEntriesOfAMenuAreAddedAndTakenAwayOneByOne() throws Exception {
+        MenuButton figures = new MenuButton("Kennzahlen");
+        List<CheckMenuItem> entries = List.of(new CheckMenuItem("KGV"), new CheckMenuItem("Dividende, netto"), new CheckMenuItem("Umsatz (EUR)"));
+        onFx(() -> {
+            Menu inside = new Menu("Bewertung");
+            inside.getItems().setAll(entries);
+            entries.get(0).setSelected(true);
+            entries.forEach(entry -> entry.setOnAction(event -> done.add(entry.getText() + "=" + entry.isSelected())));
+            figures.getItems().add(inside);
+            return null;
+        });
+        beside(figures);
+        String name = "Kennzahlen: Bewertung";
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("  " + name + " = KGV · mehrere zur Wahl: KGV, Dividende, netto, Umsatz (EUR)\n"), text);
+
+        assertEquals(name + " steht jetzt auf „KGV, Umsatz (EUR)“.", onFx(() -> look(true).set(name, "Umsatz")));
+        assertEquals(List.of("Umsatz (EUR)=true"), done);
+        onFx(() -> look(true).set(name, "KGV"));
+        assertEquals(List.of("Umsatz (EUR)=true"), done, "what is on already stays on");
+        assertEquals(name + " steht jetzt auf „Umsatz (EUR)“.", onFx(() -> look(true).set(name, "KGV aus")));
+        assertEquals(name + " steht jetzt auf „Dividende, netto“.", onFx(() -> look(true).set(name, "nur Dividende, netto")));
+        assertEquals(name + " steht jetzt auf „KGV, Dividende, netto, Umsatz (EUR)“.", onFx(() -> look(true).set(name, "KGV, Umsatz")));
+        assertEquals(name + " steht jetzt auf „nichts“.", onFx(() -> look(true).set(name, "nichts")));
+        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).set(name, "KGV, KBV")));
+        assertTrue(unknown.getMessage().contains("kennt „KBV“ nicht"), unknown.getMessage());
+        assertEquals("nichts", onFx(() -> look(true).valueOf(name)), "half of it is not done");
+        assertTrue(onFx(() -> look(true).point(name, "")).startsWith("Geöffnet: das Menü „Kennzahlen“, hervorgehoben darin: Bewertung"));
+    }
+
+    @Test void columnsUnderACommonHeadingAreToldApart() throws Exception {
+        TableView<String[]> book = new TableView<>();
+        TableColumn<String[], String> bid = new TableColumn<>("Geld");
+        bid.getColumns().add(column("Menge", 0));
+        bid.getColumns().add(column("Kurs", 1));
+        TableColumn<String[], String> ask = new TableColumn<>("Brief");
+        ask.getColumns().add(column("Kurs", 2));
+        ask.getColumns().add(column("Menge", 3));
+        onFx(() -> {
+            book.getColumns().add(bid);
+            book.getColumns().add(ask);
+            book.getItems().setAll(List.of(new String[][] {{"600", "63,34", "63,38", "300"}}));
+            stage.getScene().setRoot(new StackPane(book));
+            return null;
+        });
+        Thread.sleep(200);
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("Spalten: Geld Menge | Geld Kurs | Brief Kurs | Brief Menge"), text);
+        assertTrue(onFx(() -> look(true).point("Zeile 1 > Brief Kurs", "")).startsWith("Hervorgehoben: „Brief Kurs“ in Zeile 1: 63,38."));
+        assertTrue(onFx(() -> look(true).point("Zeile 1 > Kurs", "")).startsWith("Hervorgehoben: „Kurs“ in Zeile 1: 63,34."));
+    }
+
+    @Test void aLinkThatShowsItsAddressIsNamedByItsSite() throws Exception {
+        beside(new Hyperlink("https://www.example.com/aktien/XX00DEMOS019?a=1"));
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("Quelle example.com") && !text.contains("https://"), text);
+        assertTrue(onFx(() -> look(true).point("Quelle example.com", "")).startsWith("Hervorgehoben: der Link „Quelle example.com“."));
+    }
+
+    /** Puts these below the form. */
+    private void beside(Node... more) throws Exception {
+        onFx(() -> {
+            ((VBox) search.getParent().getParent()).getChildren().addAll(1, List.of(more));
+            return null;
+        });
+        Thread.sleep(200);
     }
 
     private Look look(boolean operable) {

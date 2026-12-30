@@ -118,6 +118,53 @@ class SearchableChoiceTest {
         });
     }
 
+    @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+    @Test void withOnlyListedNamesNothingElseCanBeChosenAndGreyOnesAreSkipped() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // another test of this run started the toolkit
+        }
+        onFx(() -> {
+            SearchableChoice choice = new SearchableChoice("Suchen");
+            choice.setItems(List.of("Hammer", "Bullisches Harami", "Bärisches Harami", "Doji"));
+            choice.setText("Hammer");
+            choice.setOnlyListed();
+            choice.setOnOpening(() -> choice.setUnavailable(java.util.Map.of("Bullisches Harami", "nur im Tageschart")));
+            List<String> heard = new ArrayList<>();
+            choice.setOnChosen(heard::add);
+            Stage stage = new Stage();
+            Scene scene = new Scene(new VBox(8, choice), 300, 300);
+            demo.ui.fx.theme.ThemeManager.get().style(scene);
+            stage.setScene(scene);
+            stage.show();
+            assertFalse(choice.textField().isEditable(), "closed, it is a drop-down");
+
+            press(choice, KeyCode.DOWN);
+            assertTrue(choice.textField().isEditable());
+            choice.textField().setText("harami");
+            assertEquals(List.of("Bullisches Harami", "Bärisches Harami"), choice.listed(), "what is not possible stays in sight");
+            press(choice, KeyCode.ENTER);
+            assertEquals("Bärisches Harami", choice.getText(), "the first that can be chosen");
+            assertEquals(List.of("Bärisches Harami"), heard);
+
+            press(choice, KeyCode.DOWN);
+            press(choice, KeyCode.UP);
+            press(choice, KeyCode.ENTER);
+            assertEquals("Hammer", choice.getText(), "the arrows pass over the grey one");
+
+            press(choice, KeyCode.DOWN);
+            choice.textField().setText("gibt es nicht");
+            press(choice, KeyCode.ENTER);
+            assertTrue(choice.isSearching(), "nothing to choose");
+            press(choice, KeyCode.ESCAPE);
+            assertEquals("Hammer", choice.getText());
+            assertEquals(List.of("Bärisches Harami", "Hammer"), heard);
+            stage.close();
+            return null;
+        });
+    }
+
     private static void press(SearchableChoice choice, KeyCode code) {
         Event.fireEvent(choice.textField(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
     }
