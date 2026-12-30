@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.advisors.AdvisorModelException;
 import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.ToolOffer;
 import com.aresstack.aitrader.application.tools.ToolSchema;
 import com.aresstack.askai.agent.model.port.ModelMessage;
 import com.aresstack.askai.agent.model.port.OutputFormat;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -98,7 +100,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     }
 
     private final Supplier<Access> access;
-    private final Supplier<List<DeskTool>> desk;
+    private final Function<Request, ToolOffer> desk;
     private final AdvisorWorker worker;
     private final OpenAiCompatibleModelProvider.ConnectionOpener connections;
     private volatile Meter meter = (service, model, questionTokens, answerTokens, dollars) -> { };
@@ -110,15 +112,20 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
 
     /** @param worker who does the thorough work of the advisors it takes, or null for the larger model always */
     public OpenAiCompatibleAdvisorModel(Supplier<Access> access, AdvisorWorker worker) {
-        this(access, List::of, worker);
+        this(access, request -> ToolOffer.everything(List.of()), worker);
+    }
+
+    /** @param desk tools the models may call, all of them at once; asked for at every answer */
+    public OpenAiCompatibleAdvisorModel(Supplier<Access> access, Supplier<List<DeskTool>> desk, AdvisorWorker worker) {
+        this(access, request -> ToolOffer.everything(desk.get()), worker);
     }
 
     /**
-     * @param desk the desk's tools the models may call, asked for at every answer; with them a model looks things
-     *             up in the application and shows them, as often as it needs within one answer
+     * @param desk the desk's tools the models may call, chosen for every answer; with them a model looks things up in
+     *             the application and shows them, as often as it needs within one answer
      */
-    public OpenAiCompatibleAdvisorModel(Supplier<Access> access, Supplier<List<DeskTool>> desk, AdvisorWorker worker) {
-        this.desk = desk == null ? List::of : desk;
+    public OpenAiCompatibleAdvisorModel(Supplier<Access> access, Function<Request, ToolOffer> desk, AdvisorWorker worker) {
+        this.desk = desk;
         this.access = access;
         this.worker = worker;
         this.connections = OpenAiCompatibleModelProvider.PLAIN;
@@ -146,13 +153,14 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         AbortSignal abort = polled(cancelled);
         try {
             if (worker != null && worker.takes(request.advisorId())) return throughWorker(request, now, messages, onText, cancelled, abort);
-            List<DeskTool> tools = desk.get();
+            ToolOffer tools = desk.apply(request);
+            messages.set(0, ModelMessage.system(instructions(brief, tools)));
             StringBuilder said = new StringBuilder();
             if (!now.twoModels()) {
                 converse(now, now.model(), messages, tools, List.of(), onText, abort, said);
                 return said.toString();
             }
-            messages.set(0, ModelMessage.system(brief + "\n" + "Du führst das Gespräch und antwortest schnell. "
+            messages.set(0, ModelMessage.system(instructions(brief, tools) + "\n" + "Du führst das Gespräch und antwortest schnell. "
                     + "Einfache Fragen beantwortest du selbst, und was sich mit deinen Werkzeugen schnell nachsehen lässt, "
                     + "siehst du selbst nach. Braucht eine Frage gründliches Nachdenken, eine "
                     + "Abwägung, eine Analyse oder eine Auswertung in Python, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
@@ -170,7 +178,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
             ToolCall handed = first.getToolCalls().stream().filter(call -> HAND_OVER.equals(call.getName())).findFirst().orElseThrow();
             String task = task(handed);
             List<ModelMessage> work = new ArrayList<>();
-            work.add(ModelMessage.system(brief + "\n" + "Du bist hier das gründliche Modell im Hintergrund. Ein "
+            work.add(ModelMessage.system(instructions(brief, tools) + "\n" + "Du bist hier das gründliche Modell im Hintergrund. Ein "
                     + "schnelleres Modell führt das Gespräch und gibt dein Ergebnis in eigenen Worten weiter. "
                     + "Bearbeite den Auftrag sorgfältig und antworte sachlich in höchstens zweihundert Wörtern."));
             for (Turn turn : turns) {
@@ -250,6 +258,12 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         return bridge.isEmpty() ? answer : bridge + "\n\n" + answer;
     }
 
+    /** The advisor's brief, and how to work with the tools it has right now. */
+    private static String instructions(String brief, ToolOffer tools) {
+        String guide = tools.guide();
+        return guide.isEmpty() ? brief : brief + "\n" + guide;
+    }
+
     /**
      * One model's turn with the desk's tools: it may call them, gets their results and goes on, until it answers
      * without a call, calls one of the {@code extra} tools (which the caller answers), or has used up its rounds.
@@ -258,15 +272,18 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
      * @param messages the conversation; the calls and results of this turn are appended to it
      * @return the last completion; its tool calls are empty unless one of them is an extra tool
      */
-    private ProviderCompletion converse(Access now, String model, List<ModelMessage> messages, List<DeskTool> tools,
+    private ProviderCompletion converse(Access now, String model, List<ModelMessage> messages, ToolOffer tools,
                                         List<ToolDefinition> extra, Consumer<String> onText, AbortSignal abort,
                                         StringBuilder said) throws ProviderException {
-        List<ToolDefinition> offered = new ArrayList<>(extra);
-        for (DeskTool tool : tools) offered.add(new ToolDefinition(tool.name(), tool.description(), ToolSchema.of(tool)));
-        for (int round = 0; ; round++) {
+        int rounds = 0;
+        while (true) {
+            // Asked for anew in every round: a topic the model opened brings its tools along.
+            List<DeskTool> open = tools.tools();
+            List<ToolDefinition> offered = new ArrayList<>(extra);
+            for (DeskTool tool : open) offered.add(new ToolDefinition(tool.name(), tool.description(), ToolSchema.of(tool)));
             boolean[] spoke = {false};
             boolean later = said.length() > 0;
-            ProviderCompletion answer = chat(now, model, messages, round < MOST_ROUNDS ? offered : List.of(), piece -> {
+            ProviderCompletion answer = chat(now, model, messages, rounds < MOST_ROUNDS ? offered : List.of(), piece -> {
                 if (!spoke[0] && later) onText.accept("\n\n");
                 spoke[0] = true;
                 onText.accept(piece);
@@ -280,21 +297,22 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
             }
             messages.add(ModelMessage.assistant(answer.getContent(), null, calls));
             for (ToolCall call : calls) messages.add(ModelMessage.toolResult(call.getName(), call.getId(), run(tools, call)));
+            // Opening a topic is no looking up yet; it takes none of the rounds away.
+            boolean onlyOpened = calls.stream().allMatch(call -> ToolOffer.OPEN.equals(call.getName())) && tools.tools().size() > open.size();
+            if (!onlyOpened) rounds++;
         }
     }
 
     /** Runs one call; whatever goes wrong is told to the model in words, so it can try another way or say so. */
-    private static String run(List<DeskTool> tools, ToolCall call) {
-        DeskTool tool = tools.stream().filter(candidate -> candidate.name().equals(call.getName())).findFirst().orElse(null);
-        if (tool == null) return "Fehler: Das Werkzeug " + call.getName() + " gibt es nicht.";
+    private static String run(ToolOffer tools, ToolCall call) {
         try {
             java.util.Map<String, Object> arguments = new java.util.LinkedHashMap<>();
             String json = call.getArgumentsJson();
             if (json != null && !json.isBlank()) {
                 var parsed = com.google.gson.JsonParser.parseString(json);
-                if (parsed.isJsonObject()) arguments = arguments(parsed.getAsJsonObject(), tool.parameters());
+                if (parsed.isJsonObject()) arguments = arguments(parsed.getAsJsonObject(), tools.parameters(call.getName()));
             }
-            DeskToolResult result = tool.handler().call(arguments);
+            DeskToolResult result = tools.call(call.getName(), arguments);
             String text = result instanceof DeskToolResult.Text words ? words.text()
                     : "Ein Bild: " + ((DeskToolResult.Picture) result).caption();
             return text.length() > MOST_RESULT ? text.substring(0, MOST_RESULT) + "\n… (gekürzt)" : text;

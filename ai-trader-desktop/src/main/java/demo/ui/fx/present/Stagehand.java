@@ -346,7 +346,7 @@ public final class Stagehand {
     public String tool(String name, Map<String, Object> arguments) {
         DeskTool tool = toolbox.find(name).orElseThrow(() -> new IllegalArgumentException("Das Werkzeug " + name + " gibt es nicht."));
         try {
-            return tool.handler().call(arguments) instanceof DeskToolResult.Text words ? words.text() : "";
+            return tool.call(arguments) instanceof DeskToolResult.Text words ? words.text() : "";
         } catch (RuntimeException failure) {
             throw failure;
         } catch (Exception failure) {

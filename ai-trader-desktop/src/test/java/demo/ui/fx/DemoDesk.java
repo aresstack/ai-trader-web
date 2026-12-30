@@ -15,7 +15,6 @@ import javafx.stage.Window;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -107,7 +106,7 @@ public final class DemoDesk implements AutoCloseable {
 
     /** Calls one of the desk's tools as a model would. */
     public String call(String tool, Map<String, Object> arguments) throws Exception {
-        DeskToolResult result = application.toolbox().find(tool).orElseThrow().handler().call(new HashMap<>(arguments));
+        DeskToolResult result = application.toolbox().find(tool).orElseThrow().call(arguments);
         return ((DeskToolResult.Text) result).text();
     }
 
