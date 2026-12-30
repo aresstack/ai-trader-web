@@ -73,8 +73,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   new ContextMenu(chart, order, InstrumentActions.place(), moveUp, moveDown, new SeparatorMenuItem(), remove);
   ```
 
-  Im Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. „Berater fragen“ ist schon angemeldet, die
-  Watchlist zeigt die Einträge schon. Steht das Fenster für ein Wertpapier, gehört ein Knoten daraus in `Target.owner`: Daran
+  Was es gemeinsam gibt (Watchlist, Handelsplan, Alarm), steht nicht noch einmal im eigenen Menü. Der Chart, die Suche,
+  das Depot, die Orders und die Listen zeigen die Einträge schon; `CommonMenuTest` prüft, dass keiner doppelt ist. Im
+  Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. Steht das Fenster für ein Wertpapier, gehört ein Knoten daraus in `Target.owner`: Daran
   erkennt „Zur Aktie …“ ([Schein und Basiswert](schein-und-basiswert.md)), welches Fenster wechselt.
 - **`application.search.ProgramSearch`**: was die Suche in der Titelleiste neben den Wertpapieren findet. Fenster stehen
   von selbst darin, mit dem Satz und den Wörtern aus `PanelAbout`. Wer mehr hat, das jemand suchen könnte (Begriffe,

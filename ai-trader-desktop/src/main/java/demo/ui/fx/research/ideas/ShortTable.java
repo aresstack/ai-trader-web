@@ -1,0 +1,70 @@
+package demo.ui.fx.research.ideas;
+
+import com.aresstack.aitrader.application.ideas.IdeaText;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
+
+import java.util.List;
+import java.util.function.Function;
+
+/** A table of a few lines that is as high as they are, so it never scrolls by itself. */
+class ShortTable<T> extends TableView<T> {
+    private static final double HEADER = 26;
+
+    private final double row;
+
+    /** @param explanation what stands behind a line, for its tooltip; empty for nothing */
+    ShortTable(String id, String title, double row, Function<T, String> explanation) {
+        this.row = row;
+        setId(id);
+        setAccessibleText(title);
+        setFixedCellSize(row);
+        setMinWidth(0);
+        setRowFactory(table -> new TableRow<>() {
+            @Override protected void updateItem(T line, boolean empty) {
+                super.updateItem(line, empty);
+                String text = empty || line == null ? "" : explanation.apply(line);
+                setTooltip(text.isEmpty() ? null : IdeaList.tip(text));
+            }
+        });
+    }
+
+    static <T> TableColumn<T, String> column(String title, double width, Function<T, String> text) {
+        TableColumn<T, String> column = new TableColumn<>(title);
+        column.setCellValueFactory(cell -> new SimpleStringProperty(text.apply(cell.getValue())));
+        column.setPrefWidth(width);
+        column.setSortable(false);
+        return column;
+    }
+
+    /** A gain or a loss in percent, in the colours of the prices. */
+    static <T> TableColumn<T, Double> result(String title, double width, Function<T, Double> percent) {
+        TableColumn<T, Double> column = new TableColumn<>(title);
+        column.setCellValueFactory(cell -> new SimpleObjectProperty<>(percent.apply(cell.getValue())));
+        column.setCellFactory(cells -> new TableCell<>() {
+            @Override protected void updateItem(Double value, boolean empty) {
+                super.updateItem(value, empty);
+                boolean none = value == null || value.isNaN();
+                setText(empty ? null : none ? "–" : IdeaText.percent(value));
+                getStyleClass().removeAll("price-up", "price-down");
+                if (!empty && !none && Math.abs(value) >= 0.05) getStyleClass().add(value > 0 ? "price-up" : "price-down");
+            }
+        });
+        column.setPrefWidth(width);
+        column.setSortable(false);
+        return column;
+    }
+
+    /** Shows these lines and takes the height they need. */
+    final void fill(List<T> lines) {
+        getItems().setAll(lines);
+        double height = HEADER + row * lines.size() + 2;
+        setMinHeight(height);
+        setPrefHeight(height);
+        setMaxHeight(height);
+    }
+}
