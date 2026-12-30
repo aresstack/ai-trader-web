@@ -50,6 +50,8 @@ final class WatchModel implements AutoCloseable {
     /** Hints are thought over a little after the prices, all values in one go: they do not change with every tick. */
     private static final Duration THINK = Duration.millis(350);
     private static final Duration GATHER = Duration.millis(120);
+    /** The first prices of a list arrive one by one; so long they are waited for. */
+    private static final Duration BEGIN = Duration.seconds(3);
     /** "Vor 20 Minuten" grows old by itself. */
     private static final Duration AGE = Duration.seconds(30);
     /** Up to this many values are all looked up at once; of a longer list only those on screen. */
@@ -63,11 +65,14 @@ final class WatchModel implements AutoCloseable {
     private final Map<ListingId, Subscription> subscriptions = new HashMap<>();
     private final Set<ListingId> thinkOver = new HashSet<>();
     private final Set<ListingId> seen = new LinkedHashSet<>();
+    private final Map<ListingId, BigDecimal> starts = new HashMap<>();
     private final List<Subscription> watching = new ArrayList<>();
     private final PauseTransition think = new PauseTransition(THINK);
     private final PauseTransition gather = new PauseTransition(GATHER);
+    private final PauseTransition begin = new PauseTransition(BEGIN);
     private final Timeline ageing = new Timeline(new KeyFrame(AGE, event -> grownOlder()));
     private Line line = Line.DAY;
+    private boolean lined = true;
     private String shown;
     private long generation;
     private boolean closed;
@@ -82,6 +87,7 @@ final class WatchModel implements AutoCloseable {
         }
         think.setOnFinished(event -> think());
         gather.setOnFinished(event -> lookUp());
+        begin.setOnFinished(event -> begin());
         watching.add(desk.figures().onChange(id -> Platform.runLater(() -> arrived(id))));
         watching.add(desk.lines().onChange(id -> Platform.runLater(() -> draw(rows.get(id)))));
         watching.add(desk.hints().onChange(() -> Platform.runLater(() -> later(rows.keySet()))));
@@ -121,7 +127,7 @@ final class WatchModel implements AutoCloseable {
         for (WatchlistEntry entry : entries) {
             WatchRow row = rows.get(entry.listing().id());
             if (row == null) row = new WatchRow(desk.look(entry, null), supplied);
-            else if (row.entry() != entry) row.show(desk.look(entry, row.value().price()));
+            else if (row.entry() != entry) row.show(desk.look(entry, row.value()));
             next.put(entry.listing().id(), row);
         }
         for (ListingId previous : List.copyOf(rows.keySet())) if (!next.containsKey(previous)) retire(previous);
@@ -135,9 +141,15 @@ final class WatchModel implements AutoCloseable {
         if (connected()) subscribeMissing();
     }
 
-    /** What the small lines show. */
-    void line(Line wanted) {
-        if (line == wanted) return;
+    /**
+     * What the small lines show.
+     *
+     * @param onScreen whether there are any; the course of a day is only read for them
+     */
+    void line(Line wanted, boolean onScreen) {
+        boolean more = onScreen && !lined;
+        lined = onScreen;
+        if (line == wanted && !more) return;
         line = wanted;
         rows.values().forEach(this::draw);
         gather.playFromStart();
@@ -153,7 +165,7 @@ final class WatchModel implements AutoCloseable {
     private void lookUp() {
         List<Listing> listings = seen.stream().map(rows::get).filter(java.util.Objects::nonNull).map(row -> row.entry().listing()).toList();
         desk.figures().want(listings);
-        if (line == Line.DAY) desk.lines().want(listings);
+        if (line == Line.DAY && lined) desk.lines().want(listings);
     }
 
     private void arrived(ListingId id) {
@@ -178,7 +190,7 @@ final class WatchModel implements AutoCloseable {
         if (closed) return;
         for (ListingId id : thinkOver) {
             WatchRow row = rows.get(id);
-            if (row != null) row.show(desk.look(row.entry(), row.value().price()));
+            if (row != null) row.show(desk.look(row.entry(), row.value()));
         }
         thinkOver.clear();
         listener.valuesChanged();
@@ -197,7 +209,8 @@ final class WatchModel implements AutoCloseable {
         row.draw(line == Line.DAY ? day(row.value()) : weeks(row.value()));
     }
 
-    private WatchRow.Course day(Watched value) {
+    /** The course of the day; null while it is read. */
+    WatchRow.Course day(Watched value) {
         DayLines.Line course = desk.lines().of(value.entry().listing()).orElse(null);
         if (course == null) return null;
         // Against the close before that day; the price tells it as long as both belong to the same day.
@@ -205,7 +218,8 @@ final class WatchModel implements AutoCloseable {
         return new WatchRow.Course(course.places(), course.prices(), before);
     }
 
-    private static WatchRow.Course weeks(Watched value) {
+    /** The course of the last four weeks up to now; null while the daily prices are read. */
+    static WatchRow.Course weeks(Watched value) {
         WatchFigures figures = value.figures();
         if (figures == null) return null;
         List<BigDecimal> prices = figures.weeksWith(value.session(), value.last().orElse(null));
@@ -263,9 +277,26 @@ final class WatchModel implements AutoCloseable {
     private void price(WatchRow row, MarketDataSnapshot price) {
         Watched before = row.value();
         row.show(new Watched(before.entry(), price, before.figures(), before.next(), before.hints(), desk.now()));
-        price.last().ifPresent(last -> desk.lines().price(before.entry().listing(), last.price(), last.time()));
+        price.last().ifPresent(last -> {
+            desk.lines().price(before.entry().listing(), last.price(), last.time());
+            if (desk.complete() && before.entry().since().isEmpty() && starts.putIfAbsent(row.listingId(), last.price()) == null) begin.playFromStart();
+        });
         draw(row);
         later(List.of(row.listingId()));
+    }
+
+    /** From its first price on, a value is measured against that price; all of a list are noted down in one go. */
+    private void begin() {
+        if (starts.isEmpty()) return;
+        Map<ListingId, BigDecimal> first = Map.copyOf(starts);
+        starts.clear();
+        context.worker().execute(() -> {
+            try {
+                context.watchlists().startWatching(first, desk.now().toLocalDate());
+            } catch (RuntimeException unsaved) {
+                // Without it only the change since the beginning is missing; the next price tries again.
+            }
+        });
     }
 
     private void retire(ListingId id) {
@@ -295,6 +326,8 @@ final class WatchModel implements AutoCloseable {
         think.stop();
         gather.stop();
         ageing.stop();
+        begin.stop();
+        begin();
         watching.forEach(Subscription::close);
         desk.hints().follow(this, List.of());
         retireAll();

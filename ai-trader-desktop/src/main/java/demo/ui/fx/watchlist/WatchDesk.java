@@ -14,6 +14,7 @@ import com.aresstack.aitrader.application.watchlist.HoldingHints;
 import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.PriceHints;
 import com.aresstack.aitrader.application.watchlist.WatchDates;
+import com.aresstack.aitrader.application.watchlist.WatchFigures;
 import com.aresstack.aitrader.application.watchlist.WatchHints;
 import com.aresstack.aitrader.application.watchlist.WatchNews;
 import com.aresstack.aitrader.application.watchlist.Watched;
@@ -205,11 +206,19 @@ public final class WatchDesk {
         return clock.instant().atZone(ZoneId.systemDefault());
     }
 
-    /** Everything known about a value at this moment, its hints included. From memory, so it may be asked at any time. */
-    Watched look(WatchlistEntry entry, MarketDataSnapshot price) {
+    /**
+     * Everything known about a value at this moment, its hints included. From memory, so it may be asked at any time.
+     *
+     * @param before what was known until now; null for a value that has just come. Its price stays, one that was only
+     *               remembered is looked up again
+     */
+    Watched look(WatchlistEntry entry, Watched before) {
         ZonedDateTime now = now();
         NextDate next = dates == null ? null : dates.next(entry, now).orElse(null);
-        Watched value = new Watched(entry, price, figures.of(entry.listing()).orElse(null), next, List.of(), now);
+        WatchFigures known = figures.of(entry.listing()).orElse(null);
+        boolean delivered = before != null && before.price() != null && !before.remembered();
+        MarketDataSnapshot price = delivered ? before.price() : known == null ? null : known.remembered(entry.listing());
+        Watched value = new Watched(entry, price, known, next, List.of(), now);
         return value.withHints(hints.of(value));
     }
 }

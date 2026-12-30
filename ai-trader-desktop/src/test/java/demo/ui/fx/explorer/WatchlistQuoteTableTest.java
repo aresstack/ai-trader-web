@@ -153,7 +153,7 @@ class WatchlistQuoteTableTest {
                 connection.get().connect();
                 return null;
             });
-            awaitTrue(() -> feeds.size() == 5);
+            awaitTrue(() -> feeds.size() == 5 && table() != null);
             push(sap, "110", "100", "109.9", "110.1");   // +10 %
             push(sie, "95", "100", "94.9", "95.2");      // -5 %
             push(aapl, "202", "200", "201.9", "202.2");  // +1 %
@@ -249,7 +249,7 @@ class WatchlistQuoteTableTest {
                 stage[0].getScene().setRoot(new javafx.scene.layout.StackPane(explorer.get().node()));
                 return null;
             });
-            awaitTrue(() -> table().getRoot().getChildren().size() == 3);
+            awaitTrue(() -> table() != null && table().getRoot().getChildren().size() == 3);
             assertFalse(onFx(() -> table().getRoot().getChildren().get(1).isExpanded()), "USA stays folded");
             assertEquals(QuoteColumn.CHANGE_PERCENT, onFx(() -> table().getSortOrder().get(0).getUserData()));
             onFx(() -> { explorer.get().close(); stage[0].close(); connection.get().close(); return null; });

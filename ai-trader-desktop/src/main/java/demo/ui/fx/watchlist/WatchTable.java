@@ -19,6 +19,7 @@ import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeSortMode;
@@ -61,7 +62,7 @@ public final class WatchTable implements WatchView {
     /** The table follows its window at the moment; what it reports meanwhile is not the user's doing. */
     private boolean following;
 
-    WatchTable(WatchLayout layout, Map<QuoteColumn, SuppliedColumn> supplied, Node placeholder, WatchActions actions) {
+    WatchTable(WatchLayout layout, Map<QuoteColumn, SuppliedColumn> supplied, WatchActions actions) {
         this.layout = layout;
         this.supplied = supplied;
         this.actions = actions;
@@ -70,7 +71,8 @@ public final class WatchTable implements WatchView {
         table.setRoot(new TreeItem<>());
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         table.setSortMode(TreeSortMode.ALL_DESCENDANTS);
-        table.setPlaceholder(placeholder);
+        // The window says over the table why it is empty.
+        table.setPlaceholder(new Label());
         table.setTableMenuButtonVisible(false);
         for (QuoteColumn quote : QuoteColumn.values()) {
             if (quote.shown() && (!quote.supplied() || supplied.containsKey(quote))) columns.put(quote, column(quote));
@@ -79,7 +81,6 @@ public final class WatchTable implements WatchView {
         table.setRowFactory(ignored -> row());
         // Entries go into any instrument-bound window by drag-and-drop; the head of a group does not drag.
         InstrumentDrag.source(table, () -> single().map(WatchTransfers::of));
-        InstrumentDrag.target(table, actions::dropped);
         // The window puts the rows in order; the table only says which column the user has clicked.
         table.setSortPolicy(ignored -> true);
         table.getSortOrder().addListener((ListChangeListener<TreeTableColumn<WatchRow, ?>>) change -> sorted());

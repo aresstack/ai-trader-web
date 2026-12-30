@@ -2,7 +2,6 @@ package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
-import demo.ui.fx.dnd.InstrumentTransfer;
 import javafx.scene.Node;
 
 /** What the views of a watchlist tell their window: they show rows, the window knows what is done with them. */
@@ -28,9 +27,6 @@ interface WatchActions {
 
     /** The user sorts by a column; null for no column any more. */
     void sorted(QuoteColumn column, boolean ascending);
-
-    /** Something was dropped on the list. */
-    void dropped(InstrumentTransfer instrument);
 
     void onScreen(WatchRow row);
 

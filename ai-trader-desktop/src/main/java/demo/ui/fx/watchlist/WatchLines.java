@@ -28,12 +28,13 @@ final class WatchLines implements WatchView {
     private Set<String> folded = Set.of();
     private boolean following;
 
-    WatchLines(WatchLayout layout, Node placeholder, WatchActions actions) {
+    WatchLines(WatchLayout layout, WatchActions actions) {
         this.layout = layout;
         this.actions = actions;
         list.setId("watchlist-lines");
         list.getStyleClass().add("watch-lines");
-        list.setPlaceholder(placeholder);
+        // The window says over the list why it is empty.
+        list.setPlaceholder(new Label());
         list.setCellFactory(ignored -> new Cell());
         list.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         list.getSelectionModel().getSelectedItems().addListener((ListChangeListener<WatchRow>) change -> {
@@ -47,7 +48,6 @@ final class WatchLines implements WatchView {
             if (event.getCode() == KeyCode.ENTER) single().ifPresent(actions::opened);
         });
         InstrumentDrag.source(list, () -> single().map(WatchTransfers::of));
-        InstrumentDrag.target(list, actions::dropped);
     }
 
     @Override public Node node() {
@@ -132,7 +132,9 @@ final class WatchLines implements WatchView {
 
         private Cell() {
             head.getStyleClass().add("watch-head");
-            line.prefWidthProperty().bind(list.widthProperty().subtract(2));
+            // As wide as the list, never wider: there is nothing to scroll sideways.
+            setPrefWidth(0);
+            line.prefWidthProperty().bind(widthProperty());
             // The head of a group is no value: a click folds it and leaves the marked rows alone.
             addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
                 if (isEmpty() || getItem() == null || !getItem().isHead()) return;

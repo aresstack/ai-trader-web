@@ -44,6 +44,11 @@ public record Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigur
         return new Watched(entry, price, figures, next, found, now);
     }
 
+    /** Whether the price is only the last known close, shown until a real one arrives. */
+    public boolean remembered() {
+        return price != null && WatchFigures.REMEMBERED.equals(price.quality());
+    }
+
     /** The most urgent reason for a look. */
     public Optional<WatchHint> hint() {
         return hints.isEmpty() ? Optional.empty() : Optional.of(hints.getFirst());

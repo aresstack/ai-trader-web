@@ -14,14 +14,15 @@ import java.time.ZoneId;
 
 /**
  * One value in two lines, for a narrow window: its name and the reason to look at it, on the right its price and the change,
- * and the small line in between where there is room. The price is never cut; the name gives up what tells nothing.
+ * and the small line in between. The price is never cut, the name gives up what tells least, and where the window is so
+ * narrow that the line would stand in the way of the reason, it moves up beside the name.
  */
 final class WatchLine extends Region {
     static final double HEIGHT = 42;
-    private static final double SIDE = 9, GAP = 8, LINE_HEIGHT = 26;
-    private static final double LINE_WIDTH = 58, WIDEST_LINE = 110;
-    /** Below this width the small line takes room the words need. */
-    private static final double LINE_FROM = 250;
+    private static final double SIDE = 9, GAP = 8, TEXT = 17;
+    private static final double LINE_WIDTH = 46, WIDEST_LINE = 120, LINE_HEIGHT = 26;
+    /** Below the first width there is no room for a line at all, from the second one on it may be as high as both rows. */
+    private static final double LINE_FROM = 200, HIGH_FROM = 310;
 
     private final Label name = new Label();
     private final Label hint = new Label();
@@ -105,22 +106,25 @@ final class WatchLine extends Region {
         double height = getHeight();
         double right = Math.ceil(Math.max(price.prefWidth(-1), change.prefWidth(-1)));
         double edge = width - SIDE - right;
-        double top = Math.floor((height - 2 * 17) / 2);
-        price.resizeRelocate(edge, top, right, 17);
-        change.resizeRelocate(edge, top + 17, right, 17);
+        double top = Math.floor((height - 2 * TEXT) / 2);
+        price.resizeRelocate(edge, top, right, TEXT);
+        change.resizeRelocate(edge, top + TEXT, right, TEXT);
 
-        boolean drawn = width >= LINE_FROM;
-        double lineWidth = drawn ? Math.min(WIDEST_LINE, LINE_WIDTH + Math.max(0, width - 300) * 0.35) : 0;
-        double words = edge - GAP - SIDE - (drawn ? lineWidth + GAP : 0);
-        line.setVisible(drawn);
-        if (drawn) line.resizeRelocate(edge - GAP - lineWidth, Math.floor((height - LINE_HEIGHT) / 2), lineWidth, LINE_HEIGHT);
-
-        double icon = 4;
-        String text = ShortName.of(wholeName, words, part -> TextWidths.of(part, name.getFont()) + icon);
-        if (!text.equals(name.getText())) name.setText(text);
         // Without a hint the name stands in the middle, so an empty line does not look like a missing word.
         boolean alone = !hint.isVisible();
-        name.resizeRelocate(SIDE, alone ? Math.floor((height - 17) / 2) : top, Math.max(0, words), 17);
-        hint.resizeRelocate(SIDE, top + 17, Math.max(0, Math.min(words, Math.ceil(hint.prefWidth(-1)))), 17);
+        double first = alone ? Math.floor((height - TEXT) / 2) : top;
+        double whole = Math.max(0, edge - GAP - SIDE);
+        boolean drawn = width >= LINE_FROM;
+        boolean high = width >= HIGH_FROM;
+        double lineWidth = drawn ? Math.min(WIDEST_LINE, LINE_WIDTH + Math.max(0, width - 260) * 0.4) : 0;
+        double beside = drawn ? Math.max(0, whole - lineWidth - GAP) : whole;
+        line.setVisible(drawn);
+        if (drawn) line.resizeRelocate(edge - GAP - lineWidth, high ? Math.floor((height - LINE_HEIGHT) / 2) : first, lineWidth, high ? LINE_HEIGHT : TEXT);
+
+        String text = ShortName.of(wholeName, beside, part -> TextWidths.of(part, name.getFont()) + 4);
+        if (!text.equals(name.getText())) name.setText(text);
+        name.resizeRelocate(SIDE, first, beside, TEXT);
+        double room = high ? beside : whole;
+        hint.resizeRelocate(SIDE, top + TEXT, Math.min(room, Math.ceil(hint.prefWidth(-1))), TEXT);
     }
 }

@@ -2,7 +2,10 @@ package com.aresstack.aitrader.application.watchlist;
 
 import com.aresstack.aitrader.application.briefing.PriceRange;
 import com.aresstack.aitrader.application.briefing.SessionMove;
+import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -28,6 +31,8 @@ import java.util.OptionalDouble;
  */
 public record WatchFigures(DailyBar newest, PriceRange before, List<BigDecimal> weeks, BigDecimal volume, Double move,
                            List<Pattern> patterns, Instant readAt) {
+    /** The quality of a price that was remembered from an earlier day, not delivered. */
+    static final String REMEMBERED = "remembered";
     /** Four weeks of trading. */
     static final int WEEKS = 20;
     /** How many days decide what volume is usual. */
@@ -102,6 +107,19 @@ public record WatchFigures(DailyBar newest, PriceRange before, List<BigDecimal> 
         if (day.isAfter(newest.session())) line.add(price);
         else if (!line.isEmpty()) line.set(line.size() - 1, price);
         return List.copyOf(line);
+    }
+
+    /**
+     * The newest day as a price, to be shown until the venue delivers one, e.g. before the login. It is as old as that day
+     * and says so; {@link Watched#remembered()} tells it from a delivered one.
+     */
+    public MarketDataSnapshot remembered(Listing listing) {
+        Instant close = VenueHours.of(null, listing).endOf(newest.session());
+        Instant time = close.isBefore(readAt) ? close : readAt;
+        BigDecimal before = weeks.size() < 2 ? null : weeks.get(weeks.size() - 2);
+        return new MarketDataSnapshot(listing, REMEMBERED, Optional.of(new MarketDataSnapshot.Quote(newest.close(), null, time)), null, null,
+                Optional.ofNullable(before), Optional.ofNullable(newest.open()), Optional.ofNullable(newest.high()), Optional.ofNullable(newest.low()),
+                Optional.ofNullable(newest.volume()), readAt);
     }
 
     /** How often a turnover holds the usual one of a whole day; empty while either is unknown. */

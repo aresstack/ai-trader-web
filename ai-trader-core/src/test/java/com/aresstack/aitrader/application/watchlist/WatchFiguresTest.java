@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.watchlist;
 
 import com.aresstack.aitrader.application.briefing.PriceRange;
 import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -51,6 +52,20 @@ class WatchFiguresTest {
         assertEquals(20, sameDay.size(), "a price of the newest day replaces its close");
         assertEquals(d("105"), sameDay.getLast());
         assertEquals(figures.weeks(), figures.weeksWith(TODAY, null));
+    }
+
+    @Test void theLastCloseStandsInUntilAPriceComes() {
+        MarketDataSnapshot price = figures.remembered(Watching.NEW_YORK);
+        assertEquals(figures.newest().close(), price.last().orElseThrow().price());
+        assertEquals(figures.weeks().get(18), price.previousClose().orElseThrow(), "the close of the day before");
+        Watched value = Watching.watched(price);
+        assertTrue(value.remembered());
+        assertEquals(TODAY.minusDays(1), value.session(), "it is a price of its own day, not of today");
+        assertFalse(value.today());
+        assertFalse(Watching.watched(Watching.price("100", "99")).remembered());
+
+        WatchFigures single = WatchFigures.of(Watching.bars(TODAY).subList(0, 1), List.of(), Instant.EPOCH).orElseThrow();
+        assertTrue(single.remembered(Watching.NEW_YORK).previousClose().isEmpty(), "one day has no day before");
     }
 
     @Test void aYoungSecurityHasNoYear() {

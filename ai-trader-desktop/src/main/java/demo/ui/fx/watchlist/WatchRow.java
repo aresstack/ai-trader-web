@@ -119,7 +119,9 @@ public final class WatchRow {
 
     /** Something new is known: a price, a date, a hint, or the entry itself was changed. */
     void show(Watched next) {
-        int moved = direction(value.get(), next);
+        // The first real price behind a remembered one is no move of the market.
+        boolean first = value.get() == null || value.get().remembered();
+        int moved = first ? 0 : direction(value.get(), next);
         value.set(next);
         if (moved != 0) tick.set(moved);
         boolean ticked = moved != 0;
@@ -128,7 +130,7 @@ public final class WatchRow {
             Cell shown = each.getValue().get();
             Object raw = raw(column);
             Object before = shown == null ? null : shown.raw();
-            int step = TICKING.contains(column) && before != null && raw != null ? Integer.signum(QuoteColumn.compare(raw, before)) : 0;
+            int step = !first && TICKING.contains(column) && before != null && raw != null ? Integer.signum(QuoteColumn.compare(raw, before)) : 0;
             // A hint that arrives right after a price must not put the light of that price out.
             if (step == 0 && shown != null && java.util.Objects.equals(before, raw)) continue;
             ticked |= step != 0;
