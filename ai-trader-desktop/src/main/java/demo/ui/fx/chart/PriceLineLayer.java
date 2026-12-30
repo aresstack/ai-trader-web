@@ -455,17 +455,21 @@ final class PriceLineLayer {
 
     /** A round price near the mouse: whole steps of 1, 2 or 5, as fine as the picture tells apart. */
     static BigDecimal round(double price, ChartPlot plot) {
-        int decimals = Math.max(2, plot.format().getMaximumFractionDigits());
-        double perPixel = (plot.maximum() - plot.minimum()) / Math.max(1, plot.priceBottom() - plot.top());
-        BigDecimal step = BigDecimal.ONE.movePointLeft(decimals);
-        int[] factors = {2, 5, 10};
-        for (int i = 0; step.doubleValue() < perPixel && i < 60; i++) {
-            BigDecimal unit = BigDecimal.ONE.movePointLeft(decimals - i / 3);
-            step = unit.multiply(BigDecimal.valueOf(factors[i % 3]));
-        }
-        BigDecimal rounded = BigDecimal.valueOf(price).divide(step, 0, RoundingMode.HALF_UP).multiply(step);
-        if (rounded.signum() <= 0) rounded = step;
-        return rounded.setScale(Math.max(2, Math.min(decimals, Math.max(0, rounded.stripTrailingZeros().scale()))), RoundingMode.HALF_UP);
+        return com.aresstack.aitrader.analysis.drawing.PriceSteps.round(price,
+                (plot.maximum() - plot.minimum()) / Math.max(1, plot.priceBottom() - plot.top()), plot.format().getMaximumFractionDigits());
+    }
+
+    /** Names a price of something that is drawn with a tag in its middle, and the price itself on the axis. */
+    static void name(GraphicsContext graphics, ChartPlot plot, Kind kind, String text, double price, double middle) {
+        double y = plot.y(price);
+        if (y < plot.top() || y > plot.priceBottom()) return;
+        BigDecimal exact = BigDecimal.valueOf(price).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros();
+        Line line = new Line("", kind, exact, text, false);
+        double width = tagWidth(line, text), left = Math.max(plot.left(), Math.min(plot.right() - width, middle - width / 2));
+        double top = Math.max(plot.top(), Math.min(plot.priceBottom() - TAG_HEIGHT, y - TAG_HEIGHT / 2));
+        tag(graphics, plot, line, text, new double[] {left, top, left + width, top + TAG_HEIGHT}, false, 1);
+        axisLabel(graphics, plot, exact, y, colour(kind, plot.dark()));
+        graphics.setFont(CandleChart.LABEL);
     }
 
     /** The tag of a line in the picture or in the open list, null when it has none; for tests and for pointing at it. */

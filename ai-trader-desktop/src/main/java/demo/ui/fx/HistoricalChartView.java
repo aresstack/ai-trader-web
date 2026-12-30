@@ -792,6 +792,16 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     public record DrawingSpot(com.aresstack.aitrader.analysis.drawing.Drawing drawing, java.math.BigDecimal price, double screenX, double screenY) {
     }
 
+    /** The security the chart shows now; null while it shows none. */
+    public Instrument instrument() {
+        return picker.instrument();
+    }
+
+    /** Where its prices come from; null while no venue is chosen. */
+    public Listing listing() {
+        return picker.listing();
+    }
+
     private java.util.function.Function<DrawingSpot, List<MenuItem>> drawingActions = spot -> List.of();
     private java.util.function.Function<java.math.BigDecimal, List<MenuItem>> spotActions = price -> List.of();
 
