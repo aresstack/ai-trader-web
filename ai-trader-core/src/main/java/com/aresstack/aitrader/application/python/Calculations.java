@@ -28,7 +28,7 @@ public final class Calculations implements AutoCloseable {
     private final Supplier<PythonLook> look;
     private final TreeMap<Integer, Calculation> kept = new TreeMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    /** One after the other, so that {@link #running} and {@link #stop} always speak of the same script. */
+    /** One after the other until the result is kept, so that {@link #running} and {@link #stop} always speak of the same script. */
     private final ReentrantLock turn = new ReentrantLock(true);
     private volatile Running running;
     private boolean loaded;
@@ -46,28 +46,20 @@ public final class Calculations implements AutoCloseable {
      * of the same author, so that the way to a working script does not fill the list.
      */
     public Calculation run(String title, String code, String by) {
-        PythonReport report = calculate(title, code);
-        Calculation calculation;
-        synchronized (this) {
-            load();
-            Calculation last = kept.isEmpty() ? null : kept.lastEntry().getValue();
+        return inTurn(() -> {
+            PythonReport report = calculate(title, code);
+            Calculation last = last();
             boolean replaces = last != null && !last.report().ok() && last.by().equals(by == null ? "" : by.strip());
-            int number = last == null ? 1 : replaces ? last.number() : last.number() + 1;
-            calculation = new Calculation(number, title, code, by, clock.instant(), report);
-        }
-        keep(calculation);
-        return calculation;
+            return keep(new Calculation(last == null ? 1 : replaces ? last.number() : last.number() + 1, title, code, by, clock.instant(), report));
+        });
     }
 
     /** Runs a kept script again on the data of now; the new result takes the place of the old one. */
     public Optional<Calculation> again(int number) {
-        Optional<Calculation> before = find(number);
-        if (before.isEmpty()) return before;
-        Calculation old = before.get();
-        PythonReport report = calculate(old.title(), old.code());
-        Calculation now = new Calculation(number, old.title(), old.code(), old.by(), clock.instant(), report);
-        keep(now);
-        return Optional.of(now);
+        return inTurn(() -> find(number).map(old -> {
+            PythonReport report = calculate(old.title(), old.code());
+            return keep(new Calculation(number, old.title(), old.code(), old.by(), clock.instant(), report));
+        }));
     }
 
     /**
@@ -78,8 +70,8 @@ public final class Calculations implements AutoCloseable {
      * @param name how it is called
      */
     public Calculation answer(ReadyQuestion question, String key, String name, String by) {
-        return answered(question, key, name).flatMap(last -> again(last.number()))
-                .orElseGet(() -> run(question.title(name), question.script(key, name), by));
+        return inTurn(() -> answered(question, key, name).flatMap(last -> again(last.number()))
+                .orElseGet(() -> run(question.title(name), question.script(key, name), by)));
     }
 
     /** The answer to a ready question that is kept already; it may be from an earlier day. */
@@ -88,9 +80,18 @@ public final class Calculations implements AutoCloseable {
         return list().stream().filter(one -> one.code().equals(code)).findFirst();
     }
 
+    /** Whoever asks waits until the one before is calculated and kept: two results never get the same number. */
+    private <T> T inTurn(Supplier<T> work) {
+        turn.lock();
+        try {
+            return work.get();
+        } finally {
+            turn.unlock();
+        }
+    }
+
     private PythonReport calculate(String title, String code) {
         PythonReport report = null;
-        turn.lock();
         try {
             running = new Running(title == null || title.isBlank() ? "Auswertung" : title.strip(), Instant.now());
             changed();
@@ -98,13 +99,17 @@ public final class Calculations implements AutoCloseable {
             return report;
         } finally {
             running = null;
-            turn.unlock();
             // With a report the listeners hear of the end once it is kept, so nobody sees a moment with neither.
             if (report == null) changed();
         }
     }
 
-    private void keep(Calculation calculation) {
+    private synchronized Calculation last() {
+        load();
+        return kept.isEmpty() ? null : kept.lastEntry().getValue();
+    }
+
+    private Calculation keep(Calculation calculation) {
         List<Integer> dropped = new ArrayList<>();
         synchronized (this) {
             load();
@@ -114,6 +119,7 @@ public final class Calculations implements AutoCloseable {
         quietly(() -> store.save(calculation));
         for (int number : dropped) quietly(() -> store.delete(number));
         changed();
+        return calculation;
     }
 
     /** Everything that is kept, the newest first. */
