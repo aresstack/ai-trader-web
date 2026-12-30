@@ -45,6 +45,7 @@ final class ScriptedMarket extends Clock implements PracticeMarket {
     final Map<String, List<Candle>> minutes = new HashMap<>();
     final Map<String, List<Candle>> days = new HashMap<>();
     final Map<String, BigDecimal> rates = new HashMap<>();
+    final Map<String, BigDecimal> pastRates = new HashMap<>();
     final Map<String, DerivativeTerms> terms = new HashMap<>();
     final Map<String, List<Dividend>> dividends = new HashMap<>();
     Listing underlying;
@@ -135,6 +136,10 @@ final class ScriptedMarket extends Clock implements PracticeMarket {
         return Optional.ofNullable(rates.get(currency));
     }
 
+    @Override public Optional<BigDecimal> perEuro(String currency, LocalDate day) {
+        return Optional.ofNullable(pastRates.get(currency + day));
+    }
+
     @Override public FeeQuote fee(FeeRequest request) {
         return tariff == null ? FeeQuote.unknown("", "Kein Tarif.") : FeeQuote.estimated(tariff, "test", "test");
     }
@@ -143,15 +148,11 @@ final class ScriptedMarket extends Clock implements PracticeMarket {
         return com.aresstack.aitrader.domain.trading.derivative.ProductType.tariffGroupOf(instrument.type());
     }
 
-    @Override public Optional<DerivativeTerms> terms(Instrument instrument) {
-        return Optional.ofNullable(terms.get(instrument.id()));
+    @Override public Optional<Product> product(Instrument instrument) {
+        return Optional.ofNullable(terms.get(instrument.id())).map(known -> new Product(known, Optional.ofNullable(underlying)));
     }
 
-    @Override public Optional<Listing> underlying(DerivativeTerms product) {
-        return Optional.ofNullable(underlying);
-    }
-
-    @Override public Optional<BigDecimal> payout(DerivativeTerms product, BigDecimal underlyingPrice) {
+    @Override public Optional<BigDecimal> payout(DerivativeTerms product, BigDecimal underlyingPrice, LocalDate day) {
         return Optional.of(underlyingPrice.subtract(product.strike()).max(BigDecimal.ZERO).multiply(product.ratio()));
     }
 

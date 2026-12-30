@@ -4,6 +4,8 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
 import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.practice.PracticeReport;
+import com.aresstack.aitrader.application.trading.OrderSubmission;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -42,6 +45,7 @@ public final class PracticeDesk implements AutoCloseable {
     private final ReadOnlyObjectWrapper<PracticeReport> report = new ReadOnlyObjectWrapper<>();
     private final List<Runnable> ticketReaders = new CopyOnWriteArrayList<>();
     private final List<Subscription> subscriptions = new ArrayList<>();
+    private Consumer<OrderSubmission> sentReader = result -> { };
     private Waiting waiting;
     private AccountId lastUsed;
 
@@ -163,10 +167,29 @@ public final class PracticeDesk implements AutoCloseable {
         return Optional.of(handed);
     }
 
+    /** Hears of an order whose ticket closed with it. */
+    void onSent(Consumer<OrderSubmission> reader) {
+        sentReader = reader;
+    }
+
+    /** An order went out and its ticket is gone, so what became of it has to be told somewhere else. */
+    public void sent(OrderSubmission result) {
+        sentReader.accept(result);
+    }
+
     /** Brings the depot window on screen, e.g. from a notice. */
     void showDepot() {
+        show(PerspectiveTemplates.PORTFOLIO);
+    }
+
+    /** Brings the list of orders on screen. */
+    void showOrders() {
+        show(PanelKind.ORDERS.id());
+    }
+
+    private void show(String window) {
         FxWorkspace current = workspace.get();
-        if (current != null) current.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.PORTFOLIO, true));
+        if (current != null) current.execute(new WorkspaceCommand.ShowTool(window, true));
     }
 
     @Override public void close() {
