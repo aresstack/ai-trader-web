@@ -120,7 +120,7 @@ class AlertsInTheProgramTest {
         Instrument share = program.instrument("DEMO-A");
         BigDecimal price = program.price(share);
         assertTrue(cards().isEmpty(), "what the program brings along is no news: " + cards());
-        assertEquals(List.of("eine Order wird ausgeführt"), desk().all().stream().map(Alert::text).toList());
+        assertEquals(List.of("eine Order wird ausgeführt"), desk().all().stream().filter(alert -> !alert.id().startsWith("demo-")).map(Alert::text).toList());
         AccountId depot = program.context().accountOverview().selectedProperty().get();
         program.account().workingOrder(depot, "DEMO-1", share.id(), OrderDraft.Side.BUY, "10", price.toPlainString());
         await("the order is known", () -> program.context().orders().feed().state().orders().stream()

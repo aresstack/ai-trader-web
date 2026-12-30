@@ -245,6 +245,7 @@ public final class AiTraderApplication extends Application {
                         "Orderaufgabe gesperrt")).withPractice(practice, practiceClock);
         research.provide(OrderDesk.class, orderDesk);
         if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
+        if (demoMode) research.provide(com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket.class, demoBroker.supply().market());
         // The tools of the advisors, before the features: each one registers its own (ResearchSetup.tools).
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);

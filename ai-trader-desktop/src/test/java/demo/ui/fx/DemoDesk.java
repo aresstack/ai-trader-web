@@ -95,6 +95,11 @@ public final class DemoDesk implements AutoCloseable {
         return application.context();
     }
 
+    /** The windows in front: what is in focus, and commands like the ones a click gives. */
+    public demo.ui.fx.workspace.FxWorkspace workspace() {
+        return application.workspaces().active();
+    }
+
     /** What the features of the running program offer each other. */
     public ResearchServices services() {
         return application.context().research();
