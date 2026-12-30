@@ -72,7 +72,7 @@
     "short": "Der schlechteste Kurs, mit dem du ernsthaft rechnest. Frag dich vor dem Kauf, was du dort verlieren würdest.",
     "example": "Kauf bei 40 €, Stresskurs 32 €: Mit 50 Stück wären das 400 € Verlust.",
     "watch": "Er liegt tiefer als dein Stopp, denn über Nacht kann der Kurs ihn einfach überspringen.",
-    "show": {"window": "product_comparison", "target": "Schlechtester Fall"},
+    "show": {"window": "product_comparison", "target": "Schlechter Fall"},
     "related": ["Sicherheitspuffer", "Kurslücke", "Schlechtester Fall"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },

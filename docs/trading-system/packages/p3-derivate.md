@@ -175,10 +175,10 @@ Pull Request.
 
 ## Demo-Klickpfad
 
-Das Paket hat keine eigene Oberfläche. Der Produktvergleich (Panel „Produktvergleich“, Aktion
-„Mit Handelsplan vergleichen“ im Finder) gehört zum Desktop-Paket und ruft
-`TradingDesk.derivatives()` auf. Im Test: `DerivativeFixtures.ladder()` mit
-`DerivativeFixtures.profile()` an `compare` geben.
+Das Paket hat keine eigene Oberfläche. Die Fenster „Optionsscheine“, „Zertifikate“ und „Produktvergleich“
+([derivate-finden.md](../../oberflaeche/derivate-finden.md)) rufen es über `FittingProducts` auf. `compare` und die
+Szenarien mit Pfad nutzt derzeit kein Fenster; im Test: `DerivativeFixtures.ladder()` mit `DerivativeFixtures.profile()`
+an `compare` geben.
 
 ## Datenpfade
 
