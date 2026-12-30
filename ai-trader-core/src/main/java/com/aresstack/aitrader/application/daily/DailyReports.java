@@ -10,10 +10,12 @@ import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -71,6 +73,17 @@ public final class DailyReports {
     /** The report that fits this moment. */
     public DailyKind fitting() {
         return DailyKind.at(today(), clock.instant().atZone(zone).toLocalTime());
+    }
+
+    /** The day that report belongs to: the week is told on Saturday, and on Sunday that report still fits. */
+    public LocalDate fittingDay() {
+        LocalDate today = today();
+        return fitting() == DailyKind.WEEK ? today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY)) : today;
+    }
+
+    /** The latest version of the report that fits this moment; empty as long as nobody has written it. */
+    public Optional<DailyReport> current() {
+        return store.list(new DailyReportStore.Query("", fittingDay(), today(), fitting(), 1)).stream().findFirst();
     }
 
     /**

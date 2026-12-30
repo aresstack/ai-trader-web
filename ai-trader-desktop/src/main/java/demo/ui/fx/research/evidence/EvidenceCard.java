@@ -6,12 +6,15 @@ import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.assistant.AdvisorComposer;
 import demo.ui.fx.assistant.Suggestions;
 import demo.ui.fx.toolwindow.Icons;
@@ -55,7 +58,8 @@ import java.util.Set;
 /**
  * "Trefferquote": what came of one signal in the past, on a small card. One sentence, a pair of bars for every
  * number of trading days (after the signal, and comparable shares without it), and the figures under them. The
- * situation can be widened, a click on a column puts its trading days into the sentence.
+ * situation can be widened, a click on a column puts its trading days into the sentence. Whoever trades warrants also
+ * reads what one had made of the same purchases.
  *
  * <p>Any window can offer it with one line in a menu,
  *
@@ -82,6 +86,8 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private static Popup presented;
 
     private final Evidence evidence;
+    /** Whether the user trades warrants and wants to read about them. */
+    private final boolean warrants;
     private final Subscription following;
     private final Label title = new Label();
     private final Label family = new Label();
@@ -89,6 +95,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private final IconButton more = new IconButton(Icons.MORE, "Weitere Befehle");
     private final CompactComboBox<Situation> situations = new CompactComboBox<>(EvidenceCard::name);
     private final Label sentence = new Label();
+    private final Label warrant = new Label();
     private final Label verdict = new Label();
     private final GridPane table = new GridPane();
     private final OutcomeBars bars = new OutcomeBars(COLUMN, 96);
@@ -107,9 +114,11 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private EvidenceReport report;
     private boolean showing;
 
-    public EvidenceCard(Evidence evidence) {
+    /** @param warrants whether the user trades warrants, see {@link #warrants(ResearchServices)} */
+    public EvidenceCard(Evidence evidence, boolean warrants) {
         super(8);
         this.evidence = evidence;
+        this.warrants = warrants;
         getStyleClass().add("evidence-card");
         getStylesheets().add(demo.ui.fx.Theme.class.getResource("research-evidence.css").toExternalForm());
         title.getStyleClass().add("heading");
@@ -139,6 +148,10 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         sentence.setId("evidence-sentence");
         sentence.setWrapText(true);
         sentence.setMinHeight(Region.USE_PREF_SIZE);
+        warrant.setId("evidence-warrant");
+        warrant.setWrapText(true);
+        warrant.setMinHeight(Region.USE_PREF_SIZE);
+        warrant.setTooltip(wide(EvidenceText.WARRANT));
         verdict.setId("evidence-verdict");
         verdict.getStyleClass().add("evidence-verdict");
         verdict.setWrapText(true);
@@ -160,7 +173,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         foot.setAlignment(Pos.CENTER_LEFT);
         // The card keeps its height when the button comes and goes.
         foot.setMinHeight(Ui.CONTROL_HEIGHT);
-        measured = new VBox(8, situations, new VBox(2, verdict, sentence), table, foot);
+        measured = new VBox(8, situations, new VBox(2, verdict, sentence, warrant), table, foot);
         nothing.setId("evidence-nothing");
         nothing.setPrefHeight(150);
         getChildren().addAll(head, measured, nothing);
@@ -177,6 +190,11 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     }
 
     // ---- offered to other windows ----
+
+    /** Whether the user trades warrants; as long as nobody has said otherwise the answer is yes. */
+    public static boolean warrants(ResearchServices services) {
+        return services.find(TraderProfiles.class).map(profiles -> profiles.current().products().contains(TraderProfile.Product.WARRANT)).orElse(true);
+    }
 
     /**
      * The entry for the right-click menu of a pattern, a hit or a case.
@@ -230,7 +248,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
                                         String subjectId, String isin) {
         Evidence evidence = services.find(Evidence.class).orElse(null);
         if (evidence == null) return Optional.empty();
-        EvidenceCard card = new EvidenceCard(evidence);
+        EvidenceCard card = new EvidenceCard(evidence, warrants(services));
         card.show(subjectId, isin == null || isin.isBlank() ? Situation.ANY : evidence.situation(isin));
         card.getStyleClass().add("search-popup");
         Popup popup = new Popup();
@@ -351,11 +369,15 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         situations.setValue(report.situation());
         if (report.after(days).isEmpty()) days = report.headline().days();
         Outcome outcome = report.after(days).orElseThrow();
-        verdict.setText(conclusion(report, outcome));
+        Optional<WarrantOutcome> bought = warrant(outcome);
+        verdict.setText(conclusion(report, outcome) + (outcome.verdict() == Verdict.BETTER && bought.isPresent() && bought.get().mean() <= 0
+                ? ", für einen Optionsschein zu wenig" : ""));
         verdict.pseudoClassStateChanged(PseudoClass.getPseudoClass("measurable"), measurable(outcome));
         sentence.setText(Ui.unitsKept(EvidenceText.figures(report, outcome)));
         sentence.setTooltip(outcome.enough() ? wide(EvidenceText.certainty(outcome) + " Im späteren Prüfzeitraum waren es "
                 + EvidenceText.percent(outcome.checkAdvantage()).replace(" %", "") + " Punkte in " + EvidenceText.number(outcome.checkCases()) + " Fällen.") : null);
+        warrant.setText(bought.isPresent() ? Ui.unitsKept(EvidenceText.warrant(report, outcome)) : "");
+        show(warrant, bought.isPresent());
         rows(subject.expectation());
         // A table full of dashes says no more than the sentence above it.
         show(table, report.outcomes().stream().anyMatch(Outcome::enough));
@@ -377,14 +399,20 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         };
     }
 
+    /** What a warrant had brought, for somebody who trades them. */
+    private Optional<WarrantOutcome> warrant(Outcome outcome) {
+        return warrants ? outcome.warrantIfEnough() : Optional.empty();
+    }
+
     private void rows(Expectation expectation) {
         List<Outcome> outcomes = report.outcomes();
+        boolean bought = outcomes.stream().anyMatch(outcome -> warrant(outcome).isPresent());
         table.getChildren().clear();
         table.getColumnConstraints().setAll(wide(NAMES), wide(KINDS));
         columns.clear();
         for (int i = 0; i < outcomes.size(); i++) {
             table.getColumnConstraints().add(wide(COLUMN));
-            table.add(column(outcomes.get(i)), 2 + i, 0, 1, 8);
+            table.add(column(outcomes.get(i)), 2 + i, 0, 1, bought ? 10 : 8);
         }
         bars.show(outcomes);
         table.add(bars, 2, 0, outcomes.size(), 1);
@@ -398,6 +426,11 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         kind("ohne", "usual", 5, "Vergleichbare Aktien ohne das Signal, an denselben Tagen");
         name("Messbar", 6, 2);
         name("Fälle", 7, 2);
+        if (bought) {
+            name("Schein", 8, 1).setTooltip(wide("Was mit einem Optionsschein statt der Aktie im Mittel herausgekommen wäre.\n\n" + EvidenceText.WARRANT));
+            kind("mit", "signal", 8, "Nach dem Signal");
+            kind("ohne", "usual", 9, "Scheine auf vergleichbare Aktien ohne das Signal, an denselben Tagen");
+        }
         for (int i = 0; i < outcomes.size(); i++) {
             Outcome outcome = outcomes.get(i);
             boolean enough = outcome.enough();
@@ -408,6 +441,10 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
             figure(enough ? EvidenceText.share(outcome.usualHits(expectation)) : "–", i, 5, "muted");
             figure(word(outcome.verdict()), i, 6, measurable(outcome) ? "measurable" : "muted");
             figure(EvidenceText.number(outcome.cases()), i, 7, "muted");
+            if (!bought) continue;
+            Optional<WarrantOutcome> warrant = warrant(outcome);
+            figure(warrant.map(one -> EvidenceText.whole(one.mean())).orElse("–"), i, 8, null);
+            figure(warrant.map(one -> EvidenceText.whole(one.usualMean())).orElse("–"), i, 9, "muted");
         }
     }
 
@@ -432,7 +469,8 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         column.pseudoClassStateChanged(CHOSEN, outcome.days() == days);
         column.setAccessibleRole(AccessibleRole.BUTTON);
         column.setAccessibleText(EvidenceText.row(report, outcome));
-        Tooltip.install(column, wide(EvidenceText.facts(report, outcome) + (outcome.enough() ? " " + EvidenceText.certainty(outcome) : "")));
+        Tooltip.install(column, wide(EvidenceText.facts(report, outcome) + (outcome.enough() ? " " + EvidenceText.certainty(outcome) : "")
+                + (warrant(outcome).isPresent() ? "\n" + EvidenceText.warrant(report, outcome) : "")));
         column.setOnMouseClicked(event -> choose(outcome.days()));
         columns.add(column);
         return column;
@@ -450,10 +488,11 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         if (next >= 0 && next < all.size()) choose(all.get(next));
     }
 
-    private void name(String text, int row, int span) {
+    private Label name(String text, int row, int span) {
         Label label = new Label(text);
         label.getStyleClass().add("muted");
         table.add(label, 0, row, span, 1);
+        return label;
     }
 
     private void kind(String text, String colour, int row, String explanation) {
@@ -502,7 +541,10 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         StringBuilder details = new StringBuilder("Gemessene Trefferquote von „").append(subject.label()).append("“, Kennung ").append(subject.id()).append(".\n");
         if (report != null) {
             details.append("Lage: ").append(EvidenceText.basis(report)).append(".\n");
-            report.after(days).ifPresent(outcome -> details.append(EvidenceText.sentence(report, outcome)).append('\n'));
+            report.after(days).ifPresent(outcome -> {
+                details.append(EvidenceText.sentence(report, outcome)).append('\n');
+                if (warrant(outcome).isPresent()) details.append(EvidenceText.warrant(report, outcome)).append('\n');
+            });
         }
         details.append("evidence_ask liefert alle Zahlen dazu, auch für andere Lagen.");
         return new AdvisorAttachment(Suggestions.SIGNAL, subject.label(), details.toString());
@@ -513,7 +555,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     }
 
     private static Tooltip wide(String text) {
-        Tooltip tip = new Tooltip(text);
+        Tooltip tip = new Tooltip(Ui.unitsKept(text));
         tip.setWrapText(true);
         tip.setMaxWidth(380);
         return tip;

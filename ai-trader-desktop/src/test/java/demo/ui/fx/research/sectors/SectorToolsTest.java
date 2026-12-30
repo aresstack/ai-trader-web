@@ -70,6 +70,14 @@ class SectorToolsTest {
         assertTrue(lines.get(4).startsWith("Ganzer Markt "), lines.toString());
     }
 
+    @Test void questionsAboutSectorsOpenTheTool() {
+        for (String question : List.of("Welche Branche läuft gerade am besten?", "Fällt SAP allein oder mit dem ganzen Markt?", "Wie stehen die Sektoren im DAX?")) {
+            assertTrue(SectorTools.TOPIC.meant(question) > 0, question);
+        }
+        assertEquals("sector", SectorTools.TOPIC.id());
+        assertEquals(0, SectorTools.TOPIC.meant("Zeig mir den Chart von SAP"));
+    }
+
     @Test void whatDoesNotExistIsSaidWithWhatDoes() {
         String market = SectorTools.answer(desk, memory, "Mondbörse", "");
         assertTrue(market.startsWith("Den Markt „Mondbörse“ gibt es hier nicht. Es gibt: ") && market.contains("Demo-US-Index"), market);

@@ -81,7 +81,7 @@ final class PairCourseView extends VBox {
 
     private void draw(PairHistory.Course course) {
         boolean dark = demo.ui.fx.theme.ThemeManager.get().dark();
-        Color up = Color.web(dark ? "#35b88a" : "#1e8e3e");
+        Color up = demo.ui.fx.theme.PriceMovement.get().rising(Color.web(dark ? "#35b88a" : "#1e8e3e"), dark);
         Color down = Color.web(dark ? "#e06464" : "#c62828");
         Color quiet = Color.web(dark ? "#989faa" : "#555555");
         Color line = course.direction() < 0 ? down : course.direction() > 0 ? up : quiet;

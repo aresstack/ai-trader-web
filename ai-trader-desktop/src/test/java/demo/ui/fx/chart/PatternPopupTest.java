@@ -17,10 +17,12 @@ import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.research.evidence.PatternRecords;
+import demo.ui.fx.ui.Ui;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
@@ -130,7 +132,9 @@ class PatternPopupTest {
             assertNull(rate(CUP_AND_HANDLE).getTooltip());
             assertTrue(bold(DOUBLE_BOTTOM) && bold(DOUBLE_TOP) && !bold(BULLISH_FLAG) && !bold(TRIPLE_TOP));
             String more = rate(DOUBLE_TOP).getTooltip().getText();
-            assertTrue(more.startsWith("Doppeltop\nIn 214 Fällen nach zehn Handelstagen im Mittel ") && more.contains("in 54 % tiefer (sonst 45 %)"), more);
+            assertTrue(more.startsWith("Doppeltop\nIn 214 Fällen nach zehn Handelstagen im Mittel ")
+                    && more.contains(Ui.unitsKept("in 54 % tiefer (sonst 45 %)")), more);
+            assertTrue(more.contains(Ui.unitsKept("\nMit einem Optionsschein auf steigende Kurse im Mittel -4 % (sonst -2 %), in 39 % mit Gewinn (sonst 42 %).\n")), more);
 
             assertEquals(PatternKind.of(PatternCategory.CHART), listed(PatternCategory.CHART));
             CheckBox box = (CheckBox) content().lookup("#pattern-double-top");
@@ -298,7 +302,8 @@ class PatternPopupTest {
             Expectation expectation = kind.direction() == PatternDirection.BEARISH ? Expectation.LOWER
                     : kind.direction() == PatternDirection.BULLISH || kind.category() != PatternCategory.CANDLE ? Expectation.HIGHER : Expectation.OPEN;
             EvidenceSubject subject = new EvidenceSubject(signal(kind), EvidenceFamily.CHART_PATTERN, kind.label(), expectation, "Eine Regel.");
-            Outcome outcome = new Outcome(10, 214, 180, 1.1, 0.8, higher, 0.6, usual, -0.1, 1.1, 0.6, 70, 0.4, verdict);
+            Outcome outcome = new Outcome(10, 214, 180, 1.1, 0.8, higher, 0.6, usual, -0.1, 1.1, 0.6, 70, 0.4, verdict)
+                    .with(new WarrantOutcome(210, -4, 39, -2, 42));
             reports.put(subject.id(), new EvidenceReport(subject, Situation.ANY, 512, LocalDate.of(2017, 3, 1), LocalDate.of(2023, 1, 2),
                     LocalDate.of(2026, 12, 29), 0.7, List.of(outcome)));
         }

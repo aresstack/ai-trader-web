@@ -17,6 +17,7 @@ import java.util.Locale;
 /** How prices, spreads, ages and trading hours are written in the windows about quotes and in the answers of the advisors. */
 public final class QuoteText {
     public static final String MISSING = "–";
+    private static final String[] TIMES = {"", "", "doppelt", "dreimal", "viermal", "fünfmal", "sechsmal", "siebenmal", "achtmal", "neunmal", "zehnmal"};
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm"), DAY_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm"),
             WEEKDAY_TIME = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.GERMANY),
             WEEKDAY = DateTimeFormatter.ofPattern("'am' EEEE", Locale.GERMANY), DAY = DateTimeFormatter.ofPattern("'am' dd.MM.");
@@ -67,6 +68,12 @@ public final class QuoteText {
 
     public static String percent(BigDecimal percent) {
         return format("0.00", percent) + " %";
+    }
+
+    /** A factor from two on as a word before "so viel": "doppelt", "dreimal", "zehnmal", "25-mal". */
+    public static String times(double factor) {
+        long times = Math.max(2, Math.round(factor));
+        return times < TIMES.length ? TIMES[(int) times] : times + "-mal";
     }
 
     /** With a sign in front, for a change. */
