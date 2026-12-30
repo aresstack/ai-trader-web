@@ -32,6 +32,8 @@ public final class TreasuryYields implements InterestRatesPort {
     static final String ADDRESS = "https://" + HOST + "/resource-center/data-chart-center/interest-rates/pages/xml"
             + "?data=daily_treasury_yield_curve&field_tdr_date_value_month=";
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
+    /** A month has no page before the yields of its first working day are out; so many days that takes at most. */
+    private static final int WITHOUT_PAGE = 7;
     /** Element of the feed, id and name, in the order shown. */
     private static final Map<String, String[]> MATURITIES = new LinkedHashMap<>();
 
@@ -63,12 +65,14 @@ public final class TreasuryYields implements InterestRatesPort {
     }
 
     @Override public List<RateQuote> recent(int days) {
-        YearMonth month = YearMonth.now(clock.withZone(ZoneOffset.UTC));
+        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        YearMonth month = YearMonth.from(today);
         TreeMap<LocalDate, Map<String, Double>> curves = new TreeMap<>(Comparator.reverseOrder());
         // A month has about 21 published days; the first days of a month need the one before as well.
         for (int back = 0; back < 4 && curves.size() < days; back++) {
             ContextHttp.Response response = ContextHttp.ask(transport,
                     ContextHttp.Request.get(URI.create(ADDRESS + MONTH.format(month.minusMonths(back)))), "Das US-Finanzministerium");
+            if (response.status() == 404 && back == 0 && today.getDayOfMonth() <= WITHOUT_PAGE) continue;
             if (response.status() != 200) throw new IllegalStateException("Das US-Finanzministerium antwortet mit Status " + response.status());
             curves.putAll(parse(response.body()));
         }

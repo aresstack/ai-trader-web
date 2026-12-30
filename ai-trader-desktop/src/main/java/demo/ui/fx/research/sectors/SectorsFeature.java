@@ -53,6 +53,7 @@ public final class SectorsFeature {
         collectCompanyData(setup, stocks);
         setup.views().panel(PanelKind.SECTORS, (state, context, workspace) -> new SectorsPanel(new SectorsView(context, workspace, desk, memory, state.panelId())));
         setup.views().panel(PanelKind.MARKET_MAP, (state, context, workspace) -> new MapPanel(new MapView(context, workspace, desk, memory, state.panelId())));
+        setup.tools().topic(SectorTools.TOPIC);
         setup.tools().register(SectorTools.read(desk, memory));
         services.find(ProgramSearch.class).ifPresent(search -> setup.environment().worker().execute(() -> {
             List<ProgramEntry> entries = entries(desk);

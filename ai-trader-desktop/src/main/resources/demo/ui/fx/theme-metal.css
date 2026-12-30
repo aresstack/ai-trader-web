@@ -18,8 +18,17 @@
     -at-down: #c62828;
     -at-tick-up: rgba(30, 142, 62, 0.16);
     -at-tick-down: rgba(198, 40, 40, 0.14);
+    /* Rising prices for whoever has chosen red and blue (price-blue.css), and the green of what is fine. */
+    -at-up-blue: #1259b5;
+    -at-tick-up-blue: rgba(18, 89, 181, 0.16);
+    -at-good: #1e8e3e;
     -at-warn: #e58a00;
     -at-favourite: #e3a700;
+    /* Further lines of a chart beside the first one, which has the accent: told apart by everybody, never a rise or a fall */
+    -at-line-1: #d97706;
+    -at-line-2: #b83280;
+    -at-line-3: #0f9aa8;
+    -at-line-4: #707010;
     /* A star that holds for some of several lists, hatched in the 24 units of an icon. */
     -at-favourite-partly: linear-gradient(from 1px 1px to 4.5px 4.5px, repeat, -at-favourite 0%, -at-favourite 50%, transparent 50%, transparent 100%);
     -at-icon: #444444;

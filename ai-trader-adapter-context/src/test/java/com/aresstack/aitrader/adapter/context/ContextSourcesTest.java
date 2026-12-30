@@ -169,6 +169,18 @@ class ContextSourcesTest {
         assertEquals(2, sent.size());
     }
 
+    @Test void aMonthThatHasJustBegunHasNoYieldsYet() {
+        page(TreasuryYields.ADDRESS + "202612", feed(entry("2026-12-30", "4.31", "4.02", "") + entry("2026-12-31", "4.33", "4.04", "")));
+
+        List<RateQuote> rates = new TreasuryYields(transport, Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC)).recent(2);
+        assertEquals(List.of(LocalDate.parse("2026-12-31"), LocalDate.parse("2026-12-30")),
+                rates.stream().filter(rate -> rate.id().equals("UST10Y")).map(RateQuote::day).toList());
+
+        // Later in the month a missing page is trouble, not the turn of the month.
+        TreasuryYields late = new TreasuryYields(transport, Clock.fixed(Instant.parse("2027-01-12T10:00:00Z"), ZoneOffset.UTC));
+        assertEquals("Das US-Finanzministerium antwortet mit Status 404", assertThrows(IllegalStateException.class, () -> late.recent(2)).getMessage());
+    }
+
     private static String feed(String entries) {
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" "
                 + "xmlns:d=\"http://schemas.microsoft.com/ado/2007/08/dataservices\" "

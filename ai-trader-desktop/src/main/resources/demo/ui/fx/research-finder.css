@@ -28,7 +28,8 @@
 .finder .chosen-product .button { -fx-padding: 0 9; }
 .finder .chosen-product .icon-button { -fx-padding: 0; }
 
-.finder .target-chart { -fx-background-color: -at-surface; -fx-border-color: transparent transparent transparent -at-border; -fx-border-width: 0 0 0 1; }
+.finder .beside { -fx-background-color: -at-surface; -fx-border-color: transparent transparent transparent -at-border; -fx-border-width: 0 0 0 1; }
+.finder .target-chart { -fx-background-color: -at-surface; }
 .finder .target-chart .course { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.4; -fx-fill: null; }
 .finder .target-chart .cone { -fx-fill: -at-accent-soft; -fx-opacity: 0.55; }
 .finder .target-chart .today { -fx-stroke: -at-border-strong; -fx-stroke-dash-array: 2 3; }
@@ -42,5 +43,53 @@
 .finder .target-chart .tick, .finder .target-chart .mark-text, .finder .target-chart .mark-end-text { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; }
 .finder .target-chart .stop-text { -fx-font-size: 11px; -fx-text-fill: -at-warn; }
 .finder .target-chart .target-text { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-accent; }
+
+/* What the products bring: the lines, their names with the results, and the lines on which day and fluctuation are set. */
+.finder .slot-0 { -slot: -at-accent; }
+.finder .slot-1 { -slot: -at-line-1; }
+.finder .slot-2 { -slot: -at-line-2; }
+.finder .slot-3 { -slot: -at-line-3; }
+.finder .slot-4 { -slot: -at-line-4; }
+.finder .slot-share { -slot: -at-text-faint; }
+.finder .payoff { -fx-padding: 5 10 4 10; -fx-background-color: -at-surface; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.finder .payoff .question { -fx-font-size: 12px; -fx-font-weight: bold; }
+.finder .payoff-legend .label { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.finder .payoff-legend .chosen-name, .finder .payoff-legend .result { -fx-text-fill: -at-text; }
+.finder .payoff-legend .result { -fx-font-weight: bold; }
+.finder .payoff-legend .swatch { -fx-stroke: -slot; -fx-stroke-width: 2; -fx-stroke-line-cap: butt; }
+.finder .payoff-legend .swatch.chosen { -fx-stroke-width: 4; }
+.finder .payoff-legend .away { -fx-padding: 0; -fx-background-color: transparent; -fx-cursor: hand; }
+.finder .payoff-legend .away:hover { -fx-background-color: -at-hover; }
+.finder .payoff-chart .grid { -fx-stroke: -at-border; -fx-stroke-width: 0.7; }
+.finder .payoff-chart .zero { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.2; }
+.finder .payoff-chart .curve { -fx-stroke: -slot; -fx-stroke-width: 2; -fx-fill: null; -fx-stroke-line-join: round; }
+.finder .payoff-chart .curve.slot-share { -fx-stroke-width: 1.5; }
+.finder .payoff-chart .curve.chosen { -fx-stroke-width: 2.8; }
+.finder .payoff-chart .wash { -fx-fill: -slot; -fx-opacity: 0.12; }
+.finder .payoff-chart .level { -fx-stroke: -at-text-faint; -fx-stroke-width: 1.2; -fx-stroke-dash-array: 3 3; }
+.finder .payoff-chart .level.stop, .finder .payoff-chart .level.barrier { -fx-stroke: -at-warn; }
+.finder .payoff-chart .level.target { -fx-stroke: -at-accent; }
+.finder .payoff-chart .tick, .finder .payoff-chart .level-name, .finder .ask-line .tick { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; }
+.finder .payoff-chart .asking { -fx-stroke: -at-text-muted; }
+.finder .payoff-chart .looking { -fx-stroke: -at-text-faint; -fx-stroke-width: 0.8; }
+.finder .payoff-chart .handle, .finder .ask-line .handle { -fx-fill: -at-accent; -fx-stroke: -at-surface; -fx-stroke-width: 1.5; }
+.finder .payoff-chart .dot { -fx-fill: -slot; -fx-stroke: -at-surface; -fx-stroke-width: 1.5; }
+.finder .ask-line .caption { -fx-font-size: 11px; -fx-padding: 0; }
+.finder .ask-line .track { -fx-stroke: -at-border-strong; -fx-stroke-width: 2; }
+.finder .ask-line .gone { -fx-stroke: -at-accent; -fx-stroke-width: 2; }
+.finder .ask-line .tick-mark { -fx-stroke: -at-border-strong; -fx-stroke-width: 1; }
+.finder .ask-line .asked-value { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.finder .ask-line.off { -fx-opacity: 0.45; }
+.finder .figures { -fx-padding: 7 10 7 10; -fx-background-color: -at-surface; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.finder .ring-cell { -fx-padding: 0; }
+.finder .ring-button { -fx-padding: 4; -fx-background-color: transparent; -fx-cursor: hand; }
+.finder .ring-button:hover .ring { -fx-stroke: -at-accent; }
+.finder .ring-button .ring { -fx-fill: transparent; -fx-stroke: -at-border-strong; -fx-stroke-width: 1.2; }
+.finder .ring-button .ring.shown { -fx-stroke: -slot; -fx-stroke-width: 2.2; }
+.finder .ring-button .ring.held { -fx-fill: -slot; }
+
 .finder-chart-popup { -fx-padding: 6; }
-.finder-chart-popup .target-chart { -fx-border-width: 0; -fx-background-color: transparent; }
+.finder-chart-popup .target-chart { -fx-background-color: transparent; }
+.finder-more-popup { -fx-padding: 2; }
+.finder-more-popup .payoff { -fx-border-width: 0; -fx-background-color: transparent; }
+.finder-more-popup .figures { -fx-background-color: transparent; }

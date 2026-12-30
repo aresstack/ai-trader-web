@@ -403,9 +403,13 @@ public final class Stagehand {
         return quietly(() -> lookAt(window).selectedRow(text(table)));
     }
 
-    /** Leaves no row of a table selected, so that the user has one to choose. */
+    /**
+     * Leaves no row of a table selected, so that the user has one to choose. Many windows choose one themselves once
+     * they have fetched what they show; that is waited for.
+     */
     public void unselect(String window, String table) {
         String id = panelId(window);
+        settle(id);
         onFx(() -> {
             look(id).unselect(text(table));
             return null;
@@ -611,11 +615,6 @@ public final class Stagehand {
         });
     }
 
-    /** Whether a window has a column of this name but is too narrow to show it; {@link #maximise} makes room. */
-    public boolean cramped(String window, String column) {
-        return quietly(() -> Optional.of(lookAt(window).cramped(column))).orElse(false);
-    }
-
     /** Why a setting cannot be set to a value right now, in words; empty when it can. A null value asks for the setting alone. */
     public Optional<String> missingSetting(String window, String setting, String value) {
         return reason(() -> {
@@ -623,6 +622,11 @@ public final class Stagehand {
             lookAt(window).check(setting, value);
             return null;
         });
+    }
+
+    /** Whether the window has a button of exactly this name, whoever may press it. */
+    public boolean hasButton(String window, String name) {
+        return quietly(() -> Optional.of(lookAt(window).reader().pressNamed(name).isPresent())).orElse(false);
     }
 
     /**
