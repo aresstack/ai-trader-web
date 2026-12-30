@@ -34,12 +34,16 @@ jobs:
           --tests demo.ui.fx.research.lab.LabPanelTest
           --tests demo.ui.fx.research.lab.LabTableTest
           --tests demo.ui.fx.settings.BrowserChoiceBoxTest
+          --tests demo.ui.fx.DemoModeApplicationTest
           --no-daemon --console=plain --continue
 
       - name: Keep the results with Edge
         if: always()
         shell: bash
-        run: mkdir -p edge && cp ai-trader-adapter-python/build/test-results/test/*.xml ai-trader-desktop/build/test-results/test/*.xml edge/ || true
+        run: |
+          mkdir -p edge && cp ai-trader-adapter-python/build/test-results/test/*.xml ai-trader-desktop/build/test-results/test/*.xml edge/ || true
+          grep -h "<testcase" edge/*.xml | cut -c1-200
+          grep -h -A60 "<failure" edge/*.xml | grep -v "^\s*at \(org.junit\|java.base\)" | cut -c1-500 | head -200 || true
 
       - name: Python in Chrome
         if: always()
