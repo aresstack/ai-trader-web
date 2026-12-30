@@ -104,7 +104,7 @@ class SettingsWindowTest {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
+                "Berater", "Tastenkombinationen", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -126,6 +126,8 @@ class SettingsWindowTest {
         expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
                 "login-automatic", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));
+        expected.put("backup", List.of("backup-daily", "backup-folder", "backup-change", "backup-last", "backup-now",
+                "backup-states", "backup-look", "backup-file", "backup-take"));
         assertEquals(new ArrayList<>(expected.keySet()), pages().stream().map(SettingsPage::id).toList());
         for (SettingsPage page : pages()) {
             choose(page.id());

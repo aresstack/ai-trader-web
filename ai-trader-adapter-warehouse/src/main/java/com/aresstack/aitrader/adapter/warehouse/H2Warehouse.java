@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.warehouse;
 
+import com.aresstack.aitrader.application.backup.LiveFiles;
 import com.aresstack.aitrader.application.insight.CountryLinkStore;
 import com.aresstack.aitrader.application.insight.HypothesisStore;
 import com.aresstack.aitrader.application.insight.ObservationStore;
@@ -36,6 +37,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * The analysis data store in one H2 database file. Three logically separate areas share it: what sources
@@ -47,7 +50,9 @@ import java.util.Optional;
  * <p>One connection, used by one thread at a time. The file is locked while the application runs, so a second
  * process cannot open it at the same time.
  */
-public final class H2Warehouse implements ReportStore, HypothesisStore, ObservationStore, CountryLinkStore, AutoCloseable {
+public final class H2Warehouse implements ReportStore, HypothesisStore, ObservationStore, CountryLinkStore, LiveFiles.LiveFile, AutoCloseable {
+    /** The database's file in the folder it was opened in. */
+    public static final String FILE = "analysis.mv.db";
     private static final int SCHEMA = 2;
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -581,6 +586,42 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
 
     private static IllegalStateException failed(String what, Exception failure) {
         return new IllegalStateException(what + ": " + failure.getMessage(), failure);
+    }
+
+    // ---- a copy while it is open ----
+
+    @Override public synchronized void copyTo(Path target) throws IOException {
+        Path packed = Files.createTempFile("aitrader-", ".zip");
+        try (Statement statement = connection.createStatement()) {
+            // The database's own way to a complete copy while it is in use: its file, packed.
+            statement.execute("BACKUP TO '" + packed.toAbsolutePath().toString().replace("'", "''") + "'");
+            try (ZipInputStream files = new ZipInputStream(Files.newInputStream(packed))) {
+                for (ZipEntry entry = files.getNextEntry(); entry != null; entry = files.getNextEntry()) {
+                    if (!entry.getName().endsWith(FILE)) continue;
+                    Files.copy(files, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    return;
+                }
+            }
+            throw new IOException("The copy holds no " + FILE + ".");
+        } catch (SQLException failure) {
+            throw new IOException("Der Analysespeicher lässt sich nicht kopieren.", failure);
+        } finally {
+            Files.deleteIfExists(packed);
+        }
+    }
+
+    /** Rows are only added, apart from links that are marked as retired, so counting them tells every change. */
+    @Override public synchronized String fingerprint() throws IOException {
+        try (Statement statement = connection.createStatement();
+             ResultSet counted = statement.executeQuery("SELECT (SELECT COUNT(*) FROM report), (SELECT COUNT(*) FROM hypothesis), "
+                     + "(SELECT COUNT(*) FROM observation), (SELECT COUNT(*) FROM country_link), "
+                     + "(SELECT COUNT(*) FROM country_link WHERE retired_at IS NOT NULL)")) {
+            counted.next();
+            return "analysis/" + SCHEMA + ":" + counted.getLong(1) + ":" + counted.getLong(2) + ":" + counted.getLong(3) + ":"
+                    + counted.getLong(4) + ":" + counted.getLong(5);
+        } catch (SQLException failure) {
+            throw new IOException("Der Analysespeicher lässt sich nicht lesen.", failure);
+        }
     }
 
     @Override public synchronized void close() {

@@ -44,6 +44,7 @@ public final class AiTraderApplication extends Application {
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
     private AutoCloseable toolServer;
+    private demo.ui.fx.setup.BackupDesk backups;
     private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
 
     /** The tools of the desk, as assistants see them; for tests. */
@@ -58,6 +59,11 @@ public final class AiTraderApplication extends Application {
     FxPerspectives workspaces() { return fxPerspectives; }
 
     @Override public void stop() {
+        // An error can no longer be shown from here on: its dialog would keep the program from ending.
+        Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> java.util.logging.Logger.getLogger(AiTraderApplication.class.getName())
+                .log(java.util.logging.Level.WARNING, "While the program was ending, on " + thread.getName(), failure));
+        // Before the stores are closed that a copy may just be made of.
+        if (backups != null) backups.close();
         // The engine behind the advisors' figures runs a thread of its own that would keep the program alive.
         demo.ui.fx.assistant.AdvisorFigure.shutdown();
         if (toolServer != null) {
@@ -106,6 +112,8 @@ public final class AiTraderApplication extends Application {
             return thread;
         });
         Path home = dataDirectory();
+        // Opened by the entry point already, which brings back a state that was put ready; a test starts here.
+        backups = demo.ui.fx.setup.BackupDesk.open(home, demoMode);
         // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
         demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
@@ -216,10 +224,12 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
                         kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
-        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null));
+        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null))
+                .backups(backups);
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
+        backups.start(context, () -> Platform.runLater(() -> settingsWindow.show(stage, "backup")));
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
