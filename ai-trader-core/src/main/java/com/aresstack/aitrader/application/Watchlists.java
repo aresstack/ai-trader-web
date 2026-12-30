@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.port.WatchlistStore;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.WatchlistPlace;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -29,9 +31,15 @@ public final class Watchlists {
     private final WatchlistStore store;
     private final List<Consumer<List<Watchlist>>> observers = new CopyOnWriteArrayList<>();
     private List<Watchlist> lists;
+    private volatile Supplier<Optional<Watchlist>> meant = Optional::empty;
 
     public Watchlists(WatchlistStore store) {
         this.store = Objects.requireNonNull(store, "store");
+    }
+
+    /** @param list knows which list is meant when a value is added without naming one, e.g. the user's standard list */
+    public void meant(Supplier<Optional<Watchlist>> list) {
+        meant = Objects.requireNonNull(list, "list");
     }
 
     public synchronized List<Watchlist> all() {
@@ -62,9 +70,11 @@ public final class Watchlists {
         return all().stream().flatMap(list -> list.entries().stream()).findFirst();
     }
 
-    /** Resolve the target list: the given id, or the first list when none is given. */
+    /** Resolve the target list: the given id; when none is given the list that is meant, or the user's first one. */
     public synchronized Watchlist target(String watchlistId) {
-        if (watchlistId == null || watchlistId.isBlank()) return all().get(0);
+        if (watchlistId == null || watchlistId.isBlank()) {
+            return meant.get().or(() -> all().stream().filter(list -> list.index().isEmpty()).findFirst()).orElseGet(() -> all().get(0));
+        }
         return find(watchlistId).orElseThrow(() -> new IllegalArgumentException("Watchlist nicht gefunden."));
     }
 
@@ -88,11 +98,42 @@ public final class Watchlists {
     }
 
     public synchronized Watchlist add(String watchlistId, WatchlistEntry entry) {
+        return add(watchlistId, entry, null);
+    }
+
+    /** @param place where it shall stand; null for behind everything else */
+    public synchronized Watchlist add(String watchlistId, WatchlistEntry entry, WatchlistPlace place) {
+        // Lists that mirror an index are no place for a value of the user's own.
+        boolean unnamed = watchlistId == null || watchlistId.isBlank();
+        if (unnamed && all().stream().noneMatch(list -> list.index().isEmpty())) create(DEFAULT_NAME);
         Watchlist target = target(watchlistId);
         if (target.entries().stream().anyMatch(existing -> existing.listing().id().equals(entry.listing().id()))) {
             throw new IllegalArgumentException("Dieser Handelsplatz steht bereits in der Watchlist.");
         }
-        return replace(target.add(entry));
+        return replace(place == null ? target.add(entry) : target.place(List.of(entry), place));
+    }
+
+    /**
+     * Put entries of a list somewhere else: at another place of the same list, or on another one. They keep what they carry, such
+     * as the day since which they are watched. A value that stands on the other list already, on whatever venue, only leaves the
+     * first one.
+     *
+     * @param ids in the order in which they shall stand
+     * @return the list they went to
+     */
+    public synchronized Watchlist move(String fromId, String toId, List<ListingId> ids, WatchlistPlace place) {
+        Watchlist from = target(Objects.requireNonNull(fromId, "fromId")), to = target(Objects.requireNonNull(toId, "toId"));
+        List<WatchlistEntry> moved = ids.stream().flatMap(id -> from.entries().stream().filter(entry -> entry.listing().id().equals(id))).toList();
+        WatchlistPlace at = place == null ? WatchlistPlace.END : place;
+        if (from.id().equals(to.id())) return update(from.id(), list -> list.place(moved, at));
+        // They follow their index: a value that leaves one would come back, one that joins would be lost.
+        for (Watchlist list : List.of(from, to)) {
+            if (list.index().isPresent()) throw new IllegalArgumentException("„" + list.name() + "“ folgt dem Index, seine Werte lassen sich nicht verschieben.");
+        }
+        List<WatchlistEntry> joining = moved.stream().filter(entry -> to.entriesOf(entry.listing().instrumentId(), entry.isin()).isEmpty()).toList();
+        Watchlist left = from.withEntries(from.entries().stream().filter(entry -> !moved.contains(entry)).toList()), joined = to.place(joining, at);
+        commit(all().stream().map(list -> list.id().equals(left.id()) ? left : list.id().equals(joined.id()) ? joined : list).toList());
+        return joined;
     }
 
     public synchronized Watchlist remove(String watchlistId, ListingId listingId) {

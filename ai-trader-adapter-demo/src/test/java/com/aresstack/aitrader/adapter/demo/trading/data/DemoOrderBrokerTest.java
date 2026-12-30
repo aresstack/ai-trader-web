@@ -151,6 +151,12 @@ class DemoOrderBrokerTest {
         same("799.20", account.portfolio(DEPOT).netValue());
     }
 
+    @Test void anOrderAtAnExchangeInAmericaCostsMore() {
+        place(draft(listing("demo-us", "NASDAQ", "USD"), BUY, OrderDraft.Type.MARKET, "10"));
+        // 800 EUR for the shares and 12.90 EUR as the demo tariff says.
+        same("9187.10", account.balance(DEPOT));
+    }
+
     @Test void nobodyBuysOrSellsWhatIsNotThere() {
         assertThrows(OrderRejectedException.class, () -> place(draft(EURO, BUY, OrderDraft.Type.MARKET, "500")), "10,003.90 EUR are too much");
         assertThrows(OrderRejectedException.class, () -> place(draft(EURO, SELL, OrderDraft.Type.MARKET, "1")));

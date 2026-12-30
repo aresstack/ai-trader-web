@@ -144,6 +144,15 @@ public abstract class SettingsPage {
         return false;
     }
 
+    /**
+     * Whether an advisor may read what the switches, choices and numbers of this page stand on, e.g. to find out why no
+     * alarm was heard. What is typed into a field is never read, on no page. A page with logins, keys, folders or the
+     * user's devices keeps the no.
+     */
+    protected boolean told() {
+        return false;
+    }
+
     /** The finished page: its sheet, or its sheets below a row of tabs. */
     final Region view() {
         if (view != null) return view;
@@ -154,7 +163,11 @@ public abstract class SettingsPage {
             tabs = new TabPane();
             tabs.getStyleClass().add("settings-tabs");
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-            for (SettingsSheet sheet : sheets) tabs.getTabs().add(new Tab(sheet.title(), sheet.view()));
+            for (SettingsSheet sheet : sheets) {
+                Tab tab = new Tab(sheet.title(), sheet.view());
+                tab.setId(id + "-sheet-" + tabs.getTabs().size());
+                tabs.getTabs().add(tab);
+            }
             view = tabs;
         }
         return view;
@@ -171,14 +184,27 @@ public abstract class SettingsPage {
 
     /** Brings the node with this id into sight and gives it the focus; nothing happens when the page has none. */
     final void point(String nodeId) {
-        for (int sheet = 0; sheet < sheets.size(); sheet++) {
-            Node node = sheets.get(sheet).find(nodeId);
+        for (SettingsSheet sheet : sheets) {
+            Node node = sheet.find(nodeId);
             if (node == null) continue;
-            select(sheet);
-            sheets.get(sheet).reveal(node);
+            bring(sheet, node);
             node.requestFocus();
             return;
         }
+    }
+
+    /** Brings one of the page's sheets to the front and gives its tab; the whole page where there are no tabs. */
+    final Node tab(SettingsSheet sheet) {
+        int number = sheets.indexOf(sheet);
+        select(number);
+        Node tab = tabs == null ? null : tabs.lookup("#" + id + "-sheet-" + number);
+        return tab == null ? view() : tab;
+    }
+
+    /** Brings something on one of the page's sheets into sight. */
+    final void bring(SettingsSheet sheet, Node node) {
+        select(sheets.indexOf(sheet));
+        sheet.reveal(node);
     }
 
     /** The height at which the whole page is visible at this width; styles have to be applied before. */

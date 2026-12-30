@@ -165,7 +165,7 @@ public final class DemoOrderBroker implements OrderTradingPort.PlayMoney {
         waiting.remove(id);
         BigDecimal volume = euros(price.multiply(pieces), rate);
         account.fill(order.depot(), id, pieces, price, rate);
-        account.pay(order.depot(), DemoOrderCosts.fee(row.side(), volume).negate());
+        account.pay(order.depot(), DemoOrderCosts.fee(order.draft(), volume).negate());
         if (order.draft().followUp() != null) attempt(enter(order.depot(), order.draft().followUp()));
     }
 
@@ -198,7 +198,7 @@ public final class DemoOrderBroker implements OrderTradingPort.PlayMoney {
         BigDecimal rate = perEuro.apply(draft.listing().currency());
         if (price == null || rate == null) return;
         BigDecimal volume = euros(price.multiply(quantity), rate);
-        if (volume.add(DemoOrderCosts.fee(draft.side(), volume)).compareTo(account.balance(depot)) > 0) {
+        if (volume.add(DemoOrderCosts.fee(draft, volume)).compareTo(account.balance(depot)) > 0) {
             throw new OrderRejectedException("Das Guthaben im Depot reicht dafür nicht.");
         }
     }

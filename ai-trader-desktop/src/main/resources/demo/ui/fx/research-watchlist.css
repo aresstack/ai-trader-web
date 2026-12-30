@@ -19,12 +19,15 @@
 
 /* ── Lists that fill themselves ── */
 #watchlist-choice .list-cell .icon, .watchlist .combo-box-popup .list-cell .icon { -fx-stroke: -at-text-muted; }
+#watchlist-choice .list-cell .standard-star .icon { -fx-stroke: -at-favourite; -fx-fill: -at-favourite; }
 #watchlist-choice .list-cell { -fx-graphic-text-gap: 6; }
+#watchlist-choice .combo-box-popup .list-cell { -fx-padding: 3 8 3 6; }
 .watchlist .combo-box-popup .list-cell.first-automatic { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
 .watchlist .watch-star { -fx-cursor: hand; }
 .watchlist .watch-star .icon { -fx-stroke: -at-text-faint; }
-.watchlist .watch-star:hover .icon { -fx-stroke: -at-warn; }
-.watchlist .watch-star:on .icon { -fx-stroke: -at-warn; -fx-fill: -at-warn; }
+.watchlist .watch-star:hover .icon { -fx-stroke: -at-favourite; }
+.watchlist .watch-star:on .icon { -fx-stroke: -at-favourite; -fx-fill: -at-favourite; }
+.watchlist .watch-star:partly .icon { -fx-stroke: -at-favourite; -fx-stroke-width: 1.9; -fx-fill: -at-favourite-partly; }
 
 /* ── What deserves a look ── */
 .watchlist .watch-hint { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-graphic-text-gap: 4; }
