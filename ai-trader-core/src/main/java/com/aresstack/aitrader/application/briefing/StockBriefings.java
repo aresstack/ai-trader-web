@@ -159,20 +159,20 @@ public final class StockBriefings implements AutoCloseable {
      * @param patience after this time whatever is known has to do
      */
     public Known complete(Subject subject, Duration patience) {
-        Object done = new Object();
         Page page = page(subject);
+        // Waits on the page itself: a second lock would stand crosswise to the reader, who tells the watchers while it holds the page.
         Watcher waiting = (changed, facts) -> {
-            synchronized (done) {
-                done.notifyAll();
+            synchronized (page) {
+                page.notifyAll();
             }
         };
         long end = System.nanoTime() + patience.toNanos();
         try (Subscription ignored = watch(subject, waiting)) {
-            synchronized (done) {
+            synchronized (page) {
                 while (!settled(page)) {
                     long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
                     if (left <= 0) break;
-                    done.wait(Math.min(left, 250));
+                    page.wait(Math.min(left, 250));
                 }
             }
         } catch (InterruptedException stopped) {

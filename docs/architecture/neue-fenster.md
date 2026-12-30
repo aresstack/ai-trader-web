@@ -69,7 +69,10 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
   meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
-  Worte liefert das Lexikon, das sich mit `Terms.setGlossary` anmeldet.
+  Worte liefert das Lexikon der [Trading-Schule](trading-schule.md); ruht die Maus auf dem Feld, zeigt eine kleine Karte
+  sie, und „Mehr“ darin öffnet den ganzen Eintrag. Spaltentitel (`TableColumns`), die das Lexikon kennt, tun das von selbst.
+- **Hilfe zum Fenster**: „Hilfe“ im Menü „…“ und F1 bekommt jedes Fenster ohne eigenen Code. Was dort steht, kommt aus
+  `resources/school/windows.json` (Zweck, passende Lektion, Begriffe) und den Anleitungen unter `resources/school/howto`.
 - **`application.trader.TraderProfiles`** („Mein Handel“): was der Nutzer handelt, einmal gesagt und überall gültig:
   Märkte, Haltedauer, höchster Verlust und höchster Einsatz je Handel, Produkte und das bevorzugte davon, nur
   steigende Kurse, Erfahrung. Ein Vorschlag beginnt immer mit dem bevorzugten Produkt, Vorgabe sind Optionsscheine.

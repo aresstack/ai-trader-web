@@ -19,6 +19,8 @@ import java.util.Deque;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -193,6 +195,35 @@ class StockBriefingsTest {
             StockBriefings.Known impatient = real.complete(Subject.of(Market.share(Market.BANK, "First Demo Bank"), null, Market.MAP), Duration.ZERO);
             assertEquals(Optional.empty(), impatient.facts().value(BriefingFacts.PRICES).filter(NEW::equals));
         }
+    }
+
+    /** The reader tells the watchers while it holds the page; exactly then the waiting caller wants to look at the page. */
+    @Test void theWaitingCallerAndTheReaderNeverWaitForEachOther() throws Exception {
+        try (StockBriefings real = new StockBriefings(clock, () -> Market.MAP)) {
+            AtomicReference<StockBriefings.Known> known = new AtomicReference<>();
+            Thread caller = new Thread(() -> known.set(real.complete(chip, Duration.ofSeconds(20))), "Aufrufer");
+            caller.setDaemon(true);
+            real.source(BriefingFacts.PRICES, StockBriefings.FIRST, Duration.ofMinutes(5), EnumSet.allOf(SecurityForm.class), new StockBriefings.Source<>() {
+                @Override public DailySeries stored(Subject subject) { return null; }
+                @Override public void read(Subject subject, StockBriefings.Answer<DailySeries> answer) {
+                    until(caller, Thread.State.TIMED_WAITING);
+                    answer.found(NEW);
+                }
+            });
+            AtomicBoolean held = new AtomicBoolean();
+            real.watch(chip, (subject, facts) -> {
+                if (facts.value(BriefingFacts.PRICES).isPresent() && held.compareAndSet(false, true)) until(caller, Thread.State.BLOCKED);
+            });
+            caller.start();
+            caller.join(10_000);
+            assertFalse(caller.isAlive(), "Aufrufer und Leser warten aufeinander");
+            assertTrue(held.get());
+            assertEquals(NEW, known.get().facts().value(BriefingFacts.PRICES).orElseThrow());
+        }
+    }
+
+    private static void until(Thread other, Thread.State state) {
+        for (int tries = 0; tries < 1000 && other.getState() != state; tries++) sleep(2);
     }
 
     private static void sleep(long millis) {

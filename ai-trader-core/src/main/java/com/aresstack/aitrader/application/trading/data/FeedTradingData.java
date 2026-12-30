@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.trading.data;
 
+import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.chart.TradeActivity;
 import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -24,6 +25,7 @@ import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -73,13 +75,15 @@ public final class FeedTradingData implements TradingData {
 
     @Override public Optional<Instrument> instrument(InstrumentRef reference) {
         try {
-            if (!reference.instrumentId().isEmpty()) {
-                Optional<Instrument> resolved = sources.search().resolve(reference.instrumentId());
-                if (resolved.isPresent()) return resolved;
+            // The broker files a security under its ISIN and sends no separate field for it.
+            for (String id : new LinkedHashSet<>(List.of(reference.instrumentId(), reference.isin()))) {
+                if (id.isEmpty()) continue;
+                Optional<Instrument> resolved = sources.search().resolve(id);
+                if (resolved.isPresent()) return resolved.map(InstrumentMasterData::withIsinFromId);
             }
             for (String key : List.of(reference.isin(), reference.wkn())) {
                 if (key.isEmpty()) continue;
-                List<Instrument> hits = sources.search().search(key).stream()
+                List<Instrument> hits = sources.search().search(key).stream().map(InstrumentMasterData::withIsinFromId)
                         .filter(hit -> key.equalsIgnoreCase(hit.isin()) || key.equalsIgnoreCase(hit.wkn())).toList();
                 // A WKN or ISIN is a search key: only a single exact hit identifies the instrument.
                 if (hits.size() == 1) return Optional.of(hits.get(0));
