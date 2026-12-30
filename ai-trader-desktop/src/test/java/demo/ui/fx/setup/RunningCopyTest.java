@@ -84,6 +84,12 @@ class RunningCopyTest {
         assertEquals(0, shown.get());
     }
 
+    @Test void aWindowThatIsClosedWhileItComesUpDoesNotStopTheStart() {
+        RunningCopy copy = firstStart();
+        copy.shows(copy::close, Runnable::run);
+        assertFalse(secondStart());
+    }
+
     /** Closed and started again at once: the former run still writes, and its databases are locked until it has ended. */
     @Test void aCopyThatIsStillWritingIsWaitedFor() throws Exception {
         Process former = program(StillWriting.class);
