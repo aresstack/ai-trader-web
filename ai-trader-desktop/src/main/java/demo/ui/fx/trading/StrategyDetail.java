@@ -69,6 +69,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     private final BigFigure won = new BigFigure("strategy-won", "Käufe mit Gewinn");
     private final FlowPane figures = new FlowPane(28, 4, result, hold, won);
     private final Label judgement = new Label();
+    private final Hyperlink tryOut = new Hyperlink("Stopp und Ziel ausprobieren");
+    private final FlowPane judged = new FlowPane(16, 0, judgement, tryOut);
     private final Label summary = new Label();
     private final Hyperlink measured = new Hyperlink();
     private final Tooltip measuredTip = new Tooltip();
@@ -88,7 +90,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     private ZoneId zone = ZoneId.systemDefault();
     private boolean selling;
 
-    StrategyDetail(StrategyRulePane rule, StrategyExactCheck exact, Runnable takeIntoPlan) {
+    StrategyDetail(StrategyRulePane rule, StrategyExactCheck exact, Runnable takeIntoPlan, Runnable tryOutRules) {
         super(6);
         this.rule = rule;
         this.exact = exact;
@@ -115,6 +117,16 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         judgement.setId("strategy-judgement");
         judgement.getStyleClass().add("strategy-judgement");
         judgement.setMinWidth(0);
+        judged.setAlignment(Pos.CENTER_LEFT);
+        tryOut.setId("strategy-try-out");
+        tryOut.getStyleClass().add("quiet-link");
+        tryOut.setMinWidth(Region.USE_PREF_SIZE);
+        tryOut.setTooltip(PlanPriceField.tip("Zeigt in der Auswertung, was ein anderer Stopp, ein Ziel oder eine andere Haltedauer in Euro geändert hätte, auch mit einem Optionsschein."));
+        tryOut.setOnAction(action -> {
+            tryOut.setVisited(false);
+            tryOutRules.run();
+        });
+        AdvisorMay.press(tryOut);
         summary.setId("strategy-summary");
         summary.setWrapText(true);
         summary.setMinHeight(Region.USE_PREF_SIZE);
@@ -156,7 +168,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         measured.setTooltip(measuredTip);
         AdvisorMay.press(measured);
         evidence("", "", null);
-        getChildren().addAll(head, sentence, figures, judgement, summary, measured, chart, tabs);
+        getChildren().addAll(head, sentence, figures, judged, summary, measured, chart, tabs);
     }
 
     private static TableColumn<Entry, String> text(TableColumn<Entry, String> column, double width, Function<Entry, String> text) {
@@ -266,6 +278,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         judgement.setTooltip(checked && !judgement.getText().isEmpty() ? PlanPriceField.tip(StrategyWords.provenMeans(review)) : null);
         judgement.setVisible(!judgement.getText().isEmpty());
         judgement.setManaged(judgement.isVisible());
+        judged.setVisible(judgement.isVisible());
+        judged.setManaged(judgement.isVisible());
         String outcome = summary(strategy, hold, trial.orElse(null), checked ? review : null, past);
         summary.setText(Ui.unitsKept(signal.isBlank() || outcome.isBlank() ? signal + outcome : signal + "\n" + outcome));
         summary.setVisible(!summary.getText().isBlank());

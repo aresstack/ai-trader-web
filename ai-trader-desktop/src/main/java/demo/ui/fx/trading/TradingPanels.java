@@ -3,6 +3,7 @@ package demo.ui.fx.trading;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
@@ -41,10 +42,9 @@ public final class TradingPanels {
                 PositionsView view = new PositionsView(context, workspace);
                 yield panel(view, view.titleProperty(), view, selection -> { }, view::options, view.presentable());
             }
+            // The frame around these two names the security, and with a warrant chosen it hands over the share behind it.
             case STRATEGIES -> {
-                // The frame around it names the security, and with a warrant chosen it hands over the share behind it.
-                StrategiesView view = new StrategiesView(context, workspace, () -> workspace.state().panel(state.panelId())
-                        .flatMap(panel -> workspace.instrument(panel.selectionGroup())).orElse(null));
+                StrategiesView view = new StrategiesView(context, workspace, chosen(state, workspace));
                 yield panel(view, new ReadOnlyStringWrapper(state.kind().label()), view, selection -> view.showInstrument(
                         selection == null ? null : selection.instrument(), selection == null ? null : selection.listing()), view::options, view.presentable());
             }
@@ -53,13 +53,17 @@ public final class TradingPanels {
                 yield panel(view, view.titleProperty(), view, selection -> { });
             }
             case EVALUATION -> {
-                EvaluationView view = new EvaluationView(context, workspace);
-                yield panel(view, view.titleProperty(), view, selection -> {
-                    if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
-                });
+                EvaluationView view = new EvaluationView(context, workspace, chosen(state, workspace));
+                yield panel(view, new ReadOnlyStringWrapper(state.kind().label()), view, selection -> view.showInstrument(
+                        selection == null ? null : selection.instrument(), selection == null ? null : selection.listing()), view::options, view.presentable());
             }
             default -> placeholder(state.kind().label(), state.kind().label() + " wird gerade angebunden.");
         };
+    }
+
+    /** What the user has chosen for a window, which is the warrant where the window itself shows the share behind it. */
+    private static Supplier<Instrument> chosen(PanelState state, FxWorkspace workspace) {
+        return () -> workspace.state().panel(state.panelId()).flatMap(panel -> workspace.instrument(panel.selectionGroup())).orElse(null);
     }
 
     public static String icon(PanelKind kind) {
@@ -68,7 +72,7 @@ public final class TradingPanels {
             case PRODUCT_COMPARISON -> Icons.LAYERS;
             case POSITIONS -> Icons.EYE;
             case STRATEGIES -> Icons.INDICATORS;
-            case EVALUATION -> Icons.CLOCK;
+            case EVALUATION -> Icons.AREA_CHART;
             default -> Icons.LIST;
         };
     }

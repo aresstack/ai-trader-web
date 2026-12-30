@@ -57,14 +57,40 @@ public final class TradingActions {
      * others takes them with it, as a click in a list does, so the chart beside it is about the same share.
      */
     public static void checkStrategies(FxWorkspace workspace, Instrument instrument, Listing listing) {
-        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.STRATEGIES)).thenAccept(opened -> {
+        open(workspace, PanelKind.STRATEGIES, instrument, listing);
+    }
+
+    /**
+     * Open the evaluation: what a strategy would have brought at this security, and what other rules for selling would
+     * have changed.
+     *
+     * @param request {@code null} for the strategy and the rules looked at last
+     */
+    public static void tryOut(DesktopContext context, FxWorkspace workspace, Instrument instrument, Listing listing, TradingWorkbench.TryOutRequest request) {
+        TradingWorkbench.of(context).tryOutRequestProperty().set(request);
+        open(workspace, PanelKind.EVALUATION, instrument, listing);
+    }
+
+    /**
+     * What a plan is about when it starts in a window that shows a share. A warrant chosen in that window is the one to
+     * buy; entry, stop and target are still those of the share.
+     *
+     * @param chosen what the user has chosen there; may be the share itself or {@code null}
+     */
+    static TradingWorkbench.PlanRequest about(DesktopContext context, Instrument share, Listing listing, Instrument chosen) {
+        TradingWorkbench.PlanRequest about = TradingWorkbench.PlanRequest.about(share, listing);
+        if (chosen == null || InstrumentRef.of(chosen).sameInstrument(InstrumentRef.of(share))) return about;
+        return about.buying(InstrumentRef.of(chosen), context.research().findOr(ProductLinks.class, ProductLinks.none()).find(chosen).terms().orElse(null));
+    }
+
+    private static void open(FxWorkspace workspace, PanelKind kind, Instrument instrument, Listing listing) {
+        workspace.execute(WorkspaceCommand.OpenPanel.of(kind)).thenAccept(opened -> {
             if (!opened.ok() || opened.reference() == null) return;
             boolean follows = opened.state().panel(opened.reference()).filter(PanelState::followsFocus).isPresent();
             workspace.execute(follows ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)
                     : WorkspaceCommand.AssignInstrument.of(opened.reference(), instrument, listing));
         });
     }
-
 
     /** Freeze the finder rows as shown and open the product comparison with them. */
     public static void compare(DesktopContext context, FxWorkspace workspace, FinderKind kind, Instrument underlying,

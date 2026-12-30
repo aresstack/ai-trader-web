@@ -137,7 +137,7 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY, STRATEGIES -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY, STRATEGIES, EVALUATION -> true;
             default -> false;
         };
     }
@@ -176,7 +176,7 @@ public enum PanelKind {
      */
     public boolean aboutUnderlying() {
         return switch (this) {
-            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, STRATEGIES -> true;
+            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, STRATEGIES, EVALUATION -> true;
             default -> false;
         };
     }
