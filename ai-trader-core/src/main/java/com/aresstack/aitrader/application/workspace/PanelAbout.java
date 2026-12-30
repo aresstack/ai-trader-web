@@ -62,7 +62,8 @@ public record PanelAbout(String sentence, List<String> words) {
             case QUOTE_SOURCES -> about("Woher ein Kurs kommt, wie alt er ist und wie weit man ihm trauen kann.", "Datenquelle", "Kursqualität", "Verzögerung");
             case STOCK_BRIEFING -> about("Eine Aktie auf einen Blick: Nachrichten, Termine und ihre Branche.", "Überblick", "Steckbrief", "Zusammenfassung");
             case WORLD -> about("Der Globus: wo gerade gehandelt wird und was in der Welt geschieht.", "Globus", "Weltkarte", "Handelszeiten");
-            case INSIGHT -> about("Prüft Vermutungen über den Markt und hält fest, was dabei herauskam.", "Hypothesen", "Berichte", "Forschung");
+            case INSIGHT -> about("Die Berichte der Berater, jeden Tag zum Lesen und Anhören, und deine Vermutungen über den Markt, geprüft an den Daten.",
+                    "Tagesberichte", "Morgenbericht", "Abendbericht", "Wochenbericht", "Vorlesen", "Berichte", "Hypothesen", "Forschung");
             case WHITEBOARD -> about("Eine Tafel, auf der du und die Berater gemeinsam zeichnen.", "Tafel", "Zeichnen", "Skizze");
             case NEWS_SUBSCRIPTIONS -> about("Welche Nachrichten laufend geholt werden und für wen.", "Abo", "RSS", "Feeds");
             case DATA_SOURCES -> about("Welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
