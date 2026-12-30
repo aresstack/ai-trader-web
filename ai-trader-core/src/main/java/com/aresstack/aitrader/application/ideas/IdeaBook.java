@@ -1,0 +1,99 @@
+package com.aresstack.aitrader.application.ideas;
+
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.ideas.Dislike;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+
+import java.time.Clock;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * The honest balance: every idea is written down when it comes up and followed to its target, its stop or its
+ * end, whether anybody bought it or not. Nothing is ever deleted or reworded.
+ */
+public final class IdeaBook {
+    private final IdeaStore store;
+    private final Clock clock;
+
+    public IdeaBook(IdeaStore store, Clock clock) {
+        this.store = Objects.requireNonNull(store, "store");
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /** Newest first. */
+    public List<IdeaEntry> entries() {
+        return store.entries();
+    }
+
+    public Optional<IdeaEntry> entry(String id) {
+        return entries().stream().filter(entry -> entry.idea().id().equals(id)).findFirst();
+    }
+
+    /** The newest idea about a security, by its ISIN, ticker or name. */
+    public Optional<IdeaEntry> about(String security) {
+        return entries().stream().filter(entry -> entry.idea().security().named(security)).findFirst();
+    }
+
+    public Optional<IdeaEntry> open(IdeaSecurity security) {
+        return entries().stream().filter(entry -> entry.open() && entry.idea().security().same(security)).findFirst();
+    }
+
+    /** Writes an idea down; false when the same one is open already. */
+    public boolean write(TradeIdea idea) {
+        return store.add(IdeaEntry.open(idea));
+    }
+
+    /** An id no idea has yet: the security, the day and the direction, readable in a log but never shown. */
+    String newId(TradeIdea.Key key) {
+        String base = key.security().key() + "-" + key.day().toString().replace("-", "") + (key.direction().sign() > 0 ? "-l" : "-s");
+        String id = base;
+        for (int n = 2; entry(id).isPresent(); n++) id = base + "-" + n;
+        return id;
+    }
+
+    /**
+     * Brings every running idea up to the newest prices.
+     *
+     * @return the ideas that ended by it
+     */
+    public List<IdeaEntry> follow(IdeaMarkets markets) {
+        Map<String, List<DailyBar>> indexes = new HashMap<>();
+        List<IdeaEntry> ended = new java.util.ArrayList<>();
+        for (IdeaEntry entry : entries()) {
+            if (!entry.open()) continue;
+            if (Thread.currentThread().isInterrupted()) break;
+            IdeaSecurity security = entry.idea().security();
+            Optional<IdeaMarkets.Bars> bars = markets.bars(security);
+            if (bars.isEmpty() || bars.get().days().isEmpty()) continue;
+            IdeaStock stock = IdeaStock.of(security, bars.get().days(), bars.get().homeVolume(), clock.instant());
+            IdeaOutcome next = IdeaFollower.follow(entry.idea(), stock, indexes.computeIfAbsent(security.market(), markets::index),
+                    IdeaFollower.COSTS_PERCENT);
+            if (next.equals(entry.outcome())) continue;
+            IdeaEntry updated = entry.with(next);
+            store.update(updated);
+            if (next.closed()) ended.add(updated);
+        }
+        return ended;
+    }
+
+    public Optional<IdeaEntry> putAside(String id, Dislike reason) {
+        return change(id, entry -> entry.aside(reason, clock.instant()));
+    }
+
+    public Optional<IdeaEntry> showAgain(String id) {
+        return change(id, IdeaEntry::shownAgain);
+    }
+
+    private Optional<IdeaEntry> change(String id, java.util.function.UnaryOperator<IdeaEntry> change) {
+        Optional<IdeaEntry> changed = entry(id).map(change);
+        changed.ifPresent(store::update);
+        return changed;
+    }
+}

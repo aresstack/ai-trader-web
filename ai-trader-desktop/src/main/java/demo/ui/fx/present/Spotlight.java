@@ -38,6 +38,7 @@ public final class Spotlight {
         frame.setManaged(false);
         frame.setMouseTransparent(true);
         frame.setId("advisor-spotlight");
+        AdvisorMark.of(frame);
         // Amber reads on the dark and on the light theme, and nothing else in the application uses it for a frame.
         frame.setStyle("-fx-border-color: #f5a623; -fx-border-width: 2; -fx-border-radius: 5;"
                 + " -fx-background-color: rgba(245,166,35,0.10); -fx-background-radius: 5;"

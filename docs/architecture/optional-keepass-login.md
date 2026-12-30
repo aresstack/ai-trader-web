@@ -13,7 +13,7 @@ Stand: 16.12.2026.
 
 1. Standardmäßig bleibt die manuelle Anmeldung in einem separaten, sichtbaren Edge-Fenster unverändert.
 2. Optional unter Hamburger-Menü > Einstellungen den KeePassRPC-Client AiTrader koppeln. Der Einmalcode wird lokal im JavaFX-Dialog eingegeben.
-3. Den eindeutigen comdirect-KeePass-Eintrag im editierbaren Dropdown auswählen oder manuell eingeben. Die Titel werden beim Öffnen der Einstellungen sowie nach Kopplung geladen. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
+3. Den eindeutigen comdirect-KeePass-Eintrag im editierbaren Dropdown auswählen oder manuell eingeben. Die Titel werden geladen, sobald die Seite „Anmeldung / KeePass“ das erste Mal zu sehen ist, sowie nach der Kopplung. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
 4. Automatische Anmeldung ausdrücklich aktivieren und speichern.
 5. Die zentrale Verbindungsaktion startet die Anmeldung. Der lokal konfigurierte Zugang wird erst bei erkanntem comdirect-Loginformular und nur im lokalen Prozess verwendet. Bei fehlender Kopplung, fehlendem Eintrag oder gesperrtem KeePass bleibt das sichtbare Formular manuell nutzbar.
 6. Der Adapter wartet auf unverdeckte Formularfelder, prüft das erwartete Format und füllt beide Felder einmal mit Tastaturereignissen. Erst nach erneuter Prüfung der Werte, der Login-Origin und des Formularziels klickt er einmal auf die konfigurierte Anmeldeschaltfläche. photoTAN bleibt manuell. Keine automatische Wiederholung.
@@ -59,4 +59,4 @@ Der vollständige Headless-Live-Login wurde noch nicht bestätigt.
 
 ## Anzeige der Locator-Standardwerte
 
-Standardwerte erscheinen als nicht markierbarer JavaFX-Prompt-Text. Nur individuelle Abweichungen sind echter Feldinhalt. Leere oder nur aus Leerzeichen bestehende Felder verwenden den Standard. Der Reset leert alle Felder; beim Speichern werden die zugehörigen lokalen Overrides entfernt. Bereits gespeicherte Abweichungen bleiben beim Öffnen sichtbar. Der optionale JavaFX-Test LoginLocatorPaneTest prüft Prompt-Text, Überschreiben, Löschen und Reset (AITRADER_FX_TEST=1).
+Standardwerte erscheinen als nicht markierbarer JavaFX-Prompt-Text. Nur individuelle Abweichungen sind echter Feldinhalt. Leere oder nur aus Leerzeichen bestehende Felder verwenden den Standard. Der Reset leert alle Felder; beim Speichern werden die zugehörigen lokalen Overrides entfernt. Bereits gespeicherte Abweichungen bleiben beim Öffnen sichtbar. Der optionale JavaFX-Test LocatorFieldsTest prüft Prompt-Text, Überschreiben, Löschen und Reset (AITRADER_FX_TEST=1).

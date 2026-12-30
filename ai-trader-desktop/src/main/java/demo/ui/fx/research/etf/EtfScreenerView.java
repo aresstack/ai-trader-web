@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.research.etf.EtfSpecial;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.Dialogs;
@@ -138,7 +139,12 @@ final class EtfScreenerView extends BorderPane {
         manualSale.setId("etf-manual-sale");
 
         IconButton reload = new IconButton(Icons.REFRESH, "Neu suchen und Kurse neu lesen");
-        reload.setOnAction(event -> refresh());
+        AdvisorMay.press(reload).setOnAction(event -> refresh());
+        profiles.setAccessibleText("Profil");
+        ucits.setAccessibleText("UCITS");
+        distribution.setAccessibleText("Ausschüttung");
+        hedging.setAccessibleText("Währungsabsicherung");
+        replication.setAccessibleText("Replikation");
         search.setPrefWidth(250);
         Toolbar first = new Toolbar(profiles, search, ucits, distribution, hedging, replication, maxCosts, minVolume, minTurnover, reload).grow(search);
         Toolbar second = new Toolbar(caption("Budget"), budget, caption("Gewinnziele"), targets, caption("Depotmodell"), depotModel,

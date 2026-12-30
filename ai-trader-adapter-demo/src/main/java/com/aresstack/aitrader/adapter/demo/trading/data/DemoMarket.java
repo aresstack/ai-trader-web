@@ -122,6 +122,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private final Map<String, String[]> listedBase = new ConcurrentHashMap<>();
     private final Map<String, DayShape> shapes = new ConcurrentHashMap<>();
     private final java.util.Set<String> lively = ConcurrentHashMap.newKeySet();
+    private final Map<String, Course> courses = new ConcurrentHashMap<>();
     private volatile boolean down;
 
     /**
@@ -137,6 +138,25 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         default long volume(LocalDate day, LocalDate today) {
             return 100_000L;
         }
+    }
+
+    /**
+     * Daily prices that are not the seeded walk of this market, e.g. ten years of an invented American share, with the
+     * hours its exchange trades. Before the first bell of a day the last session's close is the price, as on a real
+     * exchange. A {@link DayShape} may lie on top; its "today" is then the last session that has begun.
+     */
+    public interface Course {
+        record Day(LocalDate day, double open, double high, double low, double close, long volume) {
+        }
+
+        /** The trading days from {@code from} to {@code to}, both included, oldest first; the same day never changes. */
+        List<Day> days(LocalDate from, LocalDate to);
+
+        ZoneId zone();
+
+        LocalTime open();
+
+        LocalTime close();
     }
 
     public DemoMarket(Clock clock) {
@@ -157,6 +177,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     public void list(Instrument instrument, String open, String halfSpread) {
         if (BASE.containsKey(instrument.id()) || listedBase.putIfAbsent(instrument.id(), new String[] {open, halfSpread}) != null) return;
         listed.add(instrument);
+    }
+
+    /** Give an instrument its own daily prices and trading hours instead of the seeded walk; see {@link Course}. */
+    public void course(String instrumentId, Course course) {
+        courses.put(instrumentId, course);
     }
 
     /** Lay a course over the walk of an instrument; see {@link DayShape}. */
@@ -202,6 +227,8 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             case QUIET_VENUE -> "Demo Tradegate";
             case FX_VENUE -> "Demo Devisen";
             case US_VENUE -> "Demo New York";
+            case "NYSE" -> "Demo NYSE";
+            case "NASDAQ" -> "Demo Nasdaq";
             default -> "Demo Stuttgart";
         };
         return new Listing(new ListingId(instrument.id() + "." + exchangeId), instrument.id(), exchangeId, venue,
@@ -256,16 +283,18 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private MarketDataSnapshot generated(Listing listing) {
         Instant now = clock.instant();
-        Session session = session(listing.exchangeId());
-        BigDecimal middle = priceAt(listing.instrumentId(), session, now);
+        Session hours = session(listing.exchangeId());
+        Course course = courses.get(listing.instrumentId());
+        DemoSession session = course == null ? null : DemoSession.last(course, shapes.get(listing.instrumentId()), now);
+        BigDecimal middle = session == null ? priceAt(listing.instrumentId(), hours, now) : scaled(session.price(now), 2);
         BigDecimal half = new BigDecimal(base(listing.instrumentId())[1]);
         boolean quiet = listing.exchangeId().equals(QUIET_VENUE);
-        Instant time = quiet ? now.minus(Duration.ofMinutes(30)) : now;
+        Instant time = quiet ? now.minus(Duration.ofMinutes(30)) : session != null && now.isAfter(session.closes()) ? session.closes() : now;
         String quality = listing.exchangeId().equals(DELAYED_VENUE) ? "delayed" : "realtime";
         BigDecimal size = BigDecimal.valueOf(5000);
         // Bid and ask go on; the last trade is one of the session, at night that of the evening before.
         return new MarketDataSnapshot(listing, quality,
-                Optional.of(new MarketDataSnapshot.Quote(middle, BigDecimal.valueOf(100), lastTrade(session, time))),
+                Optional.of(new MarketDataSnapshot.Quote(middle, BigDecimal.valueOf(100), session == null ? lastTrade(hours, time) : time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.subtract(half), size, time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.add(half), size, time)),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now);
@@ -301,6 +330,8 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private List<Candle> generated(Listing listing, HistoryRequest request) {
         Instant now = clock.instant();
+        Course course = courses.get(listing.instrumentId());
+        if (course != null) return DemoSession.candles(course, shapes.get(listing.instrumentId()), request, now);
         Session session = session(listing.exchangeId());
         LocalDate today = now.atZone(ZONE).toLocalDate();
         LocalDate first = request.startDate().isBefore(ANCHOR) ? ANCHOR : request.startDate();

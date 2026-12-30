@@ -13,8 +13,15 @@ import java.util.Objects;
  * @param value    numeric value, null when the provider shows a placeholder such as "-"
  * @param unit     unit text as shown, e.g. "Mio. EUR", "%", "EUR" or empty
  * @param rawText  the cell text, kept so the UI can show exactly what the provider showed
+ * @param origin   where exactly this figure comes from when the snapshot joins several sources, e.g.
+ *                 "SEC EDGAR, 10-Q vom 09.12.2026, Quartal bis 25.10.2026"; empty means the snapshot's source
  */
-public record FundamentalFigure(String label, String period, BigDecimal value, String unit, Kind kind, String rawText) {
+public record FundamentalFigure(String label, String period, BigDecimal value, String unit, Kind kind, String rawText, String origin) {
+    /** A figure of the snapshot's own source. */
+    public FundamentalFigure(String label, String period, BigDecimal value, String unit, Kind kind, String rawText) {
+        this(label, period, value, unit, kind, rawText, "");
+    }
+
     /** Time reference of a figure; estimates are the provider's, never AiTrader's. */
     public enum Kind { HISTORICAL, CURRENT, ESTIMATE }
 
@@ -24,6 +31,7 @@ public record FundamentalFigure(String label, String period, BigDecimal value, S
         unit = unit == null ? "" : unit;
         kind = kind == null ? Kind.CURRENT : kind;
         rawText = rawText == null ? (value == null ? "" : value.toPlainString()) : rawText;
+        origin = origin == null ? "" : origin;
     }
 
     public boolean present() {

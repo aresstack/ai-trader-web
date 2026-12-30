@@ -312,14 +312,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         styleButton.setId("chart-styles");
         javafx.scene.control.ContextMenu styleMenu = new javafx.scene.control.ContextMenu();
         styleMenu.getItems().addAll(radioItems("", styles, List.of(ChartStyle.values())));
-        styleButton.setOnAction(event -> styleMenu.show(styleButton, javafx.geometry.Side.BOTTOM, 0, 0));
+        demo.ui.fx.present.AdvisorMay.open(styleButton, styleMenu).setOnAction(event -> styleMenu.show(styleButton, javafx.geometry.Side.BOTTOM, 0, 0));
         // The picker stays the selection model but is not shown; header and footer mirror it.
         picker.setVisible(false);
         picker.setManaged(false);
         demo.ui.fx.ui.IconButton settings = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.SLIDERS, "Chart-Einstellungen");
         settings.setId("chart-settings");
         javafx.scene.control.ContextMenu settingsMenu = new javafx.scene.control.ContextMenu();
-        settings.setOnAction(event -> {
+        demo.ui.fx.present.AdvisorMay.open(settings, () -> settingsItems(latest)).setOnAction(event -> {
             settingsMenu.getItems().setAll(settingsItems(latest));
             settingsMenu.show(settings, javafx.geometry.Side.TOP, 0, -2);
         });
@@ -706,7 +706,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Drawing tools behind one button; drawings are saved per instrument and venue on every change. */
     private void configureDrawings() {
         drawingButton.setId("chart-drawings");
-        drawingButton.setOnAction(event -> drawingMenu.toolMenu().show(drawingButton, javafx.geometry.Side.BOTTOM, 0, 2));
+        demo.ui.fx.present.AdvisorMay.open(drawingButton, () -> drawingMenu.toolMenu().getItems())
+                .setOnAction(event -> drawingMenu.toolMenu().show(drawingButton, javafx.geometry.Side.BOTTOM, 0, 2));
         demo.ui.fx.chart.DrawingLayer layer = chart.drawings();
         layer.addToolListener(tool -> {
             drawingButton.setIcon(tool == null ? demo.ui.fx.chart.DrawingMenu.ICON : tool.icon());
