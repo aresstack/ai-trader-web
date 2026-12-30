@@ -468,7 +468,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             @Override public Optional<OrderDraft> draft() { return OrderPreparationView.this.draft(false); }
             @Override public void enterQuantity(BigDecimal pieces) { quantity.setText(plain(pieces)); }
             @Override public void report(String text) { remark(text); }
-        }, new PracticeDialogs(desk.broker(), accounts, this::window));
+        }, new PracticeDialogs(desk, accounts, this::window));
         accountRow.getChildren().addAll(practice.badge(), practice.options());
         quantityRow.getChildren().add(practice.share());
         form.getChildren().addAll(form.getChildren().indexOf(available) + 1, practice.notes());

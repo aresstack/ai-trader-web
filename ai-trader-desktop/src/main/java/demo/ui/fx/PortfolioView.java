@@ -200,7 +200,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     public void attachPractice(PracticeDesk desk) {
         if (practice != null || desk == null) return;
         practice = desk;
-        PracticeDialogs dialogs = new PracticeDialogs(desk.broker(), overview, () -> getScene() == null ? null : getScene().getWindow());
+        PracticeDialogs dialogs = new PracticeDialogs(desk, overview, () -> getScene() == null ? null : getScene().getWindow());
         ContextMenu menu = new ContextMenu();
         options.setOnAction(event -> {
             menu.getItems().setAll(dialogs.menu());
