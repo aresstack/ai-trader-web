@@ -3,10 +3,8 @@ package com.aresstack.aitrader.adapter.tbmx;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
-import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +20,7 @@ class TbmxInstrumentSearchPortTest {
         CountDownLatch started = new CountDownLatch(1);
         AtomicInteger details = new AtomicInteger();
         ObjectMapper json = new ObjectMapper();
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) {}
             @Override public void onClose(WebSocket ws, int code, String reason, boolean remote) {}
