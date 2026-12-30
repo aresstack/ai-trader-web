@@ -31,7 +31,7 @@ public final class ThemeManager {
     /** Structure of the trading system's panels, kept apart so that work does not collide in aitrader.css. */
     private final String trading = Theme.class.getResource("trading.css").toExternalForm();
     /** One stylesheet per research feature, so parallel work on them never meets in one file. */
-    private final List<String> research = java.util.stream.Stream.of("screener", "sectors", "events", "news", "etf", "quotes", "insight",
+    private final List<String> research = java.util.stream.Stream.of("screener", "sectors", "events", "news", "etf", "quotes", "insight", "daily",
                     "today", "alerts", "pullback", "ideas", "journal", "school", "lab", "briefing", "trader", "product", "watchlist", "finder",
                     "sources", "volatility")
             .map(name -> Theme.class.getResource("research-" + name + ".css").toExternalForm()).toList();

@@ -19,6 +19,7 @@ gibt es vorbereitete Steckplätze und gemeinsame Anschlüsse.
 | [Volatilität](volatilitaet.md) | `VOLATILITY` | `research.volatility.VolatilityFeature` | `research-volatility.css` |
 | Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
+| Tagesberichte (erster Reiter von „Investmentanalyse“) | `INSIGHT` | `research.daily.DailyFeature` | `research-daily.css` |
 
 Symbol, Platz, Größe, Menügruppe, der Satz neben dem Menüeintrag und weitere Suchwörter (`PanelAbout` im Kern) und die
 Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
@@ -104,6 +105,8 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   öffnet oder ihm ein anderes Wertpapier gibt. Jedes Mal neu fragen, denn der Nutzer wechselt die Ansicht.
 - **`application.notify.Notifications`**: eine Meldung an den Nutzer (`tell(new Notice(…))`), egal in welchem Fenster
   er gerade arbeitet. Wie sie erscheint, entscheidet, wer zuhört.
+- **`demo.ui.fx.research.daily.Newsroom`**: die [Tagesberichte](../research/tagesberichte.md). `reports().newest()` ist der
+  letzte, `reports().onReport(…)` sagt Bescheid, wenn einer entstanden ist, `show(…)` bringt ihn auf den Bildschirm.
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
   Knock-out), meldet eine `Source` an und ruft `changed()`, wenn sich etwas ändert. Der Chart fragt und zeichnet, eine
   verschobene Linie geht an ihre Quelle zurück (`moved`).
