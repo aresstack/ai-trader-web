@@ -18,6 +18,10 @@ Einträge im Menü gibt es weiter. Sie öffnen dasselbe Fenster gleich im passen
 - Ein Klick auf eine Zeile klappt sie auf. Es ist immer nur eine offen. ↑ und ↓ wählen, Enter oder Leertaste klappt um,
   → auf, ← und Esc zu. Die offene Zeile bleibt im sichtbaren Bereich.
 - Hinter einer Zahl der Bilanz stehen ihre Erklärung in einfachen Worten und die Jahre als Säulen.
+- Eine Firma, die neu an der Börse ist und noch kein ganzes Jahr berichtet hat, zeigt ihre Quartale: das letzte neben
+  demselben im Jahr davor.
+- Kennt die Quelle die Dividende je Aktie nicht, nennt der Reiter „Dividende“, was alle Aktien zusammen bekommen haben. Dass
+  eine Firma nichts zahlt, steht nur da, wenn die Quelle das sagt.
 - Ein Index und ein ETF haben keine Bilanz und keine Analysten. Dort ist nur „Kennzahlen“ wählbar, ein Satz führt zu den
   Aktien darin. Der gewünschte Reiter ist mit der nächsten Aktie wieder da.
 - Bei einem Schein zeigt das Fenster die Aktie dahinter. Das erledigt der Rahmen des Fensters, siehe
