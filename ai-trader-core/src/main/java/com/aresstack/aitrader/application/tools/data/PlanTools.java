@@ -234,9 +234,8 @@ public final class PlanTools {
 
     /** "40 Stück Demo Call 60 (WKN DEMO12)"; empty while neither pieces nor a product are known. */
     private static String bought(PlanVersion now) {
-        Optional<BigDecimal> pieces = now.levels().flatMap(PlanLevels::pieces);
         String what = now.product().map(PlanTools::title).orElse("");
-        return (pieces.map(count -> BriefingText.number(count, 2) + " Stück").orElse("") + " " + what).strip();
+        return (now.levels().flatMap(PlanLevels::pieces).map(PlanTools::pieces).orElse("") + " " + what).strip();
     }
 
     /** What the user holds of it, as far as the depot is known. */
@@ -246,7 +245,7 @@ public final class PlanTools {
         Holdings holdings = desk.costs().holdings(account, plan.current().product().orElse(plan.underlyingInstrument()).instrumentId());
         if (holdings.confirmedFlat()) lines.add("Im Depot: noch nichts davon.");
         else if (holdings.total() != null && holdings.total().signum() > 0) {
-            lines.add("Im Depot: " + BriefingText.number(holdings.total(), 2) + " Stück"
+            lines.add("Im Depot: " + pieces(holdings.total())
                     + holdings.free().filter(free -> free.compareTo(holdings.total()) < 0).map(free -> ", davon frei " + BriefingText.number(free, 2)).orElse("")
                     + (holdings.status() == Holdings.Status.STALE ? " (letzter bekannter Stand)" : ""));
         }
@@ -341,9 +340,7 @@ public final class PlanTools {
         if (!given.has("idea")) throw new IllegalArgumentException("Schreib mit idea in einem Satz, worum es geht.");
         Draft draft = draft(share, null, product, given);
         TradePlan plan = desk.plans().open(InstrumentRef.of(share), draft.thesis(), TradePlan.OpenedFrom.OTHER);
-        if (draft.levels() != null || draft.product() != null) {
-            plan = desk.plans().revise(plan.id(), draft.change(null), draft.levels() == null ? "Papier gewählt" : "Kurse festgelegt: " + levels(draft.levels()));
-        }
+        if (draft.levels() != null || draft.product() != null) plan = desk.plans().revise(plan.id(), draft.change(null), told(plan.current(), draft));
         return answer("Plan angelegt.", plan, draft);
     }
 
@@ -357,8 +354,42 @@ public final class PlanTools {
         if (reason.isEmpty() && !replaced.isEmpty()) {
             throw new IllegalArgumentException("Im Plan steht schon etwas anderes: " + String.join(", ", replaced) + ". Nenn mit reason, warum es sich ändert.");
         }
-        if (reason.isEmpty()) reason = draft.levels() != null && !Optional.of(draft.levels()).equals(before.levels()) ? "Kurse festgelegt: " + levels(draft.levels()) : "Ergänzt";
+        if (reason.isEmpty()) reason = told(before, draft);
         return answer("Plan geändert.", desk.plans().revise(plan.id(), draft.change(before), reason), draft);
+    }
+
+    /** What changes, for the plan's own history. */
+    private static String told(PlanVersion before, Draft draft) {
+        List<String> told = new ArrayList<>();
+        if (draft.takes(before)) told.add("Papier gewählt: " + title(InstrumentRef.of(draft.product().instrument())));
+        PlanLevels was = before.levels().orElse(null), is = draft.levels();
+        if (is != null && (was == null || !was.currency().equals(is.currency()))) {
+            told.add("Kurse festgelegt: " + levels(is));
+        } else if (is != null) {
+            moved(told, "Einstieg", was.entry(), is.entry(), is.currency());
+            moved(told, "Stopp", was.stop(), is.stop(), is.currency());
+            moved(told, "Ziel", was.target(), is.target(), is.currency());
+            if (is.maxLoss() != null && (was.maxLoss() == null || !is.maxLoss().sameValue(was.maxLoss()))) told.add("Höchster Verlust " + money(is.maxLoss()));
+            if (told.isEmpty() && is.quantity() != null && (was.quantity() == null || is.quantity().compareTo(was.quantity()) != 0)) told.add(pieces(is.quantity()));
+        }
+        Thesis then = before.thesis(), now = draft.thesis();
+        List<String> added = new ArrayList<>();
+        added(added, "was die Idee widerlegt", then.invalidation(), now.invalidation());
+        added(added, "Gegenargumente", String.join(";", then.counterArguments()), String.join(";", now.counterArguments()));
+        added(added, "warum der Kurs zu weit gefallen ist", then.overreaction(), now.overreaction());
+        added(added, "was weiterhin gilt", then.persistingAssumption(), now.persistingAssumption());
+        added(added, "Quelle", then.source(), now.source());
+        if (!added.isEmpty()) told.add("Ergänzt: " + String.join(", ", added));
+        return told.isEmpty() ? "Ergänzt" : String.join(". ", told);
+    }
+
+    private static void moved(List<String> told, String what, BigDecimal was, BigDecimal is, String currency) {
+        String unit = LivePrices.unit(currency);
+        if (was.compareTo(is) != 0) told.add(what + " von " + BriefingText.price(was, unit) + " auf " + BriefingText.price(is, unit));
+    }
+
+    private static void added(List<String> added, String what, String was, String is) {
+        if (was.isBlank() && !is.isBlank()) added.add(what);
     }
 
     private String answer(String done, TradePlan plan, Draft draft) {
@@ -381,8 +412,12 @@ public final class PlanTools {
         }
 
         boolean changes(PlanVersion before) {
-            return !thesis.equals(before.thesis()) || !Optional.ofNullable(levels).equals(before.levels())
-                    || product != null && !before.product().map(InstrumentRef.of(product.instrument())::sameInstrument).orElse(false);
+            return !thesis.equals(before.thesis()) || !Optional.ofNullable(levels).equals(before.levels()) || takes(before);
+        }
+
+        /** Whether a product is chosen that the plan did not have. */
+        boolean takes(PlanVersion before) {
+            return product != null && !before.product().map(InstrumentRef.of(product.instrument())::sameInstrument).orElse(false);
         }
     }
 
@@ -418,8 +453,11 @@ public final class PlanTools {
         ProductLink product = wanted == null ? null : product(share, wanted, notes);
         LocalDate until = until(share, before, given);
         PlanLevels levels = levels(share, before, given);
-        if (levels != null && given.number("quantity").isEmpty() && counts(before, levels, product, given)) {
-            levels = sized(share, levels, before, product, until, notes);
+        if (levels != null && given.has("quantity")) sized(share, levels, before, product, until, notes);
+        else if (levels != null && counts(before, levels, product, given)) levels = sized(share, levels.withQuantity(null), before, product, until, notes);
+        if (levels != null && before != null && before.levels().isPresent() && before.levels().get().currency().equals(levels.currency())
+                && levels.stop().compareTo(before.levels().get().stop()) < 0) {
+            notes.add("Der Stopp liegt damit tiefer als vorher, je Stück kann mehr verloren gehen.");
         }
         return new Draft(thesis(share, before, levels, until, given), levels, product, notes);
     }
@@ -469,7 +507,10 @@ public final class PlanTools {
                 venue.map(listing -> listing.id().value()).orElse(""), loss, given.number("quantity").orElse(was == null ? null : was.quantity()));
     }
 
-    /** The levels with the number of pieces they allow; without one when it cannot be told, and the notes say why. */
+    /**
+     * The levels with the number of pieces they allow, and in the notes what these cost. Pieces the user named stay as
+     * they are; without them the number stays open when it cannot be told, and the notes say why.
+     */
     private PlanLevels sized(Instrument share, PlanLevels levels, PlanVersion before, ProductLink chosen, LocalDate until, List<String> notes) {
         Instrument product = chosen != null ? chosen.instrument() : before == null ? null : before.product().flatMap(this::instrument).orElse(null);
         PlanSizing sizing = new PlanSizing(desk.costs(), rates.get(), clock);
@@ -481,8 +522,8 @@ public final class PlanTools {
             notes.add(size(size, levels));
             return levels.withQuantity(size.none() ? null : size.quantity());
         } catch (RuntimeException unknown) {
-            notes.add("Die Stückzahl fehlt noch: " + NamedSecurities.reason(unknown));
-            return levels.withQuantity(null);
+            notes.add((levels.pieces().isPresent() ? "Was das kostet, lässt sich gerade nicht sagen: " : "Die Stückzahl fehlt noch: ") + NamedSecurities.reason(unknown));
+            return levels;
         }
     }
 
@@ -491,8 +532,10 @@ public final class PlanTools {
         if (size.none()) {
             return "Bei " + each + " je Stück passt nicht einmal ein Stück in den Rahmen von " + money(levels.maxLoss()) + " Verlust.";
         }
-        return BriefingText.number(size.quantity(), 0) + " Stück zu etwa " + each + " kosten " + money(size.stake()) + ". Am Stopp gehen etwa " + money(size.loss())
-                + " verloren, am Ziel " + (size.gain().signum() >= 0 ? "kommen etwa " + money(size.gain()) + " dazu" : "fehlen trotzdem etwa " + money(size.gain().negate()))
+        boolean over = levels.maxLoss() != null && size.loss().compareTo(levels.maxLoss()) > 0;
+        return pieces(size.quantity()) + " zu etwa " + each + " kosten " + money(size.stake()) + ". Am Stopp gehen etwa " + money(size.loss())
+                + " verloren" + (over ? ", mehr als die " + money(levels.maxLoss()) + ", die dieser Handel kosten darf" : "") + ". Am Ziel "
+                + (size.gain().signum() >= 0 ? "kommen etwa " + money(size.gain()) + " dazu" : "fehlen trotzdem etwa " + money(size.gain().negate()))
                 + ", Gebühren " + (size.feesAssumed() ? "angenommen" : "eingerechnet") + "."
                 + (size.limit() == PositionSize.Limit.STAKE ? " Mehr lässt der höchste Einsatz je Handel nicht zu." : "");
     }
@@ -565,6 +608,10 @@ public final class PlanTools {
 
     private static String money(Money amount) {
         return BriefingText.price(amount.amount(), amount.currency());
+    }
+
+    private static String pieces(BigDecimal count) {
+        return BriefingText.number(count, 2) + " Stück";
     }
 
     private static String shortened(String text) {

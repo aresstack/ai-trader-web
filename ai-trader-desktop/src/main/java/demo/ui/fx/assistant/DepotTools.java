@@ -25,6 +25,7 @@ import com.aresstack.aitrader.domain.trading.cost.BrokerOrderState;
 import demo.ui.fx.account.OrderText;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,6 +34,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -48,12 +50,17 @@ final class DepotTools {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm");
 
     /**
-     * What the depot window works with.
+     * The depot at the bank, never a practice account.
      *
+     * @param connected whether what is missing may still arrive
      * @param status    where the reading stands, for a depot that is not there
      * @param portfolio null while none was read
+     * @param cash      null while the windows show a practice account instead
      */
-    record Depot(String status, AccountPortfolio portfolio, List<AccountCash> cash, OwnOrderFeed.State orders) {
+    record Depot(boolean connected, String status, AccountPortfolio portfolio, List<AccountCash> cash, OwnOrderFeed.State orders) {
+        private boolean complete(boolean positions, boolean orders) {
+            return !connected || (portfolio != null || !positions) && (!orders || this.orders == null || this.orders.status() != OwnOrderFeed.Status.LOADING);
+        }
     }
 
     private final Supplier<Depot> depot;
@@ -85,24 +92,41 @@ final class DepotTools {
 
     void register(DeskToolbox toolbox) {
         toolbox.register(new DeskTool("depot_read",
-                "The user's real depot at the broker, read only: every position with pieces, purchase price, value, gain or loss, a warrant with its "
-                        + "break-even and what a day costs; the cash; open orders and what was executed today. Works without any window.",
+                "The user's real depot at the bank, read only: every position with pieces, purchase price, value, gain or loss, a warrant with its "
+                        + "break-even and what a day costs; the cash; open orders and what was executed today.",
                 List.of(new DeskTool.Parameter("part", "positions or orders; both when left out.", DeskTool.Kind.TEXT, false)),
-                arguments -> DeskToolResult.text(read(ToolArguments.of(arguments).text("part").toLowerCase(java.util.Locale.ROOT)))));
+                arguments -> DeskToolResult.text(read(ToolArguments.of(arguments).text("part").toLowerCase(Locale.ROOT)))));
     }
 
     String read(String part) {
-        Depot now = depot.get();
+        boolean positions = !part.startsWith("order"), orders = !part.startsWith("pos");
+        Depot now = arrived(positions, orders);
         List<String> texts = new ArrayList<>();
-        if (!part.startsWith("order")) texts.add(positions(now));
-        if (!part.startsWith("pos")) texts.add(orders(now.orders()));
+        if (positions) texts.add(positions(now));
+        if (orders) texts.add(orders(now.orders()));
         return String.join("\n\n", texts);
+    }
+
+    /** Right after the login the bank is still answering; a moment later it has. */
+    private Depot arrived(boolean positions, boolean orders) {
+        Depot now = depot.get();
+        long end = System.nanoTime() + patience.toNanos() / 2;
+        while (!now.complete(positions, orders) && System.nanoTime() < end) {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                return now;
+            }
+            now = depot.get();
+        }
+        return now;
     }
 
     // ── Positions ──────────────────────────────────────────────
 
     private String positions(Depot now) {
-        if (now.portfolio() == null) return "Depot: " + now.status();
+        if (now.portfolio() == null) return "Depot bei der Bank: " + (now.status().isBlank() ? "Die Positionen sind gerade nicht zu lesen." : now.status());
         List<AccountPosition> held = now.portfolio().positions().stream().filter(position -> position.quantity() == null || position.quantity().signum() != 0).toList();
         String currency = now.portfolio().currency();
         List<CompletableFuture<PositionValuation>> values = held.stream().map(position -> CompletableFuture.supplyAsync(() -> value(position, currency), worker)).toList();
@@ -148,11 +172,12 @@ final class DepotTools {
 
     private String summary(Depot now, PortfolioSummary sum, int count) {
         String currency = now.portfolio().currency();
-        StringBuilder text = new StringBuilder("Depot: ").append(count == 0 ? "keine Position" : count == 1 ? "eine Position" : count + " Positionen");
+        StringBuilder text = new StringBuilder("Depot bei der Bank: ").append(count == 0 ? "keine Position" : count == 1 ? "eine Position" : count + " Positionen");
         if (now.portfolio().netValue() != null) text.append(", Wert laut Broker ").append(money(now.portfolio().netValue(), currency));
         sum.costBasis().ifPresent(cost -> text.append(", gekauft für ").append(money(cost, currency)));
         sum.unrealisedProfit().ifPresent(profit -> text.append(", offen ").append(signed(profit, currency))
                 .append(sum.unrealisedProfitPercent().map(percent -> " (" + BriefingText.signed(percent.doubleValue()) + ")").orElse("")));
+        if (now.cash() == null) return text.append(". Das Guthaben zeigt das Programm nur, wenn dieses Depot gewählt ist statt des Übungskontos.").toString();
         List<String> cash = now.cash().stream().filter(one -> one.amount() != null).map(one -> money(one.amount(), one.currency())).toList();
         if (!cash.isEmpty()) text.append("; Guthaben ").append(String.join(" und ", cash));
         return text.append('.').toString();
@@ -259,7 +284,7 @@ final class DepotTools {
 
     /** Amounts to the cent; the broker sends binary fractions. */
     private static String money(BigDecimal amount, String currency) {
-        return BriefingText.price(amount.setScale(2, java.math.RoundingMode.HALF_UP), currency);
+        return BriefingText.price(amount.setScale(2, RoundingMode.HALF_UP), currency);
     }
 
     private static String signed(BigDecimal amount, String currency) {
