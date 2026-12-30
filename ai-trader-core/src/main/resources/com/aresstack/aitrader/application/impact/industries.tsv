@@ -1,0 +1,66 @@
+# The industries of the impact chain ("Wirkungskette") from an event in the world to single companies.
+# code <tab> name shown <tab> words by which a foreign industry label (broker, SEC, demo) is recognised, separated by |
+# A word counts when the label contains it, in any case; the longest word found decides. Own grouping, no licence needed.
+halbleiter	Halbleiter	Halbleiter|Semiconductor|Mikrochip|Chiphersteller
+chipausruester	Chip-Ausrüster	Halbleiterausrüst|Chip-Ausrüst|Special Industry Machinery|Wafer
+computer	Computer und Smartphones	Computer|Hardware|Electronic Computers|Speicherlösung|Smartphone
+netzwerk	Netzwerktechnik	Netzwerktechnik|Netzwerkausrüst|Telefonausrüst|Telekommunikationsausrüst|Telephone & Telegraph Apparatus|Communications Equipment|Kommunikationstechnik
+elektronik	Elektronik und Messtechnik	Elektronik|Elektronische Bauteile|Electronic Components|Messtechnik|Sensorik|Measuring|Optik
+rechenzentren	Rechenzentren und Cloud	Rechenzentr|Cloud|Data Center
+software	Software	Software|Prepackaged
+cybersicherheit	IT-Sicherheit	IT-Sicherheit|Cybersicherheit|Cybersecurity
+internet	Internetplattformen	Internet|Soziale Medien|Online-Dienst|Suchmaschine
+onlinehandel	Online-Handel	Online-Handel|Onlinehandel|E-Commerce|Versandhandel|Catalog & Mail-Order
+itdienste	IT-Dienstleister	IT-Dienst|IT-Beratung|Computer Integrated|Computer Processing|Systemhaus|Computerdienst|Informationstechnologie
+zahlungen	Zahlungsdienste	Zahlungs|Payment
+krypto	Kryptowerte	Krypto|Crypto|Bitcoin
+banken	Banken	Bank|Kreditinstitut|Commercial Banks|State Commercial|Savings Institution
+boersen	Börsen und Vermögensverwalter	Börsenbetreiber|Vermögensverwalt|Finanzdienst|Investment Advice|Security Brokers|Broker|Beteiligungsgesellschaft|Asset Management|Private Equity
+konsumkredite	Konsumkredite	Konsumkredit|Leasing|Personal Credit|Kreditkarte
+versicherer	Versicherer	Versicher|Insurance|Rückversicher
+krankenversicherer	Krankenversicherer	Krankenversicher|Hospital & Medical Service Plans|Managed Care
+kliniken	Kliniken und Labore	Klinik|Krankenh|Medical Laboratories|Hospitals|Gesundheitsdienst|Pflege
+arzneihandel	Arzneimittelhandel	Pharmahandel|Arzneimittelhandel|Apotheke|Drug Stores|Drugs, Proprietaries
+pharma	Arzneimittel	Pharma|Arzneimittel|Gesundheit
+biotech	Biotechnologie	Biotech|Biological Products|Biologische
+medizintechnik	Medizintechnik	Medizintechnik|Medizinische Geräte|Surgical & Medical|Electromedical|Laborbedarf|Dental
+autos	Autohersteller	Automobilhersteller|Autohersteller|Automobilproduktion|Fahrzeugbau|Motor Vehicles & Passenger|Automobil|Kraftfahrzeug
+autozulieferer	Autozulieferer	Autozuliefer|Automobilzuliefer|Motor Vehicle Parts|Reifen
+autohandel	Autohandel und Ersatzteile	Autohandel|Autovermiet|Auto Dealers|Automotive Parts|Kfz-Handel
+ruestung	Rüstung	Rüstung|Verteidigung|Defense|Defence|Ordnance|Guided Missiles
+flugzeuge	Flugzeugbau	Flugzeug|Luftfahrtindustrie|Aircraft|Triebwerk|Luft- und Raumfahrt|Aerospace
+raumfahrt	Raumfahrt	Raumfahrt|Satellit|Space
+airlines	Fluggesellschaften	Fluggesellschaft|Airline|Air Transportation|Flughafen|Luftverkehr
+reisen	Reisen und Hotels	Reise|Touris|Hotel|Casino|Kreuzfahrt|Freizeit
+gastronomie	Restaurants	Restaurant|Gastronom|Eating Places|Schnellrestaurant
+logistik	Transport und Logistik	Transport|Logistik|Spedition|Eisenbahn|Railroad|Trucking|Reederei|Schifffahrt|Shipping|Paketdienst
+maschinen	Maschinenbau	Maschinenbau|Maschinen|Anlagenbau|Industrial Machinery|Werkzeug
+nutzfahrzeuge	Nutzfahrzeuge und Baumaschinen	Nutzfahrzeug|Lastwagen|Lkw|Baumaschine|Construction Machinery|Landmaschine|Farm Machinery|Bahntechnik|Gabelstapler
+stromtechnik	Stromtechnik	Stromtechnik|Elektrotechnik|Elektroindustrie|Energietechnik|Electrical Industrial|Switchgear|Turbine|Kabel
+bau	Bau und Baustoffe	Bau|Baustoff|Construction|Zement|Cement|Gebäudetechnik|Klimatechnik
+hausbau	Hausbau und Baumärkte	Hausbau|Baumarkt|Operative Builders|Building Materials|Wohnungsbau
+immobilien	Immobilien	Immobilien|Real Estate|REIT|Wohnungsgesellschaft
+versorger	Versorger	Versorger|Stromerzeugung|Stromversorg|Electric Services|Wasserversorg|Gasversorg|Energieversorg|Electric & Other Services
+erneuerbare	Erneuerbare Energien	Erneuerbare|Solar|Windkraft|Windenergie|Photovoltaik|Wasserstoff
+oelgas	Öl- und Gasförderer	Erdöl|Ölkonzern|Öl und Gas|Öl & Gas|Crude Petroleum|Petroleum & Natural Gas|Mineralöl
+gas	Erdgasförderer	Erdgas|Natural Gas
+raffinerien	Raffinerien	Raffinerie|Petroleum Refining
+pipelines	Pipelines	Pipeline|Natural Gas Transmission
+oelservice	Öldienstleister	Öldienst|Ölservice|Oil & Gas Field Services|Drilling|Bohr
+stahl	Stahl	Stahl|Steel|Eisen
+gold	Goldförderer	Gold|Edelmetall|Silber
+metalle	Kupfer und Industriemetalle	Bergbau|Kupfer|Mining|Metall|Aluminium|Lithium|Minen
+chemie	Chemie	Chemi|Kunststoff|Industriegas|Chemicals|Lacke
+agrar	Landwirtschaft und Dünger	Agrar|Landwirtschaft|Dünge|Saatgut|Agricultural|Zucker
+verpackung	Verpackung und Papier	Verpackung|Papier|Paper|Packaging|Holz|Forst
+lebensmittel	Lebensmittel	Lebensmittel|Nahrungsmittel|Food|Fleisch|Süßwaren
+getraenke	Getränke und Tabak	Getränk|Brauerei|Beverages|Tabak|Cigarettes|Spirituosen
+haushalt	Haushalt und Kosmetik	Kosmetik|Körperpflege|Haushaltswaren|Reinigungsmittel|Perfumes|Soap
+supermaerkte	Supermärkte und Discounter	Supermarkt|Discounter|Grocery|Variety Stores|Lebensmittelhandel|Lebensmitteleinzelhandel
+einzelhandel	Einzelhandel	Einzelhandel|Handel|Retail|Kaufhaus
+mode	Mode und Luxus	Mode|Bekleidung|Textil|Schuhe|Luxus|Apparel|Footwear|Sportartikel
+medien	Medien und Spiele	Medien|Unterhaltung|Verlag|Rundfunk|Film|Musik|Werbung|Spiele|Broadcasting|Motion Picture
+telekom	Telekommunikation	Telekommunikation|Telekom|Mobilfunk|Telephone Communications|Radiotelephone
+umwelt	Wasser und Entsorgung	Entsorgung|Wassertechnik|Recycling|Refuse|Abfall|Umwelttechnik
+dienste	Unternehmensdienste	Unternehmensdienst|Business Services|Personaldienst|Consumer Credit Reporting|Dienstleist
+mischkonzerne	Mischkonzerne	Mischkonzern|Konglomerat|Holding|Beteiligung
