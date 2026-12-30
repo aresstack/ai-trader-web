@@ -1,0 +1,242 @@
+package com.aresstack.aitrader.application.ideas;
+
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.ideas.Dislike;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.Horizon;
+import com.aresstack.aitrader.domain.ideas.IdeaBoard;
+import com.aresstack.aitrader.domain.ideas.IdeaDirection;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.EVENING;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.TODAY;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.at;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.bar;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.d;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.flat;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.idea;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.ideas;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.lead;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.reason;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.share;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.source;
+import static com.aresstack.aitrader.application.ideas.IdeaFixtures.support;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The whole way: from the sources to the board, into the book, and what becomes of an idea there. */
+class TradeIdeasTest {
+    private static final IdeaSecurity A = share("A", "Maschinenbau"), B = share("B", "Software");
+    private static final PriceLevels GOOD = PriceLevels.of(100, 95, 112);
+
+    private final InMemoryIdeaStore store = new InMemoryIdeaStore();
+    private final IdeaFixtures.Markets markets = new IdeaFixtures.Markets().with(A, flat(TODAY, 80, 100)).with(B, flat(TODAY, 80, 100));
+
+    private static List<IdeaSource> sources() {
+        return List.of(source("kurs", IdeaSource.Stage.WIDE, List.of(lead("kurs", A, 30, GOOD), lead("kurs", B, 32, GOOD))),
+                source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", A, ReasonOrigin.SECTOR, 12))));
+    }
+
+    @Test void anIdeaIsShownWrittenDownAndNeverOpenTwice() {
+        TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources());
+
+        IdeaBoard board = ideas.refresh();
+
+        assertEquals(List.of("Demo A AG"), board.buy().stream().map(entry -> entry.idea().security().name()).toList());
+        assertEquals(List.of("Demo B AG: Zu wenig spricht dafür"), board.refused().stream().map(one -> one.security().name() + ": " + one.rule()).toList());
+        assertEquals(2, board.looked());
+        assertEquals(1, ideas.book().entries().size());
+
+        ideas.refresh();
+        ideas.refresh();
+
+        assertEquals(1, ideas.book().entries().size(), "the same idea stays one idea");
+        assertEquals(1, ideas.board().buy().size());
+    }
+
+    @Test void nothingSuggestsItselfIsAFullAnswer() {
+        TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), List.of(source("kurs", IdeaSource.Stage.WIDE, List.of())));
+
+        IdeaBoard board = ideas.refresh();
+
+        assertTrue(board.computed());
+        assertTrue(board.buy().isEmpty());
+        assertTrue(board.notes().isEmpty(), "nothing was missing: " + board.notes());
+    }
+
+    @Test void theLastBoardIsThereAfterARestart() {
+        ideas(at(EVENING), store, markets, IdeaFacts.none(), sources()).refresh();
+
+        TradeIdeas again = ideas(at(EVENING.plus(Duration.ofHours(8))), store, markets, IdeaFacts.none(), sources());
+
+        assertEquals(1, again.board().buy().size());
+        assertEquals(EVENING, again.board().computedAt());
+    }
+
+    @Test void anIdeaIsFollowedToItsEndAndCounted() {
+        ideas(at(EVENING), store, markets, IdeaFacts.none(), sources()).refresh();
+        List<DailyBar> later = new ArrayList<>(flat(TODAY, 80, 100));
+        later.add(bar(IdeaText.plusSessions(TODAY, 1), 101, 113, 100, 111));
+        markets.with(A, later);
+        markets.index = flat(IdeaText.plusSessions(TODAY, 1), 60, 1000);
+
+        TradeIdeas ideas = ideas(at(EVENING.plus(Duration.ofDays(1))), store, markets, IdeaFacts.none(), List.of());
+        IdeaBoard board = ideas.refresh();
+
+        IdeaEntry entry = ideas.book().entries().get(0);
+        assertEquals(IdeaOutcome.State.TARGET, entry.outcome().state());
+        assertTrue(board.buy().isEmpty(), "what has reached its target is no longer proposed");
+        IdeaResults results = ideas.results();
+        assertEquals(1, results.all().targets());
+        assertEquals(11.5, results.source("kurs").orElseThrow().mean(), 1e-9);
+        assertEquals(11.5, results.source("branche").orElseThrow().mean(), 1e-9, "every source that took part answers for it");
+        assertEquals("Programm", results.author(TradeIdea.RULES).orElseThrow().name());
+    }
+
+    @Test void anIdeaPutAsideLeavesTheBoardButStaysInTheBook() {
+        TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources());
+        String id = ideas.refresh().buy().get(0).idea().id();
+
+        ideas.putAside(id, Dislike.NOT_NOW);
+        assertTrue(ideas.board().buy().isEmpty());
+        assertTrue(ideas.refresh().buy().isEmpty(), "it does not come back with the next run");
+        assertTrue(ideas.book().entry(id).orElseThrow().hidden());
+
+        ideas.showAgain(id);
+        assertEquals(1, ideas.board().buy().size());
+        assertFalse(ideas.book().entry(id).orElseThrow().hidden());
+    }
+
+    @Test void oneSourceThatFailsLeavesTheOthersWorking() {
+        IdeaSource broken = new IdeaSource() {
+            @Override public String id() {
+                return "kaputt";
+            }
+
+            @Override public String name() {
+                return "Insidergeschäfte";
+            }
+
+            @Override public String description() {
+                return "";
+            }
+
+            @Override public Search begin(IdeaRun run) {
+                return () -> {
+                    throw new IllegalStateException("no network");
+                };
+            }
+        };
+        List<IdeaSource> all = new ArrayList<>(sources());
+        all.add(0, broken);
+
+        IdeaBoard board = ideas(at(EVENING), store, markets, IdeaFacts.none(), all).refresh();
+
+        assertEquals(1, board.buy().size());
+        assertEquals(List.of("„Insidergeschäfte“ konnte dieses Mal nicht ausgewertet werden."), board.notes());
+    }
+
+    @Test void aSourceThatKeepsLosingCountsLessAndTheUserCanDecideOtherwise() {
+        // Closed ideas of the source: each lost money while the market stood still.
+        for (int i = 0; i < 16; i++) {
+            TradeIdea old = idea("old" + i, A, EVENING.minus(Duration.ofDays(60 + i)), TODAY.minusDays(60 + i), Horizon.DAYS);
+            old = new TradeIdea(old.id(), old.security(), old.horizon(), old.createdAt(), old.session(), old.close(), old.levels(), old.summary(),
+                    old.reasons(), old.objections(), old.lapses(), old.dates(), null, List.of("kurs"), TradeIdea.RULES, List.of(), List.of());
+            assertTrue(store.add(IdeaEntry.open(old).with(new IdeaOutcome(IdeaOutcome.State.STOP, TODAY.minusDays(50 + i), d(95), -5, -5.5, 0.0, 3))));
+        }
+        TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources());
+
+        TradeIdeas.SourceInfo info = ideas.sources().get(0);
+        assertEquals(0.5, info.weight().factor());
+        assertEquals("Halbes Gewicht: im Mittel −5,5 % nach Kosten in 16 Ideen", info.weight().why());
+        assertTrue(ideas.refresh().buy().isEmpty(), "with half the weight the reasons no longer suffice");
+
+        ideas.choose("kurs", SourceChoice.FULL);
+        assertEquals(1, ideas.sources().get(0).weight().factor());
+        assertEquals(1, ideas.refresh().buy().size());
+
+        ideas.choose("kurs", SourceChoice.AUTOMATIC);
+        assertEquals(0.5, ideas.sources().get(0).weight().factor());
+    }
+
+    @Test void anAdvisorsProposalPassesTheSameChecks() {
+        TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources());
+        IdeaProposal thin = new IdeaProposal("handel", B, IdeaDirection.RISING, Horizon.WEEKS, d(95), d(112),
+                List.of(reason(IdeaProposal.SOURCE, ReasonOrigin.CHART, "Hält die Unterstützung", 20)), List.of(), "");
+        IdeaProposal sound = new IdeaProposal("handel", B, IdeaDirection.RISING, Horizon.WEEKS, d(95), d(112),
+                List.of(reason(IdeaProposal.SOURCE, ReasonOrigin.CHART, "Hält die Unterstützung", 20),
+                        reason(IdeaProposal.SOURCE, ReasonOrigin.COMPANY, "Auftragsbestand gestiegen", 15)), List.of(), "Schluss unter 95 €");
+        IdeaProposal greedy = new IdeaProposal("handel", B, IdeaDirection.RISING, Horizon.WEEKS, d(95), d(104), sound.reasons(), List.of(), "");
+
+        assertEquals("Zu wenig spricht dafür: 22 von 40 nötigen Punkten.", ideas.propose(thin).refusal());
+        assertTrue(ideas.propose(greedy).refusal().startsWith("Chance zu klein"), ideas.propose(greedy).refusal());
+
+        TradeIdeas.Verdict verdict = ideas.propose(sound);
+        assertTrue(verdict.accepted(), verdict.refusal());
+        assertEquals("handel", verdict.entry().idea().author());
+        assertEquals("Zu Demo B AG läuft schon eine Idee.", ideas.propose(sound).refusal());
+        assertEquals("Berater handel", ideas.results().author("handel").orElseThrow().name());
+    }
+
+    @Test void positionsGetTheirAdviceAndTheHeldShareIsNoIdea() {
+        HeldPosition mine = new HeldPosition(A, "", d(10), 3.0, null, null, TODAY, true, "Übungskonto");
+        TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT,
+                sources(), () -> IdeaPreferences.of(List.of("demo")), () -> List.of(mine), id -> id));
+
+        IdeaBoard board = ideas.refresh();
+
+        assertEquals(PositionAdvice.Action.LET_RUN, board.positions().get(0).action());
+        assertTrue(board.buy().isEmpty());
+        assertTrue(board.refused().stream().anyMatch(one -> one.rule().equals("Schon im Depot")));
+    }
+
+    @Test void progressAndResultReachTheListeners() {
+        TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources());
+        AtomicInteger running = new AtomicInteger(), calls = new AtomicInteger();
+        Runnable stop = ideas.listen(() -> {
+            calls.incrementAndGet();
+            if (ideas.progress().running()) running.incrementAndGet();
+        });
+
+        ideas.refresh();
+        assertTrue(running.get() > 0);
+        assertFalse(ideas.progress().running());
+        int heard = calls.get();
+        stop.run();
+        ideas.refresh();
+        assertEquals(heard, calls.get());
+    }
+
+    @Test void missingPricesAreSaidInPlainWords() {
+        IdeaBoard none = ideas(at(EVENING), store, new IdeaFixtures.Markets(), IdeaFacts.none(), sources()).refresh();
+        assertEquals(List.of("Für die gewählten Märkte sind noch keine Aktien bekannt."), none.notes());
+
+        IdeaFixtures.Markets bare = new IdeaFixtures.Markets().with(A, List.of()).with(B, List.of());
+        IdeaBoard empty = ideas(at(EVENING), new InMemoryIdeaStore(), bare, IdeaFacts.none(), sources()).refresh();
+        assertTrue(empty.notes().get(0).startsWith("Zu den gewählten Märkten liegen noch keine Tageskurse vor."), empty.notes().toString());
+    }
+
+    @Test void theRunningDayIsNeverTakenForAFinishedOne() {
+        Instant noon = Instant.parse("2026-03-10T11:00:00Z");
+        IdeaStock stock = IdeaStock.of(A, flat(TODAY, 80, 100), true, noon);
+
+        assertEquals(79, stock.size());
+        assertEquals(TODAY, stock.priceDay().orElseThrow());
+        assertTrue(stock.running().isPresent());
+        assertEquals(80, IdeaStock.of(A, flat(TODAY, 80, 100), true, EVENING).size());
+    }
+}
