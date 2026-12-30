@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.OrderCapabilities;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TrailingOffset;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import demo.ui.fx.account.OrderText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.practice.Numbers;
 import demo.ui.fx.practice.PracticeDesk;
@@ -39,6 +40,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.Node;
 import javafx.scene.layout.HBox;
@@ -49,6 +51,7 @@ import javafx.util.StringConverter;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -68,8 +71,10 @@ import java.util.concurrent.ScheduledExecutorService;
  * conditional fields are only shown when the chosen form needs them.
  */
 public final class OrderPreparationView extends VBox implements AutoCloseable, TitledView {
-    private static final DateTimeFormatter QUOTE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
-            .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter QUOTE_DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+    private static final DateTimeFormatter QUOTE_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+    /** From this width on both prices fit beside each other with the pieces they are for. */
+    private static final double ROOM_FOR_SIZES = 350;
     private static final String BUY_STYLE = "-fx-base: #2e7d32; -fx-font-weight: bold;";
     private static final String SELL_STYLE = "-fx-base: #c62828; -fx-font-weight: bold;";
 
@@ -235,7 +240,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         review.setVisible(false);
         review.managedProperty().bind(review.visibleProperty());
         review.getStyleClass().add("review-box");
-        HBox quoteButtons = new HBox(6, bid, ask);
+        // One below the other where both prices do not fit beside each other.
+        FlowPane quoteButtons = new FlowPane(6, 4, bid, ask);
         quoteButtons.setAlignment(Pos.CENTER_LEFT);
         quote.getStyleClass().add("caption");
         VBox quoteRow = new VBox(4, quoteButtons, quote);
@@ -254,6 +260,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         tradingNote.managedProperty().bind(tradingNote.visibleProperty());
         tradingMode.setAlignment(Pos.CENTER_RIGHT);
         tradingMode.managedProperty().bind(tradingMode.visibleProperty());
+        tradingMode.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         tradingMode.setVisible(false);
         tariffLink.setId("order-tariff-open");
         tariffLink.setVisible(false);
@@ -264,6 +271,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         });
         getChildren().addAll(tradingMode, accountRow, picker, quoteRow, new HBox(0, buy, sell), fields(), capabilityNote, estimate, available,
                 tradingNote, tariffLink, actions, review, costPreview, status);
+        widthProperty().addListener((observable, before, width) -> Platform.runLater(this::showPrices));
         watchInputs();
         applyOptions();
         updateEstimate();
@@ -357,12 +365,17 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         costButton.setVisible(!practising);
         estimate.setVisible(!practising);
         available.setVisible(!practising);
-        capabilityNote.setVisible(!practising);
+        showCapabilities();
         tradingMode.setVisible(trading != null && !practising);
         if (liveTrading != null) {
             liveTrading.setVisible(!practising);
             liveTrading.setManaged(!practising);
         }
+    }
+
+    /** Which order forms there are says the choice itself; a sentence is only needed where there is none. */
+    private void showCapabilities() {
+        capabilityNote.setVisible(!practising() && options.types().isEmpty());
     }
 
     /** Show which depot the order is for, and let the user change it. */
@@ -372,7 +385,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         accountChooser = new demo.ui.fx.account.AccountChooser(overview, "order-account");
         accountChooser.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(accountChooser, javafx.scene.layout.Priority.ALWAYS);
-        accountRow.getChildren().setAll(accountChooser);
+        getChildren().remove(tradingMode);
+        accountRow.getChildren().setAll(accountChooser, tradingMode);
         accountRow.setVisible(true);
         overview.selectedProperty().addListener(accountListener);
         accountChanged();
@@ -615,6 +629,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         offerFollowUps();
         if (!options.followUp()) followUp.setSelected(false);
         capabilityNote.setText(OrderReviewText.capabilities(options));
+        type.setTooltip(new Tooltip(options.source() == OrderCapabilities.Source.UNKNOWN
+                ? "Welche Ordertypen dieser Handelsplatz annimmt, ist nicht bekannt. Hier stehen die üblichen." : capabilityNote.getText()));
+        showCapabilities();
         updateFields();
     }
 
@@ -696,6 +713,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 {new Label(""), followUp},
                 {new Label("Folgeorder"), new HBox(6, followUpType, followUpSide)},
                 {new Label("Folge-Preis"), followUpPrices}};
+        followUp.setWrapText(true);
         for (int row = 0; row < rows.length; row++) {
             fields.addRow(row, rows[row]);
             ((Label) rows[row][0]).setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -929,23 +947,36 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void showQuote(MarketDataSnapshot snapshot) {
         lastQuote = snapshot;
-        bid.setText("Geld " + snapshot(snapshot == null ? Optional.empty() : snapshot.bid()));
-        ask.setText("Brief " + snapshot(snapshot == null ? Optional.empty() : snapshot.ask()));
+        showPrices();
         bid.setDisable(snapshot == null || snapshot.bid().isEmpty());
         ask.setDisable(snapshot == null || snapshot.ask().isEmpty());
         if (snapshot == null) {
             quote.setText("");
         } else {
             String age = InstrumentText.priceAge(snapshot.quality());
-            quote.setText(snapshot.last().map(value -> "Letzter " + plain(value.price()) + " · " + QUOTE_TIME.format(value.time()) + " Uhr")
+            quote.setText(snapshot.last().map(value -> "Letzter " + OrderText.price(value.price()) + " · " + moment(value.time()) + " Uhr")
                     .orElse("Noch kein Kurs") + (age.isEmpty() ? "" : " · " + age));
         }
         updateEstimate();
     }
 
-    private static String snapshot(Optional<MarketDataSnapshot.Quote> value) {
-        return value.map(quote -> plain(quote.price())
-                + (quote.size() == null ? "" : " × " + plain(quote.size()))).orElse("–");
+    /** Bid and ask as buttons; a narrow ticket keeps the pieces they are for in the tooltip. */
+    private void showPrices() {
+        showPrice(bid, "Geld", lastQuote == null ? Optional.empty() : lastQuote.bid());
+        showPrice(ask, "Brief", lastQuote == null ? Optional.empty() : lastQuote.ask());
+    }
+
+    private void showPrice(Button button, String name, Optional<MarketDataSnapshot.Quote> value) {
+        String pieces = value.map(MarketDataSnapshot.Quote::size).map(OrderText::quantity).orElse("");
+        String text = name + " " + value.map(found -> OrderText.price(found.price())).orElse("–");
+        button.setText(pieces.isEmpty() || getWidth() > 0 && getWidth() < ROOM_FOR_SIZES ? text : text + " × " + pieces);
+        button.getTooltip().setText(name + "kurs als Limit übernehmen" + (pieces.isEmpty() ? "" : "\n" + pieces + " Stück zu diesem Preis"));
+    }
+
+    /** The time of a price; the day too when it is not of today. */
+    private static String moment(Instant time) {
+        java.time.LocalDateTime local = java.time.LocalDateTime.ofInstant(time, ZoneId.systemDefault());
+        return (local.toLocalDate().equals(LocalDate.now()) ? QUOTE_TIME : QUOTE_DAY).format(local);
     }
 
     /** Recompute the live summary below the form without showing validation errors. */
