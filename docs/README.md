@@ -52,6 +52,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Web-TBMX-Client](analysis/web-tbmx.md)
 - [Fachdomäne und Zuordnung](domain/domain-mapping.md)
 - [Nachrichtendomäne – vertiefte Analyse](domain/news.md)
+- [Instrumentensuche: bekannte Werte zuerst, Trefferliste, bevorzugter Handelsplatz](domain/instrumentensuche.md)
 - [Instrumente und Handelsplätze](domain/instruments.md)
 - [Instrumente – vertiefter Modellabgleich](domain/instruments-detail.md)
 - [Historische Daten und Charts](domain/historical-data.md)

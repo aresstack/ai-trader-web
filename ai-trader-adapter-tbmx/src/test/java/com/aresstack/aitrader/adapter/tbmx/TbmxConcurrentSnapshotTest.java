@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.adapter.tbmx;
 
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +9,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
-import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +18,7 @@ class TbmxConcurrentSnapshotTest {
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch pending = new CountDownLatch(1);
         List<String> ids = new ArrayList<>();
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {
