@@ -268,4 +268,33 @@ class StockBriefingsTest {
         return new DerivativeTerms(new InstrumentRef("P1", "", "", "Demo Call"), ProductType.CLASSIC_CALL, Optional.empty(), "USD", "EUR", new BigDecimal("100"), null, null,
                 new BigDecimal("0.1"), java.time.LocalDate.of(2026, 6, 19), null, null, false, false, "Demo Bank", java.util.Set.of(), "Demo", Market.AT);
     }
+
+    @Test void aWindowThatShowsOnlySomePartsHasOnlyThoseRead() {
+        List<String> read = new ArrayList<>();
+        source(BriefingFacts.PRICES, subject -> OLD, answer -> {
+            read.add("Kurse");
+            answer.found(NEW);
+        });
+        source(BriefingFacts.NEWS, subject -> null, answer -> read.add("Nachrichten"));
+        Subscription small = briefings.watch(chip, java.util.Set.of(BriefingFacts.PRICES), (subject, facts) -> seen.add(facts));
+        runAll();
+        assertEquals(List.of("Kurse"), read);
+        assertFalse(last().loading());
+        Subscription page = briefings.watch(chip, (subject, facts) -> { });
+        runAll();
+        assertEquals(List.of("Kurse", "Nachrichten"), read, "was schon gelesen ist, wird nicht noch einmal gelesen");
+        page.close();
+        now = now.plus(Duration.ofMinutes(6));
+        briefings.tick();
+        runAll();
+        assertEquals(List.of("Kurse", "Nachrichten", "Kurse"), read, "Nachrichten zeigt kein Fenster mehr");
+        briefings.refresh(chip);
+        runAll();
+        assertEquals(4, read.size());
+        small.close();
+        now = now.plus(Duration.ofMinutes(6));
+        briefings.tick();
+        runAll();
+        assertEquals(4, read.size());
+    }
 }

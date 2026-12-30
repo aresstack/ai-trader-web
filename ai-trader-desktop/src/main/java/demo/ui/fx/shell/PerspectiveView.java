@@ -20,8 +20,11 @@ import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.StackPane;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -120,11 +123,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                             PanelRegistry.detach(node);
                             return node;
                         },
-                        () -> {
-                            var options = new java.util.ArrayList<>(registry.panel(registry.state(panel.panelId())).options());
-                            demo.ui.fx.research.school.SchoolHelp.addTo(options, panel.kind());
-                            return options;
-                        },
+                        () -> options(panel.panelId()),
                         () -> header(registry.panel(registry.state(panel.panelId())), panel.kind())));
             }
             ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());
@@ -132,6 +131,17 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         } finally {
             applying = false;
         }
+    }
+
+    /** The menu of a side window. Its bar has no button to read everything anew, so the menu begins with that. */
+    private List<MenuItem> options(String panelId) {
+        WorkspacePanel panel = registry.panel(registry.state(panelId));
+        MenuItem refresh = new MenuItem("Aktualisieren");
+        refresh.setOnAction(event -> panel.refresh());
+        List<MenuItem> options = new ArrayList<>(List.of(refresh, new SeparatorMenuItem()));
+        options.addAll(panel.options());
+        demo.ui.fx.research.school.SchoolHelp.addTo(options, registry.state(panelId).entry());
+        return options;
     }
 
     /** What a panel puts into the bar of its side window; null for the plain name. */

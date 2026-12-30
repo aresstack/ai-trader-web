@@ -179,7 +179,7 @@ Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `Product
 
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 
-Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Analysten, Unternehmen, Kennzahlen-Chart und Insidergeschäfte die Aktie
+Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen) und Insidergeschäfte die Aktie
 dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
 nur in `PanelKind`:
 
