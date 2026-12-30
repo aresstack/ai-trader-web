@@ -89,20 +89,24 @@ public final class VenueText {
                 .map(percent -> QuoteText.gap(gap, quote.currency()) + " (" + QuoteText.percent(percent) + ")");
     }
 
+    /** The same for the best offer of a comparison: only one that can be had now is worth the word. */
+    public static Optional<String> withoutHome(HomeExchange home, VenueOffer offer, SpreadMemory memory, Instant now, ZoneId zone) {
+        return offer.standing() == Standing.NOW || offer.standing() == Standing.PARTLY ? withoutHome(home, offer.quote(), memory, now, zone) : Optional.empty();
+    }
+
     /**
      * What a closed home exchange means for the price now: that the gap between bid and ask is usually wider, or, once it was
      * measured, by how much. Empty while the home exchange trades, and when the gap is no wider than usual.
      *
-     * @param offer the best offer now, at a venue that is not the home exchange itself
+     * @param quote the current price of a venue that is not the home exchange itself
      */
-    public static Optional<String> withoutHome(HomeExchange home, VenueOffer offer, SpreadMemory memory, Instant now, ZoneId zone) {
-        if (!home.closed() || home.is(offer.listing()) || offer.standing() != Standing.NOW && offer.standing() != Standing.PARTLY) return Optional.empty();
-        Optional<Quote> bid = offer.quote().bid(), ask = offer.quote().ask();
-        if (bid.isEmpty() || ask.isEmpty()) return Optional.empty();
+    public static Optional<String> withoutHome(HomeExchange home, VenueQuote quote, SpreadMemory memory, Instant now, ZoneId zone) {
+        Optional<Quote> bid = quote.bid(), ask = quote.ask();
+        if (!home.closed() || home.is(quote.listing()) || bid.isEmpty() || ask.isEmpty()) return Optional.empty();
         Optional<Instant> opens = home.session().changes().filter(time -> sameDay(time, now, zone));
         String why = opens.map(time -> home.name() + " öffnet erst um " + QuoteText.moment(time, now, zone) + ". Bis dahin ist die Spanne ")
                 .orElse(home.name() + " hat geschlossen. Solange ist die Spanne ");
-        Optional<BigDecimal> usual = memory.usual(offer.listing(), true);
+        Optional<BigDecimal> usual = memory.usual(quote.listing(), true);
         Optional<BigDecimal> current = SpreadMemory.percent(bid.get(), ask.get());
         if (usual.isEmpty() || current.isEmpty()) return Optional.of(why + "meist größer.");
         if (current.get().compareTo(usual.get().multiply(new BigDecimal("1.15"))) < 0) return Optional.empty();
@@ -111,6 +115,6 @@ public final class VenueText {
         BigDecimal gap = ask.get().price().subtract(bid.get().price());
         BigDecimal rounded = then.setScale(gap.compareTo(new BigDecimal("0.02")) < 0 ? 3 : 2, java.math.RoundingMode.HALF_UP);
         if (rounded.signum() == 0 || rounded.compareTo(gap) >= 0) return Optional.of(why + "meist größer.");
-        return Optional.of(why + "größer: " + QuoteText.gap(gap, offer.quote().currency()) + " statt sonst " + QuoteText.gap(rounded, offer.quote().currency()) + ".");
+        return Optional.of(why + "größer: " + QuoteText.gap(gap, quote.currency()) + " statt sonst " + QuoteText.gap(rounded, quote.currency()) + ".");
     }
 }

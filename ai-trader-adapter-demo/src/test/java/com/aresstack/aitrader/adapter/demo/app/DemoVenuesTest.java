@@ -9,6 +9,9 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.depth.BookEntry;
+import com.aresstack.aitrader.domain.depth.BookSide;
+import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +21,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -94,6 +99,40 @@ class DemoVenuesTest {
         }
         assertEquals(LAST_PRICE, quote(NIGHT, warrant, DemoMarket.DIRECT_VENUE).ask().orElseThrow().time(), "at night the issuer makes no prices");
         assertEquals(BigDecimal.ZERO, quote(EVENING, warrant, DemoMarket.DIRECT_VENUE).dayVolume().orElse(BigDecimal.ZERO), "nobody reports trades with a bank");
+    }
+
+    private static MarketDepthUpdate book(Instant now, Instrument instrument, String venue) {
+        AtomicReference<MarketDepthUpdate> delivered = new AtomicReference<>();
+        at(now).marketDataPort().subscribeDepth(DemoMarket.listing(instrument, venue), 10, delivered::set, failure -> fail(failure));
+        return delivered.get();
+    }
+
+    @Test void theOrderBookBelongsToTheQuoteAndHasLargeOrdersAtRoundPrices() {
+        MarketDataSnapshot quote = quote(MORNING, DemoMarket.UNDERLYING, "XETRA");
+        MarketDepthUpdate.Snapshot book = assertInstanceOf(MarketDepthUpdate.Snapshot.class, book(MORNING, DemoMarket.UNDERLYING, "XETRA"));
+        assertEquals(10, book.bids().size());
+        assertEquals(10, book.asks().size());
+        assertEquals(quote.bid().orElseThrow().price(), book.bids().getFirst().price().orElseThrow());
+        assertEquals(quote.ask().orElseThrow().size(), book.asks().getFirst().size(), "every window names the same number of pieces");
+        for (List<BookEntry> side : List.of(book.bids(), book.asks())) {
+            for (int k = 1; k < side.size(); k++) {
+                int further = side.get(k).price().orElseThrow().compareTo(side.get(k - 1).price().orElseThrow());
+                assertEquals(side.getFirst().side() == BookSide.BID ? -1 : 1, further, "away from the middle");
+            }
+            assertTrue(side.stream().allMatch(entry -> entry.orderCount().orElse(0) >= 1 && !entry.time().orElseThrow().isAfter(MORNING)));
+        }
+        assertEquals(book, book(MORNING, DemoMarket.UNDERLYING, "XETRA"), "the same moment shows the same book");
+        assertNotEquals(book.bids(), ((MarketDepthUpdate.Snapshot) book(MORNING.plusSeconds(60), DemoMarket.UNDERLYING, "XETRA")).bids(), "a minute later it is another");
+        // Somewhere within a day a large order comes into view.
+        assertTrue(IntStream.range(0, 40).anyMatch(k -> ((MarketDepthUpdate.Snapshot) book(MORNING.plusSeconds(k * 300L), DemoMarket.UNDERLYING, "XETRA")).bids().stream()
+                .anyMatch(entry -> entry.size().doubleValue() * entry.price().orElseThrow().doubleValue() > 50_000)));
+    }
+
+    @Test void nobodyButTheIssuerQuotesAProductAndABankHasNoBook() {
+        Instrument warrant = at(MORNING).derivatives().example(AMERICAN.id(), ProductType.CLASSIC_CALL).orElseThrow();
+        assertInstanceOf(MarketDepthUpdate.NotProvided.class, book(MORNING, warrant, DemoMarket.DIRECT_VENUE));
+        assertInstanceOf(MarketDepthUpdate.NotProvided.class, book(MORNING, DemoMarket.UNDERLYING, DemoMarket.DIRECT_VENUE));
+        assertInstanceOf(MarketDepthUpdate.Snapshot.class, book(MORNING, DemoMarket.UNDERLYING, DemoMarket.EVENING_VENUE));
     }
 
     @Test void theCandlesOfAnEveningVenueReachToItsOwnClose() {
