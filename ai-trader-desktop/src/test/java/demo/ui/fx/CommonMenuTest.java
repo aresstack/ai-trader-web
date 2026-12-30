@@ -67,7 +67,7 @@ class CommonMenuTest {
             });
             assertEquals(before, texts.subList(0, before.size()), texts::toString);
             assertEquals(after, texts.subList(texts.size() - after.size(), texts.size()), texts::toString);
-            for (String common : List.of("Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Berater fragen")) {
+            for (String common : List.of("Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Im Forschungslabor fragen", "Berater fragen")) {
                 assertEquals(1, texts.stream().filter(text -> text.contains(common)).count(), common + " in " + table + ": " + texts);
             }
             List<String> named = texts.stream().filter(text -> !text.equals("—")).toList();
