@@ -24,6 +24,14 @@ DATA: the module desk, read only
 Everywhere, name is a company, an index, a currency pair, an ISIN, a WKN or a US symbol. Times are local, without zone.
 desk.search(text): name, isin, wkn, symbol, type. For names you are not sure of.
 desk.members(index): name, isin of the members as they are today, e.g. "DAX", "MDAX", "S&P 500", "Nasdaq 100", "Dow Jones".
+desk.market(name): the shares of an index or of one of the user's watchlists side by side, one row each, on the newest
+  trading day: the figures of the screener, for comparisons across shares. name, isin, symbol, sector, industry,
+  currency, price. In percent: change, change_week, change_month, change_quarter, change_year, gap, from_high (of three
+  months), from_year_high, from_year_low, day_range, against_sector, against_sector_week, against_sector_month,
+  against_market, against_market_month, dividend_yield, revenue_growth, profit_growth, margin. In days:
+  days_since_year_high, days_since_year_low, falling_days, rising_days, earnings_in. volume, volume_ratio (1 is usual),
+  turnover (millions a day), market_cap (billions), pe, ps, pb. Unknown is NaN. attrs["labels"]: their German names, for
+  table.rename(columns=...).
 desk.prices(name, days=365, period="1d", start=None): open, high, low, close, volume by time.
   period and how far it reaches back: 1m today, 5m 3 days, 15m and 30m 7 days, 1h 14 days, 1d 10 years (days=3650).
   Adjusted for splits, not for dividends. attrs: name, isin, venue, currency, last_finished (False: the last candle still moves).
@@ -66,6 +74,10 @@ closes = desk.closes(["SAP", "Siemens", "DAX"], days=730).dropna()
 (closes / closes.iloc[0] * 100).plot(title="SAP und Siemens gegen den DAX")
 plt.ylabel("Start = 100")
 
+m = desk.market("S&P 500")
+by = m.groupby("sector")[["change_month", "pe", "dividend_yield"]].median().sort_values("change_month", ascending=False)
+show(by.rename(columns=m.attrs["labels"]), "Die mittlere Aktie jedes Sektors")
+
 p = desk.prices("Siemens", days=3650)
 if not p.attrs["last_finished"]: p = p.iloc[:-1]
 daily = p["close"].pct_change()
@@ -83,6 +95,8 @@ HONEST RESULTS
 - Leave out the last candle while it still moves.
 - What a signal is worth was measured already: take desk.track_record before you measure it again.
 - Members are those of today. A test over years on them flatters every rule, because the losers are missing; say so.
+- desk.market and desk.fundamentals know what is known today. A test on past prices must not use it as if it had been
+  known then.
 - Compare every rule with simply holding the share, subtract costs per trade, and say how many trades there were.
 - Fit on the first part of the time and judge on the last part, which was not looked at before. Whoever tries many
   variants finds one that fits by chance: say how many you tried.

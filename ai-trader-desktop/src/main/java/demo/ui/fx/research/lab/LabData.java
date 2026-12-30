@@ -57,6 +57,7 @@ final class LabData implements PythonData {
     private final LabNames names;
     private final LabPrices prices;
     private final LabSignals signals;
+    private final LabMarkets markets;
     private final Function<String, Optional<SecurityFundamentals>> bySymbol;
 
     /**
@@ -72,6 +73,7 @@ final class LabData implements PythonData {
         names = new LabNames(context, services, shares);
         prices = new LabPrices(context, services, names, clock);
         signals = new LabSignals(services, names);
+        markets = new LabMarkets(services);
     }
 
     @Override public PythonFrame answer(String source, Map<String, Object> question) {
@@ -87,6 +89,7 @@ final class LabData implements PythonData {
             case "fundamentals" -> fundamentals(name, text(question, "by", "year"));
             case "dividends" -> dividends(name);
             case "members" -> members(text(question, "index", ""));
+            case "market" -> markets.market(text(question, "name", ""));
             case "news" -> news(text(question, "text", ""), days, number(question, "limit", 300));
             case "events" -> events(text(question, "text", ""), days);
             case "rates" -> rates(days);

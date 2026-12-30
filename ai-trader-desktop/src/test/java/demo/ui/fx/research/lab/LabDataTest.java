@@ -1,11 +1,16 @@
 package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
+import com.aresstack.aitrader.analysis.research.screener.Measure;
+import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
+import com.aresstack.aitrader.application.python.PythonTools;
 import com.aresstack.aitrader.application.research.history.DailySeries;
+import demo.ui.fx.research.screener.DemoMarkets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -15,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -160,6 +166,34 @@ class LabDataTest {
         PythonFrame found = lab.data.answer("search", Map.of("text", "Demo-Index 12"));
         assertEquals(DemoIndexes.ALL_ISIN, found.columns().get("isin").get(0));
         assertEquals("Index", found.columns().get("type").get(0));
+    }
+
+    @Test void aWholeMarketStandsSideBySideAsTheScreenerSeesIt() {
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("market", Map.of("name", "DAX")), "no markets in this program");
+        try (DemoMarkets demo = DemoMarkets.open(DemoMarkets.EVENING)) {
+            demo.watch("Meine Ideen", List.of(demo.instrument("ARVX"), demo.instrument("Demo Bank")));
+            LabMarkets markets = new LabMarkets(demo.services);
+            PythonFrame frame = markets.market("demo us index");
+            assertEquals(60, frame.rows());
+            assertEquals(List.of("name", "isin", "symbol", "sector", "industry", "currency", "price"), List.copyOf(frame.columns().keySet()).subList(0, 7));
+            assertEquals("Demo-US-Index", frame.about().get("market"));
+            assertEquals("2026-12-29", frame.about().get("day"));
+            assertEquals("Kennzahlen Demo-US-Index, 60 Aktien, 29.12.2026", frame.origin());
+            MarketFacts facts = demo.desk().facts(DemoMarkets.US).orElseThrow();
+            StockFacts first = facts.find(frame.columns().get("isin").getFirst().toString()).orElseThrow();
+            assertEquals(facts.value(first, Measure.AGAINST_SECTOR_MONTH, 0), (Double) frame.columns().get("against_sector_month").getFirst(), 1e-12);
+            assertEquals("KGV", ((Map<?, ?>) frame.about().get("labels")).get("pe"));
+            for (Map.Entry<String, List<?>> column : frame.columns().entrySet()) {
+                assertTrue(column.getValue().stream().allMatch(value -> value == null || value instanceof String || Double.isFinite((Double) value)), column.getKey());
+                assertTrue(PythonTools.guide().contains(column.getKey()), "the guide does not name " + column.getKey());
+            }
+
+            PythonFrame ideas = markets.market("Meine Ideen");
+            assertEquals(2, ideas.rows());
+            assertEquals(Set.of("USD", "EUR"), Set.copyOf(ideas.columns().get("currency")));
+            String unknown = assertThrows(PythonData.Missing.class, () -> markets.market("Nikkei")).getMessage();
+            assertTrue(unknown.contains("„Nikkei“") && unknown.contains("Demo-US-Index") && unknown.contains("Meine Ideen"), unknown);
+        }
     }
 
     @Test void whatIsNotThereIsSaidInWords() {

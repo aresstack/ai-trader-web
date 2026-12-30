@@ -10,8 +10,8 @@ import pandas as pd
 
 import _room
 
-__all__ = ["search", "members", "prices", "closes", "patterns", "track_record", "signals", "fundamentals", "dividends", "news",
-           "events", "rates", "now", "DataError"]
+__all__ = ["search", "members", "market", "prices", "closes", "patterns", "track_record", "signals", "fundamentals", "dividends",
+           "news", "events", "rates", "now", "DataError"]
 
 # What the running script has asked for already; the next one gets it fresh.
 _kept = {}
@@ -73,6 +73,16 @@ def search(text, limit=10):
 def members(index):
     """Members of a share index as they are today: name, isin. For example DAX, MDAX, S&P 500, Nasdaq 100, Dow Jones."""
     return _frame(_ask("members", index=str(index)))
+
+
+def market(name):
+    """The shares of an index or of one of the user's watchlists side by side, one row each, on the newest trading day.
+
+    name, isin, symbol, sector, industry, currency, then the figures of the screener: price, changes in percent, distance
+    to highs and lows, volume, comparison with sector and market, market_cap, pe, ps, pb, dividend_yield, growth, margin,
+    earnings_in. Unknown is NaN. attrs: market, day, members, labels (the German name of every column).
+    """
+    return _frame(_ask("market", name=str(name)))
 
 
 def prices(name, days=365, period="1d", start=None):

@@ -69,6 +69,11 @@ final class TestRoom {
         if (source.equals("members")) {
             return new PythonFrame(Map.of("name", List.of("Siemens", "SAP", "Allianz", "Unbekannt"), "isin", List.of("a", "b", "c", "d")), Map.of(), "");
         }
+        if (source.equals("market")) {
+            return new PythonFrame(columns("name", List.of("SAP", "Siemens", "Allianz"), "sector", List.of("Technologie", "Industrie", "Finanzen"),
+                    "change_month", List.of(2.5, -1.0, 0.5), "pe", java.util.Arrays.asList(31.0, 18.0, null), "dividend_yield", List.of(1.0, 2.0, 5.0)),
+                    Map.of("labels", Map.of("pe", "KGV", "change_month", "Veränderung in einem Monat")), "Kennzahlen " + question.get("name"));
+        }
         if (source.equals("track_record")) {
             return new PythonFrame(columns("signal", List.of("Hammer", "Doji"), "id", List.of("pattern/hammer", "pattern/doji"), "days", List.of(10, 10),
                     "cases", List.of(214, 900), "mean", List.of(1.1, 0.5), "usual_mean", List.of(0.6, 0.5),
