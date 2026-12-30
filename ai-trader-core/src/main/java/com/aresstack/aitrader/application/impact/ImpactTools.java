@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.impact.CaseImpact.Reason;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.world.CaseDirection;
@@ -47,6 +48,8 @@ public final class ImpactTools {
 
     public static void register(DeskToolbox toolbox, WorldImpact impact) {
         ImpactTools tools = new ImpactTools(impact);
+        toolbox.topic(ToolTopic.of("world", "the running events and which shares they reach, in which direction and why", "",
+                "ereignis", "auswirk", "wirkt sich", "betroffen", "profitier", "gewinner", "was bedeutet das für"));
         toolbox.register(new DeskTool("world_cases",
                 "The events running in the world, as the Weltlage window lists them: single headlines gathered into what they are about "
                         + "(tariffs on chips, a central bank's course, an election), most reported first, each with its state, the direction the "

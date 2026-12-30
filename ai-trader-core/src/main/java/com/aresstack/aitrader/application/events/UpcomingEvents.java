@@ -21,9 +21,20 @@ public interface UpcomingEvents {
 
     /**
      * Whether the calendar would know a report of this company up to that day. When it does not, "no report
-     * found" is no all-clear, and whoever warns should say so.
+     * found" is no all-clear, and whoever warns should say so. Always true for an index, a fund or a product on
+     * them: nobody reports there.
      */
     boolean reportsKnown(Instrument instrument, LocalDate to);
+
+    /** Whether a company that publishes reports is behind the security; true as long as it is not known what moves it. */
+    default boolean reports(Instrument instrument) {
+        return true;
+    }
+
+    /** Whether what moves the security is still being looked up, so that an empty answer is not the last word yet. */
+    default boolean searching(Instrument instrument) {
+        return false;
+    }
 
     /** Dates that move the whole market: rate decisions, inflation, labour market. */
     List<UpcomingEvent> market(LocalDate from, LocalDate to);
@@ -43,10 +54,18 @@ public interface UpcomingEvents {
         return Optional.empty();
     }
 
+    /** The same, read now unless it was read lately. Blocking, for a worker thread; empty only where there is no history at all. */
+    default Optional<EarningsRecord> readHistory(Instrument instrument) {
+        return history(instrument);
+    }
+
     /** Called on any thread after something may have changed. */
     AutoCloseable onChange(Runnable listener);
 
-    /** Only what deserves a warning before buying: reports and the end of the product. */
+    /**
+     * Only what deserves a warning before buying: reports and the end of the product. A product on an index, on gold
+     * or a currency has no reports; there the central banks and economic figures up to the next weekday count.
+     */
     default List<UpcomingEvent> warnings(Instrument instrument, LocalDate from, LocalDate to) {
         return between(instrument, from, to).stream().filter(UpcomingEvent::critical).toList();
     }

@@ -444,7 +444,7 @@ public final class PanelReader {
     // ── Words ──────────────────────────────────────────────────
 
     private static String own(Node node) {
-        String text = node instanceof Labeled labeled ? labeled.getText() : ((Text) node).getText();
+        String text = node instanceof Labeled labeled ? AdvisorMay.words(labeled) : ((Text) node).getText();
         return text == null ? "" : text.replace('\n', ' ').strip();
     }
 
@@ -470,7 +470,7 @@ public final class PanelReader {
     private static void collect(Node node, StringBuilder words) {
         if (!node.isVisible()) return;
         String own = null;
-        if (node instanceof Labeled labeled) own = labeled.getText();
+        if (node instanceof Labeled labeled) own = AdvisorMay.words(labeled);
         else if (node instanceof Text text) own = text.getText();
         else if (node instanceof TextInputControl field && !(field instanceof TextArea) && !(field instanceof PasswordField)) own = field.getText();
         if (own != null && !own.isBlank()) {

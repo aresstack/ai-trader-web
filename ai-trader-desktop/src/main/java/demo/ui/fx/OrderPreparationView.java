@@ -133,6 +133,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private demo.ui.fx.account.AccountOverviewController accounts;
     private demo.ui.fx.account.AccountChooser accountChooser;
     private TicketPractice practice;
+    private demo.ui.fx.research.events.DatesAhead dates;
     private static final PracticeOrderForms PRACTICE_FORMS = new PracticeOrderForms();
     private final ChangeListener<com.aresstack.aitrader.domain.AccountId> accountListener = (observable, before, now) -> accountChanged();
     /** Where a prefilled order came from; belongs to the instrument it was opened for. */
@@ -415,6 +416,19 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         quantityRow.getChildren().add(practice.share());
         getChildren().addAll(getChildren().indexOf(available) + 1, practice.notes());
         accountChanged();
+    }
+
+    /** Warn of what lies ahead for a security before it is bought, such as its quarterly report. */
+    public void attachDates(demo.ui.fx.research.events.DatesAhead strip) {
+        if (dates != null || strip == null) return;
+        dates = strip;
+        getChildren().add(getChildren().indexOf(tariffLink) + 1, strip);
+        sides.selectedToggleProperty().addListener((observable, before, now) -> showDates());
+        showDates();
+    }
+
+    private void showDates() {
+        if (dates != null) dates.show(side() == OrderDraft.Side.BUY ? picker.instrument() : null);
     }
 
     /** Called after an order was accepted. */
@@ -875,6 +889,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         showQuote(null);
         Instrument instrument = picker.instrument();
         title.set(instrument == null ? "Order" : "Order – " + instrument.name());
+        showDates();
         if (instrument != null && !instrument.id().equals(originInstrument)) forgetOrigin();
         if (instrument != null && !instrument.id().equals(pricedInstrument)) forgetPrices(instrument);
         // Remember the form before the temporary unknown state, so a reload (e.g. after a
@@ -1166,6 +1181,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (accounts != null) accounts.selectedProperty().removeListener(accountListener);
         if (accountChooser != null) accountChooser.close();
         if (practice != null) practice.close();
+        if (dates != null) dates.close();
         quoteVersion++;
         retireQuote();
         costs.close();

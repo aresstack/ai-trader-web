@@ -8,64 +8,70 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
- * Columns a quote table can show for one watchlist entry, independent of any UI toolkit.
+ * What a watchlist can show for one value, independent of any UI toolkit.
  *
- * <p>Each column extracts a comparable raw value (text, number or time) from the entry and the
- * latest market data snapshot. A missing value is {@code null}: the provider did not deliver it,
- * or no snapshot has arrived yet. Presentation and formatting stay with the frontend.
+ * <p>Each column reads one comparable raw value (text, number, time, date or hint) from what is known about the
+ * value. A missing one is {@code null}: the provider did not deliver it, or it has not arrived yet. Presentation
+ * and formatting stay with the frontend.
  */
 public enum QuoteColumn {
-    NAME("Instrument", "Name des Instruments", Kind.TEXT, true, 104,
-            (entry, snapshot) -> entry.instrumentName()),
-    WKN("WKN", "Wertpapierkennnummer", Kind.TEXT, false, 64, (entry, snapshot) -> text(entry.wkn())),
-    ISIN("ISIN", "International Securities Identification Number", Kind.TEXT, false, 108,
-            (entry, snapshot) -> text(entry.isin())),
-    EXCHANGE("Börse", "Kürzel des Handelsplatzes", Kind.TEXT, true, 50,
-            (entry, snapshot) -> text(entry.listing().exchangeId())),
-    VENUE("Handelsplatz", "Name des Handelsplatzes", Kind.TEXT, false, 96,
-            (entry, snapshot) -> text(entry.listing().venue())),
-    LAST("Letzter", "Letzter Kurs", Kind.PRICE, true, 80,
-            (entry, snapshot) -> price(snapshot == null ? Optional.empty() : snapshot.last())),
-    CHANGE("+/-", "Veränderung zum Vortag", Kind.CHANGE, false, 64, (entry, snapshot) -> change(snapshot)),
-    CHANGE_PERCENT("%", "Veränderung zum Vortag in Prozent", Kind.CHANGE, true, 60,
-            (entry, snapshot) -> changePercent(snapshot)),
-    BID("Geld", "Geldkurs (Bid)", Kind.PRICE, false, 80,
-            (entry, snapshot) -> price(snapshot == null ? Optional.empty() : snapshot.bid())),
-    BID_SIZE("G-Menge", "Stückzahl zum Geldkurs", Kind.SIZE, false, 60,
-            (entry, snapshot) -> size(snapshot == null ? Optional.empty() : snapshot.bid())),
-    ASK("Brief", "Briefkurs (Ask)", Kind.PRICE, false, 80,
-            (entry, snapshot) -> price(snapshot == null ? Optional.empty() : snapshot.ask())),
-    ASK_SIZE("B-Menge", "Stückzahl zum Briefkurs", Kind.SIZE, false, 60,
-            (entry, snapshot) -> size(snapshot == null ? Optional.empty() : snapshot.ask())),
+    NAME("Name", "Name des Wertpapiers", Kind.TEXT, true, 104, value -> value.entry().instrumentName()),
+    LINE("Verlauf", "Der Kurs als kleine Linie: heute oder die letzten vier Wochen", Kind.PICTURE, true, 72, value -> null),
+    WKN("WKN", "Wertpapierkennnummer", Kind.TEXT, false, 64, value -> text(value.entry().wkn())),
+    ISIN("ISIN", "International Securities Identification Number", Kind.TEXT, false, 108, value -> text(value.entry().isin())),
+    EXCHANGE("Börse", "Kürzel des Handelsplatzes", Kind.TEXT, false, 50, value -> text(value.entry().listing().exchangeId())),
+    VENUE("Handelsplatz", "Name des Handelsplatzes", Kind.TEXT, false, 96, value -> text(value.entry().listing().venue())),
+    LAST("Kurs", "Letzter Kurs", Kind.PRICE, true, 80, value -> price(quote(value, MarketDataSnapshot::last))),
+    CHANGE("+/-", "Veränderung zum Vortag", Kind.CHANGE, false, 64, value -> change(value.price())),
+    CHANGE_PERCENT("%", "Veränderung zum Vortag in Prozent", Kind.CHANGE, true, 60, value -> changePercent(value.price())),
+    HINT("Hinweis", "Warum sich ein Blick auf diesen Wert lohnt; von mehreren Gründen der wichtigste", Kind.HINT, true, 128,
+            value -> value.hint().orElse(null)),
+    BID("Geld", "Geldkurs (Bid)", Kind.PRICE, false, 80, value -> price(quote(value, MarketDataSnapshot::bid))),
+    BID_SIZE("G-Menge", "Stückzahl zum Geldkurs", Kind.SIZE, false, 60, value -> size(quote(value, MarketDataSnapshot::bid))),
+    ASK("Brief", "Briefkurs (Ask)", Kind.PRICE, false, 80, value -> price(quote(value, MarketDataSnapshot::ask))),
+    ASK_SIZE("B-Menge", "Stückzahl zum Briefkurs", Kind.SIZE, false, 60, value -> size(quote(value, MarketDataSnapshot::ask))),
     SPREAD("Spread %", "Abstand zwischen Geld und Brief in Prozent des Briefkurses", Kind.PERCENT, false, 76,
-            (entry, snapshot) -> spreadPercent(snapshot)),
-    HIGH("Hoch", "Tageshoch", Kind.PRICE, false, 80, (entry, snapshot) -> value(snapshot, MarketDataSnapshot::high)),
-    LOW("Tief", "Tagestief", Kind.PRICE, false, 80, (entry, snapshot) -> value(snapshot, MarketDataSnapshot::low)),
-    OPEN("Eröffnung", "Eröffnungskurs", Kind.PRICE, false, 80,
-            (entry, snapshot) -> value(snapshot, MarketDataSnapshot::open)),
+            value -> spreadPercent(value.price())),
+    HIGH("Hoch", "Tageshoch", Kind.PRICE, false, 80, value -> value(value.price(), MarketDataSnapshot::high)),
+    LOW("Tief", "Tagestief", Kind.PRICE, false, 80, value -> value(value.price(), MarketDataSnapshot::low)),
+    OPEN("Eröffnung", "Eröffnungskurs", Kind.PRICE, false, 80, value -> value(value.price(), MarketDataSnapshot::open)),
     PREVIOUS_CLOSE("Vortag", "Schlusskurs des Vortags", Kind.PRICE, false, 80,
-            (entry, snapshot) -> value(snapshot, MarketDataSnapshot::previousClose)),
-    VOLUME("Volumen", "Gehandelte Stückzahl heute", Kind.SIZE, false, 80,
-            (entry, snapshot) -> value(snapshot, MarketDataSnapshot::dayVolume)),
-    TIME("Zeit", "Zeitpunkt des jüngsten Kurses (Letzter, Geld oder Brief)", Kind.TIME, false, 60, (entry, snapshot) -> time(snapshot)),
-    CURRENCY("Währung", "Handelswährung", Kind.TEXT, false, 60, (entry, snapshot) -> text(entry.listing().currency())),
-    ALERT("Alarm", "Nächste Kursmarke mit Alarm", Kind.TEXT, false, 90, (entry, snapshot) -> null);
+            value -> value(value.price(), MarketDataSnapshot::previousClose)),
+    VOLUME("Volumen", "Gehandelte Stückzahl heute", Kind.SIZE, false, 80, value -> value(value.price(), MarketDataSnapshot::dayVolume)),
+    VOLUME_RATIO("Volumen ×", "Gehandelte Stückzahl gegen einen üblichen Tag: 2× heißt doppelt so viel", Kind.FACTOR, false, 72,
+            Watched::volumeRatio),
+    YEAR_RANGE("52 Wochen", "Wo der Kurs zwischen dem Tief (links) und dem Hoch (rechts) der letzten 52 Wochen steht",
+            Kind.PICTURE, false, 84, Watched::yearPosition),
+    NEXT_DATE("Termin", "Der nächste Termin: Quartalszahlen oder Tag ohne Dividende", Kind.DATE, false, 104,
+            value -> value.nextDate().orElse(null)),
+    SINCE_ADDED("Seit Aufnahme", "Veränderung, seit der Wert auf der Liste steht", Kind.CHANGE, false, 88, Watched::sinceAdded),
+    TIME("Zeit", "Zeitpunkt des jüngsten Kurses (letzter Handel, Geld oder Brief)", Kind.TIME, false, 60, value -> time(value.price())),
+    CURRENCY("Währung", "Handelswährung", Kind.TEXT, false, 60, value -> text(value.entry().listing().currency())),
+    ALERT("Alarm", "Nächste Kursmarke mit Alarm", Kind.TEXT, false, 90, value -> null),
+    /** Only to sort by, never shown: how far a price moved, whatever the direction. */
+    MOVE("Bewegung", "Veränderung zum Vortag, egal in welche Richtung", Kind.PERCENT, false, 60, value -> {
+        BigDecimal change = changePercent(value.price());
+        return change == null ? null : change.abs();
+    }),
+    /** Only to sort by, never shown: the hints that ask for attention today. All other values keep the user's order. */
+    URGENT("Wichtigkeit", "Zuerst die Werte, die heute Aufmerksamkeit brauchen", Kind.HINT, false, 60,
+            value -> value.hint().filter(WatchHint::attention).orElse(null));
 
     /** How a frontend should align and format the raw value. */
-    public enum Kind { TEXT, PRICE, SIZE, CHANGE, PERCENT, TIME }
+    public enum Kind { TEXT, PRICE, SIZE, CHANGE, PERCENT, FACTOR, TIME, DATE, HINT, PICTURE }
 
     private final String label;
     private final String description;
     private final Kind kind;
     private final boolean defaultVisible;
     private final double defaultWidth;
-    private final BiFunction<WatchlistEntry, MarketDataSnapshot, Object> extractor;
+    private final Function<Watched, Object> extractor;
 
     QuoteColumn(String label, String description, Kind kind, boolean defaultVisible, double defaultWidth,
-                BiFunction<WatchlistEntry, MarketDataSnapshot, Object> extractor) {
+                Function<Watched, Object> extractor) {
         this.label = label;
         this.description = description;
         this.kind = kind;
@@ -85,12 +91,25 @@ public enum QuoteColumn {
         return this != NAME;
     }
 
-    /** Whether the value changes with market data, as opposed to static master data. */
-    public boolean live() {
-        return kind != Kind.TEXT;
+    /** Whether a table can show it; the others only decide an order. */
+    public boolean shown() {
+        return this != MOVE && this != URGENT;
     }
 
-    /** Whether the value comes from another part of the application, not from the entry or its price. */
+    /** Whether a list can be sorted by it; a line of prices has no order. */
+    public boolean sortable() {
+        return this != LINE;
+    }
+
+    /** Whether the value changes with market data, as opposed to static master data. */
+    public boolean live() {
+        return switch (kind) {
+            case TEXT, DATE -> false;
+            default -> true;
+        };
+    }
+
+    /** Whether the value comes from another part of the application, not from what is known about the value here. */
     public boolean supplied() {
         return this == ALERT;
     }
@@ -107,11 +126,16 @@ public enum QuoteColumn {
     }
 
     /**
-     * Raw value for sorting and display: {@link String}, {@link BigDecimal} or {@link Instant},
-     * or {@code null} when not available.
+     * Raw value for sorting and display: {@link String}, {@link BigDecimal}, {@link Instant}, {@link NextDate} or
+     * {@link WatchHint}, or {@code null} when not available.
      */
+    public Object value(Watched value) {
+        return extractor.apply(value);
+    }
+
+    /** The raw value as far as the entry and its price alone tell it. */
     public Object value(WatchlistEntry entry, MarketDataSnapshot snapshot) {
-        return extractor.apply(entry, snapshot);
+        return value(Watched.of(entry, snapshot));
     }
 
     /** Order raw values of one column; missing values always sort last. */
@@ -140,6 +164,10 @@ public enum QuoteColumn {
         return value == null || value.isBlank() ? null : value;
     }
 
+    private static Optional<Quote> quote(Watched value, Function<MarketDataSnapshot, Optional<Quote>> side) {
+        return value.price() == null ? Optional.empty() : side.apply(value.price());
+    }
+
     private static BigDecimal price(Optional<Quote> quote) {
         return quote.map(Quote::price).orElse(null);
     }
@@ -148,8 +176,7 @@ public enum QuoteColumn {
         return quote.map(Quote::size).orElse(null);
     }
 
-    private static BigDecimal value(MarketDataSnapshot snapshot,
-                                    java.util.function.Function<MarketDataSnapshot, Optional<BigDecimal>> field) {
+    private static BigDecimal value(MarketDataSnapshot snapshot, Function<MarketDataSnapshot, Optional<BigDecimal>> field) {
         return snapshot == null ? null : field.apply(snapshot).orElse(null);
     }
 
@@ -158,7 +185,7 @@ public enum QuoteColumn {
         return snapshot.last().get().price().subtract(snapshot.previousClose().get());
     }
 
-    private static BigDecimal changePercent(MarketDataSnapshot snapshot) {
+    static BigDecimal changePercent(MarketDataSnapshot snapshot) {
         BigDecimal change = change(snapshot);
         if (change == null || snapshot.previousClose().get().signum() == 0) return null;
         return change.multiply(BigDecimal.valueOf(100)).divide(snapshot.previousClose().get(), MathContext.DECIMAL64);

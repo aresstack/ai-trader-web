@@ -3,12 +3,14 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.local.background.JsonSpendingStore;
+import com.aresstack.aitrader.adapter.local.product.JsonProductMemoryStore;
 import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.background.PlainModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
+import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
@@ -42,6 +44,7 @@ final class SettingsFixture {
     final Shortcuts shortcuts;
     final TraderProfiles trader;
     final BackgroundModel background;
+    final ProductMemory products;
     final BackupDesk backups;
     final Accesses accesses;
 
@@ -57,6 +60,7 @@ final class SettingsFixture {
         trader = new TraderProfiles(new JsonTraderProfileStore(directory.resolve("trader.json")), Runnable::run);
         background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
                 BackgroundModel.Teller.silent(), Clock.systemDefaultZone());
+        products = new ProductMemory(new JsonProductMemoryStore(directory.resolve("products.json")), Runnable::run);
         backups = BackupDesk.open(directory, false);
         // Invented ones: no provider is asked and nobody's KeePass is touched.
         DataSources sources = new DataSources(Clock.systemUTC());
@@ -66,7 +70,7 @@ final class SettingsFixture {
 
     SettingsPages pages() {
         return new SettingsPages(login, accesses, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").background(background).backups(backups);
+                .notices(NoticeSettings.get(), "").products(products).background(background).backups(backups);
     }
 
     /** A broker nobody logs in to. */

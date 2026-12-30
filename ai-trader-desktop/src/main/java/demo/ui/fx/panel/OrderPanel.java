@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.OrderPreparationView;
 import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
@@ -37,6 +38,7 @@ public final class OrderPanel implements AutoCloseable {
         view.attachAccounts(context.accountOverview());
         PracticeDesk practice = context.research() == null ? null : context.research().find(PracticeDesk.class).orElse(null);
         view.attachPractice(practice);
+        if (context.research() != null) context.research().find(EventViews.class).ifPresent(events -> view.attachDates(events.ahead(workspace)));
         // A venue picked in the ticket stays local: the chart of the group keeps its own venue.
         scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);

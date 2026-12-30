@@ -96,8 +96,8 @@ final class ReplayChart extends Pane {
     private boolean uncovered = true;
     private int first, slots;
 
-    /** Whether the turnover is wanted, and whether it is there. */
-    private boolean volume = true, turnover;
+    /** Whether the turnover is wanted, and whether it is there; a chart begins with it. */
+    private boolean volume = true, turnover = true;
 
     ReplayChart() {
         getStyleClass().add("replay-chart");
