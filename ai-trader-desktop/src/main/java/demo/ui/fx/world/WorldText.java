@@ -90,6 +90,21 @@ final class WorldText {
         return String.format(Locale.GERMANY, "%+.2f %%", percent);
     }
 
+    /** A price move where there is little room, e.g. {@code "+0,8 %"}. */
+    static String rounded(double percent) {
+        return direction(percent) == 0 ? "0,0\u00a0%" : String.format(Locale.GERMANY, "%+.1f\u00a0%%", percent);
+    }
+
+    /** 1 up, -1 down, 0 when nothing of the move is left with one digit. */
+    static int direction(double percent) {
+        return Math.abs(percent) < 0.05 ? 0 : percent > 0 ? 1 : -1;
+    }
+
+    /** "heute" for the running day, else its date: "am Di. 29.12.". */
+    static String onDay(LocalDate day, LocalDate today) {
+        return day.equals(today) ? "heute" : "am " + DAY.format(day);
+    }
+
     private static String number(BigDecimal value) {
         return String.format(Locale.GERMANY, "%,.2f", value);
     }

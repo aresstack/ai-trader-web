@@ -138,15 +138,25 @@ lässt sich mit `-Daitrader.events.finviz=off` abschalten:
 - Jeder Wert trägt den Zeitraum, zu dem er gehört: Der Wert „zuvor“ gehört zum Monat oder Quartal
   davor. Nennt die Seite nur „Q4“, ist das letzte vierte Quartal gemeint, das bei der
   Veröffentlichung schon begonnen hatte.
-- Berichtstermine und Ex-Tage: eine Anfrage je Börsentag und Seite (50 Zeilen je Seite),
-  Wirtschaftsdaten: eine Anfrage je Woche. Wochenenden werden nicht abgefragt.
+- Berichtstermine und Ex-Tage: eine Anfrage je Börsentag, Wirtschaftsdaten: eine Anfrage je Woche.
+  Wochenenden werden nicht abgefragt.
+- **Volle Tage:** Eine Seite zeigt höchstens 50 Zeilen ihres Tages, eine Seitennummer in der Adresse bleibt ohne
+  Wirkung (geprüft am 2026-12-30). In der Berichtszeit sind es 100 bis 200 Firmen am Tag. Die Seite sortiert aber nach jeder
+  ihrer Spalten, und deshalb wird ein voller Tag in mehreren Reihenfolgen gelesen, bis jede Zeile einmal da war: bei Berichten bis
+  zu acht, die größten Firmen zuerst, bei Dividenden bis zu vier. Zuerst kommen die größten Firmen aller Tage, dann der Rest,
+  nächste Tage zuerst.
+- Ein Tag, von dem nicht jede Zeile gelesen ist, gilt nie als bekannt (`EventFeed.gaps`). Fehlt eine Firma dort, sagt die Order
+  „Wann die nächsten Quartalszahlen kommen, ist nicht bekannt“ und gibt keine Entwarnung.
 - Zwischen zwei Anfragen liegen 1,5 Sekunden, je Abruf höchstens 24 Anfragen. Ein längerer
-  Zeitraum füllt sich in mehreren Abrufen, nächste Tage zuerst; die Ansicht setzt nach 90
-  Sekunden fort.
+  Zeitraum füllt sich in mehreren Abrufen, nächste Tage zuerst; der nächste folgt nach 90 Sekunden. Der erste
+  Durchgang vor der Berichtszeit braucht rund 130 Anfragen und ist nach gut zehn Minuten fertig.
 - Eine gelesene Seite wird erst wieder geholt, wenn sich ihr Inhalt ändern kann: heutige und
   gestrige Berichtstermine und die laufende Wirtschaftswoche nach einer Stunde, künftige Tage nach
   zwölf Stunden, Ex-Tage nach einem Tag, vergangene Tage nicht mehr, sobald sie drei Tage alt
-  gelesen wurden. Die Zeitpunkte stehen in `research/events/finviz-fetches.properties`.
+  gelesen wurden. Der Rest eines vollen Tages folgt seltener: heute und gestern nach zweieinhalb Stunden, sonst einmal am
+  Tag. Die Zeitpunkte stehen in `research/events/finviz-fetches.properties`.
+- Zu einem Bericht nennt die Seite auch, wie der Kurs am ersten Handelstag danach reagiert hat
+  (`EventDetails.Earnings.reaction`). Übernommen wird die Zahl erst, wenn dieser Tag vorbei ist.
 - Lehnt Finviz ab (HTTP 403 oder 429), ruht der Abruf 30 Minuten. Bricht ein Abruf mittendrin ab, bleibt das
   Gelesene und der Kalender meldet „Abruf unvollständig“. Bei jedem Fehler bleibt der
   letzte gültige Stand stehen und der Kalender nennt den Grund.

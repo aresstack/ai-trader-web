@@ -89,8 +89,8 @@ class DemoBrokerTest {
     @Test void inventedFundsAreFoundByNameAndIsinAndCarryMasterDataForThemselvesOnly() {
         DemoBroker broker = connected();
         List<Instrument> world = broker.instrumentSearchPort().search("MSCI World");
-        assertEquals(4, world.size());
-        assertTrue(world.stream().allMatch(fund -> fund.name().startsWith("Demo ") && fund.name().contains("UCITS")));
+        assertEquals(5, world.size());
+        assertTrue(world.stream().allMatch(fund -> fund.name().matches("(Demo|Muster) .*UCITS.*")));
         for (DemoEtfs.Fund fund : DemoEtfs.all()) {
             String isin = fund.instrument().isin();
             assertTrue(isin.startsWith("XX") && Isin.valid(isin), isin);
@@ -193,6 +193,34 @@ class DemoBrokerTest {
         broker.shutdown();
     }
 
+    /** Whoever tries the program without a login sees every kind of rating, and the reason behind each. */
+    @Test void everyRatingHasAReasonAndMostHousesARecord() {
+        DemoBroker broker = connected();
+        java.util.Set<com.aresstack.aitrader.domain.Trend> verdicts = new java.util.HashSet<>(), targets = new java.util.HashSet<>();
+        for (DemoCompanies.Company company : DemoCompanies.everywhere()) {
+            AnalystOpinions opinions = broker.securityInfoPort().collectAnalysts(company.isin());
+            for (var rating : opinions.ratings()) {
+                verdicts.add(rating.ratingTrend());
+                targets.add(rating.targetTrend());
+                assertTrue(rating.note().contains(company.instrument().name()), rating.note());
+                var report = broker.securityInfoPort().collectReport(company.isin(), rating);
+                assertTrue(report.of(rating) && report.text().endsWith("frei erfunden.") && !report.disclosure().isEmpty(), rating.note());
+                assertEquals(5, report.house().others().size());
+                assertTrue(report.house().others().stream().allMatch(other -> DemoCompanies.byIsin(other.code()).isPresent() && !other.code().equals(company.isin())),
+                        "a click on another call opens another invented share");
+            }
+        }
+        assertTrue(verdicts.containsAll(List.of(com.aresstack.aitrader.domain.Trend.UP, com.aresstack.aitrader.domain.Trend.DOWN, com.aresstack.aitrader.domain.Trend.SAME,
+                com.aresstack.aitrader.domain.Trend.NEW)), verdicts.toString());
+        assertTrue(targets.containsAll(List.of(com.aresstack.aitrader.domain.Trend.UP, com.aresstack.aitrader.domain.Trend.DOWN, com.aresstack.aitrader.domain.Trend.SAME)),
+                targets.toString());
+        DemoCompanies.Company company = DemoCompanies.all().getFirst();
+        var houses = broker.securityInfoPort().compareHouses(company.isin(), broker.securityInfoPort().collectAnalysts(company.isin()).ratings().getFirst());
+        assertEquals(7, houses.houses().size(), "one of the eight is not counted, as it happens");
+        assertFalse(houses.explanation().isEmpty());
+        broker.shutdown();
+    }
+
     @Test void companyFiguresAndAnalystsExistForDemoCompaniesOnly() {
         DemoBroker broker = connected();
         DemoCompanies.Company company = DemoCompanies.byInstrumentId("DEMO-A").orElseThrow();
@@ -202,9 +230,11 @@ class DemoBrokerTest {
         assertTrue(fundamentals.labels().containsAll(List.of("Umsatz", "Ergebnis je Aktie", "KGV", "Dividendenrendite")));
         assertEquals(7, fundamentals.periods().size(), "five reported years, the running one and the next");
         assertEquals(5, fundamentals.dividends().size());
+        assertTrue(fundamentals.sections().stream().map(com.aresstack.aitrader.domain.InfoSection::title).toList().containsAll(SecurityFundamentals.OWN_SECTIONS),
+                "owners, people, holdings and how the estimates moved");
         AnalystOpinions analysts = broker.securityInfoPort().collectAnalysts(company.isin());
         assertTrue(analysts.available());
-        assertEquals(5, analysts.ratings().size());
+        assertEquals(8, analysts.ratings().size());
         assertEquals(analysts.derived().orElseThrow().averageTarget(), analysts.provider().orElseThrow().averageTarget());
 
         SecurityFundamentals unknown = broker.securityInfoPort().collectFundamentals("DE0007164600");

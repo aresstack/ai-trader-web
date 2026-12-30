@@ -13,7 +13,6 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
@@ -27,20 +26,15 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -50,17 +44,13 @@ import java.util.function.Predicate;
  * and what is behind it. Venues whose price cannot be had now stand below, greyed.
  */
 final class VenueTable {
-    /** While the pointer moves over the rows they keep their places, so that nobody clicks on a venue that has just moved there. */
-    private static final Duration STEADY = Duration.ofSeconds(3);
-
     private final TableView<VenueOffer> table = new TableView<>();
+    private final SteadyRows<VenueOffer> rows = new SteadyRows<>(table, offer -> offer.listing().id());
     private final ZoneId zone;
     private final TableColumn<VenueOffer, String> total;
     private Consumer<VenueOffer> onTaken = offer -> { }, onOpened = offer -> { };
     private Predicate<VenueOffer> filter = offer -> true;
     private VenueOffers.Answer answer;
-    private boolean updating;
-    private long moved = System.nanoTime() - STEADY.toNanos();
 
     /** @param menu the menu of a row; the row it was opened on is the selected one of {@link #clicked()} */
     VenueTable(Node placeholder, ContextMenu menu, ZoneId zone) {
@@ -68,31 +58,31 @@ final class VenueTable {
         table.setId("exchange-comparison");
         table.getStyleClass().add("exchange-table");
         table.setPlaceholder(placeholder);
-        TableColumn<VenueOffer, String> venue = column("venue", "Börse", offer -> offer.listing().venue(), offer -> Optional.of(offer.listing().venue()), this::named);
-        total = column("total", "Kosten", this::total, offer -> offer.value().flatMap(OrderValue::amount).map(Money::amount), null);
+        TableColumn<VenueOffer, String> venue = SteadyRows.column("venue", "Börse", offer -> offer.listing().venue(), offer -> Optional.of(offer.listing().venue()), this::named);
+        total = SteadyRows.column("total", "Kosten", this::total, offer -> offer.value().flatMap(OrderValue::amount).map(Money::amount), null);
         for (TableColumn<VenueOffer, String> strong : List.of(venue, total)) strong.getStyleClass().add("venue-strong");
-        TableColumn<VenueOffer, String> behind = column("behind", "Unterschied", this::behind, offer -> offer.behind().map(Money::amount), null);
-        TableColumn<VenueOffer, String> bid = column("bid", "Geld", offer -> price(offer, offer.quote().bid()), offer -> offer.quote().bid().map(Quote::price),
+        TableColumn<VenueOffer, String> behind = SteadyRows.column("behind", "Unterschied", this::behind, offer -> offer.behind().map(Money::amount), null);
+        TableColumn<VenueOffer, String> bid = SteadyRows.column("bid", "Geld", offer -> price(offer, offer.quote().bid()), offer -> offer.quote().bid().map(Quote::price),
                 (cell, offer) -> marked(cell, "venue-side", offer != null && !buy()));
-        TableColumn<VenueOffer, String> ask = column("ask", "Brief", offer -> price(offer, offer.quote().ask()), offer -> offer.quote().ask().map(Quote::price),
+        TableColumn<VenueOffer, String> ask = SteadyRows.column("ask", "Brief", offer -> price(offer, offer.quote().ask()), offer -> offer.quote().ask().map(Quote::price),
                 (cell, offer) -> marked(cell, "venue-side", offer != null && buy()));
-        TableColumn<VenueOffer, String> spread = column("spread", "Spanne", offer -> text(offer.quote().spreadPercent(), QuoteText::percent), offer -> offer.quote().spreadPercent(), null);
-        TableColumn<VenueOffer, String> session = column("session", "Handel", this::session, offer -> offer.session().changes(), null);
-        TableColumn<VenueOffer, String> age = column("age", "Stand", this::age, offer -> offer.priceTime().map(time -> Duration.between(time, now())), null);
-        TableColumn<VenueOffer, String> change = column("change", "Heute", offer -> text(offer.quote().changePercent(), QuoteText::signedPercent), offer -> offer.quote().changePercent(),
+        TableColumn<VenueOffer, String> spread = SteadyRows.column("spread", "Spanne", offer -> text(offer.quote().spreadPercent(), QuoteText::percent), offer -> offer.quote().spreadPercent(), null);
+        TableColumn<VenueOffer, String> session = SteadyRows.column("session", "Handel", this::session, offer -> offer.session().changes(), null);
+        TableColumn<VenueOffer, String> age = SteadyRows.column("age", "Stand", this::age, offer -> offer.priceTime().map(time -> Duration.between(time, now())), null);
+        TableColumn<VenueOffer, String> change = SteadyRows.column("change", "Heute", offer -> text(offer.quote().changePercent(), QuoteText::signedPercent), offer -> offer.quote().changePercent(),
                 (cell, offer) -> {
                     int sign = offer == null ? 0 : offer.quote().changePercent().map(value -> value.setScale(2, java.math.RoundingMode.HALF_UP).signum()).orElse(0);
                     marked(cell, "price-up", sign > 0);
                     marked(cell, "price-down", sign < 0);
                 });
         Function<VenueOffer, Optional<BigDecimal>> traded = offer -> offer.quote().snapshot().flatMap(snapshot -> snapshot.dayVolume());
-        TableColumn<VenueOffer, String> volume = column("volume", "Umsatz", offer -> text(traded.apply(offer), QuoteText::volume), traded, null);
+        TableColumn<VenueOffer, String> volume = SteadyRows.column("volume", "Umsatz", offer -> text(traded.apply(offer), QuoteText::volume), traded, null);
         Function<VenueOffer, Optional<Money>> fees = offer -> offer.value().flatMap(value -> value.fee().total());
-        TableColumn<VenueOffer, String> fee = column("fee", "Gebühr", offer -> text(fees.apply(offer), QuoteText::money), offer -> fees.apply(offer).map(Money::amount), null);
-        TableColumn<VenueOffer, String> bidSize = column("bid-size", "Stück Geld", offer -> text(size(offer.quote().bid()), QuoteText::volume), offer -> size(offer.quote().bid()), null);
-        TableColumn<VenueOffer, String> askSize = column("ask-size", "Stück Brief", offer -> text(size(offer.quote().ask()), QuoteText::volume), offer -> size(offer.quote().ask()), null);
-        TableColumn<VenueOffer, String> last = column("last", "Letzter", offer -> price(offer, offer.quote().last()), offer -> offer.quote().last().map(Quote::price), null);
-        TableColumn<VenueOffer, String> currency = column("currency", "Währung", offer -> offer.quote().currency(), offer -> Optional.ofNullable(offer.quote().currency()), null);
+        TableColumn<VenueOffer, String> fee = SteadyRows.column("fee", "Gebühr", offer -> text(fees.apply(offer), QuoteText::money), offer -> fees.apply(offer).map(Money::amount), null);
+        TableColumn<VenueOffer, String> bidSize = SteadyRows.column("bid-size", "Stück Geld", offer -> text(size(offer.quote().bid()), QuoteText::volume), offer -> size(offer.quote().bid()), null);
+        TableColumn<VenueOffer, String> askSize = SteadyRows.column("ask-size", "Stück Brief", offer -> text(size(offer.quote().ask()), QuoteText::volume), offer -> size(offer.quote().ask()), null);
+        TableColumn<VenueOffer, String> last = SteadyRows.column("last", "Letzter", offer -> price(offer, offer.quote().last()), offer -> offer.quote().last().map(Quote::price), null);
+        TableColumn<VenueOffer, String> currency = SteadyRows.column("currency", "Währung", offer -> offer.quote().currency(), offer -> Optional.ofNullable(offer.quote().currency()), null);
         table.getColumns().addAll(List.of(venue, total, behind, bid, ask, spread, session, age, volume, change, fee, bidSize, askSize, last, currency));
         TableColumns.of(table, "venues").fills(venue, 165).always(total).together(bid, ask).optional(behind, spread, session, age, change, volume, fee, last)
                 .together(bidSize, askSize).optional(currency)
@@ -107,12 +97,7 @@ final class VenueTable {
                 .explain(fee, "Gebühr dieser Order nach dem Tarif deiner Bank").explain(last, "Kurs des letzten Umsatzes")
                 .explain(bidSize, "Stückzahl zum Geldkurs").explain(askSize, "Stückzahl zum Briefkurs")
                 .install();
-        table.setSortPolicy(ignored -> {
-            arrange(false);
-            return true;
-        });
         table.setRowFactory(ignored -> new Row(menu));
-        table.addEventFilter(MouseEvent.MOUSE_MOVED, event -> moved = System.nanoTime());
         table.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) clicked().ifPresent(onOpened);
         });
@@ -159,32 +144,28 @@ final class VenueTable {
     }
 
     Optional<VenueOffer> clicked() {
-        return Optional.ofNullable(table.getSelectionModel().getSelectedItem());
+        return rows.selected();
     }
 
     void setFilter(Predicate<VenueOffer> shown) {
         filter = Objects.requireNonNull(shown, "shown");
-        arrange(false);
+        fill();
     }
 
     /** @param selected the venue the other windows are at; its row is marked. Null leaves the mark where it is. */
     void show(VenueOffers.Answer result, ListingId selected) {
         answer = result;
         total.setText(result == null || result.order().buy() ? "Kosten" : "Erlös");
-        arrange(System.nanoTime() - moved < STEADY.toNanos());
-        if (selected != null) select(selected);
+        fill();
+        select(selected);
     }
 
     void select(ListingId id) {
-        if (id == null) return;
-        boolean before = updating;
-        updating = true;
-        try {
-            table.getItems().stream().filter(row -> row.listing().id().equals(id)).findFirst().ifPresentOrElse(table.getSelectionModel()::select,
-                    table.getSelectionModel()::clearSelection);
-        } finally {
-            updating = before;
-        }
+        if (id != null) rows.select(id);
+    }
+
+    private void fill() {
+        rows.show(answer == null ? List.of() : answer.rows().stream().filter(filter).toList());
     }
 
     private boolean buy() {
@@ -195,70 +176,15 @@ final class VenueTable {
         return answer.at();
     }
 
-    /** The venues in the order the user has asked for, else as the answer ranks them. */
-    private void arrange(boolean steady) {
-        if (updating) return;
-        updating = true;
-        try {
-            ListingId kept = clicked().map(row -> row.listing().id()).orElse(null);
-            List<VenueOffer> rows = new ArrayList<>(answer == null ? List.of() : answer.rows().stream().filter(filter).toList());
-            if (!steady || !stay(rows)) sort(rows);
-            table.getItems().setAll(rows);
-            if (kept != null) select(kept);
-        } finally {
-            updating = false;
-        }
-    }
-
-    /** Puts the rows where they are now; false when others are to be shown. */
-    private boolean stay(List<VenueOffer> rows) {
-        Map<ListingId, Integer> places = new HashMap<>();
-        for (int k = 0; k < table.getItems().size(); k++) places.put(table.getItems().get(k).listing().id(), k);
-        if (places.size() != rows.size() || rows.stream().anyMatch(row -> !places.containsKey(row.listing().id()))) return false;
-        rows.sort(Comparator.comparing(row -> places.get(row.listing().id())));
-        return true;
-    }
-
-    private void sort(List<VenueOffer> rows) {
-        if (table.getSortOrder().isEmpty()) return;
-        TableColumn<VenueOffer, ?> column = table.getSortOrder().getFirst();
-        if (column.getUserData() instanceof Sorting sorting) rows.sort(sorting.by(column.getSortType() == TableColumn.SortType.DESCENDING));
-    }
-
-    @FunctionalInterface
-    private interface Sorting {
-        Comparator<VenueOffer> by(boolean descending);
-    }
-
-    /** What has no value stands below, whichever way it is sorted. */
-    private static <C extends Comparable<? super C>> Sorting sorting(Function<VenueOffer, Optional<C>> value) {
-        return descending -> (left, right) -> {
-            Optional<C> one = value.apply(left), other = value.apply(right);
-            if (one.isEmpty() || other.isEmpty()) return Boolean.compare(one.isEmpty(), other.isEmpty());
-            return descending ? other.get().compareTo(one.get()) : one.get().compareTo(other.get());
-        };
-    }
-
-    private <C extends Comparable<? super C>> TableColumn<VenueOffer, String> column(String id, String title, Function<VenueOffer, String> text,
-                                                                                      Function<VenueOffer, Optional<C>> sorted, BiConsumer<TableCell<VenueOffer, String>, VenueOffer> look) {
-        TableColumn<VenueOffer, String> column = new TableColumn<>(title);
-        column.setId(id);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(text.apply(cell.getValue())));
-        column.setUserData(sorting(sorted));
-        column.setCellFactory(ignored -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty ? null : item);
-                if (look != null) look.accept(this, empty || getTableRow() == null ? null : getTableRow().getItem());
-            }
-        });
-        return column;
-    }
-
     // ---- what stands in the cells ----
 
     private void named(TableCell<VenueOffer, String> cell, VenueOffer offer) {
-        if (offer == null || !offer.direct()) {
+        direct(cell, offer != null && offer.direct());
+    }
+
+    /** Behind the name of a venue: whether trading there means trading with the issuer or a partner of the bank. */
+    static void direct(TableCell<?, String> cell, boolean marked) {
+        if (!marked) {
             cell.setGraphic(null);
             return;
         }

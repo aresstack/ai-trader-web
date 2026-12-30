@@ -30,7 +30,10 @@ import java.util.function.BooleanSupplier;
 
 /** Prices of this moment, dates of the calendar, exchange and interest rates for the few securities that stand out. */
 final class MarketFacts implements IdeaFacts {
-    private static final Set<EventKind> COMPANY = EnumSet.of(EventKind.EARNINGS_RELEASE, EventKind.EX_DIVIDEND, EventKind.GENERAL_MEETING);
+    /** After these the price can stand far from where the idea has put its stop and its target. */
+    private static final Set<EventKind> CRITICAL = EnumSet.of(EventKind.EARNINGS_RELEASE, EventKind.STOCK_SPLIT, EventKind.CAPITAL_MEASURE);
+    private static final Set<EventKind> COMPANY = EnumSet.of(EventKind.EARNINGS_RELEASE, EventKind.EX_DIVIDEND, EventKind.GENERAL_MEETING,
+            EventKind.STOCK_SPLIT, EventKind.CAPITAL_MEASURE);
 
     private final MarketOverview overview;
     private final BooleanSupplier connected;
@@ -77,7 +80,7 @@ final class MarketFacts implements IdeaFacts {
         List<IdeaDate> dates = new ArrayList<>();
         if (!names.isEmpty()) {
             for (CalendarEntry entry : calendar.entries(EventQuery.between(from, to).ofKinds(COMPANY).forSubjects(names))) {
-                add(dates, entry.timing().date(), title(entry.kind()), entry.kind() == EventKind.EARNINGS_RELEASE);
+                add(dates, entry.timing().date(), title(entry), CRITICAL.contains(entry.kind()));
             }
         }
         // The next decision about interest rates moves everything; the others are the calendar's business.
@@ -94,11 +97,13 @@ final class MarketFacts implements IdeaFacts {
         if (day != null && dates.stream().noneMatch(known -> known.day().equals(day) && known.title().equals(title))) dates.add(new IdeaDate(day, title, critical));
     }
 
-    private static String title(EventKind kind) {
-        return switch (kind) {
+    private static String title(CalendarEntry entry) {
+        return switch (entry.kind()) {
             case EARNINGS_RELEASE -> "Quartalszahlen";
             case EX_DIVIDEND -> "Dividendenabschlag";
-            default -> kind.label();
+            // "Aktiensplit 5:1" says more than the kind of the date.
+            case STOCK_SPLIT, CAPITAL_MEASURE -> entry.timing().rawText().isBlank() ? entry.kind().label() : entry.timing().rawText();
+            default -> entry.kind().label();
         };
     }
 

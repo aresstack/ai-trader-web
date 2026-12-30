@@ -4,7 +4,9 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.shell.PerspectiveHost;
@@ -39,6 +41,7 @@ public final class ViewTools {
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the window as view_list and view_open give it, "
                 + "e.g. chart-3, or its kind, e.g. news; of several of that kind the one in front is meant.",
                 DeskTool.Kind.TEXT, true);
+        toolbox.topic(ToolTopic.of("view", "the windows of the program and its settings: open, read, set, press, point at something, show how something is done", ""));
         toolbox.register(DeskTool.of("view_list",
                         "The windows of the active perspective (id, kind, title, instrument, whether on screen), the "
                                 + "kinds of window that can be opened, and the perspectives. Start here when you want to "
@@ -132,6 +135,7 @@ public final class ViewTools {
             if (state.panels().isEmpty()) text.append("  keine\n");
             for (PanelState panel : state.panels()) {
                 text.append("  ").append(panel.panelId()).append(" · ").append(panel.kind().id()).append(" · ").append(panel.kind().label());
+                if (panel.settings() instanceof PanelSettings.CompanySettings company) text.append(", Reiter ").append(company.tab().label());
                 hands.security(state, panel).ifPresent(name -> text.append(" · ").append(name));
                 if (panel.kind().instrumentBound()) text.append(" · ").append(link(panel));
                 text.append(Stagehand.onScreen(state, panel) ? " · zu sehen" : " · nicht zu sehen");
@@ -142,7 +146,8 @@ public final class ViewTools {
             for (PanelKind kind : PanelKind.values()) {
                 if (!kind.inMenu() || !host.offers(kind)) continue;
                 text.append("  ").append(kind.id()).append(" · ").append(kind.label());
-                if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
+                if (kind != kind.window()) text.append(" · ein Reiter im Fenster ").append(kind.window().label());
+                else if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
                 text.append('\n');
             }
             text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Instrument, beide auch für view_set. "

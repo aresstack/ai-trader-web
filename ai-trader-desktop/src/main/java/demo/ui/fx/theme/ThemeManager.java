@@ -37,7 +37,7 @@ public final class ThemeManager {
     private final String trading = Theme.class.getResource("trading.css").toExternalForm();
     /** One stylesheet per research feature, so parallel work on them never meets in one file. */
     private final List<String> research = java.util.stream.Stream.of("screener", "sectors", "events", "news", "etf", "quotes", "insight", "daily",
-                    "today", "alerts", "pullback", "ideas", "journal", "school", "lab", "briefing", "trader", "product", "watchlist", "finder",
+                    "today", "alerts", "pullback", "ideas", "journal", "school", "lab", "briefing", "company", "trader", "product", "watchlist", "finder",
                     "sources", "volatility", "evidence")
             .map(name -> Theme.class.getResource("research-" + name + ".css").toExternalForm()).toList();
     private boolean watchingWindows;

@@ -17,7 +17,6 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
@@ -332,8 +331,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         latest.setOnAction(event -> chart.resetView());
         styleButton.setId("chart-styles");
         javafx.scene.control.ContextMenu styleMenu = new javafx.scene.control.ContextMenu();
-        styleMenu.getItems().addAll(radioItems("", styles, List.of(ChartStyle.values())));
-        demo.ui.fx.present.AdvisorMay.open(styleButton, styleMenu).setOnAction(event -> styleMenu.show(styleButton, javafx.geometry.Side.BOTTOM, 0, 0));
+        demo.ui.fx.present.AdvisorMay.open(styleButton, () -> radioItems(styles, List.of(ChartStyle.values()))).setOnAction(event -> {
+            styleMenu.getItems().setAll(radioItems(styles, List.of(ChartStyle.values())));
+            styleMenu.show(styleButton, javafx.geometry.Side.BOTTOM, 0, 0);
+        });
         // The picker stays the selection model but is not shown; header and footer mirror it.
         picker.setVisible(false);
         picker.setManaged(false);
@@ -353,7 +354,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         javafx.scene.layout.HBox.setHgrow(status, javafx.scene.layout.Priority.SOMETIMES);
         indicatorButton.setId("chart-indicators");
         indicatorPopup.setOnChange(this::indicatorsChanged);
-        indicatorPopup.setAvailable(this::fundamentalAvailable);
+        indicatorPopup.setAvailable(this::available);
         indicatorButton.setOnAction(event -> {
             loadFundamentals(false);
             indicatorPopup.show(indicatorButton, List.copyOf(indicators));
@@ -495,6 +496,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return fundamentals;
     }
 
+    /** Every indicator can be chosen; only a company figure this security does not have cannot. */
+    private boolean available(com.aresstack.aitrader.analysis.indicator.IndicatorType type) {
+        return !type.fundamental() || fundamentalAvailable(type);
+    }
+
     private boolean fundamentalAvailable(com.aresstack.aitrader.analysis.indicator.IndicatorType type) {
         return com.aresstack.aitrader.analysis.indicator.FundamentalIndicators.available(type, fundamentals);
     }
@@ -532,7 +538,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                     fundamentals = history;
                     fundamentalsLoaded = true;
                     rebuildQuickBar();
-                    indicatorPopup.setAvailable(this::fundamentalAvailable);
+                    indicatorPopup.setAvailable(this::available);
                     if (indicators.stream().anyMatch(spec -> spec.type().fundamental())) recomputeIndicators();
                 });
                 if (fetch) source.ensureFundamentals(isin);
@@ -914,6 +920,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         ask.setOnAction(event -> onAskAdvisor.accept(match));
         items.add(ask);
         if (patternRecords != null) items.add(patternRecords.item(match, candlePeriod()));
+        items.add(demo.ui.fx.ui.Terms.question(match.kind().label()));
         items.add(new SeparatorMenuItem());
         String id = demo.ui.fx.chart.PatternLayer.id(match);
         List<demo.ui.fx.chart.GlowLayer.Highlight> glowing = chart.glow().highlights().stream().filter(highlight ->
@@ -1391,7 +1398,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 toggle.setSelected(toggle.getUserData() == ranges.getValue()));
         syncPills.run();
         ranges.valueProperty().addListener((observable, oldValue, value) -> syncPills.run());
-        periodChip.setItems(() -> radioItems("", periods, List.of(AggregationPeriod.values())));
+        periodChip.setItems(() -> radioItems(periods, List.of(AggregationPeriod.values())));
         Runnable syncPeriod = () -> periodChip.setValue(demo.ui.fx.chart.ChartLabels.period(periods.getValue()));
         syncPeriod.run();
         periods.valueProperty().addListener((observable, oldValue, value) -> syncPeriod.run());
@@ -1432,11 +1439,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         items.add(new SeparatorMenuItem());
         items.addAll(tradeItems());
         items.add(new SeparatorMenuItem());
-        items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
-        // Interval and trading venue are here as well, so they stay reachable when a narrow window has no room for their chips.
-        javafx.scene.control.Menu interval = new javafx.scene.control.Menu("Intervall");
-        interval.getItems().addAll(radioItems("", periods, List.of(AggregationPeriod.values())));
-        items.add(interval);
+        // Range, interval and trading venue are here as well, so they stay reachable when a narrow window has no room for their chips.
+        items.add(choice("Zeitraum", ranges, List.of(ChartRange.values())));
+        items.add(choice("Intervall", periods, List.of(AggregationPeriod.values())));
         javafx.scene.control.Menu venue = new javafx.scene.control.Menu("Handelsplatz");
         for (Listing candidate : picker.listings()) {
             RadioMenuItem item = new RadioMenuItem(InstrumentText.listing(candidate));
@@ -2040,6 +2045,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             // The volume has no parameters and its bars keep the colours of rising and falling candles.
             if (spec.equals(VOLUME)) menu.getItems().addAll(toggle, remove);
             else menu.getItems().addAll(edit, colour, toneMenu(spec), new javafx.scene.control.SeparatorMenuItem(), toggle, remove);
+            menu.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), demo.ui.fx.ui.Terms.question(spec.type().label()));
         };
         rebuild.run();
         menu.setOnShowing(event -> rebuild.run());
@@ -2252,16 +2258,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         choose.setOnAction(event -> search.textField().requestFocus());
         items.add(choose);
         items.add(new SeparatorMenuItem());
-        items.addAll(radioItems("Darstellung: ", styles, List.of(ChartStyle.values())));
+        items.add(choice("Darstellung", styles, List.of(ChartStyle.values())));
+        items.add(choice("Zeitraum", ranges, List.of(ChartRange.values())));
+        items.add(choice("Intervall", periods, List.of(AggregationPeriod.values())));
+        items.add(new SeparatorMenuItem());
         CheckMenuItem showVolume = new CheckMenuItem("Volumen anzeigen");
         showVolume.selectedProperty().bindBidirectional(volume.selectedProperty());
         items.add(showVolume);
-        items.add(new SeparatorMenuItem());
         items.addAll(tradeItems());
-        items.add(new SeparatorMenuItem());
-        items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
-        items.add(new SeparatorMenuItem());
-        items.addAll(radioItems("Intervall: ", periods, List.of(AggregationPeriod.values())));
         items.add(new SeparatorMenuItem());
         items.add(demo.ui.fx.export.ExportActions.item("Kursdaten als CSV exportieren …", this::exportCandles));
         items.add(demo.ui.fx.export.ExportActions.item("Chart drucken …", this::printChart));
@@ -2375,26 +2379,26 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private static final java.time.format.DateTimeFormatter CANDLE_TIME =
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
-    private <T> List<MenuItem> radioItems(String prefix, ComboBox<T> source, List<T> allValues) {
+    /** A submenu with all values of a choice: flat, range, interval and style alone would fill a small screen. */
+    private static <T> javafx.scene.control.Menu choice(String name, ComboBox<T> source, List<T> allValues) {
+        javafx.scene.control.Menu menu = new javafx.scene.control.Menu(name);
+        menu.getItems().addAll(radioItems(source, allValues));
+        return menu;
+    }
+
+    /** The values as they stand now; every menu is made anew when it opens. */
+    private static <T> List<MenuItem> radioItems(ComboBox<T> source, List<T> allValues) {
         ToggleGroup group = new ToggleGroup();
-        List<RadioMenuItem> items = new ArrayList<>();
+        List<MenuItem> items = new ArrayList<>();
         for (T value : allValues) {
-            RadioMenuItem item = new RadioMenuItem(prefix + source.getConverter().toString(value));
+            RadioMenuItem item = new RadioMenuItem(source.getConverter().toString(value));
             item.setToggleGroup(group);
+            item.setDisable(!source.getItems().contains(value));
+            item.setSelected(value.equals(source.getValue()));
             item.setOnAction(event -> source.setValue(value));
             items.add(item);
         }
-        Runnable sync = () -> {
-            for (int i = 0; i < items.size(); i++) {
-                T value = allValues.get(i);
-                items.get(i).setDisable(!source.getItems().contains(value));
-                items.get(i).setSelected(value.equals(source.getValue()));
-            }
-        };
-        sync.run();
-        source.valueProperty().addListener((observable, oldValue, value) -> sync.run());
-        source.getItems().addListener((ListChangeListener<T>) change -> sync.run());
-        return new ArrayList<>(items);
+        return items;
     }
 
     private void configureRangeAndPeriod() {

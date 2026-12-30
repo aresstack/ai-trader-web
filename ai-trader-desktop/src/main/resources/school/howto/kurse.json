@@ -194,11 +194,13 @@
   {
     "id": "kurs-woher",
     "question": "Woher kommt der angezeigte Kurs?",
-    "also": ["Kursquelle", "stimmt der Kurs", "verschiedene Kurse vergleichen", "welche Quelle"],
+    "also": ["Kursquelle", "Kursquellen", "stimmt der Kurs", "Kurs prüfen", "verschiedene Kurse vergleichen", "welche Quelle", "warum dieser Handelsplatz"],
     "window": "quote_sources",
-    "answer": "Das Fenster „Kursquellen“ zeigt für einen Wert alle Quellen mit Kurs, Alter und einer Note für die Qualität.\nWeicht eine Quelle stark ab, ist sie meistens einfach veraltet.",
+    "answer": "Klick im Fenster „Kurse“ ganz unten auf die Uhrzeit. Dann steht da, wer den Kurs macht, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.\nBei einem Optionsschein kommt die Aktie dahinter dazu, denn an ihr hängt sein Preis. Weicht ein Kurs ab, ist er meistens einfach alt.",
     "steps": [
-      {"say": "Je besser die Note, desto eher kannst du dem Kurs trauen.", "do": [{"open": {"window": "quote_sources"}}, {"point": {"window": "quote_sources", "target": "Note"}}]}
+      {"say": "Ein Klick auf die Uhrzeit unter dem Kurs zeigt, woher er kommt.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Kurs von"}}]},
+      {"say": "Hier steht, wer den Kurs macht. Darunter, wie alt er ist und warum gerade dieser Platz gezeigt wird.", "do": [{"open": {"window": "quote_sources"}}, {"point": {"window": "quote_sources", "target": "Woher?"}}]},
+      {"say": "In dieser Spalte siehst du, wie weit die anderen davon weg sind. Ein Klick auf einen Platz übernimmt ihn in Chart und Order.", "do": [{"point": {"window": "quote_sources", "target": "Abweichung"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -240,7 +242,7 @@
     "question": "Wie verschiebe ich einen Wert in eine andere Watchlist?",
     "also": ["Aktie verschieben", "in andere Liste", "Verschieben nach", "mehrere Werte verschieben", "Wert kopieren"],
     "window": "watchlist",
-    "answer": "Klick mit der rechten Maustaste auf die Zeile und wähl unter „Verschieben nach“ die Liste. Mehrere markierte Zeilen gehen zusammen mit.\nSoll der Wert auf beiden Listen stehen, setz stattdessen unter „Watchlist“ den Haken. Strg+Z macht alles rückgängig.",
+    "answer": "Klick mit der rechten Maustaste auf die Zeile und wähl unter „Verschieben nach“ die Liste. Mehrere markierte Zeilen gehen zusammen mit. Sind beide Listen offen, zieh die Zeile einfach hinüber.\nSoll der Wert auf beiden Listen stehen, setz stattdessen unter „Watchlist“ den Haken, oder halte beim Ziehen Strg gedrückt. Strg+Z macht alles rückgängig.",
     "steps": [
       {"say": "Ein Rechtsklick auf eine Zeile zeigt „Watchlist“ zum Ankreuzen und „Verschieben nach“ zum Umziehen.", "do": [{"open": {"window": "watchlist"}}]}
     ],
@@ -249,7 +251,7 @@
   {
     "id": "watchlist-anlegen",
     "question": "Wie lege ich eine zweite Watchlist an?",
-    "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen", "Gruppen in der Watchlist"],
+    "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen"],
     "window": "watchlist",
     "answer": "Klick in der Watchlist auf die drei Punkte und dann auf „Neue Watchlist …“. Umbenennen und Löschen stehen im selben Menü.\nZwischen den Listen wechselst du oben mit der Auswahl.",
     "steps": [
@@ -258,13 +260,35 @@
     "lesson": "programm/watchlist"
   },
   {
+    "id": "watchlist-gruppen",
+    "question": "Wie ordne ich meine Watchlist in Gruppen?",
+    "also": ["Gruppen in der Watchlist", "Gruppe anlegen", "Wert in eine Gruppe ziehen", "Reihenfolge ändern", "Zeile verschieben", "Watchlist sortieren"],
+    "window": "watchlist",
+    "answer": "Klick mit der rechten Maustaste auf eine Zeile, dann auf „Gruppe zuweisen“ und „Neue Gruppe …“. Die anderen Zeilen ziehst du danach einfach mit der Maus hinein.\nAuch die Reihenfolge änderst du durch Ziehen, eine Linie zeigt dir vorher die Stelle. Unter der letzten Zeile abgelegt, hat ein Wert keine Gruppe mehr.",
+    "steps": [
+      {"say": "Ein Rechtsklick auf eine Zeile legt die erste Gruppe an, danach ziehst du die Zeilen hinein.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Gruppe zuweisen"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
     "id": "spalten-wechseln",
     "question": "Wie blende ich Spalten ein oder aus?",
     "also": ["Spalten ändern", "WKN anzeigen", "mehr Spalten", "Tabelle anpassen", "Hoch und Tief anzeigen"],
     "window": "watchlist",
-    "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
+    "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nName, WKN und ISIN kannst du einzeln ausblenden, nur eine davon bleibt immer da. Was eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
     "steps": [
       {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"set": {"window": "watchlist", "setting": "Ansicht", "value": "Tabelle"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "graues-kaestchen",
+    "question": "Was bedeutet das graue Kästchen vor einem Wert in der Watchlist?",
+    "also": ["Hinweis in der Watchlist", "Spalte Hinweis", "orange Glühbirne", "Symbol vor dem Namen", "warum steht ein Wert oben"],
+    "window": "watchlist",
+    "answer": "Zu diesem Wert gibt es einen Grund hinzuschauen, zum Beispiel „Zahlen heute Abend“ oder „neues Jahrestief“. Lass die Maus auf dem Kästchen ruhen, dann liest du ihn.\nIst das Bild darin orange, ist es heute wichtig. Ein Klick öffnet das Fenster, um das es geht.",
+    "steps": [
+      {"say": "In der Tabelle stehen die Kästchen am Anfang der Zeile, in der schmalen Ansicht steht der Grund gleich unter dem Namen.", "do": [{"open": {"window": "watchlist"}}]}
     ],
     "lesson": "programm/watchlist"
   },

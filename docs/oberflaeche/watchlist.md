@@ -1,7 +1,8 @@
 # Watchlist: welcher Wert braucht heute Aufmerksamkeit?
 
 Wer auf die Watchlist schaut, soll in drei Sekunden wissen, welcher seiner Werte heute wichtig ist und warum. Dafür
-steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
+steht in den zwei Zeilen unter dem Namen höchstens ein Grund, in der Tabelle ein kleines Kästchen davor, und was wichtig
+ist, steht oben.
 
 ## Was das Fenster zeigt
 
@@ -9,7 +10,7 @@ steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
 | --- | --- |
 | Leiste | Liste wählen, Lupe, Reihenfolge, Ansicht, Menü „…“; ab 700 Pixel Breite mit Worten |
 | Zeilen (schmal) | zwei Zeilen je Wert: Name und Hinweis, rechts Kurs und Veränderung, dazwischen die kleine Linie |
-| Tabelle (breit) | Name, Linie, Kurs, Prozent, Hinweis; alles Weitere als Spalte zum Einschalten |
+| Tabelle (breit) | Name, Linie, Kurs, Prozent; alles Weitere als Spalte zum Einschalten. Ein graues Kästchen am Anfang der Zeile sagt, dass es einen Grund zum Hinschauen gibt |
 | Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: Gründe als ganze Sätze, Chart, Spannen, Termin, Meldung, seit wann beobachtet |
 | Fußzeile | „12 steigen, 5 fallen, im Mittel +0,4 %“, dazu der stärkste und der schwächste Wert; ein Klick wählt ihn aus |
 
@@ -20,13 +21,41 @@ steht unter dem Namen höchstens ein Grund, und was wichtig ist, steht oben.
   „Nächster Termin“ ändern nur den Blick; die eigene Reihenfolge wird nie überschrieben. In der Tabelle sortiert auch
   der Klick auf einen Spaltentitel.
 - **Suche:** `Strg+F` oder einfach tippen. Gesucht wird in Name, WKN, ISIN, Gruppe und Hinweis.
-- **Klick auf den Hinweis:** führt in ein Fenster zu genau diesem Wert. Zeigt schon eins dieser Art den Wert, kommt es
+- **Das graue Kästchen** (`HintBox`) steht nur vor Werten, zu denen es einen Hinweis gibt, und nur dort rückt der Text ein
+  Stück nach rechts. So kostet der Hinweis keine Spalte. Sein Bild sagt, worum es geht, orange heißt: heute wichtig. Der
+  Tooltip nennt die Gründe („Hinweis: Prognose gestern“), bis zu vier untereinander. Es steht immer in der ersten Spalte,
+  die zu sehen ist, auch wenn das die WKN oder der Kurs ist. Export und Druck schreiben die Gründe in eine letzte Spalte aus.
+- **Name, WKN, ISIN:** Jede lässt sich ausblenden, aber nie die letzte der drei, siehe
+  [Tabellen](bausteine.md#tabellen-tablecolumns). Ohne die Spalte „Name“ klappen die Gruppen in der WKN auf und zu.
+- **Klick auf den Hinweis oder das Kästchen:** führt in ein Fenster zu genau diesem Wert. Zeigt schon eins dieser Art den Wert, kommt es
   nach vorn, sonst öffnet sich ein neues (`HintOpening`). Ein Hinweis zu einer Handelsidee holt das Ideenfenster nach vorn
   und wählt dort genau diese Idee.
 - **Entfernen, Liste löschen:** geht über `WorkspaceCommand`, damit bringt `Strg+Z` alles zurück, auch in sein Fenster.
 - Ansicht, Reihenfolge, Spalten, Breiten, eingeklappte Gruppen und die gezeigte Liste gehören zum Fenster und werden mit
   der Perspektive gespeichert (`PanelSettings.WatchlistSettings`). Zwei Watchlist-Fenster können verschiedene Listen
   verschieden zeigen. Werte und Gruppen gehören zur Liste und stehen in `watchlists.xml`.
+
+## Mit der Maus ordnen
+
+Eine Zeile lässt sich dorthin ziehen, wo sie stehen soll, in den Zeilen wie in der Tabelle. Mehrere markierte gehen zusammen.
+
+| Losgelassen | Was geschieht |
+| --- | --- |
+| zwischen zwei Zeilen | genau dorthin, auch in eine andere Gruppe oder aus ihr heraus |
+| auf dem Titel einer Gruppe | in diese Gruppe, an die erste Stelle; ist sie zugeklappt, ans Ende. Wer kurz auf ihr stehen bleibt, sieht sie aufgehen und kann die Stelle wählen |
+| unter der letzten Zeile | ans Ende, ohne Gruppe |
+| auf einem anderen Watchlist-Fenster | der Wert zieht dorthin um; mit gedrückter Strg-Taste steht er danach auf beiden Listen |
+
+- **Vorher zu sehen:** Eine Linie zeigt die Stelle, ein Rahmen die Gruppe, zu der die Zeilen dazukommen. Geht es an einer Stelle
+  nicht, sagt ein Satz über den Zeilen, warum. Am oberen und unteren Rand läuft die Liste von selbst weiter.
+- **Das Plus an der Maus** heißt: Der Wert kommt dazu. Das gilt für alles aus der Suche, aus einem Chart, aus dem Depot oder aus einer Liste,
+  die sich selbst füllt. Eigene Zeilen wandern nur, dort gibt es kein Plus.
+- **Nach einer Spalte sortiert** liegt der Platz fest; dann wechselt nur die Gruppe. Bei „Wichtiges zuerst“ steht oben, was
+  heute wichtig ist, darunter zählt der gezogene Platz.
+- Eine Liste, die einem Index folgt, lässt sich ordnen, nimmt aber keine fremden Werte an. `Strg+Z` bringt alles zurück.
+
+Was an einer Stelle geschieht, rechnet `WatchLanding` allein aus den Zeilen aus, die zu sehen sind. Linie, Rahmen und
+Ablegen fragen dieselbe Rechnung und können sich deshalb nicht widersprechen.
 
 ## Der Stern: auf die Liste und wieder herunter
 
@@ -47,7 +76,7 @@ Optionsscheinen und Zertifikaten. Er spricht überall von denselben Listen (`Sta
 - **Standardliste:** Liste wählen, dann im Menü „…“ auf „Als Standard festlegen“. Es gibt höchstens eine, am Anfang keine. „Nicht mehr
   Standard“ hebt sie auf, eine andere Liste löst sie ab. In der Auswahl trägt sie einen kleinen Stern. Gespeichert wird sie unter
   `watchlist/standard.json`.
-- **Verschieben:** Rechtsklick auf eine Zeile, „Verschieben nach“, Liste wählen. Alle markierten Zeilen gehen mit einem Klick
+- **Verschieben:** Rechtsklick auf eine Zeile, „Verschieben nach“, Liste wählen, oder [mit der Maus](#mit-der-maus-ordnen). Alle markierten Zeilen gehen mit einem Klick
   mit und behalten, seit wann und zu welchem Kurs sie beobachtet werden. Steht ein Wert dort schon, verschwindet er nur hier. `Strg+Z` bringt alles
   an seinen alten Platz zurück.
 
@@ -131,6 +160,8 @@ als „Übung: …“ und weiter unten.
 - **Linie des Tages** (`DayLines`): aus den Kerzen des Tages, danach verlängert jeder neue Kurs die Linie.
 - **Alle Fenster teilen sich eine Quelle** (`WatchDesk`): Zehn Watchlists fragen den Broker nicht öfter als eine.
 - **Abonnements:** Umgruppieren und Umsortieren behält sie; nur neue Werte abonnieren, entfernte kündigen.
+- **Aufleuchten:** Kommt ein Kurs, leuchtet er eine Sekunde lang auf, so wie es unter „Einstellungen > Darstellung“ gewählt
+  ist (`WatchRow.Light`, siehe [Farben und Aufleuchten](bausteine.md#farben-und-aufleuchten-der-kurse-pricemovement-und-priceglow)).
 
 ## Eine Spalte ergänzen
 
@@ -145,10 +176,12 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `WatchWindow` | setzt das Fenster zusammen, wählt die Ansicht |
 | `WatchModel` | die Werte einer Liste mit ihren Kursen, Linien und Hinweisen |
 | `WatchSection` | Abschnitte und Reihenfolge, ohne Oberfläche getestet |
-| `WatchLines`, `WatchTable` | die beiden Ansichten |
+| `WatchLines`, `WatchTable`, `WatchCells` | die beiden Ansichten, die Zellen der Tabelle |
+| `RowMark`, `HintBox`, `RowStar` | was am Anfang einer Zeile zum Anklicken steht: das Kästchen mit den Gründen und der Stern |
 | `WatchPreview`, `WatchFooter`, `WatchBar`, `WatchMenus` | Vorschau, Fußzeile, Leiste, Menüs |
+| `WatchDrop`, `WatchLanding`, `WatchMarks`, `WatchFlow` | Ziehen mit der Maus: das Ablegen, was wo geschieht (ohne Oberfläche getestet), Linie und Rahmen, die Zeilen auf dem Bildschirm |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
-| `ListChoice`, `RowStar` | ein Eintrag der Listenauswahl, der Stern vor einer Zeile |
+| `ListChoice` | ein Eintrag der Listenauswahl |
 | `StarLists` (Core), `Stars`, `StarButton` | welche Listen ein Stern meint, was ein Klick tut, der Stern als Knopf |
 
 ## Grenzen

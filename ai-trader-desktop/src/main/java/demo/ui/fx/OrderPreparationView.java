@@ -27,6 +27,7 @@ import demo.ui.fx.practice.Numbers;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeTicket;
+import demo.ui.fx.practice.ShareOffer;
 import demo.ui.fx.practice.TicketPractice;
 import demo.ui.fx.research.product.UnderlyingPrices;
 import javafx.application.Platform;
@@ -136,6 +137,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final VBox form = new VBox(8);
     private final FlowPane quoteButtons = new FlowPane(6, 4, bid, ask);
     private IndexOffer indexOffer;
+    private ShareOffer shareOffer;
     private final Button previewButton = new Button("Prüfen");
     private final Button costButton = new Button("Kosten");
     private final HBox actions = new HBox(6, previewButton, costButton, send);
@@ -476,7 +478,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             @Override public Optional<OrderDraft> draft() { return OrderPreparationView.this.draft(false); }
             @Override public void enterQuantity(BigDecimal pieces) { quantity.setText(plain(pieces)); }
             @Override public void report(String text) { remark(text); }
-        }, new PracticeDialogs(desk.broker(), accounts, this::window));
+        }, new PracticeDialogs(desk, accounts, this::window));
         accountRow.getChildren().addAll(practice.badge(), practice.options());
         quantityRow.getChildren().add(practice.share());
         form.getChildren().addAll(form.getChildren().indexOf(available) + 1, practice.notes());
@@ -514,12 +516,27 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateFields();
     }
 
-    /** What to show in place of the form for an index. */
-    public void attachIndexOffer(IndexOffer offer) {
-        if (indexOffer != null || offer == null) return;
-        indexOffer = offer;
-        getChildren().add(getChildren().indexOf(form), offer);
+    /**
+     * The ways to products on the security shown.
+     *
+     * @param index takes the place of the form for an index
+     * @param share stands beside the name of a share
+     */
+    public void attachOffers(IndexOffer index, ShareOffer share) {
+        if (indexOffer != null) return;
+        indexOffer = index;
+        shareOffer = share;
+        share.setWished(this::wished);
+        picker.beside(share);
+        getChildren().add(getChildren().indexOf(form), index);
         showForm();
+    }
+
+    /** Where the purchase is to be sold again, as far as it is entered. */
+    private PracticeExit wished() {
+        boolean entered = followUp.isSelected() && side() == OrderDraft.Side.BUY;
+        return new PracticeExit(entered && followUpStop.isVisible() ? Numbers.positive(followUpStop.getText()).orElse(null) : null,
+                entered && followUpLimit.isVisible() ? Numbers.positive(followUpLimit.getText()).orElse(null) : null);
     }
 
     private void showForm() {
@@ -528,6 +545,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         form.setVisible(!index);
         quoteButtons.setVisible(!index);
         indexOffer.show(index ? picker.instrument() : null, picker.listing());
+        shareOffer.show(picker.instrument(), picker.listing());
         if (sendBar != null) sendBar.place();
     }
 
@@ -1398,6 +1416,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (practice != null) practice.close();
         if (dates != null) dates.close();
         if (underlying != null) underlying.close();
+        if (shareOffer != null) shareOffer.close();
         quoteVersion++;
         retireQuote();
         costs.close();

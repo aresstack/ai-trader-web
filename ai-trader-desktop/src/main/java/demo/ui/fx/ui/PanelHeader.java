@@ -190,6 +190,11 @@ public final class PanelHeader extends Region {
         requestLayout();
     }
 
+    /** The window's own entries of the menu "⋯", without what is only there because it has no room in the bar. */
+    public List<MenuItem> options() {
+        return entries.get();
+    }
+
     /** The menu as it opens now: first what has no room in the bar, so that nobody has to look for it, then the window's own entries. */
     List<MenuItem> menuItems() {
         List<MenuItem> items = new ArrayList<>();
@@ -207,6 +212,11 @@ public final class PanelHeader extends Region {
             if (at instanceof Slot slot && slot.out && slot.getParent() instanceof PanelHeader bar) return bar.options;
         }
         return control;
+    }
+
+    /** The window's buttons for which this bar has no room right now; its menu has them. Nothing for any other node. */
+    public static List<Node> buttonsInMenu(Node bar) {
+        return bar instanceof PanelHeader header ? header.buttons.stream().filter(slot -> slot.out).map(slot -> slot.control).toList() : List.of();
     }
 
     /** Whether the mouse is on something that takes clicks itself, so that they are not meant for the window. */

@@ -9,8 +9,17 @@ neuen Meldungen. Der Tooltip sagt, was gelesen wird, wofür, wer es bestellt hat
 Abo ausgewählt, steht am Ende derselben Liste „abbestellen“.
 
 Verfolgen lässt sich ein Thema dort, wo es auftaucht: neben der Suche, an einer Meldung und mit der rechten
-Maustaste an jedem Wertpapier. Ein Feld nimmt Suchwörter oder die Adresse eines Feeds, „Vorschläge“ nennt Feeds
-bekannter Verlage.
+Maustaste an jedem Wertpapier. Ein Feld nimmt Suchwörter oder eine Adresse, „Vorschläge“ nennt Feeds bekannter
+Verlage. Die Adresse darf die eines Feeds sein oder die einer normalen Webseite:
+
+- Die Seite wird einmal gelesen, um ihren Feed zu finden: zuerst den, den sie in ihrem Kopf für Feedreader nennt
+  (`link rel="alternate"`), sonst einen Link auf derselben Webseite, der nach einem Feed aussieht. Führt der zu einer
+  Übersicht der Feeds, geht es von dort noch einen Schritt weiter, höchstens drei Seiten im Ganzen.
+- Nennt eine Seite mehrere Feeds, zählt der ihres Ressorts (`…/wirtschaft/` zu `…/wirtschaft/rss`), sonst der erste.
+  Feeds mit Leserkommentaren zählen nicht.
+- Abonniert wird die Adresse des Feeds, die Seite selbst wird nie wieder abgerufen. Der Titel des Feeds wird der Name
+  des Abos, ohne den Werbespruch dahinter.
+- Lehnt eine Seite den Abruf ab, steht das da, und es bleibt bei diesem einen Versuch.
 
 ## Was ein Abo tut
 
@@ -78,8 +87,9 @@ für die private, nicht gewerbliche Nutzung freigegeben.
 
 - Kern `application.subscriptions`: `NewsSubscription`, `NewsSubscriptions` (Liste, Abruf, Sammlung),
   `SubscriptionTools`, Ports `SubscriptionFeeds` und `SubscriptionStore`.
-- Adapter `ai-trader-adapter-feeds`: `SubscribedFeeds` (liest jede Adresse, baut Suchadressen),
-  `FeedCatalog.world()` (Vorschläge). `FeedHttp` kennt je Host einen eigenen Mindestabstand.
+- Adapter `ai-trader-adapter-feeds`: `SubscribedFeeds` (liest jede Adresse, baut Suchadressen, `open` geht von einer
+  Webseite zu ihrem Feed), `FeedLinks` (findet den Weg dorthin), `FeedCatalog.world()` (Vorschläge). `FeedHttp` kennt
+  je Host einen eigenen Mindestabstand.
 - Desktop `demo.ui.fx.research.news`: `SubscriptionSettings` (`research/news/subscriptions.json`), `StoryScopes`
   (Auswahl im Nachrichtenfenster), `FollowInput` und `FollowActions` (Thema verfolgen), Verdrahtung in `MarketIntel`
   (ein Hintergrund-Thread, alle fünf Minuten wird gelesen, was fällig ist). Die gesammelten Meldungen liegen im

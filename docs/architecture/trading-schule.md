@@ -18,7 +18,9 @@ Anschlüsse für andere Teile des Programms, die ersten beiden als Dienst in `co
 - `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst fehlt der Eintrag
   unter den Kursen, und eine Lektion überspringt den Schritt.
 - `Terms.explain(feld, "Omega")`: das Feld erklärt den Begriff, sobald die Maus darauf ruht, und „Mehr“ öffnet den Eintrag.
-  Spaltentitel, die das Lexikon kennt, machen das von selbst.
+  Spaltentitel, die das Lexikon kennt, machen das von selbst. Im Chart erklären sich so die Muster und Indikatoren in ihren
+  Listen; an ihren Zeichen steht „Was ist das?“ im Rechtsklick-Menü. Jedes neue Muster und jeder neue Indikator braucht deshalb
+  einen Begriff mit seinem Namen, `SchoolFilesTest` achtet darauf.
 
 ## Das Fenster
 
@@ -112,10 +114,14 @@ Schritt in der Fehlermeldung und in `ai-trader-desktop/build/school-check/`:
 
     AITRADER_FX_TEST=1 bash gradlew :ai-trader-desktop:test --tests demo.ui.fx.research.school.LessonsFitTheProgramTest
 
-Der ganze Lauf dauert einige Minuten. Vorweg `AITRADER_SCHOOL_ONLY=derivate/optionsschein-auswaehlen` (auch mehrere, mit
-Komma; bei Begriffen das Wort) spielt nur diese, und zwar so, wie der Nutzer sie bekommt, in frischen Fenstern; der Bericht
-nennt dann auch, was bei welchem Satz umrandet war. Ein Fenster, das es noch nicht gibt, ist kein Fehler; es zählt, sobald es
-da ist.
+Der ganze Lauf dauert einige Minuten. **Wer ein Fenster umgebaut hat**, spielt nur, was dieses Fenster betrifft; das dauert
+meist keine Minute. Mehrere stehen mit Komma nebeneinander, die Kennungen sind die aus `PanelKind`:
+
+    AITRADER_SCHOOL_WINDOW=quote AITRADER_FX_TEST=1 bash gradlew :ai-trader-desktop:test --tests demo.ui.fx.research.school.LessonsFitTheProgramTest
+
+`AITRADER_SCHOOL_ONLY=derivate/optionsschein-auswaehlen` (auch mehrere, mit Komma; bei Begriffen das Wort) spielt nur diese,
+und zwar so, wie der Nutzer sie bekommt, in frischen Fenstern; der Bericht nennt dann auch, was bei welchem Satz umrandet
+war. Ein Fenster, das es noch nicht gibt, ist kein Fehler; es zählt, sobald es da ist.
 
 **Wer etwas umbenennt**, ändert den Namen in den JSON-Dateien mit; meistens ist es ein Wort in `do`, `until` oder `show`.
 Stimmt danach auch der Satz nicht mehr, gehört er mit angepasst.
@@ -241,7 +247,14 @@ Alles, was eine Lektion zeichnet, einstellt oder öffnet, räumt die Schule am E
 Pflicht sind `term`, `short` und `example`. `short` ist zugleich der Tooltip im Programm: ein bis zwei Sätze, höchstens 220
 Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, wie sie im Programm als Spalte oder Feld steht
 („Impl. Vola“, „Bid“), sonst findet das Programm die Erklärung dort nicht. Kein Name darf zweimal vorkommen, auch nicht in
-`also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`.
+`also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`. Gibt es die Stelle nicht bei jedem Wert,
+steht in `show` freiwillig `instrument` wie bei `open`: `{"window":"certificates","instrument":"us-aktie","target":"…"}`.
+
+Steht der Begriff für ein Muster, ein Signal oder eine Strategie, nennt `evidence` die Kennungen der gemessenen
+[Trefferquoten](../domain/trefferquoten.md): `"evidence":["pattern/double-bottom","pattern/double-bottom/breakout"]`. Die Seite
+zeigt dann unter „Gemessen“ je Signal, wie oft es recht hatte und wie oft es ohne das Signal gekommen wäre; ein Klick darauf öffnet
+die Karte mit allen Zahlen. `school_term` sagt den Beratern dasselbe. Eine Zahl gehört nie in den Text selbst. Welche Kennungen es
+gibt, steht in `SignalCatalog`; der Test meldet eine falsche.
 
 ### Anleitungen
 

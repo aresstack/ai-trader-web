@@ -73,6 +73,8 @@ row.setTooltip(new Tooltip(instruments.describe(item)));
 - Eine der drei steht immer da, die letzte lässt sich nicht abwählen. Anfangs ist es nur die WKN. Sind mehrere angehakt und es
   wird eng, bleibt die WKN; fehlt sie einem Papier, steht dort die ISIN oder der Name.
 - Alle übrigen Spalten bleiben, solange sie angehakt sind. Die erste Spalte steht beim Scrollen still.
+- In den Buchungen des Übungskontos kommt ein Papier mehrmals vor. Dort steht die Zeit vorn und still: `names(time)` nach
+  `install`.
 - Ein Schein heißt nach dem, was er ist: „Call auf Demo Chemie 70,00 €, bis 20.03.2026“ (`ProductText.name`).
 
 Gewinn und Verlust (`price-up`, `price-down`) behalten ihre Farbe auch in der markierten Zeile. Das steht einmal in
@@ -101,7 +103,8 @@ hinein soll (`WorkspacePanel`): `titleLead()` vor dem Namen, `headerControls()` 
 `headerCentre()` und `titleControls()` für ein Fenster mit etwas in der Mitte, `options()` für das Menü „⋯“.
 
 Ganz rechts steht in jedem Fenster das Schließen, direkt links daneben das Minimieren. Davor stehen von links nach rechts
-„⋯“, Aktualisieren, Abdocken und Maximieren.
+„⋯“, Aktualisieren, Abdocken und Maximieren. In der Seitenspalte hat die Leiste keinen Knopf zum Aktualisieren, dort ist es
+der erste Eintrag in „⋯“ (`PerspectiveView`). Ein Berater findet jeden dieser Knöpfe auch, wenn er im Menü steckt.
 
 Nie ragt etwas über den Rand, und die Leiste wirkt nicht gequetscht: Solange noch ein Knopf weichen kann, bleiben 24 px
 Luft davor. Wird es eng, weicht immer in dieser Reihenfolge:

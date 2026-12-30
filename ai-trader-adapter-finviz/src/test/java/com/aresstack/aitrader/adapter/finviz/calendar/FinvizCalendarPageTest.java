@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,12 +25,12 @@ class FinvizCalendarPageTest {
     private static final EventSource SOURCE = new EventSource("Finviz", "https://finviz.com/calendar/earnings?dateFrom=2027-01-20", Instant.parse("2027-01-18T11:00:00Z"));
 
     @Test void reportDatesCarryThePhaseTheMarkerTimeStandsFor() {
-        FinvizCalendarPage page = FinvizCalendarPage.read(Pages.earnings(1, 3,
+        FinvizCalendarPage page = FinvizCalendarPage.read(Pages.earnings(3,
                 Pages.report("TSTA", "2027-01-20T08:30:00", false, "1.25", "1.31"),
                 Pages.report("TSTB", "2027-01-20T16:30:00", false, "0.40", "null"),
                 Pages.report("TSTC", "2027-01-20T12:00:00", true, "null", "null")), View.EARNINGS, SOURCE);
         assertEquals(3, page.events().size());
-        assertEquals(3, page.totalPages());
+        assertTrue(page.whole());
         MarketEvent before = page.events().get(0);
         assertEquals(EventKind.EARNINGS_RELEASE, before.kind());
         assertEquals("TSTA", before.subject().symbol());
@@ -49,12 +50,28 @@ class FinvizCalendarPageTest {
         assertEquals(EventStatus.ESTIMATED, estimated.status());
     }
 
+    /** Friday, 22 January: one report before the open, one after the close. */
+    @Test void howThePriceTookAReportCountsOnceTheDayThatAnswersItIsOver() {
+        assertEquals(List.of(), reactions("2027-01-22T20:59:00Z"));
+        assertEquals(List.of("TSTA -6.22"), reactions("2027-01-22T21:00:00Z"));
+        assertEquals(List.of("TSTA -6.22"), reactions("2027-01-24T12:00:00Z"), "after a Friday evening Monday answers");
+        assertEquals(List.of("TSTA -6.22", "TSTB 3.00"), reactions("2027-01-25T21:00:00Z"));
+    }
+
+    private static List<String> reactions(String read) {
+        String page = Pages.earnings(3, Pages.report("TSTA", "2027-01-22T08:30:00", false, "1.25", "1.31", "-6.215326860547066"),
+                Pages.report("TSTB", "2027-01-22T16:30:00", false, "0.40", "0.45", "3.0"), Pages.report("TSTC", "2027-01-22T16:30:00", false, "0.40", "null"));
+        return FinvizCalendarPage.read(page, View.EARNINGS, new EventSource("Finviz", "", Instant.parse(read))).events().stream()
+                .filter(event -> ((EventDetails.Earnings) event.details()).reaction() != null)
+                .map(event -> event.subject().symbol() + " " + ((EventDetails.Earnings) event.details()).reaction()).toList();
+    }
+
     @Test void exDaysCarryOrdinaryPlusSpecialAmount() {
-        FinvizCalendarPage page = FinvizCalendarPage.read(Pages.dividends(2, 4,
+        FinvizCalendarPage page = FinvizCalendarPage.read(Pages.dividends(171,
                 Pages.exDay("TSTA", "2027-01-21", "0.25", "null"),
                 Pages.exDay("TSTB", "2027-01-21", "0.10", "1.50")), View.DIVIDENDS, SOURCE);
-        assertEquals(2, page.page());
-        assertEquals(4, page.totalPages());
+        assertEquals(171, page.listed());
+        assertFalse(page.whole(), "the site counts more than it shows");
         MarketEvent plain = page.events().get(0);
         assertEquals(EventKind.EX_DIVIDEND, plain.kind());
         assertEquals(LocalDate.of(2027, 1, 21), plain.timing().date());
@@ -109,6 +126,8 @@ class FinvizCalendarPageTest {
         assertThrows(IllegalStateException.class, () -> FinvizCalendarPage.read("<html><body>Wartung</body></html>", View.EARNINGS, SOURCE));
         assertThrows(IllegalStateException.class, () -> FinvizCalendarPage.read(Pages.page("earnings", "\"other\":{}"), View.EARNINGS, SOURCE));
         // A day without rows is a proper answer.
-        assertEquals(0, FinvizCalendarPage.read(Pages.earnings(1, 1), View.EARNINGS, SOURCE).events().size());
+        FinvizCalendarPage empty = FinvizCalendarPage.read(Pages.earnings(0), View.EARNINGS, SOURCE);
+        assertEquals(0, empty.events().size());
+        assertTrue(empty.whole());
     }
 }

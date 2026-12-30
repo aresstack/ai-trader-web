@@ -21,7 +21,7 @@ import java.util.Set;
 
 /** Typed, persistable settings of one panel. */
 public sealed interface PanelSettings permits PanelSettings.ChartSettings, PanelSettings.NewsSettings,
-        PanelSettings.TimeAndSalesSettings, PanelSettings.WatchlistSettings, PanelSettings.NoSettings {
+        PanelSettings.TimeAndSalesSettings, PanelSettings.WatchlistSettings, PanelSettings.CompanySettings, PanelSettings.NoSettings {
 
     /** Indicator or drawing placed over the price series; computed later by the analysis module. */
     /**
@@ -340,8 +340,10 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
                              boolean sortAscending, List<String> collapsedGroups, View view, Line line) implements PanelSettings {
         public static final double MIN_WIDTH = 24;
         public static final double MAX_WIDTH = 600;
-        /** Came with the views; layouts stored before do not know them, but shall show them as a new one does. */
-        private static final Set<QuoteColumn> WITH_THE_VIEWS = EnumSet.of(QuoteColumn.LINE, QuoteColumn.HINT);
+        /** Came with the views; layouts stored before do not know it, but shall show it as a new one does. */
+        private static final QuoteColumn WITH_THE_VIEWS = QuoteColumn.LINE;
+        /** Once the reason to look at a value had a column of its own; now it stands in a small box before the first one. */
+        private static final String FORMER_HINT = "hint";
 
         /** How a watchlist lays out its values. */
         public enum View {
@@ -397,8 +399,9 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             watchlistId = watchlistId == null || watchlistId.isBlank() ? null : watchlistId;
             boolean before = beforeTheViews(columns);
             columns = normalise(columns);
+            boolean byHint = FORMER_HINT.equalsIgnoreCase(sortColumn);
             sortColumn = QuoteColumn.parse(sortColumn).filter(QuoteColumn::sortable).map(QuoteColumn::id).orElse(null);
-            if (sortColumn == null && before) {
+            if (sortColumn == null && (before || byHint)) {
                 // Unsorted was how a list came, not what anybody had chosen; now the urgent values come first.
                 sortColumn = QuoteColumn.URGENT.id();
                 sortAscending = false;
@@ -427,39 +430,58 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
 
         /**
-         * Known columns once each in stored order; columns added by later versions follow hidden, except those every
-         * list shows from their version on: they stand where a new layout has them.
+         * Known columns once each in stored order; columns added by later versions follow hidden, except the one every
+         * list shows from its version on: it stands where a new layout has it. Something always tells which value a row is
+         * about: without WKN and ISIN the name stays.
          */
         private static List<ColumnLayout> normalise(List<ColumnLayout> stored) {
             List<ColumnLayout> result = new ArrayList<>();
             Set<QuoteColumn> seen = EnumSet.noneOf(QuoteColumn.class);
             boolean fresh = stored == null || stored.isEmpty();
             boolean beforeTheViews = beforeTheViews(stored);
+            boolean withTheHint = !fresh && stored.stream().anyMatch(layout -> layout != null && FORMER_HINT.equalsIgnoreCase(layout.id()));
             for (ColumnLayout layout : fresh ? List.<ColumnLayout>of() : stored) {
                 if (layout == null) continue;
                 QuoteColumn column = QuoteColumn.parse(layout.id()).orElse(null);
                 if (column == null || !seen.add(column)) continue;
                 // The venue was shown by default until the line took its place; nobody had chosen it.
                 boolean visible = layout.visible() && !(beforeTheViews && column == QuoteColumn.EXCHANGE);
-                result.add(new ColumnLayout(column.id(), visible || !column.hideable(), width(column, layout.width())));
+                result.add(new ColumnLayout(column.id(), visible, width(column, layout.width())));
             }
             for (QuoteColumn column : QuoteColumn.values()) {
                 if (seen.contains(column)) continue;
-                boolean added = !fresh && WITH_THE_VIEWS.contains(column);
-                boolean visible = !column.hideable() || (fresh && column.defaultVisible()) || added;
+                boolean added = !fresh && column == WITH_THE_VIEWS;
+                boolean visible = fresh && column.defaultVisible() || added;
                 ColumnLayout layout = new ColumnLayout(column.id(), visible, column.defaultWidth());
                 if (added) result.add(placeOf(column, result), layout);
                 else result.add(layout);
             }
+            if (withTheHint) behindTheNames(result);
+            if (result.stream().noneMatch(layout -> layout.visible() && columnOf(layout).names())) {
+                result.replaceAll(layout -> columnOf(layout) == QuoteColumn.NAME ? new ColumnLayout(layout.id(), true, layout.width()) : layout);
+            }
             return List.copyOf(result);
+        }
+
+        /** As long as the hint was a column, the line stood between the name and the numbers. Whoever has not moved it finds these together now. */
+        private static void behindTheNames(List<ColumnLayout> columns) {
+            List<QuoteColumn> order = columns.stream().map(WatchlistSettings::columnOf).toList();
+            int line = order.indexOf(QuoteColumn.LINE);
+            boolean between = line > 0 && line + 2 < order.size() && order.get(line - 1) == QuoteColumn.NAME
+                    && order.get(line + 1) == QuoteColumn.WKN && order.get(line + 2) == QuoteColumn.ISIN;
+            if (between) columns.add(line + 2, columns.remove(line));
+        }
+
+        private static QuoteColumn columnOf(ColumnLayout layout) {
+            return QuoteColumn.parse(layout.id()).orElseThrow();
         }
 
         /** Behind the last of the columns that stand before it in a new layout. */
         private static int placeOf(QuoteColumn column, List<ColumnLayout> columns) {
             int place = 0;
             for (int i = 0; i < columns.size(); i++) {
-                QuoteColumn other = QuoteColumn.parse(columns.get(i).id()).orElseThrow();
-                if (other.ordinal() < column.ordinal() && (columns.get(i).visible() || other == QuoteColumn.NAME)) place = i + 1;
+                QuoteColumn other = columnOf(columns.get(i));
+                if (other.ordinal() < column.ordinal() && (columns.get(i).visible() || other.names())) place = i + 1;
             }
             return place;
         }
@@ -471,7 +493,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
 
         public List<QuoteColumn> visibleColumns() {
             return columns.stream().filter(ColumnLayout::visible)
-                    .map(layout -> QuoteColumn.parse(layout.id()).orElseThrow()).filter(QuoteColumn::shown).toList();
+                    .map(WatchlistSettings::columnOf).filter(QuoteColumn::shown).toList();
         }
 
         public WatchlistSettings withWatchlist(String value) {
@@ -482,7 +504,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             return new WatchlistSettings(watchlistId, value, sortColumn, sortAscending, collapsedGroups, view, line);
         }
 
-        /** Show or hide one column; the name column stays visible. */
+        /** Show or hide one column; the last one that tells which value a row is about stays visible. */
         public WatchlistSettings withColumnVisible(QuoteColumn column, boolean visible) {
             List<ColumnLayout> updated = new ArrayList<>();
             for (ColumnLayout layout : columns) {
@@ -511,6 +533,13 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
+    /** The tab a window "Unternehmen" stands on; every such window keeps its own. */
+    record CompanySettings(CompanyTab tab) implements PanelSettings {
+        public CompanySettings {
+            tab = tab == null ? CompanyTab.PROFILE : tab;
+        }
+    }
+
     record NoSettings() implements PanelSettings {
         public static final NoSettings INSTANCE = new NoSettings();
     }
@@ -521,6 +550,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             case NEWS -> new NewsSettings(StoryFilter.Scope.THIS);
             case TIME_AND_SALES -> TimeAndSalesSettings.defaults();
             case WATCHLIST -> WatchlistSettings.defaults();
+            case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> new CompanySettings(CompanyTab.of(kind).orElse(null));
             default -> NoSettings.INSTANCE;
         };
     }

@@ -63,11 +63,12 @@ public final class FundamentalHistory {
      * @param year        the fiscal year; for a split year such as "2023/24" the year it ends in
      * @param period      the provider's column text
      * @param value       the value in base units ("Mio." and "Mrd." multiplied out)
+     * @param unit        unit of this year without scale words; differs from the one of the series after a currency change
      * @param rawText     the cell as the provider showed it
      * @param knownSince  when a value of this kind for this year was first read; never the publication date
      * @param collectedAt when the shown value was read
      */
-    public record Point(int year, String period, FundamentalFigure.Kind kind, BigDecimal value, String rawText,
+    public record Point(int year, String period, FundamentalFigure.Kind kind, BigDecimal value, String unit, String rawText,
                         Instant knownSince, Instant collectedAt) {
         public boolean estimate() {
             return kind == FundamentalFigure.Kind.ESTIMATE;
@@ -127,13 +128,13 @@ public final class FundamentalHistory {
                     if (year == null || !figure.present()) continue;
                     Point shown = years.get(year);
                     if (shown == null) {
-                        years.put(year, new Point(year, figure.period(), figure.kind(), figure.baseValue(), figure.rawText(),
-                                snapshot.collectedAt(), snapshot.collectedAt()));
+                        years.put(year, new Point(year, figure.period(), figure.kind(), figure.baseValue(), plainUnit(figure.unit()),
+                                figure.rawText(), snapshot.collectedAt(), snapshot.collectedAt()));
                         units.put(year, plainUnit(figure.unit()));
                     } else if (shown.kind() == figure.kind() && snapshot.collectedAt().isBefore(shown.knownSince())) {
                         // An older snapshot already had a value of this kind: it was known since then.
-                        years.put(year, new Point(shown.year(), shown.period(), shown.kind(), shown.value(), shown.rawText(),
-                                snapshot.collectedAt(), shown.collectedAt()));
+                        years.put(year, new Point(shown.year(), shown.period(), shown.kind(), shown.value(), shown.unit(),
+                                shown.rawText(), snapshot.collectedAt(), shown.collectedAt()));
                     }
                 }
             }

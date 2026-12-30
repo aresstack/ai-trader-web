@@ -52,7 +52,7 @@ final class WatchLines implements WatchView {
             if (event.getCode() == KeyCode.ENTER) single().ifPresent(actions::opened);
         });
         AdvisorMay.pick(list, () -> single().ifPresent(actions::chosen));
-        InstrumentDrag.source(list, () -> single().map(WatchTransfers::of));
+        InstrumentDrag.source(list, event -> WatchFlow.pressed(event).flatMap(actions::taken));
     }
 
     @Override public Node node() {
@@ -171,6 +171,7 @@ final class WatchLines implements WatchView {
             });
             setOnMouseEntered(event -> actions.hovered(isEmpty() ? null : getItem(), this));
             setOnMouseExited(event -> actions.hovered(null, this));
+            RowMark.beforeTheCard(this, () -> isEmpty() ? null : getItem(), actions);
         }
 
         @Override protected void updateItem(WatchRow row, boolean empty) {

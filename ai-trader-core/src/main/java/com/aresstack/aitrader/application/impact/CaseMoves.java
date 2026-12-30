@@ -102,6 +102,10 @@ public final class CaseMoves {
                        Average industry, Average market, double usual, Verdict verdict) {
     }
 
+    /** @param percent move of a share on its newest trading day against the close before */
+    public record Day(LocalDate day, double percent) {
+    }
+
     private record Kept(CasePrices.Closes closes, Instant readAt) {
         boolean old(Instant now) {
             return Duration.between(readAt, now).compareTo(closes == null ? MISSING_KEPT : KEPT) >= 0;
@@ -251,6 +255,12 @@ public final class CaseMoves {
             double usual = Math.max(LEAST_PERCENT, USUAL_PART * raw.stray() * Math.sqrt(Math.max(1, raw.sessions())));
             return new Move(raw.from(), raw.to(), raw.price(), raw.currency(), raw.percent(), raw.today(), industry, market, usual,
                     verdict(raw, industry, market, usual, expected));
+        }
+
+        /** What a share did on its newest trading day; empty without prices of two days. */
+        public Optional<Day> day(String isin) {
+            Raw raw = moves.get(isin);
+            return raw == null || raw.today() == null ? Optional.empty() : Optional.of(new Day(raw.to(), raw.today()));
         }
 
         private Average industry(Company company) {
