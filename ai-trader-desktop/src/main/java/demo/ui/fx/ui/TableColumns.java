@@ -164,7 +164,7 @@ public final class TableColumns {
         return changed();
     }
 
-    /** What the column says, in one or two sentences, as the tooltip of its title. */
+    /** What the column says, in one or two sentences, as the tooltip of its title; without it the glossary is asked for the title. */
     public TableColumns explain(TableColumnBase<?, ?> column, String text) {
         spec(column).explanation = text;
         return this;
@@ -589,7 +589,7 @@ public final class TableColumns {
             if (node instanceof TableColumnHeader header && header.getTableColumn() != null) {
                 TableColumnBase<?, ?> column = header.getTableColumn();
                 String title = title(column);
-                String explanation = spec(column).explanation;
+                String explanation = spec(column).explanation != null ? spec(column).explanation : Terms.of(title).orElse(null);
                 boolean cut = !title.isBlank() && column.getWidth() < TextWidths.of(title, TITLE_FONT) + TITLE_PADDING + (grid.sorted(column) ? ARROW : 0);
                 String text = explanation == null ? cut ? title : null : cut ? title + ": " + explanation : explanation;
                 Object before = header.getProperties().get(CUT_TIP);

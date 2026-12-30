@@ -26,7 +26,7 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `optional(…)` | gehen, wenn es eng wird, und kommen von selbst zurück; Reihenfolge = Wichtigkeit |
 | `numbers(…)` | rechtsbündig, nie gekürzt (unabhängig davon, ob die Spalte bleibt) |
 | `offAtFirst(…)` | steht nur im Menü, bis der Nutzer sie einschaltet |
-| `explain(spalte, text)` | Erklärung als Tooltip am Titel |
+| `explain(spalte, text)` | Erklärung als Tooltip am Titel; ohne sie wird das Lexikon (`Terms`) nach dem Titel gefragt |
 | `menu()` | Untermenü „Spalten“ für das „⋯“-Menü des Fensters |
 | `show(spalte, ja/nein)` | die Anwendung schaltet eine Spalte selbst, z. B. je nach Art der Treffer |
 | `wanted()` | alle gewünschten Spalten, auch die, für die gerade kein Platz ist (für die Berater) |
