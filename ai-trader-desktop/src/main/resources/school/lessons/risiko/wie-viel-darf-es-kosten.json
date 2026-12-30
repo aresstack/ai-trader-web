@@ -14,6 +14,7 @@
     {"say": "Damit das nicht im Eifer untergeht, legst du es einmal fest: höchster Verlust und höchster Einsatz je Handel. Im Programm heißt das Mein Handel, und die Fenster rechnen dann damit.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Optionen > Mein Handel …"}}]},
     {"say": "Ein Prozent ist kein Naturgesetz. Wer wenig Kapital hat, nimmt vielleicht zwei, aber wer fünf nimmt, sollte einen sehr guten Grund haben."},
     {"say": "Und zähl alles zusammen. Fünf offene Positionen mit je hundert Euro Risiko sind fünfhundert Euro, wenn am Morgen alles auf einmal fällt."},
+    {"say": "Was dich ein schlechter Tag am ganzen Markt kosten würde, rechnet dir das Depot vor. Lass die Maus auf dem Satz ruhen, dann siehst du für jedes Papier, wie es darauf kommt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "verlierst du etwa"}}]},
     {"task": "Jetzt du: Rechne deine Zahl aus, Kapital mal ein Prozent. Diese Zahl steht ab heute über jedem Kauf."}
   ],
   "remember": "Leg fest, was ein Fehler kosten darf, bevor du ihn machst. Wer jedes Mal ein Prozent riskiert, übersteht auch eine Pechsträhne.",

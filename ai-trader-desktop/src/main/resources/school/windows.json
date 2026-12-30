@@ -240,7 +240,7 @@
   {
     "window": "portfolio",
     "purpose": "Zeigt, was du besitzt, was es wert ist und wie es sich entwickelt hat.",
-    "howto": ["depot-ansehen", "depot-namen", "lage-des-scheins", "schein-laeuft-aus", "verkaufen", "konto-wechseln", "uebungskonto-neu", "zu-viel-auf-einmal", "dollar-umrechnen", "schein-hinweise"],
+    "howto": ["depot-ansehen", "depot-heute", "depot-saetze", "depot-gegen-index", "depot-namen", "lage-des-scheins", "schein-laeuft-aus", "verkaufen", "konto-wechseln", "uebungskonto-neu", "zu-viel-auf-einmal", "dollar-umrechnen", "schein-hinweise"],
     "lesson": "order/im-uebungskonto",
     "terms": ["Depot", "Einstandskurs", "Gewinn und Verlust", "Übungskonto", "Klumpenrisiko"]
   },

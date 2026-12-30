@@ -88,9 +88,9 @@
     "id": "fenster-weg",
     "question": "Wo ist mein Fenster geblieben?",
     "also": ["Fenster verschwunden", "minimiert", "Fenster verdeckt", "nicht mehr zu sehen"],
-    "answer": "Schau in die Leiste ganz unten, dort steht jedes offene Fenster. Ein Klick holt es nach vorn.\nSteht es dort nicht, ist es geschlossen, und du öffnest es über das Menü neu.",
+    "answer": "Schau in die Leiste ganz unten, dort steht jedes freie Fenster als kleines Bild. Ein Klick holt es nach vorn.\nSteht es dort nicht, ist es geschlossen, und du öffnest es über das Menü neu.",
     "steps": [
-      {"say": "Hier unten steht zum Beispiel das Fenster mit den Kursen. Auch wenn es verdeckt ist, genügt ein Klick.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "main", "target": "Kurse"}}]}
+      {"say": "Hier unten findest du deine Fenster als kleine Bilder. Auch wenn eines ganz verdeckt ist, genügt ein Klick.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "main", "target": "Leiste der offenen Fenster"}}]}
     ],
     "lesson": "programm/fenster-anordnen"
   },

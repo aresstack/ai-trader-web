@@ -84,7 +84,7 @@
     "question": "Kaufen die Chefs ihre eigene Aktie?",
     "also": ["Insiderkäufe", "Vorstand kauft Aktien", "Directors Dealings", "Form 4", "wer verkauft"],
     "window": "insider_trades",
-    "answer": "Das Fenster „Insidergeschäfte“ zeigt gemeldete Käufe und Verkäufe. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\n„Zuteilung“ und „Optionsausübung“ sind Teil des Gehalts und sagen fast nichts.",
+    "answer": "Das Fenster „Insidergeschäfte“ zeigt gemeldete Käufe und Verkäufe. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\n„Zuteilung“ und „Optionsausübung“ sind Teil des Gehalts und sagen fast nichts.\nAuf den nächsten Kauf musst du nicht lauern: Unter „Kursalarme“ meldet sich dafür auch ein Alarm.",
     "steps": [
       {"say": "Achte auf die Spalte mit der Art: Ein echter Kauf mit eigenem Geld ist das stärkste Zeichen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
     ],

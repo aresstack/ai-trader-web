@@ -138,7 +138,7 @@
     "short": "Zu viel Geld hängt am selben Faden: an einem Wert, einer Branche, einer Währung oder einem Hebel.",
     "example": "Fünf Technikaktien sind fünf Namen und eine einzige Wette. Eine schlechte Nachricht über Chips trifft alle.",
     "watch": "Als Faustregel höchstens ein Fünftel in einen Wert und höchstens ein Drittel in eine Branche.",
-    "show": {"window": "sectors", "target": "Branche"},
+    "show": {"window": "portfolio", "target": "Aufteilung"},
     "related": ["Streuung", "Korrelation", "Branche", "Währungsrisiko"],
     "lesson": "risiko/klumpen-erkennen"
   },

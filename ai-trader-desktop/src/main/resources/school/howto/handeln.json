@@ -11,6 +11,39 @@
     "lesson": "risiko/klumpen-erkennen"
   },
   {
+    "id": "depot-heute",
+    "question": "Was hat mir der heutige Tag gebracht?",
+    "also": ["Tagesgewinn", "heute verdient", "heute verloren", "Gewinn heute", "Verlust heute"],
+    "window": "portfolio",
+    "answer": "Oben im Depot steht, was alle Papiere zusammen heute gemacht haben. In der Spalte „Heute“ siehst du es für jedes einzeln, und die kleine Linie daneben zeigt den Verlauf des Tages.\nVerglichen wird immer mit dem Schluss vom vorigen Handelstag.",
+    "steps": [
+      {"say": "In dieser Spalte steht der heutige Tag für jedes Papier.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Heute"}}]}
+    ],
+    "lesson": "risiko/kopf-und-bauch"
+  },
+  {
+    "id": "depot-gegen-index",
+    "question": "Bin ich besser als der DAX?",
+    "also": ["Depot vergleichen", "Depotverlauf", "meine Rendite", "wie gut bin ich", "Index schlagen", "Vergleich mit dem Markt"],
+    "window": "portfolio",
+    "answer": "Neben den Beträgen zeichnet das Depot deinen Verlauf und daneben einen Index, beide in Prozent. Bleib mit der Maus darauf, dann steht da, wie weit du vorn oder hinten liegst. Ein Rechtsklick auf die Kurve wechselt den Index.\nDeine Bank verrät nicht, was dein Depot früher wert war. Die Kurve fängt deshalb erst an dem Tag an, an dem das Programm zum ersten Mal mitgeschrieben hat.",
+    "steps": [
+      {"say": "Die Kurve steht hier oben neben den Beträgen, sobald das Programm ein paar Tage kennt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+    ],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "id": "depot-saetze",
+    "question": "Was bedeuten die Sätze unter den Beträgen im Depot?",
+    "also": ["Warnung im Depot", "Risiko im Depot", "Dreieck im Depot", "was verliere ich, wenn der Markt fällt"],
+    "window": "portfolio",
+    "answer": "Das Programm rechnet dir vor, was schiefgehen kann: was ein schwacher Markt dich kostet, ob zu viel an einer Firma oder Branche hängt und welcher Schein bald ausläuft.\nBleib mit der Maus darauf, dann steht die Rechnung da. Ein Klick öffnet die Lektion dazu.",
+    "steps": [
+      {"say": "Das hier ist so ein Satz.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "verlierst du etwa"}}]}
+    ],
+    "lesson": "risiko/wie-viel-darf-es-kosten"
+  },
+  {
     "id": "depot-namen",
     "question": "Wie sehe ich im Depot den Namen statt der WKN?",
     "also": ["Name im Depot", "ISIN anzeigen", "Spalten im Depot", "welche Aktie ist das", "WKN ausblenden"],
@@ -72,7 +105,8 @@
     "window": "portfolio",
     "answer": "Das Depot sagt dir unter den Beträgen selbst, wenn zu viel an einer Sache hängt. Der Knopf „Aufteilung“ zeigt es genauer, nach Basiswert, Art, Branche und Währung.\nFrag dich trotzdem bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
     "steps": [
-      {"say": "In der Spalte „Anteil“ siehst du, wie viel deines Geldes in jeder Position steckt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Anteil"}}]}
+      {"say": "In der Spalte „Anteil“ siehst du, wie viel deines Geldes in jeder Position steckt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Anteil"}}]},
+      {"say": "Und mit diesem Knopf zählt das Depot zusammen, was zusammengehört, zum Beispiel alle Scheine auf dieselbe Aktie.", "do": [{"point": {"window": "portfolio", "target": "Aufteilung"}}]}
     ],
     "lesson": "risiko/klumpen-erkennen"
   },
@@ -187,9 +221,9 @@
   {
     "id": "offene-orders",
     "question": "Wo sehe ich meine offenen Orders?",
-    "also": ["Orderbuch ansehen", "Orderstatus", "wartet meine Order noch", "Orderliste"],
+    "also": ["Orderbuch ansehen", "Orderstatus", "wartet meine Order noch", "Orderliste", "wie weit ist mein Limit noch weg"],
     "window": "orders",
-    "answer": "Öffne „Orders“. Jede Zeile sagt dir, worauf die Order wartet.\nMit dem Filter blendest du die erledigten aus.",
+    "answer": "Öffne „Orders“. Jede Zeile sagt dir, worauf die Order wartet und wie weit der Kurs noch weg ist, zum Beispiel „wartet, noch 1,4 % bis zum Limit“.\nMit dem Filter blendest du die erledigten aus.",
     "steps": [
       {"say": "Hier wählst du, ob du alle Orders sehen willst oder nur die offenen.", "do": [{"open": {"window": "orders"}}, {"point": {"window": "orders", "target": "Welche Orders gezeigt werden"}}]}
     ],
@@ -198,9 +232,9 @@
   {
     "id": "order-streichen",
     "question": "Wie ändere oder streiche ich eine Order?",
-    "also": ["Order stornieren", "Order löschen", "Limit ändern", "Stopp verschieben", "Order anpassen"],
+    "also": ["Order stornieren", "Order löschen", "Limit ändern", "Stopp verschieben", "Order anpassen", "alle Orders streichen"],
     "window": "orders",
-    "answer": "Klick die Order in der Liste mit rechts an. Im Chart kannst du die Linie einer Übungsorder auch einfach mit der Maus verschieben.\nIst sie schon ausgeführt, geht beides nicht mehr.",
+    "answer": "Klick die Order in der Liste mit rechts an. Im Chart kannst du die Linie einer Übungsorder auch einfach mit der Maus verschieben. Ist sie schon ausgeführt, geht beides nicht mehr.\nIm Übungskonto markierst du mehrere auf einmal und streichst sie zusammen. Beim echten Depot fragt das Programm bei jeder einzeln.",
     "steps": [
       {"say": "Ein Rechtsklick auf die Zeile, und du kannst die Order ändern oder streichen.", "do": [{"open": {"window": "orders"}}, {"point": {"window": "orders", "target": "Zeile 1 > Rechtsklick > Streichen…"}}]}
     ],
