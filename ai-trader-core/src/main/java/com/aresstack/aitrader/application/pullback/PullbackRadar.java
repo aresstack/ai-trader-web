@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -44,6 +45,9 @@ public interface PullbackRadar {
 
     /** One stock with everything there is to know; empty when it has no price history. Blocking. */
     Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span);
+
+    /** How far a stock has moved over each span in percent, from its prices alone; empty without prices. Blocking. */
+    Map<PullbackSpan, Double> changes(Instrument instrument);
 
     /**
      * Tells everything about one stock as soon as it is known, on any thread: prices first, the

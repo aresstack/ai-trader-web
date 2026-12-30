@@ -48,6 +48,27 @@ class PlaywrightBrowserBridgeTest {
         });
     }
 
+    /** A page in an older encoding that says so only at its top, as many German pages do. */
+    private void latin(String path, String html, String contentType) {
+        server.createContext(path, exchange -> {
+            byte[] body = html.getBytes(StandardCharsets.ISO_8859_1);
+            exchange.getResponseHeaders().add("Content-Type", contentType);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+    }
+
+    @Test void readsAPageWithoutShowingItInTheEncodingItNames() {
+        latin("/named", "<p>Fälligkeit</p>", "text/html; charset=ISO-8859-1");
+        latin("/top", "<html><head><meta charset=\"iso-8859-15\"></head><p>Fälligkeit</p></html>", "text/html");
+        page("/modern", "<body><p>Fälligkeit</p></body>");
+        try (BrowserBridge browser = browser()) {
+            for (String path : new String[]{"/named", "/top", "/modern"}) assertTrue(browser.fetch(base + path).contains("Fälligkeit"), path);
+        }
+    }
+
     @AfterEach void stop() {
         server.stop(0);
     }

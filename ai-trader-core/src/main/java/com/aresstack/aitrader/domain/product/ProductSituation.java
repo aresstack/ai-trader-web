@@ -198,11 +198,11 @@ public final class ProductSituation {
         return best > before + 1e-9 ? Optional.empty() : Optional.of(BigDecimal.valueOf(best).setScale(4, RoundingMode.HALF_UP));
     }
 
-    /** Whether the underlying has reached the barrier that ends the product. */
+    /** Whether the underlying has reached the barrier that ends the product; not as long as its price is missing. */
     public boolean knockedOut() {
         if (!link.type().hasBarrier()) return false;
-        Optional<Level> barrier = barrier();
-        return barrier.isPresent() && (link.type().gainsWhenUnderlyingRises() ? barrier.get().move().signum() >= 0 : barrier.get().move().signum() <= 0);
+        Optional<BigDecimal> way = barrier().map(Level::move);
+        return way.isPresent() && (link.type().gainsWhenUnderlyingRises() ? way.get().signum() >= 0 : way.get().signum() <= 0);
     }
 
     private Optional<Level> term(java.util.function.Function<DerivativeTerms, BigDecimal> term) {

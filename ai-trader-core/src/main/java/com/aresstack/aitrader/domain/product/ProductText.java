@@ -59,6 +59,18 @@ public final class ProductText {
         return String.join(", ", parts);
     }
 
+    /** The product among others on the same underlying, e.g. "Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)". */
+    public static String brief(ProductLink link) {
+        Instrument instrument = link.instrument();
+        List<String> parts = new ArrayList<>();
+        String kind = link.type() == ProductType.UNKNOWN ? product(link).substring(4) : link.type().label();
+        parts.add(kind + link.terms().map(terms -> link.type().hasBarrier() || terms.strike() == null ? terms.barrier() : terms.strike())
+                .filter(price -> price.signum() > 0).map(price -> " " + AlertText.price(price, link.subject().isIndex() ? "PKT" : link.terms().get().underlyingCurrency())).orElse(""));
+        link.lastDay().ifPresent(day -> parts.add("bis " + SHORT_DAY.format(day)));
+        String number = instrument.wkn().isBlank() ? instrument.isin() : instrument.wkn();
+        return String.join(", ", parts) + (number.isBlank() ? "" : " (" + number + ")");
+    }
+
     private static void level(List<String> parts, String name, BigDecimal price, String currency) {
         if (price != null && price.signum() > 0) parts.add(name + AlertText.price(price, currency));
     }

@@ -61,7 +61,10 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   ```
 
   Im Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. „Berater fragen“ ist schon angemeldet, die
-  Watchlist zeigt die Einträge schon.
+  Watchlist zeigt die Einträge schon. Steht das Fenster für ein Wertpapier, gehört ein Knoten daraus in `Target.owner`: Daran
+  erkennt „Zur Aktie …“ ([Schein und Basiswert](schein-und-basiswert.md)), welches Fenster wechselt.
+- **`demo.ui.fx.workspace.ActiveDesk`**: die Fenster, die der Nutzer gerade vor sich hat, für ein Feature, das ein Fenster
+  öffnet oder ihm ein anderes Wertpapier gibt. Jedes Mal neu fragen, denn der Nutzer wechselt die Ansicht.
 - **`application.notify.Notifications`**: eine Meldung an den Nutzer (`tell(new Notice(…))`), egal in welchem Fenster
   er gerade arbeitet. Wie sie erscheint, entscheidet, wer zuhört.
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
@@ -70,6 +73,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
   gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
   meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.
+- **`application.news.NewsInGerman`**: fremde Überschriften auf Deutsch. `shown(headline)` zeigt die gespeicherte
+  Übersetzung oder das Original, `wish(…)` bittet um die sichtbaren, `onChange(…)` meldet sie
+  ([Nachrichten auf Deutsch](nachrichten-auf-deutsch.md)). Kein Fenster übersetzt selbst.
 - **`application.evidence.Evidence`**: wie oft ein Muster, ein Signal oder ein Rücksetzer in der Vergangenheit recht hatte, mit
   Fallzahl und Vergleich. Kein Fenster nennt eine eigene Quote oder gibt die Lesart aus dem Lehrbuch als Tatsache aus. Die
   fertige Karte öffnet `EvidenceCard.menuItem(context.research(), owner, subjectId, isin)`, alles Weitere steht unter
