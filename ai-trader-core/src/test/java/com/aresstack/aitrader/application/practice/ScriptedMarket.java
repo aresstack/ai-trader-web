@@ -50,6 +50,8 @@ final class ScriptedMarket extends Clock implements PracticeMarket {
     final Map<String, List<Dividend>> dividends = new HashMap<>();
     Listing underlying;
     Money tariff;
+    /** The order size from which on there is no fee; null when every order costs one. */
+    BigDecimal freeFrom;
     boolean historyDown;
     int historyRequests;
     /** Listings whose closing prices were asked for, in this order. */
@@ -144,7 +146,9 @@ final class ScriptedMarket extends Clock implements PracticeMarket {
     }
 
     @Override public FeeQuote fee(FeeRequest request) {
-        return tariff == null ? FeeQuote.unknown("", "Kein Tarif.") : FeeQuote.estimated(tariff, "test", "test");
+        if (tariff == null) return FeeQuote.unknown("", "Kein Tarif.");
+        boolean free = freeFrom != null && request.volume().amount().compareTo(freeFrom) >= 0;
+        return FeeQuote.estimated(free ? Money.zero(tariff.currency()) : tariff, "test", "test");
     }
 
     @Override public String feeGroup(Instrument instrument) {

@@ -34,6 +34,11 @@ final class Facts {
         return flow(tag, "USD/shares", start, end, value, form, year, part, filed);
     }
 
+    /** An amount in dollars per share that is only named by its day. */
+    Facts each(String tag, String day, String value) {
+        return at(tag, "USD/shares", day, value, form, year, part, filed);
+    }
+
     /** The average number of shares. */
     Facts shares(String start, String end, long value) {
         return flow("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", start, end, String.valueOf(value), form, year, part, filed);

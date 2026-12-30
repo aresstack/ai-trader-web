@@ -97,7 +97,7 @@ public final class MarketMap {
 
         /** Whether a sector of Comdirect is among those chosen. */
         public boolean sectorChosen(String name) {
-            return sector != null ? sector.equals(name) : more.branch() == null || ComdirectSectors.names(more.branch()).contains(name);
+            return sector != null ? sector.equals(name) : more.branch() == null || ComdirectSectors.belongs(List.of(name), more.branch());
         }
 
         /** True when any choice narrows the result. */

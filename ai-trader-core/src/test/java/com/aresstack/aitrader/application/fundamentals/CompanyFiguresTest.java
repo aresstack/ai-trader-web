@@ -96,6 +96,43 @@ class CompanyFiguresTest {
         assertEquals(2025, figures.newest(CompanyFigure.EPS).orElseThrow().year());
     }
 
+    @Test void whatACompanyOwnsIsReadFromItsLastQuarter() {
+        FundamentalFigure year = figure("Eigenkapital", "2025", "50", "Mio. EUR", Kind.HISTORICAL);
+        CompanyFigures figures = figures(year, figure("Eigenkapital", "Q3 2026", "60", "Mio. EUR", Kind.HISTORICAL), figure("Eigenkapital", "Q4 2025", "50", "Mio. EUR", Kind.HISTORICAL));
+        assertEquals(60_000_000, figures.newest(CompanyFigure.EQUITY).orElseThrow().value().intValue());
+        assertEquals(2025, figures.lastReported(CompanyFigure.EQUITY).orElseThrow().year(), "the years themselves stay as they are");
+        CompanyFigures annual = figures(figure("Eigenkapital", "Q3 2024", "40", "Mio. EUR", Kind.HISTORICAL), year);
+        assertEquals(2025, annual.newest(CompanyFigure.EQUITY).orElseThrow().year(), "a company that no longer reports quarters");
+    }
+
+    @Test void whatIsMuchOlderThanTheLastResultsIsNotTheNewest() {
+        FundamentalFigure profit = figure("Jahresüberschuss", "2025", "9", "Mio. EUR", Kind.HISTORICAL);
+        CompanyFigures figures = figures(profit, figure("Dividende je Aktie", "2021", "2", "EUR", Kind.HISTORICAL), figure("Dividende je Aktie", "2023", "1", "EUR", Kind.HISTORICAL));
+        assertEquals(Optional.empty(), figures.newest(CompanyFigure.DIVIDEND));
+        assertEquals(2023, figures.lastReported(CompanyFigure.DIVIDEND).orElseThrow().year(), "the year itself stays known");
+        assertEquals(2024, figures(profit, figure("Dividende je Aktie", "2024", "1", "EUR", Kind.HISTORICAL)).newest(CompanyFigure.DIVIDEND).orElseThrow().year());
+    }
+
+    @Test void onlyACompanyWithoutAWholeYearIsReadByItsQuarters() {
+        FundamentalFigure[] quarters = {figure("Umsatz", "Q3 2026", "15", "Mio. USD", Kind.HISTORICAL), figure("Umsatz", "Q2 2026", "9", "Mio. USD", Kind.HISTORICAL),
+                figure("Umsatz", "Q3 2025", "10", "Mio. USD", Kind.HISTORICAL), figure("Jahresüberschuss", "Q2 2026", "3", "Mio. USD", Kind.HISTORICAL),
+                figure("Umsatz", "2026e", "60", "Mio. USD", Kind.ESTIMATE), figure("Eigenkapital", "2025", "40", "Mio. USD", Kind.HISTORICAL)};
+        CompanyFigures young = figures(quarters);
+        CompanyFigures.Quarter last = young.lastQuarter().orElseThrow();
+        assertEquals("Q3", last.name());
+        assertEquals(List.of(2025, 2026), last.figures().reported(CompanyFigure.REVENUE).stream().map(CompanyFigures.Year::year).toList());
+        assertEquals(15_000_000, last.figures().lastReported(CompanyFigure.REVENUE).orElseThrow().value().intValue());
+        assertTrue(last.figures().reported(CompanyFigure.NET_INCOME).isEmpty(), "the profit of the quarter before is not that of this one");
+        assertTrue(young.reported(CompanyFigure.REVENUE).isEmpty(), "a quarter is never taken for a year");
+        assertTrue(CompanyFigures.none().lastQuarter().isEmpty());
+
+        FundamentalFigure[] grown = Arrays.copyOf(quarters, quarters.length + 2);
+        grown[quarters.length] = figure("Umsatz", "2024", "30", "Mio. EUR", Kind.HISTORICAL);
+        grown[quarters.length + 1] = figure("Umsatz", "2025", "38", "Mio. USD", Kind.HISTORICAL);
+        assertTrue(figures(grown).lastQuarter().isEmpty(), "whole years in two currencies are whole years");
+        assertTrue(figures(grown).quarters().isEmpty());
+    }
+
     @Test void debtAndEquityRatioFollowFromTheBalanceSheet() {
         CompanyFigures figures = figures(figure("Bilanzsumme", "2025", "200", "Mio. EUR", Kind.HISTORICAL), figure("Eigenkapital", "2025", "50", "Mio. EUR", Kind.HISTORICAL));
         assertEquals(0, new BigDecimal("150000000").compareTo(figures.debt().getFirst().value()));

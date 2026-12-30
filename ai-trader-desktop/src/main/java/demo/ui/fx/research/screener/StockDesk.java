@@ -423,9 +423,17 @@ public final class StockDesk implements AutoCloseable {
         return curve.share(Duration.between(opened, read).toSeconds() / 60d);
     }
 
-    /** Whether the figures of the American companies should be asked for again, and doing it. */
+    /** Asks who among the American companies has reported since, at most once a day. */
     void refreshFigures() {
-        if (!figures.old()) return;
+        if (figures.old()) readFigures();
+    }
+
+    /** Asks once more if the last attempt failed. */
+    void figuresAgain() {
+        if (!figures.failure().isEmpty()) readFigures();
+    }
+
+    private void readFigures() {
         Set<String> isins = new LinkedHashSet<>();
         for (StockMarkets.Market market : markets.all()) {
             markets.group(market.id()).ifPresent(group -> group.members().stream().filter(member -> member.market().equals(HomeMarket.US))

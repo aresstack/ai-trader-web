@@ -4,7 +4,9 @@ import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.trading.derivative.CarrySupply;
 import com.aresstack.aitrader.application.trading.derivative.KnownDividends;
 import demo.ui.fx.research.events.EventCalendarHome;
+import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.sources.RateReaders;
+import demo.ui.fx.research.sources.SourceCatalog;
 import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
 import com.aresstack.aitrader.adapter.comdirect.history.ComdirectExports;
 import com.aresstack.aitrader.adapter.comdirect.trading.ComdirectTradingData;
@@ -21,6 +23,7 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.sources.Watched;
 import com.aresstack.aitrader.application.trading.cost.CostModule;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.data.TradingData;
@@ -72,7 +75,8 @@ final class TradingDeskAssembly {
                               DerivativeFinderPort finders, SecurityInformation companyData) {
         TradingData data = demo() ? quoting(rates, DemoTradingData.create(environment))
                 : ComdirectTradingData.create(environment, connection, selectedAccount, ownOrders, securityInfo, finders,
-                        pairs -> rates.complete(pairs, connection::isConnected));
+                        pairs -> rates.complete(pairs, connection::isConnected),
+                        Watched.requests(MarketIntel.get().sources(), SourceCatalog.INFORMER.id(), Watched.SHEETS));
         // Interest rates from the public reference publications, dividends from the event calendar and the stored company data.
         CarrySupply carry = new CarrySupply().rates(RateReaders.curves(directory, environment));
         if (!demo() && companyData != null) {
