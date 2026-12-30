@@ -60,13 +60,19 @@ class AlertsInTheProgramTest {
     private List<String> cards() throws Exception {
         return onFx(() -> program.stage().getScene().getRoot().lookupAll(".notice-card").stream()
                 .map(card -> String.join(" | ", card.lookupAll(".label").stream().filter(Label.class::isInstance)
-                        .map(label -> ((Labeled) label).getText()).filter(text -> text != null && !text.isBlank()).toList())).toList());
+                        .map(AlertsInTheProgramTest::words).filter(text -> text != null && !text.isBlank()).toList())).toList());
+    }
+
+    /** What a label says; a number and its unit are kept on one line by a space of their own. */
+    private static String words(Node label) {
+        String text = ((Labeled) label).getText();
+        return text == null ? null : text.replace('\u00a0', ' ');
     }
 
     /** The card with this heading. */
     private Optional<Node> card(String words) throws Exception {
         return onFx(() -> program.stage().getScene().getRoot().lookupAll(".notice-card").stream()
-                .filter(card -> words.equals(((Labeled) card.lookup(".notice-title")).getText())).findFirst());
+                .filter(card -> words.equals(words(card.lookup(".notice-title")))).findFirst());
     }
 
     private boolean unread() throws Exception {

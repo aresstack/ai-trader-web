@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.product.ProductText;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+import demo.ui.fx.ui.Ui;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -55,9 +56,7 @@ record ProductPicture(ProductSituation situation, String title, String descripti
     private static final DecimalFormatSymbols GERMAN = DecimalFormatSymbols.getInstance(Locale.GERMANY);
 
     static ProductPicture of(ProductSituation situation) {
-        // A number and its unit stay on one line.
-        String sentence = ProductText.sentence(situation).replaceAll("(?<=\\d) (?=\\p{Sc}|%|Pkt)", "\u00a0");
-        return new ProductPicture(situation, ProductText.title(situation.link()), ProductText.describe(situation.link()), sentence,
+        return new ProductPicture(situation, ProductText.title(situation.link()), ProductText.describe(situation.link()), Ui.unitsKept(ProductText.sentence(situation)),
                 figures(situation), situation.outlookDays().stream().map(day -> day(day, situation.today())).toList(), rows(situation));
     }
 
