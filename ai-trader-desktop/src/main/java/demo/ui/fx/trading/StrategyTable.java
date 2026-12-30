@@ -1,7 +1,7 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.evidence.EvidenceText;
-import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
@@ -23,17 +23,18 @@ import java.util.function.Function;
 
 /** The list of strategies: name and one sentence, what each says now, and how it did at this security. */
 final class StrategyTable {
-    private static final PseudoClass UNUSABLE = PseudoClass.getPseudoClass("unusable"), SIGNAL = PseudoClass.getPseudoClass("signal");
+    private static final PseudoClass UNUSABLE = PseudoClass.getPseudoClass("unusable"), SIGNAL = PseudoClass.getPseudoClass("signal"),
+            OTHER_SETTINGS = PseudoClass.getPseudoClass("other-settings");
     /** Up to this width the sentence is worth more than the less important columns. */
     private static final double SENTENCE = 250;
 
     private final TableView<StrategyRow> table = new TableView<>();
     private final TableColumns columns;
-    private final Function<StrategyRow, Optional<EvidenceReport>> evidence;
+    private final Function<StrategyRow, Optional<HitRate>> hitRate;
     private final TableColumn<StrategyRow, Double> hits = new TableColumn<>("Trefferquote");
 
-    StrategyTable(String id, boolean selling, Function<StrategyRow, Optional<EvidenceReport>> evidence) {
-        this.evidence = evidence;
+    StrategyTable(String id, boolean selling, Function<StrategyRow, Optional<HitRate>> hitRate) {
+        this.hitRate = hitRate;
         table.setId(id);
         table.getStyleClass().add("strategy-table");
         TableColumn<StrategyRow, StrategyRow> name = new TableColumn<>("Strategie");
@@ -58,7 +59,7 @@ final class StrategyTable {
                 setText(empty || value == null ? "" : TradingText.wholePercent(value));
             }
         });
-        hits.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(outcome(cell.getValue()).map(found -> found.outcome().hits(found.report().subject().expectation())).orElse(null)));
+        hits.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(measured(cell.getValue()).map(rate -> rate.report().headline().hits(rate.report().subject().expectation())).orElse(null)));
         hits.setComparator(Comparator.nullsLast(Comparator.<Double>naturalOrder().reversed()));
         hits.setCellFactory(column -> new HitsCell());
         TableColumn<StrategyRow, String> inPlan = new TableColumn<>("Im Plan");
@@ -121,11 +122,8 @@ final class StrategyTable {
         return Double.parseDouble(parts[0]) / Double.parseDouble(parts[1]);
     }
 
-    private record Measured(EvidenceReport report, Outcome outcome) {
-    }
-
-    private Optional<Measured> outcome(StrategyRow row) {
-        return evidence.apply(row).map(report -> new Measured(report, report.headline())).filter(found -> found.outcome().enough());
+    private Optional<HitRate> measured(StrategyRow row) {
+        return hitRate.apply(row).filter(rate -> rate.report().headline().enough());
     }
 
     private static TableColumn<StrategyRow, Double> percent(String title, Function<StrategyRow, Double> value, boolean coloured) {
@@ -148,15 +146,17 @@ final class StrategyTable {
         @Override protected void updateItem(Double figure, boolean empty) {
             super.updateItem(figure, empty);
             StrategyRow row = empty || getIndex() < 0 || getIndex() >= table.getItems().size() ? null : table.getItems().get(getIndex());
-            Optional<EvidenceReport> report = row == null ? Optional.empty() : evidence.apply(row);
-            if (figure == null || report.isEmpty()) {
+            Optional<HitRate> rate = row == null || figure == null ? Optional.empty() : measured(row);
+            pseudoClassStateChanged(OTHER_SETTINGS, rate.isPresent() && !rate.get().asSet());
+            if (rate.isEmpty()) {
                 setText("");
                 setTooltip(null);
                 return;
             }
-            Outcome outcome = report.get().headline();
-            setText(EvidenceText.share(figure) + " (sonst " + EvidenceText.share(outcome.usualHits(report.get().subject().expectation())) + ")");
-            Tooltip tip = new Tooltip(EvidenceText.sentence(report.get()) + "\n" + EvidenceText.basis(report.get()));
+            Outcome outcome = rate.get().report().headline();
+            Expectation expectation = rate.get().report().subject().expectation();
+            setText(EvidenceText.share(figure) + " (sonst " + EvidenceText.share(outcome.usualHits(expectation)) + ")");
+            Tooltip tip = new Tooltip(rate.get().more());
             tip.setWrapText(true);
             tip.setMaxWidth(420);
             setTooltip(tip);

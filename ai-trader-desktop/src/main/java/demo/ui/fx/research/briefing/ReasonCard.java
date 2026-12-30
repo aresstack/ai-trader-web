@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.MoveComparison;
 import com.aresstack.aitrader.application.briefing.MoveReasons;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.toolwindow.Icons;
@@ -70,7 +71,7 @@ final class ReasonCard extends Card {
                 && briefing.facts().loadingAny(BriefingFacts.NEWS, BriefingFacts.CALENDAR, BriefingFacts.ANALYSTS);
         ZoneId zone = page().desk().clock().getZone();
         List<Event> further = new ArrayList<>();
-        now.reasons().stream().skip(1).limit(FURTHER).forEach(reason -> further.add(event(reason, reason.text(), zone)));
+        now.reasons().stream().skip(1).limit(FURTHER).forEach(reason -> further.add(event(reason, said(reason), zone)));
         if (explanations.size() > 1) further.add(earlier(explanations.get(1), briefing, zone));
         show(further);
         if (now.reasons().isEmpty()) onAnswer(null);
@@ -78,7 +79,7 @@ final class ReasonCard extends Card {
             Event first = event(now.reasons().getFirst(), "", zone);
             onAnswer(first.readable() ? () -> page().read(first.newsId(), first.url()) : null);
         }
-        String reason = searching ? "Sucht nach dem Anlass …" : now.reason();
+        String reason = searching ? "Sucht nach dem Anlass …" : reason(now);
         String since = now.reasons().isEmpty() ? "" : when(now.reasons().getFirst().at(), zone);
         return Answer.of(reason.isEmpty() ? moved.text() : reason, since + now.searched());
     }
@@ -93,10 +94,23 @@ final class ReasonCard extends Card {
         return rows;
     }
 
+    /** The likeliest reason, or that there is none. */
+    private String reason(StockBriefing.Explanation explained) {
+        return explained.reasons().isEmpty() ? explained.reason() : said(explained.reasons().getFirst());
+    }
+
+    /** What happened; a foreign headline in German as soon as that is known. */
+    private String said(MoveReasons.Reason reason) {
+        if (reason.kind() != MoveReasons.Kind.NEWS) return reason.text();
+        NewsInGerman german = page().desk().german();
+        german.wish(List.of(reason.text()));
+        return german.shown(reason.text());
+    }
+
     /** A quiet day after a loud one: the loud one is what people still talk about. */
-    private static Event earlier(StockBriefing.Explanation loud, StockBriefing briefing, ZoneId zone) {
+    private Event earlier(StockBriefing.Explanation loud, StockBriefing briefing, ZoneId zone) {
         String text = Bits.capital(BriefingText.session(loud.move().session(), briefing.today())) + " " + BriefingText.signed(loud.move().percent())
-                + (loud.reason().isEmpty() ? "" : ": " + loud.reason());
+                + (loud.reason().isEmpty() ? "" : ": " + reason(loud));
         if (loud.reasons().isEmpty()) return new Event(MoveReasons.Kind.NEWS, text, loud.searched(), "", "");
         return event(loud.reasons().getFirst(), text, zone);
     }

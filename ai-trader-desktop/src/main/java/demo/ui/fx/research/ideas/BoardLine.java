@@ -1,15 +1,27 @@
 package demo.ui.fx.research.ideas;
 
+import com.aresstack.aitrader.application.ideas.IdeaResults;
+import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 
-/** One line of the list in the ideas window: a heading, something that can be chosen, or why a group is empty. */
+/**
+ * One line of the list in the ideas window: a heading, something that can be chosen, or why a group is empty. The list
+ * shows either what suggests itself now, or the idea book with what became of it.
+ */
 sealed interface BoardLine {
     /** Stays the same as long as the line is about the same thing, so a choice survives new figures. */
     String key();
@@ -67,6 +79,32 @@ sealed interface BoardLine {
         }
     }
 
+    /**
+     * What became of the ideas of the book altogether.
+     *
+     * @param title what is counted, e.g. "Alle Ideen" or the name of a source
+     */
+    record Balance(String title, IdeaResults results) implements BoardLine {
+        @Override public String key() {
+            return "balance";
+        }
+
+        @Override public boolean selectable() {
+            return true;
+        }
+    }
+
+    /** An idea of the book, however it stands or ended. */
+    record Past(IdeaEntry entry) implements BoardLine {
+        @Override public String key() {
+            return "past:" + entry.idea().id();
+        }
+
+        @Override public IdeaSecurity security() {
+            return entry.idea().security();
+        }
+    }
+
     /** @param reason what stands behind it, for whoever wants to know more; empty for nothing */
     record Nothing(String sentence, String reason) implements BoardLine {
         @Override public String key() {
@@ -98,6 +136,34 @@ sealed interface BoardLine {
         }
         return lines;
     }
+
+    /**
+     * The idea book: the balance, what is still running, and what has ended, month by month, the latest first.
+     *
+     * @param title   what is counted, e.g. "Alle Ideen"
+     * @param entries the ideas that are counted
+     */
+    static List<BoardLine> of(String title, IdeaResults results, Collection<IdeaEntry> entries) {
+        List<BoardLine> lines = new ArrayList<>();
+        lines.add(new Balance(title, results));
+        List<IdeaEntry> open = entries.stream().filter(IdeaEntry::open).toList();
+        if (!open.isEmpty()) {
+            lines.add(new Heading("Laufen noch", "Sie werden bis zum Ziel, zum Stopp oder zum Ende ihrer Zeit verfolgt, auch wenn sie nicht mehr vorgeschlagen werden."));
+            open.forEach(entry -> lines.add(new Past(entry)));
+        }
+        Map<YearMonth, List<IdeaEntry>> months = new TreeMap<>(Comparator.reverseOrder());
+        entries.stream().filter(entry -> !entry.open()).forEach(entry -> months.computeIfAbsent(YearMonth.from(entry.outcome().day()), key -> new ArrayList<>()).add(entry));
+        months.forEach((month, ended) -> {
+            ended.sort(Comparator.comparing((IdeaEntry entry) -> entry.outcome().day()).thenComparing(entry -> entry.idea().createdAt()).reversed());
+            IdeaResults.Line sum = IdeaResults.of(ended, id -> id, id -> id).all();
+            lines.add(new Heading(MONTH.format(month), IdeaText.count(sum.closed(), "beendete Idee", "beendete Ideen") + ", " + Math.round(sum.gainRate())
+                    + " % mit Gewinn, im Mittel " + IdeaText.percent(sum.mean()) + " nach Kosten"));
+            ended.forEach(entry -> lines.add(new Past(entry)));
+        });
+        return lines;
+    }
+
+    DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY);
 
     /** Which rules kept the candidates out, for a day without an idea. */
     private static String refusals(IdeaBoard board) {

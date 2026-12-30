@@ -99,7 +99,8 @@ Jeder Weg fragt dieselbe Regel (`Defaults`, `SelectionPolicy`, gespeichert in `d
 3. „Automatisch“, also die Regeln nach Art: Aktie Frankfurt, Fonds Xetra, Optionsschein Stuttgart,
 4. der erste verfügbare Platz.
 
-Ein neuer Chart nimmt den bevorzugten Platz und sonst den ersten aus der Reihenfolge für Charts (Xetra, Tradegate).
+Ein neuer Chart nimmt den bevorzugten Platz und sonst den ersten aus der Reihenfolge für Charts (Xetra, Tradegate). Hat der Nutzer
+den Platz ausdrücklich gewählt, etwa mit einem Doppelklick im Börsenplatz-Vergleich, gilt der, auch nach einem Neustart.
 
 `TradingVenue` führt die Kennungen verschiedener Anbieter zusammen: Xetra heißt „ETR“ oder „XTR“, Stuttgart „STU“ oder
 „STG“. Bis dahin passten die Regeln für Fonds und Optionsscheine nie auf die Kennungen von comdirect; diese Werte öffnen
@@ -111,6 +112,10 @@ Börsenliste des alten ProTrader.
 Die Details des Brokers haben kein Feld für die ISIN. Bei Wertpapieren ist die Kennung die ISIN; der Adapter übernimmt sie,
 wenn ihre Prüfziffer stimmt (`InstrumentMasterData.withIsinFromId`). Vorher waren die Spalte und der Filter „ISIN“ im
 Suchfenster bei comdirect leer, und der ETF-Screener erkannte handelbare Fonds nicht wieder.
+
+Im Titel eines Fensters steht nur ein kurzes Zeichen mit höchstens 6 Stellen (`InstrumentCode`): das Kürzel, sonst die WKN, sonst die ISIN
+ohne Land, führende Nullen und Prüfziffer. Den DAX nennt das Programm „DAX“, die gleichnamige Indikation „GVEDAX“
+(`InstrumentSearchPort.commonSign`). Intern und beim Kopieren gilt immer die volle ISIN.
 
 ## Verzeichnis ergänzen
 

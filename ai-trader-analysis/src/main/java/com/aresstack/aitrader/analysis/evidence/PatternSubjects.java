@@ -59,8 +59,16 @@ public final class PatternSubjects implements SignalSource {
     }
 
     private static String breakout(PatternMatch match) {
-        return breaksEitherWay(match.kind()) ? EvidenceIds.breakout(match.kind().id(), match.direction() == PatternDirection.BULLISH)
-                : EvidenceIds.breakout(match.kind().id());
+        return breakout(match.kind(), match.direction() == PatternDirection.BULLISH);
+    }
+
+    private static String breakout(PatternKind kind, boolean upwards) {
+        return breaksEitherWay(kind) ? EvidenceIds.breakout(kind.id(), upwards) : EvidenceIds.breakout(kind.id());
+    }
+
+    /** The measured signal at which one acts on a pattern: a candlestick pattern when it is complete, a formation when it is left on a side. */
+    static String acting(PatternKind kind, boolean upwards) {
+        return kind.category() == PatternCategory.CANDLE ? EvidenceIds.pattern(kind.id()) : breakout(kind, upwards);
     }
 
     @Override public List<EvidenceSubject> subjects() {

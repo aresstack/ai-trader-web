@@ -38,6 +38,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -87,6 +88,7 @@ public final class IdeasDesk implements AutoCloseable {
     /** Prices or measurements arrived since the last run looked at them. */
     private volatile boolean stale;
     private volatile ResearchServices services;
+    private BooleanSupplier before = () -> true;
 
     IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, Clock clock,
               Pace pace) {
@@ -156,7 +158,18 @@ public final class IdeasDesk implements AutoCloseable {
         }
     }
 
+    /** Something to do on the worker before a run, tried again each time until it says that it is through. */
+    void before(BooleanSupplier work) {
+        before = work;
+    }
+
     private void round() {
+        try {
+            if (before.getAsBoolean()) before = () -> true;
+        } catch (RuntimeException failure) {
+            before = () -> true;
+            LOG.log(Level.WARNING, "Die Handelsideen konnten nicht vorbereitet werden.", failure);
+        }
         try {
             stale = false;
             ranAt = System.nanoTime();
