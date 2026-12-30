@@ -1,0 +1,79 @@
+package com.aresstack.aitrader.application.evidence;
+
+import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Expectation;
+import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.Situation;
+import com.aresstack.aitrader.domain.evidence.Verdict;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class EvidenceTextTest {
+    private static EvidenceReport report(Expectation expectation, double costs, Outcome... outcomes) {
+        return new EvidenceReport(new EvidenceSubject("pattern/demo", EvidenceFamily.CANDLE_PATTERN, "Demo-Muster", expectation, ""),
+                new Situation(Situation.Market.US, Situation.Trend.UP, Situation.Phase.ANY), 1512, LocalDate.of(2017, 3, 1),
+                LocalDate.of(2023, 9, 1), LocalDate.of(2026, 12, 29), costs, List.of(outcomes));
+    }
+
+    private static Outcome outcome(int days, int cases, double mean, double higher, double usualMean, double usualHigher, Verdict verdict) {
+        return new Outcome(days, cases, cases, mean, mean, higher, usualMean, usualHigher, -1, 1, 0, cases / 3, 0, verdict);
+    }
+
+    @Test
+    void theSentenceAlwaysNamesCasesAndTheUsualFigures() {
+        EvidenceReport report = report(Expectation.HIGHER, 0.7, outcome(10, 214, 1.1, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE));
+        assertEquals("In 214 Fällen nach zehn Handelstagen im Mittel +1,1 % (sonst +0,6 %), in 54 % höher (sonst 52 %). Kein messbarer Vorteil.",
+                EvidenceText.sentence(report));
+        assertEquals("Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle", EvidenceText.brief(report));
+        assertEquals("US-Aktien im Aufwärtstrend, 1.512 Werte, 03/2017 bis 12/2026", EvidenceText.basis(report));
+    }
+
+    @Test
+    void aBearishSignalIsJudgedByFallingPrices() {
+        EvidenceReport report = report(Expectation.LOWER, 0.7, outcome(1, 1214, -0.2, 46, 0.04, 52, Verdict.WORSE));
+        assertEquals("In 1.214 Fällen nach einem Handelstag im Mittel -0,2 % (sonst 0,0 %), in 54 % tiefer (sonst 48 %). "
+                + "Der Kurs lief danach messbar schlechter als üblich.", EvidenceText.sentence(report));
+        assertEquals("Nach 1 Tag in 54 % tiefer (sonst 48 %), 1.214 Fälle", EvidenceText.brief(report));
+        assertTrue(EvidenceText.keptItsWord(report, report.headline()));
+    }
+
+    @Test
+    void anAdvantageSmallerThanTheCostsIsSaidSo() {
+        Outcome small = outcome(20, 900, 1.3, 56, 0.9, 54, Verdict.BETTER);
+        EvidenceReport report = report(Expectation.HIGHER, 0.7, small);
+        assertTrue(EvidenceText.sentence(report, small).endsWith("Messbarer Vorteil, aber kleiner als die Kosten von Kauf und Verkauf."));
+        assertEquals("Kaum. Nach 20 Handelstagen waren es im Mittel +1,3 %. Ein Kauf an einem beliebigen Tag brachte im Mittel +0,9 %. "
+                + "Der Unterschied ist kleiner als die Kosten von 0,7 %.", EvidenceText.buyAnswer(report, small));
+        Outcome large = outcome(20, 900, 2.4, 60, 0.9, 54, Verdict.BETTER);
+        assertEquals("In der Vergangenheit ja. Nach 20 Handelstagen waren es im Mittel +2,4 %, nach Kosten +1,7 %. "
+                + "Ein Kauf an einem beliebigen Tag brachte im Mittel +0,9 %.", EvidenceText.buyAnswer(report(Expectation.HIGHER, 0.7, large), large));
+    }
+
+    @Test
+    void tooFewCasesGiveNoFigureThatCouldBeMistakenForAResult() {
+        EvidenceReport few = report(Expectation.HIGHER, 0.7, outcome(10, 12, 4.8, 83, 0.6, 52, Verdict.TOO_FEW));
+        assertEquals("Bisher nur 12 Fälle, das sind zu wenige für eine Aussage.", EvidenceText.sentence(few));
+        assertEquals("Erst 12 Fälle, zu wenige für eine Aussage", EvidenceText.brief(few));
+        assertFalse(EvidenceText.buyAnswer(few, few.headline()).contains("%"));
+        EvidenceReport none = report(Expectation.HIGHER, 0.7, outcome(10, 0, 0, 0, 0.6, 52, Verdict.TOO_FEW));
+        assertEquals("Noch kein Fall gemessen", EvidenceText.brief(none));
+    }
+
+    @Test
+    void aSignalThatDidTheOppositeIsNamedAsMisleading() {
+        EvidenceReport warning = report(Expectation.LOWER, 0.7, outcome(10, 500, 1.4, 58, 0.5, 52, Verdict.BETTER));
+        assertTrue(EvidenceText.sentence(warning).endsWith("Der Kurs lief danach sogar messbar besser als üblich, die Warnung führte in die Irre."));
+        assertFalse(EvidenceText.keptItsWord(warning, warning.headline()));
+        EvidenceReport promise = report(Expectation.HIGHER, 0.7, outcome(10, 500, -0.4, 47, 0.5, 52, Verdict.WORSE));
+        assertTrue(EvidenceText.sentence(promise).endsWith("das Signal führte in die Irre."));
+        assertTrue(EvidenceText.buyAnswer(promise, promise.headline()).startsWith("Nein."));
+    }
+}

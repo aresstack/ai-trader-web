@@ -445,6 +445,8 @@ public final class PanelHost extends DockPane {
             case INSIGHT -> getWidth() > 0 ? Math.max(560, getWidth() * 0.7) : 860;
             case WHITEBOARD -> getWidth() > 0 ? Math.max(480, getWidth() * 0.85) : 860;
             case NEWS_SUBSCRIPTIONS -> getWidth() > 0 ? Math.min(760, getWidth() * 0.9) : 760;
+            case TODAY -> getWidth() > 0 ? Math.max(640, getWidth() * 0.96) : 960;
+            case PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL -> getWidth() > 0 ? Math.max(560, getWidth() * 0.75) : 860;
             case QUOTE -> 360;
             case EXCHANGES -> getWidth() > 0 ? Math.min(820, getWidth() * 0.9) : 820;
             case TIME_AND_SALES -> 420;
@@ -462,6 +464,8 @@ public final class PanelHost extends DockPane {
             // The sheet is 16:9; the window takes its shape, plus title bar and tool row.
             case WHITEBOARD -> Math.min(getHeight() > 0 ? getHeight() * 0.95 : 600, defaultWidth(state) * 9 / 16 + 64);
             case NEWS_SUBSCRIPTIONS -> 420;
+            case TODAY -> getHeight() > 0 ? Math.max(460, getHeight() * 0.94) : 640;
+            case PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL -> getHeight() > 0 ? Math.max(420, getHeight() * 0.85) : 600;
             case QUOTE -> 220;
             case EXCHANGES -> 260;
             case TIME_AND_SALES -> 420;
