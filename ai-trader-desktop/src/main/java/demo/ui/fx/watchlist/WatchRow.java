@@ -110,6 +110,11 @@ public final class WatchRow {
         return group != null;
     }
 
+    /** Whether both stand for the same line of the list: the heads are made anew whenever the rows are put in order. */
+    boolean same(WatchRow other) {
+        return this == other || other != null && isHead() && other.isHead() && group.equals(other.group);
+    }
+
     /** The group this row is the head of; empty for the entries without one. */
     public String group() {
         return group;

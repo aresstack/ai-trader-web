@@ -132,6 +132,8 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon der [Trading-Schule](trading-schule.md); ruht die Maus auf dem Feld, zeigt eine kleine Karte
   sie, und „Mehr“ darin öffnet den ganzen Eintrag. Spaltentitel (`TableColumns`), die das Lexikon kennt, tun das von selbst.
+  In einer Liste steht mit `Terms.explain(eintrag, "Doppelboden", liste)` die Karte daneben und verdeckt keinen anderen Eintrag.
+  Wo nur ein Zeichen Platz hat, führt `Terms.question("Doppelboden")` als „Was ist das?“ im Rechtsklick-Menü zum Eintrag.
 - **Hilfe zum Fenster**: „Hilfe“ im Menü „…“ und F1 bekommt jedes Fenster ohne eigenen Code. Was dort steht, kommt aus
   `resources/school/windows.json` (Zweck, passende Lektion, Begriffe) und den Anleitungen unter `resources/school/howto`.
 - **`application.trader.TraderProfiles`** („Mein Handel“): was der Nutzer handelt, einmal gesagt und überall gültig:

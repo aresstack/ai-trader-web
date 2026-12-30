@@ -27,10 +27,24 @@ KGV, KBV und KUV hängen vom Kurs ab. Der Bestand enthält dafür Ergebnis je Ak
 
 ## Wie die SEC-Zahlen gelesen werden
 
-`SecFigures` rechnet aus den gemeldeten Einzelwerten die Reihen: Es gilt die zuletzt eingereichte Fassung, das vierte
-Quartal ist Jahr minus neun Monate, Werte je Aktie von vor einem Aktiensplit sind auf heutige Aktien umgerechnet, und
-Zeilen, die ein Unternehmen seit zwei Jahren nicht mehr meldet, fehlen. Hat die SEC den neuesten Bericht noch nicht als
-Daten bereitgestellt, sagt der Bestand das ausdrücklich.
+`SecFilings` holt, was ein Unternehmen gemeldet hat, `SecFacts` liest es ein und `SecFigures` rechnet daraus die Reihen:
+
+- Es gilt die zuletzt eingereichte Fassung. Einladungen zur Hauptversammlung zählen nicht: Sie wiederholen den Gewinn oft
+  in Millionen, ohne es zu sagen.
+- Das vierte Quartal ist das Jahr minus neun Monate, beide aus Berichten mit demselben Stand.
+- Werte je Aktie von vor einem Aktiensplit sind auf heutige Aktien umgerechnet (`ShareSplits`).
+- Melden Unternehmen unter zwei Namen zwei Umsätze, zeigen Kosten und Ergebnis, welcher der ganze ist.
+- Nennt ein Unternehmen nur, was es insgesamt an Dividende gezahlt hat, wird das durch die Zahl der Aktien geteilt. Die
+  Herkunft beginnt dann mit „geschätzt“. Zahlt es viel an Partner in Teilen des Unternehmens, bleibt die Dividende leer.
+- Die letzten zwölf Monate sind die Summe der vier Quartale. Hat sich ein Unternehmen gerade von einem Teil getrennt,
+  zählen die älteren Berichte diesen noch mit. Eine Summe daraus wäre falsch, deshalb fehlt sie dann.
+- Zeilen, die ein Unternehmen seit zwei Jahren nicht mehr meldet, fehlen.
+
+Die SEC führt einen Bericht unter der Nummer nur eines seiner Einreicher. Was ein Versorger oder eine Immobilienfirma
+zusammen mit einer Tochter einreicht, steht deshalb manchmal nur bei der Tochter. `SecFilings` vergleicht die Zahlen mit
+dem Verzeichnis der Berichte und sucht die fehlenden dort: Die Antwort über eine Zahl aller Unternehmen (`frames`) nennt zu
+jedem Bericht die Nummer, unter der er liegt. Einige Berichte stellt die SEC erst Wochen später als Daten bereit, wenige
+gar nicht. Fehlen dadurch Zahlen, sagt der Bestand, welcher Bericht fehlt.
 
 Die Liste der Unternehmen liegt dem Programm bei (`company-tickers.tsv`, `us-shares.tsv`), weil die SEC ihre aktuelle
 Liste nur gegen eine Kontaktangabe herausgibt. Mit Kontaktangabe wird die aktuelle verwendet.

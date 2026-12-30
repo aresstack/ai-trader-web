@@ -32,6 +32,10 @@ context.research().find(PullbackDesk.class).ifPresent(desk -> desk.show(workspac
 
 „Warum gefallen?“ steht im Rechtsklick-Menü jedes Wertpapiers, dafür muss kein Fenster etwas tun.
 
+Wer eine Liste mit `follow` verfolgt, bekommt dafür laufende Kurse und Gründe, und der Markt wird vom Sammler der Tageskurse
+bevorzugt. Wer nicht zu sehen ist, schließt deshalb die Verfolgung. Das Fenster tut das, sobald es zehn Sekunden im Hintergrund
+steht. Kommt es zurück, bleiben die alten Zeilen stehen, bis die neue Liste vollständig ist.
+
 ## Was gerechnet wird
 
 **Rückgang.** Schlusskurs vor dem Zeitraum gegen den letzten Kurs, in heutigen Aktien (Splits sind herausgerechnet).

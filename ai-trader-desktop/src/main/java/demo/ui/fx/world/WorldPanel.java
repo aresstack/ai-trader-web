@@ -3,7 +3,11 @@ package demo.ui.fx.world;
 import com.aresstack.aitrader.application.impact.CaseImpact;
 import com.aresstack.aitrader.application.impact.CaseMoves;
 import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.CountryIndustries;
+import com.aresstack.aitrader.application.impact.CountryIndustries.Firm;
 import com.aresstack.aitrader.application.impact.ImpactChain;
+import com.aresstack.aitrader.application.impact.IndustryChoice;
+import com.aresstack.aitrader.application.impact.IndustryGroups;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.impact.WorldImpact.Own;
 import com.aresstack.aitrader.application.impact.WorldImpact.Since;
@@ -137,6 +141,9 @@ public final class WorldPanel implements WorkspacePanel {
     /** The report behind each headline at the top, by the event's id and its own. */
     private Map<String, CaseReport> reports = Map.of();
     private String shownPlace = "";
+    /** What the globe says about industries; null until the companies of the countries have been read. */
+    private IndustryMap industries;
+    private boolean readingMoves;
     /** The globe has been turned to something once; from then on only the user turns it. */
     private boolean turned;
     /** Whom the list is about, or will be as soon as the worker has the answer. */
@@ -188,10 +195,12 @@ public final class WorldPanel implements WorkspacePanel {
             @Override public void moment() {
                 if (globe.time().live()) pastWish = LINE;
                 recompute();
+                moves();
             }
 
             @Override public void mapped(GlobePane.Mode mode) {
                 desk.memory().change(state -> state.withMap(mode));
+                moves();
             }
 
             @Override public void learnt() {
@@ -199,9 +208,9 @@ public final class WorldPanel implements WorkspacePanel {
                 if (WorldPanel.this.globe != null && !closed) state();
             }
         });
-        globe.globe().fold(memory.look().folded());
-        globe.globe().onFold(folded -> desk.memory().change(state -> state.withLook(look -> look.withFolded(folded))));
-        globe.globe().onRow(this::open);
+        globe.globe().card().fold(memory.look().folded());
+        globe.globe().card().onFold(folded -> desk.memory().change(state -> state.withLook(look -> look.withFolded(folded))));
+        globe.globe().card().onRow(this::open);
         status = new WorldStatus(globe.centres(), zone, globe.globe()::flyToRegion);
         german = services == null ? NewsInGerman.none() : services.findOr(NewsInGerman.class, NewsInGerman.none());
         ContextMenu shareMenu = new ContextMenu();
@@ -249,6 +258,7 @@ public final class WorldPanel implements WorkspacePanel {
         // Whoever opened the window for a share sees that share; otherwise it stands as it was left.
         Optional<Company> wanted = desk.asked();
         filters.set(memory.themes(), memory.place(), memory.subject(), null);
+        filters.industry(IndustryGroups.bundled().named(memory.industry()).orElse(null));
         shownPlace = filters.filter().place();
         if (wanted.isPresent()) {
             about(wanted.get());
@@ -269,8 +279,10 @@ public final class WorldPanel implements WorkspacePanel {
             current.clear();
             askedPrices = "";
             showDetail();
+            moves();
         });
         followPrices();
+        industries();
         if (workspace != null) subscriptions.add(workspace.onEvent(event -> focus()));
         focus();
 
@@ -294,6 +306,61 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     // ── Reading ─────────────────────────────────────────────────
+
+    /** The large companies of the countries; the globe can show industries as soon as they are there. */
+    private void industries() {
+        worker.execute(() -> {
+            CountryIndustries world;
+            List<Own> own;
+            try {
+                world = desk.industries().get();
+                own = impact.own();
+            } catch (RuntimeException failure) {
+                LOG.log(Level.WARNING, "Die Branchen der Länder konnten nicht gelesen werden.", failure);
+                return;
+            }
+            Platform.runLater(() -> {
+                if (closed) return;
+                industries = new IndustryMap(world, desk.industries()::reachable, () -> impact.clock().instant().atZone(zone).toLocalDate());
+                industries.own(own);
+                industries.choose(filters.filter().industry() == null ? null : filters.filter().industry().choice());
+                filters.know(world);
+                globe.show(industries);
+                if (filters.filter().industry() != null) show();
+                moves();
+            });
+        });
+    }
+
+    /** What the shares did today, for the industries on the globe; only read while they are shown, and only at now. */
+    private void moves() {
+        if (industries == null || globe.mode() != GlobePane.Mode.INDUSTRIES || readingMoves) return;
+        if (!globe.time().live()) {
+            industries.prices(null);
+            globe.show(industries);
+            return;
+        }
+        readingMoves = true;
+        try {
+            priceReader.execute(() -> {
+                CaseMoves.Reaction read = null;
+                try {
+                    read = impact.reaction(impact.clock().instant());
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Kurse für die Branchen der Länder konnten nicht gelesen werden.", failure);
+                }
+                CaseMoves.Reaction next = read;
+                Platform.runLater(() -> {
+                    readingMoves = false;
+                    if (closed || next == null) return;
+                    industries.prices(globe.time().live() ? next : null);
+                    globe.show(industries);
+                });
+            });
+        } catch (RejectedExecutionException closing) {
+            readingMoves = false;
+        }
+    }
 
     /** The events of the last run stand there while the sources are read for the first time. */
     private void remember() {
@@ -375,6 +442,10 @@ public final class WorldPanel implements WorkspacePanel {
                 if (closed || turn != viewTurn) return;
                 view = next;
                 filters.show(next, own);
+                if (industries != null) {
+                    industries.own(own);
+                    globe.show(industries);
+                }
                 supposed = null;
                 // The share asked for may have changed while this was worked out.
                 if (about.equals(new Asked(filters.kind(), filters.company()))) {
@@ -432,18 +503,31 @@ public final class WorldPanel implements WorkspacePanel {
         if (events && layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME) list(true);
         WorldFilter filter = filters.filter();
         Company company = filters.company();
-        desk.memory().change(state -> state.withFilter(filter.themes(), filter.place(), filters.kind(),
+        IndustryChoice industry = filter.industry() == null ? null : filter.industry().choice();
+        desk.memory().change(state -> state.withFilter(filter.themes(), filter.place(), industry == null ? "" : industry.label(), filters.kind(),
                 filters.kind() == WorldSubject.Kind.SHARE && company != null ? company.isin() : ""));
         if (!filter.place().equals(shownPlace)) {
             shownPlace = filter.place();
+            globe.globe().mark(filter.codes().size() > 1 ? filter.codes() : Set.of());
             if (filter.codes().size() == 1) globe.visit(filter.codes().iterator().next());
             else {
                 globe.globe().select(null);
                 for (MarketRegion region : MarketRegion.values()) if (region.label().equals(filter.place())) globe.globe().flyToRegion(region);
             }
         }
+        mapIndustry();
         if (asked.equals(new Asked(filters.kind(), company))) show();
         else resubject();
+    }
+
+    /** The globe shows the industry that is chosen. */
+    private void mapIndustry() {
+        IndustryChoice industry = filters.filter().industry() == null ? null : filters.filter().industry().choice();
+        if (industries == null || Objects.equals(industry, industries.choice().orElse(null))) return;
+        industries.choose(industry);
+        // Whoever chooses an industry wants to see where it is at home; without one the map stays as it is.
+        if (industry != null && globe.mode() != GlobePane.Mode.INDUSTRIES) globe.choose(GlobePane.Mode.INDUSTRIES);
+        else globe.show(industries);
     }
 
     /** "Weltlage zur Aktie", from wherever in the program. */
@@ -461,9 +545,10 @@ public final class WorldPanel implements WorkspacePanel {
         turned = false;
         filters.reset();
         filters.about(WorldSubject.Kind.SHARE, company);
+        mapIndustry();
         shownPlace = "";
         wish = CaseRow.Share.KEY;
-        desk.memory().change(state -> state.withFilter(Set.of(), "", WorldSubject.Kind.SHARE, company.isin()).withEvent(CaseRow.Share.KEY));
+        desk.memory().change(state -> state.withFilter(Set.of(), "", "", WorldSubject.Kind.SHARE, company.isin()).withEvent(CaseRow.Share.KEY));
     }
 
     /** The share the user works with in the other windows; for a warrant the one behind it. */
@@ -479,7 +564,32 @@ public final class WorldPanel implements WorkspacePanel {
     /** A click on a country, on the globe or in a list of countries: its events. */
     void country(String code) {
         filters.place(code);
-        filtered(code != null && view.byCountry().containsKey(code));
+        // On the map of the industries the card of the country is the answer, not the list of events.
+        filtered(code != null && view.byCountry().containsKey(code) && globe.mode() != GlobePane.Mode.INDUSTRIES);
+    }
+
+    /** Another industry, from the card of a country or an advisor; null for all of them. */
+    void industry(IndustryChoice choice) {
+        filters.industry(choice);
+        filtered(false);
+    }
+
+    /** A company on the card of a country: its chart. */
+    private void company(String line) {
+        Firm firm = industries.firm(line).orElse(null);
+        if (firm == null) return;
+        if (!firm.isin().isEmpty()) {
+            shares.chart(impact.companies().find(firm.isin()).orElseGet(() -> impact.companies().outside(firm.isin(), firm.name(), firm.industry())));
+            return;
+        }
+        industries.remark(firm, "wird gesucht …");
+        globe.show(industries);
+        desk.find(firm, found -> {
+            if (closed) return;
+            industries.remark(firm, found.isPresent() ? "" : "bei comdirect nicht gefunden");
+            globe.show(industries);
+            found.ifPresent(shares::chart);
+        });
     }
 
     /** Another line of the list, by mouse, keyboard or an advisor: its page and its countries. */
@@ -495,6 +605,19 @@ public final class WorldPanel implements WorkspacePanel {
     private void open(String key) {
         if (key.equals(MORE)) {
             turn();
+            return;
+        }
+        if (key.startsWith(IndustryMap.MORE)) {
+            industries.more(key);
+            globe.show(industries);
+            return;
+        }
+        if (key.startsWith(IndustryMap.INDUSTRY)) {
+            industry(IndustryGroups.bundled().find(key.substring(IndustryMap.INDUSTRY.length())).map(IndustryChoice::of).orElse(null));
+            return;
+        }
+        if (key.startsWith(IndustryMap.FIRM)) {
+            company(key);
             return;
         }
         list.select(key);
@@ -550,18 +673,18 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     /** With the globe alone the card of a country names its events, which otherwise stand in the list beside it. */
-    private List<GlobeView.CardRow> events(String code) {
+    private List<CountryCard.Row> events(String code) {
         if (!layout.alone()) return List.of();
         List<WorldView.Entry> running = view.entries().stream().filter(passing()).filter(entry -> entry.places().contains(code)
                 && entry.worldCase().state(view.moment()) != WorldCase.State.QUIET).toList();
-        List<GlobeView.CardRow> rows = new ArrayList<>();
+        List<CountryCard.Row> rows = new ArrayList<>();
         int named = globe.mode() == GlobePane.Mode.CASES ? CARD_EVENTS : CARD_EVENTS_ASIDE;
         for (WorldView.Entry entry : running.subList(0, Math.min(named, running.size()))) {
             WorldCase worldCase = entry.worldCase();
             String own = entry.own().isEmpty() ? "" : " · trifft " + CaseText.own(entry.own().size());
-            rows.add(new GlobeView.CardRow(worldCase.title(), CaseText.state(worldCase, view.moment(), zone) + own, worldCase.id()));
+            rows.add(new CountryCard.Row(worldCase.title(), CaseText.state(worldCase, view.moment(), zone) + own, worldCase.id()));
         }
-        if (running.size() > named) rows.add(new GlobeView.CardRow(running.size() - named == 1 ? "und ein weiterer" : "und " + (running.size() - named) + " weitere", "", MORE));
+        if (running.size() > named) rows.add(new CountryCard.Row(running.size() - named == 1 ? "und ein weiterer" : "und " + (running.size() - named) + " weitere", "", MORE));
         return rows;
     }
 
@@ -733,7 +856,7 @@ public final class WorldPanel implements WorkspacePanel {
             else empty.show(Icons.NEWS, "Gerade ist keine Nachrichtenquelle erreichbar.").reason(String.join("\n", board.sources())).action("Noch einmal", this::read);
             return;
         }
-        boolean onlyPlace = filter.themes().isEmpty() && filter.text().isEmpty() && !filter.place().isEmpty();
+        boolean onlyPlace = filter.themes().isEmpty() && filter.industry() == null && filter.text().isEmpty() && !filter.place().isEmpty();
         String text = subject.kind() == WorldSubject.Kind.OWN && filter.everything() ? "Gerade trifft kein Vorgang deine Werte."
                 : subject.kind() == WorldSubject.Kind.ALL && onlyPlace ? "Gerade läuft hier nichts: " + filter.place() + "." : "Kein Vorgang passt zu den Filtern.";
         empty.show(Icons.FILTER, text).action("Alle Vorgänge zeigen", () -> {

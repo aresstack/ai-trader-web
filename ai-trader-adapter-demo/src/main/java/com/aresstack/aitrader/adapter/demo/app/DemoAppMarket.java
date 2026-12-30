@@ -22,7 +22,6 @@ import com.aresstack.aitrader.domain.TradeTick;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -79,7 +78,10 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
             market.list(share.company().instrument(), share.company().open(), share.company().halfSpread());
             market.course(share.company().instrument().id(), DemoUsPrices.course(share));
         }
-        for (DemoEtfs.Fund fund : DemoEtfs.all()) market.list(fund.instrument(), fund.open(), "0.02");
+        for (DemoEtfs.Fund fund : DemoEtfs.all()) {
+            market.list(fund.instrument(), fund.open(), "0.02");
+            market.course(fund.instrument().id(), new DemoFundPrices(fund));
+        }
         DemoTodayMarkets.listAt(market);
         // Quarterly figures move the companies of Demo Xetra as they move the American ones.
         for (DemoCompanies.Company company : DemoCompanies.all()) market.shape(company.instrument().id(), DemoReports.course(company.instrument().id()));
@@ -323,18 +325,9 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     /** The trades of a venue as {@link DemoMarket#trades} invents them, the newest ones if there are more than asked for. */
     private TickHistorySnapshot ticks(TickReader reader) {
         Instant now = clock.instant();
-        List<TradeTick> ticks = isIndex(reader.listing()) ? List.of() : market.trades(reader.listing(), reader.request().start(), now.minus(late(reader.listing())));
+        List<TradeTick> ticks = isIndex(reader.listing()) ? List.of() : market.trades(reader.listing(), reader.request().start(), now.minus(DemoMarket.late(reader.listing())));
         int limit = reader.request().limit();
         return new TickHistorySnapshot(reader.listing(), reader.request(), ticks.size() > limit ? ticks.subList(ticks.size() - limit, ticks.size()) : ticks, 0, now);
-    }
-
-    /** How long after a trade a venue tells of it. */
-    private static Duration late(Listing listing) {
-        return switch (listing.exchangeId()) {
-            case DemoMarket.DELAYED_VENUE -> Duration.ofMinutes(15);
-            case DemoMarket.QUIET_VENUE -> Duration.ofMinutes(30);
-            default -> Duration.ZERO;
-        };
     }
 
     // ── Clockwork ───────────────────────────────────────────────

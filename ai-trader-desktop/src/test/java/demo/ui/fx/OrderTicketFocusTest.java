@@ -14,6 +14,7 @@ import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.util.List;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.control;
@@ -238,6 +240,66 @@ class OrderTicketFocusTest {
             return null;
         });
         await("the offers are for practising", () -> onFx(() -> control("practice-offers", MenuButton.class).isEmpty() && control("order-index-certificates", ButtonBase.class).isPresent()));
+    }
+
+    @Test void aShareLeadsToTheWarrantOnIt() throws Exception {
+        desk = DemoDesk.open(home);
+        practise();
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        AccountId account = practice.broker().ownAccounts().getFirst();
+        int orders = practice.broker().practiceOrders(account).size();
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        Instrument share = desk.instrument("DEMO-ARVX");
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, share, null));
+        await("the share with the way to its products", () -> share.name().equals(security()) && venue() != null
+                && onFx(() -> control("order-products", MenuButton.class).isPresent()));
+
+        // Where the share is to be sold again says what the warrant has to do.
+        BigDecimal target = onFx(() -> desk.price(share).multiply(new BigDecimal("1.1")).setScale(0, java.math.RoundingMode.HALF_UP));
+        onFx(() -> {
+            control("order-follow-up", CheckBox.class).orElseThrow().fire();
+            number("order-follow-up-limit").setText(target.toPlainString());
+            return null;
+        });
+        List<MenuItem> offers = offers();
+        assertTrue(offers.getFirst().getText().matches("Steigt " + share.name() + " bis .* auf " + target + ",00 \\$"), offers.getFirst().getText());
+        assertEquals(List.of("Alle Optionsscheine", "Alle Zertifikate"), offers.subList(offers.size() - 2, offers.size()).stream().map(MenuItem::getText).toList());
+        MenuItem best = offers.stream().filter(item -> item.getId() != null).findFirst().orElseThrow();
+        desk.shot("order-share-to-warrant.png");
+        onFx(() -> {
+            best.fire();
+            control("order-products", MenuButton.class).orElseThrow().hide();
+            return null;
+        });
+        await("the ticket is filled in for the warrant", () -> !share.name().equals(security()) && !entered("order-quantity").isEmpty() && !entered("order-follow-up-limit").isEmpty());
+        assertTrue(best.getText().contains(desk.workspace().selection(WorkspaceState.FOCUS_GROUP).orElseThrow().instrument().wkn()), best.getText());
+        assertTrue(onFx(() -> control("order-products", MenuButton.class).isEmpty()), "a warrant has no products on it");
+        assertEquals(orders, practice.broker().practiceOrders(account).size(), "nothing is sent by that");
+
+        // In a depot of the bank nothing is offered for practising, the searches are.
+        onFx(() -> {
+            desk.context().accountOverview().select(new AccountId("DEMO-DEPOT-1"));
+            return null;
+        });
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, share, null));
+        await("the share again", () -> share.name().equals(security()) && onFx(() -> control("order-products", MenuButton.class).filter(button -> button.getItems().size() == 2).isPresent()));
+        onFx(() -> {
+            control("order-products", MenuButton.class).orElseThrow().getItems().getFirst().fire();
+            return null;
+        });
+        await("the search for warrants on it", () -> desk.workspace().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.WARRANTS));
+        assertEquals(share, desk.workspace().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().instrument());
+    }
+
+    /** What stands in the menu beside the share once everything is found. */
+    private List<MenuItem> offers() throws Exception {
+        MenuButton button = onFx(() -> control("order-products", MenuButton.class).orElseThrow());
+        onFx(() -> {
+            button.show();
+            return null;
+        });
+        await("the best products", () -> onFx(() -> button.getItems().size() > 4 && button.getItems().stream().noneMatch(item -> item.getText() != null && item.getText().startsWith("Sucht"))));
+        return onFx(() -> List.copyOf(button.getItems()));
     }
 
     private void assertBegun(Listing venue) throws Exception {

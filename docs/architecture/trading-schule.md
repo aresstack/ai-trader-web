@@ -18,7 +18,9 @@ Anschlüsse für andere Teile des Programms, die ersten beiden als Dienst in `co
 - `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst fehlt der Eintrag
   unter den Kursen, und eine Lektion überspringt den Schritt.
 - `Terms.explain(feld, "Omega")`: das Feld erklärt den Begriff, sobald die Maus darauf ruht, und „Mehr“ öffnet den Eintrag.
-  Spaltentitel, die das Lexikon kennt, machen das von selbst.
+  Spaltentitel, die das Lexikon kennt, machen das von selbst. Im Chart erklären sich so die Muster und Indikatoren in ihren
+  Listen; an ihren Zeichen steht „Was ist das?“ im Rechtsklick-Menü. Jedes neue Muster und jeder neue Indikator braucht deshalb
+  einen Begriff mit seinem Namen, `SchoolFilesTest` achtet darauf.
 
 ## Das Fenster
 
@@ -247,6 +249,12 @@ Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, w
 („Impl. Vola“, „Bid“), sonst findet das Programm die Erklärung dort nicht. Kein Name darf zweimal vorkommen, auch nicht in
 `also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`. Gibt es die Stelle nicht bei jedem Wert,
 steht in `show` freiwillig `instrument` wie bei `open`: `{"window":"certificates","instrument":"us-aktie","target":"…"}`.
+
+Steht der Begriff für ein Muster, ein Signal oder eine Strategie, nennt `evidence` die Kennungen der gemessenen
+[Trefferquoten](../domain/trefferquoten.md): `"evidence":["pattern/double-bottom","pattern/double-bottom/breakout"]`. Die Seite
+zeigt dann unter „Gemessen“ je Signal, wie oft es recht hatte und wie oft es ohne das Signal gekommen wäre; ein Klick darauf öffnet
+die Karte mit allen Zahlen. `school_term` sagt den Beratern dasselbe. Eine Zahl gehört nie in den Text selbst. Welche Kennungen es
+gibt, steht in `SignalCatalog`; der Test meldet eine falsche.
 
 ### Anleitungen
 
