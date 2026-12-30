@@ -3,12 +3,15 @@ package com.aresstack.aitrader.application.briefing;
 import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.CompanyProfile;
+import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -49,6 +52,25 @@ class SurroundingsTest {
         assertTrue(atXetra.atHome());
         assertFalse(Subject.of(german, Market.listing(Market.GERMAN_CAR, "NYSE", "USD"), Market.MAP).atHome());
         assertEquals(Market.GERMAN_CAR, atXetra.key());
+    }
+
+    /** Not every collected American index is one of the large ones, and a new user has collected none yet. */
+    @Test void theNameOfAnIndexOrTheVenueSaysWhereAShareIsAtHome() {
+        assertEquals(HomeMarket.US, home("Demo-US-Index 60"));
+        assertEquals(HomeMarket.US, home("Demo Jones U.S. Railroads"));
+        assertEquals(HomeMarket.GERMANY, home("Demo World ex USA"));
+        assertEquals(HomeMarket.GERMANY, home("Demo Moskau (US-Dollar)"));
+        assertEquals(HomeMarket.GERMANY, home("Demo-Index 12"));
+        Instrument demo = Market.share("XX0000000017", "Railbourne");
+        assertEquals(HomeMarket.US, Subject.of(demo, Market.listing("XX0000000017", "NYSE", "USD"), MarketMap.empty()).home());
+        assertEquals(HomeMarket.GERMANY, Subject.of(demo, Market.listing("XX0000000017", "ETR", "EUR"), null).home());
+    }
+
+    private static HomeMarket home(String index) {
+        MarketIndex known = new MarketIndex("XX0000000099", index, "", null, null, null, List.of());
+        MarketMap map = MarketMap.of(new IndexCatalog(Market.AT, "Demo", "", List.of(known)),
+                isin -> Optional.of(Market.composition(isin, index, List.of(Market.member("XX0000000017", "Railbourne")))));
+        return Subject.home("XX0000000017", map);
     }
 
     @Test void theOwnSentenceBeatsTheProvidersAndTheIndustryIsTheLastResort() {

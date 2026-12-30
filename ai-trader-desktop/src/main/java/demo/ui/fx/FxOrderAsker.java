@@ -66,9 +66,9 @@ final class FxOrderAsker implements OrderFlow.Asker {
     }
 
     @Override public Optional<OrderChange> change(BrokerOrder order, String title) {
-        TextField quantity = field(order.quantity());
-        TextField limit = field(order.limit());
-        TextField stop = field(order.stop());
+        TextField quantity = new TextField(Numbers.plain(order.quantity()));
+        TextField limit = new TextField(Numbers.price(order.limit()));
+        TextField stop = new TextField(Numbers.price(order.stop()));
         // A price the order does not have cannot be added by a change, and a trailing stop moves by itself.
         limit.setDisable(order.limit() == null);
         stop.setDisable(order.stop() == null || order.type() != null && order.type().startsWith("Trailing"));
@@ -107,9 +107,5 @@ final class FxOrderAsker implements OrderFlow.Asker {
     private static BigDecimal changed(BigDecimal before, String entered) {
         BigDecimal value = Numbers.read(entered).orElseThrow(() -> new IllegalArgumentException("empty"));
         return before != null && before.compareTo(value) == 0 ? null : value;
-    }
-
-    private static TextField field(BigDecimal value) {
-        return new TextField(Numbers.plain(value));
     }
 }
