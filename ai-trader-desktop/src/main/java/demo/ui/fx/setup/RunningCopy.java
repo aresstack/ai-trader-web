@@ -192,8 +192,8 @@ public final class RunningCopy implements AutoCloseable {
     private void answer(Socket asking) throws IOException {
         asking.setSoTimeout(CONNECTS_MILLIS);
         String said = new String(asking.getInputStream().readNBytes(word.length()), StandardCharsets.US_ASCII);
-        // Who asks in the very moment of closing is still let in by the system.
-        if (!said.equals(word) || server.isClosed() || !up()) return;
+        // Who asks in the very moment of closing is still let in by the system, and the user may close the window right now.
+        if (!said.equals(word) || server.isClosed() || !up() || server.isClosed()) return;
         asking.getOutputStream().write(HERE.getBytes(StandardCharsets.US_ASCII));
         LOG.info("The program was started a second time; this window came up instead.");
     }
