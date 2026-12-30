@@ -12,6 +12,7 @@ Niemand muss etwas eintragen. Ein Eintrag ist ein Geschäft vom ersten Kauf bis 
 | Orderbuch des echten Depots, solange verbunden | `JournalSources.bank` |
 | Umsatzdateien von comdirect (Plus oben rechts im Fenster) | `JournalSources.imported` |
 
+- Eine Umsatzdatei wird einmal eingelesen, hier oder im Fenster „Auswertung“. Beide lesen `TradeHistory`; offene Fenster und die Spalte „davon Währung“ im Depot erfahren es sofort (`onChange`).
 - Was die Bank einmal gemeldet hat, bleibt im Tagebuch, auch wenn ihr Orderbuch es vergisst.
 - Steht derselbe Kauf in der Datei und im Orderbuch, zählt er einmal (`RealBooks`).
 - Übung und echtes Geld haben getrennte Seiten und werden nie zusammengezählt.

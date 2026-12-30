@@ -46,6 +46,7 @@ final class JournalFeed implements AutoCloseable {
 
     void follow(Journal target) {
         journal = target;
+        following.add(context.trading().history().onChange(target::refresh));
         if (context.accountOverview() != null) context.accountOverview().practice().ifPresent(this::practice);
         if (context.orders() != null) following.add(context.orders().feed().subscribe(state -> context.worker().execute(() -> bank(state))));
     }
