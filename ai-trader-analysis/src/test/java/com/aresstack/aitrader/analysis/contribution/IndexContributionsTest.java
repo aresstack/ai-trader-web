@@ -174,7 +174,8 @@ class IndexContributionsTest {
     private static IndexComposition snapshot(Instant at, IndexComposition.Status status, String... isins) {
         List<IndexMember> members = new ArrayList<>();
         for (String isin : isins) members.add(new IndexMember(isin, isin, null, null, ""));
-        return new IndexComposition("IX", "Index", at, status, isins.length, members, "Test", null);
+        int counted = status == IndexComposition.Status.COMPLETE ? isins.length : isins.length + 1;
+        return new IndexComposition("IX", "Index", at, status, counted, members, "Test", null);
     }
 
     /** Angelo's live test 2026-12-28: liquid shares looked empty because minutes without a trade counted as unknown. */

@@ -108,8 +108,21 @@
   {
     "id": "fenster-verknuepfen",
     "question": "Wie bringe ich zwei Fenster dazu, dieselbe Aktie zu zeigen?",
-    "also": ["Fenster verknüpfen", "Gruppe", "Chart folgt der Watchlist", "Fenster wechselt nicht mit"],
-    "answer": "Öffne in beiden Fenstern das Menü mit den drei Punkten und wähl unter „Verknüpfung“ dieselbe Gruppe.\nSoll ein Fenster immer bei seiner Aktie bleiben, wähl dort „Eigenes Instrument“.",
+    "also": ["Fenster verknüpfen", "Gruppe", "Farbgruppe", "Kette im Titel", "Chart folgt der Watchlist", "Fenster wechselt nicht mit"],
+    "answer": "Links im Titel jedes Fensters steht eine Kette. Ohne Farbe folgt das Fenster dem, in dem du gerade arbeitest; so startet jedes neue Fenster.\nSollen zwei Fenster dauerhaft zusammenbleiben, gib beiden über die Kette dieselbe Farbe. Mit der durchgestrichenen Kette behält ein Fenster seine eigene Aktie.",
+    "steps": [
+      {"say": "Ein Klick auf die Kette zeigt dir, was du wählen kannst.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Verknüpfung"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-wertpapier-wechseln",
+    "question": "Wie zeige ich in einem Fenster eine andere Aktie?",
+    "also": ["Wertpapier wechseln", "Instrument ändern", "andere Aktie im Chart", "Lupe im Chart", "Kürzel im Titel"],
+    "answer": "Klick links im Titel des Fensters auf das Kürzel. Es wird zum Suchfeld: Name, WKN oder ISIN eintippen und Enter drücken.\nKlickst du woanders hin, bleibt alles, wie es war.",
+    "steps": [
+      {"say": "Hier steht, welches Wertpapier das Fenster zeigt, und hier wechselst du es.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Instrument"}}]}
+    ],
     "lesson": "programm/fenster-anordnen"
   },
   {

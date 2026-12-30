@@ -66,7 +66,7 @@ public final class PracticeDialogs {
     public void open() {
         TextField name = field("practice-name", "");
         name.setPromptText(PracticeAccount.USUAL_NAME);
-        TextField capital = field("practice-capital", Numbers.plain(PracticeAccount.USUAL_CAPITAL));
+        TextField capital = field("practice-capital", Numbers.sum(PracticeAccount.USUAL_CAPITAL));
         Dialog<ButtonType> dialog = dialog("Neues Übungskonto", "Anlegen", () -> Numbers.positive(capital.getText()).isPresent(), name, capital);
         dialog.getDialogPane().setContent(form("Name", name, "Spielgeld in €", capital));
         Platform.runLater(name::requestFocus);
@@ -85,7 +85,7 @@ public final class PracticeDialogs {
     }
 
     public void startOver(AccountId account) {
-        TextField capital = field("practice-capital", Numbers.plain(broker.report(account).startCapital()));
+        TextField capital = field("practice-capital", Numbers.sum(broker.report(account).startCapital()));
         Dialog<ButtonType> dialog = dialog("Neu beginnen", "Neu beginnen", () -> Numbers.positive(capital.getText()).isPresent(), capital);
         Label lost = new Label("Positionen, Orders und Buchungen von „" + AccountDisplay.identifier(account) + "“ werden weggelegt.");
         lost.setWrapText(true);
@@ -108,10 +108,10 @@ public final class PracticeDialogs {
     /** What an order costs where the tariff has no answer. */
     public void fees(AccountId account) {
         PracticeFees now = broker.fees(account);
-        TextField base = field("practice-fee-base", Numbers.plain(now.fixed()));
+        TextField base = field("practice-fee-base", Numbers.price(now.fixed()));
         TextField percent = field("practice-fee-percent", Numbers.plain(now.percent()));
-        TextField minimum = field("practice-fee-minimum", Numbers.plain(now.minimum()));
-        TextField maximum = field("practice-fee-maximum", Numbers.plain(now.maximum()));
+        TextField minimum = field("practice-fee-minimum", Numbers.price(now.minimum()));
+        TextField maximum = field("practice-fee-maximum", Numbers.price(now.maximum()));
         BooleanSupplier complete = () -> read(base, percent, minimum, maximum) != null;
         Dialog<ButtonType> dialog = dialog("Gebühren je Order", "Übernehmen", complete, base, percent, minimum, maximum);
         GridPane form = form("Grundgebühr in €", base, "Anteil am Kurswert in %", percent, "Mindestens in €", minimum, "Höchstens in €", maximum);

@@ -129,7 +129,12 @@ lässt sich mit `-Daitrader.events.finviz=off` abschalten:
 - Abgerufen werden die Tage um heute (4 zurück, 9 voraus) und, einmal am Tag und ohne Dividenden, die
   Wochen danach bis 35 Tage voraus. Das geschieht auch ohne geöffneten Kalender (`CalendarUpkeep`),
   denn eine Order kann nur vor einem Bericht warnen, den schon jemand gelesen hat. Zeigt ein
-  Fenster andere Tage, werden sie sofort gelesen, höchstens 7 Tage zurück.
+  Fenster andere Tage, werden sie sofort gelesen, höchstens 7 Tage zurück. Nur die Wirtschaftsdaten
+  gehen 45 Tage zurück, weil eine Monatszahl mit der vorigen verglichen wird: eine Anfrage je Woche,
+  danach nie wieder.
+- Jeder Wert trägt den Zeitraum, zu dem er gehört: Der Wert „zuvor“ gehört zum Monat oder Quartal
+  davor. Nennt die Seite nur „Q4“, ist das letzte vierte Quartal gemeint, das bei der
+  Veröffentlichung schon begonnen hatte.
 - Berichtstermine und Ex-Tage: eine Anfrage je Börsentag und Seite (50 Zeilen je Seite),
   Wirtschaftsdaten: eine Anfrage je Woche. Wochenenden werden nicht abgefragt.
 - Zwischen zwei Anfragen liegen 1,5 Sekunden, je Abruf höchstens 24 Anfragen. Ein längerer
@@ -158,6 +163,19 @@ zugeordnet ist: von Hand (`research/news/symbols.json`) oder über die Verknüpf
 (`EventCalendar.setTickerOfIsin`, angeschlossen in `EventsFeature`). Ein unbestätigter Vorschlag
 aus der SEC-Liste zählt nicht, und ein Eintrag mit eigener, anderer ISIN wird nie über den Ticker
 zugeordnet. Ohne Zuordnung bleibt der Wert ohne Termine; geraten wird nicht.
+
+### Frühere Berichte eines Unternehmens (seit 2026-12-30)
+
+`NewsFeature` stellt zwei Dienste bereit, die jedes Fenster über `setup.services()` findet:
+
+- `ReportDays`: wann ein US-Unternehmen seine Ergebnisse veröffentlicht hat, auf die Minute, aus den
+  Meldungen 8-K unter Punkt 2.02 bei der SEC. Kennt die SEC das Symbol nicht, ist die Liste leer.
+- `PastFigures`: die letzten zwölf Quartale mit Gewinn je Aktie und Umsatz, wie das Unternehmen sie
+  der SEC gemeldet hat, mit dem wahren letzten Tag des Quartals. Mit einem Schlüssel für Finnhub kommt
+  für die letzten vier Quartale die Erwartung der Analysten dazu (`QuarterResults`). Finnhub nennt zu
+  einem Quartal ein Datum, das bei verschobenen Geschäftsjahren nicht das Quartalsende ist. Zugeordnet
+  wird deshalb über Geschäftsjahr und Quartalsnummer, und nur, wenn die Ergebnisse zu denen des
+  Unternehmens passen. Sonst bleibt die Erwartung leer.
 
 ### Deutsche Termine (seit 2026-12-28)
 

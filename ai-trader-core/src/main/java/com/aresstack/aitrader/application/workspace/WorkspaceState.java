@@ -16,10 +16,12 @@ import java.util.Optional;
 public record WorkspaceState(String perspectiveId, String name, ToolArrangement tools,
                              Map<String, Selection> selections, List<PanelState> panels,
                              ConnectionState connection, long version) {
+    /** What was picked last in a list: watchlist, search, depot, finders. The order ticket follows it. */
     public static final String DEFAULT_GROUP = "A";
     /**
-     * Shared group the instrument windows in the side slots follow: it always holds the instrument
-     * of the focused window in the central area. A side window leaves it by choosing its own instrument.
+     * Shared group of the windows that follow the one with the focus, the way every window that shows an
+     * instrument is linked by default. It holds the instrument of the leading window; a window leaves it by
+     * choosing an instrument of its own or a colour ({@link ColourGroup}).
      */
     public static final String FOCUS_GROUP = "FOKUS";
 
@@ -57,6 +59,11 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
 
     public boolean inCenter(String panelId) {
         return tools.slotOf(panelId).isEmpty();
+    }
+
+    /** Whether the window is there to be seen: not parked in the status bar, not hidden behind another one of its slot. */
+    public boolean onScreen(PanelState panel) {
+        return inCenter(panel.panelId()) ? !panel.minimized() : tools.isOpen(panel.panelId());
     }
 
     public boolean isToolOpen(PanelKind kind) {

@@ -77,9 +77,16 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
     }
 
     @Override public Optional<String> commonName(Instrument instrument) {
+        return known(instrument).map(KnownInstrument::name);
+    }
+
+    @Override public Optional<String> commonSign(Instrument instrument) {
+        return known(instrument).flatMap(directory.join()::sign);
+    }
+
+    private Optional<KnownInstrument> known(Instrument instrument) {
         InstrumentDirectory known = directory.join();
-        return known.byIsin(instrument.isin()).or(() -> known.byIsin(instrument.id()))
-                .filter(KnownInstrument::wellNamed).map(KnownInstrument::name);
+        return known.byIsin(instrument.isin()).or(() -> known.byIsin(instrument.id())).filter(KnownInstrument::wellNamed);
     }
 
     @Override public boolean means(String text, Instrument instrument) {

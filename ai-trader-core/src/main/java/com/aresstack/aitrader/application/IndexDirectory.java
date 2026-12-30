@@ -22,6 +22,9 @@ import java.util.function.Consumer;
  * <p>Provider independent: the ports may be backed by any public or authenticated source.
  */
 public final class IndexDirectory {
+    /** A list that shrinks more than this at once was not read to its end. */
+    private static final double CLEARLY_FEWER = 0.9;
+
     private final IndexCatalogPort catalogPort;
     private final IndexMembersPort membersPort;
     private final IndexDataStore store;
@@ -53,7 +56,25 @@ public final class IndexDirectory {
         return store.loadCatalog().orElse(IndexCatalog.empty());
     }
 
+    /**
+     * The members of an index as far as they are known: the newest list. A reading that failed, found nothing or only a
+     * part of the members does not hide a better list from before.
+     */
     public Optional<IndexComposition> composition(String indexIsin) {
+        IndexComposition best = null;
+        for (IndexComposition reading : store.compositionHistory(indexIsin)) {
+            if (best == null || better(reading, best)) best = reading;
+        }
+        return Optional.ofNullable(best);
+    }
+
+    private static boolean better(IndexComposition earlier, IndexComposition than) {
+        if (than.members().isEmpty()) return !earlier.members().isEmpty();
+        return !than.complete() && than.members().size() < CLEARLY_FEWER * earlier.members().size();
+    }
+
+    /** What the provider answered when it was last asked for the members; its time says how old the knowledge is. */
+    public Optional<IndexComposition> lastReading(String indexIsin) {
         return store.latestComposition(indexIsin);
     }
 

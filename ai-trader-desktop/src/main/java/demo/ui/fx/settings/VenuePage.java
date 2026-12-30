@@ -48,8 +48,8 @@ final class VenuePage extends SettingsPage {
         section("Chart")
                 .check(chartVenue, "Ein neuer Chart nimmt den ersten Handelsplatz dieser Reihenfolge, an dem das Wertpapier "
                         + "gehandelt wird (XTR = Xetra, TDG = Tradegate), damit Kerzen und Volumen durchgängig sind. Ein oben "
-                        + "gewählter bevorzugter Handelsplatz geht vor. Eine Änderung von Hand im Chart bleibt bestehen; andere "
-                        + "Fenster und Orders behalten ihren Handelsplatz.\n\n"
+                        + "gewählter bevorzugter Handelsplatz geht vor. Eine Änderung von Hand im Chart bleibt bestehen; "
+                        + "Fenster, die mit ihm verknüpft sind, zeigen denselben Platz, Orders behalten ihren.\n\n"
                         + "Abgeschaltet nimmt der Chart denselben Handelsplatz wie die anderen Fenster.")
                 .row("Reihenfolge der Kennungen", chartExchanges);
     }

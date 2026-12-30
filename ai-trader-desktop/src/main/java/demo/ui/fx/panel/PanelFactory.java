@@ -47,7 +47,8 @@ public final class PanelFactory {
                 yield simple("Order", order.node(), order);
             }
             case ASSISTANT -> {
-                AssistantTool assistant = new AssistantTool(workspace);
+                AssistantTool assistant = new AssistantTool(owner -> context.research().find(demo.ui.fx.settings.SettingsWindow.class)
+                        .ifPresent(settings -> settings.show(owner, "advisors")));
                 yield new WorkspacePanel() {
                     @Override public Node node() { return assistant.node(); }
                     @Override public ObservableValue<String> title() { return assistant.title(); }
