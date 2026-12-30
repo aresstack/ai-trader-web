@@ -4,8 +4,10 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.watchlist.DayLines;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.WatchFigures;
+import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.application.watchlist.WatchSummary;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.watchlist.smart.SmartLists;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.Line;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -32,6 +34,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The values of one watchlist window with everything that arrives for them: prices at once, hints, dates and lines shortly
@@ -74,6 +77,7 @@ final class WatchModel implements AutoCloseable {
     private Line line = Line.DAY;
     private boolean lined = true;
     private String shown;
+    private Function<WatchlistEntry, Set<WatchHint.Symbol>> reasons = entry -> Set.of();
     private long generation;
     private boolean closed;
 
@@ -118,16 +122,18 @@ final class WatchModel implements AutoCloseable {
      * Show these values. Rows of listings that stay keep their prices and subscriptions, so regrouping or reordering does
      * not flicker; another list starts afresh.
      *
-     * @param list tells the lists apart; null for none
+     * @param list    tells the lists apart; null for none
+     * @param reasons the kinds of hints that say why a value stands on this list
      */
-    void show(String list, List<WatchlistEntry> entries) {
+    void show(String list, List<WatchlistEntry> entries, Function<WatchlistEntry, Set<WatchHint.Symbol>> reasons) {
         if (list == null || !list.equals(shown)) retireAll();
         shown = list;
+        this.reasons = reasons;
         Map<ListingId, WatchRow> next = new LinkedHashMap<>();
         for (WatchlistEntry entry : entries) {
             WatchRow row = rows.get(entry.listing().id());
-            if (row == null) row = new WatchRow(desk.look(entry, null), supplied);
-            else if (row.entry() != entry) row.show(desk.look(entry, row.value()));
+            if (row == null) row = new WatchRow(look(entry, null), supplied);
+            else if (row.entry() != entry) row.show(look(entry, row.value()));
             next.put(entry.listing().id(), row);
         }
         for (ListingId previous : List.copyOf(rows.keySet())) if (!next.containsKey(previous)) retire(previous);
@@ -139,6 +145,10 @@ final class WatchModel implements AutoCloseable {
         rows.values().forEach(this::draw);
         gather.playFromStart();
         if (connected()) subscribeMissing();
+    }
+
+    private Watched look(WatchlistEntry entry, Watched before) {
+        return desk.look(entry, before).led(reasons.apply(entry));
     }
 
     /**
@@ -190,7 +200,7 @@ final class WatchModel implements AutoCloseable {
         if (closed) return;
         for (ListingId id : thinkOver) {
             WatchRow row = rows.get(id);
-            if (row != null) row.show(desk.look(row.entry(), row.value()));
+            if (row != null) row.show(look(row.entry(), row.value()));
         }
         thinkOver.clear();
         listener.valuesChanged();
@@ -279,7 +289,9 @@ final class WatchModel implements AutoCloseable {
         row.show(new Watched(before.entry(), price, before.figures(), before.next(), before.hints(), desk.now()));
         price.last().ifPresent(last -> {
             desk.lines().price(before.entry().listing(), last.price(), last.time());
-            if (desk.complete() && before.entry().since().isEmpty() && starts.putIfAbsent(row.listingId(), last.price()) == null) begin.playFromStart();
+            // On a list that fills itself nobody keeps since when a value is watched.
+            boolean kept = desk.complete() && !SmartLists.automatic(shown);
+            if (kept && before.entry().since().isEmpty() && starts.putIfAbsent(row.listingId(), last.price()) == null) begin.playFromStart();
         });
         draw(row);
         later(List.of(row.listingId()));

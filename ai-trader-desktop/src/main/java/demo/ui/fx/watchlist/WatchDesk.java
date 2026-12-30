@@ -14,6 +14,7 @@ import com.aresstack.aitrader.application.watchlist.AlarmHints;
 import com.aresstack.aitrader.application.watchlist.DayLines;
 import com.aresstack.aitrader.application.watchlist.FiguresBook;
 import com.aresstack.aitrader.application.watchlist.HoldingHints;
+import com.aresstack.aitrader.application.watchlist.IdeaHints;
 import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.PriceHints;
 import com.aresstack.aitrader.application.watchlist.WatchDates;
@@ -21,6 +22,7 @@ import com.aresstack.aitrader.application.watchlist.WatchFigures;
 import com.aresstack.aitrader.application.watchlist.WatchHints;
 import com.aresstack.aitrader.application.watchlist.WatchNews;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.watchlist.smart.SmartLists;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -33,6 +35,7 @@ import com.aresstack.aitrader.domain.events.EventKind;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.nio.file.Path;
@@ -51,11 +54,12 @@ import java.util.concurrent.Executor;
 import java.util.stream.Stream;
 
 /**
- * What all watchlist windows share: the daily figures and the small lines of the values, their dates and news, and the hints
- * everybody contributes. There is one for the whole program, so ten windows ask the broker no more than one. The windows get
- * it from {@link #of}; without the feature, e.g. in tests, they get one that knows nothing and asks nobody.
+ * What all watchlist windows share: the daily figures and the small lines of the values, their dates and news, the hints
+ * everybody contributes, and the lists that fill themselves. There is one for the whole program, so ten windows ask the broker
+ * no more than one. The windows get it from {@link #of}; without the feature, e.g. in tests, they get one that knows nothing
+ * and asks nobody.
  */
-public final class WatchDesk {
+public final class WatchDesk implements AutoCloseable {
     /** The broker dates its daily candles in its own time zone, whatever the venue. */
     private static final ZoneId BROKER_ZONE = ZoneId.of("Europe/Berlin");
     /** Requests in a row leave the broker room for what the user does meanwhile. */
@@ -69,18 +73,21 @@ public final class WatchDesk {
     private final WatchHints hints;
     private final FiguresBook figures;
     private final DayLines lines;
-    private final boolean complete;
+    /** Null without the feature. */
+    private final SmartDesk smart;
+    private final SmartLists automatic;
     private WatchDates dates;
     private WatchNews news;
     private boolean opened;
 
-    private WatchDesk(DesktopContext context, Clock clock, WatchHints hints, FiguresBook figures, DayLines lines, boolean complete) {
+    private WatchDesk(DesktopContext context, Clock clock, WatchHints hints, FiguresBook figures, DayLines lines, SmartDesk smart) {
         this.context = context;
         this.clock = clock;
         this.hints = hints;
         this.figures = figures;
         this.lines = lines;
-        this.complete = complete;
+        this.smart = smart;
+        automatic = smart == null ? new SmartLists(SmartLists.Store.inMemory()) : smart.lists();
     }
 
     /** The one of the running program. */
@@ -93,7 +100,7 @@ public final class WatchDesk {
         DayLines lines = new DayLines((listing, request) -> context.overview().history(listing, request).candles(), clock, context.worker(), PAUSE);
         WatchHints hints = setup.services().find(WatchHints.class).orElseGet(WatchHints::new);
         setup.services().provide(WatchHints.class, hints);
-        return new WatchDesk(context, clock, hints, figures, lines, true);
+        return new WatchDesk(context, clock, hints, figures, lines, SmartDesk.of(setup, PAUSE));
     }
 
     /** What the windows of this program share. */
@@ -104,7 +111,7 @@ public final class WatchDesk {
             Executor nobody = task -> { };
             desk = new WatchDesk(context, clock, context.research().find(WatchHints.class).orElseGet(WatchHints::new),
                     new FiguresBook((listing, from) -> List.of(), null, FiguresBook.Store.inMemory(), clock, nobody, Duration.ZERO),
-                    new DayLines((listing, request) -> List.of(), clock, nobody, Duration.ZERO), false);
+                    new DayLines((listing, request) -> List.of(), clock, nobody, Duration.ZERO), null);
         }
         desk.open();
         return desk;
@@ -112,8 +119,9 @@ public final class WatchDesk {
 
     /** The first window finds every other part of the program installed, whatever the order they were started in. */
     private void open() {
-        if (opened || !complete) return;
+        if (opened || smart == null) return;
         opened = true;
+        smart.open();
         context.research().find(EventCalendar.class).ifPresent(calendar -> {
             dates = new WatchDates(calendar, context.worker());
             hints.register(dates);
@@ -127,8 +135,10 @@ public final class WatchDesk {
             german.onChange(() -> news.language(german::shown));
             hints.register(news);
         }
-        hints.register(new PriceHints(dates, news, context.research().find(Evidence.class).orElse(null)));
+        hints.register(new PriceHints(dates, news, smart.falls().orElse(null), context.research().find(Evidence.class).orElse(null)));
         context.research().find(AlertDesk.class).ifPresent(desk -> hints.register(new AlarmHints(desk)));
+        context.research().find(IdeasDesk.class).ifPresent(desk -> hints.register(new IdeaHints(desk.ideas()::board, SmartDesk.changes(desk.ideas()),
+                desk::holding, () -> context.accountOverview() != null && context.accountOverview().practising())));
         holdings();
         ConnectionController connection = context.connection();
         if (connection == null) return;
@@ -140,6 +150,7 @@ public final class WatchDesk {
         boolean online = state == ConnectionController.State.CONNECTED;
         figures.online(online);
         lines.online(online);
+        smart.online(online);
         if (news != null) news.online(online);
     }
 
@@ -184,7 +195,12 @@ public final class WatchDesk {
 
     /** Whether figures, lines and hints will come at all; false without the feature. */
     boolean complete() {
-        return complete;
+        return smart != null;
+    }
+
+    /** The lists that fill themselves; none without the feature. */
+    SmartLists automatic() {
+        return automatic;
     }
 
     WatchHints hints() {
@@ -241,5 +257,12 @@ public final class WatchDesk {
         MarketDataSnapshot price = delivered ? before.price() : known == null ? null : known.remembered(entry.listing());
         Watched value = new Watched(entry, price, known, next, List.of(), now);
         return value.withHints(hints.of(value));
+    }
+
+    @Override public void close() {
+        if (smart == null) return;
+        smart.close();
+        figures.close();
+        lines.close();
     }
 }

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.aresstack.aitrader.application.watchlist.Watching.ENTRY;
@@ -35,6 +36,18 @@ class WatchHintsTest {
         assertFalse(found.get(1).attention());
         assertEquals("im Depot", found.getLast().detail(), "without a detail the text stands for itself");
         assertThrows(IllegalArgumentException.class, () -> hint(50, " "));
+    }
+
+    @Test void aListTellsFirstWhyAValueStandsOnItUnlessSomethingIsUrgent() {
+        WatchHint idea = new WatchHint(WatchHint.SOON + 8, WatchHint.Symbol.IDEA, "Kaufidee über 105,00 $", null);
+        WatchHint news = new WatchHint(WatchHint.LOOK, WatchHint.Symbol.NEWS, "Analysten vor 2 Std.", null);
+        WatchHint high = new WatchHint(WatchHint.KNOW, WatchHint.Symbol.HIGH, "nahe am Jahreshoch", null);
+        Watched value = Watching.watched(Watching.price("101", "100")).withHints(List.of(news, idea, high));
+        assertEquals(news, value.led(Set.of()).hint().orElseThrow());
+        assertEquals(List.of(idea, news, high), value.led(Set.of(WatchHint.Symbol.IDEA, WatchHint.Symbol.PULLBACK)).hints());
+
+        WatchHint alarm = new WatchHint(WatchHint.ACT, WatchHint.Symbol.ALARM, "Alarm ausgelöst", null);
+        assertEquals(alarm, value.withHints(List.of(alarm, news, idea)).led(Set.of(WatchHint.Symbol.IDEA)).hint().orElseThrow());
     }
 
     @Test void sourcesFollowTheValuesOfEveryWindowOnce() {
