@@ -264,9 +264,24 @@ class PracticeBrokerTest {
         assertEquals(PracticeEvent.Kind.EXECUTED, events.getLast().kind());
     }
 
-    @Test void theAnswerToAnOrderIsNoNews() {
-        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
-        assertTrue(events.isEmpty());
+    @Test void anOrderExecutedAtOnceIsToldLikeAnyOther() {
+        BrokerOrder bought = place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        assertEquals(List.of(PracticeEvent.Kind.EXECUTED), events.stream().map(PracticeEvent::kind).toList());
+        assertEquals(bought.id(), events.getFirst().order().orElseThrow().id());
+        place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("90")));
+        assertEquals(1, events.size(), "an order that waits is no news");
+    }
+
+    @Test void whatAnOpenPurchaseHoldsIsNotAvailable() {
+        BigDecimal before = cash();
+        BrokerOrder waiting = place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("90")));
+        PracticeReport report = broker.report(account);
+        assertTrue(cash().compareTo(before) < 0, "the money for the order is set aside");
+        same(broker.available(account).toPlainString(), cash());
+        same(before.toPlainString(), report.cash());
+        same(report.cash().subtract(report.reserved()).toPlainString(), cash());
+        broker.cancel(account, "request-" + ++requests, waiting.id());
+        same(before.toPlainString(), cash());
     }
 
     @Test void aStopLossSellsAndAnOcoOrderEndsWithItsFirstSide() {

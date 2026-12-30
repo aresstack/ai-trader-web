@@ -126,9 +126,8 @@ public final class FxStatusBar extends HBox {
     /** The money open purchases of a practice account hold back. */
     private String reservedNote() {
         AccountId account = overview.selectedProperty().get();
-        return overview.practice().filter(broker -> broker.accounts().contains(account)).map(broker -> broker.report(account).reserved())
-                .filter(reserved -> reserved.signum() > 0)
-                .map(reserved -> "\nWeitere " + demo.ui.fx.practice.PracticeWords.euros(reserved) + " halten offene Kauforders fest.").orElse("");
+        return overview.practice().filter(broker -> broker.accounts().contains(account)).map(broker -> broker.report(account))
+                .map(demo.ui.fx.practice.PracticeWords::reserved).orElse("");
     }
 
     private String valuationNote() {

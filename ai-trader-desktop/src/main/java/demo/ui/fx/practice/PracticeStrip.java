@@ -24,7 +24,7 @@ import java.util.Locale;
 
 /**
  * How the chosen practice account stands: what it is worth, what today and the whole time brought,
- * the money that is left, and the course of its value over the days. It wraps in a narrow window.
+ * the money a purchase can use, and the course of its value over the days. It wraps in a narrow window.
  */
 public final class PracticeStrip extends VBox {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
@@ -41,7 +41,7 @@ public final class PracticeStrip extends VBox {
     private final NamedAmount result = new NamedAmount("Seit Beginn", "practice-result", "Gesamtwert gegenüber dem Startguthaben, nach Gebühren.");
     private final NamedAmount open = new NamedAmount("Offen", "practice-open", "Gewinn oder Verlust der Werte, die noch im Depot sind.");
     private final NamedAmount realised = new NamedAmount("Realisiert", "practice-realised", "Gewinn oder Verlust aus allem, was verkauft ist, dazu Dividenden.");
-    private final NamedAmount cash = new NamedAmount("Guthaben", "practice-cash", "");
+    private final NamedAmount cash = new NamedAmount("Verfügbar", "practice-cash", "");
     private final Sparkline curve = new Sparkline();
     private final StackPane curveBox = new StackPane(curve);
     private final Tooltip curveNote = new Tooltip();
@@ -107,9 +107,8 @@ public final class PracticeStrip extends VBox {
         result(result, report.result(), report.resultPercent());
         result(open, report.openResult(), null);
         result(realised, report.realisedResult(), null);
-        cash.show(PracticeWords.euros(report.cash()));
-        cash.note(report.reserved().signum() == 0 ? "Geld, das für Käufe frei ist."
-                : PracticeWords.euros(report.available()) + " sind frei, " + PracticeWords.euros(report.reserved()) + " halten offene Kauforders fest.");
+        cash.show(PracticeWords.euros(report.available()));
+        cash.note("Geld, das für Käufe frei ist." + PracticeWords.reserved(report));
         List<PracticeDay> days = report.days();
         boolean drawn = days.size() > 1;
         curveBox.setVisible(drawn);

@@ -333,8 +333,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             else type.setValue(draftType);
         }
         if (draftQuantity != null) quantity.setText(plain(draftQuantity));
-        if (draftLimit != null) limit.setText(price(draftLimit));
-        if (draftStop != null) stop.setText(price(draftStop));
+        if (draftLimit != null) limit.setText(Numbers.price(draftLimit));
+        if (draftStop != null) stop.setText(Numbers.price(draftStop));
         if (draftValidUntil != null) {
             if (validity.getItems().contains(OrderDraft.Validity.GOOD_TILL_DATE)) {
                 validity.setValue(OrderDraft.Validity.GOOD_TILL_DATE);
@@ -476,15 +476,15 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 : stopped ? OrderDraft.Type.OCO : OrderDraft.Type.LIMIT);
         validity.setValue(stopped ? OrderDraft.Validity.GOOD_TILL_CANCELLED : OrderDraft.Validity.GOOD_FOR_DAY);
         quantity.setText(ticket.quantity() == null ? "" : plain(ticket.quantity()));
-        limit.setText(ticket.limit() == null ? "" : price(ticket.limit()));
-        stop.setText(stopped ? price(ticket.stop()) : "");
+        limit.setText(Numbers.price(ticket.limit()));
+        stop.setText(stopped ? Numbers.price(ticket.stop()) : "");
         restriction.setValue(OrderDraft.Restriction.NONE);
         boolean exit = !sale && (ticket.stop() != null || ticket.target() != null);
         followUp.setSelected(exit);
         if (exit) {
             followUpType.setValue(ticket.stop() == null ? OrderDraft.Type.LIMIT : ticket.target() == null ? OrderDraft.Type.STOP : OrderDraft.Type.OCO);
-            followUpLimit.setText(ticket.target() == null ? "" : price(ticket.target()));
-            followUpStop.setText(ticket.stop() == null ? "" : price(ticket.stop()));
+            followUpLimit.setText(Numbers.price(ticket.target()));
+            followUpStop.setText(Numbers.price(ticket.stop()));
         }
         status.setText("");
         sendWhenReady = send;
@@ -709,8 +709,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             if ((selected == null || selected == OrderDraft.Type.MARKET || selected == OrderDraft.Type.TRAILING_STOP)
                     && type.getItems().contains(OrderDraft.Type.LIMIT)) type.setValue(OrderDraft.Type.LIMIT);
             selected = type.getValue();
-            if (selected == OrderDraft.Type.STOP) stop.setText(price(value.price()));
-            else if (selected != null && selected.requiresLimit()) limit.setText(price(value.price()));
+            if (selected == OrderDraft.Type.STOP) stop.setText(Numbers.price(value.price()));
+            else if (selected != null && selected.requiresLimit()) limit.setText(Numbers.price(value.price()));
         });
     }
 
@@ -1145,12 +1145,6 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private static String plain(BigDecimal value) {
         return value.stripTrailingZeros().toPlainString().replace('.', ',');
-    }
-
-    /** A price as people write it: "3,00", and "0,125" where it has more digits. */
-    private static String price(BigDecimal value) {
-        BigDecimal shortest = value.stripTrailingZeros();
-        return shortest.setScale(Math.max(2, shortest.scale())).toPlainString().replace('.', ',');
     }
 
     private static String money(BigDecimal value) {

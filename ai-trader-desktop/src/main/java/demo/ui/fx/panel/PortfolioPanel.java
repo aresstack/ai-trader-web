@@ -38,7 +38,7 @@ final class PortfolioPanel implements WorkspacePanel {
     PortfolioPanel(DesktopContext context, FxWorkspace workspace) {
         this.workspace = workspace;
         valuation = new PositionValuationModel(context.accountOverview(), context.overview(),
-                context.listingPreference(), context.worker(), Clock.systemUTC(),
+                context.listingPreference(), context.worker(), demo.ui.fx.DemoMode.active() ? demo.ui.fx.DemoMode.clock() : Clock.systemUTC(),
                 context.research() == null ? CurrencyRates.none() : context.research().findOr(CurrencyRates.class, CurrencyRates.none()));
         view = new PortfolioView(context.accountOverview(), valuation, new PortfolioView.Actions(
                 this::openChart, this::openNews, this::addToWatchlist, this::prepareOrder, this::prepareSale));

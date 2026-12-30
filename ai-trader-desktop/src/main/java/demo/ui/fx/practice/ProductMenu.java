@@ -179,7 +179,7 @@ final class ProductMenu extends Menu {
     }
 
     /** A line to read; it does nothing and does not close the menu. */
-    private static MenuItem line(String text, String style) {
+    static MenuItem line(String text, String style) {
         Label label = new Label(text);
         label.setWrapText(true);
         label.getStyleClass().add(style);

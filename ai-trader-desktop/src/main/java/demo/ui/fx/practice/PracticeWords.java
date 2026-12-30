@@ -126,6 +126,11 @@ public final class PracticeWords {
                 + "\nPositionen " + euros(report.positions()) + " zum Geldkurs, Guthaben " + euros(report.cash());
     }
 
+    /** What open purchases hold back, as a line of its own for a tooltip; empty when nothing waits. */
+    public static String reserved(PracticeReport report) {
+        return report.reserved().signum() == 0 ? "" : "\nWeitere " + euros(report.reserved()) + " halten offene Kauforders fest.";
+    }
+
     /** Everything the user should see once more before the order goes: what, at which price, and what it costs. */
     public static String overview(OrderDraft draft, PracticeExit exit, String instrumentName, PracticeCheck check) {
         String currency = draft.listing().currency();
