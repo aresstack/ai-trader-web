@@ -79,6 +79,7 @@ final class ResearchAssembly {
         features.put("Tagesberichte", demo.ui.fx.research.daily.DailyFeature::install);
         features.put("Belege", demo.ui.fx.research.evidence.EvidenceFeature::install);
         features.put("Kursalarme", demo.ui.fx.research.alerts.AlertsFeature::install);
+        features.put("Handelsplan und Positionen", demo.ui.fx.trading.TradingFeature::install);
         features.put("Rücksetzer", demo.ui.fx.research.pullback.PullbackFeature::install);
         features.put("Aktie auf einen Blick", demo.ui.fx.research.briefing.BriefingFeature::install);
         features.put("Handelsideen", demo.ui.fx.research.ideas.IdeasFeature::install);

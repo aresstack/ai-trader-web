@@ -15,6 +15,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.tools.data.NamedSecurities;
+import com.aresstack.aitrader.application.trading.plan.PlanAlarms;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
@@ -32,6 +33,7 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.events.EventViews;
+import demo.ui.fx.trading.TradingActions;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -77,7 +79,8 @@ public final class AlertsFeature {
         AlertSupplies supplies = new AlertSupplies(context, setup.services(), clock);
         setup.services().provide(AlertSupplies.class, supplies);
         AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
-                () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class));
+                () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class),
+                alert -> setup.services().find(PlanAlarms.class).flatMap(plans -> plans.plan(alert)).map(plan -> TradingActions.opening(context, plan.id())).orElse(null));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
         Path file = folder.resolve("alerts.json");
@@ -94,7 +97,8 @@ public final class AlertsFeature {
         center.history().openWith(notice -> place(notice, desk, places));
         AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places,
                 instrument -> AlertReason.of(setup.services().find(EventCalendar.class).orElse(null), supplies.subject(instrument), clock.instant()), clock);
-        AlertLines lines = new AlertLines(desk, setup.services().findOr(PriceLines.class, new PriceLines()), clock);
+        AlertLines lines = new AlertLines(desk, setup.services().findOr(PriceLines.class, new PriceLines()),
+                alert -> setup.services().find(PlanAlarms.class).map(plans -> plans.drawn(alert)).orElse(false), clock);
         AlertActions actions = new AlertActions(desk, supplies, context, lines, clock);
         setup.services().provide(AlertActions.class, actions);
         setup.services().find(InstrumentActions.class).ifPresent(actions::install);

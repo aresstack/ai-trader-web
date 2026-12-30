@@ -15,6 +15,7 @@ import demo.ui.fx.research.events.EventViews;
 
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -30,20 +31,23 @@ final class AlertPlaces implements AlertNotices.Places {
     private final UnaryOperator<Instrument> subject;
     private final Supplier<Optional<AlertSearches>> searches;
     private final Supplier<Optional<EventViews>> events;
+    private final Function<Alert, Runnable> plans;
 
     /**
      * @param offered  whether the program has a window of this kind
      * @param subject  the security that moves another one: the underlying of a warrant, else the very one
      * @param searches brings a saved search on screen
      * @param events   shows a certain date in the calendar
+     * @param plans    brings the trade plan on screen an alarm belongs to; null for one that belongs to none
      */
     AlertPlaces(Executor worker, Predicate<PanelKind> offered, UnaryOperator<Instrument> subject, Supplier<Optional<AlertSearches>> searches,
-                Supplier<Optional<EventViews>> events) {
+                Supplier<Optional<EventViews>> events, Function<Alert, Runnable> plans) {
         this.worker = worker;
         this.offered = offered;
         this.subject = subject;
         this.searches = searches;
         this.events = events;
+        this.plans = plans;
     }
 
     @Override public Runnable of(Alert alert) {
@@ -58,6 +62,8 @@ final class AlertPlaces implements AlertNotices.Places {
                 calendar.run();
             };
         }
+        Runnable plan = plans.apply(alert);
+        if (plan != null) return plan;
         PanelKind kind = kind(alert);
         // News, figures and the barrier are about what moves the product, not about the product.
         Instrument about = alert.instrument() == null ? null : subject.apply(alert.instrument());
