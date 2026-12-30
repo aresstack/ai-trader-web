@@ -92,6 +92,47 @@ class DividendFiguresTest {
         assertEquals("2,15", value(figures, "letzte 12 Monate"), "two dollars last year, 1.65 since and 1.50 until then");
     }
 
+    /** A company whose every report names the dividend of its last quarter for the year to date as well, the annual report included. */
+    private static Facts namesOneQuarterForAll(String inTheAnnualReport) {
+        Facts facts = company();
+        for (int quarter = 0; quarter < 7; quarter++) {
+            if (quarter == 3) continue;
+            String each = quarter < 4 ? "0.50" : "0.60";
+            in(facts, quarter).each(DECLARED, QUARTERS[quarter][0], QUARTERS[quarter][1], each);
+            if (quarter % 4 != 0) facts.each(DECLARED, quarter < 4 ? "2025-01-01" : "2026-01-01", QUARTERS[quarter][1], each);
+        }
+        return facts.report("10-K", 2025, "FY", "2026-02-20").each(DECLARED, "2025-01-01", "2025-12-31", inTheAnnualReport);
+    }
+
+    @Test void anAnnualReportThatOnlyNamesTheLastDividendMakesTheYearTheSumOfItsQuarters() {
+        List<FundamentalFigure> figures = namesOneQuarterForAll("0.50").figures();
+        assertEquals("0,50", value(figures, "Q4 2025"));
+        assertEquals("2,00", value(figures, "2025"));
+        assertEquals("2,30", value(figures, "letzte 12 Monate"));
+        assertEquals("SEC EDGAR, Summe der vier Quartale bis 31.12.2025", origin(figures, "2025"));
+    }
+
+    @Test void anAmountThatNoQuarterBesideItKnowsIsNotTakenForTheLastDividend() {
+        List<FundamentalFigure> figures = namesOneQuarterForAll("0.35").figures();
+        assertEquals("–", value(figures, "Q4 2025"));
+        assertEquals("–", value(figures, "2025"));
+        assertEquals("0,60", value(figures, "Q3 2026"), "the quarters themselves are right");
+    }
+
+    @Test void dividendsTellTheNumberOfSharesWhereEveryClassIsCountedForItself() {
+        Facts facts = new Facts().report("10-K", 2025, "FY", "2026-02-20").sum("NetIncomeLoss", "2025-01-01", "2025-12-31", 800 * MILLION)
+                .each(DECLARED, "2025-01-01", "2025-12-31", "2.00").sum("PaymentsOfDividendsCommonStock", "2025-01-01", "2025-12-31", 500 * MILLION);
+        FundamentalFigure count = shares(facts.figures());
+        assertEquals(250 * MILLION, count.baseValue().longValue());
+        assertTrue(count.origin().startsWith("geschätzt: alle Dividenden durch die Dividende je Aktie; SEC EDGAR, 10-K vom 20.02.2026"), count.origin());
+        facts.shares("2025-01-01", "2025-12-31", 200 * MILLION);
+        assertEquals(200 * MILLION, shares(facts.figures()).baseValue().longValue(), "a stated number needs no estimate");
+    }
+
+    private static FundamentalFigure shares(List<FundamentalFigure> figures) {
+        return figures.stream().filter(figure -> figure.label().equals("Aktien im Umlauf") && figure.period().equals("2025")).findFirst().orElseThrow();
+    }
+
     @Test void preferredSharesAreNotOrdinaryOnesAndPartnersInTheProfitMakeTheSumUseless() {
         Facts facts = company().sum("PaymentsOfDividends", "2025-01-01", "2025-12-31", 260 * MILLION)
                 .sum("PreferredStockDividendsIncomeStatementImpact", "2025-01-01", "2025-12-31", 60 * MILLION);

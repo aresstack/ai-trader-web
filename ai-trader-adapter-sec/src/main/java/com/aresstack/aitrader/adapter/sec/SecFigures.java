@@ -535,6 +535,16 @@ final class SecFigures {
             dividends.put(column, new Value(paid.amount().divide(count, 2, RoundingMode.HALF_UP),
                     "geschätzt: alle Dividenden durch die Zahl der Aktien; " + paid.origin()));
         }
+        for (Period year : columns) {
+            if (!year.year() || dividends.containsKey(year)) continue;
+            List<Period> four = List.copyOf(quarters.subMap(year.start(), false, year.end(), true).values());
+            Map<Period, Value> parts = flow(four, DIVIDEND, unit);
+            if (four.size() != 4 || parts.size() != 4) continue;
+            Value sum = new Value(parts.values().stream().map(Value::amount).reduce(BigDecimal.ZERO, BigDecimal::add),
+                    "SEC EDGAR, Summe der vier Quartale bis " + DAY.format(year.end()));
+            dividends.put(year, sum);
+            if (year.end().equals(quarters.lastKey())) columns.stream().filter(Period::twelveMonths).forEach(twelve -> dividends.putIfAbsent(twelve, sum));
+        }
         return dividends;
     }
 
@@ -722,7 +732,8 @@ final class SecFigures {
         Basis basis = bases.getOrDefault(quarter, LATEST);
         Period year = yearAround(quarter.end());
         Fact now = year == null ? null : facts.stated(tags, unit, year.start(), quarter.end(), basis.year());
-        if (now == null || dividend(tags) && (dividendPerQuarter || onlyOneQuarter(now, year))) return null;
+        if (now == null) return null;
+        if (dividend(tags) && (dividendPerQuarter || onlyOneQuarter(now, year))) return lastOfYear(tags, unit, quarter, now);
         if (quarter.quarter() == 1) return new Value(amount(now, unit), origin(now, until));
         Map.Entry<LocalDate, Period> before = quarters.lowerEntry(quarter.end());
         if (before == null || before.getValue().quarter() != quarter.quarter() - 1) return null;
@@ -744,6 +755,15 @@ final class SecFigures {
             cursor = quarters.lowerEntry(cursor.getKey());
         }
         return new Value(rest, "berechnet: Jahr minus drei Quartale; " + origin(now, until));
+    }
+
+    /** An annual report that names the dividend of one quarter means the last one, if it is that of the quarter before or after it. */
+    private Value lastOfYear(List<String> tags, String unit, Period fourth, Fact stated) {
+        if (fourth.quarter() != 4) return null;
+        boolean known = Stream.of(quarters.lowerEntry(fourth.end()), quarters.higherEntry(fourth.end())).filter(Objects::nonNull)
+                .map(beside -> facts.stated(tags, unit, beside.getValue().start(), beside.getKey())).filter(Objects::nonNull)
+                .anyMatch(beside -> amount(beside, unit).compareTo(amount(stated, unit)) == 0);
+        return known ? new Value(amount(stated, unit), origin(stated, "Quartal bis " + DAY.format(fourth.end()))) : null;
     }
 
     /** The sum of the last four quarters; where one of them is missing, the last fiscal year moved on by what was reported since. */
@@ -935,6 +955,7 @@ final class SecFigures {
     }
 
     private void shares(List<FundamentalFigure> rows, List<Period> columns) {
+        int before = rows.size();
         for (Period column : columns) {
             Fact average = inShares(facts.stated(AVERAGE_SHARES, "shares", column.start(), column.end()), column);
             // The cover page names the number of a day after the period; the balance names it at the period's end.
@@ -949,6 +970,15 @@ final class SecFigures {
             rows.add(scaled("Aktien im Umlauf", column.label(), new Value(count, how + origin(fact, "Stand " + DAY.format(fact.end())) + perOrdinaryShare(fact)),
                     "Stück", FundamentalFigure.Kind.HISTORICAL));
         }
+        if (rows.size() > before) return;
+        // Who only counts each class of its shares for itself pays a dividend for all of them. Not by quarter: declared in one, paid in the next.
+        List<Period> whole = columns.stream().filter(Period::year).toList();
+        Map<Period, Value> each = dividends(whole);
+        dividendsInAll(whole).forEach((year, paid) -> {
+            if (!each.containsKey(year) || each.get(year).amount().signum() <= 0) return;
+            rows.add(scaled("Aktien im Umlauf", year.label(), new Value(paid.amount().divide(each.get(year).amount(), 0, RoundingMode.HALF_UP),
+                    "geschätzt: alle Dividenden durch die Dividende je Aktie; " + paid.origin()), "Stück", FundamentalFigure.Kind.HISTORICAL));
+        });
     }
 
     /** Some companies state thousands or millions of shares and call them shares; the profit and the profit per share tell. */

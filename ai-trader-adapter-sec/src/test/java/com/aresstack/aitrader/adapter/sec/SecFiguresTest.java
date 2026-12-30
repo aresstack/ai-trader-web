@@ -105,8 +105,8 @@ class SecFiguresTest {
         List<FundamentalFigure> wrong = facts.flow("CommonStockDividendsPerShareDeclared", "USD/shares", "2025-01-27", "2026-01-25", "0.50",
                 "10-K", 2026, "FY", "2026-02-25").figures();
         assertEquals("0,50", value(wrong, "Dividende je Aktie", "Q3 2026"));
-        assertEquals("–", value(wrong, "Dividende je Aktie", "2026"), "three quarters already add up to more");
-        assertEquals("–", value(wrong, "Dividende je Aktie", "Q4 2026"));
+        assertEquals("0,50", value(wrong, "Dividende je Aktie", "Q4 2026"), "three quarters already add up to more, so it is that of the last one");
+        assertEquals("2,00", value(wrong, "Dividende je Aktie", "2026"));
         List<FundamentalFigure> corrected = facts.flow("CommonStockDividendsPerShareDeclared", "USD/shares", "2025-01-27", "2026-01-25", "2.05",
                 "10-K", 2026, "FY", "2026-03-25").figures();
         assertEquals("2,05", value(corrected, "Dividende je Aktie", "2026"));
