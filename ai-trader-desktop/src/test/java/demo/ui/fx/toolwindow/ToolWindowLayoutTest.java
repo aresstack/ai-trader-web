@@ -140,6 +140,30 @@ class ToolWindowLayoutTest {
         assertEquals(2, resizes.size(), "nothing else counted as a drag: " + resizes);
     }
 
+    @Test void aColumnNobodyDraggedTakesItsShareOfTheWindow() throws Exception {
+        fx(() -> {
+            model.setWidth(RIGHT, 0.32);
+            model.hide("chat");
+            model.show("chat");
+            return null;
+        });
+        settle();
+        assertEquals(352, fx(() -> bounds(pane("chat")).getWidth()), 26, "about a third of a small window, less the rail");
+        fx(() -> {
+            stage.setWidth(1800);
+            return null;
+        });
+        settle();
+        assertEquals(390, fx(() -> bounds(pane("chat")).getWidth()), 6, "a wide window gives its room to the middle");
+        assertEquals(0.32, model.width(RIGHT), "and it is still a share");
+        fx(() -> {
+            drag(divider(outer()), -60, 0);
+            return null;
+        });
+        settle();
+        assertEquals(450, model.width(RIGHT), 6, "dragged once, it is as wide as the user wants it");
+    }
+
     private double shownTopShare() {
         Bounds column = bounds(column());
         return (bounds(pane("chat")).getMaxY() - column.getMinY()) / column.getHeight();

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.feeds;
 
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds;
@@ -83,7 +84,7 @@ public final class SubscribedFeeds implements SubscriptionFeeds {
         try {
             response = transport.get(URI.create(subscription.address()));
         } catch (IOException | IllegalArgumentException failure) {
-            throw new IllegalStateException("Die Adresse ist nicht erreichbar.");
+            throw new IllegalStateException(Unreached.describe("Die Adresse", failure));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Abruf abgebrochen.");

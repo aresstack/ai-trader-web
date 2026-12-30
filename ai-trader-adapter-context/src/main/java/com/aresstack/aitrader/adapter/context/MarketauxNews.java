@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.adapter.context;
 
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsLink;
@@ -102,7 +104,7 @@ public final class MarketauxNews implements ExternalNewsPort {
                 ContextHttp.Request.get(URI.create(ADDRESS + "?" + query + "&api_token=" + ContextHttp.encode(token.strip()))), label());
         if (response.status() != 200) {
             if (response.status() == 402) budget.spent();
-            throw new IllegalStateException(refusal(response));
+            throw response.status() == 401 ? SourceTrouble.refused(SourceNeed.Kind.KEY, refusal(response)) : new IllegalStateException(refusal(response));
         }
         List<ExternalNewsItem> items = parse(response.body(), now, ticker);
         kept.put(name, new Kept(items, now));

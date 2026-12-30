@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.adapter.context;
 
+import com.aresstack.aitrader.application.sources.Unreached;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -91,7 +93,7 @@ public final class ContextHttp {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(provider + ": Abruf abgebrochen.");
         } catch (IOException | RuntimeException failure) {
-            throw new IllegalStateException(provider + " ist nicht erreichbar.");
+            throw new IllegalStateException(Unreached.describe(provider, failure));
         }
     }
 

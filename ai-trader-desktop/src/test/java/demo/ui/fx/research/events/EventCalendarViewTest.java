@@ -332,6 +332,8 @@ class EventCalendarViewTest {
             });
             perspectives.close();
             worker.shutdownNow();
+            // A window that has just closed may still be saving into the folder that is about to be deleted.
+            worker.awaitTermination(10, TimeUnit.SECONDS);
         }
     }
 

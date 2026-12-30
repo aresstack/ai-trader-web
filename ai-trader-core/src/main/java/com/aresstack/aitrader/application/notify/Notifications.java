@@ -22,6 +22,7 @@ public final class Notifications {
 
     private final Deque<Notice> recent = new ArrayDeque<>();
     private final List<Consumer<Notice>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> settled = new CopyOnWriteArrayList<>();
 
     public void tell(Notice notice) {
         synchronized (recent) {
@@ -29,14 +30,15 @@ public final class Notifications {
             recent.addFirst(notice);
             while (recent.size() > KEPT) recent.removeLast();
         }
-        for (Consumer<Notice> listener : listeners) {
-            try {
-                listener.accept(notice);
-            } catch (RuntimeException failure) {
-                // One way of showing a notice that fails must not keep it from the others.
-                System.getLogger(Notifications.class.getName()).log(System.Logger.Level.WARNING, "Meldung nicht angezeigt", failure);
-            }
-        }
+        hand(listeners, notice);
+    }
+
+    /**
+     * What this notice was about has been dealt with somewhere else, e.g. the alarm was confirmed in its window:
+     * it need not stand on the screen or ring any longer. It stays among the recent ones.
+     */
+    public void settle(String id) {
+        hand(settled, id);
     }
 
     /** Called with every notice from now on, until closed. */
@@ -45,10 +47,27 @@ public final class Notifications {
         return () -> listeners.remove(listener);
     }
 
+    /** Called with the id of every notice that was dealt with ({@link #settle}), until closed. */
+    public Subscription onSettled(Consumer<String> listener) {
+        settled.add(listener);
+        return () -> settled.remove(listener);
+    }
+
     /** What was told, the newest first. */
     public List<Notice> recent() {
         synchronized (recent) {
             return new ArrayList<>(recent);
+        }
+    }
+
+    private static <T> void hand(List<Consumer<T>> listeners, T value) {
+        for (Consumer<T> listener : listeners) {
+            try {
+                listener.accept(value);
+            } catch (RuntimeException failure) {
+                // One way of showing a notice that fails must not keep it from the others.
+                System.getLogger(Notifications.class.getName()).log(System.Logger.Level.WARNING, "Meldung nicht angezeigt", failure);
+            }
         }
     }
 }

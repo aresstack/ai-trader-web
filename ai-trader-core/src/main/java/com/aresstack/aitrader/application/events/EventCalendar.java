@@ -256,6 +256,11 @@ public final class EventCalendar {
      * read before untouched; its state says what happened.
      */
     public List<SourceState> refresh(EventQuery query) {
+        return refresh(query, name -> true);
+    }
+
+    /** The same for some of the providers only, chosen by their names. */
+    public List<SourceState> refresh(EventQuery query, java.util.function.Predicate<String> wanted) {
         List<SourceState> states = new ArrayList<>();
         for (EventCalendarSource source : sources) {
             String name;
@@ -264,6 +269,7 @@ public final class EventCalendar {
             } catch (RuntimeException failure) {
                 name = source.getClass().getSimpleName();
             }
+            if (!wanted.test(name)) continue;
             Instant now = clock.instant();
             SourceState before = sourceState(name).orElse(null);
             Instant lastSuccess = before == null ? null : before.lastSuccess();
