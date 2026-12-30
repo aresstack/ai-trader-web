@@ -2,6 +2,11 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaResults;
 import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.ideas.IdeaTools;
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepot;
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
+import com.aresstack.aitrader.application.ideas.depots.DepotText;
+import com.aresstack.aitrader.application.ideas.depots.DepotTrade;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
@@ -20,7 +25,7 @@ import java.util.TreeMap;
 
 /**
  * One line of the list in the ideas window: a heading, something that can be chosen, or why a group is empty. The list
- * shows either what suggests itself now, or the idea book with what became of it.
+ * shows what suggests itself now, the idea book with what became of it, or what the three advisors made of it with play money.
  */
 sealed interface BoardLine {
     /** Stays the same as long as the line is about the same thing, so a choice survives new figures. */
@@ -105,6 +110,32 @@ sealed interface BoardLine {
         }
     }
 
+    /** The play money of one advisor, beside that of the others. */
+    record Depot(AdvisorDepots all, AdvisorDepot depot) implements BoardLine {
+        @Override public String key() {
+            return IdeaTools.DEPOT + depot.advisor();
+        }
+
+        @Override public boolean selectable() {
+            return true;
+        }
+    }
+
+    /** An idea advisors bought, held or sold meanwhile. @param trades the purchase of each of them, the one with the best depot first */
+    record Deal(List<DepotTrade> trades) implements BoardLine {
+        @Override public String key() {
+            return key(trades.getFirst());
+        }
+
+        static String key(DepotTrade trade) {
+            return "deal:" + trade.entry().idea().id();
+        }
+
+        @Override public IdeaSecurity security() {
+            return trades.getFirst().security();
+        }
+    }
+
     /** @param reason what stands behind it, for whoever wants to know more; empty for nothing */
     record Nothing(String sentence, String reason) implements BoardLine {
         @Override public String key() {
@@ -160,6 +191,17 @@ sealed interface BoardLine {
                     + " % mit Gewinn, im Mittel " + IdeaText.percent(sum.mean()) + " nach Kosten"));
             ended.forEach(entry -> lines.add(new Past(entry)));
         });
+        return lines;
+    }
+
+    /** The practice depots of the advisors, the best first, and below them what all of them did, the latest first. */
+    static List<BoardLine> of(AdvisorDepots depots) {
+        List<BoardLine> lines = new ArrayList<>();
+        lines.add(new Heading("Übungsdepots der Berater", DepotText.MEANING));
+        depots.depots().forEach(depot -> lines.add(new Depot(depots, depot)));
+        lines.add(new Heading("Zuletzt", "Was die drei gekauft und verkauft haben, das Neueste zuerst."));
+        depots.deals().forEach(trades -> lines.add(new Deal(trades)));
+        if (depots.deals().isEmpty()) lines.add(new Nothing("Noch hat keiner etwas gekauft.", ""));
         return lines;
     }
 

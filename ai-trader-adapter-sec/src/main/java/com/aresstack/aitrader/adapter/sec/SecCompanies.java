@@ -24,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -33,7 +32,6 @@ import java.util.stream.Stream;
  * found when they report to the SEC too, e.g. SAP or ASML.
  */
 public final class SecCompanies implements CompanyReportsPort {
-    static final String FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK%s.json";
     static final String OVERVIEW = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=%s&type=10&dateb=&owner=exclude";
 
     /**
@@ -44,9 +42,8 @@ public final class SecCompanies implements CompanyReportsPort {
     public record ResultReport(Instant published, String form, String title, String url) {
     }
 
-    private static final Set<String> PERIODIC = Set.of("10-Q", "10-K", "20-F", "40-F");
-
     private final SecHttp.Transport transport;
+    private final SecFilings filings;
     private final SecDirectory directory;
     private final SecSymbols symbols;
     private final Clock clock;
@@ -54,6 +51,7 @@ public final class SecCompanies implements CompanyReportsPort {
 
     SecCompanies(SecHttp.Transport transport, SecDirectory directory, SecSymbols symbols, Clock clock) {
         this.transport = transport;
+        this.filings = new SecFilings(transport, clock);
         this.directory = directory;
         this.symbols = symbols;
         this.clock = clock;
@@ -95,72 +93,30 @@ public final class SecCompanies implements CompanyReportsPort {
      * company files no quarterly reports.
      */
     public List<QuarterResults.Reported> quarters(String symbol, int most) {
-        return directory.byTicker(symbol).flatMap(this::filed).map(reader -> reader.results(most)).orElse(List.of());
-    }
-
-    /** Everything a company filed as data; empty when it filed nothing of the kind. */
-    private Optional<SecFigures> filed(SecDirectory.Company company) {
-        Optional<String> body = read(company.paddedCik());
-        // After a reorganisation the years before stand under the company's earlier number.
-        Optional<String> earlier = company.earlierCik().isEmpty() ? Optional.empty() : read(SecDirectory.padded(company.earlierCik()));
-        if (body.isEmpty() && earlier.isEmpty()) return Optional.empty();
-        SecFigures reader = new SecFigures();
-        body.ifPresent(reader::add);
-        earlier.ifPresent(reader::add);
-        return Optional.of(reader);
+        return directory.byTicker(symbol).flatMap(filings::of).map(filed -> filed.figures().results(most)).orElse(List.of());
     }
 
     private Optional<SecurityFundamentals> figures(String isin, SecDirectory.Company company) {
         Instant now = clock.instant();
-        SecFigures reader = filed(company).orElse(null);
-        if (reader == null) return Optional.empty();
-        List<FundamentalFigure> figures = reader.figures();
+        SecFilings.Filed filed = filings.of(company).orElse(null);
+        if (filed == null) return Optional.empty();
+        List<FundamentalFigure> figures = filed.figures().figures();
         if (figures.isEmpty()) return Optional.empty();
-        String name = reader.companyName().isEmpty() ? company.title() : reader.companyName();
-        CompanyProfile profile;
-        String note = null;
-        try {
-            JsonNode index = submissions(company);
-            profile = profile(name, company, index);
-            note = newerReport(index, reader.newestReport());
-        } catch (IllegalStateException without) {
-            // The figures stand on their own; the few lines about the company are an extra.
-            profile = new CompanyProfile(name, "", "", "", "", Map.of("Symbol (USA)", company.ticker()));
-        }
+        String name = filed.figures().companyName().isEmpty() ? company.title() : filed.figures().companyName();
+        CompanyProfile profile = filed.index() == null ? new CompanyProfile(name, "", "", "", "", Map.of("Symbol (USA)", company.ticker()))
+                : profile(name, company, filed.index());
         return Optional.of(new SecurityFundamentals(isin, "", name, now, label(), String.format(OVERVIEW, company.cik()),
-                DataAvailability.AVAILABLE, false, profile, figures, dividends(figures), note));
+                DataAvailability.AVAILABLE, false, profile, figures, dividends(figures), gap(filed)));
     }
 
-    /** The SEC turns some reports into data only weeks later; then the newest figures here are not the newest there are. */
-    private static String newerReport(JsonNode index, LocalDate newestRead) {
-        JsonNode recent = index.path("filings").path("recent");
-        for (int row = 0; row < recent.path("form").size(); row++) {
-            String form = recent.path("form").get(row).asText("");
-            if (!PERIODIC.contains(form)) continue;
-            try {
-                LocalDate filed = LocalDate.parse(recent.path("filingDate").path(row).asText(""));
-                if (newestRead != null && !filed.isAfter(newestRead.plusDays(3))) return null;
-                return "Der Bericht " + form + " vom " + DateTimeFormatter.ofPattern("dd.MM.yyyy").format(filed)
-                        + " fehlt noch: Die SEC stellt seine Zahlen noch nicht als Daten bereit.";
-            } catch (DateTimeParseException unreadable) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private Optional<String> read(String cik) {
-        try {
-            SecHttp.Response response = transport.get(URI.create(String.format(FACTS, cik)));
-            // Many foreign companies trade in the US without filing structured figures.
-            if (response.status() == 404) return Optional.empty();
-            return Optional.of(SecReports.checked(response).body());
-        } catch (IOException failure) {
-            throw new IllegalStateException(SecReports.unreachable(failure));
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Der Abruf wurde abgebrochen.");
-        }
+    /** The SEC turns some reports into data only weeks later and a few never; the figures here lack them until a later report repeats them. */
+    private static String gap(SecFilings.Filed filed) {
+        SecFilings.Report report = filed.missing().stream().filter(one -> !filed.figures().covers(one.period(), one.wholeYear())).findFirst().orElse(null);
+        if (report == null) return null;
+        LocalDate newest = filed.figures().newestReport();
+        String which = "Der Bericht " + report.form() + " vom " + DateTimeFormatter.ofPattern("dd.MM.yyyy").format(report.filed()) + " fehlt";
+        return newest == null || report.filed().isAfter(newest) ? which + " noch: Die SEC stellt seine Zahlen noch nicht als Daten bereit."
+                : which + ": Die SEC stellt seine Zahlen nicht als Daten bereit.";
     }
 
     private static CompanyProfile profile(String name, SecDirectory.Company company, JsonNode root) {
@@ -177,24 +133,13 @@ public final class SecCompanies implements CompanyReportsPort {
         return new CompanyProfile(name, "", "", root.path("sicDescription").asText(""), "", attributes);
     }
 
-    private JsonNode submissions(SecDirectory.Company company) {
-        return index(company.paddedCik());
-    }
-
-    private JsonNode index(String cik) {
-        try {
-            return json.readTree(SecReports.get(transport, URI.create(String.format(SecReports.SUBMISSIONS, cik))).body());
-        } catch (IOException unreadable) {
-            throw new IllegalStateException("Meldungsverzeichnis der SEC ist nicht lesbar.");
-        }
-    }
-
     /** The dividends of the fiscal years as records, newest first. */
     private static List<DividendRecord> dividends(List<FundamentalFigure> figures) {
         List<DividendRecord> records = new ArrayList<>();
         for (FundamentalFigure figure : figures) {
             if (figure.label().equals("Dividende je Aktie") && figure.period().matches("\\d{4}") && figure.present() && figure.value().signum() > 0) {
-                records.add(new DividendRecord(figure.period(), null, figure.value(), figure.unit(), null, "Summe des Geschäftsjahres laut SEC"));
+                records.add(new DividendRecord(figure.period(), null, figure.value(), figure.unit(), null,
+                        figure.origin().startsWith("geschätzt") ? "Summe des Geschäftsjahres, geschätzt nach den Zahlen der SEC" : "Summe des Geschäftsjahres laut SEC"));
             }
         }
         return records;
@@ -215,9 +160,9 @@ public final class SecCompanies implements CompanyReportsPort {
     }
 
     private List<ResultReport> resultReports(SecDirectory.Company company, String cik, int count) {
-        JsonNode filings = index(SecDirectory.padded(cik)).path("filings");
-        List<ResultReport> reports = new ArrayList<>(resultReports(company, cik, filings.path("recent")));
-        for (JsonNode older : filings.path("files")) {
+        JsonNode list = filings.index(SecDirectory.padded(cik)).path("filings");
+        List<ResultReport> reports = new ArrayList<>(resultReports(company, cik, list.path("recent")));
+        for (JsonNode older : list.path("files")) {
             if (reports.size() >= count) break;
             String file = older.path("name").asText("");
             if (!file.matches("CIK\\d{10}-submissions-\\d+\\.json")) continue;

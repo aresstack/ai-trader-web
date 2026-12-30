@@ -73,21 +73,22 @@ Das ist eine Lesart der veröffentlichten Bedingungen, keine Rechtsberatung.
   `PriceGrade`, `SourceRating`, `ConsolidatedPrice`, `MarketPhase`, `LinearProduct`,
   `ThresholdCheck`, `VenueCoverage`, `ProviderAccess`.
 - core `application/trading/marketdata/**`: `MarketDataAggregation`, `MarketDataModule` (Einstieg),
-  `PriceSource` (Erweiterungspunkt), `PriceRater`, `UnderlyingRequest(s)`, `PriceSourceTable`,
+  `PriceSource` (Erweiterungspunkt), `PriceRater`, `UnderlyingRequest(s)`,
   `ProviderRegister`, die drei eingebauten Quellen.
 - adapter-comdirect `adapter/comdirect/quotes/**`: `MorganStanleyIndicationSource`, `IssuerProductPage`. Die Seite wird als
   Fließtext über ihre deutschen Beschriftungen gelesen; ein Wert außerhalb der Tagesspanne der Seite wird verworfen.
 - adapter-demo `adapter/demo/trading/marketdata/DemoPriceSources`: synthetische Indikation,
   Tracker und nachhängende Fremdquelle zum Demo-Basiswert.
-- desktop `demo/ui/fx/research/quotes/PriceSourcesPanel`, `QuotesFeature`, Styles in `research-quotes.css`.
+- desktop `demo/ui/fx/panel/QuoteSourcesPanel` (das Fenster), `demo/ui/fx/research/quotes/QuotesFeature`, Styles in
+  `research-quotes.css`. Was das Fenster sagt, steht in core `application/exchanges/PriceOrigin`.
 
 Keine eingefrorene Datei und keine Integrationsdatei wurde geändert.
 
 ## Einbindung
 
-`QuotesFeature.install` registriert das Panel für `PanelKind.QUOTE_SOURCES` („Kursquellen“) und
-denselben Inhalt als Abschnitt „Kursquellen“ (Position 500) im Aktienüberblick. Das Panel baut
-seine Aggregation aus `context.trading()`; `TradingDesk` wächst dafür nicht.
+`QuotesFeature.install` registriert das Fenster für `PanelKind.QUOTE_SOURCES` („Kursquellen“) und gibt ihm die Aggregation
+aus `context.trading()` mit; `TradingDesk` wächst dafür nicht. Das Fenster steht nicht im Menü: Hinein führt die letzte Zeile
+im Fenster „Kurse“. Was es zeigt, beschreibt [Kurse und Börsenplätze](../../oberflaeche/kurse-und-boersenplaetze.md).
 Wer Kurse für Warnungen oder Analysen braucht, ruft `MarketDataModule.create(environment, data)`
 und nimmt `consolidate(...).price(PriceUse.…)`.
 
@@ -98,7 +99,7 @@ Verzeichnisse `…/research/quotes/**` entstanden; sie überschneiden sich mit k
 
 ```
 ./gradlew :ai-trader-core:test :ai-trader-adapter-demo:test --tests '*marketdata*'
-AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests '*PriceSourcesPanelTest*'
+AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests demo.ui.fx.panel.QuoteSourcesPanelTest
 ```
 
 ## Stand je Datenpfad

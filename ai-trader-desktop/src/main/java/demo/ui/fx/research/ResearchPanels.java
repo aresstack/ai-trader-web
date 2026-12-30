@@ -37,7 +37,7 @@ public final class ResearchPanels {
     public static boolean handles(PanelKind kind) {
         return switch (kind) {
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT -> true;
+                 STOCK_BRIEFING, COMPANY, INSIGHT -> true;
             default -> slot(kind);
         };
     }

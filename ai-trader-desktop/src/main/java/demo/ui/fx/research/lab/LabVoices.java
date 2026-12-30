@@ -174,8 +174,7 @@ final class LabVoices {
 
     /** The symbol the insider window uses as well, unless the share was found in the list of the American stock exchanges. */
     private SymbolMatch symbol(InsiderTrades trades, LabNames.Found found) {
-        // What the broker calls a symbol may be another company's in America.
-        if (found.instrument() == null && !found.symbol().isEmpty()) return new SymbolMatch(found.symbol(), true, "");
+        if (!found.american().isEmpty()) return new SymbolMatch(found.american(), true, "");
         return trades.symbolOf(instrument(found));
     }
 

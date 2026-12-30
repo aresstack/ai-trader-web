@@ -15,7 +15,7 @@
     "short": "Alles, was die Kunden bezahlt haben, bevor irgendwelche Kosten abgehen.",
     "example": "10 Millionen verkaufte Stück zu 100 €: 1 Milliarde €.",
     "watch": "Schrumpft er drei Jahre hintereinander, ist das ein ernstes Warnzeichen. Ein schwaches Quartal hat jeder einmal.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Umsatz"},
     "related": ["Gewinn", "Marge", "KUV"],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -25,7 +25,7 @@
     "short": "Was vom Umsatz übrig bleibt, wenn alles bezahlt ist: Material, Löhne, Zinsen und Steuern.",
     "example": "Von 100 € Umsatz gehen 90 € für Kosten weg: 10 € bleiben.",
     "watch": "Ein Verkauf von Gebäuden oder Firmenteilen macht ihn einmal schön. Schau auf das, was jedes Jahr wiederkommt.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Jahresüberschuss"},
     "related": ["Umsatz", "Marge", "Jahresüberschuss", "Bereinigter Gewinn"],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -35,7 +35,7 @@
     "short": "So heißt der Gewinn eines ganzen Jahres in der Bilanz, nach allen Kosten, Zinsen und Steuern.",
     "example": "Umsatz 1 Milliarde €, Jahresüberschuss 100 Millionen €: Von jedem Euro sind 10 Cent hängen geblieben.",
     "watch": "Ein Minus davor heißt Verlust. Dann gibt es auch kein KGV.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Jahresüberschuss"},
     "related": ["Gewinn", "Ergebnis je Aktie", "Marge"],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -54,7 +54,7 @@
     "short": "Wie viel vom Umsatz das eigentliche Geschäft abwirft, bevor Zinsen und Steuern abgehen.",
     "example": "100 € Umsatz, 85 € laufende Kosten: 15 %.",
     "watch": "Damit lassen sich Firmen aus verschiedenen Ländern vergleichen, weil Steuern und Schulden nicht stören.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Operative Marge"},
     "related": ["Marge", "EBIT", "Gewinn"],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -79,7 +79,7 @@
     "short": "Der Gewinn, verteilt auf alle Aktien. Erst damit kannst du ihn mit dem Kurs vergleichen.",
     "example": "100 Millionen € Gewinn, 20 Millionen Aktien: 5 € je Aktie.",
     "watch": "Kauft die Firma eigene Aktien zurück, steigt er, ohne dass sie mehr verdient.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Ergebnis je Aktie"},
     "related": ["KGV", "Aktienrückkauf", "Konsens"],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -116,7 +116,7 @@
     "short": "Wie viele Jahresgewinne du für eine Aktie bezahlst.",
     "example": "Kurs 100 €, Gewinn je Aktie 5 €: 20.",
     "watch": "Vergleich nur ähnliche Firmen. Ein sehr niedriger Wert ist entweder ein Schnäppchen oder eine Warnung, dass der Gewinn bald fällt.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "KGV"},
     "related": ["KGVe", "Ergebnis je Aktie", "KUV", "KBV"],
     "lesson": "unternehmen/kgv"
   },
@@ -126,7 +126,7 @@
     "short": "Das KGV mit dem Gewinn, den Analysten für das nächste Jahr schätzen. Das kleine e steht für erwartet.",
     "example": "Kurs 100 €, geschätzter Gewinn 6,25 €: 16. Mit dem alten Gewinn von 5 € wären es 20.",
     "watch": "Schätzungen sind meistens zu freundlich. Nach einer Gewinnwarnung stimmt der Wert nicht mehr, bis alle neu gerechnet haben.",
-    "show": {"window": "company", "target": "Profil"},
+    "show": {"window": "company", "target": "Schätzung KGV"},
     "related": ["KGV", "Konsens", "Gewinnwarnung"],
     "lesson": "unternehmen/kgv"
   },
@@ -136,7 +136,7 @@
     "short": "Wie viel du für einen Euro Jahresumsatz bezahlst. Nützlich, wenn eine Firma noch keinen Gewinn macht.",
     "example": "Die Firma ist an der Börse 2 Milliarden € wert und macht 1 Milliarde € Umsatz: 2.",
     "watch": "Umsatz ist noch kein Gewinn. Bei zehn und mehr muss sehr viel gut gehen.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "KUV"},
     "related": ["KGV", "Umsatz", "Marktkapitalisierung"],
     "lesson": "unternehmen/kgv"
   },
@@ -146,7 +146,7 @@
     "short": "Der Kurs, verglichen mit dem Buchwert je Aktie, also mit dem, was der Firma nach Abzug aller Schulden gehört.",
     "example": "Kurs 30 €, Buchwert je Aktie 20 €: 1,5.",
     "watch": "Unter 1 heißt: Die Börse glaubt nicht, dass die Sachen in der Bilanz ihr Geld wert sind. Am nützlichsten bei Banken und Versicherungen.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "KBV"},
     "related": ["Buchwert", "KGV", "Eigenkapital"],
     "lesson": "unternehmen/kgv"
   },
@@ -175,7 +175,7 @@
     "short": "Alles, was der Firma gehört, zusammengezählt: Gebäude, Maschinen, Vorräte und Geld auf dem Konto.",
     "example": "70 Milliarden € Bilanzsumme, davon 28 Milliarden € eigenes Geld: Die Eigenkapitalquote ist 40 %.",
     "watch": "Groß heißt nicht reich. Entscheidend ist, wie viel davon geliehen ist.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Bilanzsumme"},
     "related": ["Eigenkapital", "Eigenkapitalquote", "Bilanz"],
     "lesson": "unternehmen/schulden-und-liquiditaet"
   },
@@ -185,7 +185,7 @@
     "short": "Der Teil des Vermögens, der der Firma selbst gehört und nicht geliehen ist.",
     "example": "100 Millionen € Vermögen, 60 Millionen € Schulden: 40 Millionen €.",
     "watch": "Macht eine Firma Verluste, schrumpft es. Ist es aufgebraucht, wird es ernst.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Eigenkapital"},
     "related": ["Eigenkapitalquote", "Bilanzsumme", "Buchwert"],
     "lesson": "unternehmen/schulden-und-liquiditaet"
   },
@@ -195,7 +195,7 @@
     "short": "Welcher Anteil des Vermögens der Firma selbst gehört, in Prozent. Je höher, desto mehr hält sie aus.",
     "example": "40 von 100 Millionen € gehören ihr selbst: 40 %.",
     "watch": "Bei Industriefirmen gelten 30 % als grobe Faustregel für solide. Bei Banken sind viel kleinere Werte normal.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Eigenkapitalquote"},
     "related": ["Eigenkapital", "Verschuldungsgrad", "Nettoverschuldung"],
     "lesson": "unternehmen/schulden-und-liquiditaet"
   },
@@ -205,7 +205,7 @@
     "short": "Wie viel Gewinn die Firma aus ihrem eigenen Geld macht, in Prozent pro Jahr.",
     "example": "200 Millionen € Eigenkapital, 20 Millionen € Gewinn: 10 %.",
     "watch": "Sehr hohe Werte entstehen oft durch sehr wenig Eigenkapital. Schau deshalb immer auch auf die Schulden.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Eigenkapitalrendite"},
     "related": ["Eigenkapital", "Verschuldungsgrad", "Gewinn"]
   },
   {
@@ -214,7 +214,7 @@
     "short": "Wie viele Euro Schulden auf einen Euro eigenes Geld kommen.",
     "example": "150 Millionen € Schulden, 100 Millionen € Eigenkapital: 1,5.",
     "watch": "Über 2 wird es bei den meisten Branchen unbequem, sobald die Zinsen steigen. Versorger und Vermieter vertragen mehr.",
-    "show": {"window": "company", "target": "Bilanz"},
+    "show": {"window": "company", "target": "Finanzschulden"},
     "related": ["Eigenkapitalquote", "Nettoverschuldung", "Leitzins"],
     "lesson": "unternehmen/schulden-und-liquiditaet"
   },
@@ -270,7 +270,7 @@
     "short": "Die Dividende eines Jahres in Prozent vom Kurs.",
     "example": "4 € Dividende, Kurs 100 €: 4 %. Fällt der Kurs auf 50 €, sind es plötzlich 8 %.",
     "watch": "Eine auffällig hohe Zahl entsteht meistens durch einen gefallenen Kurs. Dann wird die Dividende oft bald gekürzt.",
-    "show": {"window": "company", "target": "Dividende"},
+    "show": {"window": "company", "target": "Dividendenrendite"},
     "related": ["Dividende", "Ausschüttungsquote", "DIVe"],
     "lesson": "unternehmen/wachstum-oder-dividende"
   },
@@ -280,7 +280,7 @@
     "short": "Die Dividendenrendite, die für das nächste Jahr geschätzt wird. Das kleine e steht für erwartet.",
     "example": "Geschätzte Dividende 1,50 €, Kurs 100 €: 1,5 %.",
     "watch": "Beschlossen wird eine Dividende erst auf der Hauptversammlung. Bis dahin ist sie ein Vorschlag oder eine Schätzung.",
-    "show": {"window": "company", "target": "Profil"},
+    "show": {"window": "company", "target": "Prognose"},
     "related": ["Dividendenrendite", "KGVe", "Hauptversammlung"]
   },
   {
@@ -413,7 +413,7 @@
     "short": "Das Jahr, über das eine Firma abrechnet. Es muss nicht am 1. Januar anfangen.",
     "example": "Bei einer Firma läuft es von Oktober bis September: Ihr erstes Quartal ist das Weihnachtsgeschäft.",
     "watch": "Vergleichst du zwei Firmen, prüf, ob dieselben Monate gemeint sind.",
-    "show": {"window": "company", "target": "Profil"},
+    "show": {"window": "company", "target": "Geschäftsjahr endet am"},
     "related": ["Quartalszahlen", "Jahresüberschuss"],
     "lesson": "unternehmen/firmen-vergleichen"
   },
@@ -481,7 +481,7 @@
     "short": "Der Durchschnitt aller Schätzungen von Analysten. Daran werden gemeldete Zahlen gemessen.",
     "example": "Fünf Kursziele von 89 bis 122 €: im Schnitt 106,60 €. Entscheidend ist nicht der Schnitt, sondern ob er gerade steigt oder fällt.",
     "watch": "Interessant wird es, wenn viele auf einmal ihre Meinung ändern.",
-    "show": {"window": "analysts", "target": "Bewertung"},
+    "show": {"window": "company", "target": "Schätzung Ergebnis je Aktie"},
     "related": ["Analyst", "Kursziel", "Erwartung"],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -491,7 +491,7 @@
     "short": "Ein Analysehaus ändert sein Urteil über eine Aktie: nach oben heißt es Hochstufung, nach unten Abstufung.",
     "example": "Gestern „Halten“, heute „Kaufen“: Das ist eine Hochstufung.",
     "watch": "Meistens steckt die Änderung nach wenigen Minuten im Kurs. Interessanter ist, ob mehrere Häuser in dieselbe Richtung gehen.",
-    "show": {"window": "analysts", "target": "Vorher"},
+    "show": {"window": "analysts", "target": "Urteil"},
     "related": ["Analystenbewertung", "Kursziel", "Konsens"],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -501,7 +501,7 @@
     "short": "Jemand, der bei einer Bank oder einem Analysehaus Firmen untersucht und ein Kursziel nennt.",
     "example": "„Kaufen, Kursziel 116 €“ bei einem Kurs von 101 €: Er hält knapp 15 % für möglich.",
     "watch": "Das ist eine Rechnung mit Annahmen und kein Versprechen. Verkaufen raten sie erstaunlich selten.",
-    "show": {"window": "analysts", "target": "Analysehaus"},
+    "show": {"window": "analysts", "target": "Haus"},
     "related": ["Kursziel", "Konsens", "Analystenbewertung"],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -511,7 +511,7 @@
     "short": "Die Empfehlung eines Analysten in einem Wort: kaufen, halten oder verkaufen.",
     "example": "Wird eine Aktie von „Halten“ auf „Kaufen“ hochgestuft, steigt sie an dem Tag oft um ein paar Prozent.",
     "watch": "„Halten“ ist oft eine höfliche Art, verkaufen zu sagen. Achte auf Änderungen und nicht auf das Wort selbst.",
-    "show": {"window": "analysts", "target": "Bewertung"},
+    "show": {"window": "analysts", "target": "Urteil"},
     "related": ["Analyst", "Kursziel", "Konsens"],
     "lesson": "nachrichten/insider-und-analysten"
   },

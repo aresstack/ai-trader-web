@@ -75,20 +75,32 @@ public final class StockBriefings implements AutoCloseable {
     private record Step<T>(Part<T> part, int rank, Duration reuse, Set<SecurityForm> forms, Source<T> source) {
     }
 
+    /** @param parts what the watcher shows; null for everything */
+    private record Look(Watcher watcher, Set<Part<?>> parts) {
+        private boolean at(Part<?> part) {
+            return parts == null || parts.contains(part);
+        }
+    }
+
     private static final class Page {
         private Subject subject;
         private BriefingFacts facts = BriefingFacts.none();
         private final Set<Part<?>> opened = new HashSet<>();
         private final Set<Part<?>> running = new HashSet<>();
         private final Map<Part<?>, Instant> asked = new HashMap<>();
-        private final List<Watcher> watchers = new CopyOnWriteArrayList<>();
+        private final List<Look> looks = new CopyOnWriteArrayList<>();
 
         private Page(Subject subject) {
             this.subject = subject;
         }
 
         private void tell() {
-            for (Watcher watcher : watchers) watcher.changed(subject, facts);
+            for (Look look : looks) look.watcher().changed(subject, facts);
+        }
+
+        /** Whether somebody looks at this part. The product's data are always needed: they name the underlying. */
+        private boolean wants(Part<?> part) {
+            return !looks.isEmpty() && (part == BriefingFacts.PRODUCT || looks.stream().anyMatch(look -> look.at(part)));
         }
     }
 
@@ -98,7 +110,7 @@ public final class StockBriefings implements AutoCloseable {
     private final List<Step<?>> steps = new CopyOnWriteArrayList<>();
     private final Map<String, Page> pages = new LinkedHashMap<>(32, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Page> eldest) {
-            return size() > KEPT_PAGES && eldest.getValue().watchers.isEmpty();
+            return size() > KEPT_PAGES && eldest.getValue().looks.isEmpty();
         }
     };
 
@@ -126,14 +138,25 @@ public final class StockBriefings implements AutoCloseable {
 
     /** Tells the watcher at once what is known and what is being asked, then about every change, until the subscription ends. */
     public Subscription watch(Subject subject, Watcher watcher) {
+        return watch(subject, null, watcher);
+    }
+
+    /**
+     * For a window that shows only some parts of a page: nothing else is read for it. It is told about every change
+     * all the same, because another window may look at the same page.
+     *
+     * @param parts what is shown; null for everything
+     */
+    public Subscription watch(Subject subject, Set<Part<?>> parts, Watcher watcher) {
         Page page = page(subject);
-        page.watchers.add(watcher);
+        Look look = new Look(watcher, parts == null ? null : Set.copyOf(parts));
+        page.looks.add(look);
         if (!load(page, false)) {
             synchronized (page) {
                 watcher.changed(page.subject, page.facts);
             }
         }
-        return () -> page.watchers.remove(watcher);
+        return () -> page.looks.remove(look);
     }
 
     /** What is known about a security without asking anyone. */
@@ -149,7 +172,7 @@ public final class StockBriefings implements AutoCloseable {
         List<Known> watched = new ArrayList<>();
         for (Page page : all()) {
             synchronized (page) {
-                if (!page.watchers.isEmpty()) watched.add(new Known(page.subject, page.facts));
+                if (!page.looks.isEmpty()) watched.add(new Known(page.subject, page.facts));
             }
         }
         return watched;
@@ -193,10 +216,10 @@ public final class StockBriefings implements AutoCloseable {
 
     /** Asks again for whatever is too old on the pages somebody looks at; called now and then. */
     public void tick() {
-        for (Page page : all()) if (!page.watchers.isEmpty()) load(page, false);
+        for (Page page : all()) if (!page.looks.isEmpty()) load(page, false);
     }
 
-    /** Asks again for everything about this security. */
+    /** Asks again for everything somebody looks at about this security. */
     public void refresh(Subject subject) {
         load(page(subject), true);
     }
@@ -207,7 +230,7 @@ public final class StockBriefings implements AutoCloseable {
             synchronized (page) {
                 page.asked.keySet().removeIf(part -> !page.facts.fact(part).known() || !page.facts.fact(part).problem().isEmpty());
             }
-            if (!page.watchers.isEmpty()) load(page, false);
+            if (!page.looks.isEmpty()) load(page, false);
         }
     }
 
@@ -257,7 +280,7 @@ public final class StockBriefings implements AutoCloseable {
         synchronized (page) {
             Instant now = clock.instant();
             for (Step<?> step : steps) {
-                if (!step.forms().contains(page.subject.form())) continue;
+                if (!step.forms().contains(page.subject.form()) || !page.wants(step.part())) continue;
                 // A derivative's page tells the story of its underlying; until that is known there is nothing else to ask.
                 if (step.part() != BriefingFacts.PRODUCT && page.subject.company() == null) continue;
                 if (page.opened.add(step.part())) jobs.add(() -> submit(0, () -> takeStored(page, step, false)));
@@ -304,7 +327,7 @@ public final class StockBriefings implements AutoCloseable {
         Subject subject;
         synchronized (page) {
             subject = page.subject;
-            if (page.watchers.isEmpty()) {
+            if (!page.wants(step.part())) {
                 // Nobody waited for it; the next look asks again.
                 page.running.remove(step.part());
                 page.asked.remove(step.part());
@@ -324,7 +347,7 @@ public final class StockBriefings implements AutoCloseable {
                 }
 
                 @Override public boolean wanted() {
-                    return !page.watchers.isEmpty();
+                    return page.wants(step.part());
                 }
             });
         } catch (RuntimeException failure) {

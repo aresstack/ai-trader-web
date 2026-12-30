@@ -18,7 +18,6 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -286,18 +285,11 @@ final class ExchangesPanel implements WorkspacePanel {
     }
 
     private void show(ExchangeBoard value) {
-        board = before == null ? value : over(before, value);
-        if (value.rows().stream().noneMatch(row -> row.freshness() == Freshness.WAITING)) before = null;
+        board = before == null ? value : value.over(before);
+        if (value.complete()) before = null;
         StaleData.mark(table.node(), false);
         if (value.rows().isEmpty()) empty.show(Icons.EXCHANGE, "Für diesen Wert kennt der Broker keinen Handelsplatz.").action(null, null);
         ask();
-    }
-
-    private static ExchangeBoard over(ExchangeBoard before, ExchangeBoard now) {
-        List<VenueQuote> rows = now.rows().stream().map(row -> row.freshness() != Freshness.WAITING ? row
-                : before.row(row.listing().id()).filter(old -> old.snapshot().isPresent())
-                .map(old -> new VenueQuote(old.listing(), old.snapshot(), Freshness.STALE, Optional.empty())).orElse(row)).toList();
-        return new ExchangeBoard(now.instrument(), rows, now.asOf());
     }
 
     /** Prices grow old and venues close without a word from anybody. */
@@ -400,21 +392,14 @@ final class ExchangesPanel implements WorkspacePanel {
 
     // ── What a click does ──────────────────────────────────────
 
-    /** Chart and order go to this venue; they follow the window's group, and the common one when it shows the same security. */
     private void take(Listing listing) {
         if (workspace == null || instrument == null) return;
-        String group = state.selectionGroup();
-        if (!listing.id().equals(groupListing)) {
-            // The workspace does not echo a selection back to its source panel; remember it here.
-            groupListing = listing.id();
-            workspace.execute(new WorkspaceCommand.SelectListing(group, listing, null, state.panelId()));
-            table.select(groupListing);
-            ask();
-        }
-        if (group.equals(WorkspaceState.DEFAULT_GROUP)) return;
-        boolean same = workspace.selection(WorkspaceState.DEFAULT_GROUP).filter(selection -> selection.instrument() != null
-                && selection.instrument().id().equals(instrument.id()) && !listing.equals(selection.listing())).isPresent();
-        if (same) workspace.execute(new WorkspaceCommand.SelectListing(WorkspaceState.DEFAULT_GROUP, listing, null, state.panelId()));
+        ListingId shownBefore = groupListing;
+        groupListing = listing.id();
+        VenueHandOver.take(workspace, state, instrument, shownBefore, listing);
+        if (groupListing.equals(shownBefore)) return;
+        table.select(groupListing);
+        ask();
     }
 
     private void takeBest() {

@@ -278,10 +278,10 @@
   {
     "term": "Weltlage",
     "also": ["Weltkugel", "Globus"],
-    "short": "Eine Weltkugel mit Börsen, Meldungen und Terminen. Du siehst, wo gerade gehandelt wird und wo etwas passiert ist.",
+    "short": "Das Fenster mit den laufenden Vorgängen der Welt und einer Kugel dazu. Du siehst, was wo passiert und welche deiner Werte es trifft.",
     "example": "Zeit auf morgen gestellt: In Washington leuchtet die Notenbanksitzung auf.",
     "watch": "Eine Meldung am anderen Ende der Welt betrifft dich erst, wenn eine deiner Firmen dort etwas zu tun hat.",
-    "show": {"window": "world", "target": "Meldungen"},
+    "show": {"window": "world", "target": "Vorgänge"},
     "related": ["Politikberater", "Handelszeiten", "Ereigniskalender"],
     "lesson": "nachrichten/weltlage-kugel"
   },
@@ -318,7 +318,7 @@
     "short": "Zeigt Umsatz, Gewinn oder Dividende einer Firma über die Jahre als Balken und Linien.",
     "example": "Umsatz fünf Jahre lang plus 8 %, Gewinn seit zwei Jahren gleich: Die Marge schrumpft.",
     "watch": "Der Kurs folgt auf lange Sicht meistens dem Gewinn. Laufen beide auseinander, lohnt sich ein genauer Blick.",
-    "show": {"window": "fundamental_chart", "target": "Kennzahlen"},
+    "show": {"window": "fundamental_chart", "target": "Zahlen wählen"},
     "related": ["Umsatz", "Ergebnis je Aktie", "KGV"],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },

@@ -166,7 +166,7 @@ public final class Spotlight {
         // behind another window has no frame until it is in front again.
         Bounds seen = target.localToScene(local);
         for (Parent parent = target.getParent(); parent != null && parent != layer; parent = parent.getParent()) {
-            if (!(parent instanceof Region region)) continue;
+            if (!(parent instanceof Region region) || scrolls(region)) continue;
             Bounds box = region.localToScene(region.getLayoutBounds());
             seen = part(Math.max(seen.getMinX(), box.getMinX()), Math.max(seen.getMinY(), box.getMinY()),
                     Math.min(seen.getMaxX(), box.getMaxX()), Math.min(seen.getMaxY(), box.getMaxY()));
@@ -209,6 +209,11 @@ public final class Spotlight {
             if (seen == null) return null;
         }
         return seen;
+    }
+
+    /** The pane a ScrollPane moves its content with: only as large as the view, so scrolled content hangs out of it and is still seen. */
+    private static boolean scrolls(Region region) {
+        return region.getParent() != null && region.getParent().getStyleClass().contains("viewport");
     }
 
     private static boolean shown(Node node) {
