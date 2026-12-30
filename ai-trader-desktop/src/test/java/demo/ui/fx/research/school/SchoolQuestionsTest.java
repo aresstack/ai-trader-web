@@ -49,6 +49,9 @@ class SchoolQuestionsTest {
             Wie lege ich eine Watchlist an? → watchlist-anlegen
             Wie füge ich eine Aktie zur Watchlist hinzu? → wert-beobachten
             Wie nehme ich SAP in meine Watchlist auf? → wert-beobachten
+            Wie trage ich einen Wunschkurs ein? → wunschkurs
+            Zu welchem Kurs will ich kaufen, wo schreibe ich das auf? → wunschkurs
+            Wo schreibe ich eine Notiz zu SAP auf? → notiz-schreiben
             Wie ordne ich die Fenster nebeneinander an? → fenster-verschieben
             Wie mache ich ein Fenster auf? → fenster-oeffnen
             Wie hole ich das Fenster zurück, das ich zugemacht habe? → rueckgaengig

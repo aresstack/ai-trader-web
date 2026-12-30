@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.InstrumentText;
 import demo.ui.fx.research.product.ProductView;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TooltipDelay;
@@ -63,6 +64,8 @@ final class WatchPreview {
     /** Up to this width the card stands beside the window, in a wider one beside the mouse. */
     private static final double BESIDE = 700;
     private static final int HINTS = 3;
+    /** Of a long note the card shows the beginning; all of it stands on the slip. */
+    private static final int NOTE = 240;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
     private final Node window;
@@ -210,6 +213,7 @@ final class WatchPreview {
         ColumnConstraints values = new ColumnConstraints();
         values.setHgrow(Priority.ALWAYS);
         facts.getColumnConstraints().setAll(names, values);
+        own(facts, value);
         String currency = entry.listing().currency();
         MarketDataSnapshot price = value.price();
         if (price != null && price.low().isPresent() && price.high().isPresent() && value.last().isPresent()) {
@@ -323,6 +327,21 @@ final class WatchPreview {
         HBox line = new HBox(6, from, bar, to);
         line.setAlignment(Pos.CENTER_LEFT);
         return line;
+    }
+
+    /** What the user has written down himself. */
+    private static void own(GridPane facts, Watched value) {
+        String note = value.own().note();
+        if (!note.isEmpty()) {
+            Label words = words(note.length() <= NOTE ? note : note.substring(0, note.lastIndexOf(' ', NOTE) > 0 ? note.lastIndexOf(' ', NOTE) : NOTE) + " …");
+            Confidential.mark(words);
+            fact(facts, "Notiz", words);
+        }
+        value.wish().ifPresent(wish -> {
+            Label words = words(Ui.unitsKept(WatchCells.wishText(wish)));
+            Confidential.mark(words);
+            fact(facts, "Wunschkurs", words);
+        });
     }
 
     /** The next dates as far as no hint above has said them already. */

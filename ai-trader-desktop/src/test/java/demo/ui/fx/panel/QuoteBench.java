@@ -82,6 +82,7 @@ final class QuoteBench implements AutoCloseable {
     /** A Wednesday before noon: the German venues trade, New York has not opened yet. */
     static final Instant MORNING = Instant.parse("2026-01-14T10:00:00Z");
     static final Instrument SHARE = new Instrument("DEMO", "Demo Beispiel AG", "", "EUR", "DE000DEMO000", "DEMO00", BigDecimal.ONE, List.of(), "DBA", "Aktie");
+    static final Instrument INDEX = new Instrument("DEMO-X", "Demo Index", "", "EUR", "", "", BigDecimal.ONE, List.of(), "IND", "Index");
     static final Listing XETRA = venue("ETR", "Demo Xetra", "EUR"), LOCAL = venue("STU", "Demo Stuttgart", "EUR"), ABROAD = venue("NYSE", "Demo New York", "USD");
 
     final Map<String, Consumer<MarketDataSnapshot>> feeds = new ConcurrentHashMap<>();

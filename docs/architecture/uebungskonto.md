@@ -36,8 +36,10 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   Preise geändert wird. Ändert sich die Stückzahl des Kaufs oder wird nur ein Teil ausgeführt, gehen beide mit.
 - **Was nicht geht, steht sofort da:** Reicht das Guthaben nicht oder passt ein Preis nicht, sagt es die Ordermaske schon beim
   Tippen, und nach dem Senden kommt der Grund statt der Rückfrage. Dazu gehört ein Stopp auf der falschen Seite des Kurses,
-  der sofort verkaufen würde. Ein Berater, der eine Order vorbereitet, bekommt denselben Satz. Dafür probiert
-  `PracticeBroker` die Order oder die Änderung an einer Kopie der Bücher aus.
+  der sofort verkaufen würde. Verglichen wird mit dem Kurs des Handelsplatzes, an dem die Order liegt. Ein Berater, der eine
+  Order vorbereitet, bekommt denselben Satz. Dafür probiert `PracticeBroker` die Order oder die Änderung an einer Kopie der
+  Bücher aus.
+- **Eine abgelehnte Order ändert nichts:** Der Stopp, der schon im Depot liegt, bleibt wirksam, wenn der neue nicht passt.
 - **Doppelklick:** Bis feststeht, was aus einer Order wurde, nimmt die Ordermaske keine zweite an.
 - **Rückfrage vor dem Senden:** aus, ein Klick oder zwei Klicks, im Menü „…“ der Ordermaske. Sie gilt nur für die Übung.
   Orders an die Bank fragen immer.

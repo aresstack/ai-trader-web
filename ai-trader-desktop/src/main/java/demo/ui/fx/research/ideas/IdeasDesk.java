@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.ideas.IdeaSchedule;
 import com.aresstack.aitrader.application.ideas.IdeaStore;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
+import com.aresstack.aitrader.application.ideas.sources.SignalSource;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
@@ -31,12 +32,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -44,6 +42,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -245,7 +244,6 @@ public final class IdeasDesk implements AutoCloseable {
             }
 
             @Override public void updated(HistoryKeeper.Update update) {
-                measured.arrived(update);
                 // Years before the latest ones change no idea, and a market nobody trades none either.
                 if (update.newDays().isEmpty() && update.rewritten().isEmpty() || !ideas.preferences().markets().contains(update.groupId())) return;
                 stale = true;
@@ -276,47 +274,34 @@ public final class IdeasDesk implements AutoCloseable {
 
     /** When the measurement of past prices has something new to say, the ideas change. */
     private void follow(Evidence evidence) {
-        measured.news(evidence.status());
+        Supplier<SignalSource.Reading> reading = () -> SignalSource.Reading.of(evidence);
+        measured.news(evidence.status(), reading);
         subscriptions.add(evidence.observe(() -> {
             watchers.forEach(Runnable::run);
-            if (!measured.news(evidence.status())) return;
+            if (!measured.news(evidence.status(), reading)) return;
             stale = true;
             arrived();
         }));
     }
 
     /**
-     * Whether the measurement of past prices has something to say that the ideas do not know. Another share or a new day counts at
-     * once. Further years of a few shares only move a rate a little and wait for the next run; they count when half of all have got some.
+     * Whether the measurement of past prices has something to say that the ideas do not know. What is in the results decides: prices that arrived
+     * while they were in the making may be among them or not.
      */
     static final class Measured {
-        private EvidenceStatus known;
-        private boolean fresh;
-        private final Set<String> deeper = new HashSet<>();
+        private SignalSource.Reading read;
 
-        /** Prices have arrived that will be measured. */
-        synchronized void arrived(HistoryKeeper.Update update) {
-            fresh |= !update.newDays().isEmpty() || !update.rewritten().isEmpty();
-            deeper.addAll(update.earlier());
-        }
-
-        /** Whether what is being measured now will be news. */
-        synchronized boolean expected(EvidenceStatus now) {
-            return now.state() == EvidenceStatus.State.MEASURING && matters(now);
-        }
-
-        /** Whether these results are news; they are only once. */
-        synchronized boolean news(EvidenceStatus now) {
-            if (now.state() != EvidenceStatus.State.READY || !matters(now)) return false;
-            known = now;
-            fresh = false;
-            deeper.clear();
+        /**
+         * Whether these results are news; they are only once.
+         *
+         * @param reading what is in them
+         */
+        synchronized boolean news(EvidenceStatus now, Supplier<SignalSource.Reading> reading) {
+            if (now.state() != EvidenceStatus.State.READY) return false;
+            SignalSource.Reading next = reading.get();
+            if (read != null && !read.outdatedBy(next)) return false;
+            read = next;
             return true;
-        }
-
-        private boolean matters(EvidenceStatus now) {
-            return fresh || known == null || known.securities() != now.securities() || !Objects.equals(known.newestDay(), now.newestDay())
-                    || !deeper.isEmpty() && deeper.size() * 2 >= now.securities();
         }
     }
 
@@ -353,7 +338,7 @@ public final class IdeasDesk implements AutoCloseable {
             loading |= progress.state() == HistoryKeeper.State.LOADING;
         }
         if (loading && there < wanted * 0.95) return "Kurse von " + IdeaText.number(wanted - there, 0) + " weiteren werden noch geladen";
-        if (measured.expected(services.find(Evidence.class).map(Evidence::status).orElse(EvidenceStatus.NOTHING))) return "alte Kurse werden noch ausgewertet";
+        if (services.find(Evidence.class).map(Evidence::status).orElse(EvidenceStatus.NOTHING).state() == EvidenceStatus.State.MEASURING) return "alte Kurse werden noch ausgewertet";
         return stale ? "neue Kurse kommen gleich dazu" : "";
     }
 

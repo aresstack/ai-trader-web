@@ -2,6 +2,8 @@ package com.aresstack.aitrader.adapter.local.watchlist;
 
 import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.application.watchlist.StarLists;
+import com.aresstack.aitrader.application.watchlist.WishPrice;
+import com.aresstack.aitrader.application.watchlist.WishPrices;
 import com.aresstack.aitrader.application.watchlist.smart.EntryFinder;
 import com.aresstack.aitrader.application.watchlist.smart.RecentlyViewed;
 import com.aresstack.aitrader.application.watchlist.smart.SmartLists;
@@ -28,8 +30,8 @@ import java.util.Set;
 
 /**
  * What the watchlists remember between two runs of the program, each in a JSON file of its own: the securities looked at last,
- * the lists the user has hidden, the standard list, and on which venue the broker offers a security. An entry this version
- * cannot read is left out.
+ * the lists the user has hidden, the standard list, the prices he waits for, and on which venue the broker offers a security.
+ * An entry this version cannot read is left out.
  */
 public final class JsonWatchMemory {
     /** A security with the venue its price comes from; the group belongs to the list and is not kept. */
@@ -60,9 +62,12 @@ public final class JsonWatchMemory {
     }
 
     private static Optional<Stored> read(JsonNode node) {
+        return read(node, Stored.class).filter(stored -> stored.name() != null && stored.listing() != null);
+    }
+
+    private static <T> Optional<T> read(JsonNode node, Class<T> type) {
         try {
-            Stored stored = MAPPER.treeToValue(node, Stored.class);
-            return stored.name() == null || stored.listing() == null ? Optional.empty() : Optional.of(stored);
+            return Optional.of(MAPPER.treeToValue(node, type));
         } catch (JsonProcessingException unreadable) {
             System.getLogger(JsonWatchMemory.class.getName()).log(System.Logger.Level.DEBUG, "Eintrag nicht gelesen: {0}", unreadable.getOriginalMessage());
             return Optional.empty();
@@ -117,6 +122,24 @@ public final class JsonWatchMemory {
             @Override public void save(Optional<String> id) {
                 ObjectNode root = MAPPER.createObjectNode();
                 id.ifPresent(list -> root.put("list", list));
+                file.write(root);
+            }
+        };
+    }
+
+    /** The prices the user waits for. */
+    public static WishPrices.Store wishes(Path path) {
+        VersionedJsonFile file = file(path);
+        return new WishPrices.Store() {
+            @Override public List<WishPrice> load() {
+                List<WishPrice> wishes = new ArrayList<>();
+                file.read().ifPresent(root -> root.forEach(node -> read(node, WishPrice.class).ifPresent(wishes::add)));
+                return wishes;
+            }
+
+            @Override public void save(List<WishPrice> wishes) {
+                ArrayNode root = MAPPER.createArrayNode();
+                wishes.forEach(wish -> root.add(MAPPER.valueToTree(wish)));
                 file.write(root);
             }
         };
