@@ -18,7 +18,8 @@ import java.util.function.Supplier;
 /**
  * The frame an advisor draws around what it is talking about, the same in every window: one at a time, it
  * follows its target while the window scrolls or moves, and it goes when the advisor points at something else
- * or the user presses a mouse button anywhere in that window.
+ * or the user presses a mouse button anywhere in that window. While a tour runs, the frame stays when the user
+ * clicks: they may be doing what the tour asked for.
  */
 public final class Spotlight {
     private static final Spotlight INSTANCE = new Spotlight();
@@ -27,12 +28,13 @@ public final class Spotlight {
     private final Timeline pulse;
     /** After every layout of the window: the target is where it will be drawn, so the frame never trails it. */
     private final Runnable follow = this::place;
-    private final EventHandler<MouseEvent> userClicked = event -> clear();
+    private final EventHandler<MouseEvent> userClicked = event -> dismiss();
     private Node target;
     private Supplier<Bounds> area;
     private Pane layer;
     private Scene scene;
     private Runnable onEnd;
+    private boolean held;
 
     private Spotlight() {
         frame.setManaged(false);
@@ -85,6 +87,16 @@ public final class Spotlight {
         scene.addPostLayoutPulseListener(follow);
         place();
         pulse.playFromStart();
+    }
+
+    /** From now on, or no longer, a click of the user leaves the frame where it is. */
+    void hold(boolean on) {
+        held = on;
+    }
+
+    /** The user clicked, or closed the menu that was opened for them. */
+    void dismiss() {
+        if (!held) clear();
     }
 
     /** Whether a frame is up. */

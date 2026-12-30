@@ -13,8 +13,7 @@ class TbmxAccountDataPortTest {
 
     @Test void fetchesAccountPortfolioAndCashThroughOneConnection() throws Exception {
         java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
-        org.java_websocket.server.WebSocketServer server = new org.java_websocket.server.WebSocketServer(
-                new java.net.InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(org.java_websocket.WebSocket socket,
                                          org.java_websocket.handshake.ClientHandshake handshake) { }
@@ -53,8 +52,7 @@ class TbmxAccountDataPortTest {
         java.util.List<BigDecimal> values = java.util.Collections.synchronizedList(new java.util.ArrayList<BigDecimal>());
         String prefix = "[{\"currencyId\":\"EUR\",\"amount\":";
         String suffix = "}]";
-        org.java_websocket.server.WebSocketServer server = new org.java_websocket.server.WebSocketServer(
-                new java.net.InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(org.java_websocket.WebSocket socket,
                                          org.java_websocket.handshake.ClientHandshake handshake) { }
