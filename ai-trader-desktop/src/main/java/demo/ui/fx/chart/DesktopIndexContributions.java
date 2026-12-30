@@ -12,7 +12,6 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.currency.OneCurrency;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
-import com.aresstack.aitrader.application.research.sectors.IndexSectorSource;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -71,7 +70,7 @@ public final class DesktopIndexContributions implements IndexContributionSupport
     private final DesktopContext context;
     private final FxWorkspace workspace;
     private final IndexContributions service;
-    private final IndexSectorSource.MasterData masterData;
+    private final StoredMasterData masterData;
     private final Map<String, Optional<Resolved>> resolved = new ConcurrentHashMap<>();
     private final Set<String> asked = ConcurrentHashMap.newKeySet();
     /** Member ISIN to the market its index is at home in: there the member trades every minute. */
@@ -88,9 +87,9 @@ public final class DesktopIndexContributions implements IndexContributionSupport
     private DesktopIndexContributions(DesktopContext context, FxWorkspace workspace) {
         this.context = context;
         this.workspace = workspace;
-        masterData = context.securityInfo() == null ? IndexSectorSource.MasterData.none() : new StoredMasterData(context.securityInfo());
-        topUp = context.securityInfo() == null || "off".equalsIgnoreCase(System.getProperty("aitrader.sectors.masterdata")) ? null
-                : new demo.ui.fx.research.sectors.MasterDataTopUp(context.securityInfo(), Clock.systemUTC(), TOP_UP_PAUSE_MILLIS, () -> { });
+        masterData = new StoredMasterData(context.securityInfo());
+        // The one that reads company data for the sectors too: two at once would ask the provider twice as often.
+        topUp = context.research().find(demo.ui.fx.research.sectors.MasterDataTopUp.class).orElse(null);
         service = new IndexContributions(this::members, this::prices, this::weights, Clock.systemUTC(), ZONE);
     }
 
@@ -152,7 +151,7 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         Optional<HomeMarket> home = home(indexIsin);
         for (IndexMembershipPort.Membership member : Memberships.fromSnapshots(history)) {
             home.ifPresent(market -> homes.put(member.isin(), market));
-            String industry = masterData.of(member.isin()).map(IndexSectorSource.Profile::industry).orElse("");
+            String industry = masterData.of(member.isin()).map(StoredMasterData.Profile::industry).orElse("");
             result.add(new IndexMembershipPort.Membership(member.isin(), member.name(), IndustryGroups.of(member.isin(), industry),
                     member.validFrom(), member.validTo()));
         }
@@ -254,7 +253,7 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         }
         // Capitalisations nobody has collected yet are read in the background; the chart asks again by itself.
         List<MemberSeries> missing = current.stream()
-                .filter(member -> masterData.of(member.id()).map(IndexSectorSource.Profile::marketCap).isEmpty()).toList();
+                .filter(member -> masterData.of(member.id()).map(StoredMasterData.Profile::marketCap).isEmpty()).toList();
         boolean enough = current.size() - missing.size() >= Math.ceil(current.size() * MIN_CAP_SHARE);
         if (!missing.isEmpty()) {
             if (topUp != null) topUp.want(missing.stream().map(MemberSeries::id).toList());
@@ -272,7 +271,7 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         Map<String, Money> capitalisations = new LinkedHashMap<>();
         for (MemberSeries member : current) {
             if (without.contains(member.id())) continue;
-            IndexSectorSource.Profile profile = masterData.of(member.id()).orElseThrow();
+            StoredMasterData.Profile profile = masterData.of(member.id()).orElseThrow();
             capitalisations.put(member.id(), new Money(profile.marketCap(), named(profile.currency())));
         }
         if (capitalisations.isEmpty()) return Optional.empty();

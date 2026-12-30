@@ -8,6 +8,8 @@ import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.application.workspace.Perspectives;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
 import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -29,6 +31,8 @@ import demo.ui.fx.informer.JsonIndexDataStore;
 import demo.ui.fx.informer.JsonSecurityInfoStore;
 import demo.ui.fx.watchlist.LocalWatchlistStore;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import demo.ui.fx.workspace.JsonWorkspaceStore;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -54,12 +58,14 @@ final class DemoLab {
     final List<HistoryRequest> requests = new ArrayList<>();
     final DesktopContext context;
     final LabData data;
+    private final Path home;
 
     DemoLab(Path home) {
         this(home, CLOCK);
     }
 
     DemoLab(Path home, Clock clock) {
+        this.home = home;
         DemoBroker broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
         broker.connect();
         HistoricalDataPort history = broker.historicalDataPort();
@@ -78,11 +84,18 @@ final class DemoLab {
         indexes.refreshCompositions(indexes.refreshCatalog().indexes().stream().map(index -> index.isin()).toList());
         SecurityInformation information = new SecurityInformation(broker.securityInfoPort(), new JsonSecurityInfoStore(home), () -> java.time.Duration.ofDays(1));
         context = new DesktopContext(overview, new LiveNews(broker.newsPort()), new ReadNewsArticle(id -> ""), new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml"))),
-                null, null, ListingPreference.first(), Runnable::run, indexes, information, null);
+                null, null, ListingPreference.first(), Runnable::run, indexes, null, null, null, null, null, null, information, null, null, services);
         prices.overview = overview;
         services.provide(DailyHistory.class, prices);
         services.provide(IndexUniverses.class, new IndexUniverses(indexes::catalog, indexes::composition));
         data = new LabData(context, services, CompanyDesk.lookup(context, false), symbol -> Optional.empty(), clock);
+    }
+
+    /** The program without a single window open: what the user looks at is what a test selects. */
+    FxWorkspace workspace() {
+        Perspectives perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
+        perspectives.load();
+        return new FxWorkspace(perspectives.active(), new WorkspaceCommandBus(perspectives, context.overview(), ListingPreference.first(), context.watchlists(), null, Runnable::run));
     }
 
     /** The shared store of daily prices: what was asked for is kept, and a test may keep something itself. */

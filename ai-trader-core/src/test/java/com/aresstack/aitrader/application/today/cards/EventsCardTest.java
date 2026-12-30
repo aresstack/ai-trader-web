@@ -52,6 +52,9 @@ class EventsCardTest {
     private final List<OwnValue> mine = new ArrayList<>();
     private EventsCard.Reports reports = EventsCard.Reports.none();
     private boolean read = true;
+    /** Days the calendar was asked to read before everything else. */
+    private final List<String> wanted = new ArrayList<>();
+    private DepotSource depot = DepotSource.none(), practice = DepotSource.none();
 
     EventsCardTest() {
         market.add(ALPHA, "Demo Alpha AG", "EUR");
@@ -73,8 +76,12 @@ class EventsCardTest {
             @Override public List<OwnValue> own() {
                 return mine;
             }
+
+            @Override public void readFirst(LocalDate from, LocalDate to) {
+                wanted.add(from + " " + to);
+            }
         };
-        OwnValues values = new OwnValues(() -> List.of(market.watchlist("Meine", ALPHA, CALL)), DepotSource.none(), DepotSource.none(), market.instruments(),
+        OwnValues values = new OwnValues(() -> List.of(market.watchlist("Meine", ALPHA, CALL)), depot, practice, market.instruments(),
                 (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
         return new EventsCard(reader, day -> read, reports, values, market.nanos::get);
     }
@@ -157,6 +164,39 @@ class EventsCardTest {
         assertTrue(texts.get(0).startsWith("20:00 | Zinsentscheid der Fed"), texts.toString());
         assertTrue(texts.stream().anyMatch(text -> text.contains("Demo Chip")), texts.toString());
         assertFalse(texts.stream().anyMatch(text -> text.contains("Demo Firma0")), texts.toString());
+    }
+
+    private static DepotSource holding(String isin) {
+        return () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position(isin, 10, 50)), List.of(), List.of(), null));
+    }
+
+    @Test
+    void theReportOfAWatchedCompanyIsNotPushedOutByLargeOnesNobodyWatches() {
+        mine.add(new OwnValue("Demo Alpha AG", Set.of(ALPHA), OwnValue.Relation.WATCHED, "Meine", market.instrument(ALPHA)));
+        earnings("", ALPHA, "Demo Alpha AG", "2026-03-04", MarketPhase.AFTER_CLOSE, 2, expected("1.10"));
+        for (int i = 0; i < 6; i++) earnings("DEMO" + i, "", "Demo Firma" + i + " Inc.", "2026-03-04", MarketPhase.AFTER_CLOSE, 300 + i, expected("2.10"));
+        figure("Fed Interest Rate Decision", "USA", "2026-03-04", LocalTime.of(14, 0), percent("3.75"), percent("3.75"), null);
+        List<String> texts = texts(load());
+        assertEquals(5, texts.size());
+        assertTrue(texts.get(0).startsWith("20:00 | Zinsentscheid der Fed"), texts.toString());
+        assertTrue(texts.stream().anyMatch(text -> text.contains("Demo Alpha")), texts.toString());
+    }
+
+    @Test
+    void whatIsOnlyInThePracticeAccountIsNotTakenForAHolding() {
+        practice = holding(ALPHA);
+        // The practice account is the chosen depot, so the calendar calls what it holds "im Depot".
+        mine.add(new OwnValue("Demo Alpha AG", Set.of(ALPHA), OwnValue.Relation.HELD, "", market.instrument(ALPHA)));
+        earnings("", ALPHA, "Demo Alpha AG", "2026-03-04", MarketPhase.AFTER_CLOSE, 2, expected("1.10"));
+        for (int i = 0; i < 5; i++) figure(List.of("Inflation Rate YoY", "Non Farm Payrolls", "ISM Manufacturing PMI", "Fed Interest Rate Decision", "GDP Growth Rate QoQ").get(i), "USA",
+                "2026-03-04", LocalTime.of(8 + i, 30), percent("2.7"), percent("2.6"), null);
+        TodayLine line = load().lines().stream().filter(date -> date.text().equals("Demo Alpha")).findFirst().orElseThrow();
+        assertTrue(line.detail().contains("Im Übungskonto") && !line.detail().contains("Im Depot"), line.detail());
+        // Once it is in the depot as well, that is what counts.
+        depot = holding(ALPHA);
+        line = load().lines().stream().filter(date -> date.text().equals("Demo Alpha")).findFirst().orElseThrow();
+        assertTrue(line.detail().contains("Im Depot") && !line.detail().contains("Übungskonto"), line.detail());
+        assertEquals(ALPHA, line.target().instrument().isin());
     }
 
     @Test
@@ -251,5 +291,20 @@ class EventsCardTest {
         // Without a connection the calendar is never read; the page does not wait for it forever.
         market.nanos.addAndGet(Duration.ofMinutes(2).toNanos());
         assertFalse(card.load(market.moment()).pending());
+    }
+
+    @Test
+    void daysTheCalendarDoesNotKnowAreReadBeforeEverythingElse() {
+        load();
+        assertEquals(List.of(), wanted, "what is known needs no hurry");
+        read = false;
+        EventsCard card = card();
+        card.load(market.moment());
+        card.load(market.moment());
+        assertEquals(List.of("2026-03-04 2026-03-05"), wanted, "today and the next trading day, asked for once");
+        wanted.clear();
+        market.now = TodayMarket.berlin("2026-03-07T11:00:00");
+        load();
+        assertEquals(List.of("2026-03-09 2026-03-10"), wanted, "on a Saturday the week that comes");
     }
 }

@@ -65,6 +65,11 @@ final class AlertNotices implements AutoCloseable {
 
         /** Brings the list of all alarms on screen; null while there is none. */
         Runnable list();
+
+        /** What the user will want to do now that it has gone off, e.g. sell at the stop; empty for most alarms. */
+        default Optional<Notice.Action> next(Alert alert) {
+            return Optional.empty();
+        }
     }
 
     private final AlertDesk desk;
@@ -209,7 +214,8 @@ final class AlertNotices implements AutoCloseable {
         boolean order = alert.condition() instanceof OrderCondition;
         Notice notice = new Notice(ALERT + alert.id(), order ? Notice.Kind.ORDER : Notice.Kind.ALARM, headline(alert), String.join("\n", lines),
                 alert.instrument(), hit.time(), places.of(alert)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said);
-        return order ? notice : notice.offering(later(alert));
+        if (order) return notice;
+        return places.next(alert).map(next -> notice.offering(next, later(alert))).orElseGet(() -> notice.offering(later(alert)));
     }
 
     /** "Demo Industrie AG unter 200,00 €", "Demo Industrie AG: Gewinnmitnahme prüfen". */

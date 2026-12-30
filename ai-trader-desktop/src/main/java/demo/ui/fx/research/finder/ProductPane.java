@@ -4,9 +4,11 @@ import com.aresstack.aitrader.application.finder.AnswerText;
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Ui;
+import demo.ui.fx.watchlist.StarButton;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -30,9 +32,10 @@ final class ProductPane extends VBox {
     private final Label name = new Label(), number = new Label(), brief = new Label(), story = new Label();
     private final VBox doubts = new VBox(1);
     private final Button buy = new Button("Kaufen"), practise = new Button("Üben");
-    private final IconButton alarm = new IconButton(Icons.BELL, "Alarm"), watch = new IconButton(Icons.STAR, "Zur Watchlist"), chart = new IconButton(Icons.CANDLES, "Chart öffnen"),
+    private final IconButton alarm = new IconButton(Icons.BELL, "Alarm"), chart = new IconButton(Icons.CANDLES, "Chart öffnen"),
             page = new IconButton(Icons.GLOBE, "Seite des Produkts bei comdirect");
-    private final HBox actions = new HBox(2, practise, buy, alarm, watch, chart, page);
+    private final StarButton watch;
+    private final HBox actions;
     private ProductRow row;
     private Instrument underlying;
     private boolean low;
@@ -40,6 +43,8 @@ final class ProductPane extends VBox {
     ProductPane(HandOver hand) {
         super(3);
         this.hand = hand;
+        watch = hand.star(() -> row == null || row.product() == null ? null : InstrumentTransfer.of(hand.instrument(row.product(), underlying)));
+        actions = new HBox(2, practise, buy, alarm, watch, chart, page);
         setId("finder-chosen");
         getStyleClass().add("chosen-product");
         name.getStyleClass().add("heading");
@@ -69,7 +74,6 @@ final class ProductPane extends VBox {
         buy.setOnAction(event -> hand.order(row.product(), underlying));
         practise.setOnAction(event -> hand.practise(row.product(), underlying));
         alarm.setOnAction(event -> hand.alarm(row.product(), underlying, alarm));
-        watch.setOnAction(event -> hand.watch(row.product(), underlying));
         chart.setOnAction(event -> hand.chart(row.product(), underlying));
         page.setOnAction(event -> hand.page(row.product()));
         actions.setAlignment(Pos.CENTER_RIGHT);
@@ -122,7 +126,9 @@ final class ProductPane extends VBox {
     /** What cannot be done right now is greyed out and says why. */
     private void offer(FittingProduct product) {
         boolean online = hand.online();
-        for (Button button : List.of(buy, practise, watch, chart)) button.setDisable(!online);
+        for (Button button : List.of(buy, practise, chart)) button.setDisable(!online);
+        watch.refresh();
+        if (!online) watch.setDisable(true);
         alarm.setDisable(!online || !hand.alarms());
         practise.setVisible(hand.practice());
         practise.setManaged(hand.practice());
@@ -163,5 +169,9 @@ final class ProductPane extends VBox {
 
     ProductRow row() {
         return row;
+    }
+
+    void close() {
+        watch.close();
     }
 }

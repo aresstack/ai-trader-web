@@ -9,7 +9,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
@@ -26,23 +28,38 @@ import java.util.function.Function;
 public final class AdvisorComposer {
     private static final AdvisorComposer SHARED = new AdvisorComposer();
 
-    /** A window the user works in, as an advisor needs it to find it: id, kind and the security it shows. */
-    public record View(String panelId, PanelKind kind, String instrument) {
+    /**
+     * A window the user works in, as an advisor needs it to find it: id, kind and the security it shows.
+     *
+     * @param details   what the security is where its name does not say it, e.g. the terms of a warrant; else empty
+     * @param questions what one asks about this security, besides what one asks about such a window
+     */
+    public record View(String panelId, PanelKind kind, String instrument, String details, List<Suggestions.Suggestion> questions) {
+        public View(String panelId, PanelKind kind, String instrument) {
+            this(panelId, kind, instrument, "", List.of());
+        }
+
         /** The window as an attachment, so that a question about "this window" says which one. */
         public AdvisorAttachment attachment() {
             boolean named = instrument != null && !instrument.isBlank();
-            return new AdvisorAttachment("Fenster", named ? kind.label() + " " + instrument : kind.label(),
-                    "Fenster " + panelId + " (" + kind.label() + ")" + (named ? " · zeigt " + instrument : "")
-                            + " · das Fenster, in dem der Nutzer zuletzt gearbeitet hat; view_read liest, was es zeigt.");
+            // A list shows many; the one meant is the one the user clicked.
+            boolean one = kind.instrumentBound();
+            String shown = !named ? "" : (one ? " · zeigt " : " · ausgewählt ist ") + instrument + (details.isEmpty() ? "" : " (" + details + ")");
+            return new AdvisorAttachment("Fenster", named ? kind.label() + (one ? " " : " · ") + instrument : kind.label(), "Fenster " + panelId + " (" + kind.label() + ")" + shown
+                    + " · das Fenster, in dem der Nutzer zuletzt gearbeitet hat; view_read liest, was es zeigt.");
         }
     }
 
     private final ObservableList<AdvisorAttachment> attached = FXCollections.observableArrayList();
+    /** Questions that came with an attachment. */
+    private final Map<AdvisorAttachment, List<Suggestions.Suggestion>> questions = new HashMap<>();
     private final List<Runnable> viewListeners = new CopyOnWriteArrayList<>();
     private final StringProperty asked = new SimpleStringProperty("");
     private Runnable opener = () -> { };
     private Function<String, Optional<View>> views = id -> Optional.empty();
     private String lastPanel;
+    /** What the listeners were last told of. */
+    private View told;
 
     public static AdvisorComposer get() {
         return SHARED;
@@ -64,6 +81,12 @@ public final class AdvisorComposer {
      */
     public void attach(AdvisorAttachment attachment) {
         attach(attachment, "");
+    }
+
+    /** The same with questions of its own, where those for its kind would not fit. */
+    public void attach(AdvisorAttachment attachment, List<Suggestions.Suggestion> own) {
+        questions.put(attachment, List.copyOf(own));
+        attach(attachment);
     }
 
     /** The same for a certain advisor, e.g. the one who gives the lesson the question is about: they come to the front. */
@@ -89,10 +112,20 @@ public final class AdvisorComposer {
         return attached;
     }
 
+    /** What to ask about what is attached: the questions of the one attached last. */
+    public List<Suggestions.Suggestion> questions() {
+        for (int at = attached.size() - 1; at >= 0; at--) {
+            List<Suggestions.Suggestion> found = questions.getOrDefault(attached.get(at), Suggestions.about(List.of(attached.get(at))));
+            if (!found.isEmpty()) return found;
+        }
+        return List.of();
+    }
+
     /** Takes what is attached for a message that is being sent. */
     public List<AdvisorAttachment> take() {
         List<AdvisorAttachment> taken = new ArrayList<>(attached);
         attached.clear();
+        questions.clear();
         return taken;
     }
 
@@ -100,6 +133,16 @@ public final class AdvisorComposer {
     public void worksIn(String panelId, PanelKind kind) {
         if (kind == PanelKind.ASSISTANT || panelId == null || panelId.equals(lastPanel)) return;
         lastPanel = panelId;
+        tell();
+    }
+
+    /** Another security was chosen somewhere, or more is known of one: the window worked in last may be about something else now. */
+    public void refresh() {
+        if (!lastView().equals(Optional.ofNullable(told))) tell();
+    }
+
+    private void tell() {
+        told = lastView().orElse(null);
         viewListeners.forEach(Runnable::run);
     }
 
@@ -107,7 +150,7 @@ public final class AdvisorComposer {
     public void closed(String panelId) {
         if (panelId == null || !panelId.equals(lastPanel)) return;
         lastPanel = null;
-        viewListeners.forEach(Runnable::run);
+        tell();
     }
 
     /** The window the user worked in last before turning to the advisor, if it is still there. */
@@ -115,7 +158,7 @@ public final class AdvisorComposer {
         return lastPanel == null ? Optional.empty() : views.apply(lastPanel);
     }
 
-    /** Called when another window became the one worked in last. */
+    /** Called when another window became the one worked in last, or shows something else. */
     public AutoCloseable onViewChanged(Runnable listener) {
         viewListeners.add(listener);
         return () -> viewListeners.remove(listener);
@@ -124,7 +167,8 @@ public final class AdvisorComposer {
     /** Forgets attachments and the last window; for tests. */
     public void clear() {
         attached.clear();
+        questions.clear();
         lastPanel = null;
-        viewListeners.forEach(Runnable::run);
+        tell();
     }
 }

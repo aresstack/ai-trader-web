@@ -76,7 +76,7 @@ class InstrumentSearchFilterInteractionTest {
         try {
             onFx(() -> {
                 view[0] = new InstrumentSearchView(overview, "", new InstrumentSearchView.Actions(
-                        charted::set, instrument -> { }, instrument -> { }));
+                        charted::set, instrument -> { }));
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(new VBox(new HBox(view[0].toolbarActions().toArray(new Node[0])),
                         view[0]), 1000, 500));

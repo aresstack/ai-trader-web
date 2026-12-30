@@ -7,10 +7,10 @@ import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
-import demo.ui.fx.InstrumentText;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.search.InstrumentFinder;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.watchlist.Stars;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.animation.KeyFrame;
@@ -270,17 +270,8 @@ public final class GlobalSearch extends Region {
             workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
             workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
         } else if (alt) {
-            context.worker().execute(() -> {
-                try {
-                    List<Listing> listings = context.overview().listings(instrument);
-                    context.listingPreference().choose(instrument, listings).ifPresentOrElse(
-                            listing -> workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), listing,
-                                    instrument.isin(), instrument.wkn())),
-                            () -> workspace.reportFailure("Kein Handelsplatz für " + instrument.name() + "."));
-                } catch (RuntimeException failure) {
-                    workspace.reportFailure(InstrumentText.failure(failure));
-                }
-            });
+            // Onto the list every star means; where several are, they open below the field to choose from.
+            Stars.of(context).add(box, workspace, InstrumentTransfer.of(instrument));
         } else {
             // A new, independent chart window; charts and other windows already open keep their instrument.
             workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, null));

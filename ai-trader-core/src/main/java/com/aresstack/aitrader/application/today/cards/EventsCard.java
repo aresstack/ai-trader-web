@@ -49,8 +49,10 @@ public final class EventsCard implements TodayCard {
     private static final String QUIET = "Heute steht nichts Wichtiges an.";
     /** So many days ahead the card looks for what comes next. */
     private static final int AHEAD = 7;
-    /** What the calendar's own scores are raised by: a holding comes before the central banks, a watched value beside them. */
-    private static final double HELD = 100, WATCHED = 8;
+    /** What the calendar's own scores are raised by: a holding comes before the central banks, a watched value beside them, one of the practice account between the two. */
+    private static final double HELD = 100, WATCHED = 8, PRACTISED = 6;
+    /** The least a report of a watched company counts, however small it is: it is not pushed out by those of large ones nobody here watches. */
+    private static final double REPORT = 118;
     /** A day without trading changes every plan for it. */
     private static final double CLOSED = 130, SHORT = 105;
     /** The calendar reads its sources right after the start; whoever waits longer than this waits in vain. */
@@ -87,6 +89,8 @@ public final class EventsCard implements TodayCard {
     @Override public String title() { return "Heute wichtig"; }
     @Override public String meaning() { return "Termine nach deutscher Zeit: Zahlen deiner Werte und großer US-Unternehmen, Notenbanken, Konjunktur, Verfallstage, Dividenden."; }
     @Override public TodayTarget target() { return TodayTarget.window(PanelKind.EVENT_CALENDAR); }
+    /** Soon after the depot has become known its dates come forward. */
+    @Override public Duration every(DayPhase phase) { return Duration.ofSeconds(phase == DayPhase.WEEKEND ? 20 : 5); }
 
     @Override public int rank(DayPhase phase) {
         return switch (phase) {
@@ -152,8 +156,12 @@ public final class EventsCard implements TodayCard {
     /** True while the calendar may still be reading what it says about the first day on the card. */
     private synchronized boolean reading(LocalDate day) {
         if (known.test(day)) return false;
-        if (!asked) firstAsked = nanos.getAsLong();
-        asked = true;
+        if (!asked) {
+            asked = true;
+            firstAsked = nanos.getAsLong();
+            // At the very first start the calendar has weeks to read; what this page is about does not wait for them.
+            calendar.readFirst(day, TodayMoment.nextTradingDay(day));
+        }
         return nanos.getAsLong() - firstAsked < PATIENCE.toNanos();
     }
 
@@ -184,14 +192,26 @@ public final class EventsCard implements TodayCard {
         EarningsRecord record = item.group() == CalendarItem.Group.REPORT ? reports.of(item.entry().subject()) : null;
         ItemBrief brief = ItemBrief.of(item, record);
         boolean over = over(item, moment);
-        boolean held = item.mine() && item.own().relation() != OwnValue.Relation.WATCHED;
+        OwnValues.Own value = item.mine() ? own.stream().filter(known -> !Collections.disjoint(known.keys(), item.own().keys())).findFirst().orElse(null) : null;
+        // The calendar goes by the depot that is chosen, which may be the practice account.
+        boolean held = value != null ? value.held() : item.mine() && item.own().relation() != OwnValue.Relation.WATCHED;
+        boolean practised = value != null && value.practised();
+        // A date of an own value also names the security, for its menu.
+        TodayTarget target = TodayTarget.in(PanelKind.EVENT_CALENDAR, item.key());
         TodayLine line = TodayLine.of(item.id(), item.title()).lead(lead(item.day(), item.moment().shortText(), moment)).note(note(item, brief)).past(over)
-                .own(item.mine()).detail(detail(item, record, moment)).to(target(item, own));
+                .own(item.mine()).detail(detail(item, practised, record, moment)).to(value == null ? target : target.about(value.instrument(), value.listing()));
         if (brief.reaction().isPresent()) {
             double reaction = brief.reaction().getAsDouble();
             line = line.change(TodayText.percent(reaction), Trend.of(reaction));
         }
-        return new Date(item.day(), order(item.moment()), held, over, item.score() + (held ? HELD : item.mine() ? WATCHED : 0), line);
+        return new Date(item.day(), order(item.moment()), held, over, weight(item, held, practised), line);
+    }
+
+    private static double weight(CalendarItem item, boolean held, boolean practised) {
+        if (!item.mine()) return item.score();
+        if (held) return item.score() + HELD;
+        double watched = item.group() == CalendarItem.Group.REPORT ? Math.max(item.score() + WATCHED, REPORT) : item.score() + WATCHED;
+        return practised ? watched + PRACTISED : watched;
     }
 
     /** On another day than today the weekday stands in front. */
@@ -225,10 +245,13 @@ public final class EventsCard implements TodayCard {
         };
     }
 
-    private static String detail(CalendarItem item, EarningsRecord record, TodayMoment moment) {
+    private static String detail(CalendarItem item, boolean practised, EarningsRecord record, TodayMoment moment) {
         List<String> parts = new ArrayList<>();
         parts.add(CalendarText.when(item, moment.today()));
-        if (item.mine()) parts.add(TodayText.capital(item.own().text()));
+        if (item.mine()) {
+            boolean behind = item.own().relation() == OwnValue.Relation.UNDERLYING;
+            parts.add(!practised ? TodayText.capital(item.own().text()) : behind ? TodayText.capital(item.own().text()) + " im Übungskonto" : "Im Übungskonto");
+        }
         switch (item.group()) {
             case REPORT -> {
                 String expected = EventPhrases.expectation(CalendarText.earnings(item));
@@ -246,14 +269,6 @@ public final class EventsCard implements TodayCard {
         parts.add(CalendarText.certainty(item));
         parts.removeIf(String::isBlank);
         return String.join("\n", parts);
-    }
-
-    /** Leads to the date in the calendar; a date of an own value also names the security, for its menu. */
-    private static TodayTarget target(CalendarItem item, List<OwnValues.Own> own) {
-        TodayTarget target = TodayTarget.in(PanelKind.EVENT_CALENDAR, item.key());
-        if (!item.mine()) return target;
-        return own.stream().filter(value -> !Collections.disjoint(value.keys(), item.own().keys())).findFirst()
-                .map(value -> target.about(value.instrument(), value.listing())).orElse(target);
     }
 
     // ── What follows without the calendar ──────────────────────
