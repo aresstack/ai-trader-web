@@ -61,7 +61,10 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   ```
 
   Im Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. „Berater fragen“ ist schon angemeldet, die
-  Watchlist zeigt die Einträge schon.
+  Watchlist zeigt die Einträge schon. Steht das Fenster für ein Wertpapier, gehört ein Knoten daraus in `Target.owner`: Daran
+  erkennt „Zur Aktie …“ ([Schein und Basiswert](schein-und-basiswert.md)), welches Fenster wechselt.
+- **`demo.ui.fx.workspace.ActiveDesk`**: die Fenster, die der Nutzer gerade vor sich hat, für ein Feature, das ein Fenster
+  öffnet oder ihm ein anderes Wertpapier gibt. Jedes Mal neu fragen, denn der Nutzer wechselt die Ansicht.
 - **`application.notify.Notifications`**: eine Meldung an den Nutzer (`tell(new Notice(…))`), egal in welchem Fenster
   er gerade arbeitet. Wie sie erscheint, entscheidet, wer zuhört.
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
