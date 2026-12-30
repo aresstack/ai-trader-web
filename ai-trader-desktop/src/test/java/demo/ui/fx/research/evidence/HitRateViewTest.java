@@ -461,15 +461,18 @@ class HitRateViewTest {
                     stage.setWidth(then);
                     return null;
                 });
-                Thread.sleep(200);
-                fx(() -> {
-                    String where = " can be scrolled sideways in a window " + then + " wide that was opened " + width + " wide";
-                    assertFalse(sideways(table(view)), "the signals" + where);
-                    assertFalse(sideways(shares(view)), "the shares" + where);
-                    double taken = table(view).getVisibleLeafColumns().stream().mapToDouble(column -> column.getWidth()).sum();
-                    assertTrue(taken <= table(view).getWidth(), "the columns take " + taken + " of " + table(view).getWidth());
-                    return null;
-                });
+                // The columns are put right in the pulse after the window has got its size; on a busy computer that takes a while.
+                String wrong = "";
+                for (int tries = 0, calm = 0; tries < 60 && calm < 2; tries++) {
+                    Thread.sleep(100);
+                    wrong = fx(() -> {
+                        double taken = table(view).getVisibleLeafColumns().stream().mapToDouble(column -> column.getWidth()).sum();
+                        return sideways(table(view)) ? "the signals can be scrolled sideways" : sideways(shares(view)) ? "the shares can be scrolled sideways"
+                                : taken > table(view).getWidth() ? "the columns take " + taken + " of " + table(view).getWidth() : "";
+                    });
+                    calm = wrong.isEmpty() ? calm + 1 : 0;
+                }
+                assertEquals("", wrong, "in a window " + then + " wide that was opened " + width + " wide");
             }
         }
     }
