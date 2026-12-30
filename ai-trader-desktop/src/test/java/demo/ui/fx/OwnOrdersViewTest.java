@@ -123,7 +123,7 @@ class OwnOrdersViewTest {
                 Theme.METAL.apply(scene);
                 stage[0].setScene(scene);
                 stage[0].show();
-                assertEquals("Bitte mit dem Broker verbinden.", status(view[0]));
+                assertEquals("Bitte anmelden.", status(view[0]));
                 connection[0].connect();
                 return null;
             });

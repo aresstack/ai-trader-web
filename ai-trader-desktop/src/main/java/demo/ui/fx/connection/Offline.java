@@ -13,6 +13,10 @@ import javafx.beans.value.ChangeListener;
 public final class Offline {
     /** What the button is called, also where it stands outside of an {@link EmptyState}. */
     public static final String LOGIN = "Anmelden";
+    /** For something the user can only do logged in, where he has just tried it. */
+    public static final String NEEDED = "Dafür musst du angemeldet sein.";
+    /** For a window that knows already what it is going to show. */
+    public static final String LATER = "Wird geladen, sobald du angemeldet bist.";
 
     private Offline() {
     }

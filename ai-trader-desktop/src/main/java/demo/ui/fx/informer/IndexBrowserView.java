@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.MarketGeography;
 import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.ListPick;
@@ -828,7 +829,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     /** Resolve an index or a company through the broker search and show it in the linked windows. */
     private void pick(String isin, String name, Chart chart) {
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText("Für Kurse und Charts mit dem Broker verbinden.");
+            status.setText(Offline.after("Kurse und Charts"));
             return;
         }
         context.worker().execute(() -> {
@@ -851,7 +852,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
      */
     private void createWatchlist(MarketIndex index) {
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText("Für eine Watchlist mit Kursen mit dem Broker verbinden.");
+            status.setText(Offline.after("Eine Watchlist mit Kursen"));
             return;
         }
         Optional<IndexComposition> composition = directory == null ? Optional.empty() : directory.composition(index.isin());

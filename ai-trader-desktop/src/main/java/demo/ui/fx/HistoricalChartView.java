@@ -203,7 +203,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private java.math.BigDecimal changeReference;
     private java.time.LocalDate changeReferenceDay;
     private long rememberedAtNanos;
-    static final String WAITING = "Wird geladen, sobald die Verbindung steht.";
+    static final String WAITING = demo.ui.fx.connection.Offline.LATER;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     /** Trading hours of the listing on screen: which day "Heute" means and which prices lie outside the session. */
     private com.aresstack.aitrader.application.chart.VenueHours hours =
@@ -2533,6 +2533,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (state == ConnectionController.State.RECONNECTING) {
             status.setText(demo.ui.fx.connection.StaleData.NOTICE);
         } else if (state == ConnectionController.State.CONNECTED) {
+            picker.askAgain();
             Listing listing = picker.listing();
             if (listing != null) {
                 if (kept) resumeHistory(listing);
@@ -2563,7 +2564,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             chart.setIndicators(List.of());
             reloadContributions(true);
             updateTrades();
-            chart.setPlaceholder("Nicht verbunden");
+            chart.setPlaceholder(WAITING);
             status.setText("");
         }
     }
@@ -3098,9 +3099,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void showError(Throwable failure) {
         if (showHeldBack()) return;
-        String message = InstrumentText.failure(failure);
+        // Without a login nothing is wrong with the chart: it fills by itself after it.
+        boolean offline = connection.state() != ConnectionController.State.CONNECTED;
+        String message = offline ? WAITING : InstrumentText.failure(failure);
         chart.setPlaceholder(message);
-        status.setText(message);
+        status.setText(offline ? "" : message);
     }
 
     private void retireHistory() {
