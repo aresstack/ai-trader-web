@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.analysis.reference.AnalysisLayer;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
+import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
@@ -35,6 +36,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
@@ -105,7 +107,7 @@ class SettingsWindowTest {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Meldungen", "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
+                "Meldungen", "Berater", "Tastenkombinationen", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -122,13 +124,15 @@ class SettingsWindowTest {
         expected.put("sound", List.of("sound-device"));
         expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
                 "notice-quiet-from", "notice-quiet-until"));
-        expected.put("advisors", List.of("advisor-erase-drawings"));
+        expected.put("advisors", List.of("advisor-erase-drawings", "background-on", "background-cents"));
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
         expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
                 "login-automatic", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));
+        expected.put("backup", List.of("backup-daily", "backup-folder", "backup-change", "backup-last", "backup-now",
+                "backup-states", "backup-look", "backup-file", "backup-take"));
         assertEquals(new ArrayList<>(expected.keySet()), pages().stream().map(SettingsPage::id).toList());
         for (SettingsPage page : pages()) {
             choose(page.id());
@@ -196,6 +200,8 @@ class SettingsWindowTest {
                     for (Labeled text : below(cards, Labeled.class)) {
                         // A choice may shorten its entry, its list shows it whole.
                         if (!shown(text) || text.getText() == null || inside(text, ComboBox.class) || inside(text, ColorPicker.class)) continue;
+                        // A path may be shortened in its middle, its tooltip shows it whole.
+                        if (text.getTextOverrun() == OverrunStyle.CENTER_ELLIPSIS && text.getTooltip() != null) continue;
                         if (text.lookup(".text") instanceof Text drawn) {
                             assertEquals(text.getText().replaceAll("\\s", ""), drawn.getText().replaceAll("\\s", ""), where + ": shortened");
                         }
@@ -289,6 +295,8 @@ class SettingsWindowTest {
         choose("advisors");
         onFx(() -> {
             this.<ComboBox<AdvisorRights.Level>>control("advisor-erase-drawings").setValue(AdvisorRights.Level.NEVER);
+            this.<ComboBox<Integer>>control("background-cents").setValue(50);
+            assertEquals(BackgroundModel.Limits.STANDARD, stores.background.limits(), "kept only on saving");
             return null;
         });
         choose("shortcuts");
@@ -338,6 +346,7 @@ class SettingsWindowTest {
         assertEquals(30, restarted.login.informerRefreshDays());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
+        assertEquals(new BackgroundModel.Limits(true, 50), restarted.background.limits());
         assertEquals(KeyChord.parse("Ctrl+Alt+R"), restarted.shortcuts.binding(DeskShortcuts.CHART_RESET).orElseThrow());
         assertEquals("Mein comdirect-Eintrag", restarted.login.entryTitle());
         assertFalse(restarted.login.automatic());
@@ -438,6 +447,37 @@ class SettingsWindowTest {
         assertEquals("STG", stores.defaults.policy().preferredExchange());
     }
 
+    /** What the language models cost today stands below the limit, the dearest first, and follows while the window is open. */
+    @Test void theCostsOfTheDayFollowWhileTheWindowIsOpen() throws Exception {
+        open("advisors", LARGE);
+        assertTrue(texts().contains("Heute wurde noch kein Sprachmodell gefragt."), texts().toString());
+        ComboBox<Integer> most = control("background-cents");
+        assertEquals("höchstens 10 US-Cent am Tag", most.getConverter().toString(most.getValue()));
+        assertEquals("höchstens 1,00 $ am Tag", most.getConverter().toString(100));
+
+        stores.background.note("Gespräche mit den Beratern", 0.184, false);
+        stores.background.note("Zeichnungen am Whiteboard", 0.012, true);
+        settle();
+        List<String> shown = texts();
+        assertEquals(List.of("Gespräche mit den Beratern", "18 US-Cent", "Zeichnungen am Whiteboard", "etwa 1,2 US-Cent", "Zusammen", "20 US-Cent"),
+                shown.subList(shown.indexOf("Gespräche mit den Beratern"), shown.size()));
+        onFx(() -> {
+            this.<CheckBox>control("background-on").setSelected(false);
+            assertTrue(most.isDisabled(), "nobody asks, nothing to limit");
+            UiPreview.write(dialog.getDialogPane(), "settings-ai-costs.png");
+            return null;
+        });
+        save();
+        assertEquals(new BackgroundModel.Limits(false, 10), stores.background.limits());
+        stores.background.note("Gespräche mit den Beratern", 0.01, false);
+        settle();
+    }
+
+    /** The texts of the page in front, from top to bottom. */
+    private List<String> texts() throws Exception {
+        return onFx(() -> below(nav().chosen().view(), Label.class).stream().map(Label::getText).toList());
+    }
+
     /** What cannot work is grey: the automatic login needs the coupling, the last timeframe has to stay. */
     @Test void impossibleChoicesAreNotOffered() throws Exception {
         open("login", LARGE);
@@ -486,10 +526,10 @@ class SettingsWindowTest {
         assertEquals("appearance", nav().chosen().id(), "from inside a page as well");
         press(KeyCode.PAGE_UP, true, false);
         press(KeyCode.PAGE_UP, true, false);
-        assertEquals("login", nav().chosen().id(), "before the first comes the last");
+        assertEquals("backup", nav().chosen().id(), "before the first comes the last");
         close();
         open(null, LARGE);
-        assertEquals("login", nav().chosen().id());
+        assertEquals("backup", nav().chosen().id());
         close();
         open("sound", LARGE);
         assertEquals("sound", nav().chosen().id(), "a caller can ask for a page");

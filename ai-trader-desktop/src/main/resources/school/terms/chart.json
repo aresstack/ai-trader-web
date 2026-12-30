@@ -1,0 +1,628 @@
+[
+  {
+    "term": "Chart",
+    "also": ["Charts", "Kursverlauf", "Kurschart", "Kursdiagramm"],
+    "short": "Das Bild eines Kurses über die Zeit. Von links nach rechts läuft die Zeit, nach oben der Preis.",
+    "example": "Links unten 30 €, rechts oben 50 €: Die Aktie ist gestiegen. So viel Können steckt schon in deinem ersten Blick.",
+    "watch": "Schau zuerst auf ein ganzes Jahr und danach auf einen Tag. Andersherum sieht alles dramatisch aus.",
+    "show": {"window": "chart", "target": "Zeitraum"},
+    "related": ["Kerze", "Trend", "Zeitraum", "Volumen"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Zeichenwerkzeuge",
+    "also": ["Zeichnung", "Zeichnungen", "Zeichnen", "Notiz im Chart"],
+    "short": "Werkzeuge, mit denen du selbst Linien, Pfeile und Notizen in den Chart malst.",
+    "example": "Eine waagerechte Linie bei 40 €, dazu „hier zweimal gedreht“: Nächste Woche weißt du noch, warum.",
+    "watch": "Drei Linien helfen, dreißig verdecken den Kurs.",
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
+    "related": ["Horizontale Linie", "Trendlinie", "Chart"],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "term": "Kerze",
+    "also": ["Kerzen", "Candlestick", "Kerzenchart", "Candle"],
+    "short": "Das Bild eines Zeitraums im Chart. Der dicke Körper zeigt Anfang und Ende, die dünnen Linien zeigen Hoch und Tief.",
+    "example": "Anfang 50, Hoch 53, Tief 49, Ende 52 €: Der Körper geht von 50 bis 52, die Linien reichen bis 53 und 49.",
+    "watch": "Die Kerze ganz rechts ist noch nicht fertig. Ihre Form kann sich bis zum Schluss komplett ändern.",
+    "show": {"window": "chart", "target": "Chartstil"},
+    "related": ["Docht", "Kerzenkörper", "Schlusskurs", "OHLC-Balken"],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "term": "Kerzenkörper",
+    "also": ["Körper"],
+    "short": "Der dicke Teil einer Kerze zwischen Eröffnung und Schluss. Je länger er ist, desto eindeutiger war der Tag.",
+    "example": "Eröffnung 50 €, Schluss 52 €: Der Körper ist 2 € lang. Eröffnung 50 €, Schluss 50,10 €: Er ist kaum zu sehen.",
+    "watch": "Ein langer Körper nach wochenlangem Anstieg kann auch der letzte Käufer sein und nicht der erste.",
+    "related": ["Kerze", "Docht", "Marubozu", "Doji"],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "term": "Docht",
+    "also": ["Schatten", "Lunte", "Dochte"],
+    "short": "Die dünne Linie über oder unter dem Körper einer Kerze. Sie zeigt Kurse, die erreicht und nicht gehalten wurden.",
+    "example": "Tief 47 €, Schluss 50 €: Der untere Docht ist lang. Der Kurs war 3 € tiefer, und dort haben Käufer zugegriffen.",
+    "watch": "Ein einzelner langer Docht ist noch keine Umkehr. Er zählt mehr, wenn er an einer Unterstützung sitzt.",
+    "related": ["Kerze", "Hammer", "Langer unterer Schatten", "Unterstützung"],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "term": "OHLC-Balken",
+    "also": ["OHLC", "Balkenchart"],
+    "short": "Eine andere Zeichnung derselben vier Kurse: Der Strich links ist die Eröffnung, der Strich rechts der Schluss.",
+    "example": "Dieselbe Kerze mit 50, 53, 49 und 52 € sieht hier aus wie ein Stab mit zwei kleinen Armen.",
+    "watch": "Es steckt genau dieselbe Information darin wie in einer Kerze. Nimm, was du schneller liest.",
+    "show": {"window": "chart", "target": "Chartstil"},
+    "related": ["Kerze", "Liniendiagramm"]
+  },
+  {
+    "term": "Liniendiagramm",
+    "also": ["Linienchart", "Linie", "Fläche", "Stufen", "Punkte"],
+    "short": "Ein Chart, der nur einen Kurs je Zeitraum zeigt, meistens den Schluss. Ruhig zu lesen, dafür fehlen Hoch und Tief.",
+    "example": "Ein Jahr mit 250 Tagen sind 250 Punkte, die verbunden werden.",
+    "watch": "Einen Kurssturz innerhalb eines Tages siehst du darauf nicht. Für den Stopp brauchst du Kerzen.",
+    "show": {"window": "chart", "target": "Chartstil"},
+    "related": ["Kerze", "Schlusskurs"]
+  },
+  {
+    "term": "Zeitraum",
+    "also": ["Zeitspanne"],
+    "short": "Wie weit der Chart zurückschaut, zum Beispiel eine Woche oder fünf Jahre.",
+    "example": "Im Zeitraum 1 Jahr steht eine Aktie bei plus 8 %, im Zeitraum 5 Jahre bei minus 40 %. Beides stimmt.",
+    "watch": "Wechsle immer zweimal: einmal weit weg für das Bild, einmal nah heran für den Einstieg.",
+    "show": {"window": "chart", "target": "Zeitraum"},
+    "related": ["Intervall", "Zeitebene", "Performance"],
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "term": "Intervall",
+    "also": ["Kerzenintervall"],
+    "short": "Wie viel Zeit eine einzelne Kerze zusammenfasst, zum Beispiel eine Minute, eine Stunde oder einen Tag.",
+    "example": "Ein Handelstag in New York hat 6,5 Stunden, also 78 Kerzen zu je 5 Minuten.",
+    "watch": "Je kleiner das Intervall, desto mehr Zufall. Für Geschäfte über mehrere Tage reichen Tageskerzen.",
+    "show": {"window": "chart", "target": "Intervall"},
+    "related": ["Zeitraum", "Zeitebene", "Kerze"],
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "term": "Zeitebene",
+    "also": ["Multi-Timeframe", "Timeframe", "Zeitebenen"],
+    "short": "Der Blick auf denselben Wert in Tagen, Wochen oder Minuten. Jede Ebene kann etwas anderes sagen.",
+    "example": "In der Woche steigt die Aktie seit Monaten, am Tag fällt sie seit fünf Tagen. Das ist ein Rücksetzer im Aufwärtstrend.",
+    "watch": "Die große Ebene gibt die Richtung vor, die kleine den Zeitpunkt. Umgekehrt wird es teuer.",
+    "show": {"window": "chart", "target": "Analyse"},
+    "related": ["Zeitraum", "Intervall", "Trend"],
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "term": "Kursachse",
+    "also": ["Absoluter Kurs", "Relativ zum aktuellen Kurs"],
+    "short": "Die Skala am rechten Rand. Sie zeigt den Kurs in Euro oder den Abstand in Prozent.",
+    "example": "Mit Prozent siehst du sofort: Bis zum alten Hoch sind es noch 12 %.",
+    "watch": "Zwei Aktien mit 20 und 200 € vergleichst du nur mit Prozent sinnvoll.",
+    "show": {"window": "chart", "target": "Kursachse"},
+    "related": ["Performance", "Zeitraum"]
+  },
+  {
+    "term": "Performance",
+    "also": ["Wertentwicklung", "YTD", "Seit Jahresbeginn"],
+    "short": "Wie viel Prozent ein Wert in einem Zeitraum gewonnen oder verloren hat. YTD heißt: seit Jahresbeginn.",
+    "example": "Zum Jahreswechsel 80 €, heute 92 €: plus 15 % seit Jahresbeginn.",
+    "watch": "Dividenden stecken in den meisten Charts nicht drin. Über Jahre fehlt dadurch ein gutes Stück.",
+    "show": {"window": "chart", "target": "Kursachse"},
+    "related": ["Veränderung", "Zeitraum", "Performanceindex"]
+  },
+  {
+    "term": "Trend",
+    "also": ["Trends", "Trendrichtung"],
+    "short": "Die Richtung, in die ein Kurs über längere Zeit läuft: aufwärts, abwärts oder seitwärts.",
+    "example": "Hochs bei 50, 54 und 58 €, Tiefs bei 46, 49 und 53 €: Beides steigt, das ist ein Aufwärtstrend.",
+    "watch": "Ein Trend endet nicht, weil er lange gedauert hat. Er endet, wenn die Hochs oder Tiefs ihre Ordnung verlieren.",
+    "show": {"window": "chart", "target": "Analyse"},
+    "related": ["Aufwärtstrend", "Abwärtstrend", "Seitwärtsphase", "Gleitender Durchschnitt"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Aufwärtstrend",
+    "also": ["Uptrend"],
+    "short": "Jedes neue Hoch liegt höher als das vorige, und jedes neue Tief auch. Käufer greifen also immer früher zu.",
+    "example": "Tiefs bei 40, 43 und 46 €: Die Rücksetzer werden früher gekauft.",
+    "watch": "Schließt der Kurs unter dem letzten Tief, ist der Trend vorerst vorbei. Dorthin gehört auch der Stopp.",
+    "related": ["Trend", "Rücksetzer", "Trendlinie"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Abwärtstrend",
+    "also": ["Downtrend"],
+    "short": "Jedes neue Hoch liegt tiefer als das vorige, und jedes neue Tief auch. Jede Erholung wird zum Verkaufen genutzt.",
+    "example": "Hochs bei 60, 55 und 51 €: Schon bei 51 wollten die Leute wieder hinaus.",
+    "watch": "Darin zu kaufen heißt, gegen den Strom zu schwimmen. Warte wenigstens auf ein höheres Tief.",
+    "related": ["Trend", "Fallendes Messer", "Boden"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Seitwärtsphase",
+    "also": ["Seitwärts", "Konsolidierung", "Seitwärtsmarkt"],
+    "short": "Eine Zeit, in der der Kurs zwischen zwei Marken hin und her läuft, ohne klare Richtung.",
+    "example": "Seit zwei Monaten zwischen 48 und 52 €: Käufer unten, Verkäufer oben.",
+    "watch": "Hier verlieren Optionsscheine und Faktorpapiere, obwohl sich scheinbar nichts tut. Aktie und Discount-Zertifikat halten das besser aus.",
+    "related": ["Rechteck", "Unterstützung", "Widerstand", "Zeitwert"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Trendlinie",
+    "also": ["Trendgerade"],
+    "short": "Eine gerade Linie, die in einem Aufwärtstrend die Tiefs verbindet und in einem Abwärtstrend die Hochs.",
+    "example": "Tiefs bei 40 € im Januar und 44 € im März: Die Linie steigt um 2 € im Monat und liegt im Mai bei 48 €.",
+    "watch": "Zwei Punkte ergeben immer eine Linie. Erst der dritte macht sie glaubwürdig.",
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
+    "related": ["Trendkanal", "Unterstützung", "Aufwärtstrend"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Trendkanal",
+    "also": ["Auto Trend", "Kanal", "Aufwärtskanal", "Abwärtskanal"],
+    "short": "Zwei gleichlaufende Linien, zwischen denen sich ein Trend bewegt. Die untere zeigt, wo Käufer kamen, die obere, wo verkauft wurde.",
+    "example": "Ein Kanal ist 4 € breit und steigt. Kauf unten bei 50 €, dann ist oben bei ungefähr 54 € Platz.",
+    "watch": "Irgendwann bricht jeder Kanal. Ein Kurs, der die obere Linie nicht mehr erreicht, warnt vorher.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Trendlinie", "Trend", "Regressionskanal"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Horizontale Linie",
+    "also": ["Waagerechte Linie"],
+    "short": "Ein Zeichenwerkzeug für eine Kursmarke, zum Beispiel für ein altes Tief, an dem schon einmal gekauft wurde.",
+    "example": "Linie bei 45 €. Nun siehst du jeden Tag auf einen Blick, wie nah der Kurs daran ist.",
+    "watch": "Zeichne wenige. Mit zehn Linien passt jede Bewegung zu irgendeiner davon.",
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
+    "related": ["Unterstützung", "Widerstand", "Kursalarm"],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "term": "Unterstützung",
+    "also": ["Support", "Unterstützungen und Widerstände", "Unterstützungszone"],
+    "short": "Eine Kurszone, an der bisher immer wieder Käufer kamen und den Fall gestoppt haben.",
+    "example": "Dreimal drehte der Kurs zwischen 44,50 und 45,50 € nach oben. Dort liegt eine Unterstützung.",
+    "watch": "Es ist eine Zone und kein Strich. Der Kurs darf sie kurz unterschreiten, ein Schlusskurs darunter ist das schlechtere Zeichen.",
+    "show": {"window": "chart", "target": "Unterstützungen und Widerstände"},
+    "related": ["Widerstand", "Stopp", "Ausbruch"],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "term": "Widerstand",
+    "also": ["Resistance", "Widerstandszone"],
+    "short": "Eine Kurszone, an der bisher immer wieder verkauft wurde und der Anstieg stehen blieb.",
+    "example": "Dreimal scheiterte der Kurs bei 60 €. Viele, die dort gekauft haben, wollen wenigstens ihr Geld zurück.",
+    "watch": "Wird er durchbrochen, wird er oft zur Unterstützung. Diesen Rollentausch solltest du abwarten, bevor du hinterherkaufst.",
+    "show": {"window": "chart", "target": "Unterstützungen und Widerstände"},
+    "related": ["Unterstützung", "Ausbruch", "Kursziel"],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "term": "Ausbruch",
+    "also": ["Breakout"],
+    "short": "Der Kurs verlässt eine Zone, die ihn lange aufgehalten hat, am besten mit mehr Umsatz als sonst.",
+    "example": "Drei Monate kam die Aktie nicht über 60 €. Heute schließt sie bei 61,50 € mit doppeltem Volumen.",
+    "watch": "Erst der Schlusskurs zählt. Ein Ausbruch, der abends wieder verschwunden ist, war keiner.",
+    "related": ["Fehlausbruch", "Widerstand", "Relatives Volumen"],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "term": "Fehlausbruch",
+    "also": ["False Breakout", "Bullenfalle", "Bärenfalle"],
+    "short": "Ein Ausbruch, der nicht hält: Der Kurs fällt kurz danach in die alte Zone zurück.",
+    "example": "Über 60 € gestiegen, zwei Tage später wieder bei 58 €. Wer bei 61 gekauft hat, sitzt fest.",
+    "watch": "Deshalb gehört der Stopp gleich mit hinein, ein Stück unter die alte Marke.",
+    "related": ["Ausbruch", "Stopp", "Widerstand"],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "term": "52-Wochen-Hoch",
+    "also": ["52W-Hoch", "Jahreshoch", "52-Wochen-Hoch und -Tief"],
+    "short": "Der höchste Kurs der letzten zwölf Monate.",
+    "example": "Hoch bei 80 €, Kurs jetzt 60 €: Die Aktie steht 25 % darunter.",
+    "watch": "Darüber sitzt niemand mehr im Verlust, deshalb laufen Aktien dort oft weiter. Billig sind sie an dieser Stelle aber nicht.",
+    "show": {"window": "chart", "target": "52-Wochen-Hoch und -Tief"},
+    "related": ["52-Wochen-Tief", "Widerstand", "Allzeithoch"],
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "term": "52-Wochen-Tief",
+    "also": ["52W-Tief", "Jahrestief"],
+    "short": "Der niedrigste Kurs der letzten zwölf Monate.",
+    "example": "Tief bei 40 €, Kurs jetzt 42 €: Die Aktie ist nur 5 % davon entfernt.",
+    "watch": "Ein neues Tief sieht billig aus und hat meistens einen Grund. Such ihn, bevor du kaufst.",
+    "show": {"window": "chart", "target": "52-Wochen-Hoch und -Tief"},
+    "related": ["52-Wochen-Hoch", "Fallendes Messer", "Boden"],
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "term": "Allzeithoch",
+    "also": ["Höchstkurs der verfügbaren Historie", "All-Time High", "ATH"],
+    "short": "Der höchste Kurs, den es je gab.",
+    "example": "Eine Aktie steht 10 % unter ihrem Allzeithoch. Bis dorthin braucht sie aber 11 %, um es zu erreichen.",
+    "watch": "Das Programm nimmt den höchsten Kurs, den es kennt. Reicht die Kursgeschichte nicht weit genug zurück, war es früher vielleicht noch höher.",
+    "show": {"window": "chart", "target": "Höchstkurs der verfügbaren Historie"},
+    "related": ["52-Wochen-Hoch", "Performance"]
+  },
+  {
+    "term": "Kurslücke",
+    "also": ["Gap", "Lücke"],
+    "short": "Ein Sprung im Chart: Der neue Tag beginnt höher oder tiefer, als der alte geendet hat, und dazwischen wurde nichts gehandelt.",
+    "example": "Schluss 46 €, Eröffnung 40 €. Ein Stopp bei 45 € wird erst zu etwa 40 € ausgeführt.",
+    "watch": "Davor schützt kein normaler Stopp. Davor schützt nur eine kleinere Position vor Terminen mit Sprunggefahr.",
+    "related": ["Eröffnung", "Stop-Order", "Quartalszahlen"],
+    "lesson": "order/stop-und-stop-limit"
+  },
+  {
+    "term": "Fibonacci-Retracement",
+    "also": ["Fibonacci", "Retracement", "Fibonacci-Fächer", "Fibonacci-Bögen", "Fibonacci-Zeitzonen"],
+    "short": "Ein Zeichenwerkzeug, das eine Bewegung in feste Prozentstufen teilt, vor allem 38, 50 und 62 %. Viele achten auf diese Stufen.",
+    "example": "Anstieg von 40 auf 60 €: Die Hälfte davon liegt bei 50 €, die Stufe 62 % bei 47,60 €.",
+    "watch": "Dass diese Zahlen besonders sind, ist nicht bewiesen. Nützlich sind sie nur zusammen mit einer echten Unterstützung.",
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
+    "related": ["Unterstützung", "Rücksetzer", "Trendlinie"]
+  },
+  {
+    "term": "Gann-Fächer",
+    "also": ["Gann"],
+    "short": "Ein Zeichenwerkzeug mit mehreren Linien, die von einem Punkt aus in festen Winkeln verlaufen.",
+    "example": "Von einem Tief aus zeigt die mittlere Linie eine Bewegung von 1 € je Tag, die flache daneben 0,50 €.",
+    "watch": "Der Winkel hängt davon ab, wie dein Chart gestaucht ist. Belegt ist der Nutzen nicht, nimm es als Lineal.",
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
+    "related": ["Trendlinie", "Fibonacci-Retracement"]
+  },
+  {
+    "term": "Regressionskanal",
+    "also": ["Linearer Regressionskanal", "Regressionslinie"],
+    "short": "Eine gerade Linie mitten durch die Kurse, vom Rechner so gelegt, dass sie am besten passt, mit zwei Rändern darum.",
+    "example": "Die Linie steigt um 0,20 € am Tag, die Ränder liegen 3 € darüber und darunter. Der Kurs steht am unteren Rand.",
+    "watch": "Die Linie ist gerechnet und nicht gezeichnet. Mit jedem neuen Tag kann sie sich ein wenig drehen.",
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
+    "related": ["Trendkanal", "Standardabweichung", "Trend"]
+  },
+  {
+    "term": "Indikator",
+    "also": ["Indikatoren", "Technischer Indikator"],
+    "short": "Eine Rechnung aus vergangenen Kursen, als Linie im Chart. Sie fasst zusammen, was schon passiert ist.",
+    "example": "Ein Durchschnitt über 20 Tage zählt die letzten 20 Schlusskurse zusammen und teilt durch 20.",
+    "watch": "Zehn Indikatoren sehen nicht mehr als einer, denn alle rechnen mit denselben Kursen. Zwei verschiedene reichen.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Gleitender Durchschnitt", "RSI", "MACD", "Trefferquote"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "Gleitender Durchschnitt",
+    "also": ["SMA", "SMA 20", "SMA 50", "SMA 200", "Durchschnittslinie", "Gleitende Durchschnitte 50 und 200 Tage", "Weitere Durchschnitte 20, 38 und 100 Tage"],
+    "short": "Der Mittelwert der letzten Schlusskurse, jeden Tag neu berechnet. Er glättet das Zappeln und zeigt die Richtung.",
+    "example": "Schlusskurse 48, 50, 52, 51 und 54 €: Der Durchschnitt über 5 Tage ist 51 €.",
+    "watch": "Er hinkt immer hinterher. In einer Seitwärtsphase liefert er ein falsches Signal nach dem anderen.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["EMA", "Trend", "Goldenes Kreuz", "Todeskreuz"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "EMA",
+    "also": ["Exponentieller Durchschnitt"],
+    "short": "Ein Durchschnitt, der die neuesten Kurse stärker zählt. Er dreht deshalb früher als der gewöhnliche Durchschnitt.",
+    "example": "Beim EMA über 20 Tage zählt der neueste Kurs knapp 10 %, beim gewöhnlichen Durchschnitt nur 5 %.",
+    "watch": "Früher heißt auch öfter falsch. Welcher besser ist, hängt vom Wert ab.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Gleitender Durchschnitt", "WMA", "MACD"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "WMA",
+    "also": ["Gewichteter Durchschnitt"],
+    "short": "Ein Durchschnitt, in dem der neueste Kurs am meisten zählt und jeder ältere eine Stufe weniger.",
+    "example": "Über 3 Tage mit 50, 51 und 53 €: 50 mal 1, 51 mal 2, 53 mal 3, geteilt durch 6 ergibt 51,83 €.",
+    "watch": "Der Unterschied zum EMA ist klein. Nimm einen von beiden und nicht beide.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Gleitender Durchschnitt", "EMA"]
+  },
+  {
+    "term": "Goldenes Kreuz",
+    "also": ["Golden Cross"],
+    "short": "Der kurze Durchschnitt steigt über den langen, meistens der über 50 Tage über den über 200 Tage. Das gilt als gutes Zeichen.",
+    "example": "Durchschnitt über 50 Tage: 61 €, über 200 Tage: 60 €. Gestern war es noch umgekehrt.",
+    "watch": "Das Signal kommt spät, oft ist der größte Teil des Anstiegs schon vorbei.",
+    "show": {"window": "chart", "target": "Gleitende Durchschnitte 50 und 200 Tage"},
+    "related": ["Todeskreuz", "Gleitender Durchschnitt", "Trend"]
+  },
+  {
+    "term": "Todeskreuz",
+    "also": ["Death Cross"],
+    "short": "Der kurze Durchschnitt fällt unter den langen, meistens der über 50 Tage unter den über 200 Tage. Der Name ist schlimmer als die Sache.",
+    "example": "Durchschnitt über 50 Tage: 47 €, über 200 Tage: 48 €. Der Kurs steht dann oft schon viel tiefer.",
+    "watch": "Nach einem schnellen Absturz kommt es manchmal erst, wenn der Boden schon erreicht ist.",
+    "show": {"window": "chart", "target": "Gleitende Durchschnitte 50 und 200 Tage"},
+    "related": ["Goldenes Kreuz", "Gleitender Durchschnitt", "Abwärtstrend"]
+  },
+  {
+    "term": "Bollinger-Bänder",
+    "also": ["Bollinger", "Bollinger Bänder", "Bollinger-Band"],
+    "short": "Drei Linien um den Kurs: in der Mitte ein Durchschnitt, außen zwei Ränder, die bei starken Schwankungen weiter werden.",
+    "example": "Mitte 50 €, Ränder bei 46 und 54 €. Steht der Kurs bei 45,50 €, ist er für seine Verhältnisse weit unten.",
+    "watch": "In einem starken Trend läuft der Kurs wochenlang am Rand entlang. Der Rand allein ist kein Kaufsignal.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Standardabweichung", "Volatilität", "Gleitender Durchschnitt"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "Envelopes",
+    "also": ["ENV", "Envelopes (Hüllkurven)", "Hüllkurven"],
+    "short": "Zwei Linien in festem Abstand über und unter einem Durchschnitt, zum Beispiel 2 %.",
+    "example": "Durchschnitt 100 €, Abstand 2 %: Die Linien liegen bei 98 und 102 €.",
+    "watch": "Der Abstand ändert sich nicht, auch wenn der Markt unruhig wird. Für ruhige und wilde Aktien brauchst du verschiedene Werte.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Bollinger-Bänder", "Gleitender Durchschnitt"]
+  },
+  {
+    "term": "Supertrend",
+    "also": ["Trend dreht nach oben", "Trend dreht nach unten"],
+    "short": "Eine Linie, die bei steigenden Kursen darunter und bei fallenden darüber läuft. Wechselt sie die Seite, dreht der Trend nach dieser Rechnung.",
+    "example": "Übliche Tagesschwankung 2 €, Faktor 3: Die Linie hält rund 6 € Abstand zum Kurs.",
+    "watch": "In ruhigen Seitwärtsphasen wechselt sie ständig die Seite, und jeder Wechsel kostet.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["ATR", "Parabolic SAR", "Trailing Stop"]
+  },
+  {
+    "term": "Parabolic SAR",
+    "also": ["SAR", "Mitlaufende Linie überholt", "Mitlaufende Linie gebrochen"],
+    "short": "Punkte unter oder über dem Kurs, die ihm immer schneller folgen. Berührt der Kurs sie, springen sie auf die andere Seite.",
+    "example": "Der Kurs steigt von 50 auf 58 €, die Punkte ziehen von 47 auf 55 € nach. Fällt der Kurs auf 55, ist nach dieser Regel Schluss.",
+    "watch": "Ohne klaren Trend erzeugt er ein falsches Signal nach dem anderen. Als Idee für einen mitlaufenden Stopp ist er brauchbar.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Supertrend", "Trailing Stop", "Trend"]
+  },
+  {
+    "term": "Höchstkurs der Periode",
+    "also": ["Highest", "Donchian"],
+    "short": "Eine Linie für den höchsten Kurs der letzten Kerzen, zum Beispiel der letzten 10.",
+    "example": "Höchster Kurs der letzten 10 Tage 54 €. Ein Kurs von 54,20 € ist ein neues Zehn-Tage-Hoch.",
+    "watch": "Viele Ausbruchsregeln benutzen genau diese Linie. In einer Seitwärtsphase lösen sie oft zu früh aus.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Tiefstkurs der Periode", "Ausbruch", "52-Wochen-Hoch"]
+  },
+  {
+    "term": "Tiefstkurs der Periode",
+    "also": ["Lowest"],
+    "short": "Eine Linie für den niedrigsten Kurs der letzten Kerzen, zum Beispiel der letzten 10.",
+    "example": "Tiefster Kurs der letzten 10 Tage 46 €. Ein Stopp bei 45,80 € liegt knapp darunter.",
+    "watch": "Sie eignet sich gut, um einen Stopp nachzuziehen. Knapp darunter liegen allerdings auch viele andere.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Höchstkurs der Periode", "Stopp", "Trailing Stop"]
+  },
+  {
+    "term": "Gewichteter Schlusskurs",
+    "also": ["WTC", "Weighted Close"],
+    "short": "Ein Tageskurs aus Hoch, Tief und Schluss, in dem der Schluss doppelt zählt.",
+    "example": "Hoch 53, Tief 49, Schluss 52 €: 53 plus 49 plus zweimal 52, geteilt durch 4, macht 51,50 €.",
+    "watch": "Er glättet nur. Als eigenes Signal taugt er nicht.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Schlusskurs", "Pivot-Punkte"]
+  },
+  {
+    "term": "Pivot-Punkte",
+    "also": ["PPT", "Pivot-Punkte (P, R1, R2, S1, S2)", "Pivot Points"],
+    "short": "Fünf Kursmarken für heute, berechnet aus Hoch, Tief und Schluss von gestern. Kurzfristige Händler achten darauf.",
+    "example": "Gestern Hoch 53, Tief 49, Schluss 51 €: Die mittlere Marke ist 51 €, die nächste darüber 53 €, die nächste darunter 49 €.",
+    "watch": "Sie gelten nur für einen Tag. Für Geschäfte über Wochen sind echte Hochs und Tiefs besser.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Unterstützung", "Widerstand"]
+  },
+  {
+    "term": "Relatives Volumen",
+    "also": ["Rel. Volumen", "RVOL"],
+    "short": "Das heutige Volumen im Verhältnis zu dem, was sonst üblich ist.",
+    "example": "Üblich sind 2 Millionen Stück, heute sind es 5 Millionen: relatives Volumen 2,5.",
+    "watch": "Vormittags ist es immer klein, weil der Tag noch jung ist. Aussagekräftig wird es am Schluss.",
+    "show": {"window": "chart", "target": "Kennzahlenzeile"},
+    "related": ["Volumen", "Ausbruch", "Großer Verfallstag"],
+    "lesson": "chart/volumen"
+  },
+  {
+    "term": "RSI",
+    "also": ["RSI 14", "RSI (14)", "Relative-Stärke-Index", "Stark gefallen und wieder gefragt", "Stark gestiegen und müde"],
+    "short": "Eine Zahl von 0 bis 100, die zeigt, ob zuletzt eher die Gewinne oder die Verluste überwogen. Unter 30 gilt eine Aktie als überverkauft.",
+    "example": "Durchschnittlicher Gewinn 1,50 €, durchschnittlicher Verlust 0,50 €: Der RSI steht bei 75.",
+    "watch": "Überverkauft kann eine Aktie wochenlang bleiben. Allein ist das kein Grund zu kaufen.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Überverkauft", "Überkauft", "Divergenz", "Stochastik"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "Überverkauft",
+    "also": ["Oversold"],
+    "short": "Der Kurs ist in kurzer Zeit so stark gefallen, dass eine Pause wahrscheinlich wird. Beim RSI spricht man unter 30 davon.",
+    "example": "RSI bei 24 nach acht roten Tagen: Die Verkäufer könnten langsam müde werden.",
+    "watch": "Es heißt nicht billig und nicht Boden. Im Abwärtstrend folgt oft nur eine kurze Erholung.",
+    "related": ["Überkauft", "RSI", "Fallendes Messer"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "Überkauft",
+    "also": ["Overbought"],
+    "short": "Der Kurs ist in kurzer Zeit so stark gestiegen, dass eine Pause wahrscheinlich wird. Beim RSI spricht man über 70 davon.",
+    "example": "RSI bei 78 nach zwei Wochen ohne einen einzigen roten Tag.",
+    "watch": "In einem starken Aufwärtstrend ist das der Normalzustand. Deshalb zu verkaufen, kostet oft den besten Teil.",
+    "related": ["Überverkauft", "RSI", "Aufwärtstrend"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "Divergenz",
+    "also": ["Bullische Divergenz", "Bärische Divergenz"],
+    "short": "Kurs und Indikator sind sich nicht einig, zum Beispiel: Der Kurs macht ein neues Tief, der RSI aber nicht mehr.",
+    "example": "Kurstief bei 45 € mit RSI 22, dann Kurstief bei 43 € mit RSI 29. Dem Verkauf geht die Luft aus.",
+    "watch": "Sie kann sich dreimal wiederholen, bevor etwas dreht. Warte auf den Kurs und nicht nur auf die Linie.",
+    "related": ["RSI", "MACD", "Überverkauft"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "MACD",
+    "also": ["Schwung dreht nach oben", "Schwung dreht nach unten"],
+    "short": "Zwei Linien aus dem Abstand zweier Durchschnitte. Kreuzt die schnelle die langsame nach oben, nimmt der Schwung zu.",
+    "example": "Durchschnitt über 12 Tage 51,20 €, über 26 Tage 50,40 €: Der MACD steht bei 0,80.",
+    "watch": "In Seitwärtsphasen kreuzen die Linien ständig, ohne dass etwas passiert.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["EMA", "Gleitender Durchschnitt", "Momentum"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "ATR",
+    "also": ["ATR 14", "Average True Range", "Durchschnittliche Tagesspanne"],
+    "short": "Wie weit sich eine Aktie an einem normalen Tag bewegt, in Euro. Damit legst du einen Stopp, der nicht beim ersten Zucken auslöst.",
+    "example": "Kurs 50 €, ATR 1,20 €: Ein Stopp 0,50 € darunter ist zu eng, 2,40 € darunter sind zwei normale Tage Platz.",
+    "watch": "Vor Quartalszahlen ist sie zu klein, denn der Sprung danach steckt noch nicht darin.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Volatilität", "Stopp", "Positionsgröße"],
+    "lesson": "risiko/stueckzahl-berechnen"
+  },
+  {
+    "term": "ADX",
+    "also": ["ADX 14", "Trendstärke", "Trendstärke (ADX, +DI, -DI)"],
+    "short": "Eine Zahl für die Stärke eines Trends, nicht für seine Richtung. Ab ungefähr 25 spricht man von einem Trend.",
+    "example": "ADX 32: Es gibt einen klaren Trend, er kann aber auch abwärts gehen. ADX 14: Der Kurs treibt nur hin und her.",
+    "watch": "Er reagiert spät. Oft zeigt er den Trend am deutlichsten, kurz bevor er endet.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["DMI", "Trend", "Seitwärtsphase"]
+  },
+  {
+    "term": "DMI",
+    "also": ["Directional Movement Index", "Directional Movement Index (DX, +DI, -DI)", "+DI", "-DI"],
+    "short": "Zwei Linien, die zeigen, ob zuletzt eher die Käufer oder die Verkäufer weiter gekommen sind.",
+    "example": "Käuferlinie 28, Verkäuferlinie 15: Die Bewegungen nach oben waren größer.",
+    "watch": "Kreuzen sich die Linien dauernd, gibt es keinen Trend. Dann hilft dieser Indikator nicht.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["ADX", "Trend"]
+  },
+  {
+    "term": "OBV",
+    "also": ["On-Balance-Volumen", "On Balance Volume"],
+    "short": "Eine laufende Summe: Das Volumen steigender Tage wird addiert, das fallender Tage abgezogen.",
+    "example": "Plus 3 Millionen, minus 1 Million, plus 2 Millionen Stück: Der Stand ist 4 Millionen.",
+    "watch": "Wichtig ist nur die Richtung der Linie und nicht ihre Zahl. Ein einziger Riesentag verzerrt sie lange.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Volumen", "Akkumulation/Distribution", "Divergenz"]
+  },
+  {
+    "term": "Stochastik",
+    "also": ["FSTOC", "SSTOC", "Stochastik schnell (%K, %D)", "Stochastik langsam (%K, %D)", "%K", "%D", "Stochastic Slow", "Dreht am unteren Rand", "Dreht am oberen Rand"],
+    "short": "Eine Zahl von 0 bis 100: Wo steht der Kurs zwischen dem Hoch und dem Tief der letzten Tage?",
+    "example": "Hoch 60, Tief 50, Kurs 52 €: Der Wert ist 20, der Kurs steht also nahe am unteren Ende.",
+    "watch": "Die schnelle Fassung zappelt mehr als die langsame. In einem Trend bleibt der Wert lange am Anschlag.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["RSI", "Williams %R", "Überverkauft"]
+  },
+  {
+    "term": "Williams %R",
+    "also": ["%R"],
+    "short": "Dieselbe Idee wie die Stochastik, nur mit einer Skala von minus 100 bis 0.",
+    "example": "Hoch 60, Tief 50, Kurs 52 €: Der Wert ist minus 80.",
+    "watch": "Nimm ihn nicht zusammen mit der Stochastik. Beide sagen immer dasselbe.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Stochastik", "RSI"]
+  },
+  {
+    "term": "CCI",
+    "also": ["Commodity Channel Index"],
+    "short": "Eine Zahl dafür, wie weit der Kurs von seinem eigenen Durchschnitt entfernt ist. Über plus 100 und unter minus 100 gilt als ungewöhnlich weit.",
+    "example": "CCI bei minus 160: Der Kurs ist deutlich weiter unten als sonst.",
+    "watch": "Anders als der RSI hat er keine feste Grenze. Er kann auch auf minus 300 fallen.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["RSI", "Bollinger-Bänder", "Überverkauft"]
+  },
+  {
+    "term": "Aroon",
+    "also": ["Aroon Up/Down"],
+    "short": "Zwei Linien, die zählen, wie lange das letzte Hoch und das letzte Tief her sind. So erkennst du früh, ob ein Trend entsteht.",
+    "example": "Das Hoch der letzten 25 Tage war vor 2 Tagen: Die Aufwärtslinie steht bei 92.",
+    "watch": "Ein einziger Ausreißer setzt die Zählung zurück.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["ADX", "Trend", "52-Wochen-Hoch"]
+  },
+  {
+    "term": "Momentum",
+    "also": ["MOM", "Schwung", "Kurs gewinnt an Fahrt", "Kurs verliert an Fahrt"],
+    "short": "Der Unterschied zwischen dem Kurs von heute und dem von vor einigen Tagen. Über null hat der Kurs Schwung nach oben.",
+    "example": "Heute 54 €, vor 14 Tagen 50 €: Das Momentum ist 4.",
+    "watch": "Wird es kleiner, während der Kurs noch steigt, lässt der Schwung nach. Gedreht hat er damit noch nicht.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["ROC", "MACD", "Divergenz"]
+  },
+  {
+    "term": "ROC",
+    "also": ["Rate of Change", "Rate of Change (%)", "Änderungsrate"],
+    "short": "Dasselbe wie das Momentum, aber in Prozent. Damit kannst du verschiedene Aktien vergleichen.",
+    "example": "Heute 54 €, vor 12 Tagen 50 €: Der Wert ist 8 %.",
+    "watch": "Hohe Werte sind kein Beweis für einen guten Einstieg, eher ein Zeichen, dass viele schon da waren.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Momentum", "Performance"]
+  },
+  {
+    "term": "Standardabweichung",
+    "also": ["StdAbw"],
+    "short": "Ein Maß dafür, wie weit die Kurse von ihrem Durchschnitt abweichen, in Euro.",
+    "example": "Durchschnitt 50 €, Standardabweichung 1 €: Meistens liegt der Kurs zwischen 48 und 52 €.",
+    "watch": "An der Börse kommen große Ausreißer öfter vor, als diese Rechnung glaubt.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Volatilität", "Bollinger-Bänder", "Historische Volatilität"]
+  },
+  {
+    "term": "Historische Volatilität",
+    "also": ["SHV", "Historische Volatilität (%)", "Hist. Vola"],
+    "short": "Wie stark ein Kurs in der Vergangenheit wirklich geschwankt hat, umgerechnet auf ein Jahr.",
+    "example": "Tägliche Schwankung von 2 % mal 16 ergibt rund 32 % im Jahr.",
+    "watch": "Vergleich sie mit der erwarteten Schwankung im Schein. Ist die viel höher, bezahlst du für Aufregung, die noch gar nicht da ist.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Implizite Volatilität", "Volatilität", "Standardabweichung"],
+    "lesson": "derivate/erwartete-schwankung"
+  },
+  {
+    "term": "Akkumulation/Distribution",
+    "also": ["ADL", "Accumulation/Distribution Line"],
+    "short": "Eine laufende Summe, die das Volumen danach zählt, ob der Schluss eher am Hoch oder am Tief des Tages lag.",
+    "example": "Hoch 52, Tief 48, Schluss 51 €: Der Schluss liegt weit oben, also zählt die Hälfte des Volumens als Zukauf.",
+    "watch": "Kurslücken übersieht sie. Fällt eine Aktie über Nacht stark und schließt am Tageshoch, sieht das trotzdem gut aus.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["AD-Oszillator", "OBV", "Volumen"]
+  },
+  {
+    "term": "AD-Oszillator",
+    "also": ["ADO", "Accumulation/Distribution Oscillator"],
+    "short": "Eine Zahl für jeden Tag: Haben eher die Käufer oder die Verkäufer die Spanne des Tages für sich entschieden?",
+    "example": "Eröffnung am Tief und Schluss am Hoch ist der höchste Wert, umgekehrt der niedrigste.",
+    "watch": "Einzelne Tage sagen wenig. Such nach mehreren in dieselbe Richtung.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["Akkumulation/Distribution", "Momentum"]
+  },
+  {
+    "term": "TDI",
+    "also": ["Trend Detection Index", "Trend Detection Index (TDI, TD)", "Trenderkennung"],
+    "short": "Zwei Linien, die zusammen sagen sollen, ob es gerade einen Trend gibt und in welche Richtung er zeigt.",
+    "example": "Beide Linien über null: Trend nach oben. Trendlinie unter null: Es geht seitwärts, egal was die andere sagt.",
+    "watch": "Er kommt spät und braucht viele Kerzen. In kurzen Zeiträumen ist er kaum zu gebrauchen.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["ADX", "Trend", "Momentum"]
+  },
+  {
+    "term": "Traders Dynamic Index",
+    "also": ["TDYN"],
+    "short": "Eine Mischung aus RSI, zwei geglätteten Linien und Bändern in einem Fenster.",
+    "example": "Kreuzt die schnelle Linie die langsame über 50 nach oben, lesen das viele als Einstieg.",
+    "watch": "Es sieht nach mehr aus, als es ist: Alles darin stammt aus demselben RSI.",
+    "show": {"window": "chart", "target": "Indikatoren"},
+    "related": ["RSI", "Bollinger-Bänder", "Indikator"]
+  },
+  {
+    "term": "VWAP",
+    "also": ["Durchschnittspreis des Tages"],
+    "short": "Der Durchschnittskurs des Tages, gewichtet nach der gehandelten Menge. Er zeigt, was die Käufer heute im Schnitt bezahlt haben.",
+    "example": "100 Stück zu 50 € und 300 Stück zu 52 €: Der Schnitt ist 51,50 €.",
+    "watch": "Er beginnt jeden Tag neu. Für Geschäfte über mehrere Tage ist er nicht gemacht.",
+    "show": {"window": "time_and_sales", "target": "VWAP"},
+    "related": ["Volumen", "Time & Sales", "Durchschnittskurs"]
+  }
+]

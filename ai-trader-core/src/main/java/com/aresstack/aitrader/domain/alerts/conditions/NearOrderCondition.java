@@ -60,6 +60,10 @@ public record NearOrderCondition(BigDecimal percent, Orders orders) implements A
         return Set.of(AlertNeed.PRICE);
     }
 
+    @Override public String missing(Alert alert) {
+        return alert.instrument() == null || orders.open(alert.instrument()).isEmpty() ? "keine offene Order" : "";
+    }
+
     private Optional<Order> nearest(Situation now) {
         if (now.alert().instrument() == null || now.price().isEmpty()) return Optional.empty();
         double price = now.price().get().price().doubleValue();

@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import org.junit.jupiter.api.Test;
 
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What an assistant outside the application sees of a tool, and what of its call reaches the tool. */
@@ -55,6 +57,19 @@ class McpDeskServerTest {
         assertEquals("Zeitraum", calls.get(0).get("title"));
         assertEquals(3, ((Number) calls.get(0).get("rows")).intValue());
         assertEquals(List.of(Map.of("say", "Hier.", "user", true), Map.of("say", "Da.")), calls.get(0).get("steps"));
+    }
+
+    /** Whoever starts the program twice gets a second program without the server, not one that ends at once. */
+    @Test
+    void aTakenPortIsFoundOutBeforeTheServerStarts() throws Exception {
+        int port;
+        try (ServerSocket taken = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            port = taken.getLocalPort();
+            var failure = assertThrows(IllegalStateException.class, () -> McpDeskServer.requireFree(port));
+            assertTrue(failure.getMessage().contains("127.0.0.1:" + port), failure.getMessage());
+        }
+        McpDeskServer.requireFree(port);
+        McpDeskServer.requireFree(port);
     }
 
     private String ask(String body) throws Exception {

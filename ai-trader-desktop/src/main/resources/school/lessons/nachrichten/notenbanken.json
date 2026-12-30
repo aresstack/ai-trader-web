@@ -1,0 +1,28 @@
+{
+  "id": "nachrichten/notenbanken",
+  "title": "Notenbanken und Zinsen",
+  "minutes": 5,
+  "advisor": "politik",
+  "opening": "Ein paar Menschen in Washington und Frankfurt bewegen manchmal an einem Abend alles, was du besitzt. Schauen wir ihnen zu.",
+  "steps": [
+    {"say": "Die Notenbank legt den Leitzins fest. Er ist der Preis des Geldes, und von ihm hängt fast jeder andere Preis ab."},
+    {"say": "Steigen die Zinsen, werden Kredite teurer, und Firmen verdienen weniger. Außerdem lohnt sich dann auch das Sparbuch wieder, und Aktien verlieren einen Teil ihres Reizes."},
+    {"say": "Am empfindlichsten reagieren Firmen, deren große Gewinne erst in vielen Jahren kommen sollen. Deshalb fallen Technologiewerte bei steigenden Zinsen oft stärker als andere."},
+    {"ask": "Die Notenbank erhöht den Zins genau so, wie es alle erwartet haben. Was macht der Markt?", "choices": ["Meistens wenig, er reagiert auf die Worte dazu", "Er stürzt ab", "Er steigt immer"], "right": 0, "because": ["Genau. Der Schritt war schon eingepreist, spannend ist der Ausblick.", "Nur wenn der Schritt größer ausfällt als erwartet.", "Immer gibt es an der Börse nicht."]},
+    {"say": "Achte auf den Satz über die Zukunft und nicht auf die Zahl. Eine Notenbank, die Senkungen in Aussicht stellt, bewegt mehr als eine, die gerade gesenkt hat."},
+    {"say": "Die Termine stehen fest, rund achtmal im Jahr in den USA und in Europa. In den USA kommt der Beschluss um zwanzig Uhr deutscher Zeit, in Europa um Viertel nach zwei am Nachmittag.", "do": [{"open": {"window": "event_calendar"}}]},
+    {"say": "Nur in den Wochen im März, in denen die Uhren auseinanderlaufen, kommt er schon um neunzehn Uhr. Der Kalender rechnet das für dich um."},
+    {"ask": "In zwei Stunden kommt eine Zinsentscheidung. Was machst du mit deinen Scheinen?", "choices": ["Prüfen, ob ich mit einem großen Sprung leben kann", "Mehr kaufen, der Ausschlag kommt ja", "Nichts, die Notenbank betrifft meine Aktie nicht"], "right": 0, "because": ["Richtig. Und wenn nicht, wird die Position vorher kleiner.", "In welche Richtung er kommt, weiß niemand.", "Fast jede Aktie hängt an den Zinsen, manche direkt, manche über die Kunden."]},
+    {"say": "Und beim Dollar siehst du die Wirkung am schnellsten. Hohe US-Zinsen ziehen Geld in den Dollar, und das ändert auch den Wert deiner US-Aktien in Euro."},
+    {"task": "Jetzt du: Such im Kalender die nächste Zinsentscheidung. Liegt sie in deiner Haltedauer?", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben schaltest du die Wirtschaftsdaten ein."}
+  ],
+  "remember": "Der Leitzins ist der Preis des Geldes. Und es zählt der Ausblick, nicht der Schritt, den alle erwartet haben.",
+  "next": ["nachrichten/inflation-und-arbeitsmarkt", "usa/dollar-und-euro"],
+  "terms": ["Notenbank", "Leitzins", "EZB", "Fed", "Eingepreist"],
+  "sources": [
+    {"title": "Federal Reserve: Sitzungen 2027", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"},
+    {"title": "EZB: Sitzungskalender", "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"},
+    {"title": "EZB: Pressekonferenzen", "url": "https://ecb.europa.eu/press/press_conference/html/index.de.html"}
+  ],
+  "asOf": "2026-12-30"
+}

@@ -39,6 +39,7 @@ class InstrumentTextTest {
 
     @Test void theLineBelowTheHitsIsShort() {
         assertEquals("Keine Treffer", InstrumentText.hitCount(result(0, 0, List.of(), 0)));
+        assertEquals("1 Treffer ohne Angaben vom Broker", InstrumentText.hitCount(result(0, 1, List.of("DEMO1"), 0)), "it was found all the same");
         assertEquals("16 Treffer", InstrumentText.hitCount(result(16, 20, List.of("A", "B", "C", "D"), 0)));
         assertEquals("100 von 250 Treffern · Suchbegriff genauer eingeben", InstrumentText.hitCount(result(100, 250, List.of(), 150)));
         InstrumentSearchFilter funds = InstrumentSearchFilter.NONE.withType("Fonds");
@@ -47,11 +48,21 @@ class InstrumentTextTest {
         assertEquals("3 Treffer", InstrumentText.hitCount(InstrumentSearchFilter.NONE.apply(result(3, 3, List.of(), 0), "demo")));
     }
 
+    @Test void belowHitsWithTheirNumberAboveThemOnlyStandsWhatIsMissing() {
+        assertEquals("", InstrumentText.hitNote(result(3, 3, List.of(), 0)));
+        assertEquals("Keine Treffer", InstrumentText.hitNote(result(0, 0, List.of(), 0)));
+        assertEquals("1 weiterer Treffer ohne Angaben vom Broker", InstrumentText.hitNote(result(3, 4, List.of("DEMO9"), 0)));
+        assertEquals("4 weitere Treffer ohne Angaben vom Broker", InstrumentText.hitNote(result(16, 20, List.of("A", "B", "C", "D"), 0)));
+        assertEquals("100 von 250 Treffern · Suchbegriff genauer eingeben", InstrumentText.hitNote(result(100, 250, List.of(), 150)));
+    }
+
     @Test void hitsTheBrokerSaysNothingAboutAreExplainedOnDemand() {
         assertEquals("", InstrumentText.missingHits(result(3, 3, List.of(), 0)));
         assertEquals("Ein weiterer Treffer fehlt, weil der Broker keine Angaben dazu liefert:\nDEMO9",
                 InstrumentText.missingHits(result(3, 4, List.of("DEMO9"), 0)));
         assertEquals("2 weitere Treffer fehlen, weil der Broker keine Angaben dazu liefert:\nDEMO8, DEMO9",
                 InstrumentText.missingHits(result(3, 5, List.of("DEMO8", "DEMO9"), 0)));
+        assertEquals("Ein Treffer fehlt, weil der Broker keine Angaben dazu liefert:\nDEMO9",
+                InstrumentText.missingHits(result(0, 1, List.of("DEMO9"), 0)));
     }
 }
