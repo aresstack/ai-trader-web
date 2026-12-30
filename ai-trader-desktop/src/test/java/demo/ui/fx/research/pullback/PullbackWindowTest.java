@@ -227,6 +227,8 @@ class PullbackWindowTest {
         String panel = open();
         PullbackView view = onFx(() -> control("pullback-view", PullbackView.class).orElseThrow());
         assertEquals("Rücksetzer – USA", onFx(() -> view.titleProperty().get()), "after half past three it is America's turn, without a click");
+        await("a real fall stands beside the list, not one of 1 %", () -> shown().filter(found -> found.pullback().clear()).isPresent());
+        assertTrue(onFx(() -> new TwoLines(false).show("Labrenza Diagnostics", "Gesundheit").prefWidth(-1)) > 90, "the columns know how wide a name is before it is drawn");
         Thread.sleep(700);
         assertFalse(onFx(() -> sideways(table())), "in the place it opens in, nothing has to be scrolled sideways");
         desk.shot("pullback-window-tile.png");
@@ -236,6 +238,7 @@ class PullbackWindowTest {
         choose("pullback-span", "1 Woche");
         await("the falls of a week", () -> !rows().isEmpty() && rows().stream().allMatch(row -> row.span() == PullbackSpan.WEEK) && rows().size() >= 8);
         await("their reasons", () -> rows().stream().limit(8).allMatch(row -> row.finding().done() || row.slight() || row.noLoss()));
+        await("nobody has picked anything yet, so the detail goes with the list", () -> shown().filter(found -> found.pullback().span() == PullbackSpan.WEEK).isPresent());
         List<Pullback> week = rows();
         assertEquals(week.stream().sorted(Comparator.comparingDouble(row -> row.drop().percent())).toList(), week, "the largest fall stands on top");
         assertTrue(week.stream().filter(ReasonWords::told).count() >= 8, "at least eight falls with something to tell: " + week.stream().filter(ReasonWords::told).count());
@@ -319,6 +322,7 @@ class PullbackWindowTest {
         // The window is closed and opened again: it stands there as it was left.
         choose("pullback-universe", "Deutschland");
         await("Germany's falls", () -> onFx(() -> view.titleProperty().get()).equals("Rücksetzer – Deutschland") && !rows().isEmpty() && rows().getFirst().stock().market().equals("de"));
+        assertEquals(clicked.isin(), fall().isin(), "what the user has picked stays, whatever the list shows");
         desk.run(new WorkspaceCommand.ClosePanel(panel));
         await("it is closed", () -> onFx(() -> control("pullback-view", PullbackView.class).isEmpty()));
         open();
