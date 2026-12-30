@@ -1,12 +1,12 @@
 package demo.ui.fx.research.briefing;
 
+import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 
@@ -53,26 +53,27 @@ enum CurvePeriod {
     }
 
     /**
-     * The part of the points this period shows. A provider may answer with more days than asked for, so that there is
-     * something to see before the exchange opens; a single day is then the last one that was traded.
+     * The part of the points this period shows. Before the exchange opens more days are asked for, so that there is
+     * something to see; a single day is then the last one with a course, not the first price of a new one.
+     *
+     * @param hours of the venue; trading in America runs past midnight here and is still the same day
      */
-    List<PriceCurve.Point> cut(List<PriceCurve.Point> points, ZoneId zone) {
+    List<PriceCurve.Point> cut(List<PriceCurve.Point> points, VenueHours hours) {
         if (points.isEmpty() || daily()) return points;
-        int first = points.size() - 1;
+        int end = points.size(), first = end - 1;
         if (this == DAY) {
-            while (first > 0 && !night(points.get(first - 1).time(), points.get(first).time(), zone)) first--;
+            while (true) {
+                LocalDate day = hours.dateOf(points.get(end - 1).time());
+                first = end - 1;
+                while (first > 0 && hours.dateOf(points.get(first - 1).time()).equals(day)) first--;
+                if (end - first > 1 || first == 0) break;
+                end = first;
+            }
         } else {
             Instant from = points.getLast().time().minus(Duration.ofDays(7));
             while (first > 0 && points.get(first - 1).time().isAfter(from)) first--;
         }
-        return points.subList(first, points.size());
-    }
-
-    /** Whether the exchange was closed in between; trading in America may run past midnight here. */
-    private static boolean night(Instant before, Instant after, ZoneId zone) {
-        Duration pause = Duration.between(before, after);
-        boolean otherDay = !before.atZone(zone).toLocalDate().equals(after.atZone(zone).toLocalDate());
-        return pause.compareTo(otherDay ? Duration.ofHours(5) : Duration.ofHours(7)) > 0;
+        return points.subList(first, end);
     }
 
     static CurvePeriod named(String name) {
