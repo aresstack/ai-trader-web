@@ -993,7 +993,7 @@ public final class AssistantTool implements AutoCloseable {
         if (current == null || !current.get().complete()) {
             // Nobody answers for this advisor yet. The line above the input says so and leads to where a model is set
             // up; without that line the advisor says it once, rather than leave the question hanging.
-            if (first && !noModel.isVisible()) {
+            if (first && !noModel.lacking()) {
                 desk.say(asked.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. Deine Frage bleibt hier stehen.");
             }
             return;
