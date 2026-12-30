@@ -63,6 +63,14 @@ public interface Evidence {
 
     EvidenceStatus status();
 
+    /** Stops the measurement where it is, until {@link #resume} or the next start of the application. What is measured can still be read. */
+    default void pause() {
+    }
+
+    /** Goes on after {@link #pause}, or tries again after a failure. */
+    default void resume() {
+    }
+
     /** Told after new results or a new state; on any thread. */
     Subscription observe(Runnable changed);
 

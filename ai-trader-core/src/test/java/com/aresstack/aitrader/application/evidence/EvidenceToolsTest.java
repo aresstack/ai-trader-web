@@ -41,6 +41,7 @@ class EvidenceToolsTest {
     private final Map<String, EvidenceReport> reports = new HashMap<>();
     private final List<SignalDay> signals = new ArrayList<>();
     private final DeskToolbox toolbox = new DeskToolbox();
+    private boolean paused;
 
     EvidenceToolsTest() {
         add("pattern/hammer", Situation.ANY, 1.1, 0.6, Verdict.NO_DIFFERENCE);
@@ -91,7 +92,16 @@ class EvidenceToolsTest {
             }
 
             @Override public EvidenceStatus status() {
-                return new EvidenceStatus(EvidenceStatus.State.READY, 0, 0, 512, TODAY, Instant.parse("2026-12-30T04:00:00Z"), "");
+                return new EvidenceStatus(paused ? EvidenceStatus.State.PAUSED : EvidenceStatus.State.READY, 0, 0, 512, TODAY,
+                        Instant.parse("2026-12-30T04:00:00Z"), "");
+            }
+
+            @Override public void pause() {
+                paused = true;
+            }
+
+            @Override public void resume() {
+                paused = false;
             }
 
             @Override public Subscription observe(Runnable changed) {
@@ -168,5 +178,12 @@ class EvidenceToolsTest {
 
     @Test void theStateIsReadable() throws Exception {
         assertTrue(call("evidence_status", Map.of()).startsWith("Stand der Messung: Gemessen. Ergebnisse vom "));
+    }
+
+    @Test void anAdvisorStopsTheMeasurementAndLetsItGoOn() throws Exception {
+        assertTrue(call("evidence_pause", Map.of()).startsWith("Stand der Messung: Angehalten."));
+        assertTrue(paused);
+        assertTrue(call("evidence_pause", Map.of("resume", true)).startsWith("Stand der Messung: Gemessen."));
+        assertFalse(paused);
     }
 }
