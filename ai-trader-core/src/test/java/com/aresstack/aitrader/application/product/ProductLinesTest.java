@@ -123,6 +123,15 @@ class ProductLinesTest {
         assertEquals(2, shown(lines, HOME).size());
     }
 
+    @Test void aProductLeavesTheChartWithItsLastDay() {
+        world.holds("DEMO-W", "300", "1.00");
+        ProductLines lines = lines();
+        now = Instant.parse("2026-06-19T21:00:00Z");
+        assertEquals(1, lines.shown(SHARE).size());
+        now = Instant.parse("2026-06-20T06:00:00Z");
+        assertEquals(List.of(), lines.shown(SHARE), "nothing but the day has changed");
+    }
+
     @Test void aKnockOutHasOneLineForStrikeAndBarrier() {
         ProductLink turbo = link(WARRANT, terms(WARRANT, ProductType.TURBO_LONG, "80", "80", null));
         world.links.put("DEMO-W", turbo);
@@ -153,6 +162,22 @@ class ProductLinesTest {
         lines.moved(drawn.get(2), SHARE, HOME, new BigDecimal("97"));
         lines.moved(lines.lines(SHARE, GERMANY).get(2), SHARE, GERMANY, new BigDecimal("80"));
         assertEquals(List.of("s DEMO-W DEMO-W.STU 1.70", "s DEMO-W DEMO-W.STU 2.00"), told);
+    }
+
+    @Test void whileThereAreNoPricesTheMarksStayWhereTheyAre() {
+        world.holds("DEMO-W", "300", "1.00");
+        ProductLines lines = lines();
+        List<String> before = shown(lines, HOME);
+        assertEquals(2, before.size());
+        world.quotes.clear();
+        now = now.plusSeconds(120);
+        assertEquals(before, shown(lines, HOME), "the connection is down for a moment");
+        world.positions = List.of();
+        world.holds("DEMO-W", "200", "1.00");
+        assertEquals(List.of("Basispreis @ 110"), shown(lines, HOME), "for what is held now nothing is known yet");
+        world.tradedNow();
+        now = now.plusSeconds(120);
+        assertEquals(before, shown(lines, HOME));
     }
 
     @Test void theChartsAreAskedAgainOnlyWhenSomethingIsDifferent() {

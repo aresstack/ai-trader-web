@@ -55,6 +55,8 @@ public final class WindowTaskbar extends HBox {
     public WindowTaskbar(ObservableValue<PerspectiveView> active) {
         this.active = active;
         setId("window-taskbar");
+        // So the bar can be pointed at as a whole, whatever is open just now.
+        setAccessibleText("Leiste der offenen Fenster");
         getStyleClass().add("window-taskbar");
         setSpacing(SPACING);
         setMinWidth(0);

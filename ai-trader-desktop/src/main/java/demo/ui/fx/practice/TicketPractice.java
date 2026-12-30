@@ -3,6 +3,7 @@ package demo.ui.fx.practice;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
 import com.aresstack.aitrader.application.practice.PracticeCheck;
+import com.aresstack.aitrader.application.practice.PracticeExit;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -55,6 +56,9 @@ public final class TicketPractice implements AutoCloseable {
 
         /** The complete order, or empty while something is missing. */
         Optional<OrderDraft> draft();
+
+        /** Where a complete purchase is to be sold again; null for none. */
+        PracticeExit exit();
 
         void enterQuantity(BigDecimal pieces);
 
@@ -189,12 +193,13 @@ public final class TicketPractice implements AutoCloseable {
             return;
         }
         checking = true;
+        PracticeExit exit = entries.exit();
         worker.execute(() -> {
             String text;
             String sum = "";
             String against = "";
             try {
-                PracticeCheck check = broker.check(account, draft.get());
+                PracticeCheck check = broker.check(account, draft.get(), exit);
                 against = problem(draft.get(), check);
                 sum = PracticeWords.total(draft.get().side(), check);
                 String more = against.isEmpty() ? PracticeWords.replaced(check) : against;
@@ -206,7 +211,7 @@ public final class TicketPractice implements AutoCloseable {
             Platform.runLater(() -> {
                 checking = false;
                 if (closed) return;
-                if (practising() && entries.draft().isPresent()) showCosts(shown, comesTo, refused);
+                if (entries.draft().isPresent() && still(account, draft.get().listing(), draft.get().side())) showCosts(shown, comesTo, refused);
                 if (checkAgain) {
                     checkAgain = false;
                     refresh();
@@ -223,13 +228,13 @@ public final class TicketPractice implements AutoCloseable {
         problem.set(against);
     }
 
-    /** Why the order would be refused; said while the user can still change it. */
+    /** Why the order would be refused, said while the user can still change it. What is missing stands right below, so few words do. */
     private static String problem(OrderDraft draft, PracticeCheck check) {
-        if (draft.side() == OrderDraft.Side.SELL) {
-            return draft.quantity().compareTo(check.held()) <= 0 ? "" : check.held().signum() == 0 ? NOT_HELD
-                    : "Im Übungskonto liegen nur " + PracticeWords.pieces(check.held()) + ".";
+        if (draft.side() == OrderDraft.Side.SELL && draft.quantity().compareTo(check.held()) > 0) {
+            return check.held().signum() == 0 ? NOT_HELD : "Im Übungskonto liegen nur " + PracticeWords.pieces(check.held()) + ".";
         }
-        return check.costs().filter(needed -> needed.total().compareTo(check.available()) > 0).map(needed -> "Dafür reicht das Guthaben nicht.").orElse("");
+        boolean tooMuch = draft.side() == OrderDraft.Side.BUY && check.costs().filter(needed -> needed.total().compareTo(check.available()) > 0).isPresent();
+        return tooMuch ? "Dafür reicht das Guthaben nicht." : check.refusal();
     }
 
     // ── Pieces by share or amount ───────────────────────────────
@@ -279,7 +284,8 @@ public final class TicketPractice implements AutoCloseable {
             entries.report("Zuerst ein Wertpapier auswählen.");
             return;
         }
-        boolean sale = entries.side() == OrderDraft.Side.SELL;
+        OrderDraft.Side side = entries.side();
+        boolean sale = side == OrderDraft.Side.SELL;
         BigDecimal limit = entries.limit();
         worker.execute(() -> {
             Optional<BigDecimal> pieces = Optional.empty();
@@ -293,12 +299,18 @@ public final class TicketPractice implements AutoCloseable {
             Optional<BigDecimal> found = pieces;
             String reason = problem;
             Platform.runLater(() -> {
-                if (closed) return;
+                if (closed || !still(account, listing, side)) return;
                 if (found.isEmpty()) entries.report(reason);
                 else if (found.get().signum() <= 0) entries.report("Der Betrag reicht nicht für ein Stück.");
                 else entries.enterQuantity(found.get());
             });
         });
+    }
+
+    /** Whether the ticket is still about what was worked out in the background; the user may have turned to another security. */
+    private boolean still(AccountId account, Listing listing, OrderDraft.Side side) {
+        Listing now = entries.listing();
+        return account.equals(accounts.selectedProperty().get()) && now != null && now.id().equals(listing.id()) && entries.side() == side;
     }
 
     // ── How an order is confirmed ───────────────────────────────

@@ -9,9 +9,11 @@ import com.aresstack.aitrader.domain.product.ProductLink.State;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
 import com.aresstack.aitrader.domain.product.ProductText;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Facts;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.HPos;
@@ -33,7 +35,7 @@ import java.util.Objects;
 /**
  * How a warrant, knock-out or certificate stands, for any window: one sentence on the time and movement it still
  * needs, the figures behind it and what becomes of it when its underlying moves. For the user's own pieces when there
- * are any. A window puts it in with one line and tells it what is shown:
+ * are any. A window puts it in with one line, as big as it has room for, and tells it what is shown:
  *
  * <pre>{@code
  * ProductView product = ProductView.of(context.research(), ProductView.Size.SMALL);
@@ -44,12 +46,18 @@ import java.util.Objects;
  */
 public final class ProductView extends VBox implements AutoCloseable {
     public enum Size {
-        /** The sentence and the figures, e.g. for the preview of a row. */
+        /** Only what time and movement the product still needs, in at most three lines, for a window that names it already. */
+        LINE,
+        /** The sentence and the figures, e.g. below a table. */
         SMALL,
         /** Also what the product is worth at other prices and on other days. */
         FULL
     }
 
+    /** More would push the rest out of a low window. */
+    private static final int LINES = 3;
+    /** A window decides itself how wide it is. */
+    private static final double LINE_WIDTH = 280;
     private static final PseudoClass MISSING = PseudoClass.getPseudoClass("missing");
     /** What brings more, keeping or changing. */
     private static final PseudoClass BEST = PseudoClass.getPseudoClass("best");
@@ -58,7 +66,7 @@ public final class ProductView extends VBox implements AutoCloseable {
     private final Size size;
     private final Label title = new Label();
     private final IconButton reassign = new IconButton(Icons.SEARCH, "Anderen Basiswert zuordnen");
-    private final Label sentence = new Label();
+    private final ProductSentences sentences;
     /** Only where nobody could tell what moves the product, or the user knows better. */
     private final UnderlyingQuestion question;
     private final VBox figures = new VBox();
@@ -81,6 +89,11 @@ public final class ProductView extends VBox implements AutoCloseable {
         return new ProductView(services.find(ProductDesk.class).orElse(null), size, services);
     }
 
+    /** Opens the card of a product at the lower right of the program, with what could take its place. FX thread. */
+    public static void successors(ResearchServices services, Instrument product) {
+        ProductCard.beside(services, product, true);
+    }
+
     private ProductView(ProductDesk desk, Size size, ResearchServices services) {
         super(6);
         this.desk = desk;
@@ -90,11 +103,9 @@ public final class ProductView extends VBox implements AutoCloseable {
         title.setId("product-title");
         title.getStyleClass().add("heading");
         title.setMinHeight(Region.USE_PREF_SIZE);
-        sentence.setId("product-sentence");
-        sentence.getStyleClass().add("product-sentence");
-        sentence.setWrapText(true);
-        sentence.setMinHeight(Region.USE_PREF_SIZE);
-        question = desk == null ? null : new UnderlyingQuestion(desk.links(), desk.overview(), desk.worker(), "product");
+        sentences = new ProductSentences(size == Size.LINE ? LINES : Integer.MAX_VALUE);
+        if (size == Size.LINE) sentences.setPrefWidth(LINE_WIDTH);
+        question = desk == null || size == Size.LINE ? null : new UnderlyingQuestion(desk.links(), desk.overview(), desk.worker(), "product");
         reassign.setId("product-change");
         reassign.setOnAction(event -> question.correct());
         Region between = new Region();
@@ -102,9 +113,11 @@ public final class ProductView extends VBox implements AutoCloseable {
         HBox head = new HBox(6, title, between, reassign);
         head.setAlignment(Pos.CENTER_LEFT);
         outlook.getStyleClass().add("product-outlook");
-        getChildren().addAll(head, sentence);
+        if (size != Size.LINE) getChildren().add(head);
+        else getStyleClass().add("product-line");
+        getChildren().add(sentences);
         if (question != null) getChildren().add(question);
-        getChildren().add(figures);
+        if (size != Size.LINE) getChildren().add(figures);
         if (size == Size.FULL) getChildren().addAll(outlook, whatIf);
         if (succession != null) getChildren().add(succession);
         gone(this);
@@ -116,6 +129,7 @@ public final class ProductView extends VBox implements AutoCloseable {
         stop();
         shown = instrument;
         picture = null;
+        sentences.another();
         if (question != null) question.show(null);
         if (instrument == null || desk == null || desk.links().find(instrument).state() == State.ITSELF) {
             gone(this);
@@ -171,10 +185,18 @@ public final class ProductView extends VBox implements AutoCloseable {
     void paint(ProductPicture next) {
         picture = next;
         ProductLink link = next.situation().link();
-        visible(this, link.product());
-        if (!link.product()) return;
+        visible(this, link.product() && (size != Size.LINE || !next.sentences().isEmpty()));
+        if (!isVisible()) return;
+        // Of something in the depot they tell its value, what it has brought and what it costs each day.
+        boolean held = next.situation().holding().isPresent();
+        Confidential.mark(held, sentences, figures, outlook, whatIf);
+        if (succession != null) Confidential.mark(held, succession);
+        if (size == Size.LINE) {
+            sentences.show(next.sentences(), next.description());
+            return;
+        }
         text(title, next.title(), next.description());
-        text(sentence, next.sentence().isEmpty() ? next.situation().gap() : next.sentence(), "");
+        sentences.show(next.sentences().isEmpty() ? List.of(next.situation().gap()) : next.sentences(), "");
         // Nobody could tell what moves it: the user is asked at once. A wrong answer is changed on the full view.
         if (question != null) question.show(link);
         visible(reassign, size == Size.FULL && link.known());
@@ -259,15 +281,8 @@ public final class ProductView extends VBox implements AutoCloseable {
 
     static void show(Label label, Figure figure) {
         text(label, figure.text(), figure.explanation());
-        tone(label, figure.tone());
+        StyleSwitch.move(label, figure.tone());
         label.pseudoClassStateChanged(MISSING, figure.missing());
-    }
-
-    private static void tone(Label label, int tone) {
-        String wanted = tone > 0 ? "price-up" : tone < 0 ? "price-down" : "";
-        if (!wanted.isEmpty() && label.getStyleClass().contains(wanted)) return;
-        label.getStyleClass().removeAll("price-up", "price-down");
-        if (!wanted.isEmpty()) label.getStyleClass().add(wanted);
     }
 
     /** Changes only what is different, so that nothing is laid out again every second. */

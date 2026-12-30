@@ -90,12 +90,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final Label candleValues = new Label();
     private final Label candleExtra = new Label();
     private boolean volumeHasData = true;
-    private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Instrument suchen …");
+    private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Wertpapier suchen …");
     /** The price row; whatever does not fit in a narrow window leaves it whole, the quick access first. */
     private final demo.ui.fx.ui.FitRow header = new demo.ui.fx.ui.FitRow(8);
     /** Quick access: the drawing tools used last, next to the tool buttons. */
     private final javafx.scene.layout.HBox recentTools = new javafx.scene.layout.HBox(2);
-    private final demo.ui.fx.ui.ValueChip instrumentChip = new demo.ui.fx.ui.ValueChip("Instrument");
+    private final demo.ui.fx.ui.ValueChip instrumentChip = new demo.ui.fx.ui.ValueChip("Wertpapier");
     private final demo.ui.fx.ui.ValueChip periodChip = new demo.ui.fx.ui.ValueChip("Intervall");
     private final demo.ui.fx.ui.ValueChip venueChip = new demo.ui.fx.ui.ValueChip("Handelsplatz");
     private final ToggleGroup rangePills = new ToggleGroup();
@@ -294,14 +294,18 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Drawings of all charts share one file and one cache, so two chart windows never overwrite each other. */
     private static com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore;
+    private static java.nio.file.Path sharedDrawingFile;
 
     /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
     private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     /** What is drawn into the charts; an alarm on a drawn line looks it up there. */
     public static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
-        if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
-                AiTraderApplication.dataDirectory().resolve("drawings.json"));
+        java.nio.file.Path file = AiTraderApplication.dataDirectory().resolve("drawings.json");
+        if (!file.equals(sharedDrawingFile)) {
+            sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(file);
+            sharedDrawingFile = file;
+        }
         return sharedDrawingStore;
     }
 
@@ -422,7 +426,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         footer.getChildren().addAll(pillSlot, status, grow, valuesSlot, extraSlot, growRight, contributionSlot, periodSlot, venueSlot, musicSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
-        chart.setPlaceholder("Kein Instrument ausgewählt");
+        chart.setPlaceholder("Kein Wertpapier ausgewählt");
         chart.setCaption("");
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
         contributionPane.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
@@ -795,6 +799,16 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * @param price the price under the mouse, or null below the price area
      */
     public record DrawingSpot(com.aresstack.aitrader.analysis.drawing.Drawing drawing, java.math.BigDecimal price, double screenX, double screenY) {
+    }
+
+    /** The security the chart shows now; null while it shows none. */
+    public Instrument instrument() {
+        return picker.instrument();
+    }
+
+    /** Where its prices come from; null while no venue is chosen. */
+    public Listing listing() {
+        return picker.listing();
     }
 
     private java.util.function.Function<DrawingSpot, List<MenuItem>> drawingActions = spot -> List.of();
@@ -1353,11 +1367,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             return items;
         });
         picker.instrumentProperty().addListener((observable, oldValue, value) -> {
-            instrumentChip.setValue(value == null ? "Instrument" : value.name());
+            instrumentChip.setValue(value == null ? "Wertpapier" : value.name());
             lookUpIndex(value);
             if (value != null && !value.name().isBlank() && !value.name().equals(search.getText())) search.setText(value.name());
         });
-        instrumentChip.setValue("Instrument");
+        instrumentChip.setValue("Wertpapier");
         venueChip.setItems(() -> {
             List<MenuItem> items = new ArrayList<>();
             for (Listing candidate : picker.listings()) {
@@ -1587,6 +1601,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         // Every other listing of the instrument stays choosable.
         if (listing != null) picker.showListingWithAlternatives(instrument, listing, venueChosen);
         else picker.showInstrument(instrument);
+    }
+
+    /** Where the prices on screen come from: the venue handed over, the best one for charts or the one the user picked. */
+    public javafx.beans.property.ReadOnlyObjectProperty<Listing> venueProperty() {
+        return picker.listingProperty();
     }
 
     /** Hide the free-text search when the chart is linked to a selection group. */
@@ -2254,7 +2273,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Build the widget options menu like the original chart: renderer, volume, range and interval. */
     public List<MenuItem> optionsMenu() {
         List<MenuItem> items = new ArrayList<>();
-        MenuItem choose = new MenuItem("Instrument wählen…");
+        MenuItem choose = new MenuItem("Wertpapier wählen…");
         choose.setOnAction(event -> search.textField().requestFocus());
         items.add(choose);
         items.add(new SeparatorMenuItem());
@@ -2633,7 +2652,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (listing == null) {
             comparison.cleared();
             happened.cleared();
-            chart.setPlaceholder(waitingListing == null ? "Kein Instrument ausgewählt" : WAITING);
+            chart.setPlaceholder(waitingListing == null ? "Kein Wertpapier ausgewählt" : WAITING);
             // Still waiting for the login, e.g. after another range was chosen: what is remembered for that one.
             if (waitingListing != null) showRemembered(waitingListing);
             return;

@@ -2,6 +2,7 @@ package demo.ui.fx.research.school;
 
 import com.aresstack.aitrader.domain.school.LessonStep;
 import demo.ui.fx.toolwindow.Icons;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -38,7 +39,7 @@ final class QuestionCard extends VBox {
         if (!ask.isEmpty()) getChildren().add(Article.words(ask, "question"));
         for (int index = 0; index < choices.size(); index++) {
             int answer = index;
-            Button button = new Button();
+            Button button = new Answer();
             button.getStyleClass().add("answer");
             button.setMaxWidth(Double.MAX_VALUE);
             Label text = Article.words(choices.get(index), "answer-text");
@@ -115,6 +116,19 @@ final class QuestionCard extends VBox {
             sign(answers.get(index)).getChildren().setAll(Icons.of(Icons.CHECK, 12));
         }
         return this;
+    }
+
+    /** An answer over two lines is higher: a button asks its graphic for the height of one line only, whatever its width. */
+    private static final class Answer extends Button {
+        @Override public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            double inside = (width < 0 ? getWidth() : width) - snappedLeftInset() - snappedRightInset();
+            return inside <= 0 || getGraphic() == null ? super.computePrefHeight(width)
+                    : snappedTopInset() + snapSizeY(getGraphic().prefHeight(inside)) + snappedBottomInset();
+        }
     }
 
     private static StackPane sign(VBox answer) {

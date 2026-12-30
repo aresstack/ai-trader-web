@@ -7,12 +7,14 @@ import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.ideas.IdeaFacts;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.application.trading.derivative.InterestRateSource;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -128,5 +130,9 @@ final class MarketFacts implements IdeaFacts {
 
     @Override public OptionalDouble rate(String currency, int days) {
         return interest.rate(currency, LocalDate.now(clock), days).known().map(rate -> OptionalDouble.of(rate.doubleValue())).orElse(OptionalDouble.empty());
+    }
+
+    @Override public Optional<VolatilityProfile> fluctuation(IdeaSecurity security) {
+        return security.isin().isEmpty() ? Optional.empty() : services.find(SecurityStatistics.class).flatMap(statistics -> statistics.volatility(security.isin()));
     }
 }

@@ -1,6 +1,7 @@
 package demo.ui.fx.chart;
 
 import com.aresstack.aitrader.analysis.drawing.AttributePrompt;
+import com.aresstack.aitrader.analysis.drawing.ChanceRiskTool;
 import com.aresstack.aitrader.analysis.drawing.ChartPoint;
 import com.aresstack.aitrader.analysis.drawing.ChartProjection;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.analysis.drawing.DrawingShape;
 import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
 import com.aresstack.aitrader.analysis.drawing.DrawingTool;
 import com.aresstack.aitrader.analysis.drawing.DrawingTools;
+import com.aresstack.aitrader.application.chart.PriceLines.Kind;
 import javafx.geometry.VPos;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.GraphicsContext;
@@ -56,7 +58,13 @@ public final class DrawingLayer {
     // Editing: the drawing as it was when the drag began and the handle being dragged (-1 = body).
     private Drawing original;
     private int handle;
+    private DrawingTool.Edge edge;
     private boolean changed;
+    /** The drawing with prices of its own under the mouse; their labels show as long as it stays there. */
+    private String pointedId;
+    /** Where the last pass wrote these labels: left, top, right, bottom. */
+    private final List<double[]> tags = new ArrayList<>();
+    private boolean dark;
 
     public DrawingLayer(DrawingTools tools) {
         this.tools = tools;
@@ -123,6 +131,15 @@ public final class DrawingLayer {
 
     public Optional<Drawing> selected() {
         return drawings.stream().filter(drawing -> drawing.id().equals(selectedId)).findFirst();
+    }
+
+    /** What the user is busy with: the drawing under construction, else the selected one. */
+    public Optional<Drawing> inHand() {
+        return pending != null ? Optional.of(pending) : selected();
+    }
+
+    void setDark(boolean value) {
+        dark = value;
     }
 
     public void select(String id) {
@@ -217,7 +234,7 @@ public final class DrawingLayer {
             return true;
         }
         Optional<DrawingHitTest.Hit> hit = hitTest.at(drawings, selectedId, projection, x, y);
-        boolean editSelected = hit.isPresent() && hit.get().onHandle();
+        boolean editSelected = hit.isPresent() && hit.get().onHandle() && hit.get().drawing().id().equals(selectedId);
         if (activeTool != null && !editSelected) {
             start(projection.point(x, y), projection);
             return true;
@@ -229,6 +246,7 @@ public final class DrawingLayer {
         selectedId = hit.get().drawing().id();
         original = hit.get().drawing();
         handle = hit.get().handle();
+        edge = hit.get().edge();
         changed = false;
         return true;
     }
@@ -249,7 +267,8 @@ public final class DrawingLayer {
             return;
         }
         if (original == null) return;
-        Drawing moved = handle >= 0 ? editing.moveHandle(original, handle, x, y, projection)
+        Drawing moved = edge != null ? editing.moveEdge(original, edge, x - pressX, y - pressY, projection)
+                : handle >= 0 ? editing.moveHandle(original, handle, x, y, projection)
                 : editing.move(original, x - pressX, y - pressY, projection);
         changed = changed || Math.hypot(x - pressX, y - pressY) >= 1;
         replace(moved);
@@ -261,6 +280,9 @@ public final class DrawingLayer {
             if (tool != null && tool.anchorCount() == 0) {
                 if (pending.anchors().size() > 1) commit(projection);
                 else pending = null;
+            } else if (tool != null && tool.oneGesture()) {
+                moveFloatingAnchor(x, y, projection);
+                commit(projection);
             } else if (Math.hypot(x - pressX, y - pressY) >= DRAG_THRESHOLD) {
                 // Press-drag-release places the anchor; a plain click leaves it floating until the next click.
                 fixFloatingAnchor(projection.point(x, y), projection);
@@ -289,7 +311,29 @@ public final class DrawingLayer {
         if (activeTool != null || pending != null) return Cursor.CROSSHAIR;
         Optional<DrawingHitTest.Hit> hit = hitTest.at(drawings, selectedId, projection, x, y);
         if (hit.isEmpty()) return Cursor.DEFAULT;
-        return hit.get().onHandle() ? Cursor.MOVE : Cursor.HAND;
+        DrawingTool.Edge under = hit.get().edge();
+        return under != null ? under.sideways() ? Cursor.H_RESIZE : Cursor.V_RESIZE : hit.get().onHandle() ? Cursor.MOVE : Cursor.HAND;
+    }
+
+    /** The mouse is here now, or outside the prices: the drawing under it whose prices are to be named, if it has any. */
+    void point(double x, double y, ChartProjection projection) {
+        pointedId = projection == null || activeTool != null || pending != null ? null
+                : hitTest.at(drawings, selectedId, projection, x, y).map(DrawingHitTest.Hit::drawing)
+                .filter(drawing -> ChanceRiskTool.levels(drawing).isPresent()).map(Drawing::id).orElse(null);
+    }
+
+    /** The rectangle a drawing fills in the picture: left, top, right, bottom; null when there is no such drawing or nothing of it to see. */
+    double[] area(String id, ChartProjection projection) {
+        Drawing drawing = drawings.stream().filter(found -> found.id().equals(id)).findFirst().orElse(null);
+        DrawingTool tool = drawing == null ? null : toolOf(drawing);
+        return tool == null ? null : DrawingShape.around(tool.shapes(drawing, projection)).orElse(null);
+    }
+
+    /** The exact price of the edge under a pixel, e.g. of a stop, for a menu that offers something at that price; empty without one. */
+    Optional<Double> priceAt(double x, double y, ChartProjection projection) {
+        return hitTest.at(drawings, selectedId, projection, x, y)
+                .filter(hit -> hit.edge() != null ? !hit.edge().sideways() : hit.onHandle() && ChanceRiskTool.ID.equals(hit.drawing().tool()))
+                .map(hit -> hit.drawing().anchor(hit.handle()).price());
     }
 
     private void start(ChartPoint point, ChartProjection projection) {
@@ -327,7 +371,9 @@ public final class DrawingLayer {
         pending = null;
         DrawingTool tool = toolOf(drawing);
         if (tool == null) return;
-        if (tool.anchorCount() > 1) {
+        // Whoever draws a plan goes on with this one, not with a second.
+        if (tool.oneGesture()) setActiveTool(null);
+        else if (tool.anchorCount() > 1) {
             // Let the tool normalise its last anchor, e.g. a channel centres its width handle.
             int last = drawing.anchors().size() - 1;
             ChartPoint point = drawing.anchor(last);
@@ -432,6 +478,16 @@ public final class DrawingLayer {
                     graphics.setFill(colour.deriveColor(0, 1, 1, 0.08));
                     graphics.fillPolygon(xs, ys, xs.length);
                 }
+                case DrawingShape.Zone zone -> {
+                    graphics.setFill(colour(zone.role()).deriveColor(0, 1, 1, busy(drawing) ? 0.17 : 0.11));
+                    graphics.fillRect(zone.x(), zone.y(), zone.width(), zone.height());
+                }
+                case DrawingShape.Level level -> {
+                    graphics.setStroke(colour(level.role()));
+                    graphics.setLineWidth(busy(drawing) ? 1.5 : 1);
+                    graphics.setLineDashes((double[]) null);
+                    graphics.strokeLine(level.x1(), ChartPlot.snap(level.y()), level.x2(), ChartPlot.snap(level.y()));
+                }
                 case DrawingShape.Text text -> {
                     graphics.setFill(colour);
                     graphics.setFont(LABEL);
@@ -449,7 +505,7 @@ public final class DrawingLayer {
                               Color themeColour, Color background) {
         DrawingTool tool = toolOf(drawing);
         if (tool == null) return;
-        Color colour = colour(drawing.style(), themeColour);
+        Color colour = tool.styled() ? colour(drawing.style(), themeColour) : colour(DrawingShape.Role.ENTRY);
         graphics.setLineDashes((double[]) null);
         graphics.setLineWidth(1.5);
         List<DrawingShape.Point> handles = tool.handles(drawing, projection);
@@ -460,6 +516,59 @@ public final class DrawingLayer {
             graphics.strokeRect(point.x() - HANDLE / 2, point.y() - HANDLE / 2, HANDLE, HANDLE);
         }
         graphics.setLineWidth(1);
+    }
+
+    /** Taken in hand: made, changed or selected right now. */
+    private boolean busy(Drawing drawing) {
+        return pending != null ? pending.id().equals(drawing.id()) : drawing.id().equals(selectedId);
+    }
+
+    /** The colours the price lines of a trade have everywhere. */
+    private Color colour(DrawingShape.Role role) {
+        return PriceLineLayer.colour(kind(role), dark);
+    }
+
+    private static Kind kind(DrawingShape.Role role) {
+        return switch (role) {
+            case ENTRY -> Kind.ENTRY;
+            case STOP -> Kind.STOP;
+            case TARGET -> Kind.TARGET;
+        };
+    }
+
+    /** The trade whose prices are named: the one in hand, else the one under the mouse; as far as it is in the picture. */
+    private Optional<Drawing> named(ChartProjection projection) {
+        return (pending != null ? Optional.of(pending) : selected().filter(drawing -> ChanceRiskTool.ID.equals(drawing.tool()))
+                .or(() -> drawings.stream().filter(drawing -> drawing.id().equals(pointedId)).findFirst()))
+                .filter(drawing -> ChanceRiskTool.ID.equals(drawing.tool())).map(drawing -> ChanceRiskTool.whole(drawing, projection))
+                .filter(drawing -> ChanceRiskTool.box(drawing, projection).filter(box -> box.right() >= projection.left() && box.left() <= projection.right()).isPresent());
+    }
+
+    /** The prices {@link #drawHover} writes at the axis. */
+    List<Double> namedPrices(ChartProjection projection) {
+        return named(projection).flatMap(ChanceRiskTool::levels).map(levels -> List.of(levels.entry(), levels.stop(), levels.target())).orElse(List.of());
+    }
+
+    /** What lies over the picture: the prices of the trade in hand or under the mouse, at its edges and on the axis. */
+    void drawHover(GraphicsContext graphics, ChartPlot plot, ChartProjection projection) {
+        tags.clear();
+        Drawing whole = named(projection).orElse(null);
+        if (whole == null) return;
+        ChanceRiskTool.Box box = ChanceRiskTool.box(whole, projection).orElseThrow();
+        ChanceRiskTool.Levels levels = ChanceRiskTool.levels(whole).orElseThrow();
+        double middle = Math.max(plot.left(), box.left()) / 2 + Math.min(plot.right(), box.right()) / 2;
+        tags.addAll(PriceLineLayer.name(graphics, plot, Kind.ENTRY, PriceLineLayer.name(Kind.ENTRY), levels.entry(), middle));
+        for (Kind kind : List.of(Kind.TARGET, Kind.STOP)) {
+            double price = kind == Kind.STOP ? levels.stop() : levels.target();
+            double percent = (price / levels.entry() - 1) * 100;
+            tags.addAll(PriceLineLayer.name(graphics, plot, kind, PriceLineLayer.name(kind)
+                    + String.format(java.util.Locale.GERMANY, " %s%.1f %%", percent < 0 ? "−" : "+", Math.abs(percent)), price, middle));
+        }
+    }
+
+    /** Where the picture names the prices of a trade right now: what the user means to buy is nobody else's business. */
+    List<double[]> tags() {
+        return List.copyOf(tags);
     }
 
     static Color colour(DrawingStyle style, Color themeColour) {

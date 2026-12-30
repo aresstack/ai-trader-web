@@ -46,12 +46,17 @@ public interface Evidence {
         }
     }
 
-    /** At least {@code sessions} trading days when the source has them; empty when it does not know the security. */
+    /** The closes of about {@code sessions} trading days that are over, when the source has them; empty when it does not know the security. */
     Optional<Prices> prices(Hypothesis.Security security, int sessions);
+
+    /** The newest trading day that is over at the security's home market, whether or not anybody has its close; empty when that is not known. Answers at once. */
+    default Optional<LocalDate> closed(Hypothesis.Security security) {
+        return Optional.empty();
+    }
 
     Headlines headlines(Instant since);
 
-    /** The newest collected fundamentals; empty when none were ever collected for the security. */
+    /** The company's figures, read now when nobody has yet or they are too old; empty when there are none to be had. */
     Optional<SecurityFundamentals> fundamentals(String isin);
 
     /** A source of nothing: every report then consists of data gaps. */

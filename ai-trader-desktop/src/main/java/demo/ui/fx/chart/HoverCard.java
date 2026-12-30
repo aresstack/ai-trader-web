@@ -30,6 +30,8 @@ final class HoverCard {
     private double width;
     private double height = PADDING;
     private boolean gap;
+    /** Where it was painted last: left, top, right, bottom. */
+    private double[] box;
 
     void small(String text) {
         add(text, Role.SMALL);
@@ -107,6 +109,10 @@ final class HoverCard {
         return measure.getLayoutBounds().getWidth();
     }
 
+    double[] box() {
+        return box;
+    }
+
     /** With its lower edge at {@code bottom} where there is room, centred at {@code x}, always inside the plot. */
     void draw(GraphicsContext graphics, ChartPlot plot, double x, double bottom) {
         if (lines.isEmpty()) return;
@@ -114,6 +120,7 @@ final class HoverCard {
         double tall = height + PADDING - 2;
         double left = Math.max(plot.left(), Math.min(plot.right() - whole, x - whole / 2));
         double top = Math.max(2, bottom - tall);
+        box = new double[] {left, top, left + whole, top + tall};
         ChartColours colours = plot.colours();
         graphics.setFill(colours.box());
         graphics.fillRoundRect(left, top, whole, tall, 6, 6);

@@ -65,6 +65,29 @@ class ToolOfferTest {
     }
 
     @Test
+    void aWordCountsInsideOthersUnlessItIsShortOrHasToStandAlone() {
+        ToolTopic topic = ToolTopic.of("product", "", "", "muster", "rsi", "=Schein", "wie oft").and(ToolTopic.of("product", "", "", "=Scheine"));
+        assertEquals(1, topic.meant("Ist das ein Umkehrmuster?"));
+        assertEquals(1, topic.meant("Welcher Schein ist besser?"));
+        assertEquals(1, topic.meant("Habe ich Scheine?"));
+        assertEquals(1, topic.meant("RSI?"));
+        assertEquals(0, topic.meant("Wahrscheinlich steht das kursiv da, so scheint es."));
+        assertEquals(1, topic.meant("Wie oft, ungefähr?"));
+    }
+
+    @Test
+    void aStarIsAnyWordAndSmallWordsInBetweenChangeNothing() {
+        ToolTopic topic = ToolTopic.of("school", "", "", "wie * ich", "was ist ein", "halt mich").and(ToolTopic.of("school", "", ""));
+        assertEquals(1, topic.meant("Wie gebe ich eine Order auf?"));
+        assertEquals(0, topic.meant("Irgendwie habe ich das anders in Erinnerung."));
+        assertEquals(0, topic.meant("Wie weit habe ich noch?"), "one word, not two");
+        assertEquals(1, topic.meant("Was ist denn eigentlich ein Put?"));
+        assertEquals(0, topic.meant("Was ist kein Put?"));
+        assertEquals(1, topic.meant("Wie kann denn ich das?"));
+        assertEquals(1, topic.meant("Bitte halt mich fest."));
+    }
+
+    @Test
     void aToolOfAClosedTopicWorksAllTheSameAndOpensIt() throws Exception {
         ToolOffer offer = offer(List.of("world"));
         assertEquals(List.of("view_read", "tools_open", "world_news"), names(offer));

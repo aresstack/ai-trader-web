@@ -67,6 +67,8 @@ public final class AiTraderApplication extends Application {
         // An error can no longer be shown from here on: its dialog would keep the program from ending.
         Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> java.util.logging.Logger.getLogger(AiTraderApplication.class.getName())
                 .log(java.util.logging.Level.WARNING, "While the program was ending, on " + thread.getName(), failure));
+        // A start from now on waits until this run has ended, instead of being sent to a window that is gone.
+        demo.ui.fx.setup.RunningCopy.current().ifPresent(demo.ui.fx.setup.RunningCopy::close);
         // Before the stores are closed that a copy may just be made of.
         if (backups != null) backups.close();
         demo.ui.fx.setup.access.Accesses.use(null);
@@ -320,7 +322,10 @@ public final class AiTraderApplication extends Application {
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);
+        demo.ui.fx.setup.SecondStart.watch(stage, research.find(demo.ui.fx.notify.NoticeCenter.class), java.time.Clock.systemUTC());
         backups.start(context, () -> Platform.runLater(() -> settingsWindow.show(stage, "backup")));
+        // "Etwas stimmt nicht": what an unexpected error leads to, and what the menu offers.
+        demo.ui.fx.setup.report.ProblemReports.attach(mainWindow, stage, context, fxPerspectives, intel.sources(), home, demoMode);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
@@ -539,7 +544,7 @@ public final class AiTraderApplication extends Application {
                         if (stage.getIcons().isEmpty()) failed.add("main window without the program icon");
                         if (!"Smoke".equals(state.name())) failed.add("active perspective is " + state.name());
                         int open = host.active().panels().openPanelCount();
-                        if (open != 2) failed.add("open central panels: " + open + " instead of the two charts of the template");
+                        if (open != 2) failed.add("open central panels: " + open + " instead of the chart and the page about the share");
                         if (!state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)) failed.add("watchlist tool not open");
                         if (perspectives.ids().size() != before + 1) failed.add("perspectives: " + perspectives.ids() + " instead of " + before + " + 1");
                         boolean ok = failed.isEmpty();

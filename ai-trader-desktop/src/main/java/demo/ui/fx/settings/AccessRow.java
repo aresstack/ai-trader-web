@@ -8,8 +8,10 @@ import demo.ui.fx.setup.access.Access.Step;
 import demo.ui.fx.setup.access.AccessState;
 import demo.ui.fx.setup.access.AccessState.Kind;
 import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.InfoSign;
 import demo.ui.fx.ui.KeyPage;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -98,7 +100,8 @@ final class AccessRow extends VBox implements SettingsSection.Described {
         HBox head = new HBox(6, name, new InfoSign(access.offer().help()), between, state, act, more);
         head.setAlignment(Pos.CENTER_LEFT);
         getChildren().addAll(head, about, setUp, problem);
-        watched = List.of(access.observe(() -> Platform.runLater(this::update)), accesses.onOpen(() -> Platform.runLater(this::tryAgain)));
+        watched = List.of(access.observe(() -> Platform.runLater(this::update)), accesses.keePass().observe(() -> Platform.runLater(this::update)),
+                accesses.onOpen(() -> Platform.runLater(this::tryAgain)));
         update();
     }
 
@@ -176,20 +179,40 @@ final class AccessRow extends VBox implements SettingsSection.Described {
         name.setText(offer.name());
         about.setText(offer.purpose() + " · " + offer.price());
         state.setText(now.text());
+        Confidential.mark(amount(state), state);
         state.setTooltip(now.reason().isEmpty() ? null : new Tooltip(now.reason()));
         state.setGraphic(sign(kind));
         state.getStyleClass().remove("access-trouble");
         if (trouble(kind)) state.getStyleClass().add("access-trouble");
-        act.setText(kind == Kind.OFF ? "Einschalten" : access.step().map(Step::name).orElse("Prüfen"));
-        act.setDisable(kind == Kind.CHECKING);
+        // Greyed out while it works, the button keeps the word that was pressed.
+        if (kind != Kind.CHECKING || act.getText().isEmpty()) {
+            act.setText(kind == Kind.OFF ? "Einschalten" : access.step().map(Step::name).orElse("Prüfen"));
+        }
+        act.setDisable(kind == Kind.CHECKING || nothingToCheck(kind));
         more.setVisible(field != null || !offer.pages().isEmpty() || !access.more().isEmpty());
-        // While it is asked, everything below stays as it is.
-        if (kind == Kind.CHECKING) return;
+        // While it is asked, everything below stays as it is, unless the user has something to do meanwhile.
+        if (kind == Kind.CHECKING) {
+            if (!now.reason().isEmpty()) problem.setText(now.reason());
+            return;
+        }
         boolean open = field == null ? kind == Kind.MISSING && !offer.pages().isEmpty()
                 : kind == Kind.MISSING && access.step().isEmpty() || kind == Kind.REFUSED || replacing || !refusal.get().isEmpty();
         if (open && !setUp.isVisible()) setUp.getChildren().setAll(ways(offer.pages()));
         setUp.setVisible(open);
-        problem.setText(!refusal.get().isEmpty() ? refusal.get() : trouble(kind) && (kind != Kind.CLOSED || field == null) ? now.reason() : "");
+        boolean told = kind == Kind.SIGNED_OUT || trouble(kind) && (kind != Kind.CLOSED || field == null);
+        problem.setText(!refusal.get().isEmpty() ? refusal.get() : told ? now.reason() : "");
+        Confidential.mark(amount(problem), problem);
+    }
+
+    /** Nothing has been entered, and a key cannot lie in KeePass either: the field below or the coupling comes first. */
+    private boolean nothingToCheck(Kind kind) {
+        return kind == Kind.MISSING && access.step().isEmpty()
+                && access.entry().map(entry -> !entry.secret() || !accesses.keePass().coupled()).orElse(false);
+    }
+
+    /** Whether it says how much money the user has at a provider. */
+    private static boolean amount(Label said) {
+        return said.getText().indexOf('$') >= 0 || said.getText().indexOf('€') >= 0;
     }
 
     /** The field with the page for the next step beside it; without a field every page. */

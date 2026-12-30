@@ -52,6 +52,8 @@ final class ScriptedMarket extends Clock implements PracticeMarket {
     Money tariff;
     boolean historyDown;
     int historyRequests;
+    /** Listings whose closing prices were asked for, in this order. */
+    final List<String> closesAsked = new ArrayList<>();
 
     static BigDecimal d(String value) {
         return value == null ? null : new BigDecimal(value);
@@ -125,6 +127,7 @@ final class ScriptedMarket extends Clock implements PracticeMarket {
     }
 
     @Override public Optional<List<Candle>> days(Listing listing, LocalDate from) {
+        closesAsked.add(listing.id().value());
         return historyDown ? Optional.empty() : Optional.of(days.getOrDefault(listing.id().value(), List.of()));
     }
 

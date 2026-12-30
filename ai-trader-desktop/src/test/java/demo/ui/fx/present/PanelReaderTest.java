@@ -1,17 +1,30 @@
 package demo.ui.fx.present;
 
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.window.DockPane;
+import demo.ui.fx.window.DockWidget;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Bounds;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -20,6 +33,7 @@ import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -27,9 +41,11 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +54,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -217,11 +234,82 @@ class PanelReaderTest {
         assertEquals(List.of(), done, "pointing presses nothing");
         assertEquals("Hervorgehoben: Zeile 2 in Tabelle: TEST Beta | 3,40", onFx(() -> look(true).point("beta", "")));
         Bounds row = framed(table);
+        Bounds headings = onFx(() -> {
+            Node header = table.lookup(".column-header-background");
+            return header.localToScene(header.getLayoutBounds());
+        });
+        assertTrue(row.getMinY() > headings.getMaxY(), "the row, not the headings above it: " + row + " under " + headings);
         assertEquals("Hervorgehoben: „Kurs“ in Zeile 2: 3,40. Die ganze Zeile: TEST Beta | 3,40", onFx(() -> look(true).point("Zeile 2 > Kurs", "")));
         Bounds cell = framed(table);
         assertTrue(cell.getWidth() < row.getWidth() / 2, "one cell, not the row: " + cell + " in " + row);
         assertTrue(onFx(() -> look(true).point("Zeile 1 > Im Chart ansehen", "")).startsWith("Hervorgehoben: „Im Chart ansehen“ in Zeile 1"));
         assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Hebel", "")));
+    }
+
+    @Test void whatIsOnlyAChoiceIsShownWhereItIsChosen() throws Exception {
+        String said = onFx(() -> look(true).point("Put", ""));
+        assertTrue(said.startsWith("Hervorgehoben: die Einstellung „Art“") && said.endsWith("Dort steht „Put“ zur Wahl."), said);
+        framed(kind);
+        // A name the window does not have: the ones much like it are offered at once.
+        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Höchstes Kursziel", "")));
+        assertEquals("„Höchstes Kursziel“ finde ich in diesem Fenster nicht. Ähnlich heißen: Kursziel, Kurs. view_read zeigt, was es gibt.", unknown.getMessage());
+    }
+
+    @Test void theAnswerSaysWhatBecameOfAnEntry() throws Exception {
+        onFx(() -> {
+            target.setText("70");
+            AdvisorMay.refuses(target, () -> target.getText().startsWith("7") ? "" : "Das ist zu weit weg.");
+            return null;
+        });
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).became("Kursziel", "900", "70", look(true).set("Kursziel", "900"))));
+        assertEquals("„Kursziel“ nimmt „900“ nicht an: Das ist zu weit weg. Es steht wieder auf „70“.", refused.getMessage());
+        assertEquals("70", onFx(target::getText));
+        // The window may show more than was typed into it.
+        String said = onFx(() -> look(true).set("Kursziel", "75"));
+        onFx(() -> {
+            target.setText("75 € (+7 %)");
+            return null;
+        });
+        assertEquals("Kursziel steht jetzt auf „75 € (+7 %)“.", onFx(() -> look(true).became("Kursziel", "75", "70", said)));
+        // Most windows only mark what they do not take.
+        onFx(() -> {
+            AdvisorMay.refuses(target, null);
+            target.getStyleClass().add("invalid");
+            return null;
+        });
+        refused = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).became("Kursziel", "viel", "", "")));
+        assertEquals("„Kursziel“ nimmt „viel“ nicht an. Es steht wieder auf „leer“.", refused.getMessage());
+        assertEquals("Art steht jetzt auf „Put“.", onFx(() -> look(true).became("Art", "Put", "Call", look(true).set("Art", "Put"))));
+    }
+
+    @Test void whatLiesBehindAnotherWindowHasNoFrame() throws Exception {
+        Label sought = new Label("Kursziel 70 €");
+        DockPane desk = onFx(() -> {
+            DockPane all = new DockPane();
+            DockWidget front = new DockWidget("Vorn", new Label("TEST"));
+            all.getChildren().setAll(new DockWidget("Hinten", new StackPane(sought)), front);
+            stage.getScene().setRoot(new StackPane(all));
+            all.getChildren().get(0).resizeRelocate(10, 10, 400, 300);
+            front.resizeRelocate(420, 10, 200, 300);
+            Spotlight.get().show(sought, sought::getLayoutBounds, null);
+            return all;
+        });
+        Bounds whole = framed(sought);
+        onFx(() -> {
+            Node behind = desk.getChildren().get(0), front = desk.getChildren().get(1);
+            front.resizeRelocate(0, 0, 500, 400);
+            Spotlight.get().place();
+            assertNull(Spotlight.get().bounds(), "hidden by the window above it");
+            behind.toFront();
+            Spotlight.get().place();
+            assertEquals(whole, Spotlight.get().bounds(), "there again as soon as it can be seen");
+            front.toFront();
+            Bounds text = sought.localToScene(sought.getLayoutBounds());
+            front.resizeRelocate(text.getCenterX(), 0, 400, 400);
+            Spotlight.get().place();
+            assertEquals(whole.getWidth() / 2, Spotlight.get().bounds().getWidth(), 6, "only the half that can be seen");
+            return null;
+        });
     }
 
     @Test void theFrameGoesRoundWhatWasScrolledTo() throws Exception {
@@ -344,6 +432,121 @@ class PanelReaderTest {
         String style = onFx(() -> more.getItems().get(0).getStyle());
         assertTrue(style == null || style.isEmpty(), "and the mark is gone: " + style);
         assertEquals(List.of(), done);
+    }
+
+    @Test void aSubmenuOpensBesideItsEntryAlsoWhenTheMenuWasMadeAnew() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            MenuItem wanted = new MenuItem("Depot");
+            onFx(() -> more.getItems().setAll(new MenuItem("Drucken …"), new Menu("Fenster", null, new MenuItem("Chart"), wanted)));
+            String said = onFx(() -> look(true).point("Mehr > Fenster > Depot", ""));
+            assertTrue(said.startsWith("Geöffnet: das Menü „Mehr“, hervorgehoben darin: Fenster › Depot"), said);
+            assertTrue(onFx(() -> Window.getWindows().stream().anyMatch(window -> window instanceof ContextMenu open && open.isShowing() && open.getItems().contains(wanted))),
+                    "the submenu is on the screen, time " + (i + 1));
+            onFx(() -> {
+                Spotlight.get().clear();
+                return null;
+            });
+            assertFalse(onFx(() -> Window.getWindows().stream().anyMatch(ContextMenu.class::isInstance)), "and closes with the frame");
+        }
+    }
+
+    @Test void anEntryOfAMenuIsFoundByItsNameAlone() throws Exception {
+        String inWindow = onFx(() -> look(true).point("Drucken", ""));
+        assertTrue(inWindow.startsWith("Geöffnet: das Menü „Mehr“, hervorgehoben darin: Drucken …"), inWindow);
+        onFx(() -> more.getItems().setAll(new MenuItem("Drucken …"), new Menu("Fenster anordnen", null, new MenuItem("Nebeneinander"), new MenuItem("Raster"))));
+        String deeper = onFx(() -> look(true).point("Nebeneinander", ""));
+        assertTrue(deeper.startsWith("Geöffnet: das Menü „Mehr“, hervorgehoben darin: Fenster anordnen › Nebeneinander"), deeper);
+        onFx(() -> {
+            Spotlight.get().clear();
+            return null;
+        });
+        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Untereinander", "")));
+        assertTrue(unknown.getMessage().startsWith("„Untereinander“ finde ich in diesem Fenster nicht."), unknown.getMessage());
+    }
+
+    @Test void aRowOutOfSightShowsOneOfTheTwoFormsOfItsHeadline() throws Exception {
+        ListView<String[]> stories = onFx(() -> {
+            ListView<String[]> list = new ListView<>();
+            list.setCellFactory(unused -> new ListCell<>() {
+                @Override protected void updateItem(String[] item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+                    setGraphic(empty || item == null ? null : new TwoForms(item[0]));
+                }
+            });
+            for (int i = 1; i <= 80; i++) list.getItems().add(new String[] {"TEST Meldung " + i});
+            stage.getScene().setRoot(new StackPane(list));
+            return list;
+        });
+        onFx(() -> {
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            return null;
+        });
+        List<String> rows = onFx(() -> {
+            Grid grid = new PanelReader(List.of(stories)).grids().getFirst();
+            return List.of(grid.row(0).getFirst(), grid.row(70).getFirst());
+        });
+        assertEquals(List.of("TEST Meldung 1", "TEST Meldung 71"), rows);
+    }
+
+    /** A headline over several lines where the row is narrow, in one line where it is wide. */
+    private static final class TwoForms extends Region {
+        private final Label high = new Label(), flat = new Label();
+
+        TwoForms(String text) {
+            high.setText(text);
+            flat.setText(text);
+            getChildren().addAll(high, flat);
+        }
+
+        @Override protected void layoutChildren() {
+            high.setVisible(getWidth() < 300);
+            flat.setVisible(getWidth() >= 300);
+            for (Label label : List.of(high, flat)) label.resizeRelocate(0, 0, getWidth(), 20);
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            return 20;
+        }
+    }
+
+    @Test void findsAnEntryThatJoinsTheMenuOfARowWhenItOpens() throws Exception {
+        ResearchServices services = new ResearchServices();
+        InstrumentActions common = new InstrumentActions();
+        services.provide(InstrumentActions.class, common);
+        common.register("alarm", 200, clicked -> List.of(new MenuItem("Alarm …")));
+        onFx(() -> {
+            table.setRowFactory(unused -> {
+                TableRow<String[]> row = new TableRow<>();
+                ContextMenu menu = new ContextMenu(new MenuItem("Entfernen"));
+                InstrumentActions.attach(services, menu, () -> Optional.of(new InstrumentActions.Target(
+                        new Instrument("TEST1", "TEST Alpha", "Xetra", "EUR"), null, null, PanelKind.WATCHLIST, table)));
+                row.setContextMenu(menu);
+                return row;
+            });
+            table.refresh();
+            return null;
+        });
+        Thread.sleep(200);
+
+        String said = onFx(() -> look(true).point("Zeile 1 > Rechtsklick > Alarm …", ""));
+        assertTrue(said.startsWith("Geöffnet: Rechtsklick auf Zeile 1 in Tabelle, hervorgehoben darin: Alarm …"), said);
+        assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Zeile 1 > Rechtsklick > Verkaufen", "")));
+    }
+
+    @Test void aPictureIsPointedAtByItsDescription() throws Exception {
+        Group portrait = new Group(new Canvas(20, 20));
+        portrait.setAccessibleText("Handelsberater. Kauf und Verkauf");
+        beside(portrait, new Label("Wer hilft wobei?"));
+        assertEquals("Hervorgehoben: „Handelsberater. Kauf und Verkauf“.", onFx(() -> look(true).point("Handelsberater", "")));
+        assertFalse(onFx(() -> look(true).describe(10, 1, "")).contains("Kauf und Verkauf"), "the text of the window stays what it shows");
+        IconButton star = new IconButton(Icons.STAR, "Zu „Meine Werte“ hinzufügen");
+        star.setAccessibleText("Stern: Zu „Meine Werte“ hinzufügen");
+        beside(star, new Label("Kurs von gestern"));
+        assertEquals("Hervorgehoben: „Stern: Zu „Meine Werte“ hinzufügen“.", onFx(() -> look(true).point("Stern:", "")));
+        assertTrue(onFx(() -> look(true).point("Zu „Meine Werte“ hinzufügen", "")).startsWith("Hervorgehoben: der Knopf „Zu „Meine Werte“ hinzufügen“"),
+                "a button keeps the name that says what it does");
     }
 
     @Test void theSecondFieldOfARangeIsCalledByTheCaptionOfTheFirst() throws Exception {

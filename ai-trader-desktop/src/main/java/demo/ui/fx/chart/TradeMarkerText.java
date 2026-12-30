@@ -55,7 +55,7 @@ public final class TradeMarkerText {
         String size = quantity(marker.quantity());
         switch (marker.kind()) {
             case LIMIT_ORDER, STOP_ORDER -> {
-                rows.add((marker.kind() == TradeMarker.Kind.LIMIT_ORDER ? "Limit " : "Stop ") + sideName(marker.side())
+                rows.add((marker.kind() == TradeMarker.Kind.LIMIT_ORDER ? "Limit " : "Stopp ") + sideName(marker.side())
                         + " " + price + (size.isEmpty() ? "" : " · " + size + " Stk. offen"));
                 List<TradeActivity.Order> orders = marker.sources(TradeActivity.Order.class);
                 for (int i = 0; i < Math.min(MAX_DETAIL_ROWS, orders.size()); i++) rows.add(order(orders.get(i)));

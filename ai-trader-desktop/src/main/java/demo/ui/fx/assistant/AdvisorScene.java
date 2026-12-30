@@ -1,6 +1,7 @@
 package demo.ui.fx.assistant;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
+import demo.ui.fx.setup.report.Confidential;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -86,6 +87,7 @@ public final class AdvisorScene extends Pane {
         veil.setVisible(false);
 
         words.setId("advisor-words");
+        Confidential.mark(words);
         wordsScroll.setFitToWidth(true);
         wordsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         wordsScroll.getStyleClass().add("advisor-speech-scroll");

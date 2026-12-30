@@ -9,7 +9,6 @@ import com.aresstack.aitrader.domain.product.ProductText;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.ui.Ui;
 
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -21,9 +20,10 @@ import java.util.Optional;
  * The situation of a product as the words and numbers {@link ProductView} shows. Worked out in the background, because
  * the value of some certificates takes a moment; painting it does not.
  *
- * @param days headings of the {@link #rows}: today and what follows
+ * @param sentences what there is to say, the most important first; none when nothing is known
+ * @param days      headings of the {@link #rows}: today and what follows
  */
-record ProductPicture(ProductSituation situation, String title, String description, String sentence, List<Figure> figures,
+record ProductPicture(ProductSituation situation, String title, String description, List<String> sentences, List<Figure> figures,
                       List<String> days, List<Row> rows) {
     /**
      * What becomes of the product when the underlying moves.
@@ -42,8 +42,13 @@ record ProductPicture(ProductSituation situation, String title, String descripti
         ProductSwitch compared = change != null && change.comparable() && !situation.outlook().isEmpty() ? change : null;
         List<String> days = new ArrayList<>(situation.outlookDays().stream().map(day -> day(day, situation.today())).toList());
         if (compared != null) days.add("mit Wechsel");
-        return new ProductPicture(situation, ProductText.title(situation.link()), ProductText.describe(situation.link()), Ui.unitsKept(ProductText.sentence(situation)),
-                ProductFigures.of(situation), List.copyOf(days), rows(situation, compared));
+        return new ProductPicture(situation, ProductText.title(situation.link()), ProductText.describe(situation.link()),
+                ProductText.sentences(situation).stream().map(ProductPicture::kept).toList(), ProductFigures.of(situation), List.copyOf(days), rows(situation, compared));
+    }
+
+    /** What belongs together stays on one line: "90,00 €", "5 %" and "20. März". */
+    private static String kept(String sentence) {
+        return Ui.unitsKept(sentence).replaceAll("(?<=\\d\\.) (?=\\p{Lu})", "\u00a0");
     }
 
     // ── What if ─────────────────────────────────────────────────
@@ -56,7 +61,7 @@ record ProductPicture(ProductSituation situation, String title, String descripti
             int best = changed.map(value -> values.size() - (row.values().getLast().compareTo(value) >= 0 ? 1 : 0)).orElse(-1);
             if (change != null) values.add(changed.map(value -> changed(value, change, situation)).orElseGet(() -> Figure.of("", "–", "")));
             rows.add(new Row(row.percent() == 0 ? "wie jetzt" : AlertText.signedPercent(row.percent()).replace(",0", ""),
-                    AlertText.price(row.underlying().setScale(2, RoundingMode.HALF_UP), situation.underlyingCurrency()), List.copyOf(values), best));
+                    ProductFigures.underlying(row.underlying(), situation), List.copyOf(values), best));
         }
         return List.copyOf(rows);
     }

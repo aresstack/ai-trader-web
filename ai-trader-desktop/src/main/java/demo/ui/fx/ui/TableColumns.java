@@ -116,6 +116,7 @@ public final class TableColumns {
     private boolean measured;
     private boolean fresh = true;
     private boolean userActs;
+    private boolean settling;
     private double room;
     private double overhead = 11;
     private Runnable userChange = () -> {
@@ -367,9 +368,10 @@ public final class TableColumns {
         userChange.run();
     }
 
-    /** Switch a column on or off as the application's own decision, e.g. for another kind of result; nothing is remembered. */
-    public void show(TableColumnBase<?, ?> column, boolean wanted) {
+    /** Switch a column on or off as the application's own decision, e.g. for another kind of result; nothing is remembered. One the user has switched off stays off. */
+    public void show(TableColumnBase<?, ?> column, boolean show) {
         Spec spec = spec(column);
+        boolean wanted = show && !store.load().hidden().contains(nameOf(column));
         if (spec.known && spec.wanted == wanted) return;
         spec.known = true;
         spec.wanted = wanted;
@@ -656,7 +658,23 @@ public final class TableColumns {
         double[] widths = share(fits(shown, newRoom), newRoom);
         room = newRoom;
         for (int k = 0; k < widths.length; k++) width.accept(shown.get(k), widths[k]);
+        settle();
         return true;
+    }
+
+    /**
+     * JavaFX drops a request for a new layout that comes up while the panes around are being arranged, as it does when the
+     * upright scroll bar appears and takes its width from the columns. The rows would keep their old width then, cut off
+     * at the edge and with a sideways scroll bar that has nothing to scroll. A table still waiting afterwards asks again.
+     */
+    private void settle() {
+        if (settling) return;
+        settling = true;
+        Platform.runLater(() -> {
+            settling = false;
+            javafx.scene.Parent rows = table.lookup(".virtual-flow") instanceof javafx.scene.Parent flow ? flow : table;
+            if (rows.isNeedsLayout() || table.isNeedsLayout()) rows.requestLayout();
+        });
     }
 
     /** The divider follows the mouse; the columns to its right share what is left, those to its left stay as they are. */

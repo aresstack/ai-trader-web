@@ -121,6 +121,7 @@ public final class AlertsFeature {
                 context.listingPreference(), setup.environment().worker(), clock).register(setup.tools());
         PositionAlarms positions = new PositionAlarms(desk, market, supplies::links, listing -> spot(context, listing).map(Spot::price),
                 () -> setup.services().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard).horizon().tradingDays(), clock);
+        setup.services().provide(PositionAlarms.class, positions);
         setup.services().provide(PositionOffers.class, offers(context, new PositionOffers(positions, desk, center::mention, places::chart, setup.environment().worker(), clock)));
         watch.start(() -> supplies.followOrders(desk));
     }

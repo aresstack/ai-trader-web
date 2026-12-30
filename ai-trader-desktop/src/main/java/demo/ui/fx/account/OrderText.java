@@ -52,7 +52,7 @@ public final class OrderText {
         if (order.status() == OrderLifecycleStatus.FILLED && order.averageExecutionPrice() != null) return price(order.averageExecutionPrice());
         if (order.limit() != null && order.stop() != null) return price(order.limit()) + " / " + price(order.stop());
         if (order.limit() != null) return "Limit " + price(order.limit());
-        if (order.stop() != null) return "Stop " + price(order.stop());
+        if (order.stop() != null) return "Stopp " + price(order.stop());
         if (order.status() == OrderLifecycleStatus.FILLED) return MISSING;
         return "market".equalsIgnoreCase(order.type()) ? "Market" : text(order.type());
     }

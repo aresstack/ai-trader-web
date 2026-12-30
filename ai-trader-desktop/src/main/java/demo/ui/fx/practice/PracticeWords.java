@@ -96,16 +96,16 @@ public final class PracticeWords {
         return OrderText.price(value) + (value == null || currency == null || currency.isBlank() ? "" : " " + (currency.equalsIgnoreCase("EUR") ? "€" : currency));
     }
 
-    /** The price conditions of an order, e.g. "Limit 120,00 €" or "Stop 110,00 €, dann Limit 109,50 €". */
+    /** The price conditions of an order, e.g. "Limit 120,00 €" or "Stopp 110,00 €, dann Limit 109,50 €". */
     static String conditions(OrderDraft.Type type, BigDecimal limit, BigDecimal stop, TrailingOffset trailing, String currency) {
         return switch (type) {
             case MARKET -> "zum nächsten Kurs";
             case LIMIT -> "Limit " + price(limit, currency);
-            case STOP -> "Stop " + price(stop, currency);
-            case STOP_LIMIT -> "Stop " + price(stop, currency) + ", dann Limit " + price(limit, currency);
+            case STOP -> "Stopp " + price(stop, currency);
+            case STOP_LIMIT -> "Stopp " + price(stop, currency) + ", dann Limit " + price(limit, currency);
             case TRAILING_STOP -> "Trailing-Stop mit " + (trailing == null ? "–" : trailing.unit() == TrailingOffset.Unit.PERCENT
                     ? OrderText.quantity(trailing.amount()) + " %" : price(trailing.amount(), currency)) + " Abstand";
-            case OCO -> "Limit " + price(limit, currency) + " oder Stop " + price(stop, currency);
+            case OCO -> "Limit " + price(limit, currency) + " oder Stopp " + price(stop, currency);
         };
     }
 
@@ -193,7 +193,8 @@ public final class PracticeWords {
             case FILLED -> executed(broker, account, order);
             case WORKING, DORMANT -> (result.preview().operation() == OrderOperation.CHANGE ? "Order geändert." : "Order angenommen.")
                     + (order.waitingFor().isBlank() ? "" : " " + order.waitingFor());
-            case CANCELLED, EXPIRED, EXPIRED_IMMEDIATE, REJECTED -> "Nicht ausgeführt." + (order.waitingFor().isBlank() ? "" : " " + order.waitingFor());
+            case CANCELLED, EXPIRED, EXPIRED_IMMEDIATE, REJECTED -> order.fills().isEmpty()
+                    ? "Nicht ausgeführt." + (order.waitingFor().isBlank() ? "" : " " + order.waitingFor()) : executed(broker, account, order);
         };
     }
 
@@ -218,7 +219,9 @@ public final class PracticeWords {
                 + price(fill.price(), order.terms().listing().currency());
         Optional<PracticeBooking> booking = broker.bookings(account).stream().filter(line -> line.id().equals(fill.bookingId())).findFirst();
         if (booking.isPresent()) text += ", Gebühr " + euros(booking.get().fee());
-        return text + broker.resultOf(account, fill.bookingId()).map(result -> ", Ergebnis " + signed(result)).orElse("") + ".";
+        BigDecimal missing = order.terms().quantity().subtract(fill.quantity());
+        return text + broker.resultOf(account, fill.bookingId()).map(result -> ", Ergebnis " + signed(result)).orElse("") + "."
+                + (missing.signum() > 0 ? " Mehr gab es zu diesem Preis nicht, der Rest ist verfallen (" + pieces(missing) + ")." : "");
     }
 
     /** What is special about a booking: that it was caught up from the candles, or that nobody confirmed its fee. */

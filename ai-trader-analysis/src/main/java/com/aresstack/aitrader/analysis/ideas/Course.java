@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaStock;
 import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.evidence.ExpectedFluctuation;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -29,6 +30,8 @@ final class Course {
     final double[] sma200;
     final double[] atr;
     final double[] rsi;
+    /** How much the security was expected to fluctuate, which is what a warrant is priced by; NaN for the first days. */
+    final float[] expected;
 
     private Course(List<DailyBar> bars) {
         this.bars = bars;
@@ -38,12 +41,14 @@ final class Course {
         low = new double[size];
         close = new double[size];
         volume = new double[size];
+        float[] closes = new float[size];
         for (int i = 0; i < size; i++) {
             DailyBar bar = bars.get(i);
             open[i] = bar.open().doubleValue();
             high[i] = bar.high().doubleValue();
             low[i] = bar.low().doubleValue();
             close[i] = bar.close().doubleValue();
+            closes[i] = (float) close[i];
             volume[i] = bar.volume() == null ? Double.NaN : bar.volume().doubleValue();
         }
         sma20 = average(close, 20);
@@ -51,6 +56,7 @@ final class Course {
         sma200 = average(close, LONG);
         atr = trueRange(high, low, close, 14);
         rsi = strength(close, 14);
+        expected = ExpectedFluctuation.of(closes);
     }
 
     /** The course of a security, computed once per run however many rules look at it. */

@@ -56,7 +56,8 @@ public final class ViewTools {
                                         + "indices, sectors; or the name of a perspective.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("instrument", "Name, WKN or ISIN of the security the window shall "
-                                        + "show. Only for kinds that show one security.", DeskTool.Kind.TEXT, false)),
+                                        + "show. Only for kinds that show one security, and for trade_plan, strategies and pullbacks.",
+                                        DeskTool.Kind.TEXT, false)),
                         arguments -> DeskToolResult.text(tools.open(text(arguments, "kind"), text(arguments, "instrument")))))
                 .register(new DeskTool("view_window",
                         "Arrange a window for the user: close it, maximise it, restore its size, or minimise it. Close "
@@ -148,11 +149,12 @@ public final class ViewTools {
                 text.append("  ").append(kind.id()).append(" · ").append(kind.label());
                 if (kind != kind.window()) text.append(" · ein Reiter im Fenster ").append(kind.window().label());
                 else if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
+                else if (Stagehand.aboutOne(kind)) text.append(" · auch zu einem Wertpapier");
                 text.append('\n');
             }
-            text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Instrument, beide auch für view_set. "
+            text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Wertpapier, beide auch für view_set. "
                     + "Verknüpft mit dem aktiven Fenster zeigt es das Wertpapier, mit dem der Nutzer gerade arbeitet, in einer Farbe dasselbe wie "
-                    + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Instrument eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
+                    + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Wertpapier eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
             text.append("Am Rahmen jedes Fensters stehen Optionen (ein Menü), Aktualisieren, Abdocken, Maximieren, "
                     + "Minimieren und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
             text.append("Das Hauptfenster selbst (Menü, Suche, Perspektiven, Seitenleisten, Statusleiste) heißt für view_read und view_point ")
@@ -193,10 +195,14 @@ public final class ViewTools {
         String id = hands.open(kind, instrument);
         String name = Stagehand.onFx(() -> {
             WorkspaceState state = perspectives.active().state();
-            return hands.security(state, state.panel(id).orElseThrow()).map(shown -> " mit " + shown).orElse("");
+            // One that belongs to no group of linked windows still says in its title what it is about, e.g. the trade plan.
+            return hands.security(state, state.panel(id).orElseThrow()).map(shown -> " (" + known.label() + ") mit " + shown)
+                    .orElseGet(() -> " (" + hands.heading(id).map(title -> "„" + title + "“").orElse(known.label()) + ")");
         });
-        return "Fenster " + id + " (" + known.label() + ")" + name + " ist zu sehen."
-                + (!instrument.isBlank() && !known.instrumentBound() ? " Dieses Fenster zeigt kein einzelnes Wertpapier." : "");
+        return "Fenster " + id + name + " ist zu sehen."
+                + (instrument.isBlank() || Stagehand.aboutOne(known) ? ""
+                : known == PanelKind.ORDER ? " Das Wertpapier wählt darin nur der Nutzer selbst, view_read sagt, welches gerade dort steht."
+                : " Dieses Fenster zeigt kein einzelnes Wertpapier.");
     }
 
     private String arrange(String panel, String action) {
