@@ -263,7 +263,7 @@ class AlertSourcesTest {
         InsiderTrades trades = new InsiderTrades(port, InsiderStore.inMemory(), instrument -> new SymbolMatch("DEMO", true, ""), Clock.fixed(NOW, BERLIN), null);
         List<Happening> reports = new InsiderReports(() -> Optional.of(trades), AlertSourcesTest::subject)
                 .read(List.of(alert(TURBO, new InsiderCondition(InsiderCondition.Trade.ANY))));
-        assertEquals(List.of("Erika Demo, Vorstand, 1,3 Mio. $ buy", "Erika Demo, Vorstand sell"),
+        assertEquals(List.of("Demo Erika, Finanzvorstand, 1,3 Mio. $ buy", "Demo Erika, Finanzvorstand sell"),
                 reports.stream().map(report -> report.title() + " " + report.detail(InsiderCondition.SIDE)).toList());
         assertTrue(reports.getFirst().about(TURBO));
     }
@@ -296,7 +296,7 @@ class AlertSourcesTest {
     }
 
     private static InsiderTransaction line(String report, int number, InsiderTransactionType type, String value, boolean derivative) {
-        return new InsiderTransaction(report, number, "DEMO", "Erika Demo", "", "Vorstand", type, "P", null, null,
+        return new InsiderTransaction(report, number, "DEMO", "DEMO ERIKA", "", "EVP and Chief Financial Officer", type, "P", null, null,
                 value == null ? null : new BigDecimal(value), "USD", null, null, NOW, "", false, null, derivative);
     }
 
