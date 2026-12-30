@@ -36,9 +36,9 @@ public enum PanelKind {
     ANALYSTS("Analysten", true, PanelGroup.ANALYSIS),
     /** Fiscal-year figures of the selected security as series over the years, under its price. */
     FUNDAMENTAL_CHART("Kennzahlen-Chart", true, PanelGroup.ANALYSIS),
-    /** Warrant finder; the selection is offered as the underlying. */
+    /** Warrants that fit what the user expects of the selected share. */
     WARRANTS("Optionsscheine", true, PanelGroup.FINDERS),
-    /** Certificate finder; the selection is offered as the underlying. */
+    /** Certificates and knock-outs that fit what the user expects of the selected share. */
     CERTIFICATES("Zertifikate", true, PanelGroup.FINDERS),
     /** Versioned trade plan with its thesis for the selected instrument. */
     TRADE_PLAN("Handelsplan", false, PanelGroup.TRADING),
@@ -123,7 +123,7 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES -> true;
             default -> false;
         };
     }

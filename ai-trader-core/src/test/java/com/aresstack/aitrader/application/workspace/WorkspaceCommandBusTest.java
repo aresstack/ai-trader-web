@@ -228,6 +228,38 @@ class WorkspaceCommandBusTest {
                 && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
     }
 
+    @Test void windowsLieOverEachOtherAsTheyWereLeft() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        for (PanelState panel : bus.workspace().state().panels()) bus.execute(new ClosePanel(panel.panelId())).get();
+        String depth = bus.execute(new OpenPanel(PanelKind.DEPTH, null, null, true)).get().reference();
+        String quote = bus.execute(new OpenPanel(PanelKind.QUOTE, null, null, true)).get().reference();
+        String news = bus.execute(new OpenPanel(PanelKind.NEWS, null, null, true)).get().reference();
+        assertEquals(List.of(depth, quote, news), ids(bus.workspace().state().fromBackToFront()), "das zuletzt geöffnete liegt vorn");
+        bus.execute(new FocusPanel(quote)).get();
+        assertEquals(List.of(depth, news, quote), ids(bus.workspace().state().fromBackToFront()));
+        bus.execute(new MaximizePanel(depth, true)).get();
+        assertEquals(List.of(news, quote, depth), ids(bus.workspace().state().fromBackToFront()));
+        assertEquals(List.of(depth, quote, news), ids(bus.workspace().state().panels()), "die Leiste unten behält ihre Reihenfolge");
+
+        // The next start: other ids, the same order.
+        perspectives.saveNow();
+        WorkspaceState again = bus(Runnable::run).workspace().state();
+        assertEquals(List.of(PanelKind.NEWS, PanelKind.QUOTE, PanelKind.DEPTH), again.fromBackToFront().stream().map(PanelState::kind).toList());
+        assertEquals(PanelKind.DEPTH, again.frontWindow().orElseThrow().kind());
+
+        // A file from before the order was stored: only the maximized window is known to be in front.
+        WorkspaceConfiguration left = saved.get().perspectives().getFirst();
+        saved.set(new PerspectiveSet(List.of(new WorkspaceConfiguration(left.id(), left.name(), left.tools(), left.panels().stream()
+                .map(panel -> new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
+                        panel.bounds(), panel.maximized(), panel.placement(), panel.open(), panel.minimized(), panel.selection())).toList(),
+                left.selections())), left.id()));
+        assertEquals(PanelKind.DEPTH, bus(Runnable::run).workspace().state().fromBackToFront().getLast().kind());
+    }
+
+    private static List<String> ids(List<PanelState> panels) {
+        return panels.stream().map(PanelState::panelId).toList();
+    }
+
     @Test void aMaximizedWindowMakesRoomForOneThatOpens() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         bus.execute(new PlaceWindows(bus.workspace().state().perspectiveId(), 1400, 900, 0, true)).get();

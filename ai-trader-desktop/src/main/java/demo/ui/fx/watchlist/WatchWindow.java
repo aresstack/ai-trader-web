@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.watchlist.smart.SmartList;
 import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
@@ -17,6 +18,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.Watchlist;
+import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.dnd.InstrumentDrag;
@@ -53,9 +55,11 @@ import javafx.util.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * A watchlist that tells which of its values deserve a look today, and why. In the side column it shows two lines per value,
@@ -63,6 +67,8 @@ import java.util.function.Supplier;
  *
  * <p>Selecting a row hands its value to the linked windows. Entries and groups belong to the watchlist and are stored through the
  * shared service; order, columns and view belong to this window and are reported so that the workspace stores them per panel.
+ * Beside the lists of the user stand those that fill themselves, see {@link SmartList}: they change under the window, and
+ * nothing in them is stored.
  */
 public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     /** Up to this width the automatic view shows two lines per value. */
@@ -70,6 +76,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     /** Around that width the view does not flip back and forth while the window is dragged. */
     private static final double MARGIN = 24;
     private static final Duration RESORT = Duration.millis(250);
+    /** What fills a list arrives in small pieces; they are shown together. */
+    private static final Duration REFILL = Duration.millis(200);
     /** So long after the last move of the mouse over the rows none of them changes its place under it. */
     private static final long CALM = 1200;
     private static final long SAME_CLICK = 300;
@@ -91,8 +99,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private final StackPane body = new StackPane();
     private final BorderPane root = new BorderPane();
     private final PauseTransition resort = new PauseTransition(RESORT);
+    private final PauseTransition refill = new PauseTransition(REFILL);
     private final ChangeListener<ConnectionController.State> connection = (observable, before, state) -> connectionChanged(state);
     private final Subscription changes;
+    private final Subscription offers;
     private final Subscription events;
 
     private WatchTable table;
@@ -100,7 +110,13 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     /** The view on screen; null until the window knows its width. */
     private WatchView view;
     private View shape = View.TABLE;
+    /** The lists of the user, as they are stored. */
+    private List<Watchlist> own = List.of();
+    /** The list in the window; null without one. */
     private Watchlist list;
+    /** The list in the window when it is one that fills itself, else null; and how the window hears of its changes. */
+    private SmartList automatic;
+    private Subscription filling = () -> { };
     private String words = "";
     /** The order to go back to when a column is no longer sorted by. */
     private WatchOrder named = WatchOrder.URGENT;
@@ -123,8 +139,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         bar = new WatchBar(new Choices());
         footer = new WatchFooter(this::reveal, () -> order(WatchOrder.URGENT));
         indices = new IndexLists(context, footer::notice, this::showList);
-        edits = new WatchEdits(context, workspace, () -> list);
-        menus = new WatchMenus(context, edits, new Menus());
+        edits = new WatchEdits(context, workspace, () -> automatic == null ? list : null);
+        menus = new WatchMenus(context, edits, desk.automatic(), new Menus());
         preview = new WatchPreview(root, desk, model, indices::memberships);
         openings = new HintOpening(context, workspace);
 
@@ -134,7 +150,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         root.setBottom(footer);
         body.getChildren().setAll(empty);
         body.setMinSize(0, 0);
-        InstrumentDrag.target(body, edits::add);
+        InstrumentDrag.target(body, this::dropped);
         body.addEventFilter(MouseEvent.MOUSE_MOVED, event -> moved = System.currentTimeMillis());
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() != KeyCode.F || !event.isShortcutDown() || event.isAltDown() || event.isShiftDown()) return;
@@ -147,7 +163,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         columns.setOnAction(event -> new ContextMenu(table().columns().items().toArray(MenuItem[]::new)).show(columns, Side.BOTTOM, 0, 0));
         AdvisorMay.open(columns, () -> table().columns().items());
         Button manage = bar.manage();
-        manage.setOnAction(event -> indices.entries(list, more -> {
+        manage.setOnAction(event -> indices.entries(automatic == null ? list : null, more -> {
             ContextMenu menu = new ContextMenu(menus.ofLists().toArray(MenuItem[]::new));
             if (!more.isEmpty()) menu.getItems().add(new SeparatorMenuItem());
             menu.getItems().addAll(more);
@@ -155,11 +171,13 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }));
         AdvisorMay.open(manage, menus::ofLists);
         resort.setOnFinished(event -> resort());
+        refill.setOnFinished(event -> fill());
         root.widthProperty().addListener((observable, before, width) -> shape(width.doubleValue()));
         if (initial.view() != View.AUTOMATIC) shape(0);
 
         context.connection().stateProperty().addListener(connection);
         changes = context.watchlists().observe(all -> Platform.runLater(() -> lists(all)));
+        offers = desk.automatic().onChange(() -> Platform.runLater(this::offer));
         events = workspace.onEvent(this::onEvent);
         context.worker().execute(() -> {
             List<Watchlist> all = context.watchlists().all();
@@ -192,46 +210,95 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     // ── Lists ──────────────────────────────────────────────────
 
     private void lists(List<Watchlist> all) {
-        if (closed) return;
         loaded = true;
+        own = all;
+        offer();
+    }
+
+    /** The lists have changed, or which of those that fill themselves are to be seen. */
+    private void offer() {
+        if (closed || !loaded) return;
+        List<ListChoice> all = new ArrayList<>(own.stream().map(ListChoice::of).toList());
+        desk.automatic().visible().forEach(each -> all.add(ListChoice.of(each)));
         // The chosen list may have been deleted and brought back; until then the window stays with the one it shows instead.
-        Watchlist next = find(all, layout.now().watchlistId()).or(() -> list == null ? Optional.empty() : find(all, list.id()))
-                .orElse(all.isEmpty() ? null : all.getFirst());
+        ListChoice next = find(all, layout.now().watchlistId()).or(() -> list == null ? Optional.empty() : find(all, list.id()))
+                .orElse(own.isEmpty() ? null : all.getFirst());
         bar.lists(all, next);
         show(next);
     }
 
-    private static Optional<Watchlist> find(List<Watchlist> all, String id) {
+    private static Optional<ListChoice> find(List<ListChoice> all, String id) {
         return all.stream().filter(each -> each.id().equals(id)).findFirst();
     }
 
     /** Bring a list into the window as if the user had chosen it. */
     private void showList(String id) {
-        bar.lists().getItems().stream().filter(each -> each.id().equals(id)).findFirst().ifPresent(bar.lists()::setValue);
+        find(bar.lists().getItems(), id).ifPresent(bar.lists()::setValue);
     }
 
-    private void show(Watchlist next) {
-        list = next;
-        model.show(next == null ? null : next.id(), next == null ? List.of() : next.entries());
+    private void show(ListChoice next) {
+        boolean another = list == null || next == null || !list.id().equals(next.id());
+        SmartList before = automatic;
+        automatic = next == null ? null : next.automatic();
+        if (automatic != before) {
+            filling.close();
+            filling = automatic == null ? () -> { } : automatic.follow(() -> Platform.runLater(this::filled));
+            layout.lend(broughtOrder());
+        }
+        list = next == null || automatic != null ? null : own.stream().filter(each -> each.id().equals(next.id())).findFirst().orElse(null);
+        fill();
+        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing(), !another));
+        // Another list begins with what matters most on it, wherever the last one stood.
+        if (another && view != null) view.toTop();
+    }
+
+    /** The list on screen has got other values by itself. */
+    private void filled() {
+        if (automatic != null && refill.getStatus() != Animation.Status.RUNNING) refill.playFromStart();
+    }
+
+    /** Put the values of the chosen list into the rows. */
+    private void fill() {
+        if (closed) return;
+        refill.stop();
+        if (automatic != null) list = new Watchlist(automatic.id(), automatic.name(), automatic.entries());
+        model.show(list == null ? null : list.id(), list == null ? List.of() : list.entries(), automatic == null ? entry -> Set.of() : automatic::reasons);
+        stars();
         indices.readMemberships();
         arrange();
-        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
+    }
+
+    /** Values that are not the user's yet have a star; it speaks of the list every star of the program speaks of, the first one. */
+    private void stars() {
+        Watchlist first = automatic == null || !automatic.brings() || own.isEmpty() ? null : own.getFirst();
+        for (WatchRow row : model.rows()) row.star(first == null ? null : new WatchRow.Star(first.name(), !on(first, row.entry()).isEmpty()));
+    }
+
+    /** Where a value stands on a list, whatever the venue. */
+    private static List<WatchlistEntry> on(Watchlist list, WatchlistEntry value) {
+        return list.entries().stream().filter(entry -> entry.listing().instrumentId().equals(value.listing().instrumentId())
+                || !entry.isin().isBlank() && entry.isin().equalsIgnoreCase(value.isin())).toList();
+    }
+
+    private void dropped(InstrumentTransfer value) {
+        if (automatic == null) edits.add(value);
+        else footer.notice("„" + automatic.name() + "“ füllt sich selbst. Zieh den Wert auf eine eigene Liste.");
     }
 
     private void onEvent(WorkspaceEvent event) {
         if (event instanceof WorkspaceEvent.InstrumentSelected selected && WorkspaceState.DEFAULT_GROUP.equals(selected.group())) {
-            highlight(selected.selection().listing());
+            highlight(selected.selection().listing(), true);
         }
     }
 
     /** Keep the row of the selected value marked when it was selected elsewhere, on its own venue or on another one. */
-    private void highlight(Listing listing) {
+    private void highlight(Listing listing, boolean intoView) {
         if (listing == null || view == null) return;
         WatchRow row = model.row(listing.id());
         if (row == null) row = model.rows().stream().filter(each -> each.entry().listing().instrumentId().equals(listing.instrumentId())).findFirst().orElse(null);
         List<WatchRow> marked = view.marked();
         if (row == null || marked.size() > 1 || marked.equals(List.of(row))) return;
-        view.mark(List.of(row));
+        view.mark(List.of(row), intoView);
     }
 
     /** Show where a value stands, e.g. the strongest one of the footer. */
@@ -242,14 +309,16 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             layout.change(settings -> settings.withGroupCollapsed(row.entry().group(), false));
             arrange();
         }
-        view.mark(List.of(row));
+        view.mark(List.of(row), true);
         actions.chosen(row);
     }
 
     // ── Order and view ─────────────────────────────────────────
 
     private List<WatchSection> sections() {
-        return WatchSection.of(model.rows(), layout.now(), WatchSection.matching(words));
+        List<WatchSection> all = WatchSection.of(model.rows(), layout.shown(), WatchSection.matching(words));
+        // Whoever searches wants to find a value, also one behind the first twenty.
+        return automatic == null || !words.isBlank() ? all : WatchSection.first(all, automatic.limit());
     }
 
     private void arrange() {
@@ -257,7 +326,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         resort.stop();
         List<WatchSection> sections = sections();
         if (view != null) view.show(sections);
-        bar.show(layout.now(), shape);
+        bar.show(layout.shown(), shape);
         sayWhyEmpty(sections.isEmpty());
         foot();
         preview.refresh();
@@ -268,8 +337,17 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         empty.setManaged(nothing);
         if (!nothing || !loaded) return;
         if (list == null) empty.show(Icons.STAR, "Du hast noch keine Watchlist.").action("Anlegen", () -> menus.create(this::showList));
+        else if (list.entries().isEmpty() && automatic != null) sayWhyEmpty(automatic);
         else if (list.entries().isEmpty()) empty.show(Icons.STAR, "Diese Watchlist ist noch leer. Zieh einen Wert hierher oder such ihn oben.").action(null, null);
         else empty.show(Icons.SEARCH, "Kein Wert dieser Liste passt zu „" + words.strip() + "“.").action("Alle zeigen", bar::stopSearching);
+    }
+
+    private void sayWhyEmpty(SmartList filled) {
+        String why = filled.nothing();
+        empty.action(null, null);
+        // As long as something is on its way the sentence ends in dots.
+        if (!why.endsWith("…")) empty.show(ListChoice.of(filled).icon(), why);
+        else if (!empty.text().equals(why)) empty.loading(why);
     }
 
     private void foot() {
@@ -291,15 +369,31 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         footer.show(list == null ? null : model.summary(), String.join(" · ", more), list == null ? null : IndexLists.origin(list));
     }
 
-    private void order(WatchOrder order) {
-        named = order;
-        layout.change(order::in);
+    /** The order the list on screen brings along; null while the window's own counts. */
+    private UnaryOperator<WatchlistSettings> broughtOrder() {
+        if (automatic == null) return null;
+        return switch (automatic.order()) {
+            case WINDOW -> null;
+            case GIVEN -> WatchOrder.OWN::in;
+            case MOVE -> WatchOrder.MOVE::in;
+        };
+    }
+
+    /** In a list with an order of its own another one only lasts as long as the list is on screen. */
+    private void putInOrder(UnaryOperator<WatchlistSettings> order) {
+        if (layout.lent()) layout.lend(order);
+        else layout.change(order);
         arrange();
+    }
+
+    private void order(WatchOrder order) {
+        if (!layout.lent()) named = order;
+        putInOrder(order::in);
     }
 
     /** Whether new prices and hints can change the order or what the search finds. */
     private boolean live() {
-        QuoteColumn column = QuoteColumn.parse(layout.now().sortColumn()).orElse(null);
+        QuoteColumn column = QuoteColumn.parse(layout.shown().sortColumn()).orElse(null);
         return !words.isBlank() || column != null && (column.kind() != QuoteColumn.Kind.TEXT || column.supplied());
     }
 
@@ -338,8 +432,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         dim();
         lined();
         arrange();
-        view.mark(marked);
-        if (marked.isEmpty()) workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
+        view.mark(marked, true);
+        if (marked.isEmpty()) workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing(), false));
     }
 
     private void lined() {
@@ -392,7 +486,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
     /** CSV export and print of the shown watchlist as displayed; in the row menu and the window's options menu. */
     public List<MenuItem> exportOptions() {
-        Supplier<String> name = () -> list == null ? "Watchlist" : "Watchlist " + list.name();
+        Supplier<String> name = () -> list == null ? "Watchlist" : automatic == null ? "Watchlist " + list.name() : list.name();
         return List.of(
                 ExportActions.item("Als CSV exportieren …", () -> CsvExportDialog.export(ExportActions.window(root), name.get(),
                         view == null ? 0 : view.marked().size(), this::exportTable)),
@@ -432,6 +526,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         layout.report();
         closed = true;
         resort.stop();
+        refill.stop();
+        filling.close();
+        offers.close();
         preview.hide();
         footer.close();
         indices.close();
@@ -444,7 +541,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     // ── What the parts ask for ─────────────────────────────────
 
     private final class Choices implements WatchBar.Handler {
-        @Override public void list(Watchlist next) {
+        @Override public void list(ListChoice next) {
             if (next != null) layout.change(settings -> settings.withWatchlist(next.id()));
             // A search belongs to the list it was typed for.
             if (!words.isBlank()) bar.stopSearching();
@@ -463,7 +560,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         @Override public void view(View chosen) {
             layout.change(settings -> settings.withView(chosen));
             shape(root.getWidth());
-            bar.show(layout.now(), shape);
+            bar.show(layout.shown(), shape);
         }
 
         @Override public void line(Line chosen) {
@@ -477,12 +574,16 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             return list;
         }
 
+        @Override public SmartList automatic() {
+            return automatic;
+        }
+
         @Override public List<WatchRow> marked() {
             return view == null ? List.of() : view.marked();
         }
 
         @Override public boolean ownOrder() {
-            WatchOrder order = WatchOrder.of(layout.now());
+            WatchOrder order = automatic == null ? WatchOrder.of(layout.now()) : null;
             return order == WatchOrder.OWN || order == WatchOrder.URGENT && marked().stream().noneMatch(row -> row.raw(QuoteColumn.URGENT) != null);
         }
 
@@ -570,8 +671,17 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             foot();
         }
 
+        @Override public void starred(WatchRow row) {
+            if (own.isEmpty()) return;
+            WatchlistEntry value = row.entry();
+            List<WatchlistEntry> there = on(own.getFirst(), value);
+            if (there.isEmpty()) workspace.execute(new WorkspaceCommand.AddToWatchlist(own.getFirst().id(), value.instrumentName(), value.listing(), value.isin(), value.wkn()));
+            for (WatchlistEntry entry : there) workspace.execute(new WorkspaceCommand.RemoveFromWatchlist(own.getFirst().id(), entry.listing().id().value()));
+        }
+
         @Override public void remove() {
-            edits.remove(new Menus().marked().stream().map(WatchRow::entry).toList());
+            if (automatic == null) edits.remove(new Menus().marked().stream().map(WatchRow::entry).toList());
+            else footer.notice("„" + automatic.name() + "“ füllt sich selbst, von Hand lässt sich nichts entfernen.");
         }
 
         @Override public void folded(WatchRow head, boolean folded) {
@@ -581,13 +691,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
 
         @Override public void sorted(QuoteColumn column, boolean ascending) {
-            if (column == null) {
-                // The table is still busy with the click that took the order away.
-                Platform.runLater(() -> order(named));
-                return;
-            }
-            layout.change(settings -> settings.withSort(column.id(), ascending));
-            arrange();
+            // The table is still busy with the click that took the order away.
+            if (column != null) putInOrder(settings -> settings.withSort(column.id(), ascending));
+            else if (layout.lent()) Platform.runLater(() -> putInOrder(broughtOrder()));
+            else Platform.runLater(() -> order(named));
         }
 
         @Override public void onScreen(WatchRow row) {

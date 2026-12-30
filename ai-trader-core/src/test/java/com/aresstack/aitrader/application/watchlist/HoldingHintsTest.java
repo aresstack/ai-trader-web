@@ -18,7 +18,7 @@ class HoldingHintsTest {
     @Test void aHeldValueSaysHowManyPiecesAndHowTheyStand() {
         hints.held(Map.of("DEMO", new HoldingHints.Holding(d("25"), d("100"), "USD")));
         WatchHint hint = hints.hints(value).getFirst();
-        assertEquals("im Depot", hint.text());
+        assertEquals("im Depot, +10 %", hint.text(), "how it stands is what one wants to know at a glance");
         assertTrue(hint.detail().startsWith("Du hältst 25 Stück, gekauft zu im Mittel 100"), hint.detail());
         assertTrue(hint.detail().contains("+10"), hint.detail());
         assertFalse(hint.attention(), "a holding alone is no reason to look");
@@ -26,6 +26,7 @@ class HoldingHintsTest {
 
     @Test void pricesOfTwoCurrenciesAreNotHeldAgainstEachOther() {
         hints.held(Map.of("DEMO", new HoldingHints.Holding(d("2.5"), d("90"), "EUR")));
+        assertEquals("im Depot", hints.hints(value).getFirst().text());
         String detail = hints.hints(value).getFirst().detail();
         assertTrue(detail.contains("2,5 Stück"), detail);
         assertFalse(detail.contains("der Kurs steht"), detail);

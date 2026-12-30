@@ -4,15 +4,9 @@ import com.aresstack.aitrader.domain.Candle;
 import org.ta4j.core.BarSeries;
 import org.ta4j.core.BaseBarSeriesBuilder;
 import org.ta4j.core.Indicator;
-import org.ta4j.core.indicators.ATRIndicator;
 import org.ta4j.core.indicators.CCIIndicator;
 import org.ta4j.core.indicators.ROCIndicator;
 import org.ta4j.core.indicators.MACDIndicator;
-import org.ta4j.core.indicators.RSIIndicator;
-import org.ta4j.core.indicators.adx.ADXIndicator;
-import org.ta4j.core.indicators.adx.DXIndicator;
-import org.ta4j.core.indicators.adx.MinusDIIndicator;
-import org.ta4j.core.indicators.adx.PlusDIIndicator;
 import org.ta4j.core.indicators.averages.EMAIndicator;
 import org.ta4j.core.indicators.averages.SMAIndicator;
 import org.ta4j.core.indicators.averages.WMAIndicator;
@@ -27,7 +21,6 @@ import org.ta4j.core.indicators.helpers.HighestValueIndicator;
 import org.ta4j.core.indicators.helpers.LowPriceIndicator;
 import org.ta4j.core.indicators.helpers.LowestValueIndicator;
 import org.ta4j.core.indicators.statistics.StandardDeviationIndicator;
-import org.ta4j.core.indicators.supertrend.SuperTrendIndicator;
 import org.ta4j.core.indicators.volume.OnBalanceVolumeIndicator;
 import org.ta4j.core.num.DoubleNumFactory;
 import org.ta4j.core.num.Num;
@@ -80,9 +73,9 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 lines.add(line("lower", "Unteres Band", new BollingerBandsLowerIndicator(middle, deviation, k), unstable, IndicatorLine.Style.BAND));
             }
             case SUPERTREND -> {
-                SuperTrendIndicator supertrend = new SuperTrendIndicator(series, spec.intValue("period"), spec.value("multiplier"));
                 unstable = spec.intValue("period");
-                double[] values = values(supertrend, unstable);
+                double[] values = from(unstable, IndicatorMath.supertrend(highs(candles), lows(candles), closes(candles),
+                        spec.intValue("period"), spec.value("multiplier")));
                 double[] up = new double[values.length];
                 double[] down = new double[values.length];
                 Arrays.fill(up, Double.NaN);
@@ -105,9 +98,9 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 lines.add(new IndicatorLine("down", "Abwärtstrend", down, IndicatorLine.Style.LINE));
             }
             case RSI -> {
-                RSIIndicator rsi = new RSIIndicator(close, spec.intValue("period"));
                 unstable = spec.intValue("period");
-                lines.add(line("value", spec.label(), rsi, unstable, IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("value", spec.label(), IndicatorMath.rsi(closes(candles), spec.intValue("period")),
+                        IndicatorLine.Style.LINE));
             }
             case MACD -> {
                 MACDIndicator macd = new MACDIndicator(close, spec.intValue("fast"), spec.intValue("slow"));
@@ -118,16 +111,17 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 lines.add(line("histogram", "Histogramm", macd.getHistogram(signal), unstable, IndicatorLine.Style.HISTOGRAM));
             }
             case ATR -> {
-                ATRIndicator atr = new ATRIndicator(series, spec.intValue("period"));
                 unstable = spec.intValue("period");
-                lines.add(line("value", spec.label(), atr, unstable, IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("value", spec.label(), from(unstable, IndicatorMath.averageTrueRange(highs(candles), lows(candles),
+                        closes(candles), spec.intValue("period"))), IndicatorLine.Style.LINE));
             }
             case ADX -> {
                 int period = spec.intValue("period");
                 unstable = 2 * period - 1;
-                lines.add(line("adx", "ADX", new ADXIndicator(series, period), unstable, IndicatorLine.Style.LINE));
-                lines.add(line("plusDi", "+DI", new PlusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
-                lines.add(line("minusDi", "-DI", new MinusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
+                double[][] movement = IndicatorMath.directional(highs(candles), lows(candles), closes(candles), period);
+                lines.add(new IndicatorLine("adx", "ADX", movement[3], IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("plusDi", "+DI", movement[0], IndicatorLine.Style.DASHED));
+                lines.add(new IndicatorLine("minusDi", "-DI", movement[1], IndicatorLine.Style.DASHED));
             }
             case VOLUME -> {
                 unstable = 0;
@@ -215,11 +209,11 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 lines.add(new IndicatorLine("value", "%R", k, IndicatorLine.Style.LINE));
             }
             case DMI -> {
-                int period = spec.intValue("period");
                 unstable = spec.warmUp() - 1;
-                lines.add(line("dx", "DX", new DXIndicator(series, period), unstable, IndicatorLine.Style.LINE));
-                lines.add(line("plusDi", "+DI", new PlusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
-                lines.add(line("minusDi", "-DI", new MinusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
+                double[][] movement = IndicatorMath.directional(highs(candles), lows(candles), closes(candles), spec.intValue("period"));
+                lines.add(new IndicatorLine("dx", "DX", movement[2], IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("plusDi", "+DI", movement[0], IndicatorLine.Style.DASHED));
+                lines.add(new IndicatorLine("minusDi", "-DI", movement[1], IndicatorLine.Style.DASHED));
             }
             case STANDARD_DEVIATION -> {
                 unstable = spec.warmUp() - 1;
@@ -261,10 +255,9 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 lines.add(new IndicatorLine("flag", "Markierung", trend[2], IndicatorLine.Style.STEP));
             }
             case TRADERS_DYNAMIC -> {
-                int rsiPeriod = spec.intValue("rsi");
                 int band = spec.intValue("band");
                 unstable = spec.warmUp() - 1;
-                double[] rsi = values(new RSIIndicator(close, rsiPeriod), rsiPeriod);
+                double[] rsi = IndicatorMath.rsi(closes(candles), spec.intValue("rsi"));
                 double[] middle = IndicatorMath.sma(rsi, band);
                 double[] deviation = IndicatorMath.deviation(rsi, band);
                 double factor = spec.value("deviations");
@@ -322,6 +315,12 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
             // A division by a zero range (CCI on a flat stretch) must not reach the scale.
             values[i] = Double.isInfinite(number) ? Double.NaN : number;
         }
+        return values;
+    }
+
+    /** Blanks the bars before the first one that is shown. */
+    private static double[] from(int first, double[] values) {
+        Arrays.fill(values, 0, Math.min(first, values.length), Double.NaN);
         return values;
     }
 

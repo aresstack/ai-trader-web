@@ -118,12 +118,17 @@ Anmeldung sehen, ob eine Seite anders aussieht als angenommen.
 
 ## Optionsschein- und Zertifikatefinder
 
+Die Fenster „Optionsscheine“ und „Zertifikate“ öffnen sich mit der Suche nach der eigenen Erwartung, siehe
+[Optionsscheine und Zertifikate finden](oberflaeche/derivate-finden.md). Der Trichter „Alle Kriterien“ in der Titelleiste
+zeigt stattdessen die Suchmaske der Bank mit jedem ihrer Felder; das Fenster merkt sich die Wahl. Von ihr handelt dieser
+Abschnitt.
+
 ![Vorlage Derivate](screenshots/app-metal-derivatives.png)
 
 Arbeitsablauf:
 
 1. Eine Aktie im Index-Browser, in der Watchlist, im Chart oder über die Suche auswählen.
-2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Fenster öffnen). Solange das Verknüpfungssymbol
+2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Fenster öffnen) und auf den Trichter klicken. Solange das Verknüpfungssymbol
    neben dem Basiswertfeld aktiv ist, wird die Auswahl beim Anbieter als Basiswert aufgelöst
    und eingetragen; gesucht wird noch nicht.
 3. Kriterien ergänzen. Die Filter sind die des Anbieters: Vorauswahl (Call/Put bzw.
