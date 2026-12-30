@@ -13,6 +13,7 @@ import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Facts;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.HPos;
@@ -275,15 +276,8 @@ public final class ProductView extends VBox implements AutoCloseable {
 
     static void show(Label label, Figure figure) {
         text(label, figure.text(), figure.explanation());
-        tone(label, figure.tone());
+        StyleSwitch.move(label, figure.tone());
         label.pseudoClassStateChanged(MISSING, figure.missing());
-    }
-
-    private static void tone(Label label, int tone) {
-        String wanted = tone > 0 ? "price-up" : tone < 0 ? "price-down" : "";
-        if (!wanted.isEmpty() && label.getStyleClass().contains(wanted)) return;
-        label.getStyleClass().removeAll("price-up", "price-down");
-        if (!wanted.isEmpty()) label.getStyleClass().add(wanted);
     }
 
     /** Changes only what is different, so that nothing is laid out again every second. */

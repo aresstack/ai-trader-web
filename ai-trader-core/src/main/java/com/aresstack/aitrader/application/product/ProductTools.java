@@ -28,7 +28,6 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -56,6 +55,8 @@ public final class ProductTools {
     private static final int MOST = 8;
     /** Every one of them needs a search of its own. */
     private static final int MOST_SEARCHES = 3;
+    /** The smallest price anybody writes down. */
+    private static final BigDecimal LOWEST = new BigDecimal("0.0001");
     private static final String MODEL = "Gerechnet mit dem Modell, das zum Kurs jetzt passt, bei gleicher Schwankung und ohne Gebühren";
 
     /** Shows the user on a card how a product stands. */
@@ -87,10 +88,9 @@ public final class ProductTools {
             return percent == null && price == null && productPrice == null;
         }
 
-        /** The price of the underlying it leads to. */
-        Optional<BigDecimal> underlying(ProductSituation situation) {
-            return percent == null ? Optional.ofNullable(price) : situation.underlying().map(now -> now.multiply(BigDecimal.ONE.add(percent.movePointLeft(2)))
-                    .setScale(now.compareTo(BigDecimal.TEN) < 0 ? 4 : 2, RoundingMode.HALF_UP));
+        /** The price of the underlying it leads to; next to nothing is still a price. */
+        BigDecimal underlying(BigDecimal now) {
+            return percent == null ? price : AlertText.rounded(now.multiply(BigDecimal.ONE.add(percent.movePointLeft(2)))).max(LOWEST);
         }
     }
 
@@ -198,7 +198,7 @@ public final class ProductTools {
             lines.add(unknown(link));
             return String.join("\n", lines);
         }
-        lines.add("Dahinter: " + title(link.subject()) + situation.underlying().map(price -> ", " + AlertText.price(cents(price), situation.underlyingCurrency())).orElse(""));
+        lines.add("Dahinter: " + title(link.subject()) + situation.underlying().map(price -> ", " + ProductFigures.underlying(price, situation)).orElse(""));
         for (int i = 0; i < places.size(); i++) if (found.get(i).isPresent()) lines.add(capital(held(places.get(i), found.get(i).get())));
         String sentence = ProductText.sentence(situation);
         if (!sentence.isEmpty()) lines.add(sentence);
@@ -231,7 +231,8 @@ public final class ProductTools {
         }
         List<String> parts = new ArrayList<>(List.of(place(one) + " " + AlertText.number(one.holding().quantity()) + " Stück"));
         one.holding().cost().ifPresent(cost -> parts.add("gekauft zu " + ProductFigures.quoted(cost, situation)));
-        situation.value().ifPresent(value -> parts.add("jetzt " + ProductFigures.money(value) + " wert"));
+        situation.value().ifPresentOrElse(value -> parts.add("jetzt " + ProductFigures.money(value) + " wert"),
+                () -> Optional.ofNullable(situation.prices().ask()).ifPresent(ask -> parts.add("gerade ohne Geldkurs, also ohne Käufer")));
         profit(situation).ifPresent(parts::add);
         return String.join(", ", parts);
     }
@@ -316,7 +317,7 @@ public final class ProductTools {
         else if (situation.knockedOut()) lines.add(ProductText.sentence(situation));
         else if (move.none()) lines.addAll(usualMoves(situation));
         else if (move.productPrice() != null) lines.addAll(reaching(move.productPrice(), situation, day));
-        else lines.addAll(moved(move.underlying(situation).orElseThrow(), situation, day));
+        else lines.addAll(moved(move.underlying(situation.underlying().orElseThrow()), situation, day));
         return String.join("\n", lines);
     }
 
@@ -326,7 +327,7 @@ public final class ProductTools {
         String share = ProductText.underlying(situation.link().subject());
         List<String> lines = new ArrayList<>();
         lines.add("Kurs " + ProductText.possessive(share) + " " + AlertText.price(level, situation.underlyingCurrency()) + " statt "
-                + AlertText.price(cents(now), situation.underlyingCurrency()) + " (" + AlertText.signedPercent((level.doubleValue() / now.doubleValue() - 1) * 100)
+                + ProductFigures.underlying(now, situation) + " (" + AlertText.signedPercent((level.doubleValue() / now.doubleValue() - 1) * 100)
                 + "). Ein Verkauf bringt dann");
         for (LocalDate one : days(situation, day)) lines.add("- " + when(one, situation) + " " + outcome(level, one, situation));
         barrier(level, situation).ifPresent(lines::add);
@@ -379,7 +380,7 @@ public final class ProductTools {
         for (ProductSituation.Outlook row : outlook) {
             List<String> values = new ArrayList<>();
             for (int i = 0; i < days.size(); i++) values.add(when(days.get(i), situation) + " " + ProductFigures.outcome(row.values().get(i), situation).text());
-            lines.add("- " + (row.percent() == 0 ? "wie jetzt" : AlertText.signedPercent(row.percent()).replace(",0", "")) + ", " + AlertText.price(cents(row.underlying()), situation.underlyingCurrency())
+            lines.add("- " + (row.percent() == 0 ? "wie jetzt" : AlertText.signedPercent(row.percent()).replace(",0", "")) + ", " + ProductFigures.underlying(row.underlying(), situation)
                     + ": " + String.join(", ", values));
         }
         return lines;
@@ -482,7 +483,7 @@ public final class ProductTools {
 
     private static String sale(Asked one, ProductSituation situation, List<Successor> candidates) {
         String now = situation.value().map(value -> "bringt jetzt " + ProductFigures.money(value) + " für " + AlertText.number(one.holding().quantity()) + " Stück "
-                + place(one)).orElse("geht gerade nicht, es gibt keinen Kurs");
+                + place(one)).orElse("geht gerade nicht, es gibt keinen " + (situation.prices().ask() == null ? "Kurs" : "Geldkurs, also keinen Käufer"));
         String fee = candidates.stream().map(Successor::change).flatMap(Optional::stream).findFirst().map(ProductSwitch::fees)
                 .map(fees -> ", vor etwa " + ProductText.about(fees.sale()) + " Gebühr").orElse("");
         return now + profit(situation).map(gain -> ", " + gain + " gegenüber dem Kauf").orElse("") + fee + ".";
@@ -619,10 +620,6 @@ public final class ProductTools {
 
     private static String late() {
         return "Die Kurse kamen nicht rechtzeitig. Frag gleich noch einmal.";
-    }
-
-    private static BigDecimal cents(BigDecimal price) {
-        return price.setScale(2, RoundingMode.HALF_UP);
     }
 
     private static String capital(String text) {
