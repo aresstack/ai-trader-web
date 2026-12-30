@@ -19,7 +19,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -50,6 +52,8 @@ final class StateFile {
     private static final String DATA = "data/";
     /** Nothing the user makes comes near this size; what does is named as left out instead of filling every state. */
     static final long LARGEST_FILE = 64L << 20;
+    /** A database holds the work of years in one file and may be of any size. */
+    private static final String DATABASE = ".mv.db";
     private static final int LARGEST_LIST = 64 << 20;
 
     /**
@@ -88,9 +92,9 @@ final class StateFile {
             try {
                 Path file = own.getValue();
                 Optional<LiveFiles.LiveFile> open = live.find(own.getKey());
-                if (open.isEmpty() && Files.size(file) > LARGEST_FILE) continue;
+                if (open.isEmpty() && tooLarge(file)) continue;
                 items.add(new Item(DATA + own.getKey(), Files.size(file), changed(file),
-                        open.isPresent() ? "" : digest(Files.readAllBytes(file)), open.isPresent() ? open.get().fingerprint() : ""));
+                        open.isPresent() ? "" : digest(file), open.isPresent() ? open.get().fingerprint() : ""));
             } catch (IOException unreadable) {
                 // Not to be compared, so it counts as different.
             }
@@ -102,9 +106,11 @@ final class StateFile {
     /**
      * Writes everything there is into a new file and reads it back, so that a state that is listed can be trusted.
      *
-     * @param head what is known before the files are read; its files and what was left out are filled in here
+     * @param head     what is known before the files are read; its files and what was left out are filled in here
+     * @param complete takes in files of any size, because this state is all that is left of what is replaced next
      */
-    static Contents write(Path target, Contents head, Path home, LiveFiles live, Optional<ObjectNode> preferences) throws IOException {
+    static Contents write(Path target, Contents head, Path home, LiveFiles live, Optional<ObjectNode> preferences, boolean complete)
+            throws IOException {
         List<Item> items = new ArrayList<>();
         List<String> leftOut = new ArrayList<>();
         Contents contents;
@@ -115,20 +121,23 @@ final class StateFile {
                 Optional<LiveFiles.LiveFile> open = live.find(path);
                 Path copy = null;
                 try {
-                    String version = "";
-                    if (open.isPresent()) {
-                        copy = Files.createTempFile("aitrader-", ".copy");
-                        version = open.get().fingerprint();
-                        open.get().copyTo(copy);
+                    if (open.isEmpty() && !complete && tooLarge(file)) {
+                        leftOut.add(path);
+                        continue;
                     }
+                    String version = "";
                     byte[] small = null;
-                    if (copy == null) {
-                        if (Files.size(file) > LARGEST_FILE) {
-                            leftOut.add(path);
-                            continue;
-                        }
+                    if (open.isEmpty() && Files.size(file) <= LARGEST_FILE) {
                         // Read at once, so that the program can replace the file again after a moment.
                         small = Files.readAllBytes(file);
+                    } else {
+                        copy = Files.createTempFile("aitrader-", ".copy");
+                        if (open.isPresent()) {
+                            version = open.get().fingerprint();
+                            open.get().copyTo(copy);
+                        } else {
+                            Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+                        }
                     }
                     Instant changed = changed(file);
                     items.add(add(zip, DATA + path, changed, small, copy, version));
@@ -154,6 +163,10 @@ final class StateFile {
         }
         check(target, contents);
         return contents;
+    }
+
+    private static boolean tooLarge(Path file) throws IOException {
+        return !file.toString().endsWith(DATABASE) && Files.size(file) > LARGEST_FILE;
     }
 
     private static Item add(ZipOutputStream zip, String entry, Instant changed, byte[] small, Path copy, String version) throws Unwritable, IOException {
@@ -381,6 +394,14 @@ final class StateFile {
 
     private static String digest(byte[] content) {
         return HexFormat.of().formatHex(sha256().digest(content));
+    }
+
+    private static String digest(Path file) throws IOException {
+        MessageDigest digest = sha256();
+        try (InputStream in = new DigestInputStream(Files.newInputStream(file), digest)) {
+            in.transferTo(OutputStream.nullOutputStream());
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static MessageDigest sha256() {

@@ -29,6 +29,8 @@ final class Look {
     private static final int MOST_OPTIONS = 30;
     /** So many painted items a search lists at most. */
     private static final int MOST_FOUND = 60;
+    /** So many names are offered in place of one the window does not have. */
+    private static final int MOST_ALIKE = 6;
     /** So many buttons are named; a chart has dozens. */
     private static final int MOST_PRESSES = 60;
     /**
@@ -244,7 +246,29 @@ final class Look {
             return choice.name() + " steht jetzt auf „" + option + "“.";
         }
         Setting setting = needed(settingName);
-        return setting.name() + " steht jetzt auf „" + shorten(setting.set(value), 160) + "“.";
+        String stands = setting.set(value);
+        return setting.name() + " steht jetzt auf „" + (stands.isBlank() ? Setting.EMPTY : shorten(stands, 160)) + "“.";
+    }
+
+    /**
+     * What became of a value set a moment ago. A field may show what it made of it, e.g. "70 € (+10 %)" for "70", or refuse
+     * it; what it refused is taken back.
+     *
+     * @param before what the setting stood on earlier, or null when that is not known
+     * @param said   what {@link #set} answered
+     */
+    String became(String settingName, String value, String before, String said) {
+        Setting setting = choices.stream().anyMatch(choice -> choice.name().equalsIgnoreCase(settingName.strip())) ? null
+                : reader.setting(settingName).orElse(null);
+        if (setting == null) return said;
+        Optional<String> refusal = setting.refusal();
+        if (refusal.isPresent()) {
+            if (before != null && !setting.disabled()) setting.set(before.isBlank() ? Setting.EMPTY : before);
+            throw new IllegalArgumentException("„" + setting.name() + "“ nimmt „" + value.strip() + "“ nicht an"
+                    + (refusal.get().isBlank() ? "." : ": " + refusal.get()) + " Es steht wieder auf „" + setting.shown() + "“.");
+        }
+        // What is chosen from a list stands there as it was chosen, or its window is still busy with it.
+        return setting.typed() ? setting.name() + " steht jetzt auf „" + shorten(setting.shown(), 160) + "“." : said;
     }
 
     private static String option(Presentable.Choice choice, String value) {
@@ -421,8 +445,24 @@ final class Look {
             Optional<Row> row = row(wanted, table);
             if (row.isPresent()) return at(row.get());
         }
-        return partly(wanted).or(() -> switchedOff(wanted, table)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
-                + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt."));
+        return partly(wanted).or(() -> switchedOff(wanted, table)).or(() -> toChoose(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
+                + "“ finde ich in diesem Fenster nicht. " + alike(wanted) + "view_read zeigt, was es gibt."));
+    }
+
+    /** Names of the window much like one it does not have, so that whoever asked can put the question right at once. */
+    private String alike(String wanted) {
+        List<String> words = words(wanted);
+        List<String> names = Stream.of(choices.stream().map(Presentable.Choice::name), settings().stream().map(Setting::name),
+                        reader.presses().stream().map(Press::name), reader.grids().stream().flatMap(grid -> grid.headings().stream()))
+                .flatMap(all -> all).distinct()
+                .filter(name -> words(name).stream().anyMatch(own -> words.stream().anyMatch(word -> own.contains(word) || word.contains(own))))
+                .limit(MOST_ALIKE).toList();
+        return names.isEmpty() ? "" : "Ähnlich heißen: " + String.join(", ", names) + ". ";
+    }
+
+    /** The words long enough to tell something by, in lower case. */
+    private static List<String> words(String text) {
+        return Stream.of(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")).filter(word -> word.length() >= 4).toList();
     }
 
     private List<Grid> grids(String table) {
@@ -484,6 +524,19 @@ final class Look {
             Spotlight.get().show(picture, picture::getLayoutBounds, null);
             return "Hervorgehoben: „" + picture.getAccessibleText() + "“.";
         }));
+    }
+
+    /** What can be chosen in a drop-down or a menu, e.g. "Limit" behind "Ordertyp": the user finds it there. */
+    private Optional<Found> toChoose(String wanted) {
+        for (Setting setting : settings()) {
+            if (setting.kind().equals("switch") || Setting.exact(setting.options(), wanted) < 0) continue;
+            return Optional.of(() -> at(setting).show() + " Dort steht „" + wanted + "“ zur Wahl.");
+        }
+        for (Presentable.Choice choice : choices) {
+            if (choice.where().isBlank() || Setting.exact(choice.options(), wanted) < 0) continue;
+            return Optional.of(() -> find(choice.where(), "").show() + " Dort steht „" + wanted + "“ zur Wahl.");
+        }
+        return Optional.empty();
     }
 
     private Optional<Found> tab(String title) {

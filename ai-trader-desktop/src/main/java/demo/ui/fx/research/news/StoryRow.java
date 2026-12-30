@@ -1,5 +1,6 @@
 package demo.ui.fx.research.news;
 
+import com.aresstack.aitrader.application.news.reaction.PriceReaction;
 import com.aresstack.aitrader.application.news.story.NewsStory;
 import com.aresstack.aitrader.application.news.story.StoryTimes;
 import demo.ui.fx.research.news.StoryValues.Value;
@@ -7,19 +8,19 @@ import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseButton;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Circle;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * One story in the list. In a wide list it is a line: time, headline, the securities it concerns and who reported it. In
- * a narrow one the headline wraps, so it is never cut to a few words, and the rest stands below it. A dot marks what
- * came in since the user last looked, a small mark a notice the company had to publish at once.
+ * One story in the list. In a wide list it is a line: time, headline, the securities it concerns with what it did to their
+ * price, and who reported it. In a narrow one the headline wraps, so it is never cut to a few words, and the rest stands
+ * below it. A dot marks what came in since the user last looked, a small mark a notice the company had to publish at once.
  */
 final class StoryRow extends Region {
     /** From this width on a story is one line. */
@@ -27,6 +28,8 @@ final class StoryRow extends Region {
     /** A headline longer than this many lines is cut; its tooltip and the article have the rest. */
     private static final int LINES = 3;
     private static final double SIDE = 8, DOT = 7, GAP = 8, TIME = 58, SOURCE = 116, PAD = 5;
+    /** So much of a line the securities may take; what does not fit into it stands in the article. */
+    private static final double SHARE = 0.36;
 
     /** What a row needs to know beyond its story. */
     interface Voice {
@@ -38,7 +41,14 @@ final class StoryRow extends Region {
 
         boolean isNew(NewsStory story);
 
+        /** The securities it concerns, the most telling one first. */
         List<Value> values(NewsStory story);
+
+        /** Whether the whole list is about this security, so that no row has to name it. */
+        boolean own(Value value);
+
+        /** What the price of the security made of the story; empty while nobody knows. */
+        Optional<PriceReaction> reaction(NewsStory story, Value value);
 
         void open(Value value);
 
@@ -55,7 +65,9 @@ final class StoryRow extends Region {
     private final Label notice = notice();
     /** The headline over several lines, and the one that ends in an ellipsis where it is too long for its line. */
     private final Label title = new Label(), line = new Label();
-    private final HBox values = new HBox(10);
+    /** As many as a story ever had here; those the present one does not need are hidden. */
+    private final List<ValueTag> tags = new ArrayList<>();
+    private int valued;
     private final Label source = new Label();
     private NewsStory story;
     private boolean dated;
@@ -71,8 +83,7 @@ final class StoryRow extends Region {
         title.setWrapText(true);
         title.setAlignment(Pos.TOP_LEFT);
         source.getStyleClass().add("story-source");
-        values.setAlignment(Pos.CENTER_RIGHT);
-        getChildren().addAll(dot, time, notice, title, line, values, source);
+        getChildren().addAll(dot, time, notice, title, line, source);
     }
 
     /** The mark of a notice a company had to publish at once. */
@@ -108,28 +119,15 @@ final class StoryRow extends Region {
         source.setText((story.rumour() ? "Gerücht · " : "") + (publishers.isEmpty() ? "" : publishers.size() == 1 ? publishers.getFirst() : publishers.size() + " Quellen"));
         source.setTooltip(publishers.size() < 2 ? null : new Tooltip(String.join(", ", publishers)));
         List<Value> shown = voice.values(story);
-        if (!shown.equals(values.getUserData())) {
-            values.setUserData(shown);
-            values.getChildren().setAll(shown.stream().map(this::value).toList());
+        valued = shown.size();
+        while (tags.size() < valued) {
+            ValueTag tag = new ValueTag(voice, true);
+            tag.setVisible(false);
+            tags.add(tag);
+            getChildren().add(tag);
         }
+        for (int k = 0; k < valued; k++) tags.get(k).show(story, shown.get(k));
         requestLayout();
-    }
-
-    private Label value(Value value) {
-        Label label = new Label(value.name());
-        label.getStyleClass().add("story-value");
-        label.setMinWidth(Region.USE_PREF_SIZE);
-        label.setTooltip(new Tooltip("Zeigt " + value.name() + " in den verbundenen Fenstern"));
-        label.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY) voice.open(value);
-            // The click was for the security, not for the story.
-            event.consume();
-        });
-        label.setOnContextMenuRequested(event -> {
-            voice.menu(value, label, event.getScreenX(), event.getScreenY());
-            event.consume();
-        });
-        return label;
     }
 
     private String tip(NewsStory story, String text) {
@@ -157,7 +155,7 @@ final class StoryRow extends Region {
     }
 
     @Override protected double computePrefHeight(double width) {
-        if (wide(width)) return Math.ceil(Math.max(line(), values.prefHeight(-1))) + 2 * PAD;
+        if (wide(width)) return Math.ceil(Math.max(line(), tagged())) + 2 * PAD;
         return Math.ceil(titleHeight(narrowTitle(width))) + 2 + Math.ceil(below()) + 2 * PAD;
     }
 
@@ -176,9 +174,7 @@ final class StoryRow extends Region {
             place(time, left, TIME, height);
             place(source, width - SIDE - SOURCE, SOURCE, height);
             double room = width - SIDE - SOURCE - GAP;
-            double shares = Math.min(values.prefWidth(-1), width * 0.3);
-            values.setVisible(true);
-            values.resizeRelocate(room - shares, 0, shares, height);
+            double shares = tag(room, width * SHARE, 0, height);
             double from = left + TIME + GAP;
             if (notice.isVisible()) {
                 place(notice, from, Math.ceil(notice.prefWidth(-1)), height);
@@ -197,7 +193,6 @@ final class StoryRow extends Region {
         double y = PAD + text + 2;
         double clock = Math.ceil(time.prefWidth(-1));
         time.resizeRelocate(left, y, clock, below);
-        double shares = Math.ceil(values.prefWidth(-1));
         double at = left + clock + (clock > 0 ? GAP : 0);
         if (notice.isVisible()) {
             double wide = Math.ceil(notice.prefWidth(-1)), high = Math.ceil(notice.prefHeight(-1));
@@ -206,11 +201,34 @@ final class StoryRow extends Region {
         }
         double room = width - SIDE - at;
         // The securities say more than the name of an agency, so that one gives way first.
-        boolean fits = shares > 0 && shares <= room;
-        values.setVisible(fits);
-        values.resizeRelocate(width - SIDE - shares, y, shares, below);
-        double name = Math.max(0, fits ? room - shares - GAP : room);
+        double shares = tag(width - SIDE, room, y, below);
+        double name = Math.max(0, shares > 0 ? room - shares - GAP : room);
         source.resizeRelocate(at, y, Math.min(Math.ceil(source.prefWidth(-1)), name), below);
+    }
+
+    /**
+     * Puts as many securities as fit side by side, from the right edge on: the first one always stands there, so its
+     * percentage is below that of the row above. None is ever cut.
+     *
+     * @return the room they take
+     */
+    private double tag(double right, double most, double y, double height) {
+        double taken = 0;
+        boolean full = false;
+        for (int k = 0; k < tags.size(); k++) {
+            ValueTag tag = tags.get(k);
+            double width = k < valued ? Math.ceil(tag.prefWidth(-1)) : 0, next = taken + (taken > 0 ? GAP : 0) + width;
+            full |= next > most;
+            tag.setVisible(k < valued && !full);
+            if (!tag.isVisible()) continue;
+            tag.resizeRelocate(right - next, y, width, height);
+            taken = next;
+        }
+        return taken;
+    }
+
+    private double tagged() {
+        return valued == 0 ? 0 : tags.getFirst().prefHeight(-1);
     }
 
     private static void place(Label label, double x, double width, double height) {
@@ -228,7 +246,7 @@ final class StoryRow extends Region {
     }
 
     private double below() {
-        return Math.max(Math.max(time.prefHeight(-1), source.prefHeight(-1)), values.prefHeight(-1));
+        return Math.max(Math.max(time.prefHeight(-1), source.prefHeight(-1)), tagged());
     }
 
     private double titleHeight(double width) {
