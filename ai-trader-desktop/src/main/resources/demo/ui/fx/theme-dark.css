@@ -19,6 +19,8 @@
     -at-tick-up: rgba(53, 184, 138, 0.22);
     -at-tick-down: rgba(224, 100, 100, 0.22);
     -at-warn: #e0a84a;
+    /* A star on some of the lists that count, in the 24 units of an icon. */
+    -at-star-partly: linear-gradient(from 0px 0px to 4px 4px, repeat, -at-warn 0%, -at-warn 50%, transparent 50%, transparent 100%);
     -at-favourite: #f5c518;
     -at-icon: #b4bbc6;
     -at-icon-active: #ffffff;

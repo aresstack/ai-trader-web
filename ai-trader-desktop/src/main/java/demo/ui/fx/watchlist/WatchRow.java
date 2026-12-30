@@ -1,6 +1,7 @@
 package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
+import com.aresstack.aitrader.application.watchlist.StarLists;
 import com.aresstack.aitrader.application.watchlist.Watched;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.WatchlistEntry;
@@ -36,15 +37,11 @@ public final class WatchRow {
     }
 
     /**
-     * The star of a row speaks of the list every star of the program speaks of, the user's first one.
+     * The star of a row speaks of the same lists as every star of the program.
      *
-     * @param list its name
-     * @param on   whether the value stands on it
+     * @param tip what a click does and where the value stands
      */
-    record Star(String list, boolean on) {
-        String label() {
-            return on ? "Aus „" + list + "“ entfernen" : "Zu „" + list + "“ hinzufügen";
-        }
+    record Star(StarLists.Look look, String tip) {
     }
 
     /** The head of the entries without a group, once the list has groups at all. */

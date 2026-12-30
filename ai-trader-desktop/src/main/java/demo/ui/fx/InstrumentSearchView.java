@@ -6,11 +6,15 @@ import com.aresstack.aitrader.application.search.InstrumentSearchFilter;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.search.FxSearchBar;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.ToggleIconButton;
+import demo.ui.fx.watchlist.StarButton;
+import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -59,10 +63,9 @@ import java.util.function.Function;
  */
 public final class InstrumentSearchView extends BorderPane implements AutoCloseable {
     /** Navigation targets for a selected search hit. */
-    public record Actions(Consumer<Instrument> openChart, Consumer<Instrument> openOrder,
-                   Consumer<Instrument> addToWatchlist) {
+    public record Actions(Consumer<Instrument> openChart, Consumer<Instrument> openOrder) {
         public static Actions none() {
-            return new Actions(instrument -> { }, instrument -> { }, instrument -> { });
+            return new Actions(instrument -> { }, instrument -> { });
         }
     }
 
@@ -280,7 +283,6 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         results.setFixedCellSize(25);
         results.getColumns().add(actionColumn("📈", "Chart öffnen", actions.openChart()));
         results.getColumns().add(actionColumn("📋", "Order vorbereiten", actions.openOrder()));
-        results.getColumns().add(actionColumn("☆", "Zur Watchlist hinzufügen", actions.addToWatchlist()));
         TableColumn<Instrument, String> symbol = textColumn("Symbol", Instrument::symbol, 80);
         TableColumn<Instrument, String> name = textColumn("Name", overview::commonName, 240);
         name.setMinWidth(110);
@@ -300,7 +302,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         results.setRowFactory(table -> row());
         // A hit goes into any instrument-bound window by drag-and-drop.
         demo.ui.fx.dnd.InstrumentDrag.source(results, () -> java.util.Optional.ofNullable(
-                results.getSelectionModel().getSelectedItem()).map(demo.ui.fx.dnd.InstrumentTransfer::of));
+                results.getSelectionModel().getSelectedItem()).map(InstrumentTransfer::of));
         results.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 run(actions.openChart(), results.getSelectionModel().getSelectedItem());
@@ -312,6 +314,23 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     /** Offer in the menu of a hit what the program offers for every security: practise, alarm, trade plan, watchlist, advisor. */
     public void attachActions(ResearchServices value) {
         services = value;
+    }
+
+    /** A star at every hit: on which lists it stands, and onto them with a click. */
+    public void showStars(DesktopContext context, FxWorkspace workspace) {
+        TableColumn<Instrument, Instrument> column = pictureColumn();
+        column.setCellFactory(ignored -> new TableCell<>() {
+            private final StarButton star = new StarButton(context, workspace, () -> getItem() == null ? null : InstrumentTransfer.of(getItem()));
+            {
+                star.getStyleClass().add("row-star");
+            }
+            @Override protected void updateItem(Instrument item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty || item == null ? null : star);
+                star.refresh();
+            }
+        });
+        results.getColumns().add(2, column);
     }
 
     private TableRow<Instrument> row() {
@@ -354,13 +373,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
 
     private TableColumn<Instrument, Instrument> actionColumn(String icon, String tooltip,
                                                             Consumer<Instrument> action) {
-        TableColumn<Instrument, Instrument> column = new TableColumn<>("");
-        column.setMinWidth(28);
-        column.setPrefWidth(28);
-        column.setMaxWidth(28);
-        column.setSortable(false);
-        column.setReorderable(false);
-        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        TableColumn<Instrument, Instrument> column = pictureColumn();
         column.setCellFactory(ignored -> new TableCell<>() {
             private final Label label = new Label(icon);
             {
@@ -377,6 +390,17 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
                 setGraphic(empty || item == null ? null : label);
             }
         });
+        return column;
+    }
+
+    private static TableColumn<Instrument, Instrument> pictureColumn() {
+        TableColumn<Instrument, Instrument> column = new TableColumn<>("");
+        column.setMinWidth(28);
+        column.setPrefWidth(28);
+        column.setMaxWidth(28);
+        column.setSortable(false);
+        column.setReorderable(false);
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
         return column;
     }
 

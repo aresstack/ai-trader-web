@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,6 +61,15 @@ class JsonWatchMemoryTest {
         assertEquals(Set.of(), JsonWatchMemory.hidden(file).load());
         JsonWatchMemory.hidden(file).save(Set.of("auto:movers", "auto:ideas"));
         assertEquals(Set.of("auto:movers", "auto:ideas"), JsonWatchMemory.hidden(file).load());
+    }
+
+    @Test void theStandardListIsKeptAndCanBeTakenBack() {
+        Path file = folder.resolve("standard.json");
+        assertEquals(Optional.empty(), JsonWatchMemory.standard(file).load());
+        JsonWatchMemory.standard(file).save(Optional.of("list-7"));
+        assertEquals(Optional.of("list-7"), JsonWatchMemory.standard(file).load());
+        JsonWatchMemory.standard(file).save(Optional.empty());
+        assertEquals(Optional.empty(), JsonWatchMemory.standard(file).load());
     }
 
     @Test void oneDamagedEntryIsLeftOut() {
