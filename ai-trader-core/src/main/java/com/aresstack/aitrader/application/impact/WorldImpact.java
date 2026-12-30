@@ -163,6 +163,8 @@ public final class WorldImpact {
      */
     public CaseMoves.Reaction reaction(Instant since, Collection<Company> some) {
         if (!some.isEmpty()) prices.accept(some);
+        // Somebody else may have stored them in the meantime, which the reader does not report as new.
+        moves.lookAgain(some);
         List<Company> all = new ArrayList<>(companiesOf(own()));
         all.addAll(some);
         return moves.since(since, all);
@@ -184,8 +186,9 @@ public final class WorldImpact {
         if (peak != null && (begun == null || !peak.equals(begun.atZone(zone).toLocalDate()))) {
             found.put("peak", new Since("peak", "meiste Meldungen (" + DAY.format(peak) + ")", peak.atStartOfDay(zone).toInstant()));
         }
-        found.put("week", new Since("week", "1 Woche", now.minus(Duration.ofDays(7))));
-        found.put("month", new Since("month", "1 Monat", now.minus(Duration.ofDays(30))));
+        // Whole days, so the same question has the same answer all day long: from the close of the day seven days ago.
+        found.put("week", new Since("week", "1 Woche", today.minusDays(6).atStartOfDay(zone).toInstant()));
+        found.put("month", new Since("month", "1 Monat", today.minusDays(29).atStartOfDay(zone).toInstant()));
         return new ArrayList<>(found.values());
     }
 
