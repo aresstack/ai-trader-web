@@ -29,6 +29,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /** The whole application in demo mode at a fixed moment, for tests of what an advisor or a lesson does in it. */
@@ -48,7 +49,12 @@ public final class DemoDesk implements AutoCloseable {
 
     /** At another moment, e.g. a second start over the same folder some time later. */
     public static DemoDesk open(Path home, String time) throws Exception {
-        DemoDesk desk = start(home, time);
+        return open(home, time, started -> { });
+    }
+
+    /** @param beforeLogin looks at the windows as they come back before the connection stands; on the JavaFX thread */
+    public static DemoDesk open(Path home, String time, Consumer<DemoDesk> beforeLogin) throws Exception {
+        DemoDesk desk = start(home, time, beforeLogin);
         // A test sees only the alarms it has set, in the list as well as in the charts.
         desk.services().find(AlertDesk.class).ifPresent(alarms -> alarms.all().stream().map(Alert::id).filter(id -> id.startsWith("demo-")).forEach(alarms::remove));
         return desk;
@@ -56,10 +62,10 @@ public final class DemoDesk implements AutoCloseable {
 
     /** With the alarms the demo sets on its first start, so that there is something to look at. */
     public static DemoDesk openWithAlarms(Path home) throws Exception {
-        return start(home, "2026-03-02T11:30:00Z");
+        return start(home, "2026-03-02T11:30:00Z", started -> { });
     }
 
-    private static DemoDesk start(Path home, String time) throws Exception {
+    private static DemoDesk start(Path home, String time, Consumer<DemoDesk> beforeLogin) throws Exception {
         DemoDesk desk = new DemoDesk(home);
         System.setProperty(DemoMode.PROPERTY, "true");
         System.setProperty(DemoMode.TIME_PROPERTY, time);
@@ -76,6 +82,8 @@ public final class DemoDesk implements AutoCloseable {
             application.start(created);
             created.setWidth(1500);
             created.setHeight(900);
+            desk.stage = created;
+            beforeLogin.accept(desk);
             return created;
         });
         await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));

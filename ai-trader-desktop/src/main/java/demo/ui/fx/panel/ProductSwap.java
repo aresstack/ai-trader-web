@@ -31,14 +31,16 @@ final class ProductSwap extends Button {
 
     /** @param product what is known about the chart's instrument, null when it stands for itself */
     void show(ProductLink product, boolean showsUnderlying) {
-        setVisible(product != null);
-        setManaged(product != null);
-        if (product == null) return;
-        setDisable(!product.known());
-        setText(product.known() && showsUnderlying ? InstrumentCode.of(product.subject()) : "");
-        String wanted = showsUnderlying ? ProductText.product(product) : ProductText.underlying(product.subject());
-        String says = product.known() ? "Kurs " + ProductText.possessive(wanted) + " zeigen" : "Der Basiswert ist nicht bekannt.";
+        // Until it is known what is behind the product, a chart that is to show it has only the product.
+        boolean both = product != null && (product.known() || !showsUnderlying);
+        setVisible(both);
+        setManaged(both);
+        if (!both) return;
+        setText(showsUnderlying ? InstrumentCode.of(product.subject()) : "");
+        String wanted = showsUnderlying ? ProductText.product(product) : product.known() ? ProductText.underlying(product.subject()) : "der Basiswert";
+        String says = "Kurs " + ProductText.possessive(wanted) + " zeigen";
         getTooltip().setText(says);
         setAccessibleText(says);
+        AdvisorMay.read(this, says);
     }
 }

@@ -55,6 +55,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
             + "Es lässt sich auch aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
     static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
     static final String LOOKING_UP = "Der Basiswert wird nachgeschlagen.";
+    private static final double QUESTION_WIDTH = 320;
 
     private final WorkspacePanel panel;
     private final FxWorkspace workspace;
@@ -94,14 +95,20 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         hint.setAlignment(Pos.CENTER);
         hint.setTextAlignment(TextAlignment.CENTER);
         login.setMaxWidth(Region.USE_PREF_SIZE);
-        empty.getChildren().addAll(heading, hint, login);
         empty.setAlignment(Pos.CENTER);
         empty.getStyleClass().add("instrument-empty-state");
         empty.setId("instrument-empty-" + state.panelId());
         ProductLinks links = context.research().findOr(ProductLinks.class, ProductLinks.none());
         question = new UnderlyingQuestion(links, context.overview(), context.worker(), "underlying-" + state.panelId());
+        // A chart has the prices of the product under the question, the other windows have nothing without the answer.
         BorderPane content = new BorderPane(panel.node());
-        content.setTop(question);
+        empty.getChildren().addAll(heading, hint, login);
+        question.setMaxWidth(QUESTION_WIDTH);
+        if (state.kind().choosesUnderlying()) content.setTop(question);
+        else {
+            question.setAlignment(Pos.CENTER);
+            empty.getChildren().add(question);
+        }
         root.getChildren().addAll(content, empty);
 
         CompactInstrumentSearch search = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
@@ -209,7 +216,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private void show(Selection content) {
         panel.selectionChanged(content);
         // Strike, break-even and knock-out of the warrant somebody looks at stand in the chart of its share.
-        if (state.kind() == PanelKind.CHART && shown.behind() != null) {
+        if (state.kind() == PanelKind.CHART && content != null && shown.behind() != null) {
             context.research().find(ProductLines.class).ifPresent(lines -> lines.look(selection.instrument()));
         }
     }
@@ -218,6 +225,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private void showInstrument() {
         Instrument instrument = selection != null ? selection.instrument()
                 : workspace.instrument(state.selectionGroup()).orElse(null);
+        shown.expect(instrument);
         lead.show(instrument);
         String behind = shown.behind() == null ? "" : overview.commonName(shown.behind());
         lead.about(behind, behind.isEmpty() ? "" : behind + ", Basiswert von " + ProductText.brief(shown.link()));
@@ -234,18 +242,20 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     /** A panel that still works without an instrument (news) shows its content instead. */
     private void showEmptyState() {
+        boolean asks = shown.open() && !state.kind().choosesUnderlying();
         // A panel that still shows the last state of the instrument it waits for stays visible.
-        boolean show = shown.waiting() || selection == null && panel.needsInstrument() && !panel.showsLastState();
+        boolean show = asks || shown.waiting() || selection == null && panel.needsInstrument() && !panel.showsLastState();
         empty.setVisible(show);
         empty.setManaged(show);
         if (!show) return;
-        if (shown.waiting()) {
+        login.setManaged(!asks);
+        if (asks || shown.waiting()) {
             boolean connected = context.connection().stateProperty().get() == ConnectionController.State.CONNECTED;
             heading.setText(overview.commonName(selection.instrument()));
             heading.setVisible(true);
-            hint.setText(connected ? LOOKING_UP : WAITING_HINT);
+            hint.setText(asks ? "Worauf bezieht sich " + ProductText.product(shown.link()) + "?" : connected ? LOOKING_UP : WAITING_HINT);
             hint.setVisible(true);
-            login.setVisible(!connected);
+            login.setVisible(!asks && !connected);
             return;
         }
         hint.setText(WAITING_HINT);

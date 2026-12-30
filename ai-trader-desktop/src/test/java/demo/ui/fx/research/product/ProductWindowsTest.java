@@ -1,29 +1,37 @@
 package demo.ui.fx.research.product;
 
+import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PanelSettings;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
-import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.WindowTitle;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -61,16 +69,29 @@ class ProductWindowsTest {
         return (Button) desk.stage().getScene().lookup("#product-swap-" + windows.get(PanelKind.CHART));
     }
 
-    private Optional<String> venue() {
-        return Stagehand.get().value(windows.get(PanelKind.CHART), "Handelsplatz");
+    private static CandleChart chart(Node node) {
+        if (node instanceof CandleChart chart) return chart;
+        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) {
+            CandleChart found = chart(child);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** The marks of the warrant, which belong to the prices of the share. */
+    private boolean marked() throws Exception {
+        return onFx(() -> chart(panel(PanelKind.CHART)).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).anyMatch(label -> label.contains("Basispreis")));
+    }
+
+    private void size(double width, double height) throws Exception {
+        onFx(() -> {
+            desk.stage().setWidth(width);
+            desk.stage().setHeight(height);
+            return null;
+        });
     }
 
     private void open(PanelKind... kinds) throws Exception {
-        onFx(() -> {
-            desk.stage().setWidth(1920);
-            desk.stage().setHeight(1080);
-            return null;
-        });
         for (PanelKind kind : kinds) windows.put(kind, desk.run(WorkspaceCommand.OpenPanel.fresh(kind)));
     }
 
@@ -86,13 +107,14 @@ class ProductWindowsTest {
                 return null;
             });
             Thread.sleep(300);
-            desk.shot(name + "-" + theme.name().toLowerCase() + ".png");
+            desk.shot(name + "-" + theme.name().toLowerCase(Locale.ROOT) + ".png");
         }
     }
 
     @Test void aWarrantBringsTheShareBehindIt() throws Exception {
         desk = DemoDesk.open(home);
         try {
+            size(1920, 1080);
             open(PanelKind.CHART, PanelKind.QUOTE, PanelKind.NEWS, PanelKind.ANALYSTS, PanelKind.COMPANY, PanelKind.FUNDAMENTAL_CHART, PanelKind.INSIDER_TRADES);
             click(desk.instrument("DEMO-OC1"));
             for (PanelKind kind : windows.keySet()) {
@@ -105,30 +127,46 @@ class ProductWindowsTest {
             assertNull(onFx(() -> title(PanelKind.QUOTE).name().getTooltip()));
             await("the ratings of the share", () -> desk.call("view_read", Map.of("panel", windows.get(PanelKind.ANALYSTS))).contains("Musterbank"));
             assertTrue(desk.call("view_read", Map.of("panel", windows.get(PanelKind.NEWS))).contains("Nachrichten: Demo Chemie AG"), "an advisor reads it too");
+            await("the marks of the warrant", this::marked);
+            assertTrue(desk.call("view_list", Map.of()).contains("Analysten · Demo Call (zeigt Demo Chemie AG)"), desk.call("view_list", Map.of()));
             both("product-windows");
 
             // The chart shows the share; its button names it and leads to the prices of the warrant and back.
             assertEquals("DMC", onFx(() -> swap().getText()));
-            System.out.println(desk.call("view_read", Map.of("panel", windows.get(PanelKind.CHART))));
-            Optional<String> home = venue();
-            onFx(() -> {
-                assertEquals("Kurs des Scheins zeigen", swap().getTooltip().getText());
-                swap().fire();
-                return null;
-            });
-            await("the prices of the warrant", () -> name(PanelKind.CHART).equals("Chart") && !venue().equals(home));
+            assertTrue(desk.call("view_read", Map.of("panel", windows.get(PanelKind.CHART))).contains("Kurs des Scheins zeigen"), "an advisor knows what the button is for");
+            desk.call("view_press", Map.of("panel", windows.get(PanelKind.CHART), "button", "Kurs des Scheins zeigen"));
+            await("the prices of the warrant", () -> name(PanelKind.CHART).equals("Chart") && !marked());
             onFx(() -> {
                 assertEquals("", swap().getText());
                 assertEquals("Kurs der Aktie zeigen", swap().getTooltip().getText());
-                assertTrue(((PanelSettings.ChartSettings) desk.workspace().state().panel(windows.get(PanelKind.CHART)).orElseThrow().settings()).productPrices());
                 return null;
             });
+            assertEquals("DEMO06", code(PanelKind.CHART));
             desk.shot("product-windows-own.png");
+        } finally {
+            desk.close();
+        }
+
+        // It stays that way until the user changes it back.
+        desk = DemoDesk.open(home, "2026-03-02T13:00:00Z");
+        try {
+            // The windows opened above, not those the perspective brings along.
+            windows.replaceAll((kind, before) -> desk.workspace().state().panels().stream().filter(panel -> panel.kind() == kind)
+                    .reduce((earlier, later) -> later).orElseThrow().panelId());
+            await("the ratings of the share again", () -> name(PanelKind.ANALYSTS).equals("Analysten: Demo Chemie AG"));
+            await("the prices of the warrant again", () -> onFx(() -> swap().isVisible() && !swap().isDisabled()));
+            assertEquals("Chart", name(PanelKind.CHART));
             onFx(() -> {
                 swap().fire();
                 return null;
             });
-            await("the share again", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG") && venue().equals(home));
+            await("the share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG") && marked());
+
+            // Another venue of the share is no other instrument for the window.
+            String venue = otherVenue();
+            await("the venue is taken", () -> venue.equals(chosenVenue()));
+            assertEquals("DEMO06", code(PanelKind.CHART));
+            assertEquals("Chart: Demo Chemie AG", name(PanelKind.CHART));
 
             // A share needs none of this.
             click(desk.instrument("DEMO-A"));
@@ -139,13 +177,44 @@ class ProductWindowsTest {
         }
     }
 
+    /** Chooses a venue in the settings of the chart that is not the one it shows; its name. */
+    private String otherVenue() throws Exception {
+        MenuItem other = venues().stream().filter(item -> !((RadioMenuItem) item).isSelected()).findFirst().orElseThrow();
+        return onFx(() -> {
+            other.fire();
+            return other.getText();
+        });
+    }
+
+    private String chosenVenue() throws Exception {
+        return venues().stream().filter(item -> ((RadioMenuItem) item).isSelected()).map(MenuItem::getText).findFirst().orElse("");
+    }
+
+    private List<MenuItem> venues() throws Exception {
+        return onFx(() -> {
+            ((Button) panel(PanelKind.CHART).lookup("#chart-settings")).fire();
+            ContextMenu menu = Window.getWindows().stream().filter(ContextMenu.class::isInstance).map(ContextMenu.class::cast).findFirst().orElseThrow();
+            List<MenuItem> items = List.copyOf(((Menu) menu.getItems().stream().filter(item -> "Handelsplatz".equals(item.getText())).findFirst().orElseThrow()).getItems());
+            menu.hide();
+            return items;
+        });
+    }
+
     @Test void whereSeveralSharesFitTheUserIsAskedOnce() throws Exception {
         desk = DemoDesk.open(home);
         try {
+            size(1366, 768);
             open(PanelKind.ANALYSTS, PanelKind.NEWS);
             click(desk.instrument("DEMO-DC5"));
             String id = "#underlying-" + windows.get(PanelKind.ANALYSTS) + "-choice";
             await("the question", () -> onFx(() -> panel(PanelKind.ANALYSTS).lookup(id) instanceof ComboBox<?> choice && choice.isVisible() && choice.getItems().size() == 2));
+            onFx(() -> {
+                Node asks = panel(PanelKind.ANALYSTS).lookup("#instrument-empty-" + windows.get(PanelKind.ANALYSTS));
+                assertTrue(asks.isVisible());
+                assertTrue(((Parent) asks).getChildrenUnmodifiable().stream().filter(Labeled.class::isInstance).map(Labeled.class::cast)
+                        .anyMatch(label -> label.isVisible() && label.getText().equals("Worauf bezieht sich der Schein?")));
+                return null;
+            });
             both("product-windows-question");
             String chosen = onFx(() -> {
                 ComboBox<?> choice = (ComboBox<?>) panel(PanelKind.ANALYSTS).lookup(id);
@@ -154,8 +223,37 @@ class ProductWindowsTest {
             });
             await("every window knows", () -> name(PanelKind.ANALYSTS).equals("Analysten: " + chosen) && name(PanelKind.NEWS).equals("Nachrichten: " + chosen));
             assertFalse(onFx(() -> panel(PanelKind.ANALYSTS).lookup(id).isVisible()));
+
+            // On a small screen, with a window of the side column as well.
+            open(PanelKind.CHART);
+            click(desk.instrument("DEMO-OC1"));
+            await("the share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG") && marked());
+            both("product-windows-small");
         } finally {
             desk.close();
         }
+
+        // Before the login the chart comes back with the share as well, not empty and not with the warrant.
+        List<String> seen = new ArrayList<>();
+        desk = DemoDesk.open(home, "2026-03-02T13:00:00Z", started -> {
+            desk = started;
+            chartsOfTheLastTime().forEach(id -> {
+                windows.put(PanelKind.CHART, id);
+                CandleChart chart = chart(panel(PanelKind.CHART));
+                seen.add(title(PanelKind.CHART).name().getText() + ", " + swap().getText() + ", " + chart.visibleCandles().isEmpty() + ", "
+                        + panel(PanelKind.CHART).lookup("#instrument-empty-" + id).isVisible());
+            });
+        });
+        try {
+            assertFalse(seen.isEmpty());
+            assertEquals(Set.of("Chart: Demo Chemie AG, DMC, false, false"), Set.copyOf(seen));
+            await("and stays so", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG") && marked());
+        } finally {
+            desk.close();
+        }
+    }
+
+    private List<String> chartsOfTheLastTime() {
+        return desk.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).map(PanelState::panelId).toList();
     }
 }

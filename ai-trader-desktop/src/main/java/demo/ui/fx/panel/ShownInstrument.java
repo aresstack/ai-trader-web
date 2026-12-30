@@ -16,7 +16,8 @@ import java.util.function.Consumer;
 /**
  * What a window tells about while an instrument is chosen in it. That is the instrument itself, except in a window that
  * shows the share or index behind a warrant or a certificate ({@link PanelState#showsUnderlying()}). While nobody knows
- * yet what is behind the product such a window waits; where only the user can tell, it shows the product and asks.
+ * yet what is behind the product such a window waits. Where only the user can tell, it asks; a chart shows the prices
+ * of the product meanwhile, a window about the company has nothing to tell without the answer.
  *
  * <p>The window's instrument stays the one that was chosen: its title, its star and the windows linked to it name the
  * product. Everything here happens on the JavaFX thread.
@@ -27,6 +28,8 @@ final class ShownInstrument implements AutoCloseable {
     private final Runnable told;
     /** Whether the kind of window has any use for the underlying; the others never ask for it. */
     private final boolean asks;
+    /** Whether the product has something to show in the window by itself. */
+    private final boolean either;
     private final Subscription news;
     private boolean underlying;
     private boolean closed;
@@ -41,7 +44,8 @@ final class ShownInstrument implements AutoCloseable {
         this.links = links;
         this.content = content;
         this.told = told;
-        asks = state.showsUnderlying() || state.kind().choosesUnderlying();
+        either = state.kind().choosesUnderlying();
+        asks = either || state.showsUnderlying();
         underlying = state.showsUnderlying();
         news = asks ? links.onChange(changed -> Platform.runLater(() -> changed(changed))) : () -> { };
     }
@@ -53,6 +57,11 @@ final class ShownInstrument implements AutoCloseable {
         Selection next = next();
         // The very instrument chosen is handed on every time; the share behind two warrants stays on screen.
         if (next == chosen || !same(next, shown)) show(next);
+    }
+
+    /** The window waits for this instrument, e.g. before the login: what is behind it may be known from the last time. */
+    void expect(Instrument instrument) {
+        if (chosen == null) link = asks && instrument != null ? links.find(instrument) : null;
     }
 
     /** The window's settings have changed. */
@@ -80,13 +89,10 @@ final class ShownInstrument implements AutoCloseable {
     }
 
     private Selection next() {
-        if (!underlying || !product()) return chosen;
-        return switch (link.state()) {
-            // The venue is chosen as if the user had picked the share itself.
-            case KNOWN -> new Selection(link.subject(), null);
-            case SEARCHING -> null;
-            default -> chosen;
-        };
+        if (chosen == null || !underlying || !product()) return chosen;
+        // The venue is chosen as if the user had picked the share itself.
+        if (link.known()) return new Selection(link.subject(), null);
+        return either && open() ? chosen : null;
     }
 
     /** Whether the instrument chosen follows another one. */
@@ -99,19 +105,19 @@ final class ShownInstrument implements AutoCloseable {
         return link;
     }
 
-    /** The share or index the window shows instead of the product chosen; null while it shows what was chosen. */
+    /** The share or index the window shows instead of the product it is about; null while it shows that one. */
     Instrument behind() {
         return underlying && product() && link.known() ? link.subject() : null;
     }
 
     /** Whether the window waits for the answer what is behind the product. */
     boolean waiting() {
-        return underlying && product() && link.state() == State.SEARCHING;
+        return chosen != null && underlying && product() && link.state() == State.SEARCHING;
     }
 
     /** Whether it takes the user to say what is behind the product. */
     boolean open() {
-        return underlying && product() && (link.state() == State.AMBIGUOUS || link.state() == State.UNKNOWN);
+        return chosen != null && underlying && product() && (link.state() == State.AMBIGUOUS || link.state() == State.UNKNOWN);
     }
 
     private static boolean same(Selection one, Selection other) {

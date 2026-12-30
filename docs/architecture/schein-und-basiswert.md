@@ -21,7 +21,7 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 |---|---|---|
 | `ITSELF` | Aktie, Index, Fonds | das Wertpapier selbst |
 | `SEARCHING` | wird noch nachgeschlagen, ohne Verbindung wartet die Frage | das Wertpapier; `product()` sagt schon, ob es ein Schein ist |
-| `KNOWN` | Basiswert bekannt | `underlying()`, `listing()`, `terms()` |
+| `KNOWN` | Basiswert bekannt | `underlying()`, `listing()`, `terms()`; siehe [Welche Fenster die Aktie zeigen](#welche-fenster-die-aktie-hinter-dem-schein-zeigen) |
 | `AMBIGUOUS` | mehrere passen, z. B. Stamm- und Vorzugsaktie | `candidates()` zur Auswahl; die Antwort geht an `choose` |
 | `UNKNOWN` | niemand weiß es, später wird noch einmal gefragt | das Wertpapier selbst |
 
@@ -123,11 +123,42 @@ Sind es mehrere Scheine, steht die WKN davor. Zeigt der Chart eine andere Währu
 die Linie nennt den ursprünglichen Kurs. Welche Marken zu sehen sind, stellt der Nutzer im Chart der Aktie unter „Marken im
 Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `ProductMemory`).
 
+## Welche Fenster die Aktie hinter dem Schein zeigen
+
+Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Analysten, Unternehmen, Kennzahlen-Chart und Insidergeschäfte die Aktie
+dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
+nur in `PanelKind`:
+
+| Methode | Fenster |
+|---|---|
+| `aboutUnderlying()` | erzählt über das Unternehmen: immer die Aktie |
+| `choosesUnderlying()` | beides ergibt Sinn, der Nutzer wechselt im Titel: der Chart |
+
+Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
+gemeinsame Rahmen (`InstrumentPanelFrame` mit `ShownInstrument`): Er gibt dem Fenster in `selectionChanged` schon die
+Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt.
+
+- **Das Instrument des Fensters bleibt der Schein.** Kürzel, Stern, Verknüpfung und Rechtsklick gehören ihm. Nur was das
+  Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo
+  Chemie AG, Basiswert von Call 70,00 €, bis 20.03.2026 (DEMO06)“ (`WindowTitle.Lead`). Auch `view_list` und `view_read` sagen
+  es den Beratern.
+- **Im Chart** steht statt des Namens der Knopf „⇄ DMC“ hinter dem Kürzel (`ProductSwap`). Er wechselt zum Kurs des Scheins
+  und zurück und wird mit dem Fenster gemerkt (`ChartSettings.productPrices`, `ConfigureChart.productPrices`). Wählt der
+  Nutzer im Chart der Aktie einen anderen Handelsplatz, bleibt der Platz des Scheins, wie er ist.
+- **Noch unbekannt:** Das Fenster wartet mit „Der Basiswert wird nachgeschlagen.“ Weiß es niemand oder passen mehrere, fragt
+  es „Worauf bezieht sich der Schein?“ (`UnderlyingQuestion`). Eine Antwort in einem Fenster gilt überall und für immer.
+  Der Chart zeigt so lange den Kurs des Scheins.
+- **Vor dem Login** zählt die Antwort vom letzten Mal, und der Chart zeigt die zuletzt gesehenen Kerzen der Aktie
+  (`ChartMemory.lastVenue`).
+
+Der Aktienüberblick zeigt Schein und Aktie selbst zusammen. Die Finder bekommen den Schein und fragen `ProductLinks`.
+
 ## Vom Schein zur Aktie und zurück
 
 `ProductActions` steht im Rechtsklick-Menü jedes Wertpapiers (`InstrumentActions`, Platz 50): bei einem Schein „Zur Aktie …“
-und „Lage des Scheins …“, bei einer Aktie „Deine Scheine“ und im Chart „Marken im Chart“. Im Fenster eines Wertpapiers
-wechselt dieses Fenster, aus einer Liste heraus die Auswahl für alle Fenster, die ihr folgen.
+und „Lage des Scheins …“, bei einer Aktie „Deine Scheine“ und im Chart „Marken im Chart“. Aus einer Liste heraus wechselt die
+Auswahl für alle Fenster, die ihr folgen, im Fenster eines Wertpapiers nur dieses. Der Chart eines Scheins wechselt dabei
+nur, wessen Kurs er zeigt.
 
 ## Was der Nutzer hält
 
