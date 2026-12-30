@@ -1,5 +1,7 @@
 package demo.ui.fx.trading;
 
+import javafx.application.Platform;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.export.CsvTable;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -116,10 +118,13 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
     private Instrument instrument;
     private Listing listing;
     private boolean closed;
+    private final Subscription imports;
 
     public EvaluationView(DesktopContext context, FxWorkspace workspace) {
         this.context = context;
         this.workspace = workspace;
+        // A file may as well be read in the trading journal.
+        imports = context.trading().history().onChange(() -> Platform.runLater(this::reloadHistory));
         this.desk = context.trading();
         this.async = new Async(context.worker());
         this.runAsync = new Async(context.worker());
@@ -183,6 +188,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         realReport.setWrapText(true);
 
         groups.setId("history-groups");
+        groups.setAccessibleText("Geschäfte");
         TradingUi.column(groups, "Instrument", 200, row -> row.instrument().label());
         TradingUi.column(groups, "WKN", 80, row -> row.instrument().wkn());
         TradingUi.column(groups, "Konto", 110, PositionGroup::account);
@@ -205,6 +211,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         groups.setContextMenu(menu);
 
         legs.setId("history-legs");
+        legs.setAccessibleText("Buchungen des gewählten Geschäfts");
         TradingUi.column(legs, "Rolle", 150, row -> role(row.role()));
         TradingUi.column(legs, "Art", 70, row -> row.trade().side() == OrderDraft.Side.BUY ? "Kauf" : "Verkauf");
         TradingUi.column(legs, "Geschäftstag", 90, row -> TradingText.date(row.trade().tradeDate()));
@@ -731,6 +738,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        imports.close();
         async.close();
         runAsync.close();
         startAsync.close();

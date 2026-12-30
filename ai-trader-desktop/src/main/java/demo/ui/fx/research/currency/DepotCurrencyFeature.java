@@ -30,7 +30,9 @@ public final class DepotCurrencyFeature {
 
     /** A practice account knows its purchases; those of the bank's depots are known from the imported trades. */
     private static DepotCurrency.Purchases purchases(ResearchSetup setup) {
-        DepotCurrency.Purchases imported = new ImportedPurchases(() -> setup.context().trading().history().groups(), setup.environment().worker(), setup.environment().clock());
+        ImportedPurchases imported = new ImportedPurchases(() -> setup.context().trading().history().groups(), setup.environment().worker(), setup.environment().clock());
+        // For as long as the program runs, whichever window reads the file.
+        setup.context().trading().history().onChange(imported::readAgain);
         DepotCurrency.Purchases practised = setup.context().accountOverview().practice()
                 .<DepotCurrency.Purchases>map(PracticePurchases::new).orElse((account, position) -> List.of());
         return new DepotCurrency.Purchases() {

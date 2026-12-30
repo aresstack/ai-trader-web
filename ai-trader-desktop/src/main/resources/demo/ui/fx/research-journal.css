@@ -1,1 +1,25 @@
 /* Styles of the package demo.ui.fx.research.journal only; every rule starts below .journal. */
+.journal { -fx-background-color: -at-bg; }
+.journal > .split-pane { -fx-background-color: transparent; -fx-padding: 0; -fx-border-width: 0; }
+.journal .quiet-link { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-accent; }
+.journal .journal-head { -fx-padding: 9 12 9 12; -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 1; }
+.journal .journal-notice { -fx-padding: 6 12 6 12; -fx-alignment: center-left; -fx-background-color: -at-accent-soft; }
+.journal .figures .figure { -fx-font-size: 16px; -fx-font-weight: bold; }
+.journal .habits { -fx-spacing: 0; }
+.journal .habit-row { -fx-padding: 5 0 5 0; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1; }
+.journal .habit { -fx-font-size: 13px; -fx-font-weight: bold; }
+.journal .habit-cost { -fx-font-size: 13px; -fx-font-weight: bold; }
+.journal .habit-row .good .icon, .journal .habit-row .good { -fx-stroke: -at-up; }
+.journal .habit-row .bad .icon, .journal .habit-row .bad { -fx-stroke: -at-warn; }
+.journal .table-row-cell.running .table-cell { -fx-font-style: italic; }
+
+/* One trade */
+.journal .detail-scroll { -fx-background-color: -at-surface; -fx-background: -at-surface; -fx-padding: 0; -fx-border-width: 0; }
+.journal .detail-scroll > .viewport { -fx-background-color: transparent; }
+.journal .detail-page { -fx-background-color: -at-surface; -fx-padding: 11 14 14 14; }
+.journal .trade-name { -fx-font-size: 17px; -fx-font-weight: bold; }
+.journal .trade-result { -fx-font-size: 17px; -fx-font-weight: bold; }
+.journal .story { -fx-font-size: 12.5px; }
+.journal .part-title { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.journal .listening { -fx-background-color: -at-down; -fx-background-radius: 12; }
+.journal .listening .icon { -fx-stroke: white; }

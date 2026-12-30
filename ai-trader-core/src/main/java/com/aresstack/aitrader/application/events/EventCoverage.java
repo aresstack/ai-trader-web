@@ -22,4 +22,9 @@ public record EventCoverage(String source, Set<EventKind> kinds, LocalDate from,
     public boolean covers(EventKind kind, LocalDate day) {
         return kinds.contains(kind) && !day.isBefore(from) && !day.isAfter(to);
     }
+
+    /** The same source on the same kinds, with at least one day in common. */
+    boolean meets(EventCoverage other) {
+        return source.equals(other.source) && kinds.equals(other.kinds) && !from.isAfter(other.to) && !to.isBefore(other.from);
+    }
 }

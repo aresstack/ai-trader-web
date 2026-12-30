@@ -186,6 +186,25 @@ final class NewsBench implements AutoCloseable {
             return "https://suche.demo.invalid/" + engine + (engine.equals("land") ? "/" + country : "") + "?q=" + query.replace(' ', '+');
         }
 
+        /** The front page of the one publisher there is names its feed. */
+        @Override public Opened open(String address) {
+            if (!address.equals("https://www.blatt.demo.invalid")) return SubscriptionFeeds.super.open(address);
+            Opened feed = SubscriptionFeeds.super.open("https://blatt.demo.invalid/feed.xml");
+            return new Opened() {
+                @Override public String address() {
+                    return feed.address();
+                }
+
+                @Override public String title() {
+                    return "Beispielblatt - erfundene Nachrichten aus aller Welt";
+                }
+
+                @Override public List<ExternalNewsItem> items(NewsSubscription order, Instant at) {
+                    return feed.items(order, at);
+                }
+            };
+        }
+
         @Override public List<ExternalNewsItem> read(NewsSubscription order, Instant at) {
             if (!feedFailure.isEmpty()) throw new IllegalStateException(feedFailure);
             List<String> titles = order.query().isEmpty() ? feeds.get(order.address()) : List.of("Umfrage zu " + order.query(), order.query() + " im Rückblick");

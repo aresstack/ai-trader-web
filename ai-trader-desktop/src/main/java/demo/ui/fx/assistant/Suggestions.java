@@ -82,7 +82,7 @@ public final class Suggestions {
             view(PanelKind.EVALUATION, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster in einfachen Worten."),
             view(PanelKind.INSIGHT, "Das Wichtigste nennen", "Was ist in eurem neuesten Tagesbericht heute für mich wirklich wichtig?",
                     "Was ist eingetreten?", "Was habt ihr in euren letzten Tagesberichten vorhergesagt, und was ist davon eingetreten?"),
-            view(PanelKind.JOURNAL, "Aus Trades lernen", "Schau dir mein Handelstagebuch an: Was mache ich gut, und was kostet mich Geld?"),
+            view(PanelKind.JOURNAL, "Aus Trades lernen", "Was kann ich aus meinen letzten zehn Käufen lernen?"),
             view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster.",
                     "Wie sicher ist das?", "Wie sicher ist das Ergebnis in diesem Fenster, und was spricht dagegen?",
                     "Rechne mir etwas aus", "Such dir eine spannende Frage zu den Werten meiner Watchlist, die du mit Python ausrechnen kannst, und rechne sie aus."),

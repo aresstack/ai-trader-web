@@ -224,7 +224,7 @@
     "short": "Der höchste Kurs der letzten zwölf Monate.",
     "example": "Hoch bei 80 €, Kurs jetzt 60 €: Die Aktie steht 25 % darunter.",
     "watch": "Darüber sitzt niemand mehr im Verlust, deshalb laufen Aktien dort oft weiter. Billig sind sie an dieser Stelle aber nicht.",
-    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
+    "show": {"window": "quote", "target": "52 Wochen"},
     "related": ["52-Wochen-Tief", "Widerstand", "Allzeithoch"],
     "lesson": "chart/zeitebenen"
   },
@@ -234,7 +234,7 @@
     "short": "Der niedrigste Kurs der letzten zwölf Monate.",
     "example": "Tief bei 40 €, Kurs jetzt 42 €: Die Aktie ist nur 5 % davon entfernt.",
     "watch": "Ein neues Tief sieht billig aus und hat meistens einen Grund. Such ihn, bevor du kaufst.",
-    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
+    "show": {"window": "quote", "target": "52 Wochen"},
     "related": ["52-Wochen-Hoch", "Fallendes Messer", "Boden"],
     "lesson": "chart/zeitebenen"
   },

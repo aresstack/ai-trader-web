@@ -57,6 +57,9 @@ public final class DeskTools {
                 .topic(ToolTopic.of("conversation", "what the user and you said on earlier days", "",
                         "gestern", "vorgestern", "letzte woche", "letztes mal", "letztens", "neulich", "damals", "vorhin", "wie besprochen", "besprochen",
                         "hatten wir", "hast du gesagt", "hattest du", "erinner"))
+                .topic(ToolTopic.of("desk", "what is on the user's screen right now, as a picture and as a list of windows", ""))
+                .topic(ToolTopic.of("advisor", "the user's conversation with an advisor, for somebody outside the program: read it and answer there", ""))
+                .topic(ToolTopic.of("work", "tasks an advisor hands to somebody outside the program", ""))
                 .register(new DeskTool("desk_screenshot",
                         "A picture of the application window as the user sees it right now.",
                         List.of(new DeskTool.Parameter("max_width",
