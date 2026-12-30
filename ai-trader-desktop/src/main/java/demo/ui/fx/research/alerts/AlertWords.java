@@ -81,6 +81,38 @@ final class AlertWords {
         return String.join("\n", lines);
     }
 
+    /** The same in one line, for an advisor who speaks about the user instead of to them, with the price it follows. */
+    static String told(AlertView view, Instant now, ZoneId zone) {
+        Alert alert = view.alert();
+        String way = view.distance() == null ? "" : ", " + view.distance().text();
+        List<String> parts = new ArrayList<>();
+        parts.add(alert.line());
+        parts.add(switch (view.state()) {
+            case FRESH -> "ausgelöst, vom Nutzer noch nicht gesehen";
+            case PROPOSED -> "vorgeschlagen, zählt erst mit dem Ja des Nutzers";
+            case ARMED -> "wird beobachtet" + way;
+            case WAITING -> "wartet, weil: " + view.waiting() + way;
+            case DONE -> "erledigt";
+            case OFF -> "ausgeschaltet";
+            case EXPIRED -> "abgelaufen";
+        });
+        AlertHit hit = alert.last();
+        if (hit != null) {
+            parts.add("ausgelöst " + hit(view, now, zone) + (hit.missed() ? " in der Abwesenheit des Nutzers" : "")
+                    + (hit.headline().isEmpty() || hit.headline().equals(alert.text()) ? "" : ": " + hit.headline()) + (hit.detail().isEmpty() ? "" : ", " + hit.detail()));
+        }
+        if (view.spot() != null && view.follows() != null) {
+            boolean other = alert.instrument() != null && !view.follows().instrumentId().equals(alert.instrument().id());
+            parts.add("Kurs" + (other ? " des Basiswerts " : " ") + AlertText.price(view.spot().price(), followed(view)) + " an " + view.follows().venue() + ", "
+                    + NoticeTimes.moment(view.spot().time(), now, zone));
+        }
+        parts.add(alert.repeating() ? "meldet jedes Mal" : "meldet einmal");
+        if (alert.until() != null) parts.add("bis " + until(alert, zone));
+        if (!alert.note().isEmpty()) parts.add("Notiz: " + alert.note().replaceAll("\\s+", " "));
+        parts.add(set(alert, now, zone).replaceFirst("^G", "g").replaceFirst("^V", "v"));
+        return String.join(" · ", parts);
+    }
+
     /** "Gesetzt gestern 10:15 von Handelsideen bei 101,20 €". */
     private static String set(Alert alert, Instant now, ZoneId zone) {
         String said = (alert.proposed() ? "Vorgeschlagen " : "Gesetzt ") + NoticeTimes.moment(alert.created(), now, zone);

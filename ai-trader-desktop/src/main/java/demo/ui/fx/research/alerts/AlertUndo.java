@@ -38,8 +38,9 @@ final class AlertUndo {
 
     /** Somebody has changed an alarm for the user, who may not be looking at the list. */
     void changed(Alert before, Alert after) {
+        String title = before.on() == after.on() ? "Alarm geändert" : after.on() ? "Alarm eingeschaltet" : "Alarm ausgeschaltet";
         String text = before.text().equals(after.text()) ? after.line() : after.line() + "\nVorher: " + before.text();
-        mentions.mention(new Notice("alert-changed-" + after.id(), Notice.Kind.INFO, "Alarm geändert", text, after.instrument(), clock.instant(), null)
+        mentions.mention(new Notice("alert-changed-" + after.id(), Notice.Kind.INFO, title, text, after.instrument(), clock.instant(), null)
                 .offering(Notice.Action.of("Rückgängig", () -> {
                     desk.remove(after.id());
                     desk.restore(before);

@@ -272,11 +272,34 @@ public final class AlertDesk implements AutoCloseable {
         return outlook.of(request, spot);
     }
 
-    /** Another condition, note or end for an alarm; it is watched anew from now on. */
+    /**
+     * Another condition, note or end for an alarm; it is watched anew from now on. One that is being watched and goes on
+     * waiting for the same keeps what it has seen: a new note does not make a falling price begin again.
+     */
     public Optional<Alert> change(String id, AlertRequest request) {
-        return edit(id, (alert, now) -> new Alert(alert.id(), request.instrument(), request.listing(), request.condition(), request.note(),
-                alert.by(), alert.key(), request.everyTime(), request.until(), true, false, now, null, AlertMemory.EMPTY, now,
-                alert.last() == null ? null : alert.last().confirmed()));
+        return edit(id, (alert, now) -> {
+            if (alert.armed(now) && goesOn(alert, request)) return alert.confirmed().with(request.note(), request.everyTime(), request.until());
+            return new Alert(alert.id(), request.instrument(), request.listing(), request.condition(), request.note(),
+                    alert.by(), alert.key(), request.everyTime(), request.until(), true, false, now, null, AlertMemory.EMPTY, now,
+                    alert.last() == null ? null : alert.last().confirmed());
+        });
+    }
+
+    private static boolean goesOn(Alert alert, AlertRequest request) {
+        if (!Objects.equals(alert.instrument(), request.instrument()) || request.listing() != null && !request.listing().equals(alert.listing())) return false;
+        Map<String, String> before = alert.condition().settings(), after = request.condition().settings();
+        return alert.condition().kind().equals(request.condition().kind()) && before.keySet().equals(after.keySet())
+                && before.entrySet().stream().allMatch(setting -> same(setting.getValue(), after.get(setting.getKey())));
+    }
+
+    /** "98.5" and "98.50" are the same price. */
+    private static boolean same(String one, String other) {
+        if (Objects.equals(one, other)) return true;
+        try {
+            return new BigDecimal(one).compareTo(new BigDecimal(other)) == 0;
+        } catch (NumberFormatException | NullPointerException words) {
+            return false;
+        }
     }
 
     /** Its line was dragged to another price; empty when it has none to move. */
