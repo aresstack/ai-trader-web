@@ -85,9 +85,17 @@ class VolatilityPanelTest {
             await("the warrant's own figure", () -> text("volatility-own").endsWith("%"));
             Thread.sleep(3000);
             desk.shot("volatility-warrant.png");
+            desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.TRADE_PLAN));
+            onFx(() -> { desk.stage().setWidth(1366); desk.stage().setHeight(768); return null; });
+            Thread.sleep(1500);
+            desk.shot("volatility-small.png");
+            onFx(() -> {
+                Label amount = DemoDesk.control("volatility-day", Label.class).orElseThrow();
+                assertTrue(amount.isVisible() && amount.getHeight() > 8, "the last line is still there in half a column");
+                return null;
+            });
 
             String answer = desk.call("statistics_volatility", Map.of("isin", share.isin()));
-            System.out.println(answer);
             assertTrue(answer.contains("Erwartet: ") && answer.contains("Emittenten") && answer.contains("Tatsächlich in den letzten 20 Handelstagen"), answer);
         } finally {
             onFx(() -> { ThemeManager.get().preview(before); return null; });

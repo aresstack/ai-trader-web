@@ -78,11 +78,12 @@ final class VolatilityPanel implements WorkspacePanel, Presentable {
 
     /** A line with a name at the left and a value at the right. */
     private static final class Line extends HBox {
+        private final Label caption = new Label();
         private final Label value = new Label();
 
         Line(String name, String id) {
             super(8);
-            Label caption = new Label(name);
+            caption.setText(name);
             caption.getStyleClass().add("caption");
             caption.setMinWidth(Region.USE_PREF_SIZE);
             Region between = new Region();
@@ -234,6 +235,8 @@ final class VolatilityPanel implements WorkspacePanel, Presentable {
         own.show(warrant.map(value -> VolatilityText.percent(value.volatility())).orElse(""), "Die Schwankung, die im Preis dieses Scheins steckt.");
         peers.show(warrant.filter(value -> value.peers().isPresent()).map(value -> VolatilityText.percent(value.peers().getAsDouble())).orElse(""),
                 "Die Mitte der Scheine mit ähnlichem Basispreis und ähnlicher Laufzeit.");
+        // Beside a warrant's price the amount would otherwise pass for the warrant's own.
+        day.caption.setText(warrant.isPresent() ? "Basiswert an einem Tag" : "An einem Tag üblich");
         day.show(VolatilityText.usualDay(next), "An zwei von drei Tagen bewegt sich der Kurs von " + next.subject().name() + " höchstens so weit, gerechnet mit der "
                 + (next.expected().isPresent() ? "erwarteten" : "tatsächlichen") + " Schwankung.");
     }
