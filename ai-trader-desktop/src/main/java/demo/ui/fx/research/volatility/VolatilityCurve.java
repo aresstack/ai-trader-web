@@ -66,7 +66,7 @@ final class VolatilityCurve extends Region {
         getChildren().forEach(child -> child.setManaged(false));
         cursor.setVisible(false);
         told.setVisible(false);
-        setMinHeight(84);
+        setMinHeight(64);
         setPrefHeight(130);
         setOnMouseMoved(event -> tell(event.getX()));
         setOnMouseExited(event -> {
