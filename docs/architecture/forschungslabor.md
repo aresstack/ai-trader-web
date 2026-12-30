@@ -91,7 +91,10 @@ jedem gleich langen Zeitraum der letzten zehn Jahre und liest in der Tabelle ab,
 
 - Gehalten wird bis zum letzten Tag, längstens ein Jahr; ein Papier ohne letzten Tag einen Monat. Die Tabelle nennt die
   anderen Fristen.
-- Ob die Barriere unterwegs berührt wurde, sagen Tageshoch und Tagestief. Ein Knock-out zählt als Totalverlust.
+- Ob die Barriere unterwegs berührt wurde, sagen Tageshoch und Tagestief. Danach bleibt von einem Knock-out nur sein
+  Mindestbetrag, meist nichts.
+- Die Tabelle reicht von einem Fünftel bis zum Dreifachen des Kurses. Stieg die Aktie in einem der Zeiträume weiter, geht es
+  über ihren Rand geradeaus weiter.
 - Gebühren gehen ab: die der [Preisliste](../domain/gebuehren.md) für den Einsatz, den der Nutzer unter „Mein Handel“ je Trade
   angibt. Die Auszahlung am letzten Tag kostet nichts. Auch die Aktie zum Vergleich zahlt ihre Gebühren.
 - Ein Faktor-Zertifikat rechnet mit der Bewegung jedes einzelnen Tages, höchstens drei Monate weit: Zinsen fehlen darin.
