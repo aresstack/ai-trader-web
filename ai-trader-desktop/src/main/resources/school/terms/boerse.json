@@ -680,7 +680,7 @@
     "short": "Wie viele Aktien an einer Bewegung teilnehmen. Steigen fast alle, ist der Anstieg breit, steigen nur wenige große, ist er schmal.",
     "example": "Der Index steigt um 0,5 %, aber 350 von 500 Aktien fallen. Das ist ein schmaler Anstieg.",
     "watch": "Ein schmaler Anstieg kann lange weitergehen. Er ist nur anfälliger, wenn die wenigen großen schwächeln.",
-    "show": {"window": "market_map", "target": "Karte"},
+    "show": {"window": "market_map", "target": "Marktkarte"},
     "related": ["Index", "Gewichtung", "Marktkarte"],
     "lesson": "usa/elf-branchen"
   },
@@ -722,7 +722,7 @@
     "short": "Die Gruppe von Firmen, die ähnliche Geschäfte machen, zum Beispiel Banken oder Autohersteller. Oft steigen und fallen sie gemeinsam.",
     "example": "Deine Aktie verliert 4 %, ihre Branche 3,5 %. Dann liegt es an der Branche und nicht an der Firma.",
     "watch": "Fünf Aktien aus derselben Branche sind keine Streuung. Sie sind fast eine einzige Wette.",
-    "show": {"window": "sectors", "target": "Tabelle"},
+    "show": {"window": "sectors", "target": "Branche"},
     "related": ["Sektor", "Zyklische Branchen", "Defensive Branchen", "Klumpenrisiko"],
     "lesson": "usa/elf-branchen"
   },
@@ -732,7 +732,7 @@
     "short": "Die gröbste Einteilung der Firmen. Der US-Markt hat elf davon, von Technologie bis zu den Versorgern, und jeder teilt sich in Branchen auf.",
     "example": "Die elf: Technologie, Gesundheit, Finanzen, Basiskonsum, Zyklischer Konsum, Industrie, Kommunikation, Immobilien, Energie, Grundstoffe, Versorger.",
     "watch": "Manche bekannte Firma steht woanders, als man denkt. Schau im Programm nach, statt zu raten.",
-    "show": {"window": "sectors", "target": "Tabelle"},
+    "show": {"window": "sectors", "target": "Branche"},
     "related": ["Branche", "Defensive Branchen", "Zyklische Branchen"],
     "lesson": "usa/elf-branchen"
   },
@@ -742,7 +742,7 @@
     "short": "Branchen, die mit der Wirtschaft schwanken: Industrie, Grundstoffe, Autos, Banken und vieles aus der Technologie.",
     "example": "Im Aufschwung verdient ein Maschinenbauer 10 € je Aktie, in der Flaute 2 €. Der Kurs schwankt ähnlich.",
     "watch": "Ihr KGV sieht am Höhepunkt am billigsten aus. Genau dann ist Vorsicht richtig.",
-    "show": {"window": "sectors", "target": "Tabelle"},
+    "show": {"window": "sectors", "target": "Branche"},
     "related": ["Defensive Branchen", "KGV", "Rezession"],
     "lesson": "usa/elf-branchen"
   },
@@ -752,7 +752,7 @@
     "short": "Branchen, deren Geschäft auch in schlechten Zeiten läuft: Lebensmittel, Medikamente, Strom und Wasser.",
     "example": "Fällt der Markt um 10 %, verlieren solche Aktien oft nur 5 %. Dafür steigen sie im Aufschwung langsamer.",
     "watch": "Steigen nur noch diese Branchen, wird der Markt vorsichtig. Das ist ein Hinweis und kein Verkaufssignal.",
-    "show": {"window": "sectors", "target": "Tabelle"},
+    "show": {"window": "sectors", "target": "Branche"},
     "related": ["Zyklische Branchen", "Versorger", "Basiskonsum"],
     "lesson": "usa/elf-branchen"
   },

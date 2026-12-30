@@ -279,6 +279,7 @@ final class Run {
     }
 
     static String text(double value) {
-        return BigDecimal.valueOf(value).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',');
+        // Nobody reads the fourth decimal of a price of a hundred; that of a warrant for cents matters.
+        return BigDecimal.valueOf(value).setScale(Math.abs(value) >= 10 ? 2 : 4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',').replace('-', '−');
     }
 }

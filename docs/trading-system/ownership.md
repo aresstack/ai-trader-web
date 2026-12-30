@@ -119,9 +119,9 @@ die Kursquellen von P8 dort, wo `packages/p8-kursquellen.md` sie nennt.
    Abschnitt in das Fenster `STOCK_BRIEFING` („Aktienüberblick“). Reihenfolge: Nachrichten 100,
    Ereignisse 200, Branchenumfeld 300, Insidergeschäfte 400, Kursquellen 500. Das Fenster ist an
    ein Instrument gebunden und übernimmt wie die übrigen Instrumentfenster das Instrument im Fokus.
-5. **Gemeinsamer Fokus.** `services.focus()` (`ResearchFocus`) hält Universum, Zeitraum (1 Tag,
-   1 Woche, 1 Monat), gewählte Aktie und gewählte Branche. Alle Recherchefenster lesen und
-   schreiben denselben Fokus, damit die Auswahl beim Wechsel erhalten bleibt.
+5. **Gemeinsamer Fokus.** Es gilt das Wertpapier im Fokus der Arbeitsfläche. Screener, Branchen und
+   Marktkarte lesen es über `FocusedShare` (hinter einem Optionsschein die Aktie) und merken sich
+   Markt und Einstellungen in `ViewMemory`. Einen eigenen Fokus der Recherche gibt es nicht mehr.
 6. **Daten.** Jedes Paket speichert unter `setup.folder("<paket>")`
    (`~/.ai-trader/research/<paket>/`), über `VersionedJsonFile` aus `ai-trader-adapter-local`.
    Uhrzeit nur über `setup.environment().clock()`.

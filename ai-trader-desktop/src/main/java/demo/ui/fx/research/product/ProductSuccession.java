@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.product.ProductSuccessors.Successor;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.ProductRules;
+import com.aresstack.aitrader.domain.product.ProductFigures;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSituation.Level;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
@@ -65,7 +66,7 @@ final class ProductSuccession extends VBox {
     private final TableColumn<Successor, String> decay = column("Je Tag", ProductSuccession::decay);
     private final TableColumn<Successor, String> distance = column("Abstand", ProductSuccession::distance);
     private final TableColumn<Successor, String> cost = column("Kosten", one -> one.change().map(change -> ProductText.about(change.cost())).orElse("–"));
-    private final TableColumn<Successor, String> price = column("Preis", one -> ProductPicture.piece(one.situation().prices().ask(), one.situation()));
+    private final TableColumn<Successor, String> price = column("Preis", one -> ProductFigures.quoted(one.situation().prices().ask(), one.situation()));
     private final TableColumns columns;
     private final Label comparison = new Label();
     private final Button sell = new Button("Verkaufen");

@@ -24,6 +24,7 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -31,6 +32,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
@@ -79,7 +81,7 @@ final class ProductMenu extends Menu {
     private int opening;
 
     /** The entry for what was clicked; empty for a product itself, without a search and for a user who buys no products. */
-    static Optional<MenuItem> on(InstrumentActions.Target target, PracticeDesk desk, DesktopContext context, Consumer<String> problem) {
+    static Optional<ProductMenu> on(InstrumentActions.Target target, PracticeDesk desk, DesktopContext context, Consumer<String> problem) {
         ResearchServices services = context.research();
         FittingProducts search = services.find(FittingProducts.class).orElse(null);
         ProductLinks links = services.findOr(ProductLinks.class, ProductLinks.none());
@@ -120,6 +122,20 @@ final class ProductMenu extends Menu {
         setOnHidden(event -> stop());
     }
 
+    /** The same offers behind a button of their own. */
+    MenuButton button(String name, String explanation) {
+        MenuButton button = new MenuButton(name);
+        button.setId("practice-offers");
+        button.setTooltip(new Tooltip(explanation));
+        button.getItems().setAll(getItems());
+        getItems().addListener((ListChangeListener<MenuItem>) change -> button.getItems().setAll(getItems()));
+        button.showingProperty().addListener((observable, before, showing) -> {
+            if (showing) open();
+            else stop();
+        });
+        return button;
+    }
+
     private void open() {
         int turn = ++opening;
         worker.execute(() -> {
@@ -157,7 +173,7 @@ final class ProductMenu extends Menu {
             if (result == null || result.expectation() == null) continue;
             List<FittingProduct> products = result.bestOfEach().stream().filter(product -> product.answer().suitable()).toList();
             if (products.isEmpty()) continue;
-            String expected = PracticeWords.expectation(underlying.name(), result.expectation(), result.currency(), LocalDate.ofInstant(result.at(), ZoneId.systemDefault()));
+            String expected = PracticeWords.expectation(underlying.name(), result.expectation(), unit(result), LocalDate.ofInstant(result.at(), ZoneId.systemDefault()));
             items.add(line(expected, "practice-product-heading"));
             for (FittingProduct product : products) items.add(offer(product, result, expected));
         }
@@ -168,6 +184,11 @@ final class ProductMenu extends Menu {
         ContextMenu open = isShowing() && !getItems().isEmpty() ? getItems().getFirst().getParentPopup() : null;
         getItems().setAll(items);
         if (open != null && open.isShowing()) open.getItems().setAll(items);
+    }
+
+    /** An index is counted in points, whatever currency its products pay in. */
+    private String unit(Result result) {
+        return underlying.isIndex() ? "PKT" : result.currency();
     }
 
     /** Why there is nothing to offer, in the words of the search. */
@@ -199,7 +220,8 @@ final class ProductMenu extends Menu {
         HBox.setHgrow(between, Priority.ALWAYS);
         HBox head = new HBox(12, title, between, price);
         head.setAlignment(Pos.BASELINE_LEFT);
-        Label outcome = new Label(PracticeWords.outcome(product.answer(), result.currency()));
+        // A sum and its unit stay in one line.
+        Label outcome = new Label(PracticeWords.outcome(product.answer(), unit(result)).replace(" €", "\u00a0€").replace(" Pkt.", "\u00a0Pkt."));
         outcome.getStyleClass().add("practice-product-note");
         outcome.setWrapText(true);
         Row content = new Row(head, outcome);

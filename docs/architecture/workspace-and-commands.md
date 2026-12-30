@@ -170,7 +170,12 @@ Nach jedem Command gibt der Bus das Instrument des führenden Fensters an die ve
 
 **Wahl in einer Liste.** Ein Klick in Watchlist, Depot, Suche oder Index setzt die Gruppe A (`DEFAULT_GROUP`). Sie ist keine
 Gruppe von Fenstern mehr, sondern die letzte Wahl in einer Liste. Ihr folgen auch alle Fenster mit Kette ohne Farbe, bis der
-Nutzer sich einem führenden Fenster zuwendet. Das Orderticket und die Finder hören weiter direkt auf A.
+Nutzer sich einem führenden Fenster zuwendet. Die Finder hören weiter direkt auf A.
+
+**Die Ordermaske** (`OrderPanel`) folgt wie ein Fenster mit Kette ohne Farbe, damit niemand einen Chart ansieht und ein anderes
+Papier kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der Nutzer ihn dort selbst gewählt hat; sonst gilt der
+übliche. Eingaben gehören zu ihrem Papier: Ein anderes beginnt leer, und eine angefangene Order steht wieder da, sobald ihr
+Papier zurück ist, eine halbe Stunde lang auch über den Link „Angefangene Order“. Ein `PrepareOrder` gilt der letzten Wahl in A.
 
 **Andere Perspektive.** Beim Wechsel behält eine Farbe ihr Instrument. Führt drüben kein Fenster, kommt das Instrument mit, mit dem
 der Nutzer gerade gearbeitet hat. Aus einer abgetrennten Perspektive (`CreatePerspective(name, vorlage, apart)`, so läuft eine
@@ -507,8 +512,9 @@ Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 Kopfzeile je Fenster: Kette und Kürzel (nur bei Fenstern mit Instrument, siehe
 [Verknüpfung der Fenster](#verknüpfung-der-fenster)), Name der Fensterart, panel-eigene Bedienelemente, dann Optionen (mit
 „Anheften“ in einen Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
-Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
-Ausblenden.
+Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen die panel-eigenen Bedienelemente, Optionen (nur wenn
+vorhanden), „Als Fenster in die Mitte“ und Ausblenden. Was in einem schmalen Fenster keinen Platz hat, steht im Menü „⋯“,
+siehe [Titelleiste eines Fensters](../oberflaeche/bausteine.md#titelleiste-eines-fensters-panelheader).
 
 ### Theme-System
 
@@ -898,7 +904,7 @@ JavaFX-CSS keine numerischen Variablen kennt. Komponenten: `IconButton`,
 `ToggleIconButton` (Tooltip mit Tastenkürzel), `CompactComboBox` (nie abgeschnittener Wert),
 `Toolbar` (feste Höhe, vertikal zentriert, `grow`/`spacer`/`separator`), `ToolbarSeparator`,
 `ValueChip` (anklickbarer Zustand mit Popup-Menü), `Dialogs.decorate` (eigene Titelleiste),
-`PanelHeader` (Tool Windows und Panel-Fenster teilen Höhe, Abstand und Schrift),
+`PanelHeader` (die eine Titelleiste aller Fenster, auch der abgedockten),
 `SearchField` (Icon, Feld, Leeren). Die Navigationsleiste ist `toolwindow.ToolRail`.
 Icons statt Beschriftungen für Aktualisieren, Suche, Filter, Optionen, Abdocken,
 Maximieren, Schließen, Chartstil (Menü mit Stil-Icons), Volumen, Verknüpfung; Text bleibt
