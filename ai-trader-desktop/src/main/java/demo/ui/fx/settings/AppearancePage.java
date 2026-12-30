@@ -2,6 +2,7 @@ package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.application.workspace.SnapLayout;
 import demo.ui.fx.Theme;
+import demo.ui.fx.theme.PriceMovement;
 import demo.ui.fx.theme.ProgramSize;
 import demo.ui.fx.theme.RowHeight;
 import demo.ui.fx.theme.ThemeManager;
@@ -12,7 +13,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.Spinner;
 
-/** "Darstellung": the theme, how large everything is drawn, and the grid windows snap into. */
+/** "Darstellung": the theme, how moving prices look, how large everything is drawn, and the grid windows snap into. */
 final class AppearancePage extends SettingsPage {
     /** A screen on its stand. */
     private static final String SCREEN = "M3.5 5 H20.5 V16 H3.5 Z M8.5 20 H15.5 M12 16 V20";
@@ -36,6 +37,22 @@ final class AppearancePage extends SettingsPage {
         theme.setValue(ThemeManager.get().theme());
         theme.valueProperty().addListener((observable, before, chosen) -> ThemeManager.get().select(chosen));
         section("Farben").row("Thema", theme);
+
+        ComboBox<PriceMovement.Colours> colours = new ComboBox<>();
+        colours.setId("price-colours");
+        colours.getItems().setAll(PriceMovement.Colours.values());
+        Controls.named(colours, PriceMovement.Colours::label);
+        colours.setValue(PriceMovement.get().colours());
+        colours.valueProperty().addListener((observable, before, chosen) -> PriceMovement.get().select(chosen));
+        ComboBox<PriceMovement.Glow> glow = new ComboBox<>();
+        glow.setId("price-glow");
+        glow.getItems().setAll(PriceMovement.Glow.values());
+        Controls.named(glow, PriceMovement.Glow::label);
+        glow.setValue(PriceMovement.get().glow());
+        glow.valueProperty().addListener((observable, before, chosen) -> PriceMovement.get().select(chosen));
+        section("Kurse")
+                .row("Fallend und steigend", "Rot und Blau lassen sich auch mit einer Rotgrünschwäche unterscheiden.", colours)
+                .row("Aufleuchten", "Ein neuer Kurs bekommt für einen Moment einen farbigen Hintergrund.", glow);
 
         // The present run cannot change its size any more; the way to the next one stands beside the choice.
         Label later = new Label("Gilt ab dem nächsten Start.");
@@ -87,6 +104,10 @@ final class AppearancePage extends SettingsPage {
         SnapLayout own = SnapLayout.custom(rows.getValue(), columns.getValue());
         layout.getItems().replaceAll(entry -> SnapLayout.CUSTOM_ID.equals(entry.id()) ? own : entry);
         if (chosen) layout.setValue(own);
+    }
+
+    @Override protected boolean told() {
+        return true;
     }
 
     @Override protected void shown() {

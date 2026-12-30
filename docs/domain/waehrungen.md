@@ -55,6 +55,7 @@ Mehrere Käufe und Verkäufe rechnet `CurrencySplit`: `held` für das, was noch 
 | Aktienüberblick und Handelsideen: KGV, KUV, Dividendenrendite, Abstand zum Kursziel | Kurs in der Währung, in der die Firma berichtet (`SharePrices`): heute zum aktuellen Kurs, frühere Jahre zum Kurs am Ende des Geschäftsjahrs |
 | Screener: KGV, KUV, KBV und Dividendenrendite aus Unternehmensseiten | Gewinn, Umsatz, Dividende und Eigenkapital in der Währung, in der die Seite den Börsenwert nennt, zum aktuellen Kurs; ohne Wechselkurs bleibt die Zahl unbekannt |
 | Durchschnitt und Spanne der Kursziele (Aktienüberblick, Fenster „Analysten“, Berater) | in der Währung, in der die meisten Ziele lauten; eines ohne Wechselkurs zählt nicht mit, statt den Durchschnitt zu verfälschen |
+| Abendbericht: hat die Marke gehalten? | Kurs des Basiswerts in der Währung der Barriere, wie der Schein ihn kennt |
 | Rücksetzer: Dividendenabschlag | Dividende in einer anderen Währung als der Kurs, zum Kurs des Ex-Tags |
 | Dividenden von Basiswerten | Ausschüttung in einer anderen Währung als der Kurs, zum Kurs des Bewertungstags; ohne Kurs zählt die Dividendenrendite |
 

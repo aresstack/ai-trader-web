@@ -90,7 +90,8 @@ context.research().find(EventWatch.class);         // Haltezeitraum eines Plans 
 ```
 
 `UpcomingEvents`, `CalendarReader` und `EarningsHistory.known` warten nie auf das Netz. Sie antworten mit dem, was
-bekannt ist, und melden über `onChange`, wenn sich die Antwort ändert.
+bekannt ist, und melden über `onChange`, wenn sich die Antwort ändert. Wer Tage zeigt, die der Kalender noch nicht kennt,
+sagt es mit `CalendarReader.readFirst(von, bis)`: Dann kommen sie vor allem anderen dran.
 
 **Wem ein Termin gehört.** `DateLinks` fragt den gemeinsamen Dienst `ProductLinks` nach dem Basiswert eines Scheins und
 ergänzt das US-Kürzel. Kommen mehrere Basiswerte in Frage, zählen alle: Ein Termin zu viel kostet einen Blick, ein

@@ -11,10 +11,12 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The tools a research advisor calculates with. It writes Python as a data scientist does; what its script shows
@@ -35,11 +37,21 @@ public final class PythonTools {
     public static void register(DeskToolbox toolbox, Calculations calculations, Runnable show) {
         toolbox.topic(ToolTopic.of("python", "calculate with Python on prices, company figures, news and measured signals; results and "
                         + "charts appear in the window Forschungslabor",
-                "Was sich ausrechnen lässt, schätzt du nicht: python_run rechnet in Python auf den Kursen, Geschäftszahlen, "
-                        + "Nachrichten und gemessenen Signalen des Programms (lies vorher einmal python_help), und der Nutzer sieht "
-                        + "das Ergebnis im Fenster Forschungslabor.",
+                "Was sich ausrechnen lässt, schätzt du nicht: Für häufige Fragen gibt es fertige Rechnungen (python_question), alles "
+                        + "andere rechnet python_run in Python auf den Kursen, Geschäftszahlen, Nachrichten und gemessenen Signalen des "
+                        + "Programms (lies vorher einmal python_help). Der Nutzer sieht das Ergebnis im Fenster Forschungslabor.",
                 "python", "rechne", "berechn", "ausrechn", "rechnung", "auswert", "korrel", "statistik", "regression", "simul", "backtest",
-                "monte carlo", "skript", "forschungslabor", "durchschnittlich", "wahrscheinlich"));
+                "monte carlo", "skript", "forschungslabor", "durchschnittlich", "wahrscheinlich", "üblicherweise", "normalerweise", "wie oft",
+                "wie tief", "wie weit", "wie lange", "schwankt", "schwankung", "volatil", "gleichschritt", "erholung", "rückgang", "basispreis"));
+        toolbox.register(new DeskTool("python_question",
+                "Answers one of these frequent questions with a calculation that was checked before, without writing a script: "
+                        + Arrays.stream(ReadyQuestion.values()).map(question -> question.id() + " (" + question.text() + ")").collect(Collectors.joining(", "))
+                        + ". The answer, a chart and tables appear in the window Forschungslabor, and you get them as text. Prefer it to python_run "
+                        + "where it fits.",
+                List.of(new DeskTool.Parameter("question", "The English word from the list above, e.g. setbacks.", DeskTool.Kind.TEXT, true),
+                        new DeskTool.Parameter("name", "What it is about: a share by name, ISIN, WKN or US symbol, for a warrant the share behind it; "
+                                + "for " + ReadyQuestion.TOGETHER.id() + " an index such as DAX or the name of a watchlist.", DeskTool.Kind.TEXT, true)),
+                arguments -> DeskToolResult.text(question(calculations, show, text(arguments, "question"), text(arguments, "name")))));
         toolbox.register(new DeskTool("python_run",
                         "Calculate with Python on the program's own data, as a data scientist does in a notebook: pandas, numpy, scipy, "
                                 + "statsmodels, scikit-learn and matplotlib are there, and the module desk hands you prices, company figures, "
@@ -78,6 +90,14 @@ public final class PythonTools {
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
+    }
+
+    private static String question(Calculations calculations, Runnable show, String id, String name) {
+        ReadyQuestion question = ReadyQuestion.find(id).orElseThrow(() -> new IllegalArgumentException("Eine fertige Rechnung „" + id + "“ gibt es nicht. Es gibt: "
+                + Arrays.stream(ReadyQuestion.values()).map(ReadyQuestion::id).collect(Collectors.joining(", ")) + "."));
+        if (name.isBlank()) throw new IllegalArgumentException("Es fehlt, worum es geht (name).");
+        show.run();
+        return CalculationText.of(calculations.answer(question, name, name, ADVISOR));
     }
 
     private static String run(Calculations calculations, Runnable show, String title, String code) {

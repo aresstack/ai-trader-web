@@ -71,6 +71,10 @@ final class ChartPage extends SettingsPage {
                 + "Indikator-Popup eines Charts an; bestehende Charts bleiben unverändert.", profile).wide(feedback);
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         TimeframePreferences chosen = timeframes.over(settings.preferences());
         // Every change reloads the open panels; without one they stay as they are.

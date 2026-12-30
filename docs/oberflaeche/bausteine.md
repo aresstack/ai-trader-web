@@ -26,6 +26,8 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `optional(…)` | gehen, wenn es eng wird, und kommen von selbst zurück; Reihenfolge = Wichtigkeit |
 | `together(…)` | wie `optional`, aber als Gruppe: Stückzahl von Geld und Brief gehen zusammen |
 | `numbers(…)` | rechtsbündig, nie gekürzt (unabhängig davon, ob die Spalte bleibt) |
+| `names(…)` | diese Spalten sagen alle, worum es in der Zeile geht (WKN, Name, ISIN), die wichtigste zuerst; eine steht immer da, die letzte lässt sich nicht abwählen |
+| `scrolls()` | nichts Angehaktes geht, bei wenig Platz wird waagerecht gescrollt (siehe unten) |
 | `offAtFirst(…)` | steht nur im Menü, bis der Nutzer sie einschaltet |
 | `explain(spalte, text)` | Erklärung als Tooltip am Titel; ohne sie erklärt das Lexikon (`Terms`) den Titel, wenn es ihn kennt, mit „Mehr“ zum ganzen Eintrag |
 | `menu()` | Untermenü „Spalten“ für das „⋯“-Menü des Fensters |
@@ -54,6 +56,26 @@ diese gezeichnet sind. Spalten mit gleicher Mindest- und Höchstbreite (Stern, S
 
 Die Regeln der Verteilung stehen in `ColumnFit` (ohne JavaFX, eigener Test), das Messen in `TextWidths`,
 der Zugriff auf beide Tabellenarten in `TableGrid`, das Gedächtnis in `ColumnMemory`.
+
+### Depot und Aufträge: nichts verschwindet
+
+Wo der Nutzer Werte nachschlägt, ist eine Spalte, die von selbst geht, ein Ärgernis. Depot und Auftragsliste nehmen deshalb
+`InstrumentColumns` mit den Spalten WKN, Name und ISIN:
+
+```java
+private final InstrumentColumns<Row> instruments = new InstrumentColumns<>(Row::instrument, Row::name, () -> links);
+table.getColumns().addAll(instruments.columns());
+instruments.install(TableColumns.of(table, "positions")).numbers(…).install();
+row.setTooltip(new Tooltip(instruments.describe(item)));
+```
+
+- Eine der drei steht immer da, die letzte lässt sich nicht abwählen. Anfangs ist es nur die WKN. Sind mehrere angehakt und es
+  wird eng, bleibt die WKN; fehlt sie einem Papier, steht dort die ISIN oder der Name.
+- Alle übrigen Spalten bleiben, solange sie angehakt sind. Die erste Spalte steht beim Scrollen still.
+- Ein Schein heißt nach dem, was er ist: „Call auf Demo Chemie 70,00 €, bis 20.03.2026“ (`ProductText.name`).
+
+Gewinn und Verlust (`price-up`, `price-down`) behalten ihre Farbe auch in der markierten Zeile. Das steht einmal in
+`aitrader.css`, kein Fenster braucht eine eigene Regel dafür.
 
 ## Nichts zu zeigen: `EmptyState`
 
@@ -113,6 +135,39 @@ RangeBar day = new RangeBar();
 day.set(97.56, 98.33, 98.62);
 ```
 
+## Zeilen, die Platz machen: `FitColumn`
+
+Blöcke untereinander, jeder so breit wie das Fenster und so hoch, wie er sein muss. Ist das Fenster zu niedrig, wird nichts
+abgeschnitten oder gescrollt: Ganze Blöcke gehen, der mit der höchsten Zahl zuerst, und kommen mit dem Platz zurück. Das
+Gegenstück für die Breite ist `FitRow`.
+
+```java
+FitColumn column = new FitColumn(6);          // so weit rücken die Blöcke höchstens auseinander, wenn Platz übrig ist
+column.add(price).add(day, 1).add(year, 2);   // ohne Zahl: bleibt immer; das Jahr geht vor dem Tag
+```
+
+Ob ein Block überhaupt gebraucht wird, sagt das Fenster wie sonst mit `setManaged`.
+
+## Farben und Aufleuchten der Kurse: `PriceMovement` und `PriceGlow`
+
+Der Nutzer wählt einmal für das ganze Programm Rot und Grün oder Rot und Blau. **Stylesheets** brauchen nichts zu tun, solange
+sie `-at-up` und `-at-down` benutzen. Was aus einem anderen Grund grün ist, etwa der Knopf „Kauf“ oder „Verbunden“, steht als
+Ausnahme in `price-blue.css`. **Wer selbst malt,** fragt nach der Farbe und malt neu, wenn das Thema wechselt:
+
+```java
+Color up = PriceMovement.get().rising(Color.web("#35b88a"), dark);
+ThemeManager.get().onChange(theme -> draw());
+```
+
+`PriceGlow` lässt einen Kurs kurz aufleuchten, so wie der Nutzer es eingestellt hat: bei jedem Kurs, nur bei Änderung oder nie.
+Das Licht liegt hinter der Zahl und verschiebt nichts.
+
+```java
+PriceGlow light = new PriceGlow(label);       // kommt anstelle des Labels in das Fenster
+label.setText("101,95 €");
+light.price(listing.id(), price, time);       // der erste Kurs eines anderen Werts oder Platzes ist keine Bewegung
+```
+
 ## Inhalt im Rahmen halten: `FittedContent`
 
 Gibt dem Inhalt eines Fensters genau den Platz, den das Fenster hat. Was trotzdem nicht passt, endet am Rand und liegt
@@ -157,6 +212,21 @@ gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
 Knopf zum Kopieren, bei einem Schein auch Art, Basiswert, Basispreis und Laufzeit. `links` sind die `ProductLinks` aus
 `context.research()`. In der Titelleiste jedes Fensters ist sie schon da. Die Karte steht unter dem Feld, bei wenig Platz darüber,
 und bleibt immer ganz auf dem Bildschirm.
+
+## Der Stern: `StarButton` und `Stars`
+
+Für „auf die Watchlist“ gibt es im ganzen Programm einen Weg. Welche Liste gemeint ist, entscheidet der Stern selbst, die
+Regel steht in [watchlist.md](watchlist.md#der-stern-auf-die-liste-und-wieder-herunter).
+
+```java
+var star = new StarButton(context, workspace, () -> InstrumentTransfer.of(instrument));   // Knopf, sagt immer den Stand
+star.refresh();                                                                           // wenn er für einen anderen Wert steht
+menu.getItems().add(Stars.of(context).entry(workspace, value));                           // Eintrag für ein Rechtsklick-Menü
+Stars.of(context).add(node, workspace, value);                                            // für eine Taste: nur hinzufügen
+```
+
+Ein Rechtsklick-Menü, das `InstrumentActions` benutzt, hat den Eintrag schon. In einer Tabellenzelle bekommt der Knopf dazu die Klasse
+`row-button`; sie macht jeden `IconButton` klein genug für eine Zeile.
 
 ## Karte am Fensternamen: `titleCard`
 

@@ -20,8 +20,8 @@ interface WatchActions {
     /** Other rows are marked. */
     void marked();
 
-    /** A click on the star: onto the user's own list, or off it again. */
-    void starred(WatchRow row);
+    /** A click on the star of a row; the right mouse button always asks for all lists. */
+    void starred(WatchRow row, Node star, boolean everyList);
 
     /** The marked rows shall leave the list. */
     void remove();

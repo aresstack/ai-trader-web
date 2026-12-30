@@ -71,7 +71,8 @@ public final class FxErrorHandler {
             alert.showAndWait();
         };
 
-        if (Platform.isFxApplicationThread()) {
+        // In the middle of a layout or an animation no dialog can open; it comes right after it, with the real cause.
+        if (Platform.isFxApplicationThread() && Platform.canStartNestedEventLoop()) {
             r.run();
         } else {
             Platform.runLater(r);

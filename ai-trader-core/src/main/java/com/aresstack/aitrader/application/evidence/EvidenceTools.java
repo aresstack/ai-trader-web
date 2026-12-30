@@ -48,7 +48,8 @@ public final class EvidenceTools {
         toolbox.register(new DeskTool("evidence_ask",
                 "How often a chart pattern, candlestick pattern, indicator signal, strategy or price setback was right in the past, measured on "
                         + "years of daily prices of hundreds of shares: price move after 1, 5, 10, 20 and 60 trading days, always next to what comparable "
-                        + "shares did over the same days without the signal, with number of cases, uncertainty and costs. Ask this before you "
+                        + "shares did over the same days without the signal, with number of cases, uncertainty and costs, and next to what a "
+                        + "typical warrant (Optionsschein, Call) on the share would have brought. Ask this before you "
                         + "say that a pattern is good or bad, and quote the number of cases and the usual figure with it. 'No measurable "
                         + "difference' is a result: say so.",
                 List.of(text("signal", "Name or id of the signal, German or English, e.g. Hammer, Doppelboden, RSI unter 30, Tagesverlust 5.", true),
@@ -99,8 +100,18 @@ public final class EvidenceTools {
             situation = share.situation();
             text.append(share.name()).append(" ist gerade: ").append(situation.text()).append(".\n\n");
         }
-        for (EvidenceSubject subject : subjects) text.append(record(evidence, subject, situation)).append('\n');
-        return text.append(status(evidence.status())).append('\n').append(EvidenceText.LIMITS).toString();
+        List<EvidenceReport> told = new ArrayList<>();
+        for (EvidenceSubject subject : subjects) {
+            text.append(record(evidence, subject, situation)).append('\n');
+            evidence.closest(subject.id(), situation).ifPresent(told::add);
+        }
+        return text.append(status(evidence.status())).append('\n').append(limits(told)).toString();
+    }
+
+    /** What belongs under the figures of these reports, about the warrant only where there is one among them. */
+    private static String limits(List<EvidenceReport> told) {
+        boolean warrants = told.stream().flatMap(report -> report.outcomes().stream()).anyMatch(outcome -> outcome.warrantIfEnough().isPresent());
+        return (warrants ? "Optionsschein: " + EvidenceText.WARRANT + "\n" : "") + EvidenceText.LIMITS;
     }
 
     private static List<EvidenceSubject> subjects(Evidence evidence, String wanted) {
@@ -191,7 +202,7 @@ public final class EvidenceTools {
                 .append(counts.getOrDefault(Verdict.TOO_FEW, 0)).append(" mit zu wenigen Fällen.\n");
         list(text, "Messbar besser als vergleichbare Aktien", reports, days, Verdict.BETTER);
         list(text, "Messbar schlechter als vergleichbare Aktien", reports, days, Verdict.WORSE);
-        return text.append(EvidenceText.LIMITS).toString();
+        return text.append(limits(reports)).toString();
     }
 
     /** Ordered by the part of the difference that is certain, not by the average, which favours lucky rare signals. */

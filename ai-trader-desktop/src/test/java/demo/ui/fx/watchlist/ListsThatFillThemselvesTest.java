@@ -1,6 +1,7 @@
 package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.product.Holdings;
+import com.aresstack.aitrader.application.watchlist.StarLists.Look;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
@@ -105,20 +106,24 @@ class ListsThatFillThemselvesTest {
         await("everything held", () -> values().size() == held);
         await("a price for each", () -> rows().stream().allMatch(row -> row.value().last().isPresent()));
 
-        WatchRow row = rows().stream().filter(each -> !each.starProperty().get().on()).findFirst().orElseThrow();
-        assertTrue(row.starProperty().get().label().startsWith("Zu „" + desk.context().watchlists().all().getFirst().name() + "“"));
+        // With a standard list a click needs no choice, though no list of the user is on screen.
+        Watchlist first = desk.context().watchlists().all().getFirst();
+        Stars.of(desk.context()).lists().standard(first.id());
+        await("the stars mean the standard list", () -> onFx(() -> rows().getFirst().starProperty().get().tip().contains("Standardliste „" + first.name() + "“")));
+        WatchRow row = rows().stream().filter(each -> each.starProperty().get().look() == Look.EMPTY).findFirst().orElseThrow();
         int before = firstList().size();
         onFx(() -> {
             click(star(row));
             return null;
         });
-        await("on the user's list", () -> firstList().size() == before + 1 && onFx(() -> row.starProperty().get().on()));
+        await("on the user's list", () -> firstList().size() == before + 1 && onFx(() -> row.starProperty().get().look() == Look.FULL));
         assertTrue(firstList().stream().anyMatch(entry -> entry.listing().equals(row.entry().listing())));
         onFx(() -> {
             click(star(row));
             return null;
         });
-        await("off again", () -> firstList().size() == before && !onFx(() -> row.starProperty().get().on()));
+        await("off again", () -> firstList().size() == before && onFx(() -> row.starProperty().get().look() == Look.EMPTY));
+        Stars.of(desk.context()).lists().standard(null);
 
         // Nobody sells something by pressing a key here.
         onFx(() -> {

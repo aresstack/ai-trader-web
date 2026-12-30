@@ -5,11 +5,13 @@ import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
+import com.aresstack.aitrader.application.evidence.EvidenceResults;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.evidence.InMemoryEvidenceStore;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import org.junit.jupiter.api.AfterEach;
@@ -177,6 +179,33 @@ class EvidenceLabTest {
         assertEquals(8, store.saved.size());
         assertFalse(second.signals("DEMO1", 60).isEmpty());
         assertEquals(Situation.Market.US, second.situation("DEMO1").market());
+    }
+
+    /** Stored by a program that knew nothing of warrants: the old results are shown at once, the new ones follow from the stored signals. */
+    @Test void resultsFromBeforeTheWarrantsAreCompletedWithoutLookingAtTheSharesAgain() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab first = lab(archive);
+        assertTrue(first.settled(LONG));
+        first.close();
+        EvidenceResults results = store.results().orElseThrow();
+        store.publish(new EvidenceResults(results.rules(), results.measuredAt(), results.securities(), results.newestDay(), results.phases(),
+                results.reports().stream().map(EvidenceLabTest::withoutWarrants).toList()));
+
+        archive.gate = new CountDownLatch(1);
+        EvidenceLab second = lab(archive);
+        for (int i = 0; i < 500 && !second.status().hasResults(); i++) Thread.sleep(10);
+        assertTrue(second.report(LOSS, Situation.ANY).orElseThrow().headline().warrant().isEmpty());
+        assertTrue(second.current(), "they were found by the rules that hold now");
+        archive.gate.countDown();
+        assertTrue(second.settled(LONG));
+        assertTrue(second.report(LOSS, Situation.ANY).orElseThrow().headline().warrantIfEnough().isPresent());
+        assertEquals(8, store.saved.size());
+    }
+
+    private static EvidenceReport withoutWarrants(EvidenceReport report) {
+        return new EvidenceReport(report.subject(), report.situation(), report.securities(), report.from(), report.checkFrom(), report.to(), report.costs(),
+                report.outcomes().stream().map(one -> new Outcome(one.days(), one.cases(), one.dates(), one.mean(), one.median(), one.higher(), one.usualMean(),
+                        one.usualHigher(), one.low(), one.high(), one.anyDay(), one.checkCases(), one.checkAdvantage(), one.verdict())).toList());
     }
 
     @Test void onlySharesWithNewPricesAreWorkedThroughAgain() throws InterruptedException {
