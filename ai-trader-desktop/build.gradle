@@ -11,6 +11,10 @@ dependencies {
     runtimeOnly 'org.slf4j:slf4j-jdk14:2.0.17'
     implementation project(':ai-trader-adapter-demo')
     implementation project(':ai-trader-adapter-comdirect')
+    // The browser the user chose in the settings; login, Informer pages and Python use the same one.
+    implementation project(':ai-trader-adapter-browser')
+    // The research advisor's Python: a walled-off room in an invisible browser.
+    implementation project(':ai-trader-adapter-python')
     implementation project(':ai-trader-adapter-keepass')
     // Local JSON stores of the trading system (tariffs, plans, history, runs).
     implementation project(':ai-trader-adapter-local')

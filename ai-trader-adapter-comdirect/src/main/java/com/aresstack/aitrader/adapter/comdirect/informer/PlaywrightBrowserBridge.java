@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.adapter.browser.BrowserChoice;
 import com.aresstack.aitrader.adapter.comdirect.CustomerWebSession;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Browser;
@@ -54,8 +55,8 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
         if (page != null) return page;
         playwright = Playwright.create(new Playwright.CreateOptions()
                 .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
-        BrowserType.LaunchOptions options = new BrowserType.LaunchOptions().setChannel("msedge").setHeadless(headless);
-        browser = playwright.chromium().launch(options);
+        BrowserType.LaunchOptions options = new BrowserType.LaunchOptions().setHeadless(headless);
+        browser = BrowserChoice.get().current().start(playwright, options);
         Browser.NewContextOptions contextOptions = new Browser.NewContextOptions().setLocale("de-DE");
         // Present the same browser as the login did; a headless user agent may not be accepted for the session.
         if (authenticated() && !session.userAgent().isEmpty()) contextOptions.setUserAgent(session.userAgent());
