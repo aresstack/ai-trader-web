@@ -121,6 +121,16 @@ class CalendarItemsTest {
         assertEquals(List.of("Demo Small", "Demo US"), items.stream().filter(CalendarSelection.IMPORTANT::shows).map(CalendarItem::title).toList());
     }
 
+    /** In a month with ten giants the dates that move all of them must not drop out of the list of what counts. */
+    @Test void whatMovesAllPricesComesBeforeTheLargestCompany() {
+        calendar.record(List.of(report("DMG", "Demo Giant Corp", 3000, DAY, MarketPhase.AFTER_CLOSE), report("DML", "Demo Large Corp", 1500, DAY, MarketPhase.AFTER_CLOSE),
+                economic("Fed Interest Rate Decision", "USA", DAY, LocalTime.of(14, 0), "4.25", null, null), economic("Inflation Rate YoY", "USA", DAY, LocalTime.of(8, 30), "2.7", null, null),
+                economic("Non Farm Payrolls", "USA", DAY, LocalTime.of(8, 30), "150", null, null), economic("Retail Sales MoM", "USA", DAY, LocalTime.of(8, 30), "0.1", null, null)));
+
+        assertEquals(List.of("Zinsentscheid der Fed", "Demo Giant", "US-Inflation", "US-Arbeitsmarktbericht", "Demo Large", "US-Einzelhandelsumsatz"),
+                items().stream().sorted(CalendarItems.BY_IMPORTANCE).map(CalendarItem::title).toList());
+    }
+
     @Test void everyChoiceShowsWhatItsNameSays() {
         calendar.record(List.of(report("DMU", "Demo US Corp", 2100, DAY, MarketPhase.AFTER_CLOSE),
                 MarketEvent.of(EventKind.EX_DIVIDEND, EventSubject.ofSymbol("DME"), EventTiming.us(DAY, MarketPhase.UNKNOWN), EventStatus.CONFIRMED, FINVIZ)
@@ -139,6 +149,18 @@ class CalendarItemsTest {
         assertEquals(5, titles(items, CalendarSelection.ALL).size());
         assertFalse(titles(items, CalendarSelection.IMPORTANT).contains("US-Handelsumsatz der Woche"));
         assertEquals("Ex-Tag, 0,25 $ je Aktie", CalendarText.note(items.stream().filter(CalendarSelection.DIVIDENDS::shows).findFirst().orElseThrow()));
+    }
+
+    @Test void theDayADividendIsPaidConcernsOnlyWhoeverHoldsTheShare() {
+        calendar.record(List.of(dated(EventKind.DIVIDEND_PAYMENT, EventSubject.company("DMS", "DE000DEMO109", "Demo Software SE"), DAY, ""),
+                dated(EventKind.EX_DIVIDEND, EventSubject.company("DMS", "DE000DEMO109", "Demo Software SE"), DAY.minusDays(2), "")));
+        for (OwnValue.Relation relation : OwnValue.Relation.values()) {
+            List<CalendarItem> items = items(new OwnValue("Demo Software", Set.of("DE000DEMO109"), relation, "", null));
+            List<CalendarItem.Group> shown = items.stream().filter(CalendarSelection.MINE::shows).map(CalendarItem::group).toList();
+            assertEquals(relation == OwnValue.Relation.HELD ? List.of(CalendarItem.Group.EX_DIVIDEND, CalendarItem.Group.DIVIDEND_PAYMENT) : List.of(CalendarItem.Group.EX_DIVIDEND),
+                    shown, relation.name());
+            assertEquals(2, items.stream().filter(CalendarSelection.DIVIDENDS::shows).count());
+        }
     }
 
     private static MarketEvent dated(EventKind kind, EventSubject subject, LocalDate day, String words) {
@@ -256,5 +278,80 @@ class CalendarItemsTest {
             """)
     void companiesAreCalledAsPeopleCallThem(String name, String shortName) {
         assertEquals(shortName, CompanyNames.shortName(name));
+        assertEquals(shortName, CompanyNames.spoken(name));
+    }
+
+    @ParameterizedTest @CsvSource(delimiter = '|', textBlock = """
+            International Business Machines Corp    | IBM
+            IBM Corp.                               | IBM
+            Taiwan Semiconductor Manufacturing ADR  | TSMC
+            Unitedhealth Group Inc                  | UnitedHealth
+            Bank Of America Corp                    | Bank of America
+            Estee Lauder Cos., Inc                  | Estée Lauder
+            America Movil SAB de CV ADR             | América Móvil
+            First Citizens Bancshares Inc (NC)      | First Citizens Bancshares
+            Peoples Bancorp Inc (Marietta, OH)      | Peoples Bancorp
+            Demo Bank (China) Limited ADR           | Demo Bank (China)
+            Demo Brew SA/NV ADR                     | Demo Brew
+            Demo Coin Inc - VR PRF PERPETUAL USD 100 - Ser A | Demo Coin Vorzugsaktie A
+            Demo Coin Inc - 8 PRF PERPETUAL USD 100 | Demo Coin Vorzugsaktie
+            DemoGLOBAL - Global Income Fund Inc     | DemoGLOBAL - Global Income Fund
+            Merck & Co. Inc.                        | Merck (USA)
+            Merck KGaA                              | Merck
+            GE Aerospace                            | GE Aerospace
+            """)
+    void aNameEverybodyKnowsStandsForTheRegisteredOne(String name, String spoken) {
+        assertEquals(spoken, CompanyNames.spoken(name));
+    }
+
+    @Test void whatAPreferredSharePaysIsNoDividendOfTheShareEverybodyKnows() {
+        EventSubject preferred = EventSubject.company("DMCP", "", "Demo Coin Inc - VR PRF PERPETUAL USD 100 - Ser A").withClassification("Financial", "Asset Management");
+        calendar.record(List.of(MarketEvent.of(EventKind.EX_DIVIDEND, preferred, EventTiming.us(DAY, MarketPhase.UNKNOWN), EventStatus.CONFIRMED, FINVIZ)));
+
+        assertEquals(List.of(), items());
+        assertEquals(List.of("Demo Coin Vorzugsaktie A"), items(new OwnValue("Demo Coin Vorzug", Set.of("DMCP"), OwnValue.Relation.WATCHED, "", null)).stream().map(CalendarItem::title).toList());
+    }
+
+    @Test void whatFundsPayOutIsToldToWhoeverHasOne() {
+        EventSubject fund = EventSubject.company("DEMF", "", "Demo Income ETF").withClassification("Financial", "Exchange Traded Fund");
+        calendar.record(List.of(MarketEvent.of(EventKind.EX_DIVIDEND, fund, EventTiming.us(DAY, MarketPhase.UNKNOWN), EventStatus.CONFIRMED, FINVIZ),
+                MarketEvent.of(EventKind.EX_DIVIDEND, EventSubject.company("DMU", "", "Demo US Corp"), EventTiming.us(DAY, MarketPhase.UNKNOWN), EventStatus.CONFIRMED, FINVIZ)));
+
+        assertEquals(List.of("Demo US"), items().stream().map(CalendarItem::title).toList());
+        OwnValue mine = new OwnValue("Demo Income ETF", Set.of("DEMF"), OwnValue.Relation.WATCHED, "", null);
+        assertEquals(List.of("Demo Income ETF", "Demo US"), items(mine).stream().map(CalendarItem::title).toList());
+    }
+
+    @Test void figuresBelowOneMillionAreToldInThousandsWhenAllOfThemAre() {
+        CalendarItem homes = homes("0.632", "0.652", "0.562");
+        assertEquals("562 Tsd., erwartet 652 Tsd.", CalendarText.note(homes));
+        assertEquals(List.of(new CalendarText.Row("Verkaufte neue Häuser im Jahr", "", "632 Tsd.", "652 Tsd.", "562 Tsd.", -1)), CalendarText.rows(homes));
+        assertEquals("erwartet 650 Tsd.", CalendarText.note(homes("0.614", "0.65", null)));
+        assertEquals("0,95 Mio., erwartet 1,05 Mio.", CalendarText.note(homes("0.9", "1.05", "0.95")), "side by side they keep one unit");
+        assertEquals("0,95 Mio., erwartet 0,97 Mio.", CalendarText.note(homes("1.02", "0.97", "0.95")));
+        assertEquals("0 Mio.", CalendarText.note(homes(null, null, "0")));
+    }
+
+    private static CalendarItem homes(String previous, String consensus, String actual) {
+        EventCalendar calendar = new EventCalendar(Clock.fixed(NOW, ZoneId.of("Europe/Berlin")));
+        calendar.record(List.of(MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("USA"), EventTiming.at(DAY, LocalTime.of(10, 0), MarketSession.NEW_YORK),
+                EventStatus.CONFIRMED, FINVIZ).withDetails(new EventDetails.Economic("New Home Sales", millions(previous), millions(consensus), millions(actual)))));
+        return new CalendarItems(EconomicTopics.standard(), List.of(), Set.of()).of(calendar.all()).getFirst();
+    }
+
+    private static EventDetails.Reading millions(String value) {
+        return value == null ? null : new EventDetails.Reading(new BigDecimal(value), "M", "Nov 2026");
+    }
+
+    @Test void aRowThatIsNotTheKeyFigureNeverSpeaksForTheWholeRelease() {
+        LocalTime morning = LocalTime.of(8, 30);
+        calendar.record(List.of(economic("Balance of Trade", "USA", DAY, morning, null, null, null), economic("Exports", "USA", DAY, morning, "331.4", null, null),
+                economic("Imports", "USA", DAY, morning, "451.6", null, null)));
+
+        CalendarItem trade = items().getFirst();
+
+        assertEquals("US-Außenhandel", trade.title());
+        assertEquals("", CalendarText.note(trade), "331,4 are the exports, not the balance");
+        assertEquals(List.of("Ausfuhren", "Einfuhren"), CalendarText.rows(trade).stream().map(CalendarText.Row::name).toList());
     }
 }

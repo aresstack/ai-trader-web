@@ -5,10 +5,12 @@ import com.aresstack.aitrader.application.briefing.ReportReactions;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketSession;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -24,10 +26,11 @@ public final class CalendarText {
                 .findFirst().orElse(null);
     }
 
-    /** The key figure of an economic release; null when the item has none. */
+    /** The key figure of an economic release; null when no source states one, for exports alone say nothing about the balance of trade. */
     public static EventDetails.Economic keyFigure(CalendarItem item) {
         return item.entries().stream().map(CalendarEntry::details).filter(EventDetails.Economic.class::isInstance).map(EventDetails.Economic.class::cast)
-                .filter(row -> row.actual() != null || row.consensus() != null || row.previous() != null).findFirst().orElse(null);
+                .filter(row -> row.actual() != null || row.consensus() != null || row.previous() != null)
+                .filter(row -> item.topic() == null || item.topic().keyRow(row.title())).findFirst().orElse(null);
     }
 
     /** True once the result is known. */
@@ -119,8 +122,9 @@ public final class CalendarText {
         return earnings.epsEstimate() == null ? "" : "erwartet " + BriefingText.price(earnings.epsEstimate(), earnings.currency()) + " je Aktie";
     }
 
-    private static String economic(EventDetails.Economic row) {
-        if (row == null) return "";
+    private static String economic(EventDetails.Economic figure) {
+        if (figure == null) return "";
+        EventDetails.Economic row = EconomicFigures.readable(figure);
         if (row.actual() != null) {
             return EconomicFigures.value(row.actual()) + (row.consensus() == null ? "" : ", erwartet " + EconomicFigures.value(row.consensus()));
         }
@@ -152,6 +156,21 @@ public final class CalendarText {
         String time = item.moment().shortText();
         if (!time.isEmpty()) text += ", " + (time.contains("–") ? time.replace("–", " bis ") : time) + " Uhr";
         return text;
+    }
+
+    /**
+     * When the company usually reports, as long as no source knows the time of this report: "Uhrzeit noch offen, bisher meist
+     * vor Börsenbeginn (bis 15:30 Uhr)". Whether the figures come before the evening or after it decides what a trader does.
+     * Empty when the time is known or the former reports came at different times of the day.
+     *
+     * @param record the company's last reports; null when nothing has been read about them
+     */
+    public static String habit(CalendarItem item, EarningsRecord record) {
+        if (record == null || item.group() != CalendarItem.Group.REPORT || item.moment().slot() != DaySlot.UNTIMED || !record.usualPhase().known()) return "";
+        // Companies with a US ticker file their reports in New York; that is where the former hours come from.
+        ZoneId zone = item.entry().subject().symbol().isEmpty() ? item.entry().timing().marketZone() : MarketSession.NEW_YORK;
+        String phrase = GermanMoment.of(EventTiming.on(item.day(), record.usualPhase(), zone)).map(GermanMoment::phrase).orElse("");
+        return phrase.isEmpty() ? "" : "Uhrzeit noch offen, bisher meist " + phrase;
     }
 
     /**
@@ -195,7 +214,7 @@ public final class CalendarText {
     /** The rows of a release with their German names, the key figure first; rows without any value only when nothing else is there. */
     public static List<Row> rows(CalendarItem item) {
         List<Row> rows = item.entries().stream().filter(entry -> entry.details() instanceof EventDetails.Economic).map(entry -> {
-            EventDetails.Economic row = (EventDetails.Economic) entry.details();
+            EventDetails.Economic row = EconomicFigures.readable((EventDetails.Economic) entry.details());
             String name = item.topic() == null ? row.title() : item.topic().rowName(row.title());
             GermanMoment moment = GermanMoment.of(entry.timing()).orElse(item.moment());
             String time = moment.exact() && !moment.time().equals(item.moment().time()) ? moment.shortText() : "";
@@ -212,13 +231,5 @@ public final class CalendarText {
      * @param difference above (1), on (0) or below (−1) the expectation
      */
     public record Row(String name, String time, String previous, String consensus, String actual, int difference) {
-    }
-
-    /** Amount with its sign and unit for the difference to the expectation; empty when it cannot be told. */
-    public static String difference(EventDetails.Economic row) {
-        if (row == null || row.actual() == null || row.consensus() == null || !row.actual().unit().equalsIgnoreCase(row.consensus().unit())) return "";
-        BigDecimal value = row.actual().value().subtract(row.consensus().value());
-        if (value.signum() == 0) return "wie erwartet";
-        return (value.signum() > 0 ? "+" : "") + EconomicFigures.value(new EventDetails.Reading(value, row.actual().unit(), ""));
     }
 }

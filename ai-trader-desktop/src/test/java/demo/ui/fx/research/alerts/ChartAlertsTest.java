@@ -176,7 +176,8 @@ class ChartAlertsTest {
         assertEquals("30", onFx(() -> ((TextField) strip.lookup("#alert-level")).getText()));
         choose(strip, "side", "steigt über");
         assertEquals("70", onFx(() -> ((TextField) strip.lookup("#alert-level")).getText()), "what was only proposed follows the side");
-        await("the index is known", () -> hint(strip).matches("RSI \\d+, löst bei [0-9,.]+ € aus") || hint(strip).startsWith("Der RSI steht schon"));
+        // What the own products on this share cost then may follow.
+        await("the index is known", () -> hint(strip).matches("RSI \\d+, löst bei [0-9,.]+ € aus(, .+)?") || hint(strip).startsWith("Der RSI steht schon"));
         picture("alert-rsi.png");
 
         kind(strip, "Signal eines Indikators");

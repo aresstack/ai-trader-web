@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
 import com.aresstack.aitrader.application.port.HistoricalDataPort;
+import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyBar;
@@ -58,6 +59,8 @@ final class DemoLab {
     final List<HistoryRequest> requests = new ArrayList<>();
     final DesktopContext context;
     final LabData data;
+    /** While true, nobody has logged in to the broker. */
+    boolean offline;
     private final Path home;
 
     DemoLab(Path home) {
@@ -69,7 +72,17 @@ final class DemoLab {
         DemoBroker broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
         broker.connect();
         HistoricalDataPort history = broker.historicalDataPort();
-        MarketOverview overview = new MarketOverview(broker.instrumentSearchPort(), broker.listingPort(), new HistoricalDataPort() {
+        InstrumentSearchPort search = broker.instrumentSearchPort();
+        MarketOverview overview = new MarketOverview(new InstrumentSearchPort() {
+            @Override public List<Instrument> search(String query) {
+                if (offline) throw new IllegalStateException("Keine TBMX-Verbindung");
+                return search.search(query);
+            }
+
+            @Override public Optional<Instrument> resolve(String instrumentId) {
+                return search.resolve(instrumentId);
+            }
+        }, broker.listingPort(), new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
                 requests.add(request);
                 return history.load(listing, request);

@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -36,7 +37,8 @@ class FinvizCalendarTest {
     private final List<String> asked = new ArrayList<>();
     private final List<Duration> pauses = new ArrayList<>();
     private int status = 200;
-    private int earningsPages = 1;
+    /** Companies that report on each day of the invented site. */
+    private int reports = 1;
     @TempDir Path folder;
 
     private FinvizHttp.Response answer(URI address) {
@@ -44,14 +46,39 @@ class FinvizCalendarTest {
         asked.add(text.substring("https://finviz.com/calendar/".length()));
         if (status != 200) return new FinvizHttp.Response(status, "");
         String day = text.replaceAll(".*dateFrom=([0-9-]+).*", "$1");
-        int page = text.contains("&page=") ? Integer.parseInt(text.replaceAll(".*&page=", "")) : 1;
+        String order = text.contains("&sort=") ? text.replaceAll(".*&sort=", "") : "";
         if (text.contains("/earnings")) {
-            return new FinvizHttp.Response(200, Pages.earnings(page, earningsPages, Pages.report("TST" + page, day + "T16:30:00", false, "1.0", "null")));
+            return new FinvizHttp.Response(200, Pages.earnings(reports, companies(order).stream().limit(50)
+                    .map(company -> Pages.report(company.ticker(), day + "T16:30:00", false, "1.0", "null")).toArray(String[]::new)));
         }
         if (text.contains("/dividends")) {
-            return new FinvizHttp.Response(200, Pages.dividends(page, 1, Pages.exDay("TSTD", day, "0.25", "null")));
+            return new FinvizHttp.Response(200, Pages.dividends(1, Pages.exDay("TSTD", day, "0.25", "null")));
         }
         return new FinvizHttp.Response(200, Pages.economic(List.of(Pages.release("Testindex", day + "T08:30:00", "Dec", null, "2.9%", "3.0%", false))));
+    }
+
+    private record Company(String ticker, int size, int profit, int sales) {
+    }
+
+    /** As the real site does it: all companies of the day in the order asked for, by whatever column. */
+    private List<Company> companies(String order) {
+        List<Company> all = new ArrayList<>();
+        // Each column in an order of its own that has nothing to do with the others.
+        for (int number = 1; number <= reports; number++) {
+            all.add(new Company("T%04d".formatted(number), number * 7919 % 10007, number * 104729 % 10009, number * 3571 % 10037));
+        }
+        Comparator<Company> column = switch (order.replace("-", "")) {
+            case "marketCap" -> Comparator.comparingInt(Company::size);
+            case "epsEstimate" -> Comparator.comparingInt(Company::profit);
+            case "salesEstimate" -> Comparator.comparingInt(Company::sales);
+            case "ticker" -> Comparator.comparing(Company::ticker);
+            default -> throw new AssertionError("the site does not know the order " + order);
+        };
+        return all.stream().sorted(order.startsWith("-") ? column.reversed() : column).toList();
+    }
+
+    private static String asked(String day, String order) {
+        return "earnings?dateFrom=" + day + "&sort=" + order;
     }
 
     private FinvizCalendar calendar() {
@@ -64,7 +91,7 @@ class FinvizCalendarTest {
 
     @Test void oneDayIsReadWithOneRequestPerCalendarAndAPauseBetween() {
         EventFeed feed = calendar().load(day(TODAY));
-        assertEquals(List.of("economic?dateFrom=2027-01-18", "earnings?dateFrom=2027-01-18", "dividends?dateFrom=2027-01-18"), asked);
+        assertEquals(List.of("economic?dateFrom=2027-01-18", "earnings?dateFrom=2027-01-18&sort=-marketCap", "dividends?dateFrom=2027-01-18&sort=ticker"), asked);
         assertEquals(3, feed.events().size());
         assertEquals(2, pauses.size());
         assertTrue(pauses.stream().allMatch(pause -> pause.compareTo(Duration.ofSeconds(1)) >= 0));
@@ -76,23 +103,79 @@ class FinvizCalendarTest {
 
     @Test void onlyTheKindsAskedForAreRead() {
         calendar().load(day(TODAY, EventKind.EARNINGS_RELEASE));
-        assertEquals(List.of("earnings?dateFrom=2027-01-18"), asked);
+        assertEquals(List.of("earnings?dateFrom=2027-01-18&sort=-marketCap"), asked);
     }
 
-    @Test void furtherPagesOfADayFollowTheCountOnTheFirstPage() {
-        earningsPages = 3;
+    @Test void aCrowdedDayIsReadInSeveralOrdersUntilEveryCompanyHasBeenSeen() {
+        reports = 90;
         EventFeed feed = calendar().load(day(TODAY, EventKind.EARNINGS_RELEASE));
-        assertEquals(List.of("earnings?dateFrom=2027-01-18", "earnings?dateFrom=2027-01-18&page=2", "earnings?dateFrom=2027-01-18&page=3"), asked);
-        assertEquals(3, feed.events().size());
+        assertEquals(List.of(asked("2027-01-18", "-marketCap"), asked("2027-01-18", "marketCap")), asked);
+        assertEquals(90, feed.events().stream().map(event -> event.subject().symbol()).distinct().count());
+        assertEquals(90, feed.events().size(), "nobody is told twice");
+        assertTrue(feed.coverage().stream().anyMatch(entry -> entry.covers(EventKind.EARNINGS_RELEASE, TODAY)));
+        assertTrue(feed.warnings().isEmpty(), feed.warnings().toString());
     }
 
-    @Test void aDayWithMorePagesThanAreReadIsNotClaimedAsCovered() {
-        earningsPages = FinvizCalendar.MAX_PAGES + 3;
+    @Test void theLargeCompaniesOfAllDaysComeBeforeTheRestOfAny() {
+        reports = 80;
+        calendar().load(EventQuery.between(TODAY, TODAY.plusDays(1)).ofKinds(EnumSet.of(EventKind.EARNINGS_RELEASE)));
+        assertEquals(List.of(asked("2027-01-18", "-marketCap"), asked("2027-01-19", "-marketCap"), asked("2027-01-18", "marketCap"), asked("2027-01-19", "marketCap")), asked);
+    }
+
+    @Test void aDayWithMoreCompaniesThanAreShownInAnyOrderIsNotClaimedAsCovered() {
+        reports = 900;
         EventFeed feed = calendar().load(day(TODAY, EventKind.EARNINGS_RELEASE));
-        assertEquals(FinvizCalendar.MAX_PAGES, asked.size());
-        assertEquals(FinvizCalendar.MAX_PAGES, feed.events().size());
+        assertEquals(8, asked.size(), asked.toString());
+        assertEquals(8, Set.copyOf(asked).size());
+        Set<String> largest = companies("-marketCap").stream().limit(50).map(Company::ticker).collect(java.util.stream.Collectors.toSet());
+        assertTrue(feed.events().stream().map(event -> event.subject().symbol()).toList().containsAll(largest));
+        assertTrue(feed.events().size() > 250 && feed.events().size() < 900, "found " + feed.events().size());
         assertTrue(feed.coverage().isEmpty());
-        assertTrue(feed.warnings().stream().anyMatch(warning -> warning.contains("mehr Seiten")), feed.warnings().toString());
+        assertTrue(feed.gaps().stream().anyMatch(entry -> entry.covers(EventKind.EARNINGS_RELEASE, TODAY)), "what was claimed before no longer holds");
+        assertTrue(feed.warnings().stream().anyMatch(warning -> warning.contains("kleinere Firmen")), feed.warnings().toString());
+        assertFalse(feed.more(), "asking again would show the same rows");
+    }
+
+    @Test void whatDoesNotFitIntoOneRunGoesOnInTheNextWhereItStopped() {
+        reports = 100;
+        EventQuery weeks = EventQuery.between(TODAY, TODAY.plusDays(18)).ofKinds(EnumSet.of(EventKind.EARNINGS_RELEASE));
+        EventFeed first = calendar().load(weeks);
+        assertEquals(FinvizCalendar.MAX_REQUESTS, asked.size());
+        assertTrue(first.more());
+        now = now.plusSeconds(90);
+        // The program was closed in between.
+        EventFeed second = calendar().load(weeks);
+        assertFalse(second.more());
+        assertEquals(30, asked.size());
+        assertEquals(30, Set.copyOf(asked).size(), "nothing was asked for twice");
+        assertEquals(15, first.coverage().size() + second.coverage().size());
+        assertTrue(second.coverage().stream().anyMatch(entry -> entry.covers(EventKind.EARNINGS_RELEASE, LocalDate.of(2027, 2, 5))));
+    }
+
+    @Test void theRestOfACrowdedDayIsLookedAtLessOftenThanItsLargeCompanies() {
+        reports = 90;
+        FinvizCalendar calendar = calendar();
+        calendar.load(day(TODAY, EventKind.EARNINGS_RELEASE));
+        for (int hour = 1; hour <= 2; hour++) {
+            asked.clear();
+            now = now.plus(Duration.ofMinutes(61));
+            EventFeed feed = calendar.load(day(TODAY, EventKind.EARNINGS_RELEASE));
+            assertEquals(List.of(asked("2027-01-18", "-marketCap")), asked);
+            assertTrue(feed.gaps().isEmpty(), "the day was read to its end not long ago");
+        }
+        asked.clear();
+        now = now.plus(Duration.ofMinutes(61));
+        calendar.load(day(TODAY, EventKind.EARNINGS_RELEASE));
+        assertEquals(List.of(asked("2027-01-18", "-marketCap"), asked("2027-01-18", "marketCap")), asked);
+    }
+
+    /** The version before noted page numbers and took fifty companies of a crowded day for all of them. */
+    @Test void whatAnEarlierVersionNotedDoesNotKeepADayFromBeingRead() throws Exception {
+        reports = 60;
+        java.nio.file.Files.writeString(folder.resolve("fetches.properties"), "earnings|2027-01-18|1=" + now.toEpochMilli() + "\nearnings|2027-01-18|pages=2\n");
+        EventFeed feed = calendar().load(day(TODAY, EventKind.EARNINGS_RELEASE));
+        assertEquals(60, feed.events().size());
+        assertFalse(java.nio.file.Files.readString(folder.resolve("fetches.properties")).contains("pages"));
     }
 
     @Test void aFreshPageIsNotAskedForAgainAndThatIsAnAnswerNotAnEmptySource() {
@@ -108,7 +191,7 @@ class FinvizCalendarTest {
         // Today's report dates and the running week may change within the day, an ex-day does not.
         now = now.plus(Duration.ofMinutes(50));
         calendar.load(day(TODAY));
-        assertEquals(List.of("economic?dateFrom=2027-01-18", "earnings?dateFrom=2027-01-18"), asked);
+        assertEquals(List.of("economic?dateFrom=2027-01-18", "earnings?dateFrom=2027-01-18&sort=-marketCap"), asked);
     }
 
     @Test void daysAheadAreReadAgainAfterHalfADayAndExDaysAfterADay() {
@@ -121,11 +204,11 @@ class FinvizCalendarTest {
         assertTrue(asked.isEmpty());
         now = now.plus(Duration.ofHours(2));
         calendar.load(day(ahead, EventKind.EARNINGS_RELEASE, EventKind.EX_DIVIDEND));
-        assertEquals(List.of("earnings?dateFrom=2027-01-27"), asked);
+        assertEquals(List.of("earnings?dateFrom=2027-01-27&sort=-marketCap"), asked);
         asked.clear();
         now = now.plus(Duration.ofHours(12));
         calendar.load(day(ahead, EventKind.EARNINGS_RELEASE, EventKind.EX_DIVIDEND));
-        assertEquals(List.of("earnings?dateFrom=2027-01-27", "dividends?dateFrom=2027-01-27"), asked);
+        assertEquals(List.of("earnings?dateFrom=2027-01-27&sort=-marketCap", "dividends?dateFrom=2027-01-27&sort=ticker"), asked);
     }
 
     @Test void aDayGoneByIsNotReadAgainOnceItHasSettled() {
@@ -145,10 +228,10 @@ class FinvizCalendarTest {
         EventFeed first = calendar.load(span);
         assertEquals(FinvizCalendar.MAX_REQUESTS, asked.size());
         assertTrue(first.more());
-        assertTrue(asked.contains("earnings?dateFrom=2027-01-18"));
-        assertFalse(asked.contains("earnings?dateFrom=2027-02-12"));
+        assertTrue(asked.contains("earnings?dateFrom=2027-01-18&sort=-marketCap"));
+        assertFalse(asked.contains("earnings?dateFrom=2027-02-12&sort=-marketCap"));
         // Saturdays and Sundays list nothing and are never asked for.
-        assertTrue(asked.stream().noneMatch(request -> request.contains("earnings?dateFrom=2027-01-23") || request.contains("dividends?dateFrom=2027-01-24")));
+        assertTrue(asked.stream().noneMatch(request -> request.contains("earnings?dateFrom=2027-01-23&sort=-marketCap") || request.contains("dividends?dateFrom=2027-01-24&sort=ticker")));
         Set<String> firstRun = Set.copyOf(asked);
         asked.clear();
         EventFeed second = calendar.load(span);
@@ -184,7 +267,7 @@ class FinvizCalendarTest {
         assertEquals(List.of("economic?dateFrom=2027-01-11"), asked, "only the last week can still change");
         asked.clear();
         EventFeed reports = calendar.load(past.ofKinds(EnumSet.of(EventKind.EARNINGS_RELEASE)));
-        assertEquals(List.of("earnings?dateFrom=2027-01-13", "earnings?dateFrom=2027-01-12"), asked);
+        assertEquals(List.of("earnings?dateFrom=2027-01-13&sort=-marketCap", "earnings?dateFrom=2027-01-12&sort=-marketCap"), asked);
         assertTrue(reports.warnings().getFirst().contains("7 Tagen zurück"), reports.warnings().toString());
     }
 
@@ -216,7 +299,7 @@ class FinvizCalendarTest {
 
     @Test void aPageWithUnreadableRowsDoesNotClaimItsDayAsCovered() {
         FinvizCalendar calendar = new FinvizCalendar(address -> new FinvizHttp.Response(200,
-                Pages.earnings(1, 1, Pages.report("TSTA", TODAY + "T16:30:00", false, "1.0", "null"), "{\"company\":\"Ohne Ticker\"}")),
+                Pages.earnings(2, Pages.report("TSTA", TODAY + "T16:30:00", false, "1.0", "null"), "{\"company\":\"Ohne Ticker\"}")),
                 clock, folder.resolve("fetches.properties"), pauses::add);
         EventFeed feed = calendar.load(day(TODAY, EventKind.EARNINGS_RELEASE));
         assertEquals(1, feed.events().size());
