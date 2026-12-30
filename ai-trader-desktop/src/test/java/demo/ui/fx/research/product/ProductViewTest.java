@@ -4,6 +4,9 @@ import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.product.Holding;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
@@ -22,13 +25,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -59,6 +66,32 @@ class ProductViewTest {
 
     private static TextField field(ProductView view, String name) {
         return (TextField) view.lookup("#product-what-if-" + name);
+    }
+
+    private static void beforeThePricesAreThereTheTermsTell(DemoDesk desk, Stage stage, List<ProductView> views) throws Exception {
+        ProductLink link = desk.services().find(ProductLinks.class).orElseThrow().await(id("DEMO-OC1"), Duration.ofSeconds(20));
+        Holding holding = new Holding(new BigDecimal("400"), Optional.of(new BigDecimal("1.30")));
+        LocalDate today = LocalDate.of(2026, 3, 2);
+        ProductView view = views.get(1);
+        onFx(() -> {
+            view.close();
+            view.paint(ProductPicture.of(ProductSituation.loading(link, holding, today), null));
+            UiPreview.write(stage.getScene().getRoot(), "product-view-loading.png");
+            assertEquals("Der Schein läuft noch 18 Tage.", sentence(view));
+            assertEquals("20.03.2026", fact(view, "Läuft bis"));
+            assertEquals("–", fact(view, "Wert"));
+            Label value = (Label) view.lookupAll(".facts .label").stream().filter(node -> ((Label) node).getText().equals("–")).findFirst().orElseThrow();
+            assertEquals("Die Kurse werden geladen.", value.getTooltip().getText());
+            assertTrue(texts(view).contains("Sucht einen Nachfolger …"), "it is time for one");
+            return null;
+        });
+        Thread.sleep(1500);
+        onFx(() -> {
+            assertTrue(texts(view).contains("Sucht einen Nachfolger …"), "nobody knows yet what a sale brings, so nothing is compared");
+            view.show(link.instrument());
+            return null;
+        });
+        await("the successors with the prices", () -> onFx(() -> view.lookup("#product-comparison") instanceof Label text && text.isVisible() && text.getText().startsWith("Der Wechsel kostet")));
     }
 
     @Test void itTellsHowProductsStand() throws Exception {
@@ -140,6 +173,7 @@ class ProductViewTest {
                 return null;
             });
             await("a share needs no room", () -> onFx(() -> !views.get(0).isManaged()));
+            beforeThePricesAreThereTheTermsTell(desk, stage, views);
             onFx(() -> {
                 views.forEach(ProductView::close);
                 stage.close();

@@ -35,6 +35,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -46,6 +47,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
 /** For tests: a warrant in euros on a share in dollars that also trades in Germany, with prices set by hand. */
@@ -59,7 +61,11 @@ public final class ProductWorld {
 
     public final Map<String, QuoteSnapshot> quotes = new ConcurrentHashMap<>();
     public final Map<String, Consumer<QuoteSnapshot>> streams = new ConcurrentHashMap<>();
-    final List<String> read = new ArrayList<>();
+    final List<String> read = java.util.Collections.synchronizedList(new ArrayList<>());
+    /** Venues that answer only when their latch opens. */
+    final Map<String, CountDownLatch> slow = new ConcurrentHashMap<>();
+    /** Without a connection no venue is found. */
+    volatile boolean connected = true;
     final Map<String, BigDecimal> rates = new HashMap<>(Map.of("EURUSD", new BigDecimal("1.10")));
     final List<MarketInputs> valued = new ArrayList<>();
     /** By the id of the product. */
@@ -151,6 +157,12 @@ public final class ProductWorld {
         return new FittingProducts.Result(request, state, null, Map.of(request.families().getFirst(), List.of(products)), null, List.of(), inputs, "USD", 1, 1, message, NOW);
     }
 
+    /** The service has found out something. */
+    void found(ProductLink link) {
+        links.put(link.instrument().id(), link);
+        linked.accept(link);
+    }
+
     public AccountState state() {
         return new AccountState(depot, depot != null, positions, TradeActivity.OrderState.CURRENT, List.of(), NOW, 1);
     }
@@ -170,11 +182,13 @@ public final class ProductWorld {
     public final TradingData data = (TradingData) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {TradingData.class}, (proxy, method, arguments) -> switch (method.getName()) {
         case "instrument" -> java.util.stream.Stream.concat(java.util.stream.Stream.of(SHARE), links.values().stream().map(ProductLink::instrument))
                 .filter(one -> one.id().equals(((InstrumentRef) arguments[0]).instrumentId())).findFirst();
-        case "listings" -> ((InstrumentRef) arguments[0]).instrumentId().equals("DEMO-A") ? List.of(HOME, GERMANY)
+        case "listings" -> !connected ? List.of() : ((InstrumentRef) arguments[0]).instrumentId().equals("DEMO-A") ? List.of(HOME, GERMANY)
                 : List.of(venue(((InstrumentRef) arguments[0]).instrumentId(), "STU", "EUR"));
         case "quote" -> {
-            read.add(((Listing) arguments[0]).exchangeId());
-            yield quotes.getOrDefault(((Listing) arguments[0]).exchangeId(), QuoteSnapshot.unavailable((Listing) arguments[0], "keiner"));
+            String venue = ((Listing) arguments[0]).exchangeId();
+            read.add(venue);
+            if (slow.containsKey(venue)) slow.get(venue).await();
+            yield quotes.getOrDefault(venue, QuoteSnapshot.unavailable((Listing) arguments[0], "keiner"));
         }
         case "followQuote" -> {
             String venue = ((Listing) arguments[0]).exchangeId();
@@ -189,7 +203,10 @@ public final class ProductWorld {
             yield (Subscription) () -> account = state -> { };
         }
         case "account" -> state();
-        case "productSheet" -> Optional.empty();
+        case "productSheet" -> {
+            read.add("page");
+            yield Optional.empty();
+        }
         case "bars" -> TradingData.unavailable(TradingMode.DEMO, "").bars((Listing) arguments[0], (HistoryRequest) arguments[1]);
         case "underlying" -> UnderlyingLink.unknown((InstrumentRef) arguments[0], "Test");
         case "calendar" -> calendar;
@@ -240,5 +257,11 @@ public final class ProductWorld {
     public ProductSituations situations(Clock clock) {
         TradingEnvironment environment = environment(clock);
         return new ProductSituations(service, Holdings.of(data), data, analysis, MarketDataModule.create(environment, data), ListingPreference.first(), environment);
+    }
+
+    /** With threads of its own, as in the running program, so that a slow venue does not stop everything. */
+    ProductSituations situations(Clock clock, Duration late) {
+        TradingEnvironment environment = new TradingEnvironment(TradingMode.DEMO, clock, work -> Thread.ofVirtual().start(work));
+        return new ProductSituations(service, Holdings.of(data), data, analysis, MarketDataModule.create(environment, data), ListingPreference.first(), environment, late);
     }
 }
