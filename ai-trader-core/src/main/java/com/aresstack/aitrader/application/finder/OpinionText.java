@@ -166,6 +166,12 @@ public final class OpinionText {
         return days == 1 ? "1 Tag" : ProductRules.span(days);
     }
 
+    /** The time as part of a sentence: "in 3 Monaten", "in 1 Woche", "bis 16.01.27". */
+    public static String within(String term) {
+        if (term.matches("\\d{2}\\.\\d{2}\\.\\d{2}")) return "bis " + term;
+        return "in " + (term.endsWith("Tage") || term.endsWith("Monate") || term.endsWith("Jahre") ? term + "n" : term);
+    }
+
     /** "30.03.27". */
     public static String shortDay(LocalDate day) {
         return SHORT.format(day);

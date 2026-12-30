@@ -1,0 +1,168 @@
+package demo.ui.fx.research.finder;
+
+import com.aresstack.aitrader.application.finder.AnswerText;
+import com.aresstack.aitrader.application.finder.FittingProduct;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.finder.ProductFamily;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.Ui;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+
+import java.util.List;
+
+/**
+ * The product chosen in the list in words: what it costs, what comes out when the share goes where the user expects it
+ * and what when it does not, what speaks against it, and what can be done with it. In a low window one line of it stays.
+ */
+final class ProductPane extends VBox {
+    private static final int MOST_DOUBTS = 3;
+
+    private final HandOver hand;
+    private final Label name = new Label(), number = new Label(), brief = new Label(), story = new Label();
+    private final VBox doubts = new VBox(1);
+    private final Button buy = new Button("Kaufen"), practise = new Button("Üben");
+    private final IconButton alarm = new IconButton(Icons.BELL, "Alarm"), watch = new IconButton(Icons.STAR, "Zur Watchlist"), chart = new IconButton(Icons.CANDLES, "Chart öffnen"),
+            page = new IconButton(Icons.GLOBE, "Seite des Produkts bei comdirect");
+    private final HBox actions = new HBox(2, practise, buy, alarm, watch, chart, page);
+    private ProductRow row;
+    private Instrument underlying;
+    private boolean low;
+
+    ProductPane(HandOver hand) {
+        super(3);
+        this.hand = hand;
+        setId("finder-chosen");
+        getStyleClass().add("chosen-product");
+        name.getStyleClass().add("heading");
+        name.setMinWidth(0);
+        number.getStyleClass().add("caption");
+        number.setMinWidth(0);
+        brief.getStyleClass().add("muted");
+        brief.setMinWidth(0);
+        story.setWrapText(true);
+        story.setMinHeight(Region.USE_PREF_SIZE);
+        story.setId("finder-story");
+        buy.setId("finder-buy");
+        practise.setId("finder-practise");
+        for (Button button : List.of(buy, practise)) {
+            button.setFocusTraversable(false);
+            button.setMinWidth(Region.USE_PREF_SIZE);
+            button.setMinHeight(Ui.CONTROL_HEIGHT);
+            button.setPrefHeight(Ui.CONTROL_HEIGHT);
+            button.setMaxHeight(Ui.CONTROL_HEIGHT);
+        }
+        practise.setTooltip(new Tooltip("Füllt die Ordermaske im Übungskonto aus. Gesendet wird erst, wenn du es dort sagst."));
+        buy.setTooltip(new Tooltip("Füllt die Ordermaske für das gewählte Depot aus. Gesendet wird nichts."));
+        alarm.setId("finder-alarm");
+        watch.setId("finder-watch");
+        chart.setId("finder-open-chart");
+        page.setId("finder-page");
+        buy.setOnAction(event -> hand.order(row.product(), underlying));
+        practise.setOnAction(event -> hand.practise(row.product(), underlying));
+        alarm.setOnAction(event -> hand.alarm(row.product(), underlying, alarm));
+        watch.setOnAction(event -> hand.watch(row.product(), underlying));
+        chart.setOnAction(event -> hand.chart(row.product(), underlying));
+        page.setOnAction(event -> hand.page(row.product()));
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        actions.setMinWidth(Region.USE_PREF_SIZE);
+        HBox.setHgrow(brief, Priority.ALWAYS);
+        brief.setMaxWidth(Double.MAX_VALUE);
+        HBox head = new HBox(8, name, number, brief, actions);
+        head.setAlignment(Pos.CENTER_LEFT);
+        head.setMinWidth(0);
+        doubts.getStyleClass().add("doubts");
+        getChildren().addAll(head, story, doubts);
+        clear();
+    }
+
+    /** In a low window only the first line is there. */
+    void low(boolean value) {
+        if (low == value) return;
+        low = value;
+        arrange();
+    }
+
+    void clear() {
+        row = null;
+        setVisible(false);
+        setManaged(false);
+    }
+
+    /** @param words what the answers mean; null while the search does not know what it calculates with */
+    void show(ProductRow next, Instrument share, AnswerText words) {
+        row = next;
+        underlying = share;
+        setVisible(true);
+        setManaged(true);
+        FittingProduct product = next.product();
+        boolean there = product != null && words != null;
+        name.setText(product == null ? next.family().plural() : next.family() == ProductFamily.SHARE ? share.name() : product.product().label());
+        name.setTooltip(new Tooltip(next.family().explanation()));
+        number.setText(!next.buyable() ? "" : String.join(" · ", List.of(product.product().wkn(), product.answer().terms().issuer()).stream().filter(text -> !text.isBlank()).toList()));
+        brief.setText(there ? words.purchase(product.answer()) + " " + words.bad(product.answer()) : next.missing());
+        brief.setTooltip(there ? tip(words.story(product)) : null);
+        story.setText(there ? words.story(product) + " " + words.costs(product.answer()) : next.missing().isEmpty() ? next.family().explanation() : next.missing() + " " + next.family().explanation());
+        doubts.getChildren().clear();
+        if (there) words.doubts(product).stream().limit(MOST_DOUBTS).forEach(doubt -> doubts.getChildren().add(doubt(doubt)));
+        actions.setVisible(product != null);
+        actions.setManaged(product != null);
+        if (product != null) offer(product);
+        arrange();
+    }
+
+    /** What cannot be done right now is greyed out and says why. */
+    private void offer(FittingProduct product) {
+        boolean online = hand.online();
+        for (Button button : List.of(buy, practise, watch, chart)) button.setDisable(!online);
+        alarm.setDisable(!online || !hand.alarms());
+        practise.setVisible(hand.practice());
+        practise.setManaged(hand.practice());
+        page.setDisable(product.page().isBlank());
+        actions.setAccessibleText(online ? "" : HandOver.OFFLINE);
+        Tooltip.uninstall(actions, OFFLINE);
+        if (!online) Tooltip.install(actions, OFFLINE);
+    }
+
+    private static final Tooltip OFFLINE = new Tooltip(HandOver.OFFLINE);
+
+    private static Node doubt(String text) {
+        Label label = new Label(text, Icons.of(Icons.ALERT, 11));
+        label.setGraphicTextGap(5);
+        label.setWrapText(true);
+        label.setMinHeight(Region.USE_PREF_SIZE);
+        return label;
+    }
+
+    private void arrange() {
+        boolean tall = !low;
+        story.setVisible(tall);
+        story.setManaged(tall);
+        doubts.setVisible(tall && !doubts.getChildren().isEmpty());
+        doubts.setManaged(doubts.isVisible());
+        brief.setText(brief.getText());
+        brief.setVisible(low);
+        // It keeps the actions at the right edge even when it says nothing.
+        getStyleClass().remove("low");
+        if (low) getStyleClass().add("low");
+    }
+
+    private static Tooltip tip(String text) {
+        Tooltip tip = new Tooltip(text);
+        tip.setWrapText(true);
+        tip.setMaxWidth(420);
+        return tip;
+    }
+
+    String storyText() {
+        return story.getText();
+    }
+}

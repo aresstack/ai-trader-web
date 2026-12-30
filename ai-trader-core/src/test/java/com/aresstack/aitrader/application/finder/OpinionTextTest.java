@@ -66,6 +66,13 @@ class OpinionTextTest {
         assertEquals("1 Tag", OpinionText.about(1));
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"3 Monate|in 3 Monaten", "10 Tage|in 10 Tagen", "2 Jahre|in 2 Jahren", "1 Woche|in 1 Woche", "4 Wochen|in 4 Wochen", "1 Jahr|in 1 Jahr", "16.01.27|bis 16.01.27"})
+    void aTimeGoesIntoASentenceAndIsReadBack(String term, String said) {
+        assertEquals(said, OpinionText.within(term));
+        assertEquals(OpinionText.days(term, TODAY), OpinionText.days(said, TODAY));
+    }
+
     @Test
     void everyOfferedTimeKeepsItsName() {
         for (String term : OpinionText.TERMS) assertEquals(term, OpinionText.term(OpinionText.days(term, TODAY), TODAY));
