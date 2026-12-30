@@ -22,6 +22,8 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Chart- und Kerzenmuster automatisch erkennen: Abdeckungsmatrix, Regeln, Strenge und Toleranzen, Grenzen](domain/mustererkennung.md)
 - [Trend in Worten: kurz-, mittel- und langfristig, die Rechenregel, wo er steht](domain/trend-in-worten.md)
 - [Trefferquoten: wie oft Muster, Signale und Rücksetzer recht hatten, wie gemessen wird, Grenzen](domain/trefferquoten.md)
+- [Handelsstile: was für wen taugt, was sie kosten, was das Programm dafür kann (Tickets 51 bis 66)](domain/handelsstile.md)
+- [Handelstagebuch: woher die Einträge kommen, wonach verglichen wird, wie gerechnet wird](domain/handelstagebuch.md)
 - [Börsenmusik: der laufende Kurs als Musik, Regeln, Klang ändern, Klangbank](domain/boersenmusik.md)
 - [Bausteine der Oberfläche: lesbare Tabellen (`TableColumns`) und leere Fenster (`EmptyState`)](oberflaeche/bausteine.md)
 - [Je Sache ein Wort: wie die Dinge im Programm heißen, und der Test darüber](oberflaeche/woerter.md)
