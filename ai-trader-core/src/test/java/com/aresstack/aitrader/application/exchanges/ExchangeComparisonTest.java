@@ -70,6 +70,11 @@ class ExchangeComparisonTest {
         assertEquals(Freshness.DELAYED, board.row(tradegate.id()).orElseThrow().freshness());
         assertEquals(Freshness.STALE, board.row(nyse.id()).orElseThrow().freshness());
 
+        quotes.push(tradegate, snapshot(tradegate, "delayed", "99.7", "100.3", NOW.minus(Duration.ofMinutes(16))));
+        assertEquals(Freshness.DELAYED, session.board().row(tradegate.id()).orElseThrow().freshness(), "the prices of a delayed venue are never younger than its delay");
+        quotes.push(tradegate, snapshot(tradegate, "delayed", "99.7", "100.3", NOW.minus(Duration.ofMinutes(31))));
+        assertEquals(Freshness.STALE, session.board().row(tradegate.id()).orElseThrow().freshness(), "but there too they grow old");
+
         List<ExchangeBoard> later = new ArrayList<>();
         ExchangeComparison.Session observed = comparison(List.of(xetra)).open(instrument, later::add);
         quotes.push(xetra, snapshot(xetra, "realtime", "99.8", "100.2", NOW));

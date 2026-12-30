@@ -3,9 +3,11 @@ package com.aresstack.aitrader.application.depth;
 import com.aresstack.aitrader.application.exchanges.QuoteText;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.depth.BookSide;
 import com.aresstack.aitrader.domain.trading.Money;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Optional;
 
@@ -48,6 +50,17 @@ public final class DepthText {
         return pieces(quantity) + (buy ? " kosten " : " bringen ") + QuoteText.money(new Money(quantity.multiply(quote.get().price()), code(currency))) + ", ohne Gebühr.";
     }
 
+    /**
+     * That a venue has no order book, and whose price counts there instead.
+     *
+     * @param direct  the trade is with the issuer or a partner of the bank, not at an exchange
+     * @param product whether it is a warrant or a certificate, which its issuer quotes
+     */
+    public static String bookless(boolean direct, boolean product, String venue) {
+        if (direct) return "Kein Orderbuch: Hier gilt allein der Kurs " + (product ? "des Emittenten." : "von " + venue + ".");
+        return product ? "Kein Orderbuch, nur der Kurs dieses Handelsplatzes." : "Für diesen Handelsplatz gibt es kein Orderbuch.";
+    }
+
     /** What buying and selling again at once would lose, for the tooltip of the spread. */
     public static String lost(BigDecimal quantity, BigDecimal gap, String currency) {
         return "Wer " + pieces(quantity) + " kauft und sofort wieder verkauft, verliert " + QuoteText.money(new Money(quantity.multiply(gap), code(currency))) + " durch die Spanne.";
@@ -55,15 +68,29 @@ public final class DepthText {
 
     /** One step, as an advisor reads it out: "Geld 25,13 €: 1.200 Stück, 4 Aufträge, auffällig groß". */
     public static String step(DepthPicture.Step step, String currency) {
+        return plain(step, currency) + (step.large() ? ", auffällig groß" : "");
+    }
+
+    private static String plain(DepthPicture.Step step, String currency) {
         String orders = step.orders().isEmpty() ? "" : ", " + orders(step.orders().getAsInt());
-        return step.side().label() + " " + step.price().map(price -> price(price, currency)).orElse(NO_LIMIT) + ": " + pieces(step.size()) + orders
-                + (step.large() ? ", auffällig groß" : "");
+        return step.side().label() + " " + step.price().map(price -> price(price, currency)).orElse(NO_LIMIT) + ": " + pieces(step.size()) + orders;
     }
 
     /** What taking everything up to a step means: "Bis hier 1.700 Stück, im Schnitt 25,14 €"; for its tooltip. */
     public static String upTo(DepthPicture.Step step, String currency) {
         return "Bis hier " + pieces(step.sum()) + step.average().map(average -> ", im Schnitt "
                 + price(rounded(average, step.price().orElse(average)), currency)).orElse("");
+    }
+
+    /**
+     * A step that stands out, with its distance from the best price of its side: "Geld 25,05 €: 12.000 Stück, 4 Aufträge, 0,32 %
+     * unter dem besten Geldkurs"; at the best price itself nothing follows.
+     */
+    public static String standsOut(DepthPicture.Step step, DepthPicture picture, String currency) {
+        BigDecimal best = picture.best(step.side()).flatMap(DepthPicture.Step::price).orElseThrow(), price = step.price().orElseThrow();
+        String away = best.compareTo(price) == 0 ? "" : ", " + QuoteText.percent(price.subtract(best).abs().movePointRight(2).divide(best, MathContext.DECIMAL32))
+                + (step.side() == BookSide.BID ? " unter dem besten Geldkurs" : " über dem besten Briefkurs");
+        return plain(step, currency) + away;
     }
 
     /** Which side has more, e.g. "Käufer 62 %"; the larger one is named. */

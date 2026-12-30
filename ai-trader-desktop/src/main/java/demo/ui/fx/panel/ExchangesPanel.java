@@ -23,7 +23,6 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft.Side;
-import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
@@ -57,10 +56,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -341,9 +338,8 @@ final class ExchangesPanel implements WorkspacePanel {
     private Result compare(Question question) {
         ExchangeBoard rows = question.board();
         Instant now = rows.asOf();
-        BigDecimal price = offers.piece(rows, question.side()).map(Money::amount).orElse(null);
-        VenueOffers.Answer answer = offers.compare(rows, VenueOffers.Order.of(question.link(), question.side(), question.amount().at(price, question.before())));
         ProductLink about = question.link();
+        VenueOffers.Answer answer = offers.compare(rows, about, question.side(), question.amount(), question.before());
         Optional<HomeExchange> home = HomeExchange.of(about, rows.rows().stream().map(VenueQuote::listing).toList(), now);
         home.ifPresent(exchange -> answer.rows().stream().filter(offer -> offer.standing() == VenueOffer.Standing.NOW || offer.standing() == VenueOffer.Standing.PARTLY)
                 .forEach(offer -> remember(offer, !exchange.closed(), now)));
@@ -372,14 +368,7 @@ final class ExchangesPanel implements WorkspacePanel {
             say("");
             return;
         }
-        Set<String> notes = new LinkedHashSet<>();
-        for (VenueOffer offer : result.answer().rows()) {
-            offer.value().ifPresent(value -> {
-                if (value.rate().isEmpty()) notes.add(rates.missing(value.volume().currency(), result.answer().currency()));
-                else value.rate().filter(rate -> !rate.same()).map(ExchangeRate::describe).ifPresent(notes::add);
-            });
-        }
-        notes.remove("");
+        List<String> notes = new ArrayList<>(result.answer().rates(rates));
         long hidden = result.answer().rows().size() - table.node().getItems().size();
         if (hidden > 0) notes.add(hidden == 1 ? "1 Platz ohne aktuellen Kurs ausgeblendet" : hidden + " Plätze ohne aktuellen Kurs ausgeblendet");
         say(String.join(" · ", notes));
