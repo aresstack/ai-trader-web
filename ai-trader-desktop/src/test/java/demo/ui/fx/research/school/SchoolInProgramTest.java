@@ -4,8 +4,12 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.present.Stagehand;
 import javafx.scene.Node;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -54,7 +58,27 @@ class SchoolInProgramTest {
     }
 
     @Test void everyWindowHasHelpInItsMenu() throws Exception {
-        String warrants = Stagehand.get().open("warrants", null);
-        assertTrue(Stagehand.get().read(warrants, 1, 1, "").contains("Hilfe"));
+        Stagehand.get().open("warrants", null);
+        help("Optionsscheine");
+        assertEquals("fenster:warrants", onFx(() -> school().entry().get()));
+        // A window in the side column as well.
+        help("Watchlist");
+        assertEquals("fenster:watchlist", onFx(() -> school().entry().get()));
+    }
+
+    /** Opens the menu in this window's title bar and chooses the help. */
+    private static void help(String title) throws Exception {
+        onFx(() -> {
+            Node header = desk.stage().getScene().getRoot().lookupAll(".panel-header").stream().filter(node -> node.lookupAll(".title").stream()
+                    .anyMatch(label -> ((Labeled) label).getText().startsWith(title))).findFirst().orElseThrow();
+            ButtonBase options = header.lookupAll(".button").stream().map(ButtonBase.class::cast)
+                    .filter(button -> button.getTooltip() != null && "Optionen".equals(button.getTooltip().getText())).findFirst().orElseThrow();
+            options.fire();
+            ContextMenu menu = Window.getWindows().stream().filter(ContextMenu.class::isInstance).map(ContextMenu.class::cast).findFirst().orElseThrow();
+            menu.getItems().stream().filter(item -> "Hilfe".equals(item.getText())).findFirst().orElseThrow().fire();
+            menu.hide();
+            return null;
+        });
+        onFx(() -> null);
     }
 }

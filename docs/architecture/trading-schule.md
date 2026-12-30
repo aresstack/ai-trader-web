@@ -12,11 +12,27 @@ machen. Alles, was gelehrt wird, steht in Dateien; das Programm spielt sie ab un
 | Desktop | `demo.ui.fx.research.school` | Lader (`SchoolFiles`), Fenster, Ablauf einer Lektion, Hilfe |
 | Inhalte | `ai-trader-desktop/src/main/resources/school/` | Kurse, Lektionen, Lexikon, Anleitungen, Bilder |
 
-Anschlüsse für andere Teile des Programms, beide als Dienst in `context.research()`:
+Anschlüsse für andere Teile des Programms, die ersten beiden als Dienst in `context.research()`:
 
 - `SchoolDesk`: die Schule öffnen, eine Lektion starten, einen Begriff oder die Hilfe zu einem Fenster zeigen.
-- `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst ist die Kachel
-  ausgegraut, und eine Lektion überspringt den Schritt.
+- `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst fehlt der Eintrag
+  unter den Kursen, und eine Lektion überspringt den Schritt.
+- `Terms.explain(feld, "Omega")`: das Feld erklärt den Begriff, sobald die Maus darauf ruht, und „Mehr“ öffnet den Eintrag.
+  Spaltentitel, die das Lexikon kennt, machen das von selbst.
+
+## Das Fenster
+
+- **Lernen**: oben die nächste passende Lektion, beim ersten Mal drei kurze Fragen nach Erfahrung, Produkten und Ziel, nach
+  einigen Tagen „Auffrischen“. Darunter die Kurse in der eigenen Reihenfolge. Ein Klick auf eine Lektion öffnet sie zum
+  Lesen, ihr Pfeil startet sie.
+- **Nachschlagen**: vier Rechner, alle Begriffe, jedes Fenster, eine Suche für alles.
+- **Wie mache ich …?**: Frage tippen, Anleitung lesen, vorführen lassen.
+
+F1 öffnet die Hilfe zu dem Fenster, in dem man arbeitet; „Hilfe“ steht außerdem im Menü „…“ jedes Fensters. Ein neues
+Fenster bekommt beides von selbst und braucht nur seinen Eintrag in `windows.json`.
+
+Fortschritt und Antworten liegen in `~/.ai-trader/school/progress.json`, was das Fenster sich merkt (Reiter, Breiten,
+Zahlen in den Rechnern) in `window.json` daneben.
 
 ## Dateiformat
 

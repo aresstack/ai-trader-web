@@ -254,6 +254,8 @@ final class LearnPage extends StackPane implements AutoCloseable {
         double at = scroll.getVvalue();
         Object before = scroll.getUserData();
         Object now = lesson == null ? course.id() : lesson.id();
+        // A lesson that lies open stays as it is: built anew, the question just answered would lose its answer.
+        if (lesson != null && now.equals(before)) return;
         scroll.setContent(lesson == null ? lessons(course) : read(lesson));
         scroll.setUserData(now);
         // A tick that changed must not throw the reader back to the top.
