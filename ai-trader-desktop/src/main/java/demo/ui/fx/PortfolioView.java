@@ -14,10 +14,13 @@ import com.aresstack.aitrader.domain.currency.CurrencyEffect;
 import com.aresstack.aitrader.domain.currency.CurrencyNotes;
 import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.practice.PracticeReport;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.account.AccountChooser;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.account.NamedAmount;
 import demo.ui.fx.account.PositionValuationModel;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeStrip;
@@ -54,6 +57,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -64,11 +68,10 @@ import java.util.function.Function;
 public final class PortfolioView extends BorderPane implements AutoCloseable {
     /** Navigation targets for a position; the instrument may still be unresolved. */
     public record Actions(Consumer<PositionValuation> openChart, Consumer<PositionValuation> openNews,
-                          Consumer<PositionValuation> addToWatchlist, Consumer<PositionValuation> prepareOrder,
-                          Consumer<PositionValuation> prepareSale) {
+                          Consumer<PositionValuation> prepareOrder, Consumer<PositionValuation> prepareSale) {
         public static Actions none() {
             Consumer<PositionValuation> ignore = value -> { };
-            return new Actions(ignore, ignore, ignore, ignore, ignore);
+            return new Actions(ignore, ignore, ignore, ignore);
         }
     }
 
@@ -397,35 +400,32 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         columns.install();
     }
 
-    private Consumer<PositionValuation> onTradePlan;
+    private ResearchServices services;
 
-    /** Open the trade plan that belongs to a position; the plan shows exit, fees and remainder. */
-    public void setOnTradePlan(Consumer<PositionValuation> handler) {
-        onTradePlan = handler;
+    /** Offer in the menu of a position what the program offers for every security: practise, alarm, trade plan, watchlist, advisor. */
+    public void attachActions(ResearchServices value) {
+        services = value;
     }
 
     private TableRow<PositionValuation> row() {
         TableRow<PositionValuation> row = new TableRow<PositionValuation>();
-        MenuItem watchlist = menuItem("Zur Watchlist hinzufügen", () -> run(actions.addToWatchlist(), row.getItem()));
         MenuItem sale = menuItem("Verkauf vorbereiten (Positionsmenge)", () -> run(actions.prepareSale(), row.getItem()));
         ContextMenu menu = new ContextMenu(
                 menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
                 menuItem("Nachrichten anzeigen", () -> run(actions.openNews(), row.getItem())),
-                watchlist,
                 new SeparatorMenuItem(),
                 menuItem("Order vorbereiten", () -> run(actions.prepareOrder(), row.getItem())),
                 sale,
-                menuItem("Handelsplan öffnen", () -> {
-                    if (onTradePlan != null) run(onTradePlan, row.getItem());
-                }),
-                new SeparatorMenuItem(),
+                InstrumentActions.place(),
                 menuItem("Kennung kopieren", () -> copy(row.getItem().position().instrumentId())));
         menu.setOnShowing(event -> {
             PositionValuation item = row.getItem();
-            watchlist.setDisable(item == null || item.listing() == null);
             sale.setDisable(item == null || item.position().quantity() == null
                     || item.position().quantity().signum() <= 0);
         });
+        InstrumentActions.attach(services, menu, () -> Optional.ofNullable(row.getItem())
+                .flatMap(item -> item.instrumentIfKnown()
+                        .map(instrument -> new InstrumentActions.Target(instrument, item.listing(), null, PanelKind.PORTFOLIO, this))));
         row.contextMenuProperty().bind(Bindings.when(row.emptyProperty()).then((ContextMenu) null).otherwise(menu));
         row.itemProperty().addListener((observable, oldValue, item) ->
                 row.setTooltip(item == null ? null : new Tooltip(details(item))));

@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,7 @@ class InformerSecurityInfoTest {
             if (url.contains("/inf/aktien/DE0000000001")) return "overview.html";
             if (url.contains("jahresbilanz.html")) return "jahresbilanz.html";
             if (url.contains("dividenden.html")) return "dividenden.html";
-            if (url.contains("bilanzprognose.html")) return "jahresbilanz.html";
+            if (url.contains("bilanzprognose.html")) return "kunde-prognose.html";
             if (url.contains("analystenbewertung.html")) return "analysten.html";
             return null;
         }, Map.of());
@@ -96,8 +97,27 @@ class InformerSecurityInfoTest {
         SecurityFundamentals snapshot = reader.collectFundamentals("DE0000000001");
         assertTrue(snapshot.authenticated());
         assertEquals(DataAvailability.AVAILABLE, snapshot.forecast());
-        assertFalse(snapshot.sections().isEmpty(), "forecast tables are kept verbatim");
-        assertTrue(snapshot.sections().get(0).title().startsWith("Bilanzprognose"));
+
+        FundamentalFigure next = snapshot.figure("Umsatz", "2027e").orElseThrow();
+        assertEquals(new BigDecimal("40.10"), next.value());
+        assertEquals("Mrd. EUR", next.unit(), "the note below the tables names the currency");
+        assertEquals(FundamentalFigure.Kind.ESTIMATE, next.kind());
+        assertEquals("Comdirect Informer, Bilanzprognose (FactSet)", next.origin());
+        assertEquals("", snapshot.figure("KGV", "2027e").orElseThrow().unit(), "a ratio has no currency");
+        assertEquals("%", snapshot.figure("Dividendenrendite", "2027e").orElseThrow().unit());
+        assertEquals(new BigDecimal("36.8"), snapshot.figure("Umsatz", "2025").orElseThrow().value(), "what the company reported stands for itself");
+        assertEquals(1, snapshot.figures().stream().filter(figure -> figure.label().equals("Umsatz") && figure.period().equals("2025")).count());
+        assertTrue(snapshot.figures().stream().noneMatch(figure -> figure.label().contains("*")), "a mark for a footnote is no name");
+
+        InfoSection revisions = snapshot.sections().stream().filter(section -> section.title().equals(SecurityFundamentals.REVISIONS)).findFirst().orElseThrow();
+        assertEquals(List.of("Kennzahl", "Aktuell", "vor 1 Monat", "vor 3 Monaten", "vor 1 Jahr"), revisions.columns());
+        assertEquals(List.of("Gewinn je Aktie", "6,60", "6,58", "6,40", "6,01"), revisions.rows().get(0));
+        assertEquals(3, revisions.rows().size());
+        assertEquals(List.of(List.of("Streubesitz", "75,16 %"), List.of("Gründer Familie", "5,11 %")), rows(snapshot, SecurityFundamentals.OWNERS), "the whole name, not the cut one");
+        assertEquals(List.of(List.of("Dr. Erika Muster", "Vorstandsvorsitzende"), List.of("Hans Beispiel", "")), rows(snapshot, SecurityFundamentals.MANAGEMENT));
+        assertEquals(List.of(List.of("Petra Probe", "Aufsichtsratsvorsitzende")), rows(snapshot, SecurityFundamentals.SUPERVISORS));
+        assertEquals(List.of(List.of("Tochter Beispiel GmbH", "89,87 %")), rows(snapshot, SecurityFundamentals.HOLDINGS), "the head among the rows is no holding");
+        assertFalse(reader.mayHoldMore(snapshot));
         AnalystOpinions opinions = reader.collectAnalysts("DE0000000001");
         assertEquals(DataAvailability.AVAILABLE, opinions.availability(), opinions.error());
         assertTrue(opinions.authenticated());
@@ -129,6 +149,26 @@ class InformerSecurityInfoTest {
         assertEquals(1, derived.hold());
         assertEquals(new BigDecimal("270.00"), derived.averageTarget());
         assertEquals(2, opinions.sections().size(), "every table of the page stays available verbatim");
+    }
+
+    private static List<List<String>> rows(SecurityFundamentals snapshot, String title) {
+        return snapshot.sections().stream().filter(section -> section.title().equals(title)).findFirst().orElseThrow().rows();
+    }
+
+    @Test void anIndexHasNoFiguresAndThatIsSaid() {
+        InformerSecurityInfo reader = new InformerSecurityInfo(session -> new FixtureBrowser(url -> "customer:kunde-index.html", Map.of()), Optional::empty);
+        SecurityFundamentals snapshot = reader.collectFundamentals("DE0000000009");
+        assertEquals(DataAvailability.UNAVAILABLE, snapshot.availability());
+        assertEquals("Ein Index hat keine Geschäftszahlen.", snapshot.error());
+    }
+
+    @Test void snapshotsOfEarlierVersionsAreReadOnceMore() {
+        InformerSecurityInfo reader = new InformerSecurityInfo(session -> customerBrowser(), () -> Optional.of(SESSION));
+        AnalystOpinions unlinked = reader.collectAnalysts("DE0000000001");
+        assertTrue(reader.mayHoldMore(unlinked), "ratings without the way to their reports");
+        AnalystOpinions linked = new InformerSecurityInfo(session -> new FixtureBrowser(url -> "customer:kunde-analysten-liste.html", Map.of()), () -> Optional.of(SESSION))
+                .collectAnalysts("DE0000000001");
+        assertFalse(reader.mayHoldMore(linked));
     }
 
     @Test void expiredSessionIsReportedNotInvented() {

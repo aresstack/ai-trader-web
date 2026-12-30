@@ -56,7 +56,9 @@ Regeln, abgeleitet aus dem Legacy-`PositionsModel`/`PriceStats` (Spalten „Wert
 - Die Spalte „Kurs“ steht in der Währung der Notierung. Ein Kurs älter als 30 Minuten oder ohne Kurszeit gilt als veraltet; fehlende Kurse werden gezählt.
 - Summen (Einstand, G/V) erscheinen nur, wenn alle offenen Positionen beitragen; sonst „unvollständig“ mit Anzahl. Guthaben bleibt getrennt je Währung, realisierte Gewinne werden nicht vermischt.
 - Instrumentdetails (Name, WKN, ISIN, Preisfaktor) über `InstrumentSearchPort.resolve`, Kurs über die bevorzugte Notierung (`ListingPreference`) und `MarketDataPort`.
-- Kontextaktionen: Chart, Nachrichten, Watchlist, Order vorbereiten, Verkauf der Positionsmenge vorbereiten. Es wird nichts übertragen.
+- Kontextaktionen: Chart, Nachrichten, Order vorbereiten, Verkauf der Positionsmenge vorbereiten, dazu die gemeinsamen
+  Einträge jedes Wertpapiers (üben, Alarm, Handelsplan, Watchlist, Berater fragen, siehe
+  [neue Fenster](../architecture/neue-fenster.md)). Es wird nichts übertragen.
 - Kontenauswahl ist dieselbe wie in der Statusleiste (`AccountOverviewController`).
 
 Offen: Währung von `unrealisedAverageCost` und `netValue` ist nicht durch einen Live-Befund bestätigt; angenommen wird die Depotwährung wie im Legacy-Client. Die Positionsfelder sind weiterhin nur mit synthetischen Daten getestet.

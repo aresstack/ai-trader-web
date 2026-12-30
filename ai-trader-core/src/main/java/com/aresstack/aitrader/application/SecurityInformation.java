@@ -238,7 +238,8 @@ public final class SecurityInformation {
             AnalystRating call = linked(isin, rating);
             before = analysts(isin).orElse(null);
             report = port.collectReport(isin, call);
-            store.keepReport(isin, report);
+            // A page that only told about the house may tell its reason another time.
+            if (!report.text().isEmpty()) store.keepReport(isin, report);
         } finally {
             reading.unlock();
         }

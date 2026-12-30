@@ -318,6 +318,15 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now));
     }
 
+    /** Let the invented course of a listing go on after a scripted quote. */
+    public void release(Listing listing) {
+        if (scriptedQuotes.remove(listing.id().value()) == null || down) return;
+        MarketDataSnapshot goesOn = generated(listing, clock.instant());
+        for (QuoteReader reader : quoteReaders) {
+            if (reader.listing().id().equals(listing.id())) reader.onSnapshot().accept(goesOn);
+        }
+    }
+
     /** Script a complete quote and deliver it. */
     public void quote(MarketDataSnapshot snapshot) {
         scriptedQuotes.put(snapshot.listing().id().value(), snapshot);

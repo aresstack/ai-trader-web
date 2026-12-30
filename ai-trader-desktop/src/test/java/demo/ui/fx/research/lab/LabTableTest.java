@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -96,6 +97,45 @@ class LabTableTest {
             }
             return null;
         });
+    }
+
+    @Test void theProgramsOwnNamesReadInGerman() throws Exception {
+        onFx(() -> {
+            LabTable table = shown(new PythonReport.Table("", List.of(new Column("", Kind.TEXT, 0), new Column("close", Kind.NUMBER, 2), new Column("change_month", Kind.NUMBER, 2),
+                    new Column("change", Kind.TEXT, 0), new Column("close · mean", Kind.NUMBER, 2), new Column("Mein close", Kind.NUMBER, 2)),
+                    List.of(Arrays.asList("count", 43L, 1.5, "down", 2.5, 3.5)), 1, 0, 0), 900);
+            assertEquals(List.of("", "Schluss", "Veränderung in einem Monat", "Änderung", "Schluss · Durchschnitt", "Mein close"),
+                    table.getColumns().stream().map(TableColumn::getText).toList());
+            assertEquals(List.of("Anzahl", "43", "1,50", "herab", "2,50", "3,50"), row(table, 0));
+            assertTrue(table.copy(";").startsWith(";Schluss;Veränderung in einem Monat;"), table.copy(";"));
+            return null;
+        });
+    }
+
+    @Test void aFewMoreRowsAreNotWorthABar() throws Exception {
+        onFx(() -> {
+            assertEquals(25 + 18 * 24 + 3, numbers(18).prefHeight(400));
+            assertEquals(25 + 14 * 24 + 3, numbers(40).prefHeight(400));
+            return null;
+        });
+    }
+
+    /** Entries of every width: one of them always hits the 80 that JavaFX takes for "nobody said how wide". */
+    @Test void everyColumnIsAsWideAsItsEntries() throws Exception {
+        onFx(() -> {
+            for (int letters = 1; letters < 24; letters++) {
+                LabTable table = shown(new PythonReport.Table("", List.of(new Column("a", Kind.TEXT, 0), new Column("b", Kind.NUMBER, 2)),
+                        List.of(Arrays.asList("i".repeat(letters * 2), -8.88), Arrays.asList("l", 88.88)), 1, 0, 0), 600);
+                double wide = table.getColumns().stream().mapToDouble(TableColumn::getWidth).sum();
+                assertTrue(wide <= table.getWidth() - 1.5, letters + ": " + wide + " in " + table.getWidth());
+                table.getScene().getWindow().hide();
+            }
+            return null;
+        });
+    }
+
+    private static LabTable numbers(int rows) {
+        return new LabTable(new PythonReport.Table("", List.of(new Column("Zahl", Kind.NUMBER, 0)), IntStream.range(0, rows).mapToObj(row -> List.<Object>of((long) row)).toList(), 0, 0, 0));
     }
 
     private static LabTable table() {

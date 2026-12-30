@@ -28,7 +28,7 @@
     "window": "search",
     "answer": "Such den Namen, dann steht die WKN neben dem Treffer. In der Watchlist kannst du WKN und ISIN als Spalten einblenden.\nMit einem Rechtsklick auf einen Wert im Depot kopierst du die Kennung.",
     "steps": [
-      {"say": "In der Watchlist blendest du die Spalten hier ein.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+      {"say": "In der Watchlist blendest du die Spalten hier ein.", "do": [{"open": {"window": "watchlist"}}, {"set": {"window": "watchlist", "setting": "Ansicht", "value": "Tabelle"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },
