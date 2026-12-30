@@ -90,7 +90,19 @@ final class InformerHtml {
             }
         }
         List<List<String>> rows = new ArrayList<>();
-        Elements bodyRows = table.selectFirst("tbody") != null ? table.selectFirst("tbody").select("> tr") : table.select("> tr");
+        List<Element> bodyRows = List.copyOf(table.selectFirst("tbody") != null ? table.selectFirst("tbody").select("> tr") : table.select("> tr"));
+        if (columns.isEmpty() && bodyRows.size() > 1) {
+            // Without a head of its own a table names its columns in a first row of header cells or at every cell.
+            Elements first = bodyRows.get(0).select("> th, > td");
+            if (first.size() > 1 && first.stream().allMatch(cell -> cell.tagName().equals("th"))) {
+                for (Element cell : first) {
+                    if (!cell.hasClass("hidden-all")) columns.add(text(cell));
+                }
+                bodyRows = bodyRows.subList(1, bodyRows.size());
+            } else if (first.size() > 1 && first.stream().allMatch(cell -> !cell.attr("data-label").isBlank())) {
+                for (Element cell : first) columns.add(cell.attr("data-label").strip());
+            }
+        }
         for (Element row : bodyRows) {
             List<String> cells = new ArrayList<>();
             for (Element cell : row.select("> th, > td")) {
