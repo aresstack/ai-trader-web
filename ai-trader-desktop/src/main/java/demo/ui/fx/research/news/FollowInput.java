@@ -32,9 +32,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * The strip in which the user orders the news on a topic: words to search for or the address of a feed in one field, and
- * nothing else that has to be filled in. What was ordered is read once before it counts; until then the strip stays, and
- * says why when nothing came of it.
+ * The strip in which the user orders the news on a topic: words to search for or the address of a feed or a web page in
+ * one field, and nothing else that has to be filled in. What was ordered is read once before it counts; until then the
+ * strip stays, and says why when nothing came of it.
  */
 final class FollowInput extends VBox {
     static final double WIDTH = 452;
@@ -64,7 +64,7 @@ final class FollowInput extends VBox {
     private final ChoiceMenu<String> engine = new ChoiceMenu<>("Wo gesucht wird");
     private final ChoiceMenu<Edition> edition = new ChoiceMenu<>("Aus welchem Land die Nachrichten kommen");
     private final StackPane enginePlace = new StackPane(engine), editionPlace = new StackPane(edition);
-    private final Tooltip engineOff = new Tooltip("Eine Adresse wird so gelesen, wie sie dasteht."), editionOff = new Tooltip();
+    private final Tooltip engineOff = new Tooltip("Von einer Webseite wird ihr eigener Feed gelesen."), editionOff = new Tooltip();
     private final MenuButton suggestions = new MenuButton("Vorschläge");
     private final Button follow = new Button("Verfolgen");
     private final Label message = new Label();
@@ -90,7 +90,7 @@ final class FollowInput extends VBox {
         head.setAlignment(Pos.CENTER_LEFT);
 
         what.setId("follow-what");
-        what.setPromptText("Suchwörter oder Adresse eines Feeds");
+        what.setPromptText("Suchwörter oder Adresse einer Webseite");
         what.setText(topic == null ? "" : topic.strip());
         what.textProperty().addListener(observable -> {
             say("", false);
