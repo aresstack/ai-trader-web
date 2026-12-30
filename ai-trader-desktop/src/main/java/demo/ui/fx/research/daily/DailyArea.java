@@ -73,6 +73,10 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     private boolean asked;
     /** Until when the report of now is read aloud as soon as it is there; nobody wants a voice out of nowhere much later. */
     private long aloudUntil = System.nanoTime();
+    /** What is on its way to the page; null once it is there. */
+    private Coming coming;
+    /** How many reports have been written while this window was open; what was looked up before the last one is out of date. */
+    private int arrivals;
     private int looking;
     private boolean closed;
 
@@ -197,21 +201,39 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     private record Found(DailyReport report, boolean ofNow) {
     }
 
+    /**
+     * A report that is being got ready for the page.
+     *
+     * @param found the sentence to bring into view; null for the beginning
+     */
+    private record Coming(DailyReport report, DailyReport.Passage found, boolean aloud) {
+    }
+
     /** Somebody has come to read: everything there is, and the report of now if it is missing. */
     private void enter() {
         list();
+        int before = arrivals;
         work(() -> {
-            boolean coming = room.prepare();
+            boolean writing = room.prepare();
             DailyReport now = room.reports().current().orElse(null);
             // While a new one is being written the one before it can be read.
-            return new Found(now != null ? now : room.reports().newest().orElse(null), now != null && !coming);
+            return new Found(now != null ? now : room.reports().newest().orElse(null), now != null && !writing);
         }, found -> {
             list();
             DailyReport report = found.report();
             boolean aloud = found.ofNow() && aloud();
-            if (page.shown() == null && report == null) missing();
-            else if (report != null && (page.shown() == null || aloud || newest && page.reader().state() == ReportReader.State.SILENT)) show(report, null, aloud);
+            if (bare() && report == null) missing();
+            else if (report != null && (bare() || aloud || newest && before == arrivals && silent())) show(report, null, aloud);
         });
+    }
+
+    /** Whether there is nothing to read, and nothing on its way either. */
+    private boolean bare() {
+        return page.shown() == null && coming == null;
+    }
+
+    private boolean silent() {
+        return page.reader().state() == ReportReader.State.SILENT;
     }
 
     /** Whether somebody is waiting to hear the report of now; whoever asks sees to it. */
@@ -225,6 +247,7 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     private void pick(DailyReport report, DailyReport.Passage found) {
         newest = false;
         aloudUntil = System.nanoTime();
+        coming = null;
         show(report, found, false);
     }
 
@@ -241,14 +264,19 @@ public final class DailyArea extends StackPane implements AutoCloseable {
 
     private void arrived(DailyReport report) {
         if (closed) return;
+        arrivals++;
         list();
         // Whoever is listening or has picked an older report is not interrupted; the new one stands in the list.
-        boolean silent = page.reader().state() == ReportReader.State.SILENT, aloud = aloud();
-        if (page.shown() == null || asked || aloud || newest && silent) {
+        boolean aloud = ofNow(report) && aloud();
+        if (bare() || asked || aloud || newest && silent()) {
             newest = true;
             asked = false;
             show(report, null, aloud);
         } else again();
+    }
+
+    private boolean ofNow(DailyReport report) {
+        return report.kind() == room.reports().fitting() && report.day().equals(room.reports().fittingDay());
     }
 
     private void tick() {
@@ -268,18 +296,27 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         });
     }
 
-    /** @param found the sentence to bring into view; null for the beginning */
+    /**
+     * Gets a report ready and shows it. The last one wins: one that takes longer than the one after it is not shown any more.
+     *
+     * @param found the sentence to bring into view; null for the beginning
+     */
     private void show(DailyReport report, DailyReport.Passage found, boolean aloud) {
         archive.mark(report);
+        boolean again = coming != null && coming.report().id().equals(report.id());
+        Coming mine = coming = new Coming(report, found == null && again ? coming.found() : found, aloud || again && coming.aloud());
         work(() -> shown(report), loaded -> {
+            if (coming != mine) return;
+            coming = null;
             page.show(loaded);
-            if (found != null) page.find(found.section(), found.at());
-            if (aloud && page.reader().state() != ReportReader.State.READING) page.playOrPause();
+            if (mine.found() != null) page.find(mine.found().section(), mine.found().at());
+            if (mine.aloud() && page.reader().state() != ReportReader.State.READING) page.playOrPause();
         });
     }
 
     /** The same report again, because another version of it or a verdict on it may have come. */
     private void again() {
+        if (page.shown() == null) return;
         DailyReport report = page.shown().report();
         work(() -> shown(report), loaded -> {
             if (page.shown().report().id().equals(report.id())) page.show(loaded);
