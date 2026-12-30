@@ -9,6 +9,7 @@ import com.aresstack.aitrader.analysis.research.sectors.map.HeatMapLayout;
 import com.aresstack.aitrader.analysis.research.sectors.map.HeatMapLayout.Box;
 import com.aresstack.aitrader.analysis.research.sectors.map.Treemap.Rect;
 import com.aresstack.aitrader.application.events.CompanyNames;
+import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.ui.TextWidths;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
@@ -143,7 +144,7 @@ final class MapCanvas extends Pane {
         boolean sector = cell.level() == Level.SECTOR;
         double room = band.width() - 6;
         Font bold = captionFont(cell.name(), sector, room);
-        String change = Double.isNaN(cell.change()) ? "" : Texts.percent(cell.change(), 1);
+        String change = Double.isNaN(cell.change()) ? "" : Change.percent(cell.change(), 1);
         double wide = TextWidths.of(change, bold);
         boolean both = TextWidths.of(cell.name(), bold) + 6 + wide <= room;
         String name = fitted(cell.name(), bold, room);
@@ -199,7 +200,7 @@ final class MapCanvas extends Pane {
      */
     private static List<Rect> label(GraphicsContext g, Cell cell, Color ink, double x, double y, double w, double h) {
         if (w < 20 || h < SMALLEST + 3) return List.of();
-        String change = Double.isNaN(cell.change()) ? "" : Texts.percent(cell.change(), Math.abs(cell.change()) < 100 ? 1 : 0);
+        String change = Double.isNaN(cell.change()) ? "" : Change.percent(cell.change(), Math.abs(cell.change()) < 100 ? 1 : 0);
         double wanted = Math.max(SMALLEST, Math.min(LARGEST, Math.min(h / 3.2, Math.sqrt(w * h) / 6.5)));
         String symbol = cell.stocks().getFirst().symbol();
         String name = null;

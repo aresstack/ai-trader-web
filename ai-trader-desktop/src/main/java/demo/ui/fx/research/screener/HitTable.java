@@ -36,7 +36,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -218,14 +217,7 @@ final class HitTable extends TableView<HitTable.Row> {
     }
 
     private static String points(double value) {
-        return Double.isNaN(value) ? "" : signed(value, 1);
-    }
-
-    /** Always the same number of decimals, so that a column can be read from top to bottom. */
-    static String signed(double value, int decimals) {
-        String text = String.format(Locale.GERMANY, "%,." + decimals + "f", Math.abs(value));
-        boolean none = text.chars().noneMatch(digit -> digit >= '1' && digit <= '9');
-        return (none ? "" : value < 0 ? "−" : "+") + text;
+        return Double.isNaN(value) ? "" : Change.signed(value, 1);
     }
 
     private static TableColumn<Row, Row> column(String title, Comparator<Row> order) {
@@ -254,7 +246,7 @@ final class HitTable extends TableView<HitTable.Row> {
         TableColumn<Row, Row> column = measure(id, title, measure);
         column.setCellFactory(cells -> new TextCell(row -> {
             double value = row.value(measure);
-            return Double.isNaN(value) ? "" : signed(value, 2) + " %";
+            return Double.isNaN(value) ? "" : Change.percent(value, 2);
         }, row -> "", true));
         return column;
     }

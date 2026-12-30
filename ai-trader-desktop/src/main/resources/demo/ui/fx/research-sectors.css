@@ -18,19 +18,12 @@
 .sector-table .tree-table-row-cell:filled:selected .tree-table-cell.price-down { -fx-text-fill: -at-down; }
 
 /* The course of a sector against the market. */
-.group-chart .group-line { -fx-stroke-width: 1.8; -fx-fill: null; -fx-stroke-line-join: round; }
+.group-chart .group-line { -fx-stroke-width: 2; }
 .group-chart .group-line.own { -fx-stroke: -at-accent; }
 .group-chart .group-line.other { -fx-stroke: -at-text-faint; }
 .group-chart .between { -fx-stroke: null; -fx-fill: -at-accent-soft; }
-.group-chart .level { -fx-stroke: -at-border; -fx-stroke-width: 0.6; }
-.group-chart .zero { -fx-stroke: -at-text-faint; -fx-stroke-width: 0.9; -fx-stroke-dash-array: 3 3; }
-.group-chart .hair { -fx-stroke: -at-text-faint; -fx-stroke-width: 0.8; }
-.group-chart Circle.own { -fx-fill: -at-accent; }
-.group-chart Circle.other { -fx-fill: -at-text-faint; }
-.group-chart .tick { -fx-font-size: 10px; -fx-text-fill: -at-text-faint; -fx-padding: 0; }
-.group-chart .end { -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 0; }
-.group-chart .end.own { -fx-text-fill: -at-accent; }
-.group-chart .end.other { -fx-text-fill: -at-text-muted; }
+.group-chart .dot.own { -fx-fill: -at-accent; }
+.group-chart .dot.other { -fx-fill: -at-text-faint; }
 
 /* What a share or a sector did, above everything it is part of. */
 .period-table .period-main { -fx-font-weight: bold; }
