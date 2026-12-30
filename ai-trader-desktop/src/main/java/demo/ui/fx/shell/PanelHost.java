@@ -39,6 +39,10 @@ import java.util.Optional;
  * application. It shows every panel of the perspective that is in no tool slot; the panel
  * instances themselves live in the {@link PanelRegistry}. Geometry, docking, focus and
  * placement travel through commands so every client sees the same arrangement.
+ *
+ * <p>Where a new window goes is decided by the workspace ({@code WindowPlaces}); this pane only says
+ * how much room there is. Every window keeps its share of the area: when the main window or a side
+ * column changes size, all windows move along.
  */
 public final class PanelHost extends DockPane {
     private static final Map<String, String> SLOT_LABELS = Map.of(
@@ -58,6 +62,12 @@ public final class PanelHost extends DockPane {
     private final ObservableList<TaskbarWindow> taskbar = FXCollections.observableArrayList();
     private final ObservableList<TaskbarWindow> taskbarView = FXCollections.unmodifiableObservableList(taskbar);
     private DockTargets dockTargets;
+    /** True while windows follow the size of the area, so that the task bar is worked out once at the end. */
+    private boolean placing;
+    /** The area the workspace was told last; empty until this pane was on screen. */
+    private String reportedArea = "";
+    private final javafx.animation.PauseTransition areaSettled = new javafx.animation.PauseTransition(javafx.util.Duration.millis(300));
+    private final Subscription snapSettings;
 
     private record Entry(DockWidget widget, WorkspacePanel panel, IconButton link) { }
 
@@ -83,15 +93,84 @@ public final class PanelHost extends DockPane {
         // The stacking order of the frames is the z-order; it decides which window is active or covered.
         getChildren().addListener((ListChangeListener<Node>) change -> refreshTaskbar());
         sync(workspace.state());
-        // A maximized window follows the pane; any other is pulled back in when the pane shrinks past it.
-        javafx.beans.InvalidationListener resized = observable -> entries.values().forEach(entry -> {
-            entry.widget().fillParent();
-            entry.widget().keepInView();
-        });
-        widthProperty().addListener(resized);
-        heightProperty().addListener(resized);
         acceptRailDrops();
         installSnapOverlay();
+        areaSettled.setOnFinished(event -> reportArea(true));
+        snapSettings = demo.ui.fx.window.SnapSettings.get().onChange(changed -> javafx.application.Platform.runLater(() -> {
+            requestLayout();
+            reportArea(true);
+        }));
+    }
+
+    // ── Places ─────────────────────────────────────────────────
+
+    private static int gap() {
+        return demo.ui.fx.window.SnapSettings.get().gap();
+    }
+
+    /** The area has a size, or another one: every window goes to its share of it. */
+    @Override protected void layoutChildren() {
+        super.layoutChildren();
+        if (getWidth() <= 0 || getHeight() <= 0) return;
+        placing = true;
+        try {
+            entries.forEach(this::place);
+        } finally {
+            placing = false;
+        }
+        refreshTaskbar();
+        // At first sight at once, because windows wait for their place; then whenever the size came to rest.
+        boolean first = reportedArea.isEmpty();
+        if (first) reportArea(false);
+        if (first || !area().equals(reportedArea)) areaSettled.playFromStart();
+    }
+
+    private String area() {
+        return Math.round(getWidth()) + "x" + Math.round(getHeight()) + "/" + gap();
+    }
+
+    /** Tell the workspace how much room there is; it answers with places for the windows that have none. */
+    private void reportArea(boolean settled) {
+        if (getWidth() <= 0 || getHeight() <= 0) return;
+        reportedArea = area();
+        workspace.execute(new WorkspaceCommand.PlaceWindows(workspace.state().perspectiveId(), getWidth(), getHeight(), gap(), settled));
+    }
+
+    /** Puts a docked window where the workspace wants it, in an area of the present size. */
+    private void place(String panelId, Entry entry) {
+        DockWidget widget = entry.widget();
+        PanelState state = registry.state(panelId);
+        if (state == null || widget.getParent() != this) return;
+        // A window that waits for its place is not shown at a wrong one.
+        widget.setVisible(state.bounds() != null || widget.isMaximized());
+        if (widget.isMaximized()) {
+            widget.fillParent();
+            return;
+        }
+        // Not while the user holds the window: a report in the middle of a drag would tear it from the pointer.
+        if (state.bounds() == null || getWidth() <= 0 || getHeight() <= 0 || widget.isPressed()) return;
+        PanelBounds bounds = state.bounds().in(getWidth(), getHeight(), gap());
+        double width = Math.max(bounds.width(), Math.min(DockWidget.MIN_WIDTH, getWidth()));
+        double height = Math.max(bounds.height(), Math.min(DockWidget.MIN_HEIGHT, getHeight()));
+        // Only a window that had to stay larger than its share could stick out; it moves in by that much.
+        double x = width > bounds.width() ? Math.min(bounds.x(), getWidth() - width) : bounds.x();
+        double y = height > bounds.height() ? Math.min(bounds.y(), getHeight() - height) : bounds.y();
+        DockWidget.Geometry current = widget.geometry();
+        if (Math.abs(current.x() - x) > 0.5 || Math.abs(current.y() - y) > 0.5
+                || Math.abs(current.width() - width) > 0.5 || Math.abs(current.height() - height) > 0.5) {
+            widget.setGeometry(new DockWidget.Geometry(x, y, width, height));
+        }
+    }
+
+    /** The user let go of a window: its place is now their own, unless it was only a click on the title bar. */
+    private void userPlaced(String panelId, DockWidget.Geometry geometry) {
+        PanelBounds now = new PanelBounds(geometry.x(), geometry.y(), geometry.width(), geometry.height(), getWidth(), getHeight());
+        PanelState state = registry.state(panelId);
+        if (state != null && state.bounds() != null && state.bounds().in(getWidth(), getHeight(), gap()).near(now)) {
+            javafx.application.Platform.runLater(this::requestLayout);
+            return;
+        }
+        workspace.execute(new WorkspaceCommand.MovePanel(panelId, now));
     }
 
     public int openPanelCount() {
@@ -240,6 +319,9 @@ public final class PanelHost extends DockPane {
             else applyState(panel);
         }
         refreshTaskbar();
+        // Opened before the workspace knew this area; it asks for its place now.
+        if (!reportedArea.isEmpty() && state.panels().stream().anyMatch(panel -> panel.bounds() == null
+                && !panel.minimized() && !panel.undocked() && state.inCenter(panel.panelId()))) reportArea(false);
     }
 
     private void create(PanelState state) {
@@ -254,8 +336,7 @@ public final class PanelHost extends DockPane {
         else widget.getActionsBox().getChildren().addAll(panel.headerControls());
         widget.setOnRefresh(panel::refresh);
         widget.setOnClose(() -> workspace.execute(new WorkspaceCommand.ClosePanel(state.panelId())));
-        widget.setOnGeometryChanged(geometry -> workspace.execute(new WorkspaceCommand.MovePanel(state.panelId(),
-                new PanelBounds(geometry.x(), geometry.y(), geometry.width(), geometry.height()))));
+        widget.setOnGeometryChanged(geometry -> userPlaced(state.panelId(), geometry));
         widget.setOnDockingChanged(undocked -> {
             // Only what the user did becomes a command; what applyState() just set is the workspace's own word.
             if (applying || registry.state(state.panelId()).undocked() == undocked) return;
@@ -265,13 +346,17 @@ public final class PanelHost extends DockPane {
         widget.setDragDock(dragDock(state.panelId()));
         widget.setSnapZones(snapZones(state.panelId()));
         // Geometry and stage focus feed the window states of the task bar.
-        javafx.beans.InvalidationListener moved = observable -> refreshTaskbar();
+        javafx.beans.InvalidationListener moved = observable -> {
+            if (!placing) refreshTaskbar();
+        };
         widget.layoutXProperty().addListener(moved);
         widget.layoutYProperty().addListener(moved);
         widget.widthProperty().addListener(moved);
         widget.heightProperty().addListener(moved);
         widget.setOnWindowFocusChanged(this::refreshTaskbar);
         widget.setOnMaximizedChanged(maximized -> {
+            // Back from filling the area: to its place in the area as it is now, not as it was before.
+            if (!maximized) requestLayout();
             if (applying || registry.state(state.panelId()).maximized() == maximized) return;
             userChange(pendingMaximize, state.panelId(), new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
         });
@@ -285,14 +370,8 @@ public final class PanelHost extends DockPane {
         });
         widget.getControlsBox().getChildren().add(0, link);
         entries.put(state.panelId(), new Entry(widget, panel, link));
-        state.boundsIfPlaced().ifPresentOrElse(bounds -> {
-            widget.setPrefSize(bounds.width(), bounds.height());
-            addWidget(widget);
-            widget.setGeometry(new DockWidget.Geometry(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
-        }, () -> {
-            widget.setPrefSize(defaultWidth(state), defaultHeight(state));
-            addWidget(widget);
-        });
+        widget.setVisible(false);
+        addWidget(widget);
         rebuildOptions(state.panelId());
         applyState(state);
     }
@@ -348,17 +427,7 @@ public final class PanelHost extends DockPane {
                 && !pendingMaximize.contains(state.panelId())) {
             widget.setMaximized(state.maximized());
         }
-        // Not while the user holds the window: a report in the middle of a drag would tear it from the pointer.
-        if (!state.maximized() && !state.undocked() && !widget.isMaximized() && !widget.isUndocked() && !widget.isPressed()) {
-            state.boundsIfPlaced().ifPresent(bounds -> {
-                DockWidget.Geometry current = widget.geometry();
-                if (current == null || Math.abs(current.x() - bounds.x()) > 0.5 || Math.abs(current.y() - bounds.y()) > 0.5
-                        || Math.abs(current.width() - bounds.width()) > 0.5 || Math.abs(current.height() - bounds.height()) > 0.5) {
-                    widget.setGeometry(new DockWidget.Geometry(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
-                }
-            });
-        }
-        refreshTaskbar();
+        place(state.panelId(), entry);
     }
 
     private void refreshTaskbar() {
@@ -402,6 +471,7 @@ public final class PanelHost extends DockPane {
         menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().add(groupMenu(panelId));
         menu.getItems().add(dockMenu(panelId));
+        demo.ui.fx.research.school.SchoolHelp.addTo(menu.getItems(), registry.state(panelId).kind());
     }
 
     /**
@@ -438,45 +508,6 @@ public final class PanelHost extends DockPane {
         return dock;
     }
 
-    private double defaultWidth(PanelState state) {
-        return switch (state.kind()) {
-            case CHART, TIMEFRAMES -> getWidth() > 0 ? Math.max(520, getWidth() * 0.68) : 760;
-            case WORLD -> getWidth() > 0 ? Math.max(560, getWidth() * 0.8) : 900;
-            case INSIGHT -> getWidth() > 0 ? Math.max(560, getWidth() * 0.7) : 860;
-            case WHITEBOARD -> getWidth() > 0 ? Math.max(480, getWidth() * 0.85) : 860;
-            case NEWS_SUBSCRIPTIONS -> getWidth() > 0 ? Math.min(760, getWidth() * 0.9) : 760;
-            case TODAY -> getWidth() > 0 ? Math.max(640, getWidth() * 0.96) : 960;
-            case PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL -> getWidth() > 0 ? Math.max(560, getWidth() * 0.75) : 860;
-            // Nearly the whole area, less what new windows are staggered by.
-            case STRATEGIES, TRADE_PLAN, POSITIONS, EVALUATION -> getWidth() > 0 ? Math.max(560, getWidth() - 100) : 900;
-            case QUOTE -> 360;
-            case EXCHANGES -> getWidth() > 0 ? Math.min(820, getWidth() * 0.9) : 820;
-            case TIME_AND_SALES -> 420;
-            case DEPTH -> 620;
-            default -> 480;
-        };
-    }
-
-    private double defaultHeight(PanelState state) {
-        return switch (state.kind()) {
-            case CHART -> getHeight() > 0 ? Math.max(360, getHeight() * 0.62) : 480;
-            case TIMEFRAMES -> getHeight() > 0 ? Math.max(260, getHeight() * 0.42) : 320;
-            case WORLD -> getHeight() > 0 ? Math.max(420, getHeight() * 0.85) : 600;
-            case INSIGHT -> getHeight() > 0 ? Math.max(420, getHeight() * 0.8) : 560;
-            // The sheet is 16:9; the window takes its shape, plus title bar and tool row.
-            case WHITEBOARD -> Math.min(getHeight() > 0 ? getHeight() * 0.95 : 600, defaultWidth(state) * 9 / 16 + 64);
-            case NEWS_SUBSCRIPTIONS -> 420;
-            case TODAY -> getHeight() > 0 ? Math.max(460, getHeight() * 0.94) : 640;
-            case PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL -> getHeight() > 0 ? Math.max(420, getHeight() * 0.85) : 600;
-            case STRATEGIES, TRADE_PLAN, POSITIONS, EVALUATION -> getHeight() > 0 ? Math.max(440, getHeight() - 90) : 640;
-            case QUOTE -> 220;
-            case EXCHANGES -> 260;
-            case TIME_AND_SALES -> 420;
-            case DEPTH -> 340;
-            default -> 320;
-        };
-    }
-
     /** Remove the window; the panel instance stays in the registry until it is closed. */
     private void dispose(String id) {
         Entry entry = entries.remove(id);
@@ -489,6 +520,8 @@ public final class PanelHost extends DockPane {
 
     public void closeAll() {
         events.close();
+        snapSettings.close();
+        areaSettled.stop();
         for (String id : new ArrayList<>(entries.keySet())) dispose(id);
     }
 }

@@ -27,7 +27,7 @@ Der alte Pro-Trader hatte unter Einstellungen einen Editor „Tastaturbefehle“
 | Perspektiven | Neu, Schließen, Nächste, Vorherige, 1. bis 9. aktivieren | Strg+T, Strg+W, Strg+Tab, Strg+Umschalt+Tab, Strg+1 … 9 |
 | Chart | Weiteren Chart öffnen; Chartansicht zurücksetzen (fokussierter, sonst erster sichtbarer Chart) | nicht belegt; Strg+0 |
 | Fenster | Hauptfenster maximieren/wiederherstellen; minimieren | F11; nicht belegt |
-| Allgemein | Einstellungen öffnen | Strg+, |
+| Allgemein | Einstellungen öffnen; Hilfe zu dem Fenster, in dem man arbeitet (Trading-Schule, „Nachschlagen“) | Strg+, ; F1 |
 
 Die bisher fest verdrahteten Kombinationen (Strg+K, Strg+F, Strg+T, Strg+W, Strg+Tab, Strg+1 … 9) bleiben unverändert Standard.
 

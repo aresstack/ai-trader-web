@@ -14,7 +14,7 @@ class IdeaTextTest {
     private static final LocalDate FROM = LocalDate.of(2019, 3, 4), TO = LocalDate.of(2026, 2, 27);
 
     private static TrackRecord record(int cases, double mean, double error, Double usual) {
-        return new TrackRecord(cases, cases * 2 / 5, cases / 2, mean, error, usual, 38, FROM, TO, "Rücksetzer im Aufwärtstrend");
+        return new TrackRecord(cases, cases * 2 / 5, cases / 2, mean, error, usual, 0, 38, FROM, TO, "Rücksetzer im Aufwärtstrend");
     }
 
     @Test void aMeasurementIsStatedWithItsCasesAndItsYardstick() {
@@ -37,7 +37,7 @@ class IdeaTextTest {
         assertEquals("Ein Vorteil ist nicht messbar.", IdeaText.verdict(record(80, 0.1, 0.4, 0.3)));
         assertEquals("Das war messbar schlechter als üblich.", IdeaText.verdict(record(300, -1.0, 0.2, 0.4)));
         assertTrue(record(80, 1.0, 0.3, 0.2).proven());
-        assertFalse(record(80, 1.0, 0.3, 0.2).proven(3), "bei vielen geprüften Regeln gilt ein strengerer Maßstab");
+        assertFalse(record(80, 1.0, 0.5, 0.2).proven());
     }
 
     @Test void figuresAreWrittenTheGermanWay() {
