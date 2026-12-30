@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.company;
 
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.analysts.RatingLimits;
+import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.context.CompanyFactsPort;
 import com.aresstack.aitrader.application.context.MarketContext;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
@@ -58,6 +60,7 @@ class CompanyToolsTest {
         return thread;
     });
     private final Kept store = new Kept();
+    private final RatingWeight weight = new RatingWeight(RatingLimits.USUAL);
     private volatile Function<AnalystRating, AnalystReport> report = call -> { throw new IllegalStateException("nicht gefragt"); };
 
     @Test void theFiguresComeWithSourceDateAndTheWayToTodaysRatios() throws Exception {
@@ -176,6 +179,26 @@ class CompanyToolsTest {
         assertTrue(call(tools, "data_analysts", Map.of("security", ISIN, "house", "Fremd")).contains("„Fremd“ steht nicht in der Liste. Bewertet haben die Aktie: Demo Bank, Demo Haus"));
     }
 
+    @Test void anOldCallAndAHouseHardlyCountedComeWithTheReasonByTheUsersLimits() throws Exception {
+        LocalDate day = LocalDate.now().minusDays(5);
+        AnalystOpinions rated = new AnalystOpinions(ISIN, "Demo Chips", Instant.now(), "Comdirect Informer", "", DataAvailability.AVAILABLE, true, null,
+                List.of(new AnalystRating("Demo Haus", day.minusMonths(8), AnalystRating.Recommendation.HOLD, "Halten", null, new BigDecimal("190"), "USD", ""),
+                        new AnalystRating("Demo Bank", day, AnalystRating.Recommendation.BUY, "Kaufen", null, new BigDecimal("250"), "USD", ""),
+                        new AnalystRating("Demo Research", day.minusDays(1), AnalystRating.Recommendation.BUY, "Kaufen", null, new BigDecimal("260"), "USD", "")), null);
+        store.houses = new HouseComparison(List.of(new HouseRecord("Demo Bank", 99, new BigDecimal("51.51"), List.of(), Instant.now()),
+                new HouseRecord("Demo Haus", 4, new BigDecimal("75"), List.of(), Instant.now())), "");
+        report = call -> new AnalystReport(call.note(), "Die Nachfrage lässt nach.", "", "DEMO HAUS AG", call.date(), null, null, Instant.now());
+        DeskToolbox tools = tools(isin -> filled(), isin -> rated);
+        String text = call(tools, "data_analysts", Map.of("security", ISIN));
+        assertTrue(text.contains("Demo Haus (75,00 % von 4 Prognosen eingetroffen) | Halten | 190,00 USD | Vorsicht: älter als 6 Monate; von diesem Haus sind erst 4 Prognosen gezählt\n"), text);
+        assertTrue(text.contains("| Kaufen | 250,00 USD\n") && text.contains(" | Demo Research | Kaufen | 260,00 USD\n"), "nothing speaks against the others: " + text);
+        assertTrue(text.contains("„Vorsicht“ folgt den Grenzen des Nutzers"), text);
+        assertTrue(call(tools, "data_analysts", Map.of("security", ISIN, "house", "Demo Haus")).contains("\nVorsicht: älter als 6 Monate; von diesem Haus sind erst 4 Prognosen gezählt\n"));
+
+        weight.change(new RatingLimits(12, 0));
+        assertFalse(call(tools, "data_analysts", Map.of("security", ISIN)).contains("Vorsicht"), "the user's limits count from the next question on");
+    }
+
     // ── Helpers ────────────────────────────────────────────────
 
     private static SecurityFundamentals filled() {
@@ -227,7 +250,7 @@ class CompanyToolsTest {
             }
         };
         MarketContext context = new MarketContext(List::of, null, List.of(), null, null, Clock.systemUTC()).withFacts(List.of(facts));
-        return new CompanyTools(lookup, new SecurityInformation(port, store, () -> Duration.ofDays(7)), null, () -> context, RATES, worker, ZoneId.of("Europe/Berlin"));
+        return new CompanyTools(lookup, new SecurityInformation(port, store, () -> Duration.ofDays(7)), null, () -> context, RATES, weight, worker, ZoneId.of("Europe/Berlin"));
     }
 
     private static String call(DeskToolbox toolbox, String name, Map<String, Object> arguments) throws Exception {

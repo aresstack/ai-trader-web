@@ -18,6 +18,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -80,11 +81,11 @@ public final class SecReports implements InsiderTradesPort {
     }
 
     /** The company name the SEC lists for a ticker symbol; empty when unknown or the list cannot be read. */
-    public java.util.Optional<String> companyName(String symbol) {
+    public Optional<String> companyName(String symbol) {
         try {
             return directory.byTicker(symbol).map(SecDirectory.Company::title).filter(title -> !title.isBlank());
         } catch (IllegalStateException unavailable) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
     }
 
@@ -149,8 +150,18 @@ public final class SecReports implements InsiderTradesPort {
     }
 
     static SecHttp.Response get(SecHttp.Transport transport, URI address) {
+        return checked(answer(transport, address));
+    }
+
+    /** The text under an address; empty when the SEC has nothing there. */
+    static Optional<String> find(SecHttp.Transport transport, URI address) {
+        SecHttp.Response response = answer(transport, address);
+        return response.status() == 404 ? Optional.empty() : Optional.of(checked(response).body());
+    }
+
+    private static SecHttp.Response answer(SecHttp.Transport transport, URI address) {
         try {
-            return checked(transport.get(address));
+            return transport.get(address);
         } catch (IOException failure) {
             throw new IllegalStateException(unreachable(failure));
         } catch (InterruptedException interrupted) {

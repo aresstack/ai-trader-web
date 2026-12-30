@@ -34,11 +34,16 @@ KGV, KBV und KUV hängen vom Kurs ab. Der Bestand enthält dafür Ergebnis je Ak
 - Das vierte Quartal ist das Jahr minus neun Monate, beide aus Berichten mit demselben Stand.
 - Werte je Aktie von vor einem Aktiensplit sind auf heutige Aktien umgerechnet (`ShareSplits`).
 - Melden Unternehmen unter zwei Namen zwei Umsätze, zeigen Kosten und Ergebnis, welcher der ganze ist.
-- Nennt ein Unternehmen nur, was es insgesamt an Dividende gezahlt hat, wird das durch die Zahl der Aktien geteilt. Die
-  Herkunft beginnt dann mit „geschätzt“. Zahlt es viel an Partner in Teilen des Unternehmens, bleibt die Dividende leer.
 - Die letzten zwölf Monate sind die Summe der vier Quartale. Hat sich ein Unternehmen gerade von einem Teil getrennt,
   zählen die älteren Berichte diesen noch mit. Eine Summe daraus wäre falsch, deshalb fehlt sie dann.
 - Zeilen, die ein Unternehmen seit zwei Jahren nicht mehr meldet, fehlen.
+
+Der Screener rechnet mit denselben Zahlen, siehe [Ganze Märkte](../architecture/ganze-maerkte.md).
+
+Die Liste der Unternehmen liegt dem Programm bei (`company-tickers.tsv`, `us-shares.tsv`), weil die SEC ihre aktuelle
+Liste nur gegen eine Kontaktangabe herausgibt. Mit Kontaktangabe wird die aktuelle verwendet.
+
+### Berichte, die in den Daten fehlen
 
 Die SEC führt einen Bericht unter der Nummer nur eines seiner Einreicher. Was ein Versorger oder eine Immobilienfirma
 zusammen mit einer Tochter einreicht, steht deshalb manchmal nur bei der Tochter. `SecFilings` vergleicht die Zahlen mit
@@ -46,15 +51,33 @@ dem Verzeichnis der Berichte und sucht die fehlenden dort: Die Antwort über ein
 jedem Bericht die Nummer, unter der er liegt. Einige Berichte stellt die SEC erst Wochen später als Daten bereit, wenige
 gar nicht. Fehlen dadurch Zahlen, sagt der Bestand, welcher Bericht fehlt.
 
-Die Liste der Unternehmen liegt dem Programm bei (`company-tickers.tsv`, `us-shares.tsv`), weil die SEC ihre aktuelle
-Liste nur gegen eine Kontaktangabe herausgibt. Mit Kontaktangabe wird die aktuelle verwendet.
+### Dividenden
+
+Die Dividende je Aktie steht oft unvollständig in den Daten. Der Reihe nach gilt:
+
+1. der Betrag, den ein Bericht für das Quartal oder das Jahr nennt, auch wenn er nur beim Tag der Zahlung steht,
+2. was alle Aktien zusammen bekommen haben, geteilt durch ihre Zahl. Die Herkunft beginnt dann mit „geschätzt“. Passt das
+   in den meisten Jahren nicht zu dem, was das Unternehmen selbst nennt, gibt es keine Schätzung: Dann bekommen auch
+   Partner in Teilen des Unternehmens Geld,
+3. für ein Jahr und die letzten zwölf Monate die Summe ihrer vier Quartale.
+
+Nennen die Berichte einer Zeit gar keine Dividende, steht dort 0 mit der Herkunft „keine Dividende in den Berichten bis …“.
+Fehlt nur der Betrag je Aktie, bleibt er offen, und die Zeile „Ausschüttungssumme“ sagt, was alle zusammen bekommen haben.
+Zwei Fehler bleiben, weil die Berichte selbst sie enthalten: Arch Capital nennt die Sonderdividende von 2024 auch für
+2025, und bei Rocket fehlt die von 2025.
+
+### Neue Unternehmen und Berichte aus dem Ausland
+
+Wer neu an der Börse ist, hat noch keinen Jahresbericht. So lange zählen seine Quartale (`CompanyFigures.lastQuarter`):
+Fenster und Berater vergleichen das letzte mit demselben Quartal des Jahres davor. Unternehmen aus dem Ausland berichten
+meist nur einmal im Jahr (20-F, 40-F). Reicht eines seine Quartalszahlen als Mitteilung ein (6-K), wie Arm, zählen auch die.
 
 ## Was die Berater fragen können
 
 | Werkzeug | Liefert |
 | --- | --- |
 | `data_company` | Porträt, Geschäftsjahre, Quartale, letzte zwölf Monate, Dividenden, Teiler für KGV, KBV und KUV, Schätzungen und nächster Zahlentermin, je Block mit Quelle und Stand |
-| `data_analysts` | Urteil, einzelne Bewertungen mit Haus, Tag, Kursziel und Trefferquote des Hauses, die neueste zuerst, Verlauf der Empfehlungen; mit `house` die Begründung eines Hauses und seine anderen Bewertungen, mit `best_houses` jedes Haus einmal, das treffsicherste zuerst; ohne Anmeldung die Zahlen von Finnhub oder der Grund, warum es keine gibt |
+| `data_analysts` | Urteil, einzelne Bewertungen mit Haus, Tag, Kursziel und Trefferquote des Hauses, die neueste zuerst, Verlauf der Empfehlungen; vor alten Bewertungen und Häusern mit wenigen Prognosen steht „Vorsicht“, nach den Grenzen in den Einstellungen; mit `house` die Begründung eines Hauses und seine anderen Bewertungen, mit `best_houses` jedes Haus einmal, das treffsicherste zuerst; ohne Anmeldung die Zahlen von Finnhub oder der Grund, warum es keine gibt |
 
 Beide nehmen Name, ISIN, WKN oder US-Symbol. `SecurityLookup` sucht in Watchlists, Indexmitgliedern und der Liste der SEC
 und erst danach beim Broker. Passt ein Name auf mehrere Unternehmen, kommt die Liste zurück und keine Vermutung.

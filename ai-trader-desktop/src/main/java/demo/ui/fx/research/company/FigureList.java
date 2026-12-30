@@ -190,7 +190,8 @@ final class FigureList {
     }
 
     private static List<YearColumns.Value> history(FigureTable.Row row, FigureTable own, FigureTable reported, FigureTable expected) {
-        if (row.figure() == null) return values(row, own, false);
+        // A quarter beside a whole year would look like a collapse.
+        if (row.figure() == null || reported.quarters()) return values(row, own, false);
         List<YearColumns.Value> values = new ArrayList<>(reported.row(row.figure()).map(all -> values(all, reported, false)).orElse(List.of()));
         if (values.isEmpty()) values.addAll(values(row, own, false).stream().filter(value -> !value.expected()).toList());
         expected.row(row.figure()).ifPresent(ahead -> values.addAll(values(ahead, expected, true)));
