@@ -1,7 +1,7 @@
 {
   "id": "pruefen/handelsideen",
   "title": "Eine Handelsidee richtig lesen",
-  "minutes": 4,
+  "minutes": 5,
   "advisor": "handel",
   "opening": "Das Programm macht dir Vorschläge, und manche davon werden falsch sein. Ich zeige dir, wie du die guten herausliest.",
   "steps": [
@@ -10,10 +10,11 @@
     {"say": "Bist du dir danach nicht sicher, drück „Abwägen“. Dann spricht einer von uns dafür und einer dagegen, und entscheiden darfst trotzdem du.", "do": [{"point": {"window": "ideas", "target": "Abwägen"}}]},
     {"ask": "Die Idee gefällt dir, aber übermorgen kommen die Quartalszahlen. Was machst du?", "choices": ["Abwarten oder deutlich kleiner einsteigen", "Schnell noch vorher kaufen", "Den Termin ignorieren"], "right": 0, "because": ["Genau. Sonst wettest du nicht auf die Idee, sondern auf eine einzige Nacht.", "Dann entscheidet ein Bericht, den noch niemand kennt.", "Der Kurs ignoriert ihn garantiert nicht."]},
     {"say": "Dann kommt die Trefferquote. Schau auf die Zahl der Fälle dahinter und darauf, was ein Kauf an irgendeinem anderen Tag gebracht hätte.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Im Mittel"}}]},
+    {"say": "Kaufst du lieber Scheine, dann lies auch die Zeile für Optionsscheine. Sie rechnet dieselben Fälle mit einem typischen Schein nach, und da sieht manche schöne Idee ganz anders aus.", "do": [{"point": {"window": "ideas", "target": "Mit einem Optionsschein"}}]},
     {"say": "Danach vergleichst du Chance und Risiko. Bis zum Stopp vier Prozent und bis zum Ziel acht, das ist das Doppelte, und darunter lohnt sich die Mühe selten.", "do": [{"point": {"window": "ideas", "target": "Chance/Risiko"}}]},
     {"ask": "Eine Idee geht nur in vier von zehn Fällen auf, gewinnt dann aber dreimal so viel, wie sie sonst verliert. Taugt sie etwas?", "choices": ["Ja, unterm Strich bleibt etwas übrig", "Nein, sie liegt meistens falsch", "Nur mit Hebel"], "right": 0, "because": ["Richtig. Vier Gewinne mal drei sind zwölf, dagegen stehen sechs Verluste.", "Wie oft reicht nicht. Es zählt auch, wie viel.", "Mit Hebel wird aus einer schlechten Idee keine gute, sie wird nur schneller schlecht."]},
-    {"say": "Nimm nicht jede Idee. Zwei, die zu deinem Plan passen, sind besser als zehn, die nur schön klingen."},
-    {"say": "Und dann bestimmst du selbst, wie viel du einsetzt. Die Stückzahl ergibt sich aus dem Stopp und aus dem Betrag, den du verlieren darfst."},
+    {"say": "Hier steht, womit du die Idee umsetzen kannst, und darunter, ob der Schein gerade teuer ist. Nach einem Kurssturz ist er das oft, und beruhigt sich die Aktie, geht ein Teil vom Gewinn wieder verloren.", "do": [{"point": {"window": "ideas", "target": "Womit"}}]},
+    {"say": "Nimm nicht jede Idee, zwei gute reichen. Und wie viel du einsetzt, ergibt sich aus dem Stopp und aus dem Betrag, den du verlieren darfst."},
     {"say": "Und was ist aus den Ideen geworden, auch aus denen, die du liegen gelassen hast? Stell hier auf Bilanz um, dort verfolgt das Programm jede bis zum Schluss.", "do": [{"open": {"window": "ideas"}}, {"set": {"window": "ideas", "setting": "Was das Fenster zeigt", "value": "Bilanz"}}, {"point": {"window": "ideas", "target": "Was das Fenster zeigt"}}]},
     {"say": "Wir drei Berater machen übrigens mit, jeder mit zehntausend Euro Spielgeld. Hier siehst du, wer vorn liegt und warum er was gekauft hat.", "do": [{"set": {"window": "ideas", "setting": "Was das Fenster zeigt", "value": "Beraterdepots"}}, {"point": {"window": "ideas", "target": "Was das Fenster zeigt"}}]},
     {"say": "Trau aber keinem von uns nach fünf Geschäften. So weit kommt man auch mit Glück."},
@@ -21,6 +22,6 @@
   ],
   "remember": "Erst das Gegenargument, dann die Trefferquote mit der Zahl der Fälle, dann Chance gegen Risiko. Und die Stückzahl bestimmst immer du.",
   "next": ["risiko/stueckzahl-berechnen", "risiko/handelstagebuch"],
-  "terms": ["Handelsidee", "Chance-Risiko-Verhältnis", "Trefferquote", "Fallzahl", "Haltedauer", "Ideenbuch"],
+  "terms": ["Handelsidee", "Chance-Risiko-Verhältnis", "Trefferquote", "Fallzahl", "Implizite Volatilität", "Haltedauer", "Ideenbuch"],
   "asOf": "2026-12-30"
 }

@@ -59,6 +59,8 @@ public final class MenuTips {
             Tooltip tooltip = new Tooltip(of(item));
             tooltip.setWrapText(true);
             tooltip.setMaxWidth(WIDEST);
+            // It may have changed since the menu opened, e.g. once the price of an entry is known.
+            tooltip.setOnShowing(event -> tooltip.setText(of(item)));
             tooltip.setOnShown(event -> beside(tooltip, row));
             row.getProperties().put(SHOWN, tooltip);
             Tooltip.install(row, tooltip);

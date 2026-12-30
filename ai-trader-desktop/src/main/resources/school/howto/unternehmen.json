@@ -13,11 +13,22 @@
   {
     "id": "nachrichten-filtern",
     "question": "Wie filtere ich Nachrichten?",
-    "also": ["nur bestimmte Quellen", "Nachrichten von heute", "Land filtern", "weniger Meldungen", "nach einem Wort suchen"],
+    "also": ["nur bestimmte Quellen", "Nachrichten von heute", "Land filtern", "weniger Meldungen"],
     "window": "news",
-    "answer": "Über der Liste wählst du Themen, Regionen und Zeitraum, im Feld daneben suchst du nach einem Wort. Ist das Fenster schmal, stecken die drei hinter dem Trichter. Quellen wählst du im Menü „…“.\nKommt gar nichts mehr, nimmt „Alles zeigen“ jeden Filter weg.",
+    "answer": "Über der Liste wählst du Themen, Regionen und Zeitraum. Ist das Fenster schmal, stecken die drei hinter dem Trichter. Quellen wählst du im Menü „…“.\nKommt gar nichts mehr, nimmt der Knopf in der leeren Liste jeden Filter weg.",
     "steps": [
-      {"say": "Hier suchst du nach einem Wort, daneben wählst du Themen, Regionen und Zeitraum.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Suchen"}}]}
+      {"say": "Zuerst wählst du hier, welche Nachrichten du sehen willst. Themen, Regionen und Zeitraum stehen rechts davon oder hinter dem Trichter.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
+    ],
+    "lesson": "nachrichten/geruecht-oder-meldung"
+  },
+  {
+    "id": "nachricht-wiederfinden",
+    "question": "Wie finde ich eine alte Nachricht wieder?",
+    "also": ["Nachrichten durchsuchen", "nach einem Wort suchen", "alte Meldung finden", "Nachrichtenarchiv", "wann stand das in den Nachrichten"],
+    "window": "news",
+    "answer": "Schreib im Fenster „Nachrichten“ ein oder zwei Wörter ins Suchfeld, zum Beispiel „Zoll Stahl“. Durchsucht wird alles, was das Programm in den letzten drei Monaten gesammelt hat. Zuerst kommen die Treffer aus deiner Liste, darunter alle anderen.\nIn Anführungszeichen zählt der genaue Wortlaut.",
+    "steps": [
+      {"say": "Hier schreibst du hinein, was du suchst. Groß oder klein ist egal, und die Reihenfolge auch.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Suchen"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },
@@ -368,6 +379,39 @@
     "answer": "Klick auf das Mikrofon und sprich. Für ein richtiges Gespräch wählst du im Menü mit den drei Punkten „Mit dem Berater sprechen“, dann darfst du ihn auch unterbrechen.\nMit dem Lautsprecher werden neue Antworten vorgelesen.",
     "steps": [
       {"say": "Das Mikrofon steht neben dem Textfeld.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Frage sprechen statt tippen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "berater-stimme",
+    "question": "Wie gebe ich einem Berater eine andere Stimme?",
+    "also": ["Stimme ändern", "Stimme auswählen", "Berater klingt blechern", "bessere Stimmen", "von selbst vorlesen"],
+    "window": "assistant",
+    "answer": "In den Einstellungen unter „Berater“ gibt es das Blatt „Stimmen“. Dort wählst du für jeden eine Stimme und hörst sie dir gleich an. Wer angehakt ist, liest seine neuen Antworten von selbst vor.\nKlingt dir das zu blechern, stehen darunter weitere Stimmen. Sie laufen auf deiner Grafikkarte und werden erst geladen, wenn du es dort sagst.",
+    "steps": [
+      {"say": "Dieser Eintrag bringt dich aus dem Fenster der Berater direkt dorthin.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Optionen > Einstellungen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "berater-modell",
+    "question": "Wie wähle ich ein anderes Sprachmodell für die Berater?",
+    "also": ["Modell wechseln", "schlauerer Berater", "schnelleres Modell", "OpenRouter", "Ollama"],
+    "window": "assistant",
+    "answer": "In den Einstellungen unter „Berater“ gibt es das Blatt „Modelle“. Unter „Gespräch“ steht das Modell, das dir antwortet, und dort ist ein schnelles am angenehmsten. „Gründliche Arbeit“ übernimmt, was mehr Nachdenken braucht.\nEin Klick auf den Stern stellt ein Modell in beiden Listen nach oben.",
+    "steps": [
+      {"say": "Dieser Eintrag bringt dich zu den Einstellungen der Berater.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Optionen > Einstellungen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "berater-kosten",
+    "question": "Was kosten mich die Berater?",
+    "also": ["Kosten der KI", "Guthaben", "was kostet eine Frage", "Tageslimit", "Sprachmodell bezahlen"],
+    "window": "assistant",
+    "answer": "Ein Sprachmodell wird nach Verbrauch bezahlt, direkt bei dem Dienst, dessen Schlüssel du eingetragen hast. Was heute zusammenkam, steht in den Einstellungen unter „Berater“ auf dem Blatt „Rechte und Kosten“.\nKleine Arbeiten vergibt das Programm von selbst, zum Beispiel Nachrichten übersetzen. Dafür legst du dort fest, wie viel es am Tag höchstens sein darf, oder du schaltest es ganz ab. Deine eigenen Fragen werden nie gestoppt.",
+    "steps": [
+      {"say": "Zu den Kosten kommst du über diesen Eintrag.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Optionen > Einstellungen"}}]}
     ],
     "lesson": "programm/berater"
   },

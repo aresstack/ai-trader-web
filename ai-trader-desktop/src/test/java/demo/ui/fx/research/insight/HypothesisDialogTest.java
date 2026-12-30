@@ -5,17 +5,25 @@ import com.aresstack.aitrader.application.insight.Evidence;
 import com.aresstack.aitrader.application.insight.InMemoryInsightStore;
 import com.aresstack.aitrader.application.insight.InsightModel;
 import com.aresstack.aitrader.application.insight.Insights;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import com.aresstack.aitrader.domain.insight.Threshold;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.ui.SearchableChoice;
+import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.TextArea;
@@ -23,21 +31,27 @@ import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.Callable;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
+import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,7 +62,10 @@ class HypothesisDialogTest {
     private static final Instant NOW = Instant.parse("2026-12-28T12:00:00Z");
     private static final Hypothesis.Security CHIP = new Hypothesis.Security("DE0000000001", "", "Demo Chip AG");
     private static final Instrument SOFT = new Instrument("DEMO-S", "Demo Soft AG", "Xetra", "EUR", "DE0000000002", "DEMO02", BigDecimal.ONE, List.of());
+    private static final Instrument OTHER = new Instrument("DEMO-O", "Demo Soft Holding AG", "Xetra", "EUR", "DE0000000003", "DEMO03", BigDecimal.ONE, List.of());
+    private static final Instrument CALL = new Instrument("DEMO-C", "Demo Call 26", "", "EUR", "DE0000000004", "DEMO04", null, List.of(), "", "Optionsschein", "");
 
+    private Executor worker = Runnable::run;
     private final InMemoryInsightStore store = new InMemoryInsightStore();
     private final Insights insights = new Insights(AnalysisCatalog.standard(), store, store, store, store, new Closes(), InsightModel.none(), Clock.fixed(NOW, ZoneOffset.UTC), "");
 
@@ -68,12 +85,67 @@ class HypothesisDialogTest {
         }
     }
 
+    /** What is known about a warrant, as the test tells it. */
+    private static final class Links implements ProductLinks {
+        private final List<Consumer<ProductLink>> listeners = new CopyOnWriteArrayList<>();
+        /** Whoever waits for an answer waits until this is open. */
+        private final CountDownLatch patience = new CountDownLatch(1);
+        private volatile ProductLink call;
+
+        Links(ProductLink call) {
+            this.call = call;
+        }
+
+        @Override public ProductLink find(Instrument instrument) {
+            return instrument.id().equals(CALL.id()) ? call : ProductLink.itself(instrument);
+        }
+
+        @Override public ProductLink await(Instrument instrument, Duration most) {
+            try {
+                assertTrue(patience.await(30, TimeUnit.SECONDS));
+            } catch (InterruptedException ended) {
+                throw new IllegalStateException(ended);
+            }
+            return find(instrument);
+        }
+
+        @Override public List<ProductLink> on(Instrument underlying) {
+            return List.of();
+        }
+
+        @Override public Subscription onChange(Consumer<ProductLink> listener) {
+            listeners.add(listener);
+            return () -> listeners.remove(listener);
+        }
+
+        @Override public void learn(Instrument product, Instrument underlying, DerivativeTerms terms) {
+        }
+
+        @Override public void choose(Instrument product, Instrument underlying) {
+            assertEquals(CALL, product);
+            tell(call.decided(underlying));
+        }
+
+        private void tell(ProductLink link) {
+            call = link;
+            listeners.forEach(listener -> listener.accept(link));
+        }
+    }
+
     @BeforeAll static void start() {
         try {
             Platform.startup(() -> Platform.setImplicitExit(false));
         } catch (IllegalStateException running) {
             // Another test of the same process has started it.
         }
+    }
+
+    /** One that failed leaves its dialog open, and the next one would take it for its own. */
+    @AfterEach void close() throws Exception {
+        onFx(() -> {
+            List.copyOf(Window.getWindows()).forEach(Window::hide);
+            return null;
+        });
     }
 
     @Test void whatWouldRefuteItIsPutTogetherInWordsAndKeptInAFormTheProgramMeasures() throws Exception {
@@ -160,6 +232,61 @@ class HypothesisDialogTest {
         assertFalse(threshold.metBy(-11));
     }
 
+    @Test void whereSeveralSharesMayBeBehindAWarrantTheUserSaysWhichOne() throws Exception {
+        Links links = new Links(ProductLink.searching(CALL).between(List.of(SOFT, OTHER)));
+        Shown shown = open(null, CALL, links);
+        assertEquals("Demo Call 26", onFx(() -> shown.node("hypothesis-take", Button.class).getText()));
+        assertFalse(shown.visible("hypothesis-asking"), "nobody has asked for it yet");
+        shown.press("hypothesis-take");
+        assertEquals(List.of(), shown.names("hypothesis-securities"), "a hypothesis is about a company, and which one is not known");
+        assertTrue(shown.visible("hypothesis-asking"));
+        assertEquals("Worauf bezieht sich der Schein „Demo Call 26“?", onFx(() -> shown.node("hypothesis-asking", Label.class).getText()));
+        ComboBox<?> choice = shown.node("hypothesis-underlying-choice", ComboBox.class);
+        assertEquals(List.of(SOFT, OTHER), onFx(() -> List.copyOf(choice.getItems())));
+        onFx(() -> {
+            shown.window.getScene().getRoot().applyCss();
+            UiPreview.write(shown.window.getScene().getRoot(), "hypothese-basiswert-metal");
+            Theme.DARK.apply(shown.window.getScene());
+            shown.window.getScene().getRoot().applyCss();
+            UiPreview.write(shown.window.getScene().getRoot(), "hypothese-basiswert-dark");
+            choice.getSelectionModel().select(1);
+            return null;
+        });
+        await("the share", () -> shown.names("hypothesis-securities").equals(List.of("Demo Soft Holding AG")));
+        assertFalse(shown.visible("hypothesis-asking"), "it is answered");
+        assertFalse(shown.visible("hypothesis-take"), "what is chosen is not offered again");
+        onFx(() -> {
+            shown.node("hypothesis-name", TextField.class).setText("Softwarehäuser holen auf");
+            return null;
+        });
+        shown.press("hypothesis-save");
+        assertEquals(List.of(new Hypothesis.Security("DE0000000003", "DEMO-O", "Demo Soft Holding AG")), shown.result().instruments());
+        await("nobody listens any more", links.listeners::isEmpty);
+    }
+
+    @Test void whatIsFoundOutWhileTheUserIsAskedAnswersTheQuestion() throws Exception {
+        Links links = new Links(ProductLink.searching(CALL));
+        worker = task -> Thread.ofVirtual().start(task);
+        Shown shown = open(null, CALL, links);
+        shown.press("hypothesis-take");
+        assertEquals("Basiswert von „Demo Call 26“ wird gesucht …", onFx(() -> shown.node("hypothesis-asking", Label.class).getText()), "a click is answered at once");
+        assertFalse(shown.visible("hypothesis-underlying-search"));
+        onFx(() -> {
+            shown.node("hypothesis-reason", TextArea.class).requestFocus();
+            return null;
+        });
+        links.patience.countDown();
+        await("the question", () -> shown.visible("hypothesis-underlying-search"));
+        assertEquals("Worauf bezieht sich der Schein „Demo Call 26“?", onFx(() -> shown.node("hypothesis-asking", Label.class).getText()));
+        assertTrue(onFx(() -> shown.node("hypothesis-reason", TextArea.class).isFocused()), "whoever goes on writing meanwhile is not interrupted");
+        assertEquals(List.of(), shown.names("hypothesis-securities"));
+        links.tell(ProductLink.searching(CALL).between(List.of(SOFT, OTHER)));
+        await("the two", () -> shown.visible("hypothesis-underlying-choice") && !shown.visible("hypothesis-underlying-search"));
+        links.tell(ProductLink.searching(CALL).to(SOFT, Optional.empty()));
+        await("the share", () -> shown.names("hypothesis-securities").equals(List.of("Demo Soft AG")));
+        assertFalse(shown.visible("hypothesis-asking"));
+    }
+
     // ── The open dialog ─────────────────────────────────────────
 
     private final class Shown {
@@ -177,6 +304,13 @@ class HypothesisDialogTest {
 
         boolean disabled(String id) throws Exception {
             return onFx(() -> node(id, Node.class).isDisable());
+        }
+
+        boolean visible(String id) throws Exception {
+            return onFx(() -> {
+                Node shown = node(id, Node.class);
+                return shown != null && Ui.inSight(shown);
+            });
         }
 
         void press(String id) throws Exception {
@@ -202,7 +336,13 @@ class HypothesisDialogTest {
 
     /** The dialog blocks in a nested event loop until it is closed; the test reaches it through later tasks. */
     private Shown open(Hypothesis current, Instrument focus) throws Exception {
-        DesktopContext context = new DesktopContext(null, null, null, null, null, null, null, Runnable::run);
+        return open(current, focus, ProductLinks.none());
+    }
+
+    private Shown open(Hypothesis current, Instrument focus, ProductLinks links) throws Exception {
+        ResearchServices services = new ResearchServices();
+        services.provide(ProductLinks.class, links);
+        DesktopContext context = new DesktopContext(null, null, null, null, null, null, null, worker, null, null, null, null, null, null, null, null, null, null, services);
         @SuppressWarnings("unchecked")
         Optional<Hypothesis>[] answer = new Optional[1];
         Platform.runLater(() -> answer[0] = HypothesisDialog.ask(null, insights, context, current, focus));
@@ -212,11 +352,5 @@ class HypothesisDialogTest {
             if (window != null) return new Shown(answer, window);
         }
         throw new AssertionError("the dialog did not open");
-    }
-
-    private static <T> T onFx(Callable<T> operation) throws Exception {
-        FutureTask<T> task = new FutureTask<>(operation);
-        Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
     }
 }

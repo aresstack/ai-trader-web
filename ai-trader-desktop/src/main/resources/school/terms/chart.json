@@ -120,7 +120,18 @@
     "example": "Hochs bei 50, 54 und 58 €, Tiefs bei 46, 49 und 53 €: Beides steigt, das ist ein Aufwärtstrend.",
     "watch": "Ein Trend endet nicht, weil er lange gedauert hat. Er endet, wenn die Hochs oder Tiefs ihre Ordnung verlieren.",
     "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
-    "related": ["Aufwärtstrend", "Abwärtstrend", "Seitwärtsphase", "Gleitender Durchschnitt"],
+    "related": ["Trend in Worten", "Aufwärtstrend", "Abwärtstrend", "Seitwärtsphase", "Gleitender Durchschnitt"],
+    "lesson": "chart/trend"
+  },
+  {
+    "term": "Trend in Worten",
+    "also": ["Kurzfristig aufwärts", "Mittelfristig aufwärts", "Langfristig aufwärts", "Ohne klaren Trend", "Kurzfristiger Trend", "Langfristiger Trend"],
+    "short": "Steht oben im Chart: ob die Aktie auf kurze, mittlere und lange Sicht aufwärts oder abwärts läuft. Gerechnet wird mit dem Schnitt aus 20, 50 und 200 Handelstagen.",
+    "example": "Kurs 104 €, Schnitt der letzten 200 Tage 100 €, und der steigt: langfristig aufwärts, der Kurs liegt 4 % darüber.",
+    "watch": "Kurz und lang dürfen sich widersprechen. Kurzfristig abwärts und langfristig aufwärts, das ist meistens ein Rücksetzer.",
+    "show": {"window": "chart", "target": "trend:long"},
+    "evidence": ["indicator/trend-20/up", "indicator/trend-50/up", "indicator/trend-200/up"],
+    "related": ["Trend", "Gleitender Durchschnitt", "Aufwärtstrend", "Abwärtstrend", "Rücksetzer"],
     "lesson": "chart/trend"
   },
   {
@@ -450,6 +461,16 @@
     "evidence": ["indicator/rsi/down", "indicator/rsi/up"],
     "related": ["Überverkauft", "Überkauft", "Divergenz", "Stochastik"],
     "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "Relative Stärke",
+    "also": ["Kursvergleich", "Relative Performance"],
+    "short": "Wie viel besser oder schlechter eine Aktie läuft als ihr Index, gemessen über denselben Zeitraum.",
+    "example": "Der Index fällt in einem Monat um 6 %, die Aktie nur um 2 %. Sie hat sich also um 4 Punkte besser gehalten als der Markt.",
+    "watch": "Nicht mit dem RSI verwechseln. Der misst eine Aktie nur an ihrer eigenen Vergangenheit.",
+    "show": {"window": "chart", "target": "Vergleich mit Index"},
+    "related": ["Vergleichswert", "Index", "Branche", "RSI"],
+    "lesson": "unternehmen/firmen-vergleichen"
   },
   {
     "term": "Überverkauft",

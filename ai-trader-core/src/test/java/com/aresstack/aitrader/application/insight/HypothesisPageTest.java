@@ -48,7 +48,7 @@ class HypothesisPageTest {
             double[] prices = closes.get(security);
             if (prices == null) return Optional.empty();
             List<Bar> bars = new ArrayList<>();
-            for (int index = 0; index < prices.length; index++) bars.add(new Bar(LocalDate.of(2026, 12, 24).minusDays(prices.length - 1 - index), BigDecimal.valueOf(prices[index]), BigDecimal.TEN));
+            for (int index = Math.max(0, prices.length - sessions); index < prices.length; index++) bars.add(new Bar(LocalDate.of(2026, 12, 24).minusDays(prices.length - 1 - index), BigDecimal.valueOf(prices[index]), BigDecimal.TEN));
             return Optional.of(new Prices("broker-daily", "Xetra", "EUR", bars));
         }
 
@@ -95,6 +95,24 @@ class HypothesisPageTest {
         assertEquals("wie erwartet", insights.page(reworded).balance());
     }
 
+    @Test void oneThatWasWordedLongAgoIsMeasuredFromItsFirstDay() {
+        now = Instant.parse("2025-06-02T09:00:00Z");
+        Hypothesis hypothesis = hypothesis(Direction.FALLING, List.of(CHIP), "Kurs von Demo Chip AG über 120");
+        // From 100 up to 130 in the first summer, and down to 80 long before the price picture looks back.
+        double[] prices = new double[600];
+        for (int index = 0; index < prices.length; index++) prices[index] = index < 60 ? 100 : index < 90 ? 130 : 80;
+        closes.put(CHIP, prices);
+        now = Instant.parse("2026-12-28T12:00:00Z");
+        insights.refresh(hypothesis, false);
+        HypothesisPage page = insights.page(hypothesis);
+        PriceCourse course = page.courses().getFirst();
+        assertEquals(LocalDate.of(2025, 6, 2), course.start().day());
+        assertFalse(course.late());
+        assertEquals(-20, course.change(), 0.001);
+        assertTrue(page.refuted(), "that it was refuted in the first summer is not forgotten");
+        assertEquals(LocalDate.of(2025, 7, 3), page.criteria().getFirst().met().day());
+    }
+
     @Test void whatWouldRefuteItIsCheckedAndSaidInASentence() {
         Hypothesis hypothesis = hypothesis(Direction.FALLING, List.of(CHIP, SOFT), "Die Zölle werden ausgesetzt.", "Demo Software SE seit der Fassung über +10 %", "Kurs von Demo Chip AG über 110",
                 "Demo Chip AG seit der Fassung unter -50 %");
@@ -136,21 +154,41 @@ class HypothesisPageTest {
         assess(hypothesis, "Urteil: Gut belegt.", "Ohne Überschrift.");
         Assessment assessment = insights.page(hypothesis).assessment();
         assertEquals(List.of(new Assessment.Paragraph("Urteil", "Gut belegt."), new Assessment.Paragraph("", "Ohne Überschrift.")), assessment.paragraphs());
-        assertFalse(assessment.outdated());
+        assertEquals("", assessment.outdated());
         insights.run(GeopoliticalMethod.ID, hypothesis, null, null, true);
         insights.refresh(hypothesis, false);
         Assessment older = insights.page(hypothesis).assessment();
         assertEquals(assessment.report().ref(), older.report().ref(), "a summary without an assessment does not take its place");
-        assertTrue(older.outdated());
+        assertEquals("Seither gibt es neuere Daten.", older.outdated());
         assess(hypothesis, "Urteil: Schlechter belegt.");
         Assessment newest = insights.page(hypothesis).assessment();
         assertEquals(2, newest.versions().size());
-        assertFalse(newest.outdated());
-        assertTrue(newest.showing(newest.versions().getLast()).outdated());
+        assertEquals("", newest.outdated());
+        assertEquals("Seither gibt es neuere Daten.", newest.showing(newest.versions().getLast()).outdated());
         assertEquals("Gut belegt.", newest.showing(newest.versions().getLast()).paragraphs().getFirst().text());
         String text = ReportText.render(insights.page(hypothesis), now);
         assertTrue(text.contains("Einschätzung der Berater vom 28. Dezember\n- Urteil: Schlechter belegt.\n"), text);
         assertTrue(text.contains("Kurse seither\n- Demo Chip AG: 100,00 € am 1. Dezember, 90,00 € am 24. Dezember, "), text);
+    }
+
+    @Test void anAssessmentOfAnotherWordingIsNoneOfThisOne() {
+        Hypothesis hypothesis = hypothesis(Direction.FALLING, List.of(CHIP));
+        prices();
+        insights.refresh(hypothesis, false);
+        assess(hypothesis, "Urteil: Gut belegt.");
+        now = now.plusSeconds(60);
+        Hypothesis confirmed = insights.save(hypothesis.in(Hypothesis.State.CONFIRMED, now));
+        insights.refresh(confirmed, false);
+        assertEquals("", insights.page(confirmed).assessment().outdated(), "what became of it changes nothing about what was assessed");
+        now = now.plusSeconds(60);
+        // The findings stay the same: none of them is about the reason the user gives.
+        Hypothesis reworded = insights.save(new Hypothesis(hypothesis.id(), 0, hypothesis.title(), "Die Nachfrage aus Autos bricht weg.", hypothesis.direction(), hypothesis.countries(), hypothesis.sectors(),
+                hypothesis.instruments(), hypothesis.horizon(), hypothesis.refutation(), null, null, now));
+        insights.refresh(reworded, false);
+        assertEquals("Die Hypothese wurde seither geändert.", insights.page(reworded).assessment().outdated());
+        assertTrue(ReportText.render(insights.page(reworded), now).contains("Einschätzung der Berater vom 28. Dezember. Die Hypothese wurde seither geändert.\n- Urteil: Gut belegt.\n"));
+        assess(reworded, "Urteil: Offen.");
+        assertEquals("", insights.page(reworded).assessment().outdated());
     }
 
     private void assess(Hypothesis hypothesis, String... paragraphs) {
