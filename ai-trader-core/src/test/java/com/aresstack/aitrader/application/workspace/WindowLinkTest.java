@@ -366,6 +366,51 @@ class WindowLinkTest {
         assertTrue(bus.instrumentOf(BLUE, here).isEmpty(), "no other window has the colour any more");
     }
 
+    // ── Closed and brought back ────────────────────────────────
+
+    @Test void aWindowBroughtBackHasTheLinkItHad() {
+        start();
+        String own = chart(sap, sapEtr);
+        String linked = run(OpenPanel.fresh(PanelKind.CHART)).reference();
+        click(own);
+        run(new ClosePanel(linked));
+        run(AssignInstrument.of(own, eon, eonEtr));
+        run(new Undo());
+        assertTrue(panel(linked).followsFocus());
+        assertEquals("EOAN", shown(linked), "it follows, so it shows what the others show by now");
+        run(new ClosePanel(own));
+        assertEquals("EOAN", shown(linked));
+        run(new Undo());
+        assertFalse(panel(own).linked());
+        run(AssignInstrument.of(own, bmw, bmwEtr));
+        assertEquals("BMW", shown(linked), "the one brought back leads again");
+    }
+
+    @Test void whatIsBroughtBackShowsWhatItsColourShowsByNow() {
+        start();
+        String first = perspectives.activeId();
+        String here = chart(sap, sapEtr);
+        run(new LinkPanel(here, YELLOW.id()));
+        String second = run(new CreatePerspective("Zweite", null)).reference();
+        String there = chart(bmw, bmwEtr);
+        run(new LinkPanel(there, YELLOW.id()));
+
+        run(new ActivatePerspective(first));
+        run(new ClosePanel(here));
+        run(new ActivatePerspective(second));
+        run(AssignInstrument.of(there, eon, eonEtr));
+        run(new Undo());
+        assertEquals(first, perspectives.activeId());
+        assertEquals("EOAN", shown(here), "a window");
+
+        run(new ClosePerspective(first));
+        run(new ActivatePerspective(second));
+        run(AssignInstrument.of(there, bmw, bmwEtr));
+        run(new Undo());
+        assertEquals(first, perspectives.activeId());
+        assertEquals("BMW", shown(here), "a whole perspective");
+    }
+
     // ── Perspectives, restart, older files ─────────────────────
 
     @Test void theInstrumentComesAlongWhereNoWindowLeads() {
@@ -515,6 +560,12 @@ class WindowLinkTest {
         assertEquals("BMW", shown(news));
         run(AssignInstrument.of(chart, eon, eonFra));
         assertEquals("EOAN", shown(news), "unlinked, the chart leads");
+        run(new ResetPerspective(template.id()));
+        assertTrue(panel(chart).followsFocus(), "back in the arrangement it came with, it is linked again");
+        assertEquals("EOAN", shown(chart));
+        assertEquals("EOAN", shown(of(PanelKind.NEWS)));
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        assertEquals("BMW", shown(chart));
     }
 
     @Test void aCopyOfAPerspectiveKeepsWhatIsStillWaiting() {
