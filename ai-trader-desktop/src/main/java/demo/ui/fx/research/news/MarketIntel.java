@@ -21,6 +21,7 @@ import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.application.sources.SourceNeed;
 import com.aresstack.aitrader.application.sources.SourceStatus;
 import com.aresstack.aitrader.application.sources.Watched;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
 import demo.ui.fx.research.sources.DemoSources;
 import demo.ui.fx.research.sources.ProviderKeys;
 import demo.ui.fx.research.sources.SourceCatalog;
@@ -30,6 +31,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -270,11 +272,17 @@ public final class MarketIntel {
         return sec.companies();
     }
 
+    /** The figures of one US company by its symbol; empty when the SEC has none of it. */
+    public Optional<SecurityFundamentals> companyFigures(String symbol) {
+        return Watched.about(sources, SourceCatalog.SEC.id(), Watched.FIGURES, () -> companyReports().bySymbol(symbol),
+                answer -> answer.map(company -> company.figures().size()).orElse(0));
+    }
+
     /** When US companies published their results, to the minute; empty for a company the SEC does not know. */
     public ReportDays reportDays() {
         return (symbol, most) -> {
             try {
-                return sec.companies().resultReports(symbol, most).stream()
+                return Watched.about(sources, SourceCatalog.SEC.id(), Watched.REPORT_DAYS, () -> companyReports().resultReports(symbol, most), List::size).stream()
                         .map(report -> new ReportDays.ReportDay(report.published(), report.form(), report.url())).toList();
             } catch (NotCovered unknown) {
                 return List.of();
@@ -285,11 +293,12 @@ public final class MarketIntel {
     /** The last quarters of US companies as they reported them, next to what had been expected as far as Finnhub may be asked. */
     public PastFigures pastFigures() {
         java.util.function.Supplier<java.util.Optional<String>> key = keys.optional(com.aresstack.aitrader.adapter.context.FinnhubNews.KEY_ENTRY);
-        return new QuarterResults(symbol -> sec.companies().quarters(symbol, 12), symbol -> {
+        return new QuarterResults(symbol -> Watched.about(sources, SourceCatalog.SEC.id(), Watched.FIGURES, () -> companyReports().quarters(symbol, 12), List::size), symbol -> {
             var http = contextHttp;
             var chosen = providers;
             if (http == null || chosen == null || !chosen.enabled(com.aresstack.aitrader.adapter.context.FinnhubNews.PROVIDER)) return List.of();
-            return new com.aresstack.aitrader.adapter.context.FinnhubQuarters(http::send, key).expected(symbol);
+            return Watched.about(sources, SourceCatalog.FINNHUB.id(), Watched.EXPECTED,
+                    () -> new com.aresstack.aitrader.adapter.context.FinnhubQuarters(http::send, key).expected(symbol), List::size);
         }, Clock.systemUTC());
     }
 

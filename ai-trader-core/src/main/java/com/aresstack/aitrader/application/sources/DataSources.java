@@ -496,7 +496,7 @@ public final class DataSources {
         }
     }
 
-    private static String message(Throwable failure) {
+    static String message(Throwable failure) {
         String text = failure.getMessage();
         return text == null || text.isBlank() ? "Abruf fehlgeschlagen (" + failure.getClass().getSimpleName() + ")" : text;
     }
