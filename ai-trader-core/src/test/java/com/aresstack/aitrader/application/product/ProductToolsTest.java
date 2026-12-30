@@ -172,6 +172,17 @@ class ProductToolsTest {
         says(call("product_what_if", "change_percent", -5), "Das lässt sich gerade nicht ausrechnen: ");
     }
 
+    @Test void whatNobodyBuysIsNotWorthWhatItCosts() throws Exception {
+        world.quotes.put("STU", quote(WARRANT_VENUE, null, "2.02", null, DataQuality.LIVE, NOW));
+        world.holds("DEMO-W", "300", "1.60");
+        String text = call("product_read");
+        says(text, "Im Depot 300 Stück, gekauft zu 1,60 €, gerade ohne Geldkurs, also ohne Käufer\n");
+        keepsQuietAbout(text, "606,00", "wert,");
+        says(call("product_switch"), "Verkaufen: geht gerade nicht, es gibt keinen Geldkurs, also keinen Käufer.");
+        world.quotes.clear();
+        says(call("product_switch"), "Verkaufen: geht gerade nicht, es gibt keinen Kurs.");
+    }
+
     // ── What if ─────────────────────────────────────────────────
 
     @Test void aMoveIsToldForOnePieceForTheHoldingAndAgainstThePurchase() throws Exception {
@@ -184,6 +195,7 @@ class ProductToolsTest {
         says(call("product_what_if", "price", 95, "day", "2026-04-01"), "Ein Verkauf bringt dann\n- am 1. April 1,50 € je Stück");
         says(call("product_what_if", "price", 120, "day", "2026-12-24"), "Ein Verkauf bringt dann\n- am letzten Tag, dem 19. Juni, 1,00 € je Stück");
         says(call("product_what_if"), "\n- +10 %, 110,00 $: heute 900,00 €");
+        says(call("product_what_if", "change_percent", -99.9999999), "\nKurs der Aktie 0,0001 $ statt 100,00 $");
     }
 
     @Test void theOtherWayRoundThePriceOfTheShareIsLookedFor() throws Exception {

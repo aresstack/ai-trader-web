@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * Short facts with their names, e.g. "Hoch 101,20": as many beside each other as the window has room for, aligned like a
- * table. A window gets wider or narrower, the facts move; none is cut.
+ * table. A window gets wider or narrower, the facts move; none is cut. In a column too narrow for the common line the
+ * values stand at its right edge.
  */
 public final class Facts extends Region {
     private static final double GAP = 18, INNER = 8, ROW = 20;
@@ -40,6 +41,13 @@ public final class Facts extends Region {
         return values.stream().mapToDouble(value -> Math.ceil(value.prefWidth(-1))).max().orElse(0);
     }
 
+    /** What the longest pair needs on a line of its own. */
+    private double pairWidth() {
+        double widest = 0;
+        for (int k = 0; k < names.size(); k++) widest = Math.max(widest, Math.ceil(names.get(k).prefWidth(-1)) + INNER + Math.ceil(values.get(k).prefWidth(-1)));
+        return widest;
+    }
+
     private int across(double width) {
         double one = nameWidth() + INNER + valueWidth();
         return (int) Math.max(1, Math.min(names.size(), Math.floor((width + GAP) / (one + GAP))));
@@ -54,6 +62,14 @@ public final class Facts extends Region {
         double width = getWidth();
         int across = across(width), down = down(width);
         double name = nameWidth();
+        if (width < name + INNER + valueWidth()) {
+            for (int k = 0; k < names.size(); k++) {
+                double own = Math.ceil(names.get(k).prefWidth(-1)), value = Math.min(Math.ceil(values.get(k).prefWidth(-1)), Math.max(0, width - own - INNER));
+                place(names.get(k), 0, k * ROW, own);
+                place(values.get(k), width - value, k * ROW, value);
+            }
+            return;
+        }
         // A little more room than needed goes between the columns, but the pairs stay together.
         double step = Math.min((width + GAP) / across, name + INNER + valueWidth() + GAP * 3);
         for (int k = 0; k < names.size(); k++) {
@@ -87,6 +103,6 @@ public final class Facts extends Region {
     }
 
     @Override protected double computeMinWidth(double height) {
-        return nameWidth() + INNER + valueWidth();
+        return pairWidth();
     }
 }

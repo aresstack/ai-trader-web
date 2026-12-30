@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 /**
  * Money, pieces and orders of one practice account, and the rules they obey: nothing is bought
@@ -226,6 +227,16 @@ final class PracticeBook {
 
     // ── What the user does ──────────────────────────────────────
 
+    /** Why the user would be refused something now, tried out on a copy; empty when it would be accepted. */
+    String refusal(Consumer<PracticeBook> wish) {
+        try {
+            wish.accept(new PracticeBook(snapshot()));
+            return "";
+        } catch (OrderRejectedException refused) {
+            return refused.getMessage();
+        }
+    }
+
     /**
      * Accept a new order. A sale takes its pieces from the sales that are still open ({@link #givingUp}), so
      * whoever wants to sell now need not cancel stop and target before.
@@ -269,7 +280,7 @@ final class PracticeBook {
      *
      * @throws OrderRejectedException when stop or target does not fit the price of the purchase
      */
-    static List<PracticeOrder.Terms> afterwards(OrderDraft draft, PracticeExit exit, BigDecimal market) {
+    private static List<PracticeOrder.Terms> afterwards(OrderDraft draft, PracticeExit exit, BigDecimal market) {
         PracticeOrder.Terms terms = PracticeOrder.Terms.of(draft);
         List<PracticeOrder.Terms> waiting = new ArrayList<>();
         if (draft.followUp() != null) {
@@ -362,7 +373,7 @@ final class PracticeBook {
             }
             BigDecimal free = free(instrumentId, exceptOrder);
             if (terms.quantity().compareTo(free) > 0) {
-                throw new OrderRejectedException(free.compareTo(held) == 0
+                throw new OrderRejectedException(terms.quantity().compareTo(held) > 0
                         ? "Im Übungskonto liegen davon nur " + PracticeText.pieces(held) + "."
                         : "Von " + PracticeText.pieces(held) + " sind nur noch " + PracticeText.pieces(free.max(BigDecimal.ZERO))
                                 + " frei, der Rest steckt in offenen Verkaufsorders. Streiche sie zuerst.");
