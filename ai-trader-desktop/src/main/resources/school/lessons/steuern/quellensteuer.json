@@ -1,0 +1,31 @@
+{
+  "id": "steuern/quellensteuer",
+  "title": "Wenn zwei Finanzämter zugreifen",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["steuern/was-die-bank-einbehaelt"],
+  "opening": "Bei einer US-Dividende greifen zwei Finanzämter zu, eines in Washington und eines hier. Das klingt schlimmer, als es ist.",
+  "steps": [
+    {"say": "Von hundert Dollar Dividende behalten die USA fünfzehn ein. Das heißt Quellensteuer, weil das Geld gleich an der Quelle abgezogen wird."},
+    {"say": "Eigentlich wären es dreißig. Deutschland und die USA haben sich aber auf fünfzehn geeinigt, und deine Bank kümmert sich normalerweise darum."},
+    {"say": "Doppelt bezahlst du nicht. Die deutsche Bank rechnet die fünfzehn auf ihre fünfundzwanzig an, es bleiben also zehn und ein kleiner Zuschlag."},
+    {"ask": "Hundert Dollar Dividende, die USA haben ihre fünfzehn schon, und dein Freibetrag ist aufgebraucht. Wie viel kommt am Ende ungefähr bei dir an?", "choices": ["Etwa 74 Dollar", "Etwa 59 Dollar", "85 Dollar"], "right": 0, "because": ["Genau. Fünfzehn gehen an die USA und gut zehn an Deutschland, umgerechnet natürlich in Euro.", "Dafür müsste Deutschland noch einmal voll zugreifen. Die fünfzehn werden aber angerechnet.", "Den Rest holt sich das deutsche Finanzamt, wenn dein Freibetrag verbraucht ist."]},
+    {"say": "Beim Freibetrag gibt es einen Haken. Zahlst du hier gar keine Steuer, gibt es auch nichts, worauf man die fünfzehn anrechnen könnte."},
+    {"say": "Die Bank merkt sie sich dann bis zum Jahresende und verrechnet sie, sobald doch noch Steuer anfällt. Danach sind sie in der Regel weg."},
+    {"say": "Andere Länder behalten mehr ein, als bei uns angerechnet wird, zum Beispiel Belgien oder Österreich. Den Rest musst du dir dort selbst zurückholen, mit Formular und Geduld."},
+    {"ask": "Du willst eine US-Aktie für drei Wochen kaufen. Wie wichtig ist die US-Steuer für dich?", "choices": ["Nur wichtig, wenn in dieser Zeit eine Dividende kommt", "Sehr wichtig, sie nehmen auch vom Gewinn etwas", "US-Aktien sind für Deutsche steuerfrei"], "right": 0, "because": ["Richtig. Auf deinen Kursgewinn behalten die USA in der Regel nichts ein.", "In der Regel nicht. Den Kursgewinn versteuerst du nur in Deutschland.", "Das wäre etwas. Die deutsche Steuer gilt auch für US-Aktien."]},
+    {"say": "Und noch etwas überrascht viele. Versteuert wird in Euro, und zwar mit dem Wechselkurs vom Kauftag und vom Verkaufstag, also zählt auch ein Gewinn aus dem Dollar."},
+    {"say": "US-Firmen zahlen ihre Dividende meistens viermal im Jahr. Die Termine stehen im Kalender.", "do": [{"open": {"window": "event_calendar"}}]},
+    {"task": "Jetzt du: Such im Kalender die nächste Dividende einer US-Aktie, die dich interessiert.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben schaltest du die Dividenden ein."}
+  ],
+  "remember": "Die USA nehmen fünfzehn Prozent der Dividende, und Deutschland rechnet sie an. Auf Kursgewinne greift nur das deutsche Finanzamt zu.",
+  "next": ["usa/dollar-und-euro", "unternehmen/wachstum-oder-dividende"],
+  "terms": ["Quellensteuer", "Doppelbesteuerungsabkommen", "Dividende", "Sparerpauschbetrag", "Wechselkurs"],
+  "sources": [
+    {"title": "comdirect magazin: Quellensteuer", "url": "https://magazin.comdirect.de/finanzwissen/anlegen-und-investieren/quellensteuer"},
+    {"title": "Börse Online: Ausländische Quellensteuer 2027", "url": "https://www.boerse-online.de/nachrichten/geldundvorsorge/auslaendische-quellensteuer-so-sparen-aktionaere-2027-abgaben-und-gebuehren-20468559.html"},
+    {"title": "AktienCheck: US-Aktien und Steuern", "url": "https://aktiencheck.de/artikel/dow-jones-steuern"},
+    {"title": "Deutsche Bank: Steuermerkblatt", "url": "https://www.deutsche-bank.de/content/dam/deutschebank/de/shared/pdf/Steuermerkblatt-Inland.pdf"}
+  ],
+  "asOf": "2026-12-30"
+}

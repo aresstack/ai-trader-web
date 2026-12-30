@@ -10,7 +10,10 @@ import org.noear.solon.ai.chat.tool.FunctionToolDesc;
 import org.noear.solon.ai.chat.tool.ToolResult;
 import org.noear.solon.ai.mcp.server.McpServerEndpointProvider;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
@@ -52,6 +55,7 @@ public final class McpDeskServer implements AutoCloseable {
         }
         synchronized (LOCK) {
             if (started) throw new IllegalStateException("The MCP server already runs in this JVM");
+            requireFree(port);
             try {
                 Solon.start(McpDeskServer.class, new String[] {"--server.host=127.0.0.1", "--server.port=" + port});
             } catch (Throwable failure) {
@@ -70,6 +74,15 @@ public final class McpDeskServer implements AutoCloseable {
         endpoint.postStart();
         for (DeskTool tool : toolbox.tools()) endpoint.addTool(describe(tool));
         return new McpDeskServer(endpoint, "http://127.0.0.1:" + port + path);
+    }
+
+    /** Solon ends the whole program when it cannot listen, for example at a second start; so that is found out before. */
+    static void requireFree(int port) {
+        try (ServerSocket probe = new ServerSocket()) {
+            probe.bind(new InetSocketAddress("127.0.0.1", port));
+        } catch (IOException taken) {
+            throw new IllegalStateException("The MCP server could not listen on 127.0.0.1:" + port + ": " + taken.getMessage(), taken);
+        }
     }
 
     /** The address an MCP client connects to; it contains the token. */
