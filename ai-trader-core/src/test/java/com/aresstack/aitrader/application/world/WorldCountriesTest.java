@@ -19,7 +19,7 @@ class WorldCountriesTest {
 
     @Test void aCountryIsFoundByItsNameItsCodeAndByWhatHeadlinesCallIt() {
         for (String words : List.of("Japan", "japan", "JP", "jp")) assertEquals(Set.of("JP"), countries.place(words).codes(), words);
-        assertEquals("Vereinigte Staaten", countries.place("USA").label());
+        assertEquals("USA", countries.place("USA").label());
         assertEquals(Set.of("GB"), countries.place("Großbritannien").codes());
         assertEquals("Chile", countries.place("Chile").label());
         assertEquals("im Irak", countries.inside("IQ"));

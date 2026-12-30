@@ -32,11 +32,13 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
      * @param layer     how far in front the window lies, counted from 1 at the back; 0 for one behind all
      *                  that are counted
      * @param scope     what the list of an unlinked panel is narrowed to; null for nothing
+     * @param tabs      the tabs of a window that has some, from left to right; empty for one with the tab it opens with
+     * @param tab       id of the tab in front: group and selection of the panel are those of this tab
      */
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
                                      PanelBounds bounds, boolean maximized, String placement, boolean open,
                                      boolean minimized, SelectionReference selection, int layer,
-                                     MarketScope scope) {
+                                     MarketScope scope, List<TabConfiguration> tabs, String tab) {
         /**
          * Stored group of a side window whose own instrument the user chose deliberately, and of any window
          * with a list the user unlinked. Older files without the marker let their side windows follow the
@@ -58,6 +60,15 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             // Briefly released private chart groups ("panel:<id>") load as an unlinked window.
             if (group != null && group.startsWith("panel:")) group = null;
             layer = Math.max(0, layer);
+            tabs = List.copyOf(tabs == null ? List.of() : tabs);
+        }
+
+        /** A window that has no tabs, or only the one it opens with. */
+        public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
+                                  PanelBounds bounds, boolean maximized, String placement, boolean open,
+                                  boolean minimized, SelectionReference selection, int layer, MarketScope scope) {
+            this(kind, group, settings, row, column, bounds, maximized, placement, open, minimized, selection, layer, scope,
+                    List.of(), null);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -74,7 +85,7 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
 
         public PanelConfiguration withSettings(PanelSettings value) {
             return new PanelConfiguration(kind, group, value, row, column, bounds, maximized, placement, open,
-                    minimized, selection, layer, scope);
+                    minimized, selection, layer, scope, tabs, tab);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -93,6 +104,18 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
 
         public boolean inCenter() {
             return placement == null;
+        }
+    }
+
+    /**
+     * One tab of a window, see {@link PanelTab}.
+     *
+     * @param group     its link; null for an unlinked tab, and for the one in front, which has that of the window
+     * @param selection what it has kept for itself; null for a tab that shows what its group shows, and for the one in front
+     */
+    public record TabConfiguration(String id, String group, SelectionReference selection) {
+        public TabConfiguration {
+            Objects.requireNonNull(id, "id");
         }
     }
 
@@ -167,11 +190,13 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             boolean marked = !panel.linked() && (panel.kind().instrumentBound() ? slot != null && own != null : panel.kind().linkable());
             String group = marked ? PanelConfiguration.PINNED : panel.group();
             MarketScope scope = panel.linked() ? null : state.scopes().get(PanelState.ownGroup(panel.panelId()));
+            List<TabConfiguration> tabs = panel.tabs().stream().map(tab -> tab.id().equals(panel.tab()) ? new TabConfiguration(tab.id(), null, null)
+                    : new TabConfiguration(tab.id(), tab.group(), known.get(PanelState.tabGroup(panel.panelId(), tab.id())))).toList();
             panels.add(new PanelConfiguration(panel.kind(), group, panel.settings(), panel.row(), panel.column(),
                     panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own,
-                    slot == null ? state.stack().indexOf(panel.panelId()) + 1 : 0, scope));
+                    slot == null ? state.stack().indexOf(panel.panelId()) + 1 : 0, scope, tabs, panel.tab()));
         }
-        // Shared groups only; a panel's own instrument is stored with the panel above.
+        // Shared groups only; what a panel or a tab has for itself is stored with the panel above.
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         known.forEach((group, reference) -> {
             if (!PanelState.isOwnGroup(group)) selections.put(group, reference);
