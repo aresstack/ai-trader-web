@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.sec;
 
 import com.aresstack.aitrader.application.port.CompanyReportsPort;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
@@ -189,7 +190,7 @@ public final class SecCompanies implements CompanyReportsPort {
      */
     public List<ResultReport> resultReports(String symbol, int count) {
         SecDirectory.Company company = directory.byTicker(symbol)
-                .orElseThrow(() -> new IllegalStateException("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
+                .orElseThrow(() -> new NotCovered("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
         List<ResultReport> reports = new ArrayList<>(resultReports(company, company.cik(), count));
         if (reports.size() < count && !company.earlierCik().isEmpty()) {
             reports.addAll(resultReports(company, company.earlierCik(), count - reports.size()));

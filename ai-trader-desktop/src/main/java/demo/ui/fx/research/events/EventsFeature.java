@@ -1,8 +1,14 @@
 package demo.ui.fx.research.events;
 
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.EventCalendarSource;
+import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.application.events.SourceState;
 import com.aresstack.aitrader.application.research.screener.Screeners;
+import com.aresstack.aitrader.application.sources.DataSource;
+import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.Watched;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -11,9 +17,12 @@ import com.aresstack.aitrader.domain.AccountPosition;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
+import demo.ui.fx.research.sources.SourceCatalog;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +41,22 @@ public final class EventsFeature {
     public static final String POSITIONS = "Offene Positionen";
 
     private EventsFeature() {
+    }
+
+    /** Adds a source to the calendar and to the list of the program's data sources, where it says whether it delivers. */
+    private static void known(ResearchSetup setup, EventCalendar calendar, DataSource source, EventCalendarSource port) {
+        DataSources told = setup.services().find(DataSources.class).orElse(null);
+        if (told == null) {
+            calendar.addSource(port);
+            return;
+        }
+        calendar.addSource(Watched.calendar(told, source.id(), port));
+        // The calendar knows from earlier runs when a source last answered.
+        calendar.sourceState(port.name()).map(SourceState::lastSuccess).ifPresent(at -> told.deliveredBefore(source.id(), at));
+        told.add(source, null, () -> {
+            LocalDate today = LocalDate.now(calendar.clock().withZone(ZoneId.systemDefault()));
+            calendar.refresh(EventQuery.between(today, today.plusDays(14)), port.name()::equals);
+        });
     }
 
     public static void install(ResearchSetup setup) {
@@ -79,17 +104,17 @@ public final class EventsFeature {
             boolean finviz = !"off".equals(System.getProperty("aitrader.events.finviz"));
             if (finviz) {
                 // Report dates, ex-days and US economic releases from the public calendar pages, read sparingly.
-                calendar.addSource(new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
+                known(setup, calendar, SourceCatalog.FINVIZ_CALENDAR, new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
                         calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
             }
             if (!"off".equals(System.getProperty("aitrader.events.comdirect"))) {
                 // German report dates and general meetings, economic figures of all countries; US figures only when Finviz is off.
-                calendar.addSource(new com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar(
+                known(setup, calendar, SourceCatalog.COMDIRECT_CALENDAR, new com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar(
                         calendar.clock(), setup.folder("events").resolve("comdirect-fetches.properties"), !finviz));
             }
             if (!"off".equals(System.getProperty("aitrader.events.destatis"))) {
                 // Release dates of German official statistics.
-                calendar.addSource(new com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar(
+                known(setup, calendar, SourceCatalog.DESTATIS, new com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar(
                         calendar.clock(), setup.folder("events").resolve("destatis-fetches.properties")));
             }
         }
