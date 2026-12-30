@@ -1,6 +1,7 @@
 package demo.ui.fx.research.events;
 
 import com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar;
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerPages;
 import com.aresstack.aitrader.adapter.demo.app.DemoEventCalendar;
 import com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar;
 import com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar;
@@ -112,7 +113,7 @@ public final class EventsFeature {
             }
             if (!"off".equals(System.getProperty("aitrader.events.comdirect"))) {
                 // German report dates and general meetings, economic figures of all countries; US figures only when Finviz is off.
-                known(setup, calendar, SourceCatalog.COMDIRECT_CALENDAR, new ComdirectCalendar(
+                known(setup, calendar, SourceCatalog.COMDIRECT_CALENDAR, new ComdirectCalendar(InformerPages.of(setup.services(), calendar.clock()),
                         calendar.clock(), setup.folder("events").resolve("comdirect-fetches.properties"), !finviz));
             }
             if (!"off".equals(System.getProperty("aitrader.events.destatis"))) {

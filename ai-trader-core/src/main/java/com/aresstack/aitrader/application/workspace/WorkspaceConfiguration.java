@@ -29,11 +29,14 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
      * @param selection the panel's own instrument: the one an unlinked panel shows, or the one a linked
      *                  panel had last and goes back to when it is unlinked; null when it never had one.
      *                  Panel ids are assigned anew on every load, so the reference travels with the panel.
+     * @param layer     how far in front the window lies, counted from 1 at the back; 0 for one behind all
+     *                  that are counted
      * @param scope     what the list of an unlinked panel is narrowed to; null for nothing
      */
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
                                      PanelBounds bounds, boolean maximized, String placement, boolean open,
-                                     boolean minimized, SelectionReference selection, MarketScope scope) {
+                                     boolean minimized, SelectionReference selection, int layer,
+                                     MarketScope scope) {
         /**
          * Stored group of a side window whose own instrument the user chose deliberately, and of any window
          * with a list the user unlinked. Older files without the marker let their side windows follow the
@@ -54,12 +57,13 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             scope = scope == null || scope.everything() ? null : scope;
             // Briefly released private chart groups ("panel:<id>") load as an unlinked window.
             if (group != null && group.startsWith("panel:")) group = null;
+            layer = Math.max(0, layer);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
                                   PanelBounds bounds, boolean maximized, String placement, boolean open,
                                   boolean minimized, SelectionReference selection) {
-            this(kind, group, settings, row, column, bounds, maximized, placement, open, minimized, selection, null);
+            this(kind, group, settings, row, column, bounds, maximized, placement, open, minimized, selection, 0, null);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -70,7 +74,7 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
 
         public PanelConfiguration withSettings(PanelSettings value) {
             return new PanelConfiguration(kind, group, value, row, column, bounds, maximized, placement, open,
-                    minimized, selection, scope);
+                    minimized, selection, layer, scope);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -164,7 +168,8 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             String group = marked ? PanelConfiguration.PINNED : panel.group();
             MarketScope scope = panel.linked() ? null : state.scopes().get(PanelState.ownGroup(panel.panelId()));
             panels.add(new PanelConfiguration(panel.kind(), group, panel.settings(), panel.row(), panel.column(),
-                    panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own, scope));
+                    panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own,
+                    slot == null ? state.stack().indexOf(panel.panelId()) + 1 : 0, scope));
         }
         // Shared groups only; a panel's own instrument is stored with the panel above.
         Map<String, SelectionReference> selections = new LinkedHashMap<>();

@@ -93,6 +93,11 @@ public final class Stagehand {
         return running;
     }
 
+    /** Whether the program has a window of this kind; the main window is always there. */
+    public boolean offers(String kind) {
+        return program(kind) || kind(kind).filter(host::offers).isPresent();
+    }
+
     /** Whether controls may be set, rows selected and buttons pressed in windows of this kind. */
     public static boolean operable(PanelKind kind) {
         return !SHOWN_ONLY.contains(kind);
@@ -231,10 +236,19 @@ public final class Stagehand {
             StringBuilder text = new StringBuilder("Fenster ").append(id).append(" · ").append(panelState.kind().label());
             String title = panel.title().getValue();
             if (title != null && !title.isBlank() && !title.equals(panelState.kind().label())) text.append(" · „").append(title).append('“');
-            state.selectionOf(id).ifPresent(selection -> text.append(" · ").append(selection.instrument().name()));
+            security(state, panelState).ifPresent(name -> text.append(" · ").append(name));
             if (!onScreen(state, panelState)) text.append(" · gerade nicht zu sehen (view_open oder view_point holt es nach vorn)");
             return text.append('\n').append(look(id).describe(rows, from, containing)).toString().stripTrailing();
         });
+    }
+
+    /**
+     * The security a window shows; empty for one that only stands in a group of linked windows and shows none, e.g. the map
+     * of the world. On the JavaFX thread.
+     */
+    Optional<String> security(WorkspaceState state, PanelState panel) {
+        return state.selectionOf(panel.panelId()).map(selection -> selection.instrument().name()).filter(name -> panel.kind().instrumentBound()
+                || host.active().registry().existing(panel.panelId()).map(shown -> shown.title().getValue()).filter(title -> title.contains(name)).isPresent());
     }
 
     /** What a setting stands on; empty when the window is not open or has no such setting. */
@@ -481,6 +495,11 @@ public final class Stagehand {
 
     public Optional<String> missing(String window, String target, String table) {
         return reason(() -> lookAt(window).find(target, text(table)));
+    }
+
+    /** Whether a window has a column of this name but is too narrow to show it; {@link #maximise} makes room. */
+    public boolean cramped(String window, String column) {
+        return quietly(() -> Optional.of(lookAt(window).cramped(column))).orElse(false);
     }
 
     /** Why a setting cannot be set to a value right now, in words; empty when it can. A null value asks for the setting alone. */

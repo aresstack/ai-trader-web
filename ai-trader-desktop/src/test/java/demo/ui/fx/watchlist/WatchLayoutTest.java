@@ -29,6 +29,22 @@ class WatchLayoutTest {
         assertEquals(2, told.size(), "what came from outside is not sent back");
     }
 
+    @Test void anOrderThatBelongsToTheListOnScreenIsNotKept() {
+        layout.change(WatchOrder.NAME::in);
+        layout.lend(WatchOrder.MOVE::in);
+        assertTrue(layout.lent());
+        assertEquals(WatchOrder.MOVE, WatchOrder.of(layout.shown()));
+        assertEquals(WatchOrder.NAME, WatchOrder.of(layout.now()), "the window keeps what the user has chosen for it");
+
+        layout.change(settings -> settings.withGroupCollapsed("Rücksetzer", true));
+        assertEquals(List.of("Rücksetzer"), List.copyOf(layout.shown().collapsedGroups()), "everything else is as the window has it");
+        assertEquals(2, told.size());
+        assertEquals(WatchOrder.NAME, WatchOrder.of(told.getLast()));
+
+        layout.lend(null);
+        assertEquals(WatchOrder.NAME, WatchOrder.of(layout.shown()));
+    }
+
     @Test void nothingIsToldThatHasNotChanged() {
         layout.change(settings -> settings);
         layout.report();

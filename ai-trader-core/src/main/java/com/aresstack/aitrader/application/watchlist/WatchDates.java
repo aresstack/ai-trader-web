@@ -115,6 +115,11 @@ public final class WatchDates implements WatchHints.Source {
         return known.getOrDefault(Watched.key(entry), List.of());
     }
 
+    /** Whether the calendar has been asked about a company, so that no date means that there is none. */
+    public boolean asked(WatchlistEntry entry) {
+        return known.containsKey(Watched.key(entry));
+    }
+
     /** The next one, for a column and for sorting. */
     public Optional<NextDate> next(WatchlistEntry entry, ZonedDateTime now) {
         LocalDate today = now.toLocalDate();

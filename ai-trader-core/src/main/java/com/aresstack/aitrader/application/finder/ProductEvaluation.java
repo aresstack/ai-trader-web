@@ -47,8 +47,9 @@ final class ProductEvaluation {
      *
      * @param volatility annual volatility of the underlying as a fraction
      * @param perEuro    units of the levels' currency for one euro; unavailable for levels in euro
+     * @param points     whether the levels are those of an index, which has points and not a price
      */
-    record Conditions(double volatility, Sourced<BigDecimal> perEuro) {
+    record Conditions(double volatility, Sourced<BigDecimal> perEuro, boolean points) {
     }
 
     /** @param others products of other issuers a warrant's volatility is compared with; may be empty */
@@ -113,7 +114,7 @@ final class ProductEvaluation {
     private Optional<ProductAnswer> answer(Row row, Conditions market, Expectation expectation) {
         MarketInputs inputs = inputs(row.price(), market);
         DerivativeTerms terms = derivatives.complete(row.terms(), row.bid().add(row.ask()).divide(BigDecimal.valueOf(2)), inputs);
-        return derivatives.answer(terms.named(ProductNames.of(terms)), row.bid(), row.ask(), inputs, paidIn(terms.settlementCurrency(), expectation), new ArrayList<>());
+        return derivatives.answer(terms.named(market.points() ? ProductNames.of(terms, "") : ProductNames.of(terms)), row.bid(), row.ask(), inputs, paidIn(terms.settlementCurrency(), expectation), new ArrayList<>());
     }
 
     /** Stake and loss in the currency the product trades in. */

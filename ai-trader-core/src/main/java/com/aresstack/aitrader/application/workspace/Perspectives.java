@@ -432,6 +432,9 @@ public final class Perspectives implements AutoCloseable {
         List<PanelState> panels = new ArrayList<>();
         ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
                 configuration.tools().topShares());
+        // A file from before the layers were stored: a maximized window covers the others, as it did.
+        boolean layered = configuration.panels().stream().anyMatch(panel -> panel.layer() > 0);
+        Map<String, Integer> layers = new LinkedHashMap<>();
         Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>();
         Map<String, MarketScope> scopes = new LinkedHashMap<>(configuration.scopes());
         configuration.selections().forEach((group, reference) -> pending.put(ColourGroup.current(group), reference));
@@ -455,6 +458,7 @@ public final class Perspectives implements AutoCloseable {
             if (panel.scope() != null) scopes.put(PanelState.ownGroup(id), panel.scope());
             panels.add(new PanelState(id, panel.kind(), group, panel.settings(), panel.row(), panel.column(),
                     false, panel.bounds(), panel.maximized(), panel.minimized()));
+            if (layered ? panel.layer() > 0 : panel.maximized()) layers.put(id, panel.layer());
             if (!panel.inCenter()) {
                 tools = tools.withTool(id, panel.placement());
                 // The first open panel per slot wins; a slot shows one panel at a time.
@@ -462,7 +466,8 @@ public final class Perspectives implements AutoCloseable {
             }
         }
         if (!pending.isEmpty()) pendingSelections.put(configuration.id(), pending);
-        return new WorkspaceState(configuration.id(), configuration.name(), tools, Map.of(), scopes, panels, connection, 0);
+        List<String> stack = layers.entrySet().stream().sorted(Map.Entry.comparingByValue()).map(Map.Entry::getKey).toList();
+        return new WorkspaceState(configuration.id(), configuration.name(), tools, Map.of(), scopes, panels, stack, connection, 0);
     }
 
     private void insert(String id, Workspace workspace, int index) {

@@ -51,8 +51,6 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** The central area of every perspective that was on screen, by perspective id. */
     private final Map<String, CentralWindows.Area> areas = new ConcurrentHashMap<>();
     private volatile CentralWindows.Area lastArea;
-    /** The central window the user worked in last, by perspective id. */
-    private final Map<String, String> lastWindow = new ConcurrentHashMap<>();
     /** The ids of the perspectives that keep their instruments to themselves, see {@link CreatePerspective}. */
     private final Set<String> apart = ConcurrentHashMap.newKeySet();
     /** The perspective used last that is not apart: what its groups are narrowed to holds in all the others. */
@@ -151,9 +149,10 @@ public final class WorkspaceCommandBus implements CommandBus {
         var step = wayBack.before(command);
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
-        Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
+        // Windows that were not the user's own, such as those of a lesson, do not come back.
+        boolean lent = command instanceof ClosePerspective close && apart.contains(close.perspectiveId());
+        if (!lent) Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
         rememberFocus(command, result);
-        rememberWindow(command, result);
         Workspace shown = workspace();
         if (command instanceof ActivatePerspective || command instanceof CreatePerspective || command instanceof ClosePerspective) {
             if (shown != before) takeAlong(before, shown);
@@ -185,8 +184,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                     (version, panel) -> new PanelMoved(version, panel));
             case SnapPanel snap -> updatePanel(workspace(), snap.panelId(),
                     panel -> panel.withMaximized(false).withBounds(snap.bounds()), (version, panel) -> new PanelMoved(version, panel));
-            case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
-                    panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
+            case MaximizePanel maximize -> maximizePanel(workspace(), maximize);
             case MinimizePanel minimize -> minimizePanel(workspace(), minimize);
             case LinkPanel link -> linkPanel(workspace(), link);
             case AssignInstrument assign -> assignInstrument(workspace(), assign);
@@ -1052,24 +1050,25 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult arrangeWindows(Workspace workspace, ArrangeWindows command) {
         return CommandResult.ok(workspace.update(current -> {
             List<WorkspaceEvent> events = new ArrayList<>();
-            WorkspaceState updated = CentralWindows.arrange(current, command.arrangement(), lastWindow.get(current.perspectiveId()),
-                    areaOrUsual(current.perspectiveId()), events);
+            // The window the user turned to last is the main one.
+            WorkspaceState updated = CentralWindows.arrange(current, command.arrangement(),
+                    current.frontWindow().map(PanelState::panelId).orElse(null), areaOrUsual(current.perspectiveId()), events);
             return events.isEmpty() ? Workspace.Transition.unchanged(current) : new Workspace.Transition(updated, events);
         }));
     }
 
-    /** The window the user worked in last is the main one when all windows are put in order. */
-    private void rememberWindow(WorkspaceCommand command, CommandResult result) {
-        String panelId = switch (command) {
-            case FocusPanel focus -> focus.panelId();
-            case OpenPanel open -> result.reference();
-            case OpenInstrumentPanel open -> result.reference();
-            case MovePanel move -> move.panelId();
-            case SnapPanel snap -> snap.panelId();
-            default -> null;
-        };
-        WorkspaceState state = workspace().state();
-        if (panelId != null && state.panel(panelId).isPresent() && state.inCenter(panelId)) lastWindow.put(state.perspectiveId(), panelId);
+    /** A window that fills the area is the one in front. */
+    private static CommandResult maximizePanel(Workspace workspace, MaximizePanel command) {
+        WorkspaceState next = workspace.update(current -> {
+            PanelState panel = current.panel(command.panelId()).orElse(null);
+            if (panel == null || panel.maximized() == command.maximized()) return Workspace.Transition.unchanged(current);
+            PanelState changed = panel.withMaximized(command.maximized());
+            WorkspaceState updated = current.withPanel(changed);
+            if (changed.maximized()) updated = updated.withInFront(changed.panelId());
+            return new Workspace.Transition(updated, List.of(new PanelMoved(updated.version(), changed)));
+        });
+        return next.panel(command.panelId()).isPresent() ? CommandResult.ok(next)
+                : CommandResult.failed(next, "Panel nicht gefunden: " + command.panelId());
     }
 
     private CommandResult configureChart(Workspace workspace, ConfigureChart command) {
