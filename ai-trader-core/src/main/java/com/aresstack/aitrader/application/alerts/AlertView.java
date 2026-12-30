@@ -24,12 +24,20 @@ import java.util.List;
  */
 public record AlertView(Alert alert, State state, String waiting, Spot spot, BigDecimal mark, Distance distance, boolean beyond, Listing follows,
                         List<AlertView> parts) {
+    /** What it waits for in its first moments, when it looks at candles. */
+    static final String LOADING = "Kursverlauf wird geladen";
+
     public AlertView {
         parts = List.copyOf(parts);
     }
 
     public AlertView(Alert alert, State state, String waiting, Spot spot, BigDecimal mark, Distance distance, boolean beyond, Listing follows) {
         this(alert, state, waiting, spot, mark, distance, beyond, follows, List.of());
+    }
+
+    /** Its first look has yet to come: neither the price nor the candles have. */
+    public boolean beginning() {
+        return alert.on() && !alert.proposed() && (follows != null && spot == null || waiting.equals(LOADING));
     }
 
     public enum State {

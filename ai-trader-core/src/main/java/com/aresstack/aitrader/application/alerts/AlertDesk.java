@@ -1100,7 +1100,7 @@ public final class AlertDesk implements AutoCloseable {
         if (feed.closed(now)) return "Handelsplatz geschlossen";
         if (feed.historyMissing && !AlertHistory.periods(alert).isEmpty()) return "Kursverlauf fehlt";
         String said = missing(alert, feed, now);
-        return said.isEmpty() && !feed.has(alert) && !judges(alert, moment(alert, feed, now, List.of())) ? "Kursverlauf wird geladen" : said;
+        return said.isEmpty() && !feed.has(alert) && !judges(alert, moment(alert, feed, now, List.of())) ? AlertView.LOADING : said;
     }
 
     /** Some conditions know their mark without the candles as well, e.g. where the venue names the last close. */
