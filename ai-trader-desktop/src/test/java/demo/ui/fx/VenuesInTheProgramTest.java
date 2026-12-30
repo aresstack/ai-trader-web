@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -58,6 +59,15 @@ class VenuesInTheProgramTest {
             choose("venue-unit", "Stück");
             enter("venue-amount", "500");
             await("the answer for 500 pieces", () -> onFx(() -> control("venue-answer-facts", Label.class).orElseThrow().getText().startsWith("500 Stück")));
+
+            // An advisor who has opened no window says the same about the same order.
+            String told = desk.call("venue_compare", Map.of("security", "DEMO01"));
+            assertTrue(told.contains("Kauf von 500 Stück (so viel hat der Nutzer in den Kursfenstern eingestellt)."), told);
+            assertTrue(told.contains("\nAm günstigsten bei Demo Emittent (Direkthandel): " + onFx(VenuesInTheProgramTest::amount) + ". 500 Stück zu "), told);
+            assertTrue(told.contains("\n- Demo Stuttgart: "), told);
+            // A sale is about the pieces in the depot.
+            String sale = desk.call("venue_compare", Map.of("security", "DEMO01", "side", "sell"));
+            assertTrue(sale.contains("Verkauf von 1.000 Stück (so viel hat der Nutzer im Depot).") && sale.contains("\nAm meisten bringt "), sale);
 
             // A click on a row takes the venue over, for the chart as well as for the order.
             ListingId stuttgart = onFx(() -> table().getItems().get(1).listing().id());

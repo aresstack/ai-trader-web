@@ -163,6 +163,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         private List<Member> members = List.of();
         private boolean membersKnown;
         private boolean asking;
+        /** Whether prices were still being read when the list was worked out last. */
+        private boolean loading = true;
         private final long openedAt = System.nanoTime();
         private Instant ownReadAt = Instant.EPOCH;
         /** The user's own stocks the source has been asked about since then. */
@@ -789,6 +791,10 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             if (stock == null) continue;
             byMarket.computeIfAbsent(board, key -> new ArrayList<>()).add(stock);
         }
+        boolean loading = pending > 0 || online() && collecting(view);
+        // A list that calls itself complete is compared with everything, not with what was there first.
+        if (view.loading && !loading) byMarket.keySet().forEach(MarketBoard::settled);
+        view.loading = loading;
         List<Fallen> fallen = new ArrayList<>();
         LocalDate newest = null;
         for (Map.Entry<MarketBoard, List<MarketBoard.Stock>> market : byMarket.entrySet()) {
@@ -822,7 +828,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             rows.add(row(reading, finding(reading), parts.companies().facts(each.stock().stock, false)));
         }
         MarketBoard main = byMarket.keySet().stream().max(Comparator.comparingInt(board -> byMarket.get(board).size())).orElse(null);
-        PullbackList list = new PullbackList(view.universe, view.span, rows, fallen.size(), progress(view, readNow, pending, searched, toSearch, newest),
+        PullbackList list = new PullbackList(view.universe, view.span, rows, fallen.size(), progress(view, readNow, loading, searched, toSearch, newest),
                 main == null ? "" : main.marketName(main.day(byMarket.get(main))), main == null ? null : main.marketChange(view.span, main.day(byMarket.get(main))), newest, clock.instant());
         PullbackList before = view.latest;
         view.latest = list;
@@ -870,7 +876,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         return !asked && found.state() == CauseFinding.State.NONE ? CauseFinding.OPEN : found;
     }
 
-    private Progress progress(View view, int readNow, int pending, int searched, int toSearch, LocalDate day) {
+    private Progress progress(View view, int readNow, boolean loading, int searched, int toSearch, LocalDate day) {
         int members = view.members.size();
         if (!view.membersKnown) return new Progress(PullbackList.State.LOADING, 0, 0, 0, 0, "");
         boolean online = online();
@@ -879,7 +885,6 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
                     : new Progress(PullbackList.State.OFFLINE, 0, 0, 0, 0, "Auf der Watchlist liegt noch keine Aktie. Dein Depot kommt nach der Anmeldung dazu.");
         }
         if (members == 0) return new Progress(PullbackList.State.UNKNOWN, 0, 0, 0, 0, "Welche Werte zu „" + view.universe.label() + "“ gehören, ist noch nicht geladen.");
-        boolean loading = pending > 0 || online && collecting(view);
         if (loading) return new Progress(PullbackList.State.LOADING, members, readNow, searched, toSearch, "");
         if (!online) {
             return new Progress(PullbackList.State.OFFLINE, members, readNow, searched, toSearch,

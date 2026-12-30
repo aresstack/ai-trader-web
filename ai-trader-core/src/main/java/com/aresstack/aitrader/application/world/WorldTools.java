@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.world;
 
 import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.EconomicFigures;
 import com.aresstack.aitrader.application.events.EconomicTopics;
 import com.aresstack.aitrader.application.tools.DeskTool;
@@ -52,19 +53,27 @@ public final class WorldTools {
     private final WorldSituation situation;
     private final WorldCountries countries;
     private final List<MarketCentre> centres;
+    private final WorldDates politics;
+    private final HeadlinePlaces places;
     private final ZoneId zone;
 
-    private WorldTools(WorldSituation situation, WorldCountries countries, List<MarketCentre> centres, ZoneId zone) {
+    private WorldTools(WorldSituation situation, WorldCountries countries, List<MarketCentre> centres, WorldDates politics, HeadlinePlaces places, ZoneId zone) {
         this.situation = situation;
         this.countries = countries;
         this.centres = centres;
+        this.politics = politics;
+        this.places = places;
         this.zone = zone;
     }
 
-    /** @param zone the user's time zone; every time in an answer is given in it and says so */
+    /**
+     * @param politics what is expected without a known day, which the calendar cannot hold
+     * @param places   recognises the countries of those dates
+     * @param zone     the user's time zone; every time in an answer is given in it and says so
+     */
     public static void register(DeskToolbox toolbox, WorldSituation situation, WorldCountries countries,
-                                List<MarketCentre> centres, ZoneId zone) {
-        WorldTools tools = new WorldTools(situation, countries, centres, zone);
+                                List<MarketCentre> centres, WorldDates politics, HeadlinePlaces places, ZoneId zone) {
+        WorldTools tools = new WorldTools(situation, countries, centres, politics, places, zone);
         toolbox.topic(ToolTopic.of("world", "the world situation: what is in the news country by country, open trading places, lead indexes, "
                         + "economic releases",
                 "Die Weltlage kennst du auch ohne ihr Fenster: world_overview gibt den Überblick (offene Handelsplätze, "
@@ -101,8 +110,9 @@ public final class WorldTools {
                         string(arguments, "from"), string(arguments, "to"), number(arguments, "limit", 20)))));
         toolbox.register(new DeskTool("world_events",
                 "Dates by country as the application's calendar holds them: economic releases (inflation, labour market), "
-                        + "central bank decisions and politics (elections, summits, tariff deadlines), earliest first, each "
-                        + "with day, time, country, the previous, expected and published value where known, and its source.",
+                        + "central bank decisions and politics (elections, summits, tariff deadlines, known for a year ahead), earliest first, "
+                        + "each with day, time, country, the previous, expected and published value where known, what it is about, and its "
+                        + "source. What is expected without a known day follows at the end.",
                 List.of(text("place", place, false),
                         text("topic", "Words the title must contain, e.g. Inflation; several alternatives separated by commas.", false),
                         text("from", day + " Default: today.", false),
@@ -299,15 +309,30 @@ public final class WorldTools {
             if (!matches(wanted, words(release.entry()))) continue;
             found.add(release);
         }
+        String open = withoutDay(place, wanted, from, to, today);
         if (found.isEmpty()) {
             return text.append("Dazu steht im Kalender des Programms kein Termin. Im Zeitraum stehen dort weltweit ")
-                    .append(releases.releases().size()).append(" Termine.").toString();
+                    .append(releases.releases().size()).append(" Termine.").append(open.isEmpty() ? "" : "\n" + open).toString();
         }
         int shown = Math.max(1, Math.min(limit, MAX_LINES));
         text.append(found.size()).append(found.size() == 1 ? " Termin" : " Termine")
                 .append(found.size() > shown ? ", die ersten " + shown + " gezeigt" : "").append(". Zeiten in ").append(zone).append(".\n");
         for (WorldSituation.Release release : found.subList(0, Math.min(shown, found.size()))) text.append(line(release)).append('\n');
-        return text.toString().stripTrailing();
+        return text.append(open).toString().stripTrailing();
+    }
+
+    /** What is expected in the period but has no day yet, one line each; empty when there is nothing. */
+    private String withoutDay(WorldCountries.Place place, List<List<String>> wanted, LocalDate from, LocalDate to, LocalDate today) {
+        StringBuilder text = new StringBuilder();
+        for (WorldDates.Entry entry : politics.withoutDay(from, to)) {
+            Set<String> codes = places.countries(entry.country());
+            if (!place.everywhere() && codes.stream().noneMatch(place::holds)) continue;
+            if (!matches(wanted, entry.title() + " " + entry.country() + " " + entry.meaning())) continue;
+            if (text.isEmpty()) text.append("Noch ohne festen Tag\n");
+            text.append(entry.certain() ? "" : "voraussichtlich ").append(WorldDates.when(entry.first(), entry.last(), today)).append(" | ").append(entry.country())
+                    .append(" | ").append(entry.title()).append(" | ").append(entry.meaning()).append(" | Quelle ").append(entry.publisher()).append(' ').append(entry.url()).append('\n');
+        }
+        return text.toString();
     }
 
     private static String sourceTitle(CalendarEntry entry) {
@@ -351,6 +376,8 @@ public final class WorldTools {
             if (economic.previous() != null) values.add("zuvor " + EconomicFigures.value(economic.previous()));
             if (!values.isEmpty()) line.append(" | ").append(String.join(", ", values));
         }
+        String story = CalendarText.story(entry);
+        if (!story.isEmpty()) line.append(" | ").append(story);
         line.append(" | ").append(entry.status().label()).append(" | Quelle ").append(entry.source().name());
         return line.toString();
     }

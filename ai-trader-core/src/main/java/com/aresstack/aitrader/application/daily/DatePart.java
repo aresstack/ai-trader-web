@@ -113,8 +113,13 @@ final class DatePart {
     /** What was due before the opening is over once the market trades. */
     static boolean over(DailyInputs in, CalendarItem item) {
         GermanMoment moment = item.moment();
-        LocalTime latest = moment.exact() ? moment.time() : moment.until();
+        LocalTime latest = latest(item);
         return moment.day().isBefore(in.today()) || latest != null && !moment.day().atTime(latest).atZone(GermanMoment.ZONE).toInstant().isAfter(in.now());
+    }
+
+    /** By when a date has come: its time, or the end of the part of the day it is due in; null when that is open. */
+    static LocalTime latest(CalendarItem item) {
+        return item.moment().exact() ? item.moment().time() : item.moment().until();
     }
 
     /** How much a date matters to this reader; 0 when it is not worth a word. */

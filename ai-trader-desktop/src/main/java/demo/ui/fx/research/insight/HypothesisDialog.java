@@ -1,10 +1,13 @@
 package demo.ui.fx.research.insight;
 
 import com.aresstack.aitrader.application.insight.Insights;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.product.ProductText;
+import demo.ui.fx.research.product.UnderlyingQuestion;
 import demo.ui.fx.search.InstrumentFinder;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
@@ -55,6 +58,8 @@ final class HypothesisDialog {
     private final DesktopContext context;
     private final ProductLinks links;
     private final Hypothesis current;
+    /** What the user looks at in the program; may be null. */
+    private final Instrument focus;
     private final Dialog<Hypothesis> dialog = new Dialog<>();
     private final TextField title = new TextField();
     private final TextArea statement = new TextArea();
@@ -64,6 +69,12 @@ final class HypothesisDialog {
     private final TextField search = new TextField();
     private final InstrumentFinder finder;
     private final Button take = new Button();
+    /** The warrant whose underlying is looked up or asked for below the search; null when there is none. */
+    private Instrument unplaced;
+    private final Label asking = new Label();
+    private final UnderlyingQuestion question;
+    private final VBox below;
+    private final Subscription listening;
     private final Chosen<String> countries = Chosen.chips(Countries::name);
     private final SearchableChoice country = new SearchableChoice("Land suchen");
     private final TextField sectors = new TextField();
@@ -73,13 +84,17 @@ final class HypothesisDialog {
         this.insights = insights;
         this.context = context;
         this.current = current;
+        this.focus = focus;
         links = context.research() == null ? ProductLinks.none() : context.research().findOr(ProductLinks.class, ProductLinks.none());
+        question = new UnderlyingQuestion(links, context.overview(), context.worker(), "hypothesis-underlying");
+        below = new VBox(4, asking, question);
         criteria = new CriteriaEditor(current == null ? List.of() : current.refutation());
         finder = new InstrumentFinder(search, context.overview(), context.worker(), this::place, (found, shift, alt) -> found(found));
         dialog.setTitle(current == null ? "Neue Hypothese" : "Hypothese ändern");
         dialog.getDialogPane().getStyleClass().add("hypothesis-dialog");
         dialog.getDialogPane().setContent(fields());
-        fill(focus);
+        fill();
+        listening = links.onChange(link -> Platform.runLater(this::told));
         ButtonType save = new ButtonType("Speichern", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(save, new ButtonType("Abbrechen", ButtonBar.ButtonData.CANCEL_CLOSE));
         Node saving = dialog.getDialogPane().lookupButton(save);
@@ -87,7 +102,11 @@ final class HypothesisDialog {
         saving.disableProperty().bind(title.textProperty().isEmpty());
         dialog.setResultConverter(button -> button == save ? draft() : null);
         dialog.setOnShown(event -> title.requestFocus());
-        dialog.setOnHidden(event -> finder.hide());
+        dialog.setOnHidden(event -> {
+            finder.hide();
+            listening.close();
+            question.close();
+        });
         Dialogs.decorate(dialog);
     }
 
@@ -129,6 +148,11 @@ final class HypothesisDialog {
         take.managedProperty().bind(take.visibleProperty());
         HBox finding = new HBox(Ui.GAP, search, take);
         HBox.setHgrow(search, Priority.ALWAYS);
+        asking.setId("hypothesis-asking");
+        asking.setWrapText(true);
+        asking.setMinHeight(Region.USE_PREF_SIZE);
+        below.managedProperty().bind(below.visibleProperty());
+        below.setVisible(false);
         country.setId("hypothesis-countries");
         country.setItems(Countries.names());
         country.setOnlyListed();
@@ -154,7 +178,7 @@ final class HypothesisDialog {
         grid.getColumnConstraints().addAll(names, controls);
         HBox expected = new HBox(Ui.GAP, direction, horizon);
         expected.setAlignment(Pos.CENTER_LEFT);
-        Node[] lines = {title, statement, expected, new VBox(5, securities.node(), finding), new VBox(5, countries.node(), country), sectors, criteria};
+        Node[] lines = {title, statement, expected, new VBox(5, securities.node(), finding, below), new VBox(5, countries.node(), country), sectors, criteria};
         String[] labels = {"Vermutung", "Begründung", "Erwartung", "Wertpapiere", "Länder", "Branchen", "Widerlegt, wenn"};
         for (int row = 0; row < lines.length; row++) {
             Label label = new Label(labels[row]);
@@ -168,10 +192,10 @@ final class HypothesisDialog {
         return grid;
     }
 
-    private void fill(Instrument focus) {
+    private void fill() {
         securities.onChange(() -> {
             measuring();
-            offer(focus);
+            offer();
         });
         if (current != null) {
             title.setText(current.title());
@@ -184,7 +208,7 @@ final class HypothesisDialog {
         }
         criteria.expected(direction.value());
         measuring();
-        offer(focus);
+        offer();
         countries.onChange(this::fit);
         criteria.onChange(this::fit);
     }
@@ -214,14 +238,14 @@ final class HypothesisDialog {
     }
 
     /** What the user looks at in the program is one click away, as long as it is not chosen yet. */
-    private void offer(Instrument focus) {
+    private void offer() {
         Instrument subject = links.subject(focus);
         boolean fits = subject != null && !subject.isin().isBlank() && securities.values().stream().noneMatch(security -> security.isin().equals(subject.isin()));
         take.setVisible(fits);
         if (!fits) return;
         take.setText(name(subject));
         take.setTooltip(new Tooltip(name(subject) + " hinzufügen"));
-        take.setOnAction(event -> add(subject));
+        take.setOnAction(event -> found(focus));
     }
 
     private String name(Instrument instrument) {
@@ -232,21 +256,44 @@ final class HypothesisDialog {
     private void found(Instrument found) {
         search.clear();
         ProductLink link = links.find(found);
-        if (!link.product() || link.known()) {
-            add(link.subject());
+        if (!link.product() || link.state() != ProductLink.State.SEARCHING) {
+            settle(found, link);
             return;
         }
-        search.setPromptText("Basiswert von " + name(found) + " wird gesucht …");
-        search.setDisable(true);
+        below(found, "Basiswert von „" + name(found) + "“ wird gesucht …", null);
         context.worker().execute(() -> {
-            Instrument subject = links.await(found, PATIENCE).subject();
-            Platform.runLater(() -> {
-                search.setPromptText("Name, WKN oder ISIN");
-                search.setDisable(false);
-                search.requestFocus();
-                add(subject);
-            });
+            ProductLink answer = links.await(found, PATIENCE);
+            // What nobody could tell in time the user looks up by name.
+            Platform.runLater(() -> settle(found, answer.state() == ProductLink.State.SEARCHING ? answer.unanswered() : answer));
         });
+    }
+
+    /** Takes the share. Where nobody knows it the user is asked, instead of taking the warrant for a company. */
+    private void settle(Instrument found, ProductLink link) {
+        if (link.product() && !link.known()) {
+            below(found, "Worauf bezieht sich " + ProductText.product(link) + " „" + name(found) + "“?", link);
+            // Whoever is typing somewhere else by now is not interrupted.
+            if (search.isFocused() && search.getText().isEmpty() || take.isFocused()) question.getChildren().stream().filter(Node::isVisible).findFirst().ifPresent(Node::requestFocus);
+            return;
+        }
+        if (found.equals(unplaced)) below(null, "", null);
+        add(link.underlying().orElse(found));
+    }
+
+    /** What stands below the search about a warrant, with something to choose from when there is a question. */
+    private void below(Instrument warrant, String words, ProductLink link) {
+        unplaced = warrant;
+        asking.setText(words);
+        question.show(link);
+        below.setVisible(warrant != null);
+        fit();
+    }
+
+    /** More is known about a warrant: the user has named what is behind it, or the program has found it out in the meantime. */
+    private void told() {
+        ProductLink link = unplaced == null ? null : links.find(unplaced);
+        if (link != null && link.state() != ProductLink.State.SEARCHING) settle(unplaced, link);
+        offer();
     }
 
     private void add(Instrument instrument) {

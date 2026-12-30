@@ -352,8 +352,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
                 restart();
                 return;
             }
-            if (minutes() && (unread || !begins.equals(view.since()))) view = TimeAndSalesProjection.project(sent, quotes, begins);
-            else if (unread) view = TimeAndSalesProjection.project(sent, quotes);
+            if (unread || minutes() && !begins.equals(view.since())) view = TimeAndSalesProjection.project(sent, quotes, settings.window(), begins);
             unread = false;
         }
         Instant now = clock.instant();
@@ -385,7 +384,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
 
     /** Whether the chosen time moves on with the clock. */
     private boolean minutes() {
-        return settings.window() == TimeAndSalesWindow.TEN_MINUTES || settings.window() == TimeAndSalesWindow.SIXTY_MINUTES;
+        return settings.window().minutes();
     }
 
     private String currency() {
@@ -423,10 +422,10 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     /** Why there is no list, and where to find one. */
     private void nothing(Optional<VenueNow> venue, Instant now) {
         boolean product = link != null && link.product(), direct = venue.filter(VenueNow::direct).isPresent();
-        empty.show(Icons.CLOCK, direct ? product ? "Was der Emittent verkauft, veröffentlicht er nicht." : "Geschäfte mit " + listing.venue() + " werden nicht veröffentlicht."
-                : TradeText.nothing(settings.window()));
-        empty.reason(direct ? null : Optional.ofNullable(quote).flatMap(MarketDataSnapshot::last).filter(last -> last.time() != null && last.price().signum() > 0)
-                .map(last -> TradeText.lastTrade(last.price(), currency(), last.time(), now, zone)).orElse(null));
+        Optional<MarketDataSnapshot.Quote> last = Optional.ofNullable(quote).flatMap(MarketDataSnapshot::last).filter(trade -> trade.time() != null && trade.price().signum() > 0);
+        empty.show(Icons.CLOCK, direct ? TradeText.unpublished(product, listing.venue())
+                : TradeText.nothing(settings.window(), last.map(MarketDataSnapshot.Quote::time).orElse(null), now));
+        empty.reason(direct ? null : last.map(trade -> TradeText.lastTrade(trade.price(), currency(), trade.time(), now, zone)).orElse(null));
         if (underlying.words().isPresent()) empty.action(underlying.words().get(), underlying::open);
         else if (!venueChoice.isDisabled()) empty.action("Anderen Handelsplatz wählen", venueChoice::show);
         else empty.action(null, null);
@@ -443,7 +442,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     private void say(String text) {
         status.setText(text);
         status.setVisible(!text.isEmpty());
-        count.setTooltip(view != null && view.limitReached() ? limited : null);
+        count.setTooltip(view != null && view.cutOff() ? limited : null);
     }
 
     // ── The marked trade in the charts ─────────────────────────

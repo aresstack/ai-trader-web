@@ -16,6 +16,9 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.depth.BookEntry;
+import com.aresstack.aitrader.domain.depth.BookSide;
+import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trading.DataQuality;
@@ -25,6 +28,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -52,6 +56,7 @@ final class SmallMarket {
     private final Map<String, Instrument> instruments = new LinkedHashMap<>();
     private final Map<String, List<Listing>> listings = new LinkedHashMap<>();
     private final Map<String, MarketDataSnapshot> prices = new LinkedHashMap<>();
+    private final Map<String, MarketDepthUpdate> books = new LinkedHashMap<>();
     private final Map<String, ProductLink> products = new LinkedHashMap<>();
     /** Thrown by every request while it is set. */
     RuntimeException offline;
@@ -76,8 +81,31 @@ final class SmallMarket {
                 .add(new Listing(new ListingId(instrument.id() + "@" + exchange), instrument.id(), exchange, venue, currency, BigDecimal.ONE));
     }
 
+    private Listing venue(Instrument instrument, String exchange) {
+        return listings.get(instrument.id()).stream().filter(one -> one.exchangeId().equals(exchange)).findFirst().orElseThrow();
+    }
+
+    /** Bid and ask with so many pieces on each side, from a while ago; the last trade was at the ask. */
+    void quoted(Instrument instrument, String exchange, String bid, String ask, int pieces, Duration ago) {
+        Listing listing = venue(instrument, exchange);
+        Instant time = now.minus(ago);
+        prices.put(listing.id().value(), new MarketDataSnapshot(listing, "realtime", at(ask, time),
+                Optional.of(new MarketDataSnapshot.Quote(new BigDecimal(bid), BigDecimal.valueOf(pieces), time)),
+                Optional.of(new MarketDataSnapshot.Quote(new BigDecimal(ask), BigDecimal.valueOf(pieces), time)),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now));
+    }
+
+    /** An order book; every line is "price pieces", the best one first. */
+    void book(Instrument instrument, String exchange, List<String> bids, List<String> asks) {
+        books.put(venue(instrument, exchange).id().value(), new MarketDepthUpdate.Snapshot(lines(BookSide.BID, bids), lines(BookSide.ASK, asks), "realtime", now));
+    }
+
+    private static List<BookEntry> lines(BookSide side, List<String> lines) {
+        return lines.stream().map(line -> line.split(" ")).map(line -> BookEntry.priced(side, new BigDecimal(line[0]), new BigDecimal(line[1]))).toList();
+    }
+
     void priced(Instrument instrument, String exchange, String last, String before, String bid, String ask) {
-        Listing listing = listings.get(instrument.id()).stream().filter(one -> one.exchangeId().equals(exchange)).findFirst().orElseThrow();
+        Listing listing = venue(instrument, exchange);
         Instant time = now.minusSeconds(60);
         prices.put(listing.id().value(), new MarketDataSnapshot(listing, "realtime", at(last, time), at(bid, time), at(ask, time),
                 Optional.of(new BigDecimal(before)), Optional.empty(), Optional.of(new BigDecimal("52.50")), Optional.of(new BigDecimal("49.50")),
@@ -172,8 +200,17 @@ final class SmallMarket {
                 return price;
             }
 
+            /** The price comes at once and does not change; a slow venue sends nothing. */
             @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
-                throw new UnsupportedOperationException();
+                MarketDataSnapshot price = prices.get(listing.id().value());
+                if (price != null) onSnapshot.accept(price);
+                else if (slow == null) onError.accept(new IllegalStateException("Kein Kurs."));
+                return () -> { };
+            }
+
+            @Override public Subscription subscribeDepth(Listing listing, int levels, Consumer<MarketDepthUpdate> onUpdate, Consumer<Throwable> onError) {
+                onUpdate.accept(books.getOrDefault(listing.id().value(), new MarketDepthUpdate.NotProvided("realtime", now)));
+                return () -> { };
             }
         }, List::of);
     }

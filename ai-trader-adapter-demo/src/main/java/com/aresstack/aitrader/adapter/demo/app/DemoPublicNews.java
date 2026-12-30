@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
 import com.aresstack.aitrader.application.news.PublicNews;
+import com.aresstack.aitrader.application.news.story.NewsReport;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 
@@ -73,6 +74,20 @@ public final class DemoPublicNews implements PublicNews {
             return Optional.of(new Listing(category, rows.subList(0, Math.min(20, rows.size()))));
         }
         return Optional.empty();
+    }
+
+    /** What the pages listed on the days before the feed begins, as the program would have kept it. */
+    Map<LocalDate, List<NewsReport>> kept(ZoneId zone) {
+        LocalDate feed = clock.instant().atZone(zone).toLocalDate().minusDays(FEED_DAYS - 1);
+        Map<LocalDate, List<NewsReport>> days = new HashMap<>();
+        for (Row row : rows()) {
+            LocalDate day = row.headline().time().atZone(zone).toLocalDate();
+            if (!day.isBefore(feed)) continue;
+            NewsReport report = NewsReport.of(row.headline(), row.company() == null ? "" : row.company().isin(), "", row.headline().time());
+            for (String category : row.categories()) report = report.and(NewsReport.of(row.headline(), "", category, row.headline().time()));
+            days.computeIfAbsent(day, key -> new ArrayList<>()).add(report);
+        }
+        return days;
     }
 
     /** Newest first. */

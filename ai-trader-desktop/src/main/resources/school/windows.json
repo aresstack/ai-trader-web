@@ -107,7 +107,7 @@
   {
     "window": "news",
     "purpose": "Meldungen zu deiner Aktie, zu ihrer Branche und zum ganzen Markt.",
-    "howto": ["nachrichten-zur-aktie", "kurs-nach-meldung", "nachrichten-filtern", "thema-verfolgen", "abos-lesen", "abo-beenden", "warum-faellt-die-aktie", "meldung-pruefen"],
+    "howto": ["nachrichten-zur-aktie", "kurs-nach-meldung", "nachricht-wiederfinden", "nachrichten-filtern", "thema-verfolgen", "abos-lesen", "abo-beenden", "warum-faellt-die-aktie", "meldung-pruefen"],
     "lesson": "nachrichten/erwartung-zaehlt",
     "terms": ["Pflichtmitteilung", "Nachrichten-Abo", "Gerücht", "Erwartung", "Eingepreist"]
   },

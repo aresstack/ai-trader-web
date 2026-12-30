@@ -1,5 +1,6 @@
 package demo.ui.fx.ui;
 
+import demo.ui.fx.Theme;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -12,6 +13,7 @@ import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
@@ -19,6 +21,8 @@ import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -38,10 +42,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MultiChoiceMenuTest {
     private final List<Set<String>> told = new ArrayList<>();
     private Stage stage;
+    /** The theme belongs to the whole program, and other tests run after this one. */
+    private Theme before;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
             if (stage != null) stage.close();
+            if (before != null) ThemeManager.get().preview(before);
         });
     }
 
@@ -58,8 +65,8 @@ class MultiChoiceMenuTest {
         assertEquals("Alle Themen", menu.getText());
     }
 
-    @Test void aSubmenuShowsEveryEntryThatTurnedUpLater() throws Exception {
-        MultiChoiceMenu<String> menu = open();
+    @ParameterizedTest @EnumSource(Theme.class) void aSubmenuShowsEveryEntryThatTurnedUpLater(Theme theme) throws Exception {
+        MultiChoiceMenu<String> menu = open(theme);
         onFx(() -> menu.group("Rubriken", entries("Adhoc")));
         assertEquals(List.of("Zinsen", "Politik", "Adhoc"), look(menu));
         onFx(() -> menu.group("Rubriken", entries("Adhoc", "USA")));
@@ -115,14 +122,19 @@ class MultiChoiceMenuTest {
     }
 
     private MultiChoiceMenu<String> open() throws Exception {
+        return open(Theme.METAL);
+    }
+
+    private MultiChoiceMenu<String> open(Theme theme) throws Exception {
         List<MultiChoiceMenu<String>> made = new ArrayList<>();
         onFx(() -> {
             MultiChoiceMenu<String> themes = new MultiChoiceMenu<String>("Nur bestimmte Themen", "Alle Themen").narrowing();
             themes.add("Zinsen", "Zinsen").add("Politik", "Politik");
             themes.setOnChosen(told::add);
             stage = new Stage();
+            before = Theme.current();
             Scene scene = new Scene(new StackPane(themes), 600, 500);
-            ThemeManager.get().style(scene);
+            theme.apply(scene);
             stage.setScene(scene);
             stage.show();
             made.add(themes);
@@ -138,18 +150,22 @@ class MultiChoiceMenuTest {
         Thread.sleep(350);
         List<String> rows = new ArrayList<>();
         onFx(() -> {
-            for (Window window : List.copyOf(Window.getWindows())) if (window instanceof ContextMenu) boxes(window.getScene().getRoot(), rows);
+            for (Window window : List.copyOf(Window.getWindows())) if (window instanceof ContextMenu) boxes(window.getScene().getRoot(), Color.WHITE, rows);
             menu.hide();
         });
         return rows;
     }
 
-    private static void boxes(Node node, List<String> rows) {
+    /** @param behind the colour this part of the list stands on */
+    private static void boxes(Node node, Color behind, List<String> rows) {
         if (node instanceof CheckBox box && box.getWidth() > 30 && box.getHeight() > 10) {
-            assertTrue(((Color) box.getTextFill()).getBrightness() < 0.5, box.getText() + " is written in " + box.getTextFill() + " on white");
+            Color written = (Color) box.getTextFill();
+            assertTrue(Math.abs(written.getBrightness() - behind.getBrightness()) > 0.5, box.getText() + " is written in " + written + " on " + behind);
             rows.add(box.getText());
         }
-        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) boxes(child, rows);
+        Color ground = node instanceof Region region && region.getBackground() != null && !region.getBackground().getFills().isEmpty()
+                && region.getBackground().getFills().getLast().getFill() instanceof Color painted && painted.isOpaque() ? painted : behind;
+        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) boxes(child, ground, rows);
     }
 
     private static Menu submenu(MultiChoiceMenu<String> menu) {
