@@ -2,6 +2,7 @@ package demo.ui.fx.world;
 
 import com.aresstack.aitrader.application.impact.CaseImpact;
 import com.aresstack.aitrader.application.impact.IndustryChoice;
+import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.world.CaseReport;
 
 import java.util.Locale;
@@ -53,6 +54,20 @@ record WorldFilter(Set<String> themes, String place, Set<String> codes, Trade in
     private boolean contains(String words) {
         for (String word : text.toLowerCase(Locale.ROOT).split("\\s+")) if (!words.contains(word)) return false;
         return true;
+    }
+
+    boolean samePlace(WorldFilter other) {
+        return place.equals(other.place) && codes.equals(other.codes);
+    }
+
+    /** The chosen region or country; everywhere for the whole world. */
+    WorldCountries.Place where() {
+        return new WorldCountries.Place(place, codes, true);
+    }
+
+    /** The chosen industry; null for all. */
+    IndustryChoice choice() {
+        return industry == null ? null : industry.choice();
     }
 
     WorldFilter withThemes(Set<String> value) {

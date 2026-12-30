@@ -282,6 +282,9 @@ public sealed interface WorkspaceCommand {
      * The place and the line of business a list is narrowed to go the same way, but an unlinked list always
      * keeps the ones it shows.
      *
+     * <p>For a window with tabs it is the link of the tab in front; such a window remembers no instrument beside the one
+     * it shows and keeps that one.
+     *
      * @param keepShown unlinking keeps the instrument shown now, also when the window remembers one of its own
      */
     record LinkPanel(String panelId, String group, boolean keepShown) implements WorkspaceCommand {
@@ -289,6 +292,34 @@ public sealed interface WorkspaceCommand {
             this(panelId, group, false);
         }
     }
+
+    /**
+     * A new tab in a window that has tabs ({@link PanelKind#tabbed}), to the right of the others; it comes to the front. It
+     * is linked with the other windows and shows what they show; one that is opened for an instrument has it as its own
+     * and is unlinked. Its id is the result's reference.
+     *
+     * @param instrument what it starts with; null for what the linked windows show
+     * @param listing    the venue the instrument comes with; null for the usual one
+     */
+    record OpenTab(String panelId, Instrument instrument, Listing listing) implements WorkspaceCommand {
+        public OpenTab(String panelId) {
+            this(panelId, null, null);
+        }
+    }
+
+    /** Bring a tab to the front of its window. The window then shows its instrument and has its link; the tab behind keeps its own. */
+    record ShowTab(String panelId, String tabId) implements WorkspaceCommand { }
+
+    /** Close a tab. In place of the one in front comes its neighbour; the only one of a window stays. */
+    record CloseTab(String panelId, String tabId) implements WorkspaceCommand { }
+
+    /**
+     * Link a tab, which need not be in front, like {@link LinkPanel} does it with a window. An unlinked tab keeps what it
+     * shows; one that goes by the other windows from now on does so too, until something else is chosen in them.
+     *
+     * @param group {@link WorkspaceState#FOCUS_GROUP}, a colour, or null to unlink it
+     */
+    record LinkTab(String panelId, String tabId, String group) implements WorkspaceCommand { }
 
     /** Bring a panel window to the front. */
     record FocusPanel(String panelId) implements WorkspaceCommand { }

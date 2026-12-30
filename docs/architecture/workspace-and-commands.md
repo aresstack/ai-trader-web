@@ -208,6 +208,22 @@ Japan, soweit sie das können (`PanelKind.narrowedBy()`).
 Ein Fenster meldet seine Wahl mit `workspace.showPlace(ort)` und `workspace.showBranch(branche)` (`null` hebt sie auf) und bekommt, was gilt, mit
 `WorkspacePanel.scopeChanged(scope)`. Die Namen der Branchen sind die aus `CompanyDirectory`, die Länder zweistellige ISO-Codes.
 
+**Reiter mit eigener Kette.** „Optionsscheine“ und „Zertifikate“ haben Reiter (`PanelKind.tabbed()`), jeder mit einem Instrument und
+einer Kette (`PanelTab`). Der vordere Reiter ist das Fenster: Seine Kette steht auch im Titel, und das Fenster führt oder folgt mit
+seinem Instrument. Für die Reiter dahinter gilt:
+
+| Kette des Reiters | Was er zeigt |
+|---|---|
+| ohne Farbe | geht mit, sobald anderswo etwas gewählt wird, in einer Liste oder mit einem Klick in ein anderes führendes Fenster. Wechselt der Nutzer nur zwischen den Reitern eines Fensters, behält jeder, was er zeigt |
+| farbig | was die Farbe zeigt |
+| durchgestrichen | behält sein Instrument |
+
+Das Plus öffnet ganz rechts einen verknüpften Reiter und holt ihn nach vorn. Von selbst öffnet, schließt oder löst sich keiner, und der
+letzte bleibt offen. Was ein Reiter zeigt, sagt `WorkspaceState.selectionOf(panelId, tabId)`; was er für sich behält, steht unter
+`"@" + panelId + "#" + tabId` und zieht um, sobald er nach vorn kommt (`TabKeys`). Wer etwas nennt, während er schon weiterblättert, meint
+den Reiter, der dabei vorn stand. In der Oberfläche füllt `WindowTabs` die Zeile mit den Reitern, siehe
+[Reiter](../oberflaeche/bausteine.md#reiter-tabpane-und-tabrow).
+
 **Andere Perspektive.** Beim Wechsel behält eine Farbe ihr Instrument. Führt drüben kein Fenster, kommt das Instrument mit, mit dem
 der Nutzer gerade gearbeitet hat. Aus einer abgetrennten Perspektive (`CreatePerspective(name, vorlage, apart)`, so läuft eine
 Lektion der Trading-Schule) kommt nichts mit, und ihre Farben gelten nur in ihr.
@@ -228,7 +244,7 @@ kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 | durchgestrichene Kette wählen | das Fenster kehrt zu seinem letzten eigenen Instrument zurück; es bleibt gemerkt, solange das Fenster verknüpft ist | `LinkPanel(panelId, null)` |
 
 **Speichern.** Das eigene Instrument steht als `selection` am Fenster (`PanelConfiguration.selection`), weil Fenster-IDs bei jedem
-Laden neu vergeben werden; `selections` der Perspektive enthält die Gruppen. Alte Dateien werden beim Laden übersetzt
+Laden neu vergeben werden, und ebenso am Reiter (`TabConfiguration`); `selections` der Perspektive enthält die Gruppen. Alte Dateien werden beim Laden übersetzt
 (`Perspectives.loadedGroup`): A wird zur Kette ohne Farbe, B zu Gelb, C zu Rot. Ein unverknüpftes Seitenfenster steht als
 `FEST` (`PanelConfiguration.PINNED`) in der Datei. Der Chart einer Vorlage ist verknüpft wie alle anderen; nur neben einem Fenster, das
 führt, behält er das Instrument aus A als eigenes. Vor dem Login wartet jede Gruppe und jedes Fenster auf sein Instrument
@@ -265,6 +281,9 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `ClosePanel` | `panelId` | |
 | `UndockPanel` | `panelId`, `undocked` | Mehrmonitor: Panel in eigenes Fenster oder zurück |
 | `LinkPanel` | `panelId`, `group` oder null | Kette ohne Farbe (`FOKUS`), eine Farbe oder unverknüpft, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster); Instanz bleibt |
+| `OpenTab` | `panelId`, auf Wunsch `instrument` und `listing` | neuer Reiter ganz rechts und vorn; ohne Instrument verknüpft, mit einem behält er es |
+| `ShowTab` / `CloseTab` | `panelId`, `tabId` | holt einen Reiter nach vorn oder schließt ihn; geschlossene kommen mit `Strg+Z` zurück |
+| `LinkTab` | `panelId`, `tabId`, `group` oder null | wie `LinkPanel` für einen Reiter, auch einen dahinter; er behält dabei, was er zeigt |
 | `ShowTool` | `panelId` oder Art-Id, `visible` | Panel im Slot ein-/ausblenden; fehlende Einzelinstanz-Art wird im Standardslot geöffnet |
 | `MoveTool` | `panelId` oder Art-Id, Slot oder `CENTER`, `index` | dieselbe Instanz in einen Slot oder als Fenster in die Mitte |
 | `MovePanel` | `panelId`, `bounds` (x, y, Breite, Höhe) | Position und Größe des Panel-Fensters im Arbeitsbereich |
