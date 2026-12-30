@@ -24,6 +24,6 @@ public record SnapZone(double x, double y, double width, double height) {
         double top = y * areaHeight + gap;
         double w = Math.max(1, width * areaWidth - 2 * gap);
         double h = Math.max(1, height * areaHeight - 2 * gap);
-        return new PanelBounds(left, top, w, h);
+        return new PanelBounds(left, top, w, h, areaWidth, areaHeight);
     }
 }

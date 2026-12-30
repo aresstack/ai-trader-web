@@ -2,16 +2,10 @@ package com.aresstack.aitrader.analysis.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaStock;
 import com.aresstack.aitrader.application.research.history.DailyBar;
-import com.aresstack.aitrader.domain.Candle;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
 
 /**
  * The finished trading days of one security as plain arrays, with the lines several rules need. Every value at an
@@ -35,8 +29,6 @@ final class Course {
     final double[] sma200;
     final double[] atr;
     final double[] rsi;
-    private final Map<Class<?>, Object> shared = new HashMap<>();
-    private List<Candle> candles;
 
     private Course(List<DailyBar> bars) {
         this.bars = bars;
@@ -84,25 +76,6 @@ final class Course {
 
     LocalDate day(int index) {
         return bars.get(index).session();
-    }
-
-    /** The same days as candles, for the parts of the program that work on those. */
-    synchronized List<Candle> candles() {
-        if (candles == null) {
-            candles = bars.stream().map(bar -> new Candle(bar.session().atTime(12, 0).toInstant(ZoneOffset.UTC), bar.open(), bar.high(), bar.low(),
-                    bar.close(), bar.volume() == null ? BigDecimal.ZERO : bar.volume())).toList();
-        }
-        return candles;
-    }
-
-    /** Something several rules need and that takes a while, such as the recognised patterns; computed once. */
-    synchronized <T> T share(Class<T> type, Function<Course, T> compute) {
-        Object known = shared.get(type);
-        if (known == null) {
-            known = compute.apply(this);
-            shared.put(type, known);
-        }
-        return type.cast(known);
     }
 
     /** Index of the highest high from one day to another, both included; the later one of equals. */
