@@ -105,7 +105,7 @@ class ProductViewTest {
                 assertNull(fact(held, "Preis"));
 
                 ProductView turbo = views.get(1);
-                assertEquals("ohne Ende", fact(turbo, "Läuft bis"));
+                assertEquals("ohne Ende", fact(turbo, "Laufzeit"));
                 assertTrue(fact(turbo, "Knock-out").startsWith("90,00 € (−"), fact(turbo, "Knock-out"));
                 assertNull(fact(turbo, "Basispreis"), "the same as the barrier");
                 assertNotNull(fact(turbo, "Wert"), "the demo's depot holds it too");

@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.finder.FinderOption;
 import com.aresstack.aitrader.domain.finder.FinderQuery;
 import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CollapsibleSearchMask;
 import demo.ui.fx.ui.CompactComboBox;
@@ -23,6 +24,7 @@ import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.ui.ToggleIconButton;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.ui.ValueChip;
+import demo.ui.fx.watchlist.Stars;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -215,11 +217,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         takeOver.setId("finder-take-over");
         takeOver.setDisable(true);
         takeOver.setOnAction(event -> {
+            if (underlyingName.isEmpty()) return;
             MenuItem chart = new MenuItem("Basiswert im Chart anzeigen");
-            chart.setOnAction(ignored -> takeOverUnderlying(PanelKind.CHART));
-            MenuItem watchlist = new MenuItem("Basiswert zur Watchlist hinzufügen");
-            watchlist.setOnAction(ignored -> takeOverUnderlying(PanelKind.WATCHLIST));
-            takeOverMenu.getItems().setAll(chart, watchlist);
+            chart.setOnAction(ignored -> chartOfUnderlying());
+            InstrumentTransfer meant = underlyingInstrument != null ? InstrumentTransfer.of(underlyingInstrument) : InstrumentTransfer.byId(underlyingName, underlyingName);
+            takeOverMenu.getItems().setAll(chart, Stars.of(context).entry(workspace, meant));
             takeOverMenu.show(takeOver, Side.BOTTOM, 0, 0);
         });
         ContextMenu actionMenu = new ContextMenu();
@@ -274,11 +276,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         if (!id.isEmpty() && !name.isEmpty() && underlyingId.isEmpty()) setUnderlying(new FinderOption(id, name));
     }
 
-    /** The underlying goes on like any hit: into the chart as the group's selection or into the watchlist. */
-    private void takeOverUnderlying(PanelKind target) {
+    /** The underlying goes on like any hit: into the chart as the group's selection. */
+    private void chartOfUnderlying() {
         if (underlyingName.isEmpty()) return;
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText("Für Chart und Watchlist mit dem Broker verbinden.");
+            status.setText("Für den Chart mit dem Broker verbinden.");
             return;
         }
         context.worker().execute(() -> {
@@ -294,20 +296,6 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             Optional<Instrument> found = instrument;
             if (found.isEmpty()) {
                 Platform.runLater(() -> status.setText(underlyingName + ": beim Broker nicht gefunden."));
-                return;
-            }
-            if (target == PanelKind.WATCHLIST) {
-                try {
-                    Optional<Listing> listing = context.listingPreference().choose(found.get(), context.overview().listings(found.get()));
-                    if (listing.isEmpty()) {
-                        Platform.runLater(() -> status.setText("Kein Handelsplatz für " + found.get().name() + "."));
-                        return;
-                    }
-                    workspace.execute(new WorkspaceCommand.AddToWatchlist(null, found.get().name(), listing.get()));
-                    Platform.runLater(() -> status.setText(found.get().name() + " zur Watchlist hinzugefügt."));
-                } catch (RuntimeException failure) {
-                    Platform.runLater(() -> status.setText(failure.getMessage() == null ? "Handelsplätze nicht verfügbar." : failure.getMessage()));
-                }
                 return;
             }
             Platform.runLater(() -> {
@@ -414,7 +402,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         MenuItem open = new MenuItem("Im Chart anzeigen");
         open.setOnAction(event -> selected().ifPresent(hit -> select(hit, PanelKind.CHART)));
         MenuItem watch = new MenuItem("Zur Watchlist hinzufügen");
-        watch.setOnAction(event -> selected().ifPresent(this::addToWatchlist));
+        watch.setDisable(true);
         MenuItem order = new MenuItem("Order vorbereiten");
         order.setOnAction(event -> selected().ifPresent(hit -> select(hit, PanelKind.ORDER)));
         MenuItem browse = new MenuItem("Bei comdirect öffnen");
@@ -431,14 +419,19 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                         // Only an underlying that is known for certain goes into the plan; a first hit of several stays out.
                         shownUnderlying(true), status::setText)));
         menu.getItems().addAll(open, watch, order, new SeparatorMenuItem(), compare, toPlan, new SeparatorMenuItem(), browse);
+        // On which lists the hit stands is only known when it is asked for.
+        menu.setOnShowing(event -> menu.getItems().set(1, carried().map(hit -> Stars.of(context).entry(workspace, hit)).orElse(watch)));
         table.setContextMenu(menu);
         table.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) selected().ifPresent(hit -> select(hit, PanelKind.CHART));
         });
         // A hit goes into any instrument-bound window by drag-and-drop; the broker resolves it on drop.
-        demo.ui.fx.dnd.InstrumentDrag.source(table, () -> selected()
-                .filter(hit -> !hit.identifier().isBlank())
-                .map(hit -> demo.ui.fx.dnd.InstrumentTransfer.byId(hit.identifier(), hit.name())));
+        demo.ui.fx.dnd.InstrumentDrag.source(table, this::carried);
+    }
+
+    /** The marked hit by its number; the broker's record follows when it is needed. */
+    private Optional<InstrumentTransfer> carried() {
+        return selected().filter(hit -> !hit.identifier().isBlank()).map(hit -> InstrumentTransfer.byId(hit.identifier(), hit.name()));
     }
 
     private Optional<DerivativeHit> selected() {
@@ -879,31 +872,6 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument.get(), null));
                 }
             });
-        });
-    }
-
-    private void addToWatchlist(DerivativeHit hit) {
-        if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText("Für eine Watchlist mit Kursen mit dem Broker verbinden.");
-            return;
-        }
-        context.worker().execute(() -> {
-            Optional<Instrument> instrument = resolve(hit);
-            if (instrument.isEmpty()) {
-                Platform.runLater(() -> status.setText(hit.identifier() + ": beim Broker nicht gefunden."));
-                return;
-            }
-            try {
-                Optional<Listing> listing = context.listingPreference().choose(instrument.get(), context.overview().listings(instrument.get()));
-                if (listing.isEmpty()) {
-                    Platform.runLater(() -> status.setText("Kein Handelsplatz für " + instrument.get().name() + "."));
-                    return;
-                }
-                workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.get().name(), listing.get()));
-                Platform.runLater(() -> status.setText(instrument.get().name() + " zur Watchlist hinzugefügt."));
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> status.setText(failure.getMessage() == null ? "Handelsplätze nicht verfügbar." : failure.getMessage()));
-            }
         });
     }
 

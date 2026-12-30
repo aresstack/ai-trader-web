@@ -25,6 +25,8 @@
     -at-line-2: #b83280;
     -at-line-3: #0f9aa8;
     -at-line-4: #707010;
+    /* A star that holds for some of several lists, hatched in the 24 units of an icon. */
+    -at-favourite-partly: linear-gradient(from 1px 1px to 4.5px 4.5px, repeat, -at-favourite 0%, -at-favourite 50%, transparent 50%, transparent 100%);
     -at-icon: #444444;
     -at-icon-active: #000000;
     /* Chrome: metallic gradients for bars and rails */

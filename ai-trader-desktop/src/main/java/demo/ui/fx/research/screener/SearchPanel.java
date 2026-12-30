@@ -24,14 +24,14 @@ final class SearchPanel implements WorkspacePanel {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Screener");
     private final SearchView view;
     private final Supplier<ScreenerView> imported;
-    private final SearchPresentation presentation;
+    private final DetailPresentation presentation;
     private ScreenerView lists;
 
     /** @param imported builds the view of the lists from Finviz when it is asked for */
     SearchPanel(SearchView view, Supplier<ScreenerView> imported) {
         this.view = view;
         this.imported = imported;
-        this.presentation = new SearchPresentation(view);
+        this.presentation = new DetailPresentation(view.detail(), "Chart des ausgewählten Treffers", view::loading);
         root.getChildren().add(view);
         root.setMinSize(0, 0);
     }
