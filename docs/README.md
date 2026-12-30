@@ -69,7 +69,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Investmentanalyse: Hypothesen aufstellen, an Kursen messen, Meldung, wenn eine widerlegt ist; Verfahren und Berichtsspeicher](research/investmentanalyse.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
-- [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)
+- [Chartvorlagen: Aussehen eines Charts unter einem Namen, Vorgabe je Art von Wertpapier](architecture/chart-vorlagen.md)
 - [Index-Watchlists und Marktüberblick](architecture/index-watchlists.md)
 
 - [TBMX WebSocket – technische Implementierungsreferenz](analysis/tbmx-websocket-implementation.md)

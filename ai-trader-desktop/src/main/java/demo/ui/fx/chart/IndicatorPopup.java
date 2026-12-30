@@ -28,6 +28,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.stage.Popup;
 
@@ -37,6 +38,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * One compact popup for all indicators: a search field over the catalogue on top, the active
@@ -52,6 +54,8 @@ public final class IndicatorPopup extends Popup {
     private final List<IndicatorSpec> specs = new ArrayList<>();
     private Consumer<List<IndicatorSpec>> onChange = list -> { };
     private java.util.function.Predicate<IndicatorType> available = type -> true;
+    /** The colours in the picture; null for the usual ones. */
+    private Function<IndicatorSpec, Color> colours;
     private final VBox content = new VBox(6);
     /** Null where nothing offers templates. */
     private TemplateBar templates;
@@ -130,6 +134,11 @@ public final class IndicatorPopup extends Popup {
         catalogue.refresh();
     }
 
+    /** Which colour an indicator has in the picture, where the user can choose it. */
+    public void setColours(Function<IndicatorSpec, Color> of) {
+        colours = of;
+    }
+
     public void setOnChange(Consumer<List<IndicatorSpec>> handler) {
         onChange = handler == null ? list -> { } : handler;
     }
@@ -205,8 +214,9 @@ public final class IndicatorPopup extends Popup {
     }
 
     private void changed() {
-        rebuildActive();
+        // The chart first: it knows the colours.
         tell();
+        rebuildActive();
     }
 
     private void tell() {
@@ -225,7 +235,8 @@ public final class IndicatorPopup extends Popup {
 
     private HBox row(int index) {
         IndicatorSpec spec = specs.get(index);
-        Circle dot = new Circle(4, IndicatorColours.of(spec.type(), "value", 0));
+        int before = (int) specs.subList(0, index).stream().filter(other -> other.type() == spec.type()).count();
+        Circle dot = new Circle(4, colours == null ? IndicatorColours.of(spec.type(), "value", before) : colours.apply(spec));
         Label name = new Label(spec.type().shortName());
         name.getStyleClass().add("heading");
         name.setMinWidth(Region.USE_PREF_SIZE);

@@ -18,6 +18,7 @@ auftaucht. Kommentare, Namen im Code und englische Texte für Entwickler und Mod
 | **Rücklauf** (der Kurs kommt nach einem Ausbruch noch einmal zum alten Niveau zurück) | Rücktest | |
 | **Preisliste** (was die Bank für eine Order nimmt) | Gebührentarif, Preisverzeichnis | „Preis- und Leistungsverzeichnis“ als Name der Quelle |
 | **Fenster** | Panel | |
+| **Vorlage** (Aussehen eines Charts unter einem Namen) | Indikatorprofil | Suchwort |
 | **Suche** (nach Optionsscheinen und Zertifikaten) | Finder | Suchwort für die Einstellungen |
 | **comdirect** (woher Firmendaten und Suchtreffer kommen) | Informer | „Comdirect Informer“ als Name der Quelle |
 

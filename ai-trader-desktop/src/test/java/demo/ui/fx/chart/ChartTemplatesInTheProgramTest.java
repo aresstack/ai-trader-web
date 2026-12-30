@@ -31,6 +31,8 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.TextField;
+import javafx.scene.paint.Paint;
+import javafx.scene.shape.Circle;
 import javafx.stage.Popup;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
@@ -50,6 +52,7 @@ import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** In the running program: how a chart looks is kept under a name and given to others, and every kind of security may start with its own. */
@@ -153,6 +156,15 @@ class ChartTemplatesInTheProgramTest {
             fx(() -> ((Button) row.lookup("#chart-template-confirm")).fire());
             assertEquals(List.of("Eng", "Einige Tage", "Einige Wochen", "Mehrere Monate"), templates(program).all().stream().map(ChartTemplate::name).toList());
             assertEquals("Eng", onFx(() -> choice.getValue().name()), "the chart still looks like that one");
+
+            // One chosen in the menu of the chart settings is the one the row speaks of, and its lines have the colours of the chart.
+            fx(() -> entry(view, "Mehrere Monate").fire());
+            fx(() -> ((ButtonBase) view.lookup("#chart-indicators")).fire());
+            assertEquals("Mehrere Monate", onFx(() -> choice.getValue().name()));
+            assertNotEquals("Der Chart weicht davon ab.", onFx(() -> contents(row)));
+            List<Paint> dots = onFx(() -> all(row.getParent(), Circle.class).map(Circle::getFill).toList());
+            assertEquals(3, dots.size(), "the volume and two averages");
+            assertEquals(3, Set.copyOf(dots).size(), "each in its own colour");
         }
     }
 

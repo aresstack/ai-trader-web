@@ -368,6 +368,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorButton.setId("chart-indicators");
         indicatorPopup.setOnChange(this::indicatorsChanged);
         indicatorPopup.setAvailable(this::available);
+        indicatorPopup.setColours(this::indicatorColour);
         indicatorButton.setOnAction(event -> {
             loadFundamentals(false);
             indicatorPopup.show(indicatorButton, List.copyOf(indicators));
@@ -2206,6 +2207,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         DailyKey key = fits ? dailyKey : new DailyKey(listing, first.minusDays(14), readOn);
         if (!fits) dailyCandles = List.of();
         dailyKey = key;
+        // The trend is told from the same candles over more years: what was read for it is not asked for again.
+        List<com.aresstack.aitrader.domain.Candle> known = trend.days(listing, readOn, key.from());
+        if (!known.isEmpty()) {
+            dailyLoading = false;
+            dailyCandles = known;
+            return known;
+        }
         dailyLoading = true;
         Thread loader = new Thread(() -> {
             List<com.aresstack.aitrader.domain.Candle> days = List.of();

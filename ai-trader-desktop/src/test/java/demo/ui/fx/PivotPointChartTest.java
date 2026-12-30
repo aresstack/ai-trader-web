@@ -83,8 +83,8 @@ class PivotPointChartTest {
             @Override public boolean isConnected() { return online; }
             @Override public void close() { online = false; }
         };
-        HistoricalChartView[] view = new HistoricalChartView[1];
-        Stage[] stage = new Stage[1];
+        HistoricalChartView[] view = new HistoricalChartView[2];
+        Stage[] stage = new Stage[2];
         try {
             ConnectionController connection = onFx(() -> {
                 ConnectionController created = new ConnectionController(broker);
@@ -126,12 +126,29 @@ class PivotPointChartTest {
             onFx(() -> { callbacks.get(callbacks.size() - 1).accept(snapshot); return null; });
             await(() -> onFx(chart::indicators).isEmpty() ? null : Boolean.TRUE);
             assertEquals(1, dailyRequests.stream().filter(request -> request.startDate().isAfter(year)).count());
-            assertTrue(dailyRequests.size() <= 2, () -> "asked " + dailyRequests);
+            // A second chart of the same security takes the days that were read for the trend: nothing is asked for again.
+            await(() -> onFx(() -> view[0].trend().readings()).isEmpty() ? null : Boolean.TRUE);
+            int streams = callbacks.size();
+            onFx(() -> {
+                view[1] = new HistoricalChartView(overview, connection);
+                stage[1] = new Stage();
+                stage[1].setScene(new Scene(view[1], 900, 600));
+                stage[1].show();
+                view[1].applySettings(view[0].settings());
+                view[1].openEntry(new WatchlistEntry("Synthetik", LISTING));
+                return null;
+            });
+            await(() -> callbacks.size() > streams ? Boolean.TRUE : null);
+            onFx(() -> { callbacks.get(callbacks.size() - 1).accept(snapshot); return null; });
+            CandleChart second = onFx(() -> (CandleChart) view[1].lookup("#chart-plot"));
+            assertEquals(pivot, await(() -> onFx(second::indicators).stream().findFirst()
+                    .filter(found -> !Double.isNaN(found.line("pivot").orElseThrow().at(0))).orElse(null)).line("pivot").orElseThrow().at(39), 1e-9);
+            assertEquals(2, dailyRequests.size(), () -> "asked " + dailyRequests);
             onFx(() -> { view[0].applyCss(); view[0].layout(); UiPreview.write(view[0], "chart-pivot-points-dark.png"); return null; });
         } finally {
             onFx(() -> {
-                if (view[0] != null) view[0].close();
-                if (stage[0] != null) stage[0].close();
+                for (HistoricalChartView one : view) if (one != null) one.close();
+                for (Stage one : stage) if (one != null) one.close();
                 return null;
             });
         }

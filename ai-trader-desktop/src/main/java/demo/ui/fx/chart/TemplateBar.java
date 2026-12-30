@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.chart.template.ChartTemplates;
 import com.aresstack.aitrader.application.chart.template.ChartedKind;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -100,7 +101,7 @@ public final class TemplateBar extends VBox implements AutoCloseable {
         save.setId("chart-template-save");
         save.setOnAction(event -> create());
         more.setId("chart-template-more");
-        more.setOnAction(event -> {
+        AdvisorMay.open(more, this::actionItems).setOnAction(event -> {
             actions.getItems().setAll(actionItems());
             actions.show(more, Side.BOTTOM, 0, 2);
         });
@@ -171,15 +172,16 @@ public final class TemplateBar extends VBox implements AutoCloseable {
         }
     }
 
-    /** The templates again, with the one the chart looks like, else the one chosen last. */
+    /** The templates again, with the one the chart looks like, else the one chosen last: that one is still looked after. */
     public void refresh() {
         updating = true;
         try {
             List<ChartTemplate> all = offered(templates);
             choice.getItems().setAll(all);
             ChartSettings now = chart.now();
-            ChartTemplate chosen = all.stream().filter(template -> template.id().equals(selectedId)).findFirst()
-                    .or(() -> all.stream().filter(template -> part(template).matches(now)).findFirst()).orElse(null);
+            ChartTemplate last = all.stream().filter(template -> template.id().equals(selectedId)).findFirst().orElse(null);
+            ChartTemplate chosen = last != null && part(last).matches(now) ? last
+                    : all.stream().filter(template -> part(template).matches(now)).findFirst().orElse(last);
             selectedId = chosen == null ? null : chosen.id();
             choice.setValue(chosen);
             String told = chosen == null ? "" : part(chosen).matches(now) ? TemplateText.of(chosen) : "Der Chart weicht davon ab.";
