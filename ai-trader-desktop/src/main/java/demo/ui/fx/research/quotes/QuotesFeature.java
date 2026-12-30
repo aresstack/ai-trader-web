@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.local.quotes.JsonQuoteChoices;
 import com.aresstack.aitrader.adapter.local.quotes.JsonSpreadMemory;
 import com.aresstack.aitrader.application.exchanges.QuoteChoices;
 import com.aresstack.aitrader.application.exchanges.SpreadMemory;
+import com.aresstack.aitrader.application.exchanges.VenueHistories;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.research.ResearchSetup;
@@ -26,6 +27,7 @@ public final class QuotesFeature {
         Path folder = setup.folder("quotes");
         setup.services().provide(QuoteChoices.class, new QuoteChoices(new JsonQuoteChoices(folder.resolve("choices.json")), setup.environment().worker()));
         setup.services().provide(SpreadMemory.class, new SpreadMemory(new JsonSpreadMemory(folder.resolve("spreads.json")), setup.environment().worker()));
+        setup.services().provide(VenueHistories.class, new VenueHistories((venue, request) -> setup.context().overview().history(venue, request).candles(), setup.environment().clock()));
         setup.views().panel(PanelKind.QUOTE_SOURCES, PriceSourcesPanel::create);
         setup.views().section("quotes", PriceSourcesPanel.TITLE, 500, (context, workspace) -> {
             PriceSourcesPanel panel = PriceSourcesPanel.create(null, context, workspace);

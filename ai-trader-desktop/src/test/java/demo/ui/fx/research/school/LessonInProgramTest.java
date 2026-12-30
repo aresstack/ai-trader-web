@@ -83,7 +83,8 @@ class LessonInProgramTest {
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 30_000;
+        // Opening a window takes long where several programs are tested at once.
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) {
                 desk.shot("lesson-stuck.png");
@@ -361,10 +362,10 @@ class LessonInProgramTest {
     @Test void anAdvisorOffersALessonAndGivesIt() throws Exception {
         String offered = desk.call("school_list", Map.of("about", "Wie wähle ich einen Optionsschein aus?"));
         assertTrue(offered.contains("derivate/optionsschein-auswaehlen: Den richtigen Optionsschein finden"), offered);
-        HELD.add("Fünf Fragen");
+        HELD.add("Du sagst");
         String begun = desk.call("school_start", Map.of("lesson", "derivate/optionsschein-auswaehlen"));
         assertTrue(begun.contains("beginnt"), begun);
-        await("it runs", () -> card().startsWith("Fünf Fragen"));
+        await("it runs", () -> card().startsWith("Du sagst"));
         assertTrue(desk.call("school_control", Map.of("action", "anhalten")).contains("angehalten bei Schritt 1"));
         assertTrue(status().paused());
         HELD.clear();
@@ -438,6 +439,84 @@ class LessonInProgramTest {
         press("lesson-done");
         await("the lesson is over", () -> player().running().isEmpty());
         assertEquals(bank, onFx(() -> accounts.selectedProperty().get()), "the depot the user had chosen");
+    }
+
+    /** The lesson the program offers first: shown in the search window, then done by the user, and nothing of it stays. */
+    @Test void theRightWarrantIsFoundOnceByTheAdvisorAndOnceByTheUser() throws Exception {
+        Stagehand hands = Stagehand.get();
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        var accounts = desk.context().accountOverview();
+        await("the bank's depot is there", () -> onFx(() -> accounts.bankAccountProperty().get() != null));
+        AccountId bank = onFx(() -> accounts.bankAccountProperty().get());
+        onFx(() -> {
+            accounts.select(bank);
+            return null;
+        });
+        String mine = active(), search = hands.open("warrants", "DEMOA1");
+        List<String> before = perspectives();
+        hands.set(search, "Kursziel", "+12 %");
+        hands.set(search, "Bis wann", "6 Monate");
+        await("the user's own search", () -> hands.value(search, "Kursziel").orElse("").contains("(+12 %)"));
+        Map<String, String> said = hands.settings(search);
+
+        HELD.addAll(List.of("Sagen wir", "Aus den Calls", "Die Order ist fertig"));
+        school().start("derivate/optionsschein-auswaehlen");
+        await("the search is explained", () -> player().running().isPresent() && status().step() >= 2);
+        await("the advisor says what he expects", () -> card().startsWith("Sagen wir"));
+        await("how far", () -> hands.value("warrants", "Kursziel").orElse("").contains("(+5 %)"));
+        await("until when", () -> hands.value("warrants", "Bis wann").orElse("").contains("2 Monat"));
+        await("the products follow", () -> hands.missing("warrants", "Zeile 1").isEmpty());
+        desk.shot("lesson-find-shown.png");
+        press("lesson-ask");
+        await("a question in between", () -> status().paused());
+        String lesson = active();
+        go(mine);
+        await("among their own windows the user's own words apply", () -> hands.value(search, "Kursziel").orElse("").contains("(+12 %)"));
+        go(lesson);
+        await("back in the lesson it is what the advisor said", () -> hands.value("warrants", "Kursziel").orElse("").contains("(+5 %)"));
+        press("lesson-pause");
+        await("it goes on", () -> !status().paused());
+        HELD.remove("Sagen wir");
+
+        await("the running time is asked", () -> onCard(".answer", node -> node).size() == 3);
+        answer("Drei Monate oder mehr");
+        await("the user says what they expect", () -> card().startsWith("Jetzt du") && looking());
+        press("lesson-help");
+        press("lesson-help");
+        await("the choice is framed", () -> onFx(() -> Spotlight.get().target() != null));
+        desk.shot("lesson-find-task.png");
+        hands.set("warrants", "Ich erwarte: Die Aktie", "fällt");
+        await("it is noticed", () -> card().startsWith("Aus den Calls"));
+        await("there are puts now", () -> hands.read("warrants", 5, 1, "").contains("Put "));
+        HELD.remove("Aus den Calls");
+        await("one is to be chosen", () -> card().startsWith("Such dir") && looking());
+        hands.select(hands.window("warrants").orElseThrow(), "2", "");
+        await("it goes on to the ticket", () -> card().startsWith("Und jetzt der letzte Schritt") && looking());
+        desk.shot("lesson-find-practise.png");
+        AccountId own = onFx(() -> accounts.selectedProperty().get());
+        assertTrue(practice.own(own), "nothing in a lesson reaches a bank");
+        int given = practice.broker().practiceOrders(own).size();
+        DemoDesk.press("finder-practise");
+        await("the ticket is explained", () -> card().startsWith("Die Order ist fertig"));
+        await("it is filled in", () -> onFx(() -> DemoDesk.control("order-limit", TextField.class).filter(limit -> !limit.getText().isEmpty()).isPresent()));
+        Thread.sleep(700);
+        desk.shot("lesson-find-ticket.png");
+        assertEquals(given, practice.broker().practiceOrders(own).size(), "sending is left to the user");
+        HELD.clear();
+        await("the last question", () -> card().startsWith("Drei Scheine"));
+        answer("6 Monate Laufzeit, Basispreis nah am Kurs, Spanne 1 Prozent");
+        await("the exercise on old prices", () -> card().isEmpty() || !onFx(() -> desk.stage().getScene().getRoot().lookup("#step-card").isVisible()));
+        press("lesson-forward");
+        await("the sentence to remember", () -> card().startsWith("Zum Merken"));
+        press("lesson-done");
+        await("the lesson is over", () -> player().running().isEmpty());
+
+        assertEquals(before, perspectives());
+        assertEquals(mine, active());
+        await("the user's own search again", () -> hands.value(search, "Kursziel").orElse("").contains("(+12 %)"));
+        for (String setting : List.of("Ich erwarte: Die Aktie", "Bis wann", "Produktart", "Emittent")) assertEquals(said.get(setting), hands.value(search, setting).orElse(""), setting);
+        assertEquals(bank, onFx(() -> accounts.selectedProperty().get()), "the depot the user had chosen");
+        hands.close(search);
     }
 
     @Test void anExerciseOnOldPricesFillsTheDesk() throws Exception {

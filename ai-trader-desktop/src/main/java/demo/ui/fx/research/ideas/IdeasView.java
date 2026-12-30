@@ -116,7 +116,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     private final AtomicBoolean told = new AtomicBoolean();
     private boolean closed;
 
-    IdeasView(DesktopContext context, FxWorkspace workspace, IdeasDesk desk, Clock clock) {
+    IdeasView(DesktopContext context, FxWorkspace workspace, IdeasDesk desk, DebateDesk debates, Clock clock) {
         this.context = context;
         this.desk = desk;
         this.clock = clock;
@@ -149,7 +149,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
             }
         });
         detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper, desk::atStop,
-                new MarketProducts(ideas, () -> context.research().findOr(SecurityStatistics.class, SecurityStatistics.none())));
+                new MarketProducts(ideas, () -> context.research().findOr(SecurityStatistics.class, SecurityStatistics.none())), debates);
         detail.setOnAside(this::putAside);
         balance = new BalanceView(this::today, this::profile, (source, choice) -> {
             ideas.choose(source, choice);

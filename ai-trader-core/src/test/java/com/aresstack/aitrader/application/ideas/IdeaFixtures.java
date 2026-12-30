@@ -111,7 +111,7 @@ public final class IdeaFixtures {
     }
 
     /** Markets held in memory; bars can be changed between two runs. */
-    static final class Markets implements IdeaMarkets {
+    static class Markets implements IdeaMarkets {
         final Map<String, List<DailyBar>> bars = new HashMap<>();
         final Map<String, IdeaSecurity> securities = new LinkedHashMap<>();
         List<DailyBar> index = List.of();
