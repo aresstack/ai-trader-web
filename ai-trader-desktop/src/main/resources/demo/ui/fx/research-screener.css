@@ -1,11 +1,12 @@
 /* Styles of the research feature 'screener'. Loaded after aitrader.css and trading.css. */
-.search-view { -fx-background-color: -at-surface; }
-.search-view .search-bar { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
-.search-view .search-bar .progress-bar > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 3; }
-.search-view .search-bar .progress-bar > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-padding: 3; }
-.search-view .search-split { -fx-background-color: -at-surface; -fx-padding: 0; -fx-background-insets: 0; }
-.search-view .search-split > .split-pane-divider { -fx-background-color: -at-border; -fx-padding: 0 0.5 0 0.5; }
-.search-view .search-split:vertical > .split-pane-divider { -fx-padding: 0.5 0 0.5 0; }
+/* What all windows about whole markets have in common: the bar with the market, how current it is, the divided area below. */
+.market-view { -fx-background-color: -at-surface; }
+.market-view .market-bar { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.market-view .market-bar .progress-bar > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 3; }
+.market-view .market-bar .progress-bar > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-padding: 3; }
+.market-view .market-split { -fx-background-color: -at-surface; -fx-padding: 0; -fx-background-insets: 0; }
+.market-view .market-split > .split-pane-divider { -fx-background-color: -at-border; -fx-padding: 0 0.5 0 0.5; }
+.market-view .market-split:vertical > .split-pane-divider { -fx-padding: 0.5 0 0.5 0; }
 
 /* The searches: name, new hits, all hits. */
 .search-list { -fx-padding: 4 0; }
