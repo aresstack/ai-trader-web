@@ -22,9 +22,12 @@ Unternehmenspanel; sie erscheint beim nächsten Start als eigener Reiter.
 
 ![Indizes](screenshots/app-metal-indices.png)
 
-Oben der Katalog mit Filter, unten die Mitglieder des gewählten Index mit Stand und Status.
-Das Aktualisieren-Symbol öffnet ein Menü (Katalog, gewählter Index, alle Indizes); die
-Erhebung läuft im Hintergrund und braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
+Oben der Katalog mit Filter, unten die Mitglieder des gewählten Index. „Werte“ nennt, wie viele
+Mitglieder bekannt sind; „4 von 575“ steht dort nur, wenn Comdirect wirklich nur einen Teil
+nennt, und „–“, wenn Comdirect für diesen Index gar keine Mitglieder nennt (zum Beispiel MSCI
+World). Von welchem Tag die Liste ist, sagt der Hinweis an der Zeile. Alle Listen erneuern sich
+jede Woche von selbst, solange das Programm läuft, auch ohne dass jemand den Index öffnet; das
+Aktualisieren-Symbol liest nur früher. Die Erhebung braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
 es über die Brokersuche auf und macht es zur Auswahl der Gruppe A (Chart, Nachrichten,
 Unternehmen, Analysten folgen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
 der Broker kennt; die Statuszeile nennt, wie viele aufgelöst wurden. Für beides ist die

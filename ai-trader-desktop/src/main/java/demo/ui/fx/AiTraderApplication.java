@@ -260,6 +260,8 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.trading.TradingActions.install(context, fxPerspectives::active);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
+        // Their members, and those of every other index, are read again every week without anybody asking.
+        if (!demoMode) demo.ui.fx.informer.MarketDataUpdates.keepCurrent(context);
         // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
         // Before the windows are built: the advisor window shows the conversations kept from earlier runs.
         if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
