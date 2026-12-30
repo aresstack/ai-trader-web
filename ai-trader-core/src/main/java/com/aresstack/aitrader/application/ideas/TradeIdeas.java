@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -46,6 +48,8 @@ import java.util.function.Supplier;
 public final class TradeIdeas {
     /** Securities looked at closely in one run. */
     static final int SHORTLIST = 30;
+    /** So long a proposal waits for a run that is under way. */
+    private static final Duration PATIENCE = Duration.ofSeconds(20);
     private static final String BOARD = "board";
     private static final String CHOICES = "sources";
 
@@ -153,6 +157,11 @@ public final class TradeIdeas {
         return parts.authorName().apply(id);
     }
 
+    /** Whether a run looks at this security at all, with the markets the user has chosen. */
+    public boolean covers(IdeaSecurity security) {
+        return parts.markets().securities(preferences()).stream().anyMatch(security::same);
+    }
+
     /** All idea sources with their results, in the order of the application. */
     public List<SourceInfo> sources() {
         IdeaResults results = results();
@@ -190,7 +199,7 @@ public final class TradeIdeas {
     /** Takes a {@link #putAside} back; the idea returns to the board when it still fits there. */
     public Optional<IdeaEntry> showAgain(String id) {
         Optional<IdeaEntry> changed = book.showAgain(id);
-        changed.filter(entry -> IdeaFollower.followable(entry.idea(), entry.outcome(), IdeaSelection.RATIO)).ifPresent(entry -> {
+        changed.filter(entry -> IdeaFollower.followable(entry.idea(), entry.outcome(), IdeaSelection.RATIO) && !held(board.positions(), entry)).ifPresent(entry -> {
             List<IdeaEntry> buy = new ArrayList<>(board.buy());
             if (buy.stream().noneMatch(known -> known.idea().id().equals(id))) buy.add(entry);
             buy.sort(Comparator.comparingInt((IdeaEntry one) -> one.idea().points()).reversed());
@@ -283,7 +292,7 @@ public final class TradeIdeas {
         for (IdeaEntry entry : book.entries()) {
             if (!entry.open()) continue;
             running.add(entry.idea().openKey());
-            boolean wantedStill = entry.idea().direction() == IdeaDirection.RISING || preferences.falling();
+            boolean wantedStill = (entry.idea().direction() == IdeaDirection.RISING || preferences.falling()) && !held(positions, entry);
             if (!entry.hidden() && wantedStill && IdeaFollower.followable(entry.idea(), entry.outcome(), IdeaSelection.RATIO)) {
                 contenders.add(IdeaSelection.Contender.standing(entry));
             }
@@ -304,8 +313,12 @@ public final class TradeIdeas {
         List<IdeaSelection.Contender> best = IdeaSelection.choose(contenders);
         Map<String, TradeIdea> complete = withProducts(best.stream().filter(IdeaSelection.Contender::fresh).map(chosen -> chosen.entry().idea()).toList(),
                 stocks, preferences);
+        // The search for products takes a while; what the user put aside meanwhile stays away.
+        Set<String> hidden = new HashSet<>();
+        for (IdeaEntry entry : book.entries()) if (entry.hidden()) hidden.add(entry.idea().id());
         for (IdeaSelection.Contender chosen : best) {
             IdeaEntry entry = chosen.fresh() ? IdeaEntry.open(complete.get(chosen.entry().idea().id())) : chosen.entry();
+            if (hidden.contains(entry.idea().id())) continue;
             if (!chosen.fresh() || book.write(entry.idea())) buy.add(entry);
         }
         Set<String> shown = new HashSet<>(buy.stream().map(entry -> entry.idea().security().key()).toList());
@@ -471,18 +484,33 @@ public final class TradeIdeas {
 
     /**
      * Enters somebody else's idea into the book, after the same exclusions and the same count of points as every
-     * other. What the rules know about the security, for and against, is taken into account.
+     * other. What the rules know about the security, for and against, is taken into account. Waits for a run that is
+     * under way, so that neither overwrites what the other found.
      */
     public Verdict propose(IdeaProposal proposal) {
+        boolean alone = false;
+        try {
+            alone = run.tryLock(PATIENCE.toMillis(), TimeUnit.MILLISECONDS);
+            return check(proposal);
+        } catch (InterruptedException given) {
+            Thread.currentThread().interrupt();
+            return new Verdict(null, "Der Vorschlag wurde abgebrochen.");
+        } finally {
+            if (alone) run.unlock();
+        }
+    }
+
+    private Verdict check(IdeaProposal proposal) {
         IdeaSecurity security = proposal.security();
+        IdeaPreferences preferences = parts.preferences().get();
+        if (proposal.direction() == IdeaDirection.FALLING && !preferences.falling()) return new Verdict(null, "Unter „Mein Handel“ sind nur steigende Kurse gewählt.");
         if (book.open(security).filter(entry -> entry.idea().direction() == proposal.direction()).isPresent()) {
             return new Verdict(null, "Zu " + security.name() + " läuft schon eine Idee.");
         }
         Optional<IdeaStock> stock = load(security).filter(known -> known.size() > 0);
         if (stock.isEmpty()) return new Verdict(null, "Zu " + security.name() + " sind keine Tageskurse bekannt.");
-        IdeaPreferences preferences = parts.preferences().get();
         IdeaSelection.Context context = context(parts.clock().instant(), new IdeaPreferences(preferences.markets(), preferences.ownLists(),
-                Set.of(proposal.horizon()), preferences.product(), preferences.falling()), List.of());
+                Set.of(proposal.horizon()), preferences.product(), preferences.falling()), board.positions().stream().map(PositionAdvice::position).toList());
         Candidate.Builder lead = Candidate.lead(IdeaProposal.SOURCE, security, proposal.direction(), proposal.horizon()).lapses(proposal.lapses());
         proposal.reasons().forEach(lead::because);
         proposal.objections().forEach(lead::but);
@@ -531,9 +559,14 @@ public final class TradeIdeas {
                 board.candidates(), board.notes());
     }
 
+    /** What the user holds by now is nothing to buy any more; the idea is followed to its end in the book all the same. */
     private static IdeaBoard withPositions(IdeaBoard board, List<PositionAdvice> positions) {
-        return new IdeaBoard(board.computedAt(), board.session(), board.buy(), positions, board.watch(), board.refused(), board.looked(),
-                board.candidates(), board.notes());
+        return new IdeaBoard(board.computedAt(), board.session(), board.buy().stream().filter(entry -> !held(positions, entry)).toList(), positions, board.watch(),
+                board.refused(), board.looked(), board.candidates(), board.notes());
+    }
+
+    private static boolean held(List<PositionAdvice> positions, IdeaEntry entry) {
+        return positions.stream().anyMatch(advice -> advice.position().security().same(entry.idea().security()));
     }
 
     private static IdeaBoard withoutHidden(IdeaBoard board, IdeaEntry hidden) {

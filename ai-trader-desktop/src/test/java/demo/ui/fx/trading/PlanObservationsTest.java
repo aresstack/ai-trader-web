@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 import static demo.ui.fx.trading.FxHarness.onFx;
+import static demo.ui.fx.trading.TradePlanFeeCaseTest.enter;
 import static demo.ui.fx.trading.TradePlanFeeCaseTest.fire;
 import static demo.ui.fx.trading.TradePlanFeeCaseTest.text;
 import static demo.ui.fx.trading.TradePlanFeeCaseTest.type;
@@ -117,13 +118,14 @@ class PlanObservationsTest {
             onFx(() -> {
                 TradingActions.planFor(fx.context, fx.workspace, TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING,
                         "Demo-Meldung: Auftragseingang unter Erwartung", "Demo-Agentur", NOW.minus(Duration.ofHours(1)));
-                assertTrue(text(view, "#obs-hint").startsWith("Mit dem Anlegen des Plans wird festgehalten"));
-                type(view, "#plan-overreaction", "Kursrückgang größer als die gemeldete Abweichung");
-                type(view, "#plan-assumption", "Auftragsbestand und Marge unverändert");
-                type(view, "#plan-invalidation", "Prognose für das Gesamtjahr wird gesenkt");
-                type(view, "#plan-move", "5");
-                type(view, "#plan-deadline", "23.03.2026");
+                // Before the plan is kept there is nothing to look at, and the word for the page says why.
+                view.details().turnTo(PlanDetails.Page.OBSERVATIONS);
+                assertFalse(view.details().shows(PlanDetails.Page.OBSERVATIONS));
+                enter(view, "#plan-entry", "100");
+                enter(view, "#plan-stop", "96");
+                enter(view, "#plan-target", "108");
                 fire(view, "#plan-save");
+                view.details().turnTo(PlanDetails.Page.OBSERVATIONS);
                 return null;
             });
             onFx(() -> {
@@ -131,12 +133,10 @@ class PlanObservationsTest {
                 List<PlanObservation> held = view.observations().observations();
                 assertEquals(List.of(Kind.NEWS, Kind.EVENT), held.stream().map(PlanObservation::kind).toList());
                 assertEquals("Nachricht: Demo-Meldung: Auftragseingang unter Erwartung", text(view, "#obs-0-text"));
-                assertTrue(text(view, "#obs-0-origin").startsWith("Quelle: Demo-Agentur · Datenstand: 02.03.2026"), text(view, "#obs-0-origin"));
-                String origin = text(view, "#obs-1-origin");
-                assertTrue(origin.contains("Quelle: Demo-Kalender"), origin);
-                assertTrue(origin.contains("Termin damals: 12.03.2026"), origin);
-                assertTrue(origin.contains("geschätzt"), origin);
-                assertTrue(origin.contains("in Planversion 1"), origin);
+                assertEquals("Demo-Agentur · Stand vom 02.03.2026", text(view, "#obs-0-origin"));
+                String date = text(view, "#obs-1-text");
+                assertTrue(date.contains("12.03.2026") && date.contains("geschätzt"), date);
+                assertEquals("Demo-Kalender · Stand vom 02.03.2026", text(view, "#obs-1-origin"));
                 assertEquals(null, view.lookup("#obs-1-change-0"));
 
                 // An own note with its source.
@@ -146,19 +146,19 @@ class PlanObservationsTest {
                 assertEquals(3, view.observations().observations().size());
                 return null;
             });
-            String before = onFx(() -> text(view, "#obs-1-origin"));
+            String before = onFx(() -> text(view, "#obs-1-text"));
 
             // The source moves the date after the plan was made.
             calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(planned.plusDays(7), MarketPhase.AFTER_CLOSE),
                     EventStatus.CONFIRMED, EventSource.of("Demo-Kalender", NOW.plus(Duration.ofHours(1))))));
             onFx(() -> {
-                view.showInstrument(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
+                look(view);
                 return null;
             });
             onFx(() -> {
-                assertEquals(before, text(view, "#obs-1-origin"));
+                assertEquals(before, text(view, "#obs-1-text"));
                 String change = text(view, "#obs-1-change-0");
-                assertTrue(change.startsWith("Seit der Planung geändert, bemerkt am "), change);
+                assertTrue(change.startsWith("Geändert: "), change);
                 assertTrue(change.contains("Termin jetzt: 19.03.2026"), change);
                 assertTrue(change.contains("(bei der Planung: 12.03.2026"), change);
                 assertTrue(view.lookup("#obs-1-change-0").getStyleClass().contains("plan-observation-change"));
@@ -166,7 +166,7 @@ class PlanObservationsTest {
                 assertTrue(held.knownDate().startsWith("12.03.2026"), held.knownDate());
                 assertEquals(NOW.minus(Duration.ofHours(3)), held.dataAsOf());
                 // Looking again adds nothing while nothing moved.
-                view.showInstrument(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
+                look(view);
                 assertEquals(1, view.observations().observations().get(1).changes().size());
                 return null;
             });
@@ -177,5 +177,11 @@ class PlanObservationsTest {
             });
             assertTrue(Files.exists(home.resolve("trading/desktop/plan-observations-demo.json")));
         }
+    }
+
+    /** Comes back to the page, which looks again at what is known now. */
+    private static void look(TradePlanView view) {
+        view.details().turnTo(PlanDetails.Page.HISTORY);
+        view.details().turnTo(PlanDetails.Page.OBSERVATIONS);
     }
 }

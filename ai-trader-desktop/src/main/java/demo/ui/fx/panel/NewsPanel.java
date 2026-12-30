@@ -1,5 +1,6 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -98,7 +99,9 @@ final class NewsPanel implements WorkspacePanel {
         items.addAll(view.exportOptions());
         List<MenuItem> sources = view.sourceOptions();
         if (!sources.isEmpty()) {
-            items.add(new SeparatorMenuItem());
+            MenuItem delivering = new MenuItem("Datenquellen öffnen");
+            delivering.setOnAction(event -> tradingWorkspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.DATA_SOURCES)));
+            items.addAll(List.of(new SeparatorMenuItem(), delivering));
             items.addAll(sources);
         }
         return items;
