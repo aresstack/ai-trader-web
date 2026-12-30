@@ -1,0 +1,33 @@
+{
+  "id": "programm/erste-schritte",
+  "title": "Ein erster Rundgang",
+  "minutes": 3,
+  "advisor": "handel",
+  "opening": "Ich zeige dir in drei Minuten, wo du was findest.",
+  "steps": [
+    { "say": "Das hier ist ein Chart. Er zeigt, wie sich ein Kurs bewegt hat, und daneben siehst du immer mehrere Fenster gleichzeitig.",
+      "do": [ { "open": { "window": "chart" } } ] },
+    { "say": "Jede Kerze steht für einen Zeitraum, zum Beispiel für fünf Minuten. Die letzte Kerze ganz rechts ist die, die gerade entsteht.",
+      "do": [ { "draw": { "what": "letzte-kerze", "text": "jetzt" } } ] },
+    { "say": "Unter der Kerze kannst du dir Hilfslinien einblenden, etwa das Volumen. Das sind die gehandelten Stücke.",
+      "do": [ { "indicator": { "name": "volume" } } ] },
+    { "say": "Werte, die dich interessieren, sammelst du in der Watchlist. Ein Klick auf eine Zeile, und die Fenster an der Seite folgen.",
+      "do": [ { "open": { "window": "watchlist" } }, { "point": { "window": "watchlist", "target": "1" } } ] },
+    { "task": "Jetzt du: Klick in der Watchlist auf irgendeinen Wert.",
+      "until": { "selected": { "window": "watchlist" } },
+      "hint": "Die Watchlist ist die Liste mit den Kursen. Ein einfacher Klick auf eine Zeile genügt." },
+    { "say": "Was am Markt insgesamt los ist, steht in der Marktübersicht. Da siehst du auf einen Blick, ob der Wind von vorn oder von hinten kommt.",
+      "do": [ { "open": { "window": "indices" } } ] },
+    { "ask": "Du willst wissen, ob heute alles fällt oder nur deine Aktie. Wo schaust du nach?",
+      "choices": [ "In der Marktübersicht", "Im Orderfenster", "In der Watchlist" ],
+      "right": 0,
+      "because": [ "Genau. Fallen die Indizes mit, liegt es am Markt und nicht an deiner Firma.",
+                   "Im Orderfenster gibst du Aufträge auf. Über den Markt sagt es nichts.",
+                   "Die Watchlist zeigt nur, was du selbst hineingelegt hast. Der ganze Markt steht in der Marktübersicht." ] },
+    { "say": "Und wenn du einmal nicht weiterweißt, drück die Taste F eins. Dann bekommst du die Hilfe zu dem Fenster, in dem du gerade bist." }
+  ],
+  "remember": "Chart, Watchlist und Marktübersicht reichen für den Anfang. Für alles andere drückst du F eins.",
+  "next": [ "derivate/optionsschein-auswaehlen" ],
+  "terms": [ "Kerze", "Watchlist", "Volumen" ],
+  "asOf": "2026-12-30"
+}
