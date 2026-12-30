@@ -649,7 +649,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
             Answer found = answer(instrument, online);
             Platform.runLater(() -> {
                 // Whoever has asked about another one meanwhile, or picked a row, does not want this one any more.
-                if (!closed && asking && asked == instrument) answered(found, online);
+                if (!closed && asking && asked == instrument) answered(found);
             });
         });
     }
@@ -669,7 +669,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         }
     }
 
-    private void answered(Answer found, boolean online) {
+    private void answered(Answer found) {
         asking = false;
         if (found.fall() != null) {
             // A fall that stands in the list is looked at over the span of the list.

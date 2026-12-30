@@ -425,7 +425,7 @@ class PullbackWindowTest {
         await("it rests", () -> onFx(view::resting));
 
         // Back again it stands there at once, and nothing goes away while the prices are read anew.
-        desk.run(new WorkspaceCommand.ActivatePerspective("market"));
+        desk.run(new WorkspaceCommand.ActivatePerspective(DemoDesk.DESK));
         assertFalse(onFx(view::resting));
         long watched = System.currentTimeMillis() + 3_000;
         while (System.currentTimeMillis() < watched) {
