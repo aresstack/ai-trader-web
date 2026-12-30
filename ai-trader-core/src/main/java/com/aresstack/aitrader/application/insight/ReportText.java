@@ -96,7 +96,7 @@ public final class ReportText {
         block(text, "Widerlegt, wenn", page.criteria().stream().map(criterion -> HypothesisWords.wording(criterion) + " (" + HypothesisWords.state(criterion, today) + ")").toList());
         Assessment assessment = page.assessment();
         if (assessment != null) {
-            block(text, "Einschätzung der Berater vom " + BriefingText.day(HypothesisWords.today(assessment.report().createdAt()), today) + (assessment.outdated() ? ", seither gibt es neuere Daten" : ""),
+            block(text, "Einschätzung der Berater vom " + BriefingText.day(HypothesisWords.today(assessment.report().createdAt()), today) + (assessment.outdated().isEmpty() ? "" : ". " + assessment.outdated()),
                     assessment.paragraphs().stream().map(paragraph -> (paragraph.heading().isEmpty() ? "" : paragraph.heading() + ": ") + paragraph.text()).toList());
         }
         block(text, "Was fehlt", page.missing());

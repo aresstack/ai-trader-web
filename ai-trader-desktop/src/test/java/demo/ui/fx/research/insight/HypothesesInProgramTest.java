@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -13,6 +14,7 @@ import com.aresstack.aitrader.domain.insight.Threshold;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.ui.Ui;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBox;
@@ -40,6 +42,7 @@ import static demo.ui.fx.DemoDesk.control;
 import static demo.ui.fx.DemoDesk.onFx;
 import static demo.ui.fx.DemoDesk.press;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The hypotheses in the running program: read, stated from names alone, and followed to the warrants that suit them. */
@@ -72,12 +75,9 @@ class HypothesesInProgramTest {
         onFx(() -> {
             control("hypothesis-name", TextField.class).orElseThrow().setText("Teure Energie belastet die Chemie");
             control("hypothesis-direction", MenuButton.class).orElseThrow().getItems().get(2).fire();
-            TextField search = control("hypothesis-search", TextField.class).orElseThrow();
-            search.requestFocus();
-            search.setText("Demo Chemie");
-            search.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
             return null;
         });
+        search("Demo Chemie");
         await("found by its name", () -> texts("hypothesis-securities").contains("Demo Chemie"));
         await("its last price is known", () -> onFx(() -> {
             control("hypothesis-threshold-measure", MenuButton.class).orElseThrow().getItems().get(2).fire();
@@ -98,6 +98,39 @@ class HypothesesInProgramTest {
         assertEquals(0, program.services().find(BackgroundModel.class).orElseThrow().today().items().size(), "none of this has cost anything");
         String read = program.call("insight_hypothesis", Map.of("hypothesis", stated.id()));
         assertTrue(read.contains("Teure Energie belastet die Chemie") && read.contains("Demo Chemie AG schließt über 90"), read);
+    }
+
+    @Test void ofAWarrantThatFitsTwoSharesTheUserNamesTheOneThatIsMeant() throws Exception {
+        Instrument warrant = program.instrument("DEMO-DC5");
+        ProductLinks links = program.services().find(ProductLinks.class).orElseThrow();
+        assertFalse(links.await(warrant, Duration.ofSeconds(10)).known());
+        press("hypothesis-add");
+        await("the dialog", () -> onFx(() -> control("hypothesis-search", TextField.class).isPresent()));
+        search("DEMO05");
+        await("the question", () -> onFx(() -> control("hypothesis-underlying-choice", ComboBox.class).filter(choice -> Ui.inSight(choice) && choice.getItems().size() == 2).isPresent()));
+        assertEquals("", texts("hypothesis-securities"), "the warrant itself is no company");
+        String share = onFx(() -> {
+            ComboBox<?> choice = control("hypothesis-underlying-choice", ComboBox.class).orElseThrow();
+            choice.getSelectionModel().select(0);
+            return ((Instrument) choice.getItems().getFirst()).name();
+        });
+        await("the share", () -> texts("hypothesis-securities").equals(share));
+        assertEquals(share, links.find(warrant).subject().name(), "nobody is asked for it a second time");
+        onFx(() -> {
+            control("hypothesis-search", TextField.class).orElseThrow().getScene().getWindow().hide();
+            return null;
+        });
+    }
+
+    /** The first hit is taken with the Enter key. */
+    private static void search(String words) throws Exception {
+        onFx(() -> {
+            TextField search = control("hypothesis-search", TextField.class).orElseThrow();
+            search.requestFocus();
+            search.setText(words);
+            search.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
     }
 
     @Test void fromAHypothesisItIsOneClickToWarrantsThatSuitIt() throws Exception {
