@@ -666,7 +666,7 @@ die, für die die Historie reicht), das letzte Golden oder Death Cross der 50er 
 Linie mit Datum, 52-Wochen-Hoch und -Tief, den Höchstkurs der verfügbaren Historie mit Datum
 (ehrlich als „Hoch seit <Jahr>“ benannt, nie als Allzeithoch), die Entwicklung seit
 Jahresbeginn gegen den letzten Vorjahresschluss (nur wenn die Historie den Jahresanfang
-abdeckt), RSI 14, ATR 14, ADX 14 (über Ta4j), das Volumen des letzten Tages relativ zum
+abdeckt), RSI 14, ATR 14, ADX 14, das Volumen des letzten Tages relativ zum
 20-Tage-Schnitt sowie Unterstützungs- und Widerstandszonen (`PriceZone`: Swing-Hochs und
 -Tiefs mit Fenster ±5 Tage, zu Bändern gebündelt bei ≤ 1,5 % Abstand, ab zwei Berührungen, je
 drei nächste unter und über dem Kurs). Nicht berechenbare Werte fehlen, statt geschätzt zu
@@ -695,8 +695,9 @@ Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht da
 
 ### Technische Indikatoren (`ai-trader-analysis`, Paket `indicator`)
 
-Ta4j 0.18 (für Java 21 gebaut) liefert die Berechnung, bleibt aber vollständig in
-`Ta4jIndicatorEngine` gekapselt: Domäne und Oberfläche sehen nur `IndicatorType`
+Ta4j 0.18 (für Java 21 gebaut) liefert viele der Berechnungen; was die Bibliothek nicht hat, zu
+langsam oder anders als die Erfinder rechnet (RSI, ATR, ADX, Supertrend), steht in `IndicatorMath`.
+Beides bleibt vollständig in `Ta4jIndicatorEngine` gekapselt: Domäne und Oberfläche sehen nur `IndicatorType`
 (SMA, EMA, Bollinger, Supertrend, RSI, MACD, ATR, ADX, OBV mit Platzierung, Parametern,
 Hilfslinien und festem Wertebereich), `IndicatorSpec` (Typ plus Parameter, Umwandlung von und
 nach `PanelSettings.OverlaySpec`), `IndicatorResult`/`IndicatorLine` (Linien als double-Arrays
