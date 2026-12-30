@@ -1,0 +1,22 @@
+{
+  "id": "programm/seite-heute",
+  "title": "Die Seite Heute lesen",
+  "minutes": 3,
+  "advisor": "handel",
+  "opening": "Ein Fenster, das dir sagt, ob du heute überhaupt etwas tun musst. Meistens lautet die Antwort nein, und das ist gut so.",
+  "steps": [
+    {"say": "Hier steht, was heute für dich zählt: Märkte, deine Werte, große Bewegungen und Termine.", "do": [{"open": {"window": "today"}}]},
+    {"say": "Lies von oben nach unten. Zuerst der Markt, dann deine eigenen Werte und zuletzt die Ideen."},
+    {"ask": "Dein Wert fällt zwei Prozent, der Markt drei. Was ist passiert?", "choices": ["Er hält sich besser als der Markt", "Die Firma hat ein Problem", "Nichts, zwei Prozent sind zwei Prozent"], "right": 0, "because": ["Genau. Der Rückgang kommt von außen, nicht von der Firma.", "Dann würde sie stärker fallen als der Markt.", "Im Vergleich zum Markt sind sie sogar ein Lob."]},
+    {"say": "Bei den Terminen zählt vor allem eine Frage. Kommt in deiner Haltedauer etwas, das den Kurs springen lassen kann?"},
+    {"say": "Stehen Quartalszahlen an, ist der nächste Tag ein Münzwurf mit Lautstärke. Entscheide vorher, ob du dabei sein willst."},
+    {"ask": "Morgen veröffentlicht deine Aktie ihre Zahlen. Was ist heute dein bester Schritt?", "choices": ["Entscheiden, ob die Position dafür zu groß ist", "Nichts, das gehört dazu", "Schnell noch mehr kaufen"], "right": 0, "because": ["Richtig. Danach kannst du nur noch zusehen.", "Es gehört dazu, aber bitte mit einer Größe, mit der du ruhig schläfst.", "Das ist Wetten auf eine Zahl, die niemand kennt."]},
+    {"say": "Die Zeile mit den Ideen ist ein Vorschlag, keine Aufforderung. Auch ein leeres Feld ist ein ehrliches Ergebnis."},
+    {"say": "Und wenn alles ruhig ist, machst du das Fenster wieder zu. Nichts zu tun ist an der Börse eine richtige Tätigkeit."},
+    {"task": "Jetzt du: Öffne die Seite Heute und such einen Termin, der deine Werte betrifft.", "until": {"opened": {"window": "today"}}, "hint": "Heute steht im Menü unter Panel öffnen in der Gruppe Markt."}
+  ],
+  "remember": "Erst der Markt, dann deine Werte, dann die Termine. Wenn nichts drängt, ist nichts tun die richtige Entscheidung.",
+  "next": ["programm/mein-alltag", "usa/quartalszahlen"],
+  "terms": ["Marktbreite", "Quartalszahlen", "Index", "Haltedauer"],
+  "asOf": "2026-12-30"
+}

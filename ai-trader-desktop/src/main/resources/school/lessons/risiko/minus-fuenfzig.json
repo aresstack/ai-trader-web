@@ -1,0 +1,23 @@
+{
+  "id": "risiko/minus-fuenfzig",
+  "title": "Warum minus fünfzig plus hundert braucht",
+  "minutes": 3,
+  "advisor": "handel",
+  "opening": "Verluste und Gewinne sind nicht gleich schwer. Eine einfache Rechnung zeigt, warum der Stopp so wichtig ist.",
+  "steps": [
+    {"say": "Fällt eine Aktie von hundert auf fünfzig, hast du fünfzig Prozent verloren. Zurück nach oben musst du sie verdoppeln."},
+    {"say": "Nach minus zehn Prozent brauchst du elf, nach minus zwanzig fünfundzwanzig. Und nach minus achtzig sind es vierhundert Prozent."},
+    {"ask": "Deine Aktie ist um dreißig Prozent gefallen. Wie viel muss sie steigen, damit du wieder bei null bist?", "choices": ["Rund 43 Prozent", "30 Prozent", "60 Prozent"], "right": 0, "because": ["Ja, von 70 auf 100 sind es 43 Prozent.", "Das bringt dich nur auf 91.", "So schlimm ist es noch nicht."]},
+    {"say": "Der Grund ist einfach. Du musst den Verlust mit dem kleineren Betrag wieder hereinholen, der noch übrig ist."},
+    {"say": "Deshalb ist ein früher Stopp keine Feigheit. Minus zehn holt man in einem guten Monat auf, minus fünfzig manchmal nie."},
+    {"say": "Umgekehrt hilft dir die Rechnung auch beim Gewinn. Wer Gewinne wieder arbeiten lässt, wächst immer schneller, und das ist die freundliche Seite derselben Mathematik."},
+    {"ask": "Erst gewinnt eine Aktie fünfzig Prozent, dann verliert sie fünfzig. Wo stehst du?", "choices": ["Bei minus 25 Prozent", "Bei null, das gleicht sich aus", "Bei minus 50 Prozent"], "right": 0, "because": ["Genau. Aus 100 werden 150 und dann 75.", "Das fühlt sich so an, stimmt aber nicht.", "So schlimm ist es nicht, der Gewinn war ja schon da."]},
+    {"say": "Mit Hebel wird es noch schiefer. Ein Papier mit Faktor zwei macht aus einem Tag mit minus fünfundzwanzig Prozent gleich minus fünfzig, und danach brauchst du wieder die Verdopplung."},
+    {"say": "Lass deshalb keinen Verlust stehen, nur weil er weh tut. Die Aktie weiß nicht, was du bezahlt hast."},
+    {"task": "Jetzt du: Schau, was in deinem Depot am tiefsten im Minus steht. Wie viel müsste es steigen, damit du wieder bei null bist?"}
+  ],
+  "remember": "Minus fünfzig braucht plus hundert. Kleine Verluste sind normal, große sind das Problem.",
+  "next": ["risiko/klumpen-erkennen", "risiko/kopf-und-bauch"],
+  "terms": ["Stopp", "Hebel", "Risiko"],
+  "asOf": "2026-12-30"
+}

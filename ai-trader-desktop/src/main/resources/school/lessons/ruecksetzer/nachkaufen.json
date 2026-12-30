@@ -1,0 +1,25 @@
+{
+  "id": "ruecksetzer/nachkaufen",
+  "title": "Wann Nachkaufen den Fehler vergrößert",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["ruecksetzer/in-stufen"],
+  "opening": "Nachkaufen kann ein guter Plan sein, oder der teuerste Reflex der Börse. Der Unterschied liegt nicht im Kurs, sondern in dir.",
+  "steps": [
+    {"say": "Beide sehen auf dem Papier gleich aus. Der eine kauft nach, weil es so im Plan steht, der andere, weil er nicht verlieren will."},
+    {"say": "Rechnen wir es einmal durch. Du hast hundert Aktien zu fünfzig Euro, der Kurs fällt auf fünfundzwanzig, und du kaufst hundert nach."},
+    {"say": "Dein Durchschnitt liegt jetzt bei siebenunddreißig Euro fünfzig. Statt hundert Prozent muss die Aktie nur noch fünfzig steigen, und das fühlt sich gut an."},
+    {"ask": "Was hat sich durch den Nachkauf außerdem verändert?", "choices": ["Jeder weitere Euro nach unten kostet jetzt das Doppelte", "Mein bisheriger Verlust ist halbiert", "Nichts, es war ja derselbe Kurs"], "right": 0, "because": ["Genau. Dein Verlust wächst doppelt so schnell, auch wenn der Durchschnitt schöner aussieht.", "Der bleibt gleich. Es sieht nur so aus, weil jetzt mehr Aktien darauf verteilt sind.", "Du hast jetzt doppelt so viele Aktien im Feuer."]},
+    {"say": "Drei Fragen vor jedem Nachkauf. Die erste: Stimmt der Grund noch, aus dem ich gekauft habe?"},
+    {"say": "Die zweite ist die ehrlichste. Würde ich die Aktie heute kaufen, wenn ich noch keine hätte?"},
+    {"say": "Und die dritte geht um die Größe: Passt die ganze Position danach noch zu dem, was ich höchstens verlieren will?"},
+    {"ask": "Die Firma hat ihre Prognose gestrichen, deine Aktien sind vierzig Prozent im Minus. Nachkaufen?", "choices": ["Nein, der Grund ist weg", "Ja, billiger wird es vielleicht nicht", "Ja, der Durchschnitt wird schöner"], "right": 0, "because": ["Richtig. Der Plan beruhte auf der Prognose, und die gibt es nicht mehr.", "Doch, das wird es oft. Und niemand muss kaufen.", "Der Durchschnitt zahlt dir keine Rechnung."]},
+    {"say": "Etwas anderes ist es, wenn eine geplante Stufe erreicht wird und der Grund noch steht. Dann ist Nachkaufen einfach die Umsetzung deines Plans."},
+    {"say": "Und denk an den Hebel: Einen Optionsschein nachzukaufen ist noch einmal riskanter. Ihm läuft die Zeit davon, einer Aktie nicht."},
+    {"task": "Jetzt du: Nimm eine Position, die im Minus ist, und beantworte die drei Fragen. Ganz ehrlich, es sieht ja keiner zu."}
+  ],
+  "remember": "Nachkaufen darf nur, wer es vorher geplant hat und den Grund noch bestätigen kann. Alles andere ist der Versuch, recht zu behalten.",
+  "next": ["ruecksetzer/plan-vor-dem-kauf", "risiko/kopf-und-bauch"],
+  "terms": ["Nachkaufen", "Durchschnittskurs", "Positionsgröße", "Zeitwert"],
+  "asOf": "2026-12-30"
+}

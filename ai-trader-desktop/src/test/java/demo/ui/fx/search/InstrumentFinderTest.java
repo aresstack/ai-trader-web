@@ -10,6 +10,8 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -18,6 +20,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.VBox;
 import javafx.scene.robot.Robot;
 import javafx.stage.Popup;
@@ -40,6 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,6 +64,7 @@ class InstrumentFinderTest {
     private final ExecutorService worker = Executors.newCachedThreadPool();
     private final List<String> chosen = Collections.synchronizedList(new ArrayList<>());
     private int cancelled;
+    private double width = 420;
     private TextField field;
     private Popup popup;
     private InstrumentFinder finder;
@@ -115,7 +120,7 @@ class InstrumentFinderTest {
             field = new TextField();
             finder = new InstrumentFinder(field, overview, worker, (shown, content) -> {
                 popup = shown;
-                content.setPrefWidth(420);
+                content.setPrefWidth(width);
                 var bounds = field.localToScreen(field.getBoundsInLocal());
                 shown.show(field, bounds.getMinX(), bounds.getMaxY() + 4);
             }, (instrument, shift, alt) -> chosen.add(instrument.name() + (shift ? " Umschalt" : "") + (alt ? " Alt" : "")));
@@ -151,7 +156,8 @@ class InstrumentFinderTest {
         List<String> rows = fx(this::rows);
         assertEquals("DAX Performance-Index | Index · 846900 · GERMANY DAX(TR)", rows.get(0), "the name everybody knows, below it the broker's");
         assertEquals("DAXOR BEISPIEL CORP. DL-,01 | Aktie · DEMO02", rows.get(3));
-        assertEquals("8 Treffer", fx(() -> status().getText()));
+        assertEquals("[Alle 8] Aktien 2 Indizes 5 Scheine 1 (Fonds 0) (Anleihen 0) (Weitere 0)", fx(this::tabs));
+        assertEquals("4 weitere Treffer ohne Angaben vom Broker", fx(() -> status().getText()));
         assertTrue(fx(() -> status().getTooltip().getText()).startsWith("4 weitere Treffer fehlen, weil der Broker"));
         for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
             fx(() -> { ThemeManager.get().preview(theme); return null; });
@@ -217,6 +223,73 @@ class InstrumentFinderTest {
         assertEquals("WOLKENBAU N.V. Umschalt", chosen.get(1), "the last hit, reached by scrolling");
     }
 
+    @Test void aTabShowsOneKindAndLeavesTheKeyboardInTheField() throws Exception {
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        click("Indizes");
+        assertEquals("Alle 8 Aktien 2 [Indizes 5] Scheine 1 (Fonds 0) (Anleihen 0) (Weitere 0)", fx(this::tabs));
+        assertEquals("GERMANY DAX(TR)", fx(() -> finder.hits().getFirst().name()), "in the same order as before");
+        assertEquals(5, fx(() -> finder.hits().size()));
+        for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
+            fx(() -> { ThemeManager.get().preview(theme); return null; });
+            Thread.sleep(200);
+            fx(() -> { UiPreview.write(popup.getScene().getRoot(), "search-tab-" + theme.name().toLowerCase() + ".png"); return null; });
+        }
+        fx(() -> { ThemeManager.get().preview(Theme.METAL); return null; });
+        click("Fonds");
+        assertEquals(5, fx(() -> finder.hits().size()), "there is nothing in it");
+        click("Scheine");
+        assertEquals(List.of("TURBO LONG DAX 24.100"), fx(() -> finder.hits().stream().map(Instrument::name).toList()));
+        assertTrue(fx(() -> finder.isShowing() && field.isFocused()));
+        assertEquals(List.of(), chosen);
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("TURBO LONG DAX 24.100"), chosen);
+
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        assertTrue(fx(this::tabs).startsWith("[Alle 8]"), "every search starts with all of them");
+    }
+
+    @Test void aChosenTabStaysWhileTheTextChanges() throws Exception {
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        click("Scheine");
+        type("or");
+        await(() -> finder.hits().size() == 2);
+        assertEquals("[Alle 2] Aktien 2 (Indizes 0) (Scheine 0) (Fonds 0) (Anleihen 0) (Weitere 0)", fx(this::tabs), "better all hits than none");
+        press(KeyCode.BACK_SPACE);
+        press(KeyCode.BACK_SPACE);
+        // The index would be opened at once; but the user is looking for something else by now.
+        press(KeyCode.ENTER);
+        await(() -> finder.hits().size() == 1);
+        assertEquals("Alle 8 Aktien 2 Indizes 5 [Scheine 1] (Fonds 0) (Anleihen 0) (Weitere 0)", fx(this::tabs));
+        assertEquals(List.of(), chosen);
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("TURBO LONG DAX 24.100"), chosen);
+    }
+
+    /** The narrowest list is the one in the windows. */
+    @Test void theTabsFitIntoTheListOfAWindow() throws Exception {
+        width = 360;
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
+            fx(() -> { ThemeManager.get().preview(theme); return null; });
+            Thread.sleep(200);
+            fx(() -> {
+                Parent root = popup.getScene().getRoot();
+                UiPreview.write(root, "search-tabs-narrow-" + theme.name().toLowerCase() + ".png");
+                for (Node tab : root.lookupAll(".hit-tab")) {
+                    assertTrue(tab.getLayoutBounds().getWidth() >= tab.prefWidth(-1), ((Label) tab).getText() + " is cut off");
+                }
+                return null;
+            });
+        }
+        fx(() -> { ThemeManager.get().preview(Theme.METAL); return null; });
+    }
+
     @Test void enterNeverTakesAHitOfAnotherText() throws Exception {
         type("dax");
         await(() -> finder.isShowing() && !finder.hits().isEmpty());
@@ -245,7 +318,8 @@ class InstrumentFinderTest {
         type("DEMO02");
         await(() -> finder.isShowing() && finder.hits().size() == 1);
         assertEquals(1, chosen.size(), "typing alone opens nothing");
-        assertEquals("1 Treffer", fx(() -> status().getText()));
+        assertTrue(fx(this::tabs).startsWith("[Alle 1] Aktien 1"));
+        assertFalse(fx(() -> status().isVisible()), "nothing is missing");
     }
 
     @Test void escapeEndsTheSearchAndALateAnswerChangesNothing() throws Exception {
@@ -272,6 +346,34 @@ class InstrumentFinderTest {
         // A press elsewhere closes the hits.
         fx(() -> { stage.getScene().lookup(".button").requestFocus(); return null; });
         await(() -> !finder.isShowing());
+    }
+
+    /** The tabs above the hits: the open one in square brackets, those that cannot be opened in round ones. */
+    private String tabs() {
+        return popup.getScene().getRoot().lookupAll(".hit-tab").stream().map(node -> (Label) node).map(tab -> {
+            String text = tab.getText() + " " + ((Label) tab.getGraphic()).getText();
+            List<String> states = tab.getPseudoClassStates().stream().map(PseudoClass::getPseudoClassName).toList();
+            return states.contains("selected") ? "[" + text + "]" : states.contains("empty") ? "(" + text + ")" : text;
+        }).collect(Collectors.joining(" "));
+    }
+
+    private void click(String tab) throws Exception {
+        fx(() -> {
+            Node node = popup.getScene().getRoot().lookupAll(".hit-tab").stream().filter(found -> ((Label) found).getText().equals(tab)).findFirst().orElseThrow();
+            Bounds bounds = node.localToScreen(node.getBoundsInLocal());
+            robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
+            return null;
+        });
+        for (boolean down : List.of(true, false)) {
+            Thread.sleep(50);
+            fx(() -> {
+                if (down) robot.mousePress(MouseButton.PRIMARY);
+                else robot.mouseRelease(MouseButton.PRIMARY);
+                return null;
+            });
+        }
+        Thread.sleep(100);
+        fx(() -> null);
     }
 
     private Label status() {

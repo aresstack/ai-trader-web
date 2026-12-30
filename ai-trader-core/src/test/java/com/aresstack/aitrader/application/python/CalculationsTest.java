@@ -1,0 +1,118 @@
+package com.aresstack.aitrader.application.python;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeMap;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CalculationsTest {
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-30T08:15:00Z"), ZoneId.of("Europe/Berlin"));
+
+    private final FakeRoom room = new FakeRoom();
+    private final Memory store = new Memory();
+    private final Calculations calculations = new Calculations(room, store, CLOCK, () -> PythonLook.LIGHT);
+
+    private static final class Memory implements CalculationStore {
+        final TreeMap<Integer, Calculation> kept = new TreeMap<>();
+
+        @Override public List<Calculation> load() {
+            return List.copyOf(kept.values());
+        }
+
+        @Override public void save(Calculation calculation) {
+            kept.put(calculation.number(), calculation);
+        }
+
+        @Override public void delete(int number) {
+            kept.remove(number);
+        }
+    }
+
+    @Test void keepsWhatWasCalculatedAndNumbersOnAfterARestart() {
+        assertEquals(1, calculations.run("Eins", "1", "").number());
+        assertEquals(2, calculations.run("", "2", "Berater").number());
+        assertEquals("Auswertung 2", calculations.list().get(0).title(), "newest first, never without a title");
+        assertEquals(LocalDateTime.of(2026, 12, 30, 9, 15), room.last.now(), "the user's clock");
+        assertEquals(PythonLook.LIGHT, room.last.look());
+        Calculations restarted = new Calculations(room, store, CLOCK, () -> PythonLook.DARK);
+        assertEquals(2, restarted.list().size());
+        assertEquals(3, restarted.run("Drei", "3", "").number());
+    }
+
+    @Test void aFailedAttemptMakesRoomForTheNextOneOfItsAuthor() {
+        room.answers.add(FakeRoom.failed("NameError: x"));
+        assertEquals(1, calculations.run("Versuch", "x", "Berater").number());
+        room.answers.add(FakeRoom.failed("NameError: y"));
+        assertEquals(1, calculations.run("Versuch", "y", "Berater").number());
+        assertEquals(1, calculations.run("Versuch", "1", "Berater").number());
+        assertEquals(2, calculations.run("Weiter", "2", "Berater").number(), "what worked stays");
+        room.answers.add(FakeRoom.failed("NameError: z"));
+        assertEquals(3, calculations.run("Nutzer", "z", "").number());
+        assertEquals(4, calculations.run("Berater", "3", "Berater").number(), "nobody overwrites the other's attempt");
+    }
+
+    @Test void runsAKeptScriptAgainInItsPlace() {
+        calculations.run("Eins", "eins", "Berater");
+        calculations.run("Zwei", "zwei", "");
+        room.answers.add(FakeRoom.ok(new PythonReport.Text("neu")));
+        Calculation again = calculations.again(1).orElseThrow();
+        assertEquals("eins", room.last.code());
+        assertEquals("Berater", again.by());
+        assertEquals(1, again.report().parts().size());
+        assertEquals(again, store.kept.get(1));
+        assertEquals(List.of(2, 1), calculations.list().stream().map(Calculation::number).toList());
+        assertTrue(calculations.again(7).isEmpty());
+    }
+
+    @Test void saysWhatIsRunningAndTellsWhoListens() {
+        List<String> seen = new ArrayList<>();
+        Runnable listener = () -> seen.add(calculations.running().map(Calculations.Running::title).orElse("ruht"));
+        calculations.listen(listener);
+        room.during = calculations::stop;
+        calculations.run("Lange Rechnung", "1", "");
+        assertEquals(1, room.stopped);
+        assertEquals("Lange Rechnung", seen.get(0));
+        assertEquals("ruht", seen.get(seen.size() - 1));
+        calculations.unlisten(listener);
+        int before = seen.size();
+        calculations.delete(1);
+        assertEquals(before, seen.size());
+        assertTrue(calculations.list().isEmpty());
+        assertTrue(store.kept.isEmpty());
+    }
+
+    @Test void keepsTheLastHundredAndLivesWithAFailingStore() {
+        for (int number = 1; number <= Calculations.KEPT + 3; number++) calculations.run("Nr. " + number, "1", "");
+        assertEquals(Calculations.KEPT, calculations.list().size());
+        assertEquals(4, store.kept.firstKey());
+
+        CalculationStore broken = new CalculationStore() {
+            @Override public List<Calculation> load() {
+                throw new IllegalStateException("disk");
+            }
+
+            @Override public void save(Calculation calculation) {
+                throw new IllegalStateException("disk");
+            }
+
+            @Override public void delete(int number) {
+                throw new IllegalStateException("disk");
+            }
+        };
+        Calculations unlucky = new Calculations(room, broken, CLOCK, () -> PythonLook.DARK);
+        assertEquals(1, unlucky.run("Eins", "1", "").number());
+        assertEquals(1, unlucky.list().size());
+        assertFalse(room.closed);
+        unlucky.close();
+        assertTrue(room.closed);
+    }
+}

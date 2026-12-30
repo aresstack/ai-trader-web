@@ -3,8 +3,12 @@ package demo.ui.fx.research.alerts;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.conditions.EntryCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.NearOrderCondition;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.present.Stagehand;
@@ -46,6 +50,10 @@ class AlertsInTheProgramTest {
 
     private AlertDesk desk() {
         return program.services().find(AlertDesk.class).orElseThrow();
+    }
+
+    private boolean offered(String kind, Instrument instrument) {
+        return desk().kinds().find(kind).orElseThrow().unavailable(instrument).isEmpty();
     }
 
     /** The words on the cards at the lower right, one string for each. */
@@ -107,6 +115,25 @@ class AlertsInTheProgramTest {
         assertFalse(unread());
     }
 
+    @Test void anExecutedOrderIsToldWithoutHavingToAskForIt() throws Exception {
+        program = DemoDesk.open(home);
+        Instrument share = program.instrument("DEMO-A");
+        BigDecimal price = program.price(share);
+        assertTrue(cards().isEmpty(), "what the program brings along is no news: " + cards());
+        assertEquals(List.of("eine Order wird ausgeführt"), desk().all().stream().map(Alert::text).toList());
+        AccountId depot = program.context().accountOverview().selectedProperty().get();
+        program.account().workingOrder(depot, "DEMO-1", share.id(), OrderDraft.Side.BUY, "10", price.toPlainString());
+        await("the order is known", () -> program.context().orders().feed().state().orders().stream()
+                .anyMatch(order -> order.id().equals("DEMO-1")));
+        assertTrue(offered(NearOrderCondition.KIND, share), "there is an order now that the price can come close to");
+        program.account().fill(depot, "DEMO-1", "10", price.toPlainString());
+        await("the card is up", () -> cards().stream().anyMatch(card -> card.startsWith("Order ausgeführt")));
+        String said = cards().stream().filter(card -> card.startsWith("Order ausgeführt")).findFirst().orElseThrow();
+        assertTrue(said.contains("Kauf 10 Stück " + share.name() + " zu "), said);
+        await("the entry price is known", () -> offered(EntryCondition.KIND, share));
+        shot("alerts-order.png");
+    }
+
     @Test void whatHappenedWhileTheProgramWasOffIsToldAtTheNextStart() throws Exception {
         program = DemoDesk.open(home, "2026-03-02T09:00:00Z");
         Instrument share = program.instrument("DEMO-A");
@@ -114,7 +141,7 @@ class AlertsInTheProgramTest {
         // Close enough on both sides that one of them is reached by the evening.
         desk().add(AlertRequest.above(share, null, price.multiply(new BigDecimal("1.002")).setScale(2, java.math.RoundingMode.HALF_UP)));
         desk().add(AlertRequest.below(share, null, price.multiply(new BigDecimal("0.998")).setScale(2, java.math.RoundingMode.HALF_UP)));
-        await("both are watched", () -> desk().views().stream().allMatch(view -> view.spot() != null));
+        await("both are watched", () -> desk().views().stream().filter(view -> view.alert().instrument() != null).allMatch(view -> view.spot() != null));
         program.close();
 
         program = DemoDesk.open(home, "2026-03-02T16:00:00Z");

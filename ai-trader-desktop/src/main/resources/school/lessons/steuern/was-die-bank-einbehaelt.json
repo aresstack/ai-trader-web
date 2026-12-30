@@ -1,0 +1,32 @@
+{
+  "id": "steuern/was-die-bank-einbehaelt",
+  "title": "Was die Bank einbehält",
+  "minutes": 5,
+  "advisor": "handel",
+  "opening": "Machst du Gewinn, verdient das Finanzamt mit. Ich zeige dir, wann und wie viel, damit dich die Abrechnung nicht überrascht.",
+  "steps": [
+    {"say": "Vorab ein ehrliches Wort: Das hier ist allgemeine Information vom Dezember zweitausendsechsundzwanzig. Für deinen eigenen Fall gibt es Steuerberater."},
+    {"say": "Eine deutsche Bank zieht die Steuer auf Kursgewinne, Dividenden und Zinsen gleich selbst ab. Das heißt Abgeltungsteuer, und damit ist die Sache meistens erledigt."},
+    {"say": "Von hundert Euro Gewinn gehen fünfundzwanzig Euro Steuer ab und dazu der Solidaritätszuschlag. Das sind gut sechsundzwanzig Euro, mit Kirchensteuer rund achtundzwanzig."},
+    {"say": "Es geht aber nicht beim ersten Euro los. Tausend Euro im Jahr sind frei, bei Ehepaaren zweitausend, das ist der Sparerpauschbetrag."},
+    {"say": "Damit deine Bank das berücksichtigt, braucht sie einen Freistellungsauftrag von dir. Ohne ihn zieht sie vom ersten Euro an ab."},
+    {"ask": "Du hast tausendfünfhundert Euro Gewinn gemacht und einen Freistellungsauftrag über tausend Euro erteilt. Worauf zahlst du Steuern?", "choices": ["Auf 500 Euro", "Auf alles", "Auf gar nichts"], "right": 0, "because": ["Genau. Das sind ohne Kirchensteuer rund 132 Euro.", "Dafür gibt es ja den Freistellungsauftrag, die ersten tausend sind frei.", "Schön wäre es. Frei sind nur die ersten tausend."]},
+    {"say": "Hast du mehrere Banken, darfst du den Betrag aufteilen. Zusammen dürfen es aber nicht mehr als tausend Euro werden."},
+    {"say": "Was du bis zum Jahresende nicht nutzt, verfällt. Im Januar gibt es dafür frische tausend Euro."},
+    {"ask": "Du hast den Freistellungsauftrag vergessen, und die Bank hat im Mai Steuern abgezogen. Ist das Geld weg?", "choices": ["Nein, das lässt sich noch richten", "Ja, endgültig", "Es kommt von allein zurück"], "right": 0, "because": ["Richtig. Stellst du ihn im selben Jahr, erstattet die Bank das Geld, danach hilft die Steuererklärung.", "Zum Glück nicht. Zu viel gezahlte Steuer holst du dir zurück.", "Ohne dein Zutun passiert nichts. Eine Unterschrift genügt aber."]},
+    {"say": "Liegt dein persönlicher Steuersatz unter fünfundzwanzig Prozent, lohnt sich die Steuererklärung ebenfalls. Du beantragst darin, dass das Finanzamt für dich den günstigeren Weg nimmt."},
+    {"say": "Bezahlt wird erst, wenn du verkaufst. Ein Gewinn, der nur im Depot steht, kostet noch nichts, nur bei manchen Fonds bucht die Bank im Januar einen kleinen Vorschuss ab."},
+    {"task": "Jetzt du: Schau bei deiner Bank nach, ob dort ein Freistellungsauftrag liegt und wie viel davon in diesem Jahr noch frei ist."}
+  ],
+  "remember": "Tausend Euro im Jahr sind frei, wenn ein Freistellungsauftrag vorliegt. Danach geht gut ein Viertel vom Gewinn ab, und zwar automatisch.",
+  "next": ["steuern/verluste-verrechnen", "steuern/quellensteuer"],
+  "terms": ["Abgeltungsteuer", "Solidaritätszuschlag", "Sparerpauschbetrag", "Freistellungsauftrag", "Vorabpauschale"],
+  "sources": [
+    {"title": "Steuern.de: Sparerpauschbetrag", "url": "https://www.steuern.de/sparerpauschbetrag"},
+    {"title": "Renditeradar: Keine Erhöhung für 2027 (Stand November 2026)", "url": "https://renditeradar.net/blog/sparerpauschbetrag-2027-hoehe-keine-erhoehung"},
+    {"title": "Biallo: Freistellungsauftrag", "url": "https://www.biallo.de/geldanlage/ratgeber/freistellungsauftrag-abgeltungsteuer/"},
+    {"title": "Günstigerprüfung", "url": "https://www.steuerschroeder.de/Steuerrechner/Guenstigerpruefung.html"},
+    {"title": "Volksbanken Raiffeisenbanken: Vorabpauschale", "url": "https://www.vr.de/privatkunden/themenwelten/finanzen/steuern/vorabpauschale.html"}
+  ],
+  "asOf": "2026-12-30"
+}

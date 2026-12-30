@@ -1,0 +1,434 @@
+[
+  {
+    "term": "Risiko",
+    "also": ["Verlustrisiko", "Risiko je Handel"],
+    "short": "Der Betrag, der weg ist, wenn du falschliegst. Er ist fast immer kleiner als der Einsatz und viel wichtiger.",
+    "example": "50 Aktien zu 40 €, Stopp bei 38 €: 2.000 € Einsatz, aber nur 100 € Risiko.",
+    "watch": "Ohne Stopp ist das Risiko der ganze Einsatz. Beim Optionsschein solltest du immer so rechnen.",
+    "show": {"window": "trade_plan", "target": "Risikobudget"},
+    "related": ["Einsatz", "Stopp", "Positionsgröße", "Risikobudget"],
+    "lesson": "risiko/stueckzahl-berechnen"
+  },
+  {
+    "term": "Risikobudget",
+    "also": ["Höchster Verlust je Handel", "Höchstverlust", "höchster Stressverlust", "Höchstens je Handel", "Verlustgrenze"],
+    "short": "Was dich ein einzelner Handel höchstens kosten darf. Du legst es einmal fest und nicht erst im Eifer.",
+    "example": "10.000 € Kapital, 1 %: 100 €. Zehn solcher Verluste hintereinander kosten dich knapp 10 %.",
+    "watch": "1 % ist eine Faustregel. Zähl offene Positionen zusammen: Fünfmal 100 € sind 500 €, wenn morgens alles fällt.",
+    "show": {"window": "trade_plan", "target": "Risikobudget"},
+    "related": ["Risiko", "Positionsgröße", "Kapital", "Pechsträhne"],
+    "lesson": "risiko/wie-viel-darf-es-kosten"
+  },
+  {
+    "term": "Einsatz",
+    "also": ["Kaufbetrag", "Höchster Einsatz je Handel", "Budget", "Budget für den Kauf", "Kaufsumme"],
+    "short": "Das Geld, das in einem Handel gebunden ist: Stückzahl mal Kaufkurs.",
+    "example": "50 Stück zu 40 €: 2.000 €.",
+    "watch": "Bei Hebelpapieren täuscht er. 500 € mit Hebel 10 bewegen so viel wie 5.000 € in Aktien.",
+    "show": {"window": "product_comparison", "target": "Einsatz"},
+    "related": ["Risiko", "Positionsgröße", "Hebel"],
+    "lesson": "risiko/stueckzahl-berechnen"
+  },
+  {
+    "term": "Positionsgröße",
+    "also": ["Positionsgrösse", "Stückzahlrechner", "Positionsgröße berechnen"],
+    "short": "Wie viel du von einem Wert kaufst. Sie ergibt sich aus dem erlaubten Verlust und dem Abstand bis zum Stopp.",
+    "example": "100 € erlaubt, Kauf bei 40 €, Stopp bei 38 €: 100 geteilt durch 2 sind 50 Stück.",
+    "watch": "Ein weiterer Stopp heißt weniger Stück und nicht mehr Verlust. Runde immer ab.",
+    "show": {"window": "school", "target": "Wie viele Stücke?"},
+    "related": ["Risikobudget", "Stopp", "Stückzahl", "Einsatz"],
+    "lesson": "risiko/stueckzahl-berechnen"
+  },
+  {
+    "term": "Kapital",
+    "also": ["Handelskapital", "Startkapital"],
+    "short": "Alles Geld, mit dem du handelst: die Wertpapiere und das Guthaben zusammen.",
+    "example": "8.000 € in Aktien und 2.000 € auf dem Konto: 10.000 €. Darauf beziehen sich deine Prozentregeln.",
+    "watch": "Hier gehört nur Geld hinein, das du die nächsten Jahre nicht brauchst. Notgroschen und Miete zählen nicht dazu.",
+    "related": ["Risikobudget", "Depot", "Verfügbares Guthaben"],
+    "lesson": "risiko/wie-viel-darf-es-kosten"
+  },
+  {
+    "term": "Größter Rückgang",
+    "also": ["Rückschlag", "Maximaler Rückgang", "Drawdown", "Max. Drawdown", "Maximum Drawdown", "Größter Verlust in Folge"],
+    "short": "Der tiefste Fall von einem Höchststand bis zum nächsten Tief, in Prozent. Er zeigt, was du unterwegs aushalten musst.",
+    "example": "Das Depot steigt von 10.000 auf 12.000 € und fällt dann auf 9.000 €: 25 % vom Höchststand.",
+    "watch": "Der größte kommt immer noch. Plane mit mehr als dem, was bisher war.",
+    "related": ["Zwischenverlust", "Pechsträhne", "Volatilität"],
+    "lesson": "risiko/minus-fuenfzig"
+  },
+  {
+    "term": "Sicherheitspuffer",
+    "also": ["Puffer"],
+    "short": "Der Abstand, den du absichtlich dazugibst, weil es selten genau nach Plan läuft.",
+    "example": "Der Plan rechnet mit einem Tief bei 40 €. Mit 5 % Puffer rechnest du mit 38 €.",
+    "watch": "Er kostet ein bisschen Gewinn und erspart dir die knappen Entscheidungen.",
+    "show": {"window": "trade_plan", "target": "Sicherheitspuffer"},
+    "related": ["Stresskurs", "Risikobudget", "Stopp"],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "term": "Stresskurs",
+    "also": ["Stressfall", "Stresstest"],
+    "short": "Der schlechteste Kurs, mit dem du ernsthaft rechnest. Der Handelsplan zeigt, was du dort verlieren würdest.",
+    "example": "Kauf bei 40 €, Stresskurs 32 €: Mit 50 Stück wären das 400 € Verlust.",
+    "watch": "Er liegt tiefer als dein Stopp, denn über Nacht kann der Kurs ihn einfach überspringen.",
+    "show": {"window": "trade_plan", "target": "Stresskurs"},
+    "related": ["Sicherheitspuffer", "Kurslücke", "Schlechtester Fall"],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "term": "Chance-Risiko-Verhältnis",
+    "also": ["CRV", "Chance zu Risiko", "Chance-Risiko", "Verhältnis von Chance zu Risiko"],
+    "short": "Wie viel du gewinnen kannst, verglichen mit dem, was du riskierst.",
+    "example": "Kauf 40 €, Stopp 38 €, Ziel 46 €: 6 € Chance für 2 € Risiko, also 3 zu 1. Dann genügt es, wenn jeder vierte Handel klappt.",
+    "watch": "Ein Ziel hinter dem nächsten Widerstand macht nur auf dem Papier ein gutes Verhältnis.",
+    "show": {"window": "ideas", "target": "Chance zu Risiko"},
+    "related": ["Trefferquote", "Kursziel", "Stopp", "Erwartungswert"],
+    "lesson": "risiko/chance-zu-risiko"
+  },
+  {
+    "term": "Trefferquote",
+    "also": ["Erfolgsquote", "Hit Rate", "Gewinnquote", "Win Rate"],
+    "short": "In wie vielen von hundert Fällen etwas aufgegangen ist.",
+    "example": "4 von 10 Trades gewinnen, jeder das Dreifache von dem, was ein Verlust kostet: 12 Einheiten gewonnen, 6 verloren.",
+    "watch": "Allein sagt sie nichts. Es fehlen die Zahl der Fälle, die Größe der Verluste und der Vergleich mit einem beliebigen Tag.",
+    "show": {"window": "ideas", "target": "Trefferquote"},
+    "related": ["Fallzahl", "Vergleichswert", "Chance-Risiko-Verhältnis"],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "term": "Fallzahl",
+    "also": ["Fälle", "Stichprobe", "Zahl der Fälle", "Anzahl der Fälle"],
+    "short": "Wie oft etwas gemessen wurde. Wenige Fälle beweisen nichts.",
+    "example": "Sieben von zehn Münzwürfen sind schon in jedem sechsten Versuch Kopf. 60 von 100 schafft der Zufall nur in 3 von 100 Versuchen.",
+    "watch": "Unter dreißig Fällen solltest du keiner Quote trauen, auch deiner eigenen nicht. Das ist eine Faustregel.",
+    "related": ["Trefferquote", "Rücktest", "Vergleichswert"],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "term": "Erwartungswert",
+    "also": ["Erwarteter Gewinn"],
+    "short": "Was ein Handel im Schnitt bringt, wenn du ihn sehr oft wiederholst.",
+    "example": "In 40 % der Fälle plus 300 €, in 60 % minus 100 €: im Schnitt plus 60 € je Handel, vor Gebühren.",
+    "watch": "Er sagt nichts über den nächsten Handel. Und er muss nach Kosten größer als null sein.",
+    "related": ["Trefferquote", "Chance-Risiko-Verhältnis", "Gebühren"],
+    "lesson": "risiko/chance-zu-risiko"
+  },
+  {
+    "term": "Pechsträhne",
+    "also": ["Verlustserie", "Verluste in Folge", "Gewinnserie"],
+    "short": "Mehrere Verluste hintereinander. Sie gehören dazu, auch bei einer guten Regel.",
+    "example": "Wer jeden zweiten Handel gewinnt, verliert in 100 Versuchen mit 81 % Wahrscheinlichkeit irgendwann fünfmal hintereinander.",
+    "watch": "Danach nicht größer werden, sondern kleiner oder eine Pause machen.",
+    "related": ["Risikobudget", "Trefferquote", "Erwartungswert"],
+    "lesson": "risiko/wie-viel-darf-es-kosten"
+  },
+  {
+    "term": "Vergleichswert",
+    "also": ["Benchmark", "Üblich", "Vergleichsmaßstab"],
+    "short": "Womit ein Ergebnis verglichen wird. Erst dann siehst du, ob es gut war.",
+    "example": "Nach einem Muster steigt der Kurs in 56 von 100 Fällen, an beliebigen Tagen in 54. Das Muster bringt also fast nichts.",
+    "watch": "Dein Depot plus 8 %, der Index plus 12 %: Du hast Geld verdient und trotzdem schlechter abgeschnitten.",
+    "related": ["Trefferquote", "Fallzahl", "Index", "Rücktest"],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "term": "Klumpenrisiko",
+    "also": ["Klumpen"],
+    "short": "Zu viel Geld hängt am selben Faden: an einem Wert, einer Branche, einer Währung oder einem Hebel.",
+    "example": "Fünf Technikaktien sind fünf Namen und eine einzige Wette. Eine schlechte Nachricht über Chips trifft alle.",
+    "watch": "Als Faustregel höchstens ein Fünftel in einen Wert und höchstens ein Drittel in eine Branche.",
+    "show": {"window": "sectors", "target": "Branche"},
+    "related": ["Streuung", "Korrelation", "Branche", "Währungsrisiko"],
+    "lesson": "risiko/klumpen-erkennen"
+  },
+  {
+    "term": "Streuung",
+    "also": ["Diversifikation", "Diversifizierung"],
+    "short": "Das Geld auf Verschiedenes verteilen, damit ein einzelner Fehlgriff nicht alles mitreißt.",
+    "example": "Zehn Werte zu je 10 %: Halbiert sich einer, verliert das Depot 5 %.",
+    "watch": "Sie wirkt nur, wenn die Werte nicht aus demselben Grund fallen. Fünf Branchen sind besser als fünfzehn Namen.",
+    "related": ["Klumpenrisiko", "Korrelation", "ETF"],
+    "lesson": "risiko/klumpen-erkennen"
+  },
+  {
+    "term": "Korrelation",
+    "also": ["Gleichlauf"],
+    "short": "Wie sehr sich zwei Kurse gemeinsam bewegen, von minus eins über null bis eins.",
+    "example": "0,9 heißt: Sie steigen und fallen fast immer zusammen. 0 heißt: Der eine sagt nichts über den anderen.",
+    "watch": "An sehr schlechten Tagen läuft plötzlich alles zusammen. Genau dann hilft Streuung am wenigsten.",
+    "related": ["Streuung", "Klumpenrisiko"],
+    "lesson": "risiko/klumpen-erkennen"
+  },
+  {
+    "term": "Währungsrisiko",
+    "also": ["Währungsgewinn", "Währungsverlust", "Wechselkursrisiko"],
+    "short": "Bei Papieren in fremder Währung zählt für dich auch, wie sich diese Währung entwickelt.",
+    "example": "Eine US-Aktie steigt von 100 auf 110 $, der Euro von 1,00 auf 1,10 $: Du hast vorher und nachher 100 €.",
+    "watch": "Es arbeitet in beide Richtungen. Steigt der Dollar, gewinnst du sogar, wenn die Aktie stillsteht.",
+    "show": {"window": "main", "target": "EUR/USD"},
+    "related": ["Wechselkurs", "US-Dollar", "Währungsgesichert"],
+    "lesson": "usa/dollar-und-euro"
+  },
+  {
+    "term": "Wechselkurs",
+    "also": ["EUR/USD", "Eurokurs", "Devisenkurs", "Währ.", "Währung", "Währungskurs"],
+    "short": "Wie viel eine Währung in einer anderen kostet. EUR/USD 1,10 heißt: Ein Euro kostet einen Dollar zehn.",
+    "example": "1.000 $ sind bei 1,10 rund 909 € wert, bei 1,00 genau 1.000 €.",
+    "watch": "Steigt EUR/USD, wird der Dollar schwächer. Für deine US-Aktien ist das schlecht.",
+    "show": {"window": "main", "target": "EUR/USD"},
+    "related": ["Währungsrisiko", "US-Dollar", "Notenbank"],
+    "lesson": "usa/dollar-und-euro"
+  },
+  {
+    "term": "US-Dollar",
+    "also": ["Dollar", "USD"],
+    "short": "Die Währung, in der US-Aktien gehandelt werden, dazu die meisten Rohstoffe wie Öl und Gold.",
+    "example": "Die Aktie kostet 110 $, EUR/USD steht bei 1,10: Du bezahlst umgerechnet 100 €.",
+    "watch": "Auch wenn du an einer deutschen Börse in Euro kaufst, steckt der Dollar im Kurs mit drin.",
+    "show": {"window": "main", "target": "EUR/USD"},
+    "related": ["Wechselkurs", "Währungsrisiko", "Fed"],
+    "lesson": "usa/dollar-und-euro"
+  },
+  {
+    "term": "Handelsplan",
+    "also": ["Tradingplan", "Plan", "Trading-Plan"],
+    "short": "Vier Sätze vor dem Kauf: warum du kaufst, wo du falschliegst, wohin es gehen soll und wie viel du einsetzt.",
+    "example": "„Zahlen waren besser als der Kurssturz. Stopp 38 €, Ziel 46 €, 50 Stück, spätestens in vier Wochen raus.“",
+    "watch": "Ändere ihn nicht, solange du aufgeregt bist. Ein verschobener Stopp ist kein Plan, sondern eine Hoffnung.",
+    "show": {"window": "trade_plan", "target": "Quelle (These)"},
+    "related": ["These", "Stopp", "Kursziel", "Positionsgröße"],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "term": "These",
+    "also": ["Begründung", "Quelle (These)", "Reaktion überzogen, weil", "Widerlegt, wenn", "Bleibt bestehen", "Gegenargumente", "Widerlegung"],
+    "short": "Der Grund, warum der Kurs steigen soll, in einem Satz. Dazu gehört, woran du merkst, dass du falschliegst.",
+    "example": "„Der Rückruf kostet einmalig 50 Millionen, die Firma hat aber 500 Millionen an Wert verloren.“ Widerlegt, wenn ein zweiter Rückruf kommt.",
+    "watch": "Schreib auch auf, was dagegen spricht. Findest du nichts, hast du noch nicht gesucht.",
+    "show": {"window": "trade_plan", "target": "Quelle (These)"},
+    "related": ["Handelsplan", "Handelsidee", "Auslöser"],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "term": "Kursziel",
+    "also": ["Ziel", "Gewinnziel", "Kursziel Ø", "Zielkurs", "Gewinnziele", "Erwartete Bewegung"],
+    "short": "Der Kurs, den du oder ein Analyst für erreichbar hält. Dort nimmst du deinen Gewinn mit.",
+    "example": "Kauf 40 €, der nächste Widerstand liegt bei 46 €: Das Ziel gehört knapp darunter, zum Beispiel 45,80 €.",
+    "watch": "Kursziele von Analysten hinken dem Kurs oft hinterher. Dein eigenes sollte an einer Marke im Chart hängen und nicht an einer Wunschzahl.",
+    "show": {"window": "trade_plan", "target": "Kursziel"},
+    "related": ["Stopp", "Widerstand", "Chance-Risiko-Verhältnis", "Analyst"],
+    "lesson": "risiko/chance-zu-risiko"
+  },
+  {
+    "term": "Stopp",
+    "also": ["Stop-Loss", "Stoppkurs", "Stopp-Kurs", "Stoppmarke", "Verlustbegrenzung", "Ausstiegsmarke"],
+    "short": "Der Kurs, bei dem du zugibst, dass du falschlagst, und verkaufst. Du legst ihn vor dem Kauf fest.",
+    "example": "Letztes Tief 38,50 €: Der Stopp kommt auf 38,00 €. Beim Kauf zu 40 € riskierst du 2 € je Stück.",
+    "watch": "Leg ihn unter eine Marke im Chart und nicht dahin, wo es dir gerade nicht wehtut. Und schieb ihn nie nach unten.",
+    "show": {"window": "order", "target": "Ordertyp"},
+    "related": ["Stop-Order", "Trailing Stop", "Unterstützung", "Positionsgröße"],
+    "lesson": "order/stop-und-stop-limit"
+  },
+  {
+    "term": "Haltedauer",
+    "also": ["Haltezeitraum", "Frist", "Frist bis", "Haltezeit", "Frist bis höchstens Handelstage halten"],
+    "short": "Wie lange du einen Wert behalten willst. Davon hängt ab, welches Papier und welche Laufzeit passen.",
+    "example": "Zwei Wochen für die Erholung nach einem Kurssturz, sechs Monate für eine Firma, die sich langsam verbessert.",
+    "watch": "Aus einem kurzen Handel wird gern eine lange Anlage, sobald er im Minus ist. Schreib das Ende vorher auf.",
+    "show": {"window": "trade_plan", "target": "Frist bis"},
+    "related": ["Handelsplan", "Restlaufzeit", "Ausstieg"],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
+    "term": "Ausstieg",
+    "also": ["Geplanter Verkauf", "Zeitausstieg", "Risikoverkauf", "Manueller Verkauf", "These widerlegt"],
+    "short": "Der geplante Verkauf, und zwar für jeden Fall: Ziel erreicht, falschgelegen, Zeit abgelaufen oder Grund weggefallen.",
+    "example": "Verkauf bei 46 €, bei 38 € oder spätestens am 30. Tag, je nachdem, was zuerst kommt.",
+    "watch": "Der Zeitausstieg wird am häufigsten vergessen. Geld, das wochenlang seitwärts liegt, fehlt für bessere Ideen.",
+    "show": {"window": "trade_plan", "target": "Geplanter Verkauf"},
+    "related": ["Stopp", "Kursziel", "Haltedauer", "Teilverkauf"],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "term": "Auslöser",
+    "also": ["Katalysator", "Trigger", "Kaufauslöser"],
+    "short": "Das Ereignis im Chart oder in den Nachrichten, auf das du wartest, bevor du kaufst.",
+    "example": "„Ich kaufe, wenn der Schlusskurs über 40 € liegt.“ Bis dahin tust du nichts.",
+    "watch": "Kommt er nicht, wird nicht gekauft. Ein Kurs von 40,20 € um elf Uhr ist noch kein Schlusskurs.",
+    "show": {"window": "alerts", "target": "Alarm"},
+    "related": ["Kursalarm", "Bestätigung", "Handelsplan"],
+    "lesson": "ruecksetzer/worauf-warten"
+  },
+  {
+    "term": "Handelsidee",
+    "also": ["Idee", "Trade-Idee", "Ideen", "Handelsideen"],
+    "short": "Ein begründeter Vorschlag mit Einstieg, Stopp, Ziel und Frist. Ohne diese vier Dinge ist es nur eine Meinung.",
+    "example": "„Nach dem Rücksetzer kaufen über 40 €, Stopp 38 €, Ziel 46 €, gilt zwei Wochen.“",
+    "watch": "Lies zuerst, was dagegen spricht. Zwei passende Ideen sind besser als zehn schöne.",
+    "show": {"window": "ideas", "target": "Kaufen"},
+    "related": ["Ideenbuch", "Trefferquote", "These"],
+    "lesson": "pruefen/handelsideen"
+  },
+  {
+    "term": "Handelstagebuch",
+    "also": ["Trading-Tagebuch", "Tagebuch", "Trading Journal"],
+    "short": "Deine Aufzeichnung zu jedem Handel: Grund, Stopp und Ziel vorher, Ergebnis und Lehre nachher.",
+    "example": "Nach 30 Einträgen siehst du zum Beispiel: Käufe am ersten Tag nach schlechten Zahlen gingen fast immer schief.",
+    "watch": "Benote, ob du dich an den Plan gehalten hast, und nicht, ob du gewonnen hast.",
+    "show": {"window": "journal", "target": "Grund"},
+    "related": ["Handelsplan", "Dispositionseffekt"],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "term": "Rücksetzer",
+    "also": ["Pullback", "Rückgang", "Dip", "Kursrückgang", "Rebound"],
+    "short": "Ein Kursrückgang innerhalb eines größeren Anstiegs. Viele kaufen genau dort.",
+    "example": "Von 60 auf 52 € gefallen: rund 13 %. Liegt der Durchschnitt der letzten 200 Tage bei 45 €, ist der Aufwärtstrend noch heil.",
+    "watch": "Erst der Grund, dann der Kurs. Nicht jeder Rückgang ist ein Sonderangebot.",
+    "show": {"window": "pullbacks", "target": "Rückgang"},
+    "related": ["Fallendes Messer", "Boden", "Aufwärtstrend", "Korrektur"],
+    "lesson": "ruecksetzer/warum-faellt-sie"
+  },
+  {
+    "term": "Fallendes Messer",
+    "also": ["Falling Knife"],
+    "short": "Eine Aktie, die noch stürzt. Wer jetzt zugreift, kauft meistens zu früh.",
+    "example": "Von 60 auf 40 €, dann auf 32 €: Wer bei 40 € „so billig“ gekauft hat, liegt schon wieder 20 % hinten.",
+    "watch": "Warte, bis es keine neuen Tiefs mehr gibt. Der tiefste Punkt gehört dir ohnehin fast nie.",
+    "show": {"window": "pullbacks", "target": "Einschätzung"},
+    "related": ["Boden", "Auslöser", "Kapitulation", "Nachkaufen"],
+    "lesson": "ruecksetzer/messer-oder-erholung"
+  },
+  {
+    "term": "Boden",
+    "also": ["Bodenbildung", "Kursboden"],
+    "short": "Der Bereich, in dem ein Sturz ausläuft: keine neuen Tiefs mehr, weniger Umsatz, und schlechte Nachrichten tun nicht mehr weh.",
+    "example": "Tief bei 40 €, Erholung auf 44 €, noch einmal 41 €: Das höhere Tief ist ein gutes Zeichen.",
+    "watch": "Einen Boden erkennst du sicher erst hinterher. Wer ein paar Prozent später kauft, bezahlt dafür mit etwas Gewinn und schläft besser.",
+    "show": {"window": "chart", "target": "Muster"},
+    "related": ["Doppelboden", "Kapitulation", "Unterstützung", "Auslöser"],
+    "lesson": "ruecksetzer/messer-oder-erholung"
+  },
+  {
+    "term": "Kapitulation",
+    "also": ["Ausverkauf", "Panikverkauf", "Selling Climax"],
+    "short": "Der Tag, an dem fast alle aufgeben: großer Kurssturz und riesiger Umsatz. Danach sind oft kaum noch Verkäufer übrig.",
+    "example": "Üblich sind 1 Million Stück am Tag, heute sind es 6 Millionen bei minus 12 %, und der Schluss liegt deutlich über dem Tief.",
+    "watch": "Es sieht erst hinterher so eindeutig aus. Warte, ob das Tief dieses Tages hält.",
+    "show": {"window": "chart", "target": "Volumen anzeigen"},
+    "related": ["Boden", "Volumen", "Fallendes Messer"],
+    "lesson": "ruecksetzer/messer-oder-erholung"
+  },
+  {
+    "term": "Nachkaufen",
+    "also": ["Verbilligen", "Averaging Down", "In Stufen kaufen", "Nachkauf"],
+    "short": "Noch einmal kaufen, nachdem der Kurs gefallen ist. Dein Durchschnittskurs sinkt, dein Einsatz wächst.",
+    "example": "100 Stück zu 20 €, 100 zu 18 € und 100 zu 16 €: Schnitt 18 €, Einsatz 5.400 € statt 2.000 €.",
+    "watch": "Vorher geplant ist es eine Strategie, aus Ärger ist es ein Fehler. Der Stopp gilt immer für die ganze Position.",
+    "related": ["Durchschnittskurs", "Fallendes Messer", "Klumpenrisiko"],
+    "lesson": "ruecksetzer/nachkaufen"
+  },
+  {
+    "term": "Dispositionseffekt",
+    "also": ["Gewinne zu früh verkaufen"],
+    "short": "Gewinner werden zu früh verkauft und Verlierer zu lange behalten. Fast jeder tut das.",
+    "example": "In einer Untersuchung von 10.000 Depots wurden Gewinner mit über 50 % höherer Wahrscheinlichkeit verkauft als Verlierer. Danach liefen sie besser.",
+    "watch": "Gegenmittel: Stopp und Ziel vorher aufschreiben und dann nur noch befolgen.",
+    "related": ["Verlustaversion", "Stopp", "Einstandskurs"],
+    "lesson": "risiko/kopf-und-bauch",
+    "sources": [
+      {"title": "Terrance Odean: Are Investors Reluctant to Realize Their Losses?", "url": "https://faculty.haas.berkeley.edu/odean/papers/disposition/disposition.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Verlustaversion",
+    "also": ["Verlustangst"],
+    "short": "Ein Verlust fühlt sich schlimmer an, als sich ein gleich großer Gewinn gut anfühlt.",
+    "example": "100 € verlieren ärgert die meisten Menschen mehr, als 100 € gewinnen sie freut. Forscher haben das in 19 Ländern gemessen.",
+    "watch": "Deshalb lassen viele Verluste laufen, um sie nicht „echt“ zu machen. Dem Markt ist das egal.",
+    "related": ["Dispositionseffekt", "Stopp", "FOMO"],
+    "lesson": "risiko/kopf-und-bauch",
+    "sources": [
+      {"title": "Studie zur Verlustaversion in 19 Ländern", "url": "https://idw-online.de/en/news747777"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "FOMO",
+    "also": ["Fear of Missing Out", "Torschlusspanik"],
+    "short": "Die Angst, etwas zu verpassen. Sie lässt dich kaufen, weil alle anderen gerade verdienen.",
+    "example": "Eine Aktie ist in zwei Wochen um 60 % gestiegen, alle reden davon, und du kaufst ohne Stopp. Das ist sie.",
+    "watch": "Frag dich, ob du dieselbe Aktie auch kaufen würdest, wenn niemand darüber spräche.",
+    "related": ["Verlustaversion", "Handelsplan", "Überkauft"],
+    "lesson": "risiko/kopf-und-bauch"
+  },
+  {
+    "term": "Strategie",
+    "also": ["Handelsstrategie", "Strategien", "Regel", "Handelsregel"],
+    "short": "Eine feste Regel, wann du kaufst und wann du verkaufst. Sie muss so klar sein, dass ein Fremder sie befolgen könnte.",
+    "example": "„Kaufen, wenn der Kurs nach einem Rückgang von 10 % über dem Hoch des Vortags schließt. Verkaufen nach 20 Tagen.“",
+    "watch": "Eine Regel, die du nur befolgst, wenn sie dir passt, ist keine.",
+    "show": {"window": "strategies", "target": "Signalintervall"},
+    "related": ["Signal", "Rücktest", "Handelsplan"],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "term": "Signal",
+    "also": ["Kaufsignal", "Verkaufssignal", "Signale", "Signalintervall", "Handelssignal"],
+    "short": "Der Moment, in dem die Bedingungen einer Regel erfüllt sind.",
+    "example": "Der Kurs schließt zum ersten Mal wieder im Bollinger-Band: Für die Regel „Rückkehr ins Band“ ist das ein Kauf.",
+    "watch": "Es zählt der Schlusskurs einer Kerze und nicht der Moment dazwischen. Und es ist ein Hinweis und keine Order.",
+    "show": {"window": "strategies", "target": "Signal"},
+    "related": ["Strategie", "Bestätigung", "Trefferquote"],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "term": "Rücktest",
+    "also": ["Backtest", "Backtesting", "Rückrechnung", "Rückrechnung und Simulation", "Simulation"],
+    "short": "Spielt eine Regel an alten Kursen durch. Er zeigt, was früher gewesen wäre, und nicht, was kommt.",
+    "example": "Eine Regel hätte in fünf Jahren 40 Käufe gemacht, 22 davon mit Gewinn. Ob das gut ist, zeigt erst der Vergleich mit beliebigen Tagen.",
+    "watch": "Vier Fehler machen ihn zu schön: überdrehte Einstellungen, fehlende Pleiten, ein Blick in die Zukunft und vergessene Kosten.",
+    "show": {"window": "evaluation", "target": "Rückrechnung und Simulation"},
+    "related": ["Überanpassung", "Überlebensfehler", "Blick in die Zukunft", "Slippage"],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "term": "Überanpassung",
+    "also": ["Overfitting", "Überoptimierung"],
+    "short": "Eine Regel wurde so lange verdreht, bis sie zu den alten Kursen passt. Für neue taugt sie dann nichts.",
+    "example": "Sieben Einstellungen, zwei Jahre Kurse, aus 1.000 € wurden 10.000 €: Das ist fast sicher auswendig gelernt.",
+    "watch": "Je weniger Einstellungen, desto besser. Prüf die Regel an einem Zeitraum, den sie noch nie gesehen hat.",
+    "related": ["Rücktest", "Fallzahl", "Vergleichswert"],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "term": "Überlebensfehler",
+    "also": ["Survivorship Bias", "Überlebende"],
+    "short": "Getestet werden nur Aktien, die es heute noch gibt. Alle, die unterwegs verschwunden sind, fehlen.",
+    "example": "Von 100 Aktien sind 10 pleitegegangen. Wer nur die übrigen 90 testet, hält das Kaufen gefallener Aktien für viel sicherer, als es war.",
+    "watch": "Besonders trügerisch bei Regeln, die nach Kursstürzen kaufen.",
+    "related": ["Rücktest", "Blick in die Zukunft", "Fallendes Messer"],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "term": "Blick in die Zukunft",
+    "also": ["Look-ahead Bias", "Vorausschaufehler"],
+    "short": "Eine Regel benutzt beim Testen etwas, das man an dem Tag noch gar nicht wissen konnte.",
+    "example": "„Kauf zum tiefsten Kurs des Tages“: Dass es der tiefste war, weiß man erst am Abend.",
+    "watch": "Auch Quartalszahlen haben ein Datum. Wer sie am letzten Tag des Quartals benutzt, war Wochen zu früh dran.",
+    "related": ["Rücktest", "Überlebensfehler", "Quartalszahlen"],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "term": "Zufallstreffer",
+    "also": ["Zufall", "Glückstreffer", "Münzwurf"],
+    "short": "Ein gutes Ergebnis, das auch ohne jedes Können entstanden wäre.",
+    "example": "Wirf eine Münze zehnmal: In etwa 17 von 100 Versuchen triffst du mindestens siebenmal. Das ist kein Talent.",
+    "watch": "Frag bei jeder schönen Quote, was jemand geschafft hätte, der einfach irgendwann gekauft hat.",
+    "related": ["Trefferquote", "Fallzahl", "Überanpassung"],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  }
+]

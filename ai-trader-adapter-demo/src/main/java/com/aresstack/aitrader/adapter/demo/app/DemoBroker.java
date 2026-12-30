@@ -42,8 +42,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The session behaves like a real one towards the application: {@link #connect()} connects
  * at once, {@link #close()} disconnects and breaks the running streams, a later connect brings
- * everything back. There is no order function here at all: the demo depot changes only through
- * the scripting methods of {@link #supply()}, never through an order of the application.
+ * everything back. The orders of the demo depots are executed by the demo itself, see
+ * {@link #orderTradingPort()}; there is no bank anywhere.
  *
  * <p>With a fixed clock every answer is repeatable, which is what automated interface tests
  * need; with a running clock {@link #start(Duration)} moves the quotes along.
@@ -79,8 +79,21 @@ public final class DemoBroker implements BrokerSessionPort {
                 DemoUsCompanies.NASDAQ, DemoOrderCapabilities.EXCHANGE, DemoMarket.EVENING_VENUE, DemoOrderCapabilities.REGIONAL,
                 DemoMarket.DIRECT_VENUE, DemoOrderCapabilities.OFF_EXCHANGE));
         liveTrading = new DemoLiveTrading();
+        fillDepot(new DemoPast(market, environment.clock()));
         // Like a broker before the login: nothing answers until the application connects.
         supply.disconnect();
+    }
+
+    /** Next to the reference product: another product and two shares, bought on some of the last days, so there is something to win and to lose. */
+    private void fillDepot(DemoPast past) {
+        hold(past, DemoMarket.TURBO, 500, 16);
+        hold(past, DemoCompanies.byInstrumentId("DEMO-G").orElseThrow().instrument(), 30, 26);
+        hold(past, DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument(), 25, 4);
+    }
+
+    private void hold(DemoPast past, Instrument instrument, int pieces, int tradingDaysAgo) {
+        supply.account().position(TradingFixtures.ACCOUNT, instrument.id(), Integer.toString(pieces),
+                past.close(instrument, tradingDaysAgo).toPlainString());
     }
 
     /** The demo broker, not yet connected. The environment's clock decides what "now" is. */
@@ -133,7 +146,10 @@ public final class DemoBroker implements BrokerSessionPort {
         });
         clockwork.scheduleWithFixedDelay(() -> {
             try {
-                if (connected) market.tick();
+                if (connected) {
+                    market.tick();
+                    supply.tick();
+                }
             } catch (RuntimeException ignored) {
                 // A failing reader must not stop the demo market.
             }
