@@ -65,6 +65,27 @@ class JsonWorkspaceStoreTest {
         assertEquals(StoryFilter.Scope.THIS, ((PanelSettings.NewsSettings) former.get(1).settings()).scope());
     }
 
+    @Test void keepsWhichTopicIsShownAndTurnsTheFormerWindowOfTheSubscriptionsIntoNews(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        var topic = PanelSettings.NewsSettings.following("abo/abo-2/1798600000").with(com.aresstack.aitrader.domain.NewsPeriod.ONE_WEEK);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(new PanelConfiguration(PanelKind.NEWS, "B", topic, 0, 0)), Map.of())), "p1"));
+        assertEquals(topic, store.load().perspectives().get(0).panels().get(0).settings());
+
+        Files.writeString(file, """
+                {"schemaVersion":3,"activeId":"market","perspectives":[{"id":"market","name":"Markt","tools":{},
+                 "panels":[{"kind":"NEWS_SUBSCRIPTIONS","row":0,"column":0,"bounds":{"x":10,"y":20,"width":600,"height":400}},
+                           {"kind":"NEVER_HEARD_OF","row":0,"column":0}],"selections":{}}]}
+                """);
+        List<PanelConfiguration> former = store.load().perspectives().get(0).panels();
+        assertEquals(1, former.size());
+        assertEquals(PanelKind.NEWS, former.get(0).kind());
+        assertEquals("A", former.get(0).group());
+        assertEquals(PanelSettings.NewsSettings.following(""), former.get(0).settings());
+        assertEquals(new PanelBounds(10, 20, 600, 400), former.get(0).bounds());
+    }
+
     @Test void roundTripsTimeAndSalesSettings(@TempDir Path directory) throws Exception {
         JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
         PanelSettings.TimeAndSalesSettings settings = new PanelSettings.TimeAndSalesSettings(
