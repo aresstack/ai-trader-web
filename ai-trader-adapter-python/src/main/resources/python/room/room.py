@@ -17,6 +17,7 @@ import numbers
 import random
 import re
 import sys
+import textwrap
 import time
 import traceback
 import types
@@ -35,6 +36,8 @@ MOST_CELL = 400
 MOST_PICTURES = 12
 MOST_PARTS = 60
 MOST_PLACES = 6
+# Rows of a summary that count something: whole numbers, whatever pandas made of them.
+COUNTED = re.compile(r"(?i)^(count|size|n|nobs)$|anzahl|zahl der|fälle|tage$|trades|abschlüsse|beobachtungen|meldungen")
 MONTHS = {"Mar": "Mär", "May": "Mai", "Oct": "Okt", "Dec": "Dez", "January": "Januar", "February": "Februar",
           "March": "März", "June": "Juni", "July": "Juli", "October": "Oktober", "December": "Dezember"}
 
@@ -170,25 +173,45 @@ def _digits(values):
     return 6
 
 
+def _worded(value):
+    """A number between words, in a column that holds both."""
+    if not isinstance(value, float):
+        return str(value) if isinstance(value, int) and not isinstance(value, bool) else value
+    return f"{value:,.{_digits([value])}f}".translate(str.maketrans(",.", ".,"))
+
+
+def _numbers_only(index, kinds):
+    """Whether an index says nothing: the row numbers of a table, also what sorting and filtering left of them."""
+    if index.nlevels > 1 or index.name is not None:
+        return False
+    return isinstance(index, pd.RangeIndex) or pd.api.types.is_integer_dtype(index.dtype) and "text" in kinds
+
+
 def _table(value, title):
     frame = value.to_frame() if isinstance(value, pd.Series) else value
     if isinstance(value, pd.Series) and value.name is None:
         frame.columns = ["Wert"]
     rows, columns = frame.shape
     shown = frame.iloc[:MOST_ROWS, :MOST_COLUMNS]
-    plain_index = isinstance(shown.index, pd.RangeIndex) and shown.index.name is None
     names, kinds, content = [], [], []
-    if not plain_index:
-        for level in range(shown.index.nlevels):
-            values = shown.index.get_level_values(level)
-            names.append(_name(shown.index.names[level]) if shown.index.names[level] is not None else "")
-            kinds.append(_kind(pd.Series(values)))
-            content.append([_plain(v) for v in values])
     for position in range(shown.shape[1]):
         column = shown.iloc[:, position]
         names.append(_name(shown.columns[position]))
         kinds.append(_kind(column))
         content.append([_plain(v) for v in column])
+    plain_index = _numbers_only(shown.index, kinds)
+    for level in reversed(range(0 if plain_index else shown.index.nlevels)):
+        values = shown.index.get_level_values(level)
+        names.insert(0, _name(shown.index.names[level]) if shown.index.names[level] is not None else "")
+        kinds.insert(0, _kind(pd.Series(values)))
+        content.insert(0, [_plain(v) for v in values])
+    counted = [] if plain_index else [row for row, label in enumerate(content[0]) if COUNTED.search(str(label))]
+    for kind, column in zip(kinds, content):
+        if kind == "text":
+            column[:] = map(_worded, column)
+        for row in counted:
+            if isinstance(column[row], float) and column[row].is_integer():
+                column[row] = int(column[row])
     heads = [{"name": n, "kind": k, "digits": _digits(c) if k == "number" else 0}
              for n, k, c in zip(names, kinds, content)]
     return {"kind": "table", "title": title or "", "columns": heads,
@@ -202,6 +225,7 @@ def _table(value, title):
 def _style(look):
     """The colours of the program and quiet axes, set before every run because a script may change them."""
     import matplotlib
+    import matplotlib.style
     from cycler import cycler
     matplotlib.rcdefaults()
     matplotlib.use("agg", force=True)
@@ -228,14 +252,18 @@ def _style(look):
         "lines.markersize": 5.5, "patch.linewidth": 0.0, "patch.edgecolor": surface,
         "hist.bins": 40, "boxplot.flierprops.markeredgecolor": muted, "boxplot.boxprops.color": muted,
         "boxplot.whiskerprops.color": muted, "boxplot.capprops.color": muted, "image.cmap": "desk",
-        "date.autoformatter.year": "%Y", "date.autoformatter.month": "%m.%Y",
-        "date.autoformatter.day": "%d.%m.%y", "date.autoformatter.hour": "%d.%m. %H:%M",
-        "date.autoformatter.minute": "%d.%m. %H:%M",
     })
     import matplotlib.pyplot as plt
     plt.close("all")
     plt.show = _show_open
     matplotlib.figure.Figure.show = lambda figure, *_, **__: _picture(figure)
+    # Charts lay themselves out, also after they were fitted to the page; what this call fixes before that cuts labels off.
+    matplotlib.figure.Figure.tight_layout = lambda *_, **__: None
+    # A ready-made style would bring its own colours along.
+    matplotlib.style.use = lambda *_, **__: None
+    # pandas counts days by their frequency on its axes; a forecast drawn into such a chart by its dates is out of sight.
+    pd.plotting.plot_params["x_compat"] = True
+    return plt
 
 
 def _mix(first, second, share):
@@ -248,7 +276,9 @@ def _scale(name, colours):
     """One hue for more and less, two around a grey middle for up and down: the scales of the heat maps."""
     import matplotlib
     from matplotlib.colors import LinearSegmentedColormap
-    matplotlib.colormaps.register(LinearSegmentedColormap.from_list(name, colours), force=True)
+    if name in matplotlib.colormaps:
+        matplotlib.colormaps.unregister(name)
+    matplotlib.colormaps.register(LinearSegmentedColormap.from_list(name, colours))
 
 
 def _german_numbers():
@@ -257,8 +287,20 @@ def _german_numbers():
     locale._override_localeconv = {"decimal_point": ",", "thousands_sep": ".", "grouping": [3, 3, 0]}
 
 
-def _german_months(axis):
-    """Dates have no such place, so an axis of dates gets the German months when it writes its labels."""
+def _dates(axis):
+    """An axis of dates says no more than it must, unless the script wants it otherwise. Dates know no locale either, so
+    the axis gets the German months when it writes its labels."""
+    from matplotlib.dates import AutoDateFormatter, ConciseDateFormatter
+    if isinstance(axis.get_major_formatter(), (AutoDateFormatter, ConciseDateFormatter)):
+        axis.set_major_formatter(ConciseDateFormatter(
+            axis.get_major_locator(), formats=["%Y", "%b", "%d.%m.", "%H:%M", "%H:%M", "%H:%M:%S"],
+            zero_formats=["", "%b\n%Y", "%d.%m.", "%d.%m.", "%H:%M", "%H:%M"],
+            offset_formats=["", "%Y", "%Y", "%d.%m.%Y", "%d.%m.%Y", "%d.%m.%Y"]))
+        axis.get_offset_text().set(color=_page.look["muted"], fontsize=9)
+        # pandas turns the dates of a series with gaps.
+        axis.set_tick_params(rotation=0)
+        for label in axis.get_ticklabels():
+            label.set_horizontalalignment("center")
     for formatter in (axis.get_major_formatter(), axis.get_minor_formatter()):
         if "Date" in type(formatter).__name__:
             write = formatter.format_ticks
@@ -290,17 +332,95 @@ def _picture(figure):
     page.pictures += 1
     for axes in figure.axes:
         _quiet(axes)
+    title = figure.get_suptitle() or next((_title(a) for a in figure.axes if _title(a)), "")
+    about = _about(figure)
     width, height = figure.get_size_inches()
-    # A chart wider than its page is scaled down there, its letters too: so it is drawn closer to the page's width.
-    fits = min(max(width, 3), max(page.look["width"] / 100 * 1.25, min(width, 20) * 0.6))
-    height = min(max(height * max(fits / width, 0.75), 2), 24)
+    # A chart wider than its page is scaled down there, its letters too: so it is drawn as wide as the page, and only
+    # what needs the room, a heat map or several charts side by side, a little wider.
+    across, down = _grid([axes for axes in figure.axes if axes.get_label() != "<colorbar>"])
+    crowded = across > 1 or any(axes.images for axes in figure.axes)
+    fits = min(max(width, 3), max(page.look["width"] / 100 * (1.25 if crowded else 1), 3 * across))
+    height = min(max(height * fits / width, min(height, max(3.4, 2.6 * down)), 2), 24)
     figure.set_size_inches(fits, height)
+    try:
+        _fit(figure)
+    except Exception as failure:  # a chart that could look better is better than none
+        page.note(f"Beschriftung: {failure}")
     store = io.BytesIO()
     figure.savefig(store, format="png", dpi=200, facecolor=figure.get_facecolor())
-    title = figure.get_suptitle() or next((_title(a) for a in figure.axes if _title(a)), "")
-    page.add({"kind": "picture", "title": title, "about": _about(figure),
+    page.add({"kind": "picture", "title": " ".join(title.split()), "about": about,
               "png": base64.b64encode(store.getvalue()).decode("ascii")})
     plt.close(figure)
+
+
+def _grid(charts):
+    """How many charts of a figure stand side by side, and how many below each other."""
+    boxes = [axes.get_position() for axes in charts]
+
+    def most(low, high, other_low, other_high):
+        counts = [1]
+        for box in boxes:
+            apart = {round(getattr(one, low), 2) for one in boxes
+                     if (getattr(one, low) > getattr(box, high) - 0.01 or getattr(one, high) < getattr(box, low) + 0.01)
+                     and min(getattr(one, other_high), getattr(box, other_high)) - max(getattr(one, other_low), getattr(box, other_low)) > 0.01}
+            counts.append(1 + len(apart))
+        return max(counts)
+    return most("x0", "x1", "y0", "y1"), most("y0", "y1", "x0", "x1")
+
+
+def _fit(figure):
+    """What is longer than the place it has goes on in the next line or is turned, instead of being cut off."""
+    figure.draw_without_rendering()
+    width, height = figure.bbox.width - 8, figure.bbox.height - 8
+    if figure._suptitle is not None:
+        _wrap(figure._suptitle, width)
+    charts = [axes for axes in figure.axes if axes.name == "rectilinear" and axes.get_label() != "<colorbar>"]
+    for axes in charts:
+        here = axes.bbox
+        # A colour bar is a neighbour only where it is higher than its heat map.
+        right = min([other.bbox.x0 - 12 for other in figure.axes if other.bbox.x0 > here.x1 and other.bbox.y0 < here.y1
+                     and other.bbox.y1 > here.y0 + (here.height + 4 if other not in charts else 0)], default=width)
+        lone = right == width and here.x0 < figure.bbox.width / 2
+        _wrap(axes._left_title, right - here.x0)
+        _wrap(axes.title, here.width)
+        _wrap(axes.xaxis.label, width if lone else here.width)
+        stacked = any(other is not axes and other.bbox.x0 < here.x1 and other.bbox.x1 > here.x0 for other in charts)
+        _wrap(axes.yaxis.label, here.height + 8 if stacked else height)
+        _fit_marks(axes)
+        if axes.images and axes.texts:
+            # Figures in the cells of a heat map: smaller where they run into each other, none where nobody could read them.
+            cells = np.ma.asarray(axes.images[0].get_array()).shape[1]
+            share = here.width / cells * 0.94 / max(text.get_window_extent().width for text in axes.texts)
+            for text in list(axes.texts) if share < 1 else ():
+                size = text.get_fontsize() * share
+                text.set_fontsize(size) if size >= 5 else text.remove()
+
+
+def _fit_marks(axes):
+    """The marks below a chart must not run into each other: fewer dates, or names that are turned."""
+    from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+    labels = [label for label in axes.get_xticklabels() if label.get_visible() and label.get_text()]
+    places = [label.get_window_extent() for label in labels if label.get_rotation() == 0]
+    if not any(one.x1 + 3 > other.x0 for one, other in zip(places, places[1:]) if one.x0 < other.x0):
+        return
+    if isinstance(axes.xaxis.get_major_formatter(), ConciseDateFormatter):
+        most = max(2, int(axes.bbox.width / (max(place.width for place in places) + 14)))
+        axes.xaxis.set_major_locator(AutoDateLocator(minticks=2, maxticks=most))
+        _dates(axes.xaxis)
+        return
+    axes.tick_params(axis="x", labelrotation=90 if len(labels) > 25 else 45)
+    for label in labels:
+        label.set(horizontalalignment="right", rotation_mode="anchor")
+
+
+def _wrap(text, room):
+    words = text.get_text()
+    size = text.get_window_extent().height if text.get_rotation() == 90 else text.get_window_extent().width
+    if not words.strip() or size <= room:
+        return
+    lines = words.split("\n")
+    letters = max(12, int(max(map(len, lines)) * room / size * 0.96))
+    text.set_text("\n".join(textwrap.fill(line, letters) for line in lines))
 
 
 def _bars(axes):
@@ -315,7 +435,7 @@ def _quiet(axes):
     if axes.get_xlabel() in ("time", "day", "period"):
         # Named by pandas after the index of the program's tables; dates speak for themselves.
         axes.set_xlabel("")
-    _german_months(axes.xaxis)
+    _dates(axes.xaxis)
     if axes.name != "rectilinear":
         return
     from matplotlib.collections import QuadMesh
@@ -353,7 +473,8 @@ def _about(figure):
             name = "Linie" if not name or name.startswith("_") else name
             seen = y[np.isfinite(y)]
             lines.append(f"  {name}: {len(seen)} Punkte, erster {_short(seen[0])}, letzter {_short(seen[-1])}, "
-                         f"kleinster {_short(seen.min())}, größter {_short(seen.max())}")
+                         f"kleinster {_short(seen.min())}, größter {_short(seen.max())}"
+                         + (", außerhalb des Ausschnitts" if _out_of_sight(axes, line, y) else ""))
         bars, lying = _bars(axes)
         if bars:
             sizes = [bar.get_width() if lying else bar.get_height() for bar in bars]
@@ -368,6 +489,15 @@ def _about(figure):
                 lines.append(f"  Feld {data.shape[0]} × {data.shape[1]}, kleinster {_short(data.min())}, "
                              f"größter {_short(data.max())}")
     return "\n".join(lines)[:3000]
+
+
+def _out_of_sight(axes, line, y):
+    """Whether none of a line's points is within the part of the axes that the picture shows."""
+    if line.get_transform() != axes.transData:
+        return False
+    x = np.asarray(line.get_xdata(orig=False), dtype="float64")
+    (left, right), (bottom, top) = sorted(axes.get_xlim()), sorted(axes.get_ylim())
+    return x.shape == y.shape and not ((x >= left) & (x <= right) & (y >= bottom) & (y <= top)).any()
 
 
 def _numeric(values):
@@ -396,8 +526,10 @@ def show(value, title=None):
     if isinstance(value, np.ndarray) and value.ndim == 2:
         _page.add(_table(pd.DataFrame(value), title))
         return
+    if hasattr(value, "_asdict"):  # what the tests of scipy answer
+        value = value._asdict()
     if isinstance(value, dict) and value and all(_scalar(v) for v in value.values()):
-        _page.add(_table(pd.Series(value, name="Wert"), title))
+        _page.add(_table(pd.Series(value, name="Wert", dtype="object"), title))
         return
     figure = _figure_of(value)
     if figure is not None:
@@ -417,6 +549,28 @@ def _display(*values, **_):
     """The name notebooks have for it."""
     for value in values:
         show(value)
+
+
+def _tabular(value):
+    return isinstance(value, (pd.DataFrame, pd.Series)) or hasattr(value, "_asdict") and all(map(_scalar, value._asdict().values()))
+
+
+def _print(*values, sep=" ", end="\n", file=None, flush=False):
+    """A printed table becomes one the user can read and sort; everything else is printed as always."""
+    if file is not None or not any(map(_tabular, values)):
+        builtins.print(*values, sep=sep, end=end, file=file, flush=flush)
+        return
+    words = []
+    for value in values:
+        if _tabular(value):
+            if words:
+                builtins.print(*words, sep=sep)
+            words = []
+            show(value)
+        else:
+            words.append(value)
+    if words:
+        builtins.print(*words, sep=sep, end=end)
 
 
 def _scalar(value):
@@ -456,7 +610,7 @@ def _drawn(value):
 
 def _namespace():
     space = types.ModuleType("__main__").__dict__
-    space.update({"__builtins__": builtins, "desk": desk, "show": show, "display": _display, "np": np, "pd": pd})
+    space.update({"__builtins__": builtins, "desk": desk, "show": show, "display": _display, "print": _print, "np": np, "pd": pd})
     return space
 
 
@@ -466,9 +620,20 @@ def _uses(tree, package):
             return True
         if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == package:
             return True
-        if isinstance(node, ast.Attribute) and node.attr in ("plot", "hist", "boxplot") and package == "matplotlib":
+        if package == "matplotlib" and (isinstance(node, ast.Attribute) and node.attr in ("plot", "hist", "boxplot")
+                                        or isinstance(node, ast.Name) and node.id == "plt"):
             return True
     return False
+
+
+def _silent_boosting():
+    """LightGBM reports on every training; nobody who asked for a forecast wants to read that."""
+    import lightgbm
+
+    class Silent:
+        info = staticmethod(lambda text: None)
+        warning = staticmethod(lambda text: _page and _page.note(text))
+    lightgbm.register_logger(Silent())
 
 
 def _place(failure):
@@ -487,7 +652,39 @@ def _message(failure):
         return (f"Das Paket {failure.name} gibt es hier nicht. Vorhanden sind numpy, pandas, scipy, statsmodels, "
                 "sklearn, lightgbm und matplotlib.")
     text = "".join(traceback.format_exception_only(type(failure), failure)).strip()
-    return text[:2000]
+    return text[:2000] + _hint(failure)
+
+
+def _hint(failure):
+    """What there is instead of the name a script got wrong: saves it a run that only looks."""
+    if isinstance(failure, KeyError):
+        frame = failure.__traceback__
+        holder = None
+        while frame is not None:
+            inside = frame.tb_frame.f_locals.get("self")
+            if frame.tb_frame.f_code.co_filename != SCRIPT and isinstance(inside, (pd.DataFrame, pd.Series, pd.Index)):
+                holder = inside if holder is None or isinstance(holder, pd.Index) else holder
+            frame = frame.tb_next
+        if isinstance(holder, pd.DataFrame):
+            return _listed("Die Tabelle hat die Spalten", holder.columns)
+        if holder is not None and len(holder):
+            return _listed("Es gibt", holder.index if isinstance(holder, pd.Series) else holder)
+    if isinstance(failure, AttributeError):
+        if isinstance(failure.obj, pd.DataFrame):
+            return _listed("Die Tabelle hat die Spalten", failure.obj.columns)
+        if failure.obj is desk:
+            return _listed("desk hat", desk.__all__)
+    if isinstance(failure, TypeError):
+        called = re.match(r"(\w+)\(\) ", str(failure))
+        if called and called[1] in desk.__all__:
+            import inspect
+            return f"\nEs heißt desk.{called[1]}{inspect.signature(getattr(desk, called[1]))}."
+    return ""
+
+
+def _listed(what, names):
+    listed = ", ".join(_name(name) for name in names[:40])
+    return f"\n{what}: {listed[:900]}" + (" …" if len(names) > 40 or len(listed) > 900 else "")
 
 
 def run(code, settings):
@@ -503,6 +700,7 @@ def run(code, settings):
     warnings.resetwarnings()
     for boring in (DeprecationWarning, FutureWarning, PendingDeprecationWarning):
         warnings.simplefilter("ignore", boring)
+    warnings.filterwarnings("ignore", message=".*layout engine")
     warnings.showwarning = lambda message, category, *_: page.note(f"{category.__name__}: {message}")
     random.seed(1)
     np.random.seed(1)
@@ -510,11 +708,14 @@ def run(code, settings):
         sys.stdout, sys.stderr = _Out(False), _Out(True)
         pd.reset_option("^display")
         pd.set_option("display.width", 160, "display.max_columns", 20, "display.max_rows", 60)
+        np.set_printoptions(legacy="1.25")  # 0.5 and not np.float64(0.5)
         linecache.cache[SCRIPT] = (len(code), None, [line + "\n" for line in code.splitlines()], SCRIPT)
         tree = ast.parse(code, SCRIPT)
         if _uses(tree, "matplotlib"):
             _german_numbers()
-            _style(page.look)
+            space["plt"] = _style(page.look)
+        if _uses(tree, "lightgbm"):
+            _silent_boosting()
         last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
         exec(compile(tree, SCRIPT, "exec"), space)
         if last is not None:
