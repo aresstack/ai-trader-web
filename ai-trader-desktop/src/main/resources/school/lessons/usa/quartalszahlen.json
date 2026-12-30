@@ -7,6 +7,7 @@
   "steps": [
     {"say": "US-Firmen melden entweder vor dem Start der Börse oder nach dem Schluss. Die Uhrzeit steht im Kalender, hier stellst du ihn auf die Quartalszahlen um.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Quartalszahlen"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
     {"say": "Unter jeder Firma steht, wie weit ihr Kurs nach den letzten Berichten üblicherweise gesprungen ist. Damit weißt du ungefähr, was dir bevorsteht.", "do": [{"point": {"window": "event_calendar", "target": "üblich"}}]},
+    {"say": "Steht dort Tag geschätzt, hat die Firma ihn noch nicht genannt. Das Programm schließt dann aus den Berichten vom letzten Jahr und liegt meistens auf eine Woche genau."},
     {"say": "Kommen die Zahlen nach dem Schluss, ist es bei uns schon nach zweiundzwanzig Uhr. Der Sprung kommt also, wenn du gerade die Zähne putzt."},
     {"say": "Drei Dinge zählen: der Umsatz, der Gewinn je Aktie und der Ausblick. Der Ausblick wiegt oft am schwersten, denn an der Börse wird die Zukunft gehandelt."},
     {"ask": "Der Gewinn ist um zwanzig Prozent gestiegen, die Aktie fällt trotzdem um acht. Wie kann das sein?", "choices": ["Der Markt hatte mehr erwartet, oder der Ausblick ist schlecht", "Die Zahlen sind gefälscht", "Der Markt ist unlogisch"], "right": 0, "because": ["Genau. Der Kurs reagiert auf den Unterschied zur Erwartung, nicht auf den Gewinn.", "Das wäre eine eigene Meldung wert.", "Meistens nicht. Er war nur schon weiter als du."]},
@@ -19,7 +20,7 @@
   ],
   "remember": "Es zählt die Überraschung, nicht der Gewinn. Und entscheide vor den Zahlen, wie viel du in der Nacht halten willst.",
   "next": ["nachrichten/erwartung-zaehlt", "unternehmen/quartalsbericht"],
-  "terms": ["Quartalszahlen", "Ausblick", "Ergebnis je Aktie", "Berichtssaison", "Implizite Volatilität"],
+  "terms": ["Quartalszahlen", "Geschätzter Termin", "Ausblick", "Ergebnis je Aktie", "Berichtssaison", "Implizite Volatilität"],
   "sources": [
     {"title": "Vorschlag der US-Börsenaufsicht zu Halbjahresberichten (Mai 2026)", "url": "https://www.federalregister.gov/documents/2026/05/07/2026-09095/semiannual-reporting"}
   ],

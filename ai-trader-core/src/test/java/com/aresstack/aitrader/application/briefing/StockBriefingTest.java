@@ -205,6 +205,16 @@ class StockBriefingTest {
         assertEquals(List.of("Die Firma macht Verlust", "Der Umsatz schrumpft"), loss.weaknesses().stream().map(Assessment.Point::text).toList());
     }
 
+    @Test void aLossInOneQuarterIsNotCalledALossOfTheCompany() {
+        StockBriefing page = page(BriefingFacts.none().with(BriefingFacts.COMPANY, List.of(company(null, Samples.figure("Umsatz", "Q3 2026", "150", "Mio. USD"), Samples.figure("Umsatz", "Q3 2025", "100", "Mio. USD"),
+                Samples.figure("Jahresüberschuss", "Q3 2026", "-5", "Mio. USD"), Samples.figure("Jahresüberschuss", "Q2 2026", "40", "Mio. USD"))), NOW));
+        assertEquals(new Assessment.Point("Der Umsatz wächst kräftig", "Umsatz Q3 2025: 100 Mio. $, Q3 2026: 150 Mio. $"), page.assessment().strengths().getFirst());
+        assertEquals(List.of(new Assessment.Point("Zuletzt ein Quartal mit Verlust", "Ergebnis Q3 2026: −5 Mio. $")), page.assessment().weaknesses());
+        String text = BriefingDigest.text(page, "");
+        assertTrue(text.contains("Geschäftsverlauf: Letztes Quartal: Wächst, macht aber Verlust. Einen Jahresbericht gibt es noch nicht."), text);
+        assertTrue(text.contains("- Umsatz: Q3 2025 100 Mio. $, Q3 2026 150 Mio. $"), text);
+    }
+
     @Test void anAdvisorsAnswerIsReadLineByLine() {
         Assessment read = Assessment.parse("""
                 Hier sind die Punkte:

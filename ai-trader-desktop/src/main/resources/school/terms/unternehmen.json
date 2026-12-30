@@ -428,6 +428,16 @@
     "lesson": "usa/quartalszahlen"
   },
   {
+    "term": "Geschätzter Termin",
+    "also": ["Tag geschätzt", "Voraussichtlicher Termin", "Estimated Date"],
+    "short": "Die Firma hat den Tag noch nicht genannt. Das Programm schließt aus ihren früheren Berichten, wann er wahrscheinlich kommt.",
+    "example": "Vor einem Jahr kamen die Zahlen am 30. Januar. Dieses Jahr heißt es deshalb: voraussichtlich um den 29. Januar.",
+    "watch": "Rechne mit einer Woche Unterschied. Das zählt vor allem bei einem Schein, der kurz danach ausläuft.",
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
+    "related": ["Quartalszahlen", "Berichtssaison", "Haltedauer"],
+    "lesson": "usa/quartalszahlen"
+  },
+  {
     "term": "Berichtssaison",
     "also": ["Earnings Season", "Berichtszeit"],
     "short": "Die Wochen, in denen fast alle Firmen ihre Quartalszahlen vorlegen, ab Mitte Januar, April, Juli und Oktober.",

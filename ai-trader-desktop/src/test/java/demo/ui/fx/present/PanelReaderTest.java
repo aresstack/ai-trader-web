@@ -39,6 +39,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
@@ -331,10 +332,67 @@ class PanelReaderTest {
             Bounds line = lines.get(59).localToScene(lines.get(59).getLayoutBounds()), view = sheet.localToScene(sheet.getLayoutBounds());
             assertTrue(view.contains(line), "the end of the sheet is in sight: " + line + " in " + view);
             assertEquals(line.getHeight() + 6, last.getHeight(), 1.5, "the whole line is framed");
+            // The first line is scrolled out, so the window scrolls to it.
             Spotlight.get().show(lines.get(0), lines.get(0)::getLayoutBounds, null);
-            assertNull(Spotlight.get().bounds(), "the first line is scrolled out");
+            assertEquals(0, sheet.getVvalue(), 0.001);
+            assertTrue(Spotlight.get().rolled() < 0, "and says that it was further up");
+            assertNotNull(Spotlight.get().bounds(), "framed at once");
+            // What the user scrolls to is theirs, and what is out of sight has no frame.
+            sheet.fireEvent(wheel());
+            sheet.setVvalue(1);
+            Spotlight.get().place();
+            assertEquals(1, sheet.getVvalue(), 0.001);
+            assertNull(Spotlight.get().bounds());
             return null;
         });
+    }
+
+    private static ScrollEvent wheel() {
+        return new ScrollEvent(ScrollEvent.SCROLL, 0, 0, 0, 0, false, false, false, false, false, false, 0, -40, 0, -40,
+                ScrollEvent.HorizontalTextScrollUnits.NONE, 0, ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null);
+    }
+
+    @Test void whatIsPointedAtComesIntoSight() throws Exception {
+        VBox outer = new VBox(), inner = new VBox();
+        Label sought = new Label("Kursziel 70 €");
+        Region buttons = new Region();
+        ScrollPane sheet = onFx(() -> {
+            for (int i = 0; i < 40; i++) inner.getChildren().add(new Label("TEST innen " + i));
+            inner.getChildren().add(30, sought);
+            ScrollPane low = new ScrollPane(inner);
+            low.setMinHeight(120);
+            low.setMaxHeight(120);
+            for (int i = 0; i < 60; i++) outer.getChildren().add(new Label("TEST außen " + i));
+            outer.getChildren().add(50, low);
+            ScrollPane pane = new ScrollPane(outer);
+            // Buttons that stay in reach over the lower edge, as in the order window.
+            buttons.setMinHeight(60);
+            buttons.setMaxHeight(60);
+            StackPane.setAlignment(buttons, javafx.geometry.Pos.BOTTOM_CENTER);
+            stage.getScene().setRoot(new StackPane(pane, buttons));
+            stage.setHeight(400);
+            // The skins put what is in the panes into the window.
+            for (int i = 0; i < 2; i++) {
+                stage.getScene().getRoot().applyCss();
+                stage.getScene().getRoot().layout();
+            }
+            Spotlight.get().show(sought, sought::getLayoutBounds, null);
+            return pane;
+        });
+        await("framed in a pane within a pane", () -> onFx(() -> Spotlight.get().bounds() != null));
+        Callable<Boolean> clear = () -> onFx(() -> {
+            Bounds seen = Spotlight.get().bounds(), text = sought.localToScene(sought.getLayoutBounds());
+            return seen != null && seen.contains(text) && text.getMaxY() <= buttons.localToScene(buttons.getLayoutBounds()).getMinY()
+                    && text.getMinY() >= sheet.localToScene(sheet.getLayoutBounds()).getMinY();
+        });
+        await("whole, and not behind the buttons", clear);
+        assertTrue(onFx(() -> Spotlight.get().rolled() > 0), "it was further down");
+        // While the window is still being filled, what is pointed at stays in sight.
+        onFx(() -> {
+            for (int i = 0; i < 30; i++) outer.getChildren().add(0, new Label("TEST dazu " + i));
+            return null;
+        });
+        await("in sight again", clear);
     }
 
     @Test void rowsScrolledOutAndColumnsWithoutRoomReadAsTheyWouldLook() throws Exception {
@@ -417,6 +475,43 @@ class PanelReaderTest {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("not in time: " + what);
             Thread.sleep(50);
         }
+    }
+
+    @Test void nothingChosenReadsAsTheWindowCallsIt() throws Exception {
+        ComboBox<Integer> validity = new ComboBox<>(), filter = new ComboBox<>();
+        onFx(() -> {
+            validity.setConverter(words(number -> number == null ? "Standard des Brokers" : number + " Tage"));
+            validity.getItems().setAll(null, 30, 60);
+            filter.setConverter(words(number -> number == null ? "Alle Branchen" : "Branche " + number));
+            filter.getItems().setAll(1, 2);
+            stage.getScene().setRoot(new VBox(new HBox(new Label("Gültigkeit"), validity), new HBox(new Label("Branche"), filter)));
+            Look look = look(true);
+            String text = look.describe(3, 1, "");
+            assertTrue(text.contains("Gültigkeit = Standard des Brokers · zur Wahl: Standard des Brokers, 30 Tage, 60 Tage"), text);
+            assertTrue(text.contains("Branche = Alle Branchen · zur Wahl: Branche 1, Branche 2"), text);
+            Setting days = look.reader().setting("Gültigkeit").orElseThrow(), sector = look.reader().setting("Branche").orElseThrow();
+            assertTrue(days.stands("leer") && days.stands("Standard des Brokers") && !days.stands("30 Tage"));
+            assertEquals("30 Tage", days.set("30"));
+            assertEquals("Standard des Brokers", days.set("leer"));
+            assertEquals("60 Tage", days.set("60 Tage"));
+            assertEquals("Standard des Brokers", days.set("standard des brokers"));
+            assertEquals("Branche 2", sector.set("Branche 2"));
+            assertEquals("Alle Branchen", sector.set("Alle Branchen"), "no entry of the list, and still what it stood on before");
+            assertNull(filter.getValue());
+            return null;
+        });
+    }
+
+    private static javafx.util.StringConverter<Integer> words(java.util.function.Function<Integer, String> words) {
+        return new javafx.util.StringConverter<>() {
+            @Override public String toString(Integer value) {
+                return words.apply(value);
+            }
+
+            @Override public Integer fromString(String text) {
+                return null;
+            }
+        };
     }
 
     @Test void opensAMenuAndChoosesNothing() throws Exception {

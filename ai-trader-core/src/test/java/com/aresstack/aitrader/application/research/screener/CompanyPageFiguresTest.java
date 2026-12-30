@@ -20,6 +20,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,6 +71,56 @@ class CompanyPageFiguresTest {
         assertEquals(10, figures.revenueGrowth(), 1e-9);
         assertEquals(2.4, figures.dividendYield(50), 1e-9);
         assertEquals("Testquelle", figures.source());
+    }
+
+    /** Year, last quarter and the one a year before, and the last twelve months, as the reports of an American company give them. */
+    private static List<FundamentalFigure> reported(String label, String unit, String year, String quarter, String yearAgo, String twelveMonths) {
+        return Stream.of(new String[]{"2029", year, "Geschäftsjahr bis 31.12.2029"}, new String[]{"Q3 2030", quarter, "Quartal bis 28.09.2030"},
+                        new String[]{"Q3 2029", yearAgo, "Quartal bis 29.09.2029"}, new String[]{"letzte 12 Monate", twelveMonths, "Summe der vier Quartale bis 28.09.2030"})
+                .filter(row -> row[1] != null).map(row -> new FundamentalFigure(label, row[0], new BigDecimal(row[1]), unit, Kind.HISTORICAL, null, "Testquelle, " + row[2])).toList();
+    }
+
+    private static SecurityFundamentals american(List<List<FundamentalFigure>> rows) {
+        return page("US0000000002", Map.of(), rows.stream().flatMap(List::stream).toArray(FundamentalFigure[]::new));
+    }
+
+    @Test void whoReportsQuartersIsMeasuredByTheLastTwelveMonths() {
+        StockFigures figures = read(american(List.of(reported("Umsatz", "Mio. USD", "1000", "330", "300", "1200"), reported("Jahresüberschuss", "Mio. USD", "100", "40", "25", "130"),
+                reported("Aktien im Umlauf", "Mio. Stück", "50", "48", "51", null), reported("Dividende je Aktie", "USD", "1", "0.3", "0.25", "1.10"),
+                reported("Eigenkapital", "Mio. USD", "500", "620", "480", null)))).orElseThrow();
+        assertEquals(LocalDate.of(2030, 9, 28), figures.asOf(), "the last day of the newest quarter");
+        assertEquals(130e6, figures.netIncome(), 1);
+        assertEquals(1_200e6, figures.revenue(), 1);
+        assertEquals(60, figures.netIncomeGrowth(), 1e-9, "the quarter against the same one a year before");
+        assertEquals(10, figures.revenueGrowth(), 1e-9);
+        assertEquals(48e6, figures.shares(), 1);
+        assertEquals(1.10, figures.dividend(), 1e-9);
+        assertEquals(620e6, figures.equity(), 1);
+        assertEquals("USD", figures.currency());
+    }
+
+    @Test void profitAndRevenueAreAlwaysOfTheSameTime() {
+        StockFigures figures = read(american(List.of(reported("Umsatz", "Mio. USD", "1000", "330", "300", "1200"),
+                reported("Jahresüberschuss", "Mio. USD", "100", "40", "25", null)))).orElseThrow();
+        assertEquals(10, figures.netMargin(), 1e-9, "the profit of a year by the revenue of that year");
+        assertEquals(60, figures.netIncomeGrowth(), 1e-9);
+    }
+
+    @Test void withoutTheQuarterAYearBeforeTheYearsTellTheGrowth() {
+        StockFigures figures = read(american(List.of(reported("Umsatz", "Mio. USD", "1000", "330", null, "1200"), List.of(row("Umsatz", "2028", "800", "Mio. USD")),
+                reported("Jahresüberschuss", "Mio. USD", "100", "40", "-25", "130")))).orElseThrow();
+        assertEquals(25, figures.revenueGrowth(), 1e-9);
+        assertTrue(Double.isNaN(figures.netIncomeGrowth()), "nothing grows from a loss by so many percent");
+    }
+
+    @Test void aNewCompanyIsKnownByItsSizeBeforeItsFirstYearIsOver() {
+        StockFigures figures = read(american(List.of(reported("Jahresüberschuss", "Mio. USD", null, "40", "25", null), reported("Umsatz", "Mio. USD", null, "330", "300", null),
+                reported("Aktien im Umlauf", "Mio. Stück", null, "48", null, null), reported("Eigenkapital", "Mio. USD", null, "620", null, null)))).orElseThrow();
+        assertEquals(48e6, figures.shares(), 1);
+        assertEquals(620e6, figures.equity(), 1);
+        assertEquals("USD", figures.currency());
+        assertTrue(Double.isNaN(figures.netIncome()) && Double.isNaN(figures.revenue()), "a quarter is no year");
+        assertEquals(60, figures.netIncomeGrowth(), 1e-9);
     }
 
     @Test void theStatedNumberOfSharesCountsFirst() {

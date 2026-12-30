@@ -20,6 +20,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -186,12 +187,43 @@ class ReadyQuestionsTest {
         assertEquals(certificate, found("Mit Muster AG selbst hätte es sich in (\\d+) von 100 gelohnt, im Schnitt wäre es (.*?) gewesen", text), text);
     }
 
+    /** Every order costs something, the payout on the last day does not. */
+    @Test void theFeesAreTakenOff() {
+        PythonReport report = ask(ReadyQuestion.PRODUCT, "Muster teuer");
+        String text = text(report);
+        PythonReport.Table table = TestRoom.table(report);
+        assertEquals(risen(30, 1.03), number(table, "gelohnt von 100", 2), 0.5001, "10 euros for buying and 20 for selling have to come in first");
+        assertEquals(risen(120, 1.01), number(table, "gelohnt von 100", 4), 0.5001);
+        assertEquals(risen(120, 1.02), Integer.parseInt(found("Mit Muster AG selbst hätte es sich in (\\d+) von 100 gelohnt", text).getFirst()), 0.5001, "the share is bought and sold for 10 each");
+        assertTrue(text.contains("Dafür muss Muster AG bis dahin mindestens um 1,0 % steigen, auf "), text);
+        assertTrue(text.contains("Gebühren sind abgezogen, bei 1000 € Einsatz 10,00 € für den Kauf und 20,00 € für den Verkauf, die Auszahlung am letzten Tag ist frei."), text);
+
+        assertTrue(answer(ReadyQuestion.PRODUCT, "Muster Put").contains("Gebühren sind nicht abgezogen."));
+        assertTrue(answer(ReadyQuestion.PRODUCT, "Muster Turbo").contains("Gebühren fallen bei 2000 € Einsatz nicht an."));
+        assertTrue(answer(ReadyQuestion.PRODUCT, "Muster Faktor 1").contains("Gebühren sind abgezogen, bei 2000 € Einsatz angenommene 10,00 € für den Kauf und 10,00 € für den Verkauf."));
+        String capped = answer(ReadyQuestion.PRODUCT, "Muster am Deckel");
+        assertTrue(capped.startsWith("In 0 von 100 "), capped);
+        assertTrue(capped.contains("Selbst im besten Fall zahlt die Bank am letzten Tag weniger aus, als der Kauf mit Gebühr kostet."), capped);
+    }
+
+    /** In how many of 100 periods this long the share rose to more than this multiple of its price. */
+    private static double risen(int days, double times) {
+        List<Double> close = numbers(prices("Muster AG", 3650), "close");
+        int period = sessions(days, close.size()), periods = close.size() - period;
+        return 100.0 * IntStream.range(0, periods).filter(start -> close.get(start + period) > close.get(start) * times).count() / periods;
+    }
+
+    /** So many trading days a number of calendar days is on average. */
+    private static int sessions(int days, int count) {
+        List<?> time = prices("Muster AG", 3650).columns().get("time");
+        return (int) Math.round((double) days * (count - 1) / ChronoUnit.DAYS.between((LocalDate) time.getFirst(), (LocalDate) time.getLast()));
+    }
+
     /** Counted here once more, day by day. */
     @Test void aKnockOutCountsWhetherItWasTouchedOnTheWay() {
         PythonFrame prices = prices("Muster AG", 3650);
         List<Double> close = numbers(prices, "close"), low = numbers(prices, "low");
-        List<?> time = prices.columns().get("time");
-        int days = (int) Math.round(30.0 * (close.size() - 1) / ChronoUnit.DAYS.between((LocalDate) time.getFirst(), (LocalDate) time.getLast()));
+        int days = sessions(30, close.size());
         int touched = 0, better = 0, periods = close.size() - days;
         for (int start = 0; start < periods; start++) {
             boolean out = false;
@@ -265,24 +297,30 @@ class ReadyQuestionsTest {
 
     /**
      * @param days    until its last day; null without one
-     * @param barrier and the price a purchase pays from, as multiples of the share's price now; null where there is none
+     * @param barrier as a multiple of the share's price now; null where there is none
      */
-    private record Product(String kind, boolean rises, Integer days, Double barrier, Double factor, Double breakEven, Payout payout) {
+    private record Product(String kind, boolean rises, Integer days, Double barrier, Double factor, Payout payout) {
     }
 
     private static final Map<String, Product> PRODUCTS = Map.of(
-            "Muster Put", new Product("Put", false, 120, null, null, 0.94, (share, left, touched) -> Math.max(0, 1 - share) + 0.06 * left),
-            "Muster Turbo", new Product("Turbo Long", true, null, 0.95, null, 1.0, (share, left, touched) -> touched || share <= 0.95 ? 0 : share - 0.95),
-            "Muster Index", new Product("Index-Zertifikat", true, null, null, null, 1.0, (share, left, touched) -> share),
-            "Muster Faktor 1", new Product("Faktor Long", true, null, null, 1.0, 1.0, (share, left, touched) -> share),
-            "Muster Bonus", new Product("Bonus-Zertifikat", true, 300, 0.8, null, 0.9, (share, left, touched) -> touched || share <= 0.8 ? share : Math.max(share, 1.1 - 0.1 * left)),
-            "Muster Express", new Product("Express-Zertifikat", true, 300, null, null, 1.0, (share, left, touched) -> share),
-            "Muster am Ende", new Product("Call", true, 0, null, null, 1.0, (share, left, touched) -> share));
+            "Muster Put", new Product("Put", false, 120, null, null, (share, left, touched) -> Math.max(0, 1 - share) + 0.06 * left),
+            "Muster Turbo", new Product("Turbo Long", true, null, 0.95, null, (share, left, touched) -> touched || share <= 0.95 ? 0 : share - 0.95),
+            "Muster Index", new Product("Index-Zertifikat", true, null, null, null, (share, left, touched) -> share),
+            "Muster teuer", new Product("Index-Zertifikat", true, 120, null, null, (share, left, touched) -> share),
+            "Muster am Deckel", new Product("Discount-Zertifikat", true, 120, null, null, (share, left, touched) -> Math.min(share, 0.9) - 0.005 * left),
+            "Muster Faktor 1", new Product("Faktor Long", true, null, null, 1.0, (share, left, touched) -> share),
+            "Muster Bonus", new Product("Bonus-Zertifikat", true, 300, 0.8, null, (share, left, touched) -> touched || share <= 0.8 ? share : Math.max(share, 1.1 - 0.1 * left)),
+            "Muster Express", new Product("Express-Zertifikat", true, 300, null, null, (share, left, touched) -> share),
+            "Muster am Ende", new Product("Call", true, 0, null, null, (share, left, touched) -> share));
+
+    /** The stake and what an order of this size costs: buying, selling, an order of the share. The others are asked without. */
+    private static final Map<String, List<Double>> FEES = Map.of("Muster teuer", List.of(1000.0, 10.0, 20.0, 10.0), "Muster am Deckel", List.of(1000.0, 10.0, 10.0, 10.0),
+            "Muster Turbo", List.of(2000.0, 0.0, 0.0, 10.0), "Muster Faktor 1", List.of(2000.0, 10.0, 10.0, 10.0));
 
     /** Whoever asks for a share gets a call on it, but for the American one. */
     private static PythonFrame product(String name, List<?> days, boolean touched) {
         if (name.equals("American Inc")) throw new PythonData.Missing("American Inc ist kein Optionsschein, kein Knock-out und kein Zertifikat.");
-        Product product = PRODUCTS.getOrDefault(name, new Product("Call", true, 120, null, null, 1.06, (share, left, out) -> Math.max(0, share - 1) + 0.06 * left));
+        Product product = PRODUCTS.getOrDefault(name, new Product("Call", true, 120, null, null, (share, left, out) -> Math.max(0, share - 1) + 0.06 * left));
         String underlying = SHARES.containsKey(name) ? name : "Muster AG";
         double now = closing(underlying).values().stream().reduce((first, second) -> second).orElseThrow();
         TreeSet<Double> prices = new TreeSet<>();
@@ -310,9 +348,11 @@ class ReadyQuestionsTest {
         about.put("barrier", product.barrier() == null ? null : product.barrier() * now);
         about.put("watched", product.barrier() != null);
         about.put("factor", product.factor());
-        about.put("break_even", product.breakEven() * now);
         about.put("last_day", product.days() == null ? "" : TODAY.plusDays(product.days()).toString());
         about.put("days", product.days());
+        List<Double> fees = FEES.getOrDefault(name, Arrays.asList(null, null, null, null));
+        for (int one = 0; one < 4; one++) about.put(List.of("stake", "fee_buy", "fee_sell", "fee_share").get(one), fees.get(one));
+        about.put("fees_assumed", name.equals("Muster Faktor 1"));
         return new PythonFrame(columns, about, product.kind());
     }
 
