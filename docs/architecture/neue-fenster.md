@@ -60,6 +60,15 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
           new InstrumentActions.Target(row.instrument(), row.listing(), null, PanelKind.SCREENER, table)));
   ```
 
+  Das Menü liest sich überall gleich: zuerst, wofür das Fenster da ist, dann vom Schein zur Aktie (unter 100), Handeln
+  (ab 100), Ansehen (ab 300) und Fragen (ab 500), jeweils mit einem Trennstrich davor. Die Striche setzt `items(…)`
+  selbst. Hat das Fenster am Ende noch Einträge für seine Liste (verschieben, entfernen, drucken), sagt
+  `InstrumentActions.place()` im eigenen Menü, wo die gemeinsamen hingehören, sonst stehen sie ganz unten:
+
+  ```java
+  new ContextMenu(chart, order, InstrumentActions.place(), moveUp, moveDown, new SeparatorMenuItem(), remove);
+  ```
+
   Im Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. „Berater fragen“ ist schon angemeldet, die
   Watchlist zeigt die Einträge schon. Steht das Fenster für ein Wertpapier, gehört ein Knoten daraus in `Target.owner`: Daran
   erkennt „Zur Aktie …“ ([Schein und Basiswert](schein-und-basiswert.md)), welches Fenster wechselt.
