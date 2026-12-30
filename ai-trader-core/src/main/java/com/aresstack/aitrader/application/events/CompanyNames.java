@@ -1,0 +1,40 @@
+package com.aresstack.aitrader.application.events;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Company names as people say them: "NVIDIA Corp" is "NVIDIA", "SAP SE ADR" is "SAP". */
+public final class CompanyNames {
+    /** Legal forms and share descriptions at the end of a name. */
+    private static final Set<String> TAIL = Set.of("inc", "incorporated", "corp", "corporation", "co", "company", "companies", "plc", "ltd",
+            "limited", "llc", "lp", "ag", "se", "sa", "nv", "ab", "asa", "oyj", "spa", "kgaa", "kg", "gmbh", "group", "holding", "holdings",
+            "adr", "ads", "adrs", "aktie", "aktien", "namensaktien", "inhaberaktien", "vorzugsaktien", "stammaktien", "vorzüge", "namens",
+            "inhaber", "aktiengesellschaft", "vz", "vzo", "st", "na", "on", "o", "n", "reg", "class", "cl", "a", "b", "c", "common", "stock",
+            "shares", "ordinary", "sponsored", "and", "&", "und", "the", "new", "del");
+
+    private CompanyNames() {
+    }
+
+    /** The name without what lawyers and exchanges add to its end; a name that consists of nothing else stays. */
+    public static String shortName(String name) {
+        if (name == null) return "";
+        List<String> words = new ArrayList<>(Arrays.asList(name.strip().split("\\s+")));
+        while (words.size() > 1 && TAIL.contains(plain(words.get(words.size() - 1)))) words.remove(words.size() - 1);
+        String text = String.join(" ", words);
+        while (text.endsWith(",") || text.endsWith("-") || text.endsWith("&")) text = text.substring(0, text.length() - 1).strip();
+        return text;
+    }
+
+    /** What two spellings of one company have in common, for comparing. */
+    static String key(String name) {
+        return shortName(name).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{Nd}]", "");
+    }
+
+    private static String plain(String word) {
+        String text = word.toLowerCase(Locale.ROOT).replace(".", "").replace(",", "").replace("(", "").replace(")", "").replace("-", "");
+        return text.isEmpty() ? "&" : text;
+    }
+}

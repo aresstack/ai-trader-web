@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.tools.ToolSchema;
 import com.aresstack.askai.agent.model.port.ModelMessage;
 import com.aresstack.askai.agent.model.port.OutputFormat;
 import com.aresstack.askai.agent.model.port.ThinkingMode;
+import com.aresstack.askai.agent.model.port.TokenUsage;
 import com.aresstack.askai.agent.model.port.ToolCall;
 import com.aresstack.askai.agent.model.port.ToolDefinition;
 import com.aresstack.askai.modelport.provider.AbortSignal;
@@ -87,10 +88,20 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     private static final int MOST_ROUNDS = 10;
     private static final int MOST_RESULT = 12_000;
 
+    /** Hears what every single question to the service cost, as far as the service says it. */
+    public interface Meter {
+        /**
+         * @param model   the model that answered
+         * @param dollars US dollars, NaN when the service did not say
+         */
+        void spent(Access access, String model, int questionTokens, int answerTokens, double dollars);
+    }
+
     private final Supplier<Access> access;
     private final Supplier<List<DeskTool>> desk;
     private final AdvisorWorker worker;
     private final OpenAiCompatibleModelProvider.ConnectionOpener connections;
+    private volatile Meter meter = (service, model, questionTokens, answerTokens, dollars) -> { };
 
     /** @param access may block (the key comes from the vault); called on the thread that asks for a reply */
     public OpenAiCompatibleAdvisorModel(Supplier<Access> access) {
@@ -111,6 +122,11 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         this.access = access;
         this.worker = worker;
         this.connections = OpenAiCompatibleModelProvider.PLAIN;
+    }
+
+    /** Who hears from now on what the conversations cost; called on the thread that asks. */
+    public void meter(Meter meter) {
+        this.meter = java.util.Objects.requireNonNull(meter, "meter");
     }
 
     @Override
@@ -316,7 +332,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                                     Consumer<String> onText, AbortSignal abort) throws ProviderException {
         ProviderCall call = new ProviderCall("advisor", model, messages, tools, OutputFormat.text(),
                 ThinkingMode.DEFAULT, ThinkingMode.DEFAULT, null, 0, 0, null, null, abort);
-        return provider(access, 2, connections).chat(access.baseUrl(), call, new ProviderStream() {
+        ProviderCompletion answer = provider(access, 2, connections).chat(access.baseUrl(), call, new ProviderStream() {
             @Override public void onThinkingDelta(String delta) {
                 // What a model thinks before it answers is neither shown nor spoken.
             }
@@ -325,6 +341,9 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                 if (delta != null && !delta.isEmpty()) onText.accept(delta);
             }
         });
+        TokenUsage usage = answer.getUsage();
+        meter.spent(access, model, usage.getPromptTokens(), usage.getOutputTokens(), usage.getCost());
+        return answer;
     }
 
     /** The task of a hand-over; the arguments as they are when the model did not keep to the schema. */
@@ -352,7 +371,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
     }
 
-    private static OpenAiCompatibleModelProvider provider(Access access, int retries,
+    static OpenAiCompatibleModelProvider provider(Access access, int retries,
                                                           OpenAiCompatibleModelProvider.ConnectionOpener connections) {
         return new OpenAiCompatibleModelProvider(new OpenAiCompatibleModelProvider.Settings() {
             @Override public int defaultCapacity() {
@@ -382,7 +401,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     }
 
     /** The provider asks between chunks; nothing has to be closed from outside. */
-    private static AbortSignal polled(BooleanSupplier cancelled) {
+    static AbortSignal polled(BooleanSupplier cancelled) {
         return new AbortSignal() {
             @Override public boolean isAborted() {
                 return cancelled != null && cancelled.getAsBoolean();
@@ -394,7 +413,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     }
 
     /** The provider's messages are English and written for AskAI's settings; say the common ones in German. */
-    private static String explain(ProviderException failure, Access access) {
+    static String explain(ProviderException failure, Access access) {
         String message = failure.getMessage() == null ? "" : failure.getMessage();
         if (message.contains("no API key is set")) {
             return "Der Dienst verlangt einen Schlüssel, und in KeePass habe ich keinen gefunden. Lege ihn über das "

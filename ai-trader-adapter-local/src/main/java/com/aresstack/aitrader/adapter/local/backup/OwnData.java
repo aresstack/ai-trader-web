@@ -47,7 +47,8 @@ final class OwnData {
             Map.entry("journal", BackupPart.JOURNAL), Map.entry("ideas", BackupPart.IDEAS),
             Map.entry("insight", BackupPart.IDEAS), Map.entry("lab", BackupPart.IDEAS), Map.entry("briefing", BackupPart.IDEAS),
             Map.entry("school", BackupPart.SCHOOL), Map.entry("trader", BackupPart.SETTINGS),
-            Map.entry("news", BackupPart.SETTINGS), Map.entry("today", BackupPart.SETTINGS));
+            Map.entry("news", BackupPart.SETTINGS), Map.entry("today", BackupPart.SETTINGS),
+            Map.entry("background", BackupPart.SETTINGS));
     /** Collected over time and never delivered again: figures and analysts' ratings of companies. */
     private static final List<String> COMPANY_DATA = List.of("informer/fundamentals/", "informer/analysts/");
     private static final String SCREENER_RUNS = "research/screener/runs/";
