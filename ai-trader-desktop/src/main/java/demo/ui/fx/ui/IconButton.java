@@ -8,6 +8,8 @@ import javafx.scene.control.Tooltip;
 public class IconButton extends Button {
     /** Edge length of a toolbar-sized button and of its icon. */
     public static final double LARGE = 28, LARGE_ICON = 18;
+    /** The same of one that stands before a name, e.g. that of a tab. */
+    public static final double SMALL = 18, SMALL_ICON = 12;
 
     private String iconPath;
     private double iconSize = Ui.ICON_SIZE;
@@ -34,10 +36,19 @@ public class IconButton extends Button {
     /** Toolbar size: a larger button with a larger icon, for a row that is higher than a compact toolbar. */
     public final IconButton enlarge() {
         if (!getStyleClass().contains("icon-button-large")) getStyleClass().add("icon-button-large");
-        setMinSize(LARGE, LARGE);
-        setPrefSize(LARGE, LARGE);
-        setMaxSize(LARGE, LARGE);
-        iconSize = LARGE_ICON;
+        return size(LARGE, LARGE_ICON);
+    }
+
+    /** Small enough to stand before a name. */
+    public final IconButton reduce() {
+        return size(SMALL, SMALL_ICON);
+    }
+
+    private IconButton size(double edge, double icon) {
+        setMinSize(edge, edge);
+        setPrefSize(edge, edge);
+        setMaxSize(edge, edge);
+        iconSize = icon;
         setIcon(iconPath);
         return this;
     }

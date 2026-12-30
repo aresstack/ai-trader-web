@@ -80,12 +80,19 @@ wie dort. Ist die Sache erledigt, verschwindet die Karte.
 | `PositionSource`, `BankPositions`, `PracticePositions` | was gehalten wird, mit Kauf, Wert und wartenden Orders |
 | `PositionWatch` | sammelt alles und erzählt es als `Board` weiter, sobald sich Kurse, Alarme, Pläne oder Konten ändern. Er ruht, solange niemand zuhört. |
 | `PositionMarks`, `PositionRange` | Stopp, Ziel, Kauf und Kurs in einer Währung |
+| `RelatedPositions` | was sich mit einem Wertpapier bewegt, für Seiten über dieses Wertpapier |
 | `PositionRules` | die Sätze und was hilft |
 | `PositionNotices` | was davon gemeldet wird, und dass es nur einmal geschieht |
 | `PlanExits` (Paket `…trading.plan`) | was die Verkaufsregeln eines Handelsplans sagen |
 
 Aus anderen Fenstern: `context.research().find(PositionWatch.class)`, dann `now()` für den letzten Stand oder `follow(...)`,
 um mitzulesen. `follow` ruft auf einem Hintergrundfaden an.
+
+Wer nur ein Wertpapier zeigt, nimmt `follow(security, listener)`. Er bekommt `RelatedPositions`: die Stücke selbst, die
+Aktie hinter einem Schein und andere Scheine auf dieselbe Aktie, aus dem Depot und den Übungskonten. `sentence(chosen)` ist
+die Antwort in einem Satz („Du hast im Übungskonto einen Schein darauf“), `lines(chosen)` sind die übrigen Positionen. Geld
+und Spielgeld werden nie zusammengezählt. Gefolgt wird nur den Kursen dieser Positionen, deshalb darf eine Seite damit
+den ganzen Tag offen bleiben.
 
 In der Oberfläche (`demo.ui.fx.trading`): `PositionsView` (Liste und Aufteilung), `PositionCard`, `PositionDetail`,
 `PositionChart`, `PositionNoteRow`, `PositionBar`, die Worte in `PositionWords`, die Karten der Meldungen in
@@ -100,6 +107,6 @@ einer wartenden Verkaufsorder, heißt der Knopf „Order ansehen“ und öffnet 
 
 ## Tests
 
-`PositionRulesTest`, `PositionMarksTest`, `PositionWatchTest`, `WatchedPositionTest`, `PositionNoticesTest` (Kern),
+`PositionRulesTest`, `PositionMarksTest`, `PositionWatchTest`, `RelatedPositionsTest`, `WatchedPositionTest`, `PositionNoticesTest` (Kern),
 `PositionAlarmsTest` (Vorschläge für Stopp und Ziel), `PositionsViewTest` und `PositionNoticesInProgramTest` (Bedienung im
 ganzen Programm mit Demo-Daten).

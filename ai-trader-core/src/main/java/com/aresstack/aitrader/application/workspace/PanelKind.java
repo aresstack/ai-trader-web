@@ -170,6 +170,14 @@ public enum PanelKind {
     }
 
     /**
+     * Kinds with tabs the user opens and closes, each for an instrument and with a chain of its own, see {@link PanelTab}.
+     * The views of the window "Unternehmen" are something else: they all show the same company ({@link CompanyTab}).
+     */
+    public boolean tabbed() {
+        return this == WARRANTS || this == CERTIFICATES;
+    }
+
+    /**
      * Kinds that tell about the company or the market behind an instrument. A warrant or a certificate has no news,
      * ratings or figures of its own, and its past says nothing about a rule for buying, so with one chosen these windows
      * show the share or index behind it. The page of one stock is not among them: it shows the product and what is
