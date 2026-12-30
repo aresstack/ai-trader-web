@@ -1,10 +1,12 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.alerts.Alert;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Spotlight;
 import javafx.application.Platform;
@@ -18,7 +20,6 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +28,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
 /** The whole application in demo mode at a fixed moment, for tests of what an advisor or a lesson does in it. */
@@ -46,6 +48,18 @@ public final class DemoDesk implements AutoCloseable {
 
     /** At another moment, e.g. a second start over the same folder some time later. */
     public static DemoDesk open(Path home, String time) throws Exception {
+        DemoDesk desk = start(home, time);
+        // A test sees only the alarms it has set, in the list as well as in the charts.
+        desk.services().find(AlertDesk.class).ifPresent(alarms -> alarms.all().stream().map(Alert::id).filter(id -> id.startsWith("demo-")).forEach(alarms::remove));
+        return desk;
+    }
+
+    /** With the alarms the demo sets on its first start, so that there is something to look at. */
+    public static DemoDesk openWithAlarms(Path home) throws Exception {
+        return start(home, "2026-03-02T11:30:00Z");
+    }
+
+    private static DemoDesk start(Path home, String time) throws Exception {
         DemoDesk desk = new DemoDesk(home);
         System.setProperty(DemoMode.PROPERTY, "true");
         System.setProperty(DemoMode.TIME_PROPERTY, time);
@@ -101,6 +115,11 @@ public final class DemoDesk implements AutoCloseable {
         return application.context();
     }
 
+    /** The windows in front: what is in focus, and commands like the ones a click gives. */
+    public demo.ui.fx.workspace.FxWorkspace workspace() {
+        return application.workspaces().active();
+    }
+
     /** What the features of the running program offer each other. */
     public ResearchServices services() {
         return application.context().research();
@@ -113,7 +132,7 @@ public final class DemoDesk implements AutoCloseable {
 
     /** Calls one of the desk's tools as a model would. */
     public String call(String tool, Map<String, Object> arguments) throws Exception {
-        DeskToolResult result = application.toolbox().find(tool).orElseThrow().handler().call(new HashMap<>(arguments));
+        DeskToolResult result = application.toolbox().find(tool).orElseThrow().call(arguments);
         return ((DeskToolResult.Text) result).text();
     }
 
@@ -167,12 +186,19 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     public static <T> T onFx(Callable<T> operation) throws Exception {
+        if (Platform.isFxApplicationThread()) return operation.call();
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         try {
-            return task.get(90, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (ExecutionException failure) {
             throw failure.getCause() instanceof Exception cause ? cause : failure;
+        } catch (TimeoutException stuck) {
+            AssertionError busy = new AssertionError("the JavaFX thread has been busy for a minute, with this:");
+            Thread.getAllStackTraces().forEach((thread, stack) -> {
+                if (thread.getName().equals("JavaFX Application Thread")) busy.setStackTrace(stack);
+            });
+            throw busy;
         }
     }
 

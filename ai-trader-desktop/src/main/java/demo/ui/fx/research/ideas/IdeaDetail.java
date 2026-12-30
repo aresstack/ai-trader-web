@@ -1,0 +1,509 @@
+package demo.ui.fx.research.ideas;
+
+import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.product.ProductSituations;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.ideas.Dislike;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.IdeaDate;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaReason;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
+import com.aresstack.aitrader.domain.ideas.ScoreLine;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.research.product.ProductView;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.Facts;
+import demo.ui.fx.ui.IconButton;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+
+import java.time.LocalDate;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * Everything about the chosen idea, position or condition: its chart with the marks, what to follow it with, what
+ * speaks for it and what against it, and on request how it came to its place.
+ */
+final class IdeaDetail extends BorderPane implements AutoCloseable {
+    /** From this width on reasons and objections stand beside each other. */
+    private static final double SIDE_BY_SIDE = 500;
+
+    /** Something the user presses, with the reason why it cannot be pressed at the moment. */
+    private static final class Action extends HBox {
+        final ButtonBase button;
+        private final Tooltip tip = IdeaList.tip("");
+
+        Action(ButtonBase button) {
+            super(button);
+            this.button = button;
+            button.setMinWidth(Region.USE_PREF_SIZE);
+            // A disabled button shows no tooltip, so the reason sits on what holds it.
+            Tooltip.install(this, tip);
+        }
+
+        void allow(boolean shown, String gap, String what) {
+            setVisible(shown);
+            setManaged(shown);
+            button.setDisable(!gap.isEmpty());
+            tip.setText(gap.isEmpty() ? what : gap);
+        }
+    }
+
+    private final ResearchServices services;
+    private final IdeaActions actions;
+    private final Courses courses;
+    private final Supplier<LocalDate> today;
+    private final Supplier<TraderProfile> profile;
+    private final Function<String, Double> euros;
+    private final Function<HeldPosition, Optional<HeldPositions.Paper>> held;
+    private final MarketProducts market;
+
+    private final Label name = IdeaList.sentence("", "title-large");
+    private final Label what = IdeaList.sentence("", "muted");
+    private final Label sentence = IdeaList.sentence("", "idea-summary");
+    private final Button practice = new Button("Üben"), order = new Button("Order"), sell = new Button("Verkaufen"), alarm = new Button("Alarm");
+    private final Action mayPractice = new Action(practice), mayOrder = new Action(order), maySell = new Action(sell), mayAlarm = new Action(alarm);
+    private final IconButton chartButton = new IconButton(Icons.CANDLES, "Im Chart ansehen");
+    private final MenuButton aside = new MenuButton();
+    private final FlowPane buttons = new FlowPane(6, 4);
+    private final IdeaChart chart = new IdeaChart(false);
+    private final ProductTable products = new ProductTable();
+    private final Label paper = IdeaList.sentence("", "muted");
+    private final Hyperlink search = new Hyperlink();
+    private final VBox body = new VBox(8);
+    private final ScrollPane scroll = new ScrollPane(body);
+    private final Hyperlink why = new Hyperlink("Warum steht das hier?");
+    private final VBox reasons = new VBox(8);
+    private final EmptyState nothing = new EmptyState(Icons.BULB, "Heute drängt sich nichts auf.");
+    private ProductView situation;
+    private Node dafuer, dagegen;
+    private BoardLine shown;
+    private TraderProfile seen;
+    private boolean explained;
+    private BiConsumer<TradeIdea, Dislike> onAside = (idea, dislike) -> { };
+
+    /**
+     * @param euros  what one unit of a currency is worth in euros; {@code null} when unknown
+     * @param held   what stands behind a position, the share itself or the warrant on it
+     * @param market the products an idea can be followed with now
+     */
+    IdeaDetail(ResearchServices services, IdeaActions actions, Courses courses, Supplier<LocalDate> today, Supplier<TraderProfile> profile,
+               Function<String, Double> euros, Function<HeldPosition, Optional<HeldPositions.Paper>> held, MarketProducts market) {
+        this.services = services;
+        this.actions = actions;
+        this.courses = courses;
+        this.today = today;
+        this.profile = profile;
+        this.euros = euros;
+        this.held = held;
+        this.market = market;
+        getStyleClass().add("idea-detail");
+        name.setId("idea-name");
+        sentence.setId("idea-sentence");
+        paper.setId("idea-paper");
+        practice.setId("idea-practice");
+        practice.getStyleClass().add("primary");
+        practice.setOnAction(action -> idea().ifPresent(idea -> way().ifPresent(way -> actions.practise(idea, way))));
+        order.setId("idea-order");
+        order.setOnAction(action -> idea().ifPresent(idea -> way().ifPresent(way -> actions.order(idea, way))));
+        sell.setId("idea-sell");
+        sell.setOnAction(action -> {
+            if (shown instanceof BoardLine.Held position) actions.sell(position.advice());
+        });
+        alarm.setId("idea-alarm");
+        alarm.setOnAction(action -> setAlarm());
+        search.setId("idea-search");
+        search.getStyleClass().add("idea-link");
+        search.setOnAction(action -> idea().ifPresent(idea -> products.wanted().ifPresent(kind -> actions.search(idea.security(), kind))));
+        chartButton.setId("idea-chart-open");
+        chartButton.setOnAction(action -> {
+            if (shown != null && shown.security() != null) actions.chart(shown.security());
+        });
+        aside.setId("idea-aside");
+        aside.setText("Ausblenden");
+        aside.setMinWidth(Region.USE_PREF_SIZE);
+        for (Dislike dislike : Dislike.values()) {
+            MenuItem item = new MenuItem(dislike.label());
+            item.setOnAction(action -> idea().ifPresent(idea -> onAside.accept(idea, dislike)));
+            aside.getItems().add(item);
+        }
+        buttons.setAlignment(Pos.CENTER_LEFT);
+        buttons.getChildren().addAll(mayPractice, mayOrder, maySell, mayAlarm, chartButton, aside);
+        products.chosenProperty().addListener(observable -> chosen());
+        products.setOnMenu((way, event) -> idea().ifPresent(idea -> actions.product(idea, way.product(), instrument -> InstrumentActions.show(services,
+                new InstrumentActions.Target(instrument, null, null, PanelKind.IDEAS, products), event.getScreenX(), event.getScreenY()))));
+        chart.setMinHeight(170);
+        chart.setPrefHeight(210);
+        why.setId("idea-why");
+        why.getStyleClass().add("idea-link");
+        why.setOnAction(action -> {
+            explained = !explained;
+            render(false);
+        });
+        for (ButtonBase harmless : List.of(chartButton, search, why)) AdvisorMay.press(harmless);
+        body.getStyleClass().add("idea-body");
+        body.setFillWidth(true);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("idea-scroll");
+        reasons.widthProperty().addListener(observable -> arrange());
+        setCenter(nothing);
+    }
+
+    void setOnAside(BiConsumer<TradeIdea, Dislike> handler) {
+        onAside = handler;
+    }
+
+    IdeaChart chart() {
+        return chart;
+    }
+
+    private Optional<TradeIdea> idea() {
+        return shown instanceof BoardLine.Buy buy ? Optional.of(buy.entry().idea()) : Optional.empty();
+    }
+
+    private Optional<ProductTable.Way> way() {
+        return Optional.ofNullable(products.chosenProperty().get());
+    }
+
+    /** Shows a line of the list; the same one again changes nothing the user could notice. */
+    void show(BoardLine line) {
+        TraderProfile now = profile.get();
+        if (Objects.equals(line, shown) && Objects.equals(now, seen)) {
+            refreshActions();
+            return;
+        }
+        boolean other = line == null || shown == null || !line.key().equals(shown.key());
+        shown = line;
+        seen = now;
+        render(other);
+    }
+
+    private void render(boolean fromTop) {
+        if (shown == null || shown.security() == null) {
+            setCenter(nothing);
+            return;
+        }
+        double at = scroll.getVvalue();
+        IdeaSecurity security = shown.security();
+        name.setText(security.name());
+        body.getChildren().clear();
+        body.getChildren().addAll(new VBox(0, name, what), sentence, buttons, chart);
+        switch (shown) {
+            case BoardLine.Buy buy -> idea(buy.entry());
+            case BoardLine.Held position -> position(position.advice());
+            case BoardLine.Watched watched -> watch(watched.watch());
+            default -> { }
+        }
+        courses.ask(security, series -> {
+            if (shown == null || shown.security() != security) return;
+            chart.show(series == null ? List.of() : series.bars(), marks());
+            show(chart, !chart.empty());
+        });
+        look();
+        chosen();
+        if (getCenter() != scroll) setCenter(scroll);
+        scroll.setVvalue(fromTop ? 0 : at);
+    }
+
+    private IdeaChart.Marks marks() {
+        return switch (shown) {
+            case BoardLine.Buy buy -> IdeaChart.Marks.of(buy.entry().idea());
+            case BoardLine.Held position -> IdeaChart.Marks.of(position.advice());
+            case BoardLine.Watched watched -> IdeaChart.Marks.of(watched.watch());
+            default -> IdeaChart.Marks.NONE;
+        };
+    }
+
+    private static String about(IdeaSecurity security) {
+        return security.sector().isEmpty() ? "" : security.sector();
+    }
+
+    // ---- an idea to buy
+
+    private void idea(IdeaEntry entry) {
+        TradeIdea idea = entry.idea();
+        what.setText(about(idea.security()));
+        show(what, !what.getText().isEmpty());
+        sentence.setText(IdeaList.glue(idea.summary()));
+        offer(idea);
+
+        Label measured = IdeaList.sentence(IdeaText.brief(idea.record()), "muted");
+        measured.setTooltip(IdeaList.tip(IdeaText.sentence(idea.record())));
+        body.getChildren().addAll(new VBox(3, products, paper, search), facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)), measured);
+        if (entry.outcome().sessions() > 0) body.getChildren().add(IdeaList.sentence("Seit dem Vorschlag: " + IdeaText.outcome(entry.outcome(), today.get())));
+        body.getChildren().add(reasons(idea.reasons(), idea.objections()));
+        dates(idea.dates());
+        if (!idea.lapses().isEmpty()) body.getChildren().add(IdeaList.sentence(idea.lapses(), "muted"));
+        body.getChildren().add(why);
+        if (explained) body.getChildren().add(explanation(idea));
+    }
+
+    /** What the idea can be followed with; an idea that is still open is followed at the prices of now. */
+    private void offer(TradeIdea idea) {
+        products.show(ProductTable.ways(idea, market.of(idea), profile.get(), euros.apply(idea.security().currency()), today.get()));
+    }
+
+    /** Looks for the products of the idea in front, and for no others. */
+    private void look() {
+        if (!(shown instanceof BoardLine.Buy buy) || !buy.entry().open()) {
+            market.stop();
+            return;
+        }
+        String id = buy.entry().idea().id();
+        market.look(buy.entry().idea(), () -> idea().filter(idea -> idea.id().equals(id)).ifPresent(idea -> {
+            offer(idea);
+            chosen();
+        }));
+    }
+
+    /** Another line of the table is chosen, or the same one has other figures. */
+    private void chosen() {
+        String known = way().map(ProductTable.Way::paper).orElse("");
+        paper.setText(IdeaList.glue(known));
+        paper.setTooltip(way().map(ProductTable.Way::basis).filter(basis -> !basis.isEmpty()).map(IdeaList::tip).orElse(null));
+        show(paper, !known.isEmpty());
+        refreshActions();
+    }
+
+    private Node explanation(TradeIdea idea) {
+        GridPane lines = new GridPane();
+        lines.getStyleClass().add("idea-score");
+        ColumnConstraints words = new ColumnConstraints(), points = new ColumnConstraints();
+        words.setHgrow(Priority.ALWAYS);
+        points.setHalignment(javafx.geometry.HPos.RIGHT);
+        lines.getColumnConstraints().setAll(words, points);
+        int row = 0;
+        for (ScoreLine line : idea.score()) lines.addRow(row++, IdeaList.sentence(line.text()), IdeaList.figure(signed(line.points())));
+        lines.addRow(row, IdeaList.sentence("Zusammen", "idea-strong"), IdeaList.figure(signed(idea.points()), "idea-strong"));
+        VBox all = new VBox(6, lines, IdeaList.sentence(IdeaText.sentence(idea.record())));
+        if (!idea.checks().isEmpty()) all.getChildren().add(IdeaList.sentence("Geprüft: " + String.join(", ", idea.checks()) + ".", "muted"));
+        all.setId("idea-explanation");
+        return all;
+    }
+
+    private static String signed(int points) {
+        return points == 0 ? "0" : (points > 0 ? "+" : "−") + Math.abs(points);
+    }
+
+    // ---- a position
+
+    private void position(PositionAdvice advice) {
+        IdeaSecurity security = advice.position().security();
+        name.setText(advice.position().label());
+        String on = advice.position().derivative() && !security.name().equals(advice.position().label()) ? "auf " + security.name() : about(security);
+        what.setText(advice.position().depot().isEmpty() ? on : on.isEmpty() ? advice.position().depot() : on + ", " + advice.position().depot());
+        show(what, !what.getText().isEmpty());
+        sentence.setText(IdeaList.glue(advice.title() + ": " + advice.sentence()));
+        held.apply(advice.position()).filter(paper -> advice.position().derivative()).ifPresent(paper -> {
+            stopOfTheProduct(advice, paper.instrument());
+            if (situation == null) situation = ProductView.of(services, ProductView.Size.SMALL);
+            situation.show(paper.instrument());
+            body.getChildren().add(situation);
+        });
+        body.getChildren().add(reasons(advice.reasons(), advice.objections()));
+        dates(advice.dates());
+    }
+
+    /** The marks are prices of the share; whoever holds a warrant on it sets the stop at the price of the warrant. */
+    private void stopOfTheProduct(PositionAdvice advice, Instrument product) {
+        if (advice.stop() == null) return;
+        try {
+            services.find(ProductSituations.class).map(situations -> situations.now(product))
+                    .flatMap(now -> now.priceAt(advice.stop(), now.today()).map(price -> IdeaText.price(price, now.currency())))
+                    .ifPresent(price -> body.getChildren().add(IdeaList.sentence("Steht die Aktie bei " + IdeaText.price(advice.stop(), advice.position().security().currency())
+                            + ", ist das Papier etwa " + price + " wert.", "muted")));
+        } catch (RuntimeException unknown) {
+            // Without the terms of the product nothing is said about its price.
+        }
+    }
+
+    // ---- a condition
+
+    private void watch(WatchIdea watch) {
+        what.setText(about(watch.security()));
+        show(what, !what.getText().isEmpty());
+        sentence.setText(IdeaList.glue(watch.summary()));
+        body.getChildren().add(IdeaList.sentence(sentenceCase(IdeaText.condition(watch)) + ", noch " + IdeaText.share(watch.distancePercent()) + " entfernt.", "idea-strong"));
+        watch.then().ifPresent(levels -> body.getChildren().add(facts(levels, watch.security().currency(), null)));
+        body.getChildren().add(reasons(watch.reasons(), List.of()));
+    }
+
+    private static String sentenceCase(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    // ---- building blocks
+
+    /** @param until the last day of the idea; {@code null} for none */
+    private Facts facts(PriceLevels levels, String currency, LocalDate until) {
+        Facts facts = new Facts();
+        facts.add("Einstieg").setText(IdeaList.glue(IdeaText.price(levels.entry(), currency)));
+        facts.add("Stopp").setText(IdeaList.glue(IdeaText.price(levels.stop(), currency)));
+        facts.add("Ziel").setText(IdeaList.glue(IdeaText.price(levels.target(), currency)));
+        facts.add("Risiko").setText(IdeaList.glue(IdeaText.share(levels.riskPercent())));
+        facts.add("Chance").setText(IdeaList.glue(IdeaText.share(levels.chancePercent())));
+        facts.add("Chance/Risiko").setText(IdeaText.number(levels.ratio(), 1));
+        if (until != null) facts.add("Läuft bis").setText(IdeaList.glue(IdeaText.day(until, today.get())));
+        return facts;
+    }
+
+    private static void show(Node node, boolean shown) {
+        node.setVisible(shown);
+        node.setManaged(shown);
+    }
+
+    private Node reasons(List<IdeaReason> pro, List<IdeaReason> contra) {
+        dafuer = pro.isEmpty() ? null : side("Dafür", pro);
+        dagegen = contra.isEmpty() ? null : side("Dagegen", contra);
+        reasons.getProperties().remove("arranged");
+        arrange();
+        return reasons;
+    }
+
+    /** Beside each other where there is room, else one below the other. */
+    private void arrange() {
+        boolean beside = reasons.getWidth() >= SIDE_BY_SIDE;
+        if (Objects.equals(reasons.getProperties().get("arranged"), beside)) return;
+        reasons.getProperties().put("arranged", beside);
+        List<Node> sides = new java.util.ArrayList<>();
+        if (dafuer != null) sides.add(dafuer);
+        if (dagegen != null) sides.add(dagegen);
+        for (Node side : sides) {
+            if (side.getParent() instanceof javafx.scene.layout.Pane pane) pane.getChildren().remove(side);
+        }
+        if (!beside || sides.size() < 2) {
+            reasons.getChildren().setAll(sides);
+            return;
+        }
+        GridPane columns = new GridPane();
+        columns.setHgap(18);
+        for (int i = 0; i < 2; i++) {
+            ColumnConstraints half = new ColumnConstraints();
+            half.setPercentWidth(50);
+            half.setHgrow(Priority.ALWAYS);
+            columns.getColumnConstraints().add(half);
+            GridPane.setValignment(sides.get(i), javafx.geometry.VPos.TOP);
+            columns.add(sides.get(i), i, 0);
+        }
+        reasons.getChildren().setAll(columns);
+    }
+
+    private static Node side(String title, List<IdeaReason> reasons) {
+        VBox side = new VBox(3, IdeaList.label(title, "heading"));
+        Map<ReasonOrigin, VBox> groups = new EnumMap<>(ReasonOrigin.class);
+        for (IdeaReason reason : reasons) {
+            VBox group = groups.computeIfAbsent(reason.origin(), origin -> new VBox(2, IdeaList.label(origin.label(), "caption")));
+            group.getChildren().add(line(reason));
+        }
+        side.getChildren().addAll(groups.values());
+        return side;
+    }
+
+    private static Node line(IdeaReason reason) {
+        Label text = IdeaList.sentence(reason.text());
+        if (reason.basis() != null && !reason.basis().isBlank()) text.setTooltip(IdeaList.tip(reason.basis()));
+        return text;
+    }
+
+    private void dates(List<IdeaDate> dates) {
+        if (dates.isEmpty()) return;
+        VBox list = new VBox(2, IdeaList.label("Termine", "heading"));
+        for (IdeaDate date : dates) {
+            Label day = IdeaList.figure(IdeaText.day(date.day(), today.get()));
+            day.setPrefWidth(96);
+            HBox line = new HBox(8, day, IdeaList.sentence(date.title(), date.critical() ? "idea-critical" : ""));
+            line.setAlignment(Pos.BASELINE_LEFT);
+            list.getChildren().add(line);
+        }
+        body.getChildren().add(list);
+    }
+
+    // ---- what can be done
+
+    private void setAlarm() {
+        switch (shown) {
+            case BoardLine.Buy buy -> actions.alarm(buy.entry().idea());
+            case BoardLine.Held position -> actions.alarm(position.advice());
+            case BoardLine.Watched watched -> actions.alarm(watched.watch());
+            case null, default -> { }
+        }
+    }
+
+    /** What the buttons offer for the chosen line and the chosen product. */
+    void refreshActions() {
+        if (shown == null || shown.security() == null) return;
+        Optional<TradeIdea> idea = idea();
+        boolean buying = idea.isPresent();
+        ProductTable.Way way = way().orElse(null);
+        String what = way == null ? "" : way.product() == null ? "der Aktie" : way.name();
+        mayPractice.allow(buying, !actions.canPractise() ? "Das Übungskonto ist hier nicht verfügbar." : idea.map(one -> IdeaActions.gap(one, way)).orElse(""),
+                "Füllt die Ordermaske deines Übungskontos mit dem Kauf von " + what + " aus, mit Stopp und Ziel");
+        mayOrder.allow(buying, idea.map(one -> IdeaActions.orderGap(one, way)).orElse(""),
+                "Füllt die Ordermaske mit dem Kauf von " + what + " aus. Gesendet wird nichts, das entscheidest du dort.");
+        PositionAdvice advice = shown instanceof BoardLine.Held position ? position.advice() : null;
+        maySell.allow(advice != null, advice == null || held.apply(advice.position()).isPresent() ? "" : "Zu dieser Position ist das Papier nicht bekannt.",
+                advice == null ? "" : "Füllt die Ordermaske mit dem Verkauf von " + pieces(advice) + (advice.position().practice() ? " in deinem Übungskonto aus" : " aus")
+                        + ". Gesendet wird nichts, das entscheidest du dort.");
+        show(search, buying && products.wanted().isPresent());
+        products.wanted().ifPresent(kind -> search.setText("Alle " + kind.label() + " auf diese Aktie"));
+        boolean set = switch (shown) {
+            case BoardLine.Buy buy -> actions.alarmed(buy.entry().idea());
+            case BoardLine.Held position -> actions.alarmed(position.advice());
+            case BoardLine.Watched watched -> actions.alarmed(watched.watch());
+            default -> false;
+        };
+        boolean mark = !(shown instanceof BoardLine.Held position) || position.advice().stop() != null;
+        mayAlarm.allow(true, !actions.canAlarm() ? "Kursalarme sind hier nicht verfügbar." : set ? "Der Alarm ist gesetzt." : !mark ? "Dazu gibt es keine Marke." : "",
+                switch (shown) {
+                    case BoardLine.Buy buy -> "Meldet sich, wenn das Ziel oder der Stopp erreicht ist";
+                    case BoardLine.Held position -> "Meldet sich, wenn der vorgeschlagene Stopp erreicht ist";
+                    default -> "Meldet sich, wenn die Bedingung erfüllt ist";
+                });
+        show(aside, buying);
+    }
+
+    private static String pieces(PositionAdvice advice) {
+        java.math.BigDecimal pieces = IdeaActions.pieces(advice);
+        return pieces == null ? "allem" : IdeaText.number(pieces.doubleValue(), 0) + " Stück";
+    }
+
+    @Override public void close() {
+        market.close();
+        if (situation != null) situation.close();
+    }
+}

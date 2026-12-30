@@ -9,6 +9,7 @@ Stand: 2026-12-30. Vertragsversion 1.0.0, Regelversion aller Strategien 1. Was d
 |---|---|---|
 | `StrategyEngine` | analysis `analysis/strategy` | Katalog, Prüfung einer Konfiguration, Auswertung, Muster, Abdeckungsmatrix (`StrategyAnalysis`) |
 | `EntryRules`, `ExitRules`, `CompositeRules` | analysis `analysis/strategy` | S1 bis S4, E1 bis E5, S5 und E6 |
+| `CatalogStrategies`, `CatalogRules`, `PatternSignals` | analysis `analysis/strategy` | die Chartstrategien des Katalogs, darunter die beiden auf Muster |
 | `SwingPoints`, `DoubleTops` | analysis `analysis/pattern` | bestätigte Hoch- und Tiefpunkte, Doppeltop mit Nackenlinie |
 | `StrategyScan` | analysis `analysis/strategy` | alle Signale einer Strategie über eine ganze Historie, für Replay und Backtest |
 | `ObservationResets` | analysis `analysis/strategy` | ausdrückliches Zurücksetzen einer Beobachtung |
@@ -109,13 +110,13 @@ höchstens ein Verkaufsentwurf.
 ## Abdeckung des Katalogs aus #37
 
 `StrategyAnalysis.coverage()` liefert 24 Zeilen. 21 sind umgesetzt: Bollinger Bands (als S3),
-Channel Breakout (als S4), der Ereignis-Rebound (S1) und die 18 Chartstrategien des nächsten
-Abschnitts. Greedy, Rob Booker – ADX Breakout und Technical Ratings bleiben „nicht eindeutig
+Channel Breakout (als S4), der Ereignis-Rebound (S1) und die Chartstrategien bis K23 des nächsten
+Abschnitts. K24 und K25 stehen nicht in #37. Greedy, Rob Booker – ADX Breakout und Technical Ratings bleiben „nicht eindeutig
 definierbar“, mit Folgeaufgabe in der Zeile.
 
 ## Chartstrategien des Katalogs (K-Strategien)
 
-Jede der 18 Strategien gibt es zweimal im Katalog: als Einstieg unter ihrer Kennung
+Jede der 20 Strategien gibt es zweimal im Katalog: als Einstieg unter ihrer Kennung
 (`CatalogStrategyIds`) und als Ausstieg unter `e-<Kennung>`, der eine Long-Position mit dem
 Gegensignal derselben Regel schließt. Beide lesen dieselben Parameter. Einstieg und Ausstieg sind
 frei kombinierbar, auch mit S1 bis S4 und E1 bis E6; ein Lauf im Backtest nennt eine
@@ -141,6 +142,8 @@ Einstiegsstrategie und beliebig viele Ausstiege.
 | `k20-supertrend` | Wechsel in den Aufwärtstrend | ATR 10, Faktor 3 |
 | `k22-two-ma-crossover` | schneller kreuzt langsamen Durchschnitt nach oben | 9 und 21 |
 | `k23-volatility-expansion` | Schluss mehr als ein ATR-Vielfaches über dem Vorschluss | ATR 5, 0,75 ATR |
+| `k24-candle-patterns` | Kaufmuster aus einer bis fünf Kerzen ist vollständig | jedes Muster, Strenge wie im Chart |
+| `k25-chart-patterns` | Schluss über der oberen Linie einer Formation (Doppelboden, Dreieck, Flagge …) | jede Formation, Strenge wie im Chart |
 
 Gemeinsame Regeln:
 
@@ -159,6 +162,27 @@ Gemeinsame Regeln:
   `validBars`, veraltete Daten sperren. Der Ausstieg verfällt nicht und feuert je Position einmal
   mit der Absicht „Chartsignal“.
 
+### Muster als Kauf- und Verkaufssignal (K24, K25)
+
+`PatternSignals` sucht mit demselben Erkenner und denselben Toleranzen wie der Chart
+([Mustererkennung](../../domain/mustererkennung.md)). Gekauft wird erst, wenn ein Muster bestätigt ist
+(`PatternMatch.resolvedIndex`), also bei einer Formation mit dem Schluss außerhalb ihrer Linie.
+
+| Parameter | Werte |
+|---|---|
+| `buyPattern`, `sellPattern` | 0 jedes Muster der Richtung; sonst der Platz eines Musters in `PatternSignals.NUMBERED`, ab 1 |
+| `strictness` | 0 wie im Chart, 1 locker, 2 normal, 3 streng |
+
+- Die Liste `NUMBERED` wird nur hinten ergänzt. Ihre Nummern stehen in gespeicherten Plänen und Läufen.
+- „Jedes Muster“ lässt lange Schatten, Dragonfly Doji und Gravestone Doji weg, die alle paar Tage vorkommen
+  (`PatternKind.frequent()`); einzeln gewählt zählen sie. Muster ohne Richtung (Doji, Spinning Top), Elliott-Welle und
+  Trendkanal stehen nicht zur Wahl.
+- Zeigt dieselbe Kerze Kauf- und Verkaufsmuster, gilt keines von beiden.
+- `StrategyAnalysis.fixed(spec)` schreibt die Strenge des Charts in die Konfiguration. Wer ein Ergebnis speichert,
+  ruft es vorher auf (`ReplayEvaluation`). Hat der Nutzer eigene Toleranzen, steht ihr Fingerabdruck in `tolerances`.
+- Eine Auswertung über zehn Jahre Tageskerzen dauert rund 5 Millisekunden für Kerzen und eine für Formationen, deshalb
+  gibt es keinen Zwischenspeicher.
+
 Nachweis: `CatalogRulesTest` prüft je Strategie das Signal an der erwarteten Kerze, kein Signal
 eine Minute vor deren Schluss, keinen Verfall der Entscheidung durch spätere Kerzen, die
 Verkaufsseite auf dem gespiegelten Verlauf, den Ausstieg und die Meldung bei zu wenig Historie.
@@ -170,6 +194,8 @@ Verkaufsseite auf dem gespiegelten Verlauf, den Ausstieg und die Meldung bei zu 
 | analysis `EntryRulesTest` | S1 bis S5 je positiv, negativ, unvollständig; B01, B02, B03; Wiederholung, Verfall, Zurücksetzen | 22 |
 | analysis `ExitRulesTest` | E1 bis E6 je positiv, negativ, unvollständig; B04 | 13 |
 | analysis `StrategyEngineTest` | Katalog, Prüfung, Abdeckung, B11 (Replay, Parameterversion), Scan, Muster | 7 |
+| analysis `CatalogRulesTest`, `CatalogStrategiesReplayTest` | jede Chartstrategie als Regel und im Backtest, dort auch die Strenge eines gespeicherten Laufs | je Strategie |
+| analysis `PatternSignalsTest` | Signal bei jedem Muster des Charts und nur dort, Auswahl, Strenge, feste Nummern | 7 |
 | analysis `PositionMonitorTest` | Überwachung mit echten Regeln: ein Entwurf, reservierte Stücke, veralteter Bestand, Rangfolge | 6 |
 | core `TradePlansTest`, `ExitArbiterTest` | Versionen, Begründungspflicht, Fristablauf; Rangfolge, Intrabar-Kennzeichnung | 11 |
 | adapter-local `JsonTradePlanStoreTest` | Neustart, Ersetzen, unlesbarer Eintrag | 4 |

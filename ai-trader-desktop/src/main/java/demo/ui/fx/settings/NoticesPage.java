@@ -1,6 +1,7 @@
 package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.product.ProductMemory;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.notify.NoticeSound;
 import demo.ui.fx.sound.IndicatorSound;
@@ -13,7 +14,7 @@ import javafx.scene.control.Label;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-/** "Meldungen": how an alarm makes itself heard, and the hours in which it keeps quiet. */
+/** "Meldungen": how an alarm makes itself heard, the hours in which it keeps quiet, and when the user hears of their products. */
 final class NoticesPage extends SettingsPage {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm 'Uhr'");
 
@@ -26,9 +27,13 @@ final class NoticesPage extends SettingsPage {
     private final CheckBox quiet = new CheckBox("Von");
     private final ComboBox<LocalTime> from = new ComboBox<>();
     private final ComboBox<LocalTime> until = new ComboBox<>();
+    private final ProductReminderFields products;
 
-    /** @param systemProblem why the operating system shows no notices here; empty when it does */
-    NoticesPage(NoticeSettings settings, String systemProblem) {
+    /**
+     * @param systemProblem why the operating system shows no notices here; empty when it does
+     * @param products      null without a depot whose products could be watched
+     */
+    NoticesPage(NoticeSettings settings, String systemProblem, ProductMemory products) {
         super("notices", "Meldungen", Icons.BELL);
         this.settings = settings;
         NoticeSettings.Choice now = settings.current();
@@ -68,6 +73,8 @@ final class NoticesPage extends SettingsPage {
                         : systemProblem);
         section("Ruhezeit").help("In dieser Zeit erscheinen nur die Karten im Programm: kein Ton, keine Ansage, keine Windows-Benachrichtigung.")
                 .choice(quiet, from, new Label("bis"), until);
+        this.products = products == null ? null : new ProductReminderFields(products);
+        if (products != null) this.products.addTo(section("Deine Scheine"));
     }
 
     private void hours(ComboBox<LocalTime> choice, String id, LocalTime chosen) {
@@ -93,5 +100,6 @@ final class NoticesPage extends SettingsPage {
             // Where the operating system shows none, the wish stays as it was for a computer that does.
             return system.isDisable() ? next : next.withSystem(system.isSelected());
         });
+        if (products != null) products.save();
     }
 }

@@ -25,8 +25,8 @@ import java.util.Optional;
  * it lies behind.
  *
  * <p>A line its owner lets move is taken with the mouse, at the line or at its tag. Meanwhile it is drawn
- * on the layer that follows the mouse, so the picture below stands still. Its owner hears of the new price
- * once, when the line is let go; Escape puts it back.
+ * on the layer that follows the mouse, so the picture below stands still. The new price counts once the line
+ * is let go; Escape puts it back.
  */
 final class PriceLineLayer {
     private static final Font TAG = Font.font("System", 10);
@@ -36,7 +36,7 @@ final class PriceLineLayer {
     /** Tags of lines outside the visible prices per edge; more are counted in one. */
     private static final int AT_EDGE = 3;
 
-    /** The new price of a line the user let go. */
+    /** A line and the price the user has brought it to. */
     record Moved(Shown shown, BigDecimal price) {
     }
 
@@ -341,6 +341,11 @@ final class PriceLineLayer {
 
     boolean dragging() {
         return dragged != null;
+    }
+
+    /** The line the mouse holds and the price it stands at right now; empty while it holds none. */
+    Optional<Moved> held() {
+        return dragged == null ? Optional.empty() : Optional.of(new Moved(dragged, draggedTo));
     }
 
     /** Lets the line go; empty when it stands where it was. */

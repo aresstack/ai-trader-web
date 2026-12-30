@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
@@ -11,6 +12,7 @@ import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.RefusedIdea;
+import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 
@@ -31,6 +33,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -83,8 +86,13 @@ public final class TradeIdeas {
         static final Progress IDLE = new Progress(false, "", 0, 0);
     }
 
-    /** One idea source as the user sees it: what it is, what it achieved and how much it counts. */
-    public record SourceInfo(String id, String name, String description, SourceChoice choice, SourceWeight weight, IdeaResults.Line results) {
+    /**
+     * One idea source as the user sees it: what it is, what it achieved and how much it counts.
+     *
+     * @param results  what became of its ideas; {@code null} before the first one
+     * @param measured what its rule achieved on old prices; {@code null} when that is not measured
+     */
+    public record SourceInfo(String id, String name, String description, SourceChoice choice, SourceWeight weight, IdeaResults.Line results, TrackRecord measured) {
     }
 
     /** What became of a proposal: the idea in the book, or why it was turned down. */
@@ -120,6 +128,11 @@ public final class TradeIdeas {
         return progress;
     }
 
+    /** What the user wants proposals for, as it is set now. */
+    public IdeaPreferences preferences() {
+        return parts.preferences().get();
+    }
+
     /** The idea book: every idea ever written down. */
     public IdeaBook book() {
         return book;
@@ -145,15 +158,15 @@ public final class TradeIdeas {
         IdeaResults results = results();
         Map<String, SourceChoice> choices = choices();
         List<SourceInfo> all = new ArrayList<>();
-        for (IdeaSource source : parts.sources()) all.add(info(source.id(), source.name(), source.description(), choices, results));
-        all.add(info(IdeaProposal.SOURCE, sourceName(IdeaProposal.SOURCE), "Ideen, die ein Berater mit eigenen Belegen eingetragen hat.", choices, results));
+        for (IdeaSource source : parts.sources()) all.add(info(source.id(), source.name(), source.description(), choices, results, source.record().orElse(null)));
+        all.add(info(IdeaProposal.SOURCE, sourceName(IdeaProposal.SOURCE), "Ideen, die ein Berater mit eigenen Belegen eingetragen hat.", choices, results, null));
         return all;
     }
 
-    private static SourceInfo info(String id, String name, String description, Map<String, SourceChoice> choices, IdeaResults results) {
+    private static SourceInfo info(String id, String name, String description, Map<String, SourceChoice> choices, IdeaResults results, TrackRecord measured) {
         SourceChoice choice = choices.getOrDefault(id, SourceChoice.AUTOMATIC);
         IdeaResults.Line line = results.source(id).orElse(null);
-        return new SourceInfo(id, name, description, choice, SourceWeight.of(line, choice), line);
+        return new SourceInfo(id, name, description, choice, SourceWeight.of(line, choice), line, measured);
     }
 
     /** Called on the thread that changed something: a new board, progress, an idea put aside. Returns how to stop. */
@@ -339,6 +352,18 @@ public final class TradeIdeas {
             System.getLogger(TradeIdeas.class.getName()).log(System.Logger.Level.WARNING, "Zu den Ideen wurden keine Produkte gesucht.", failure);
         }
         return complete;
+    }
+
+    /**
+     * Looks for what an open idea can be followed with at the prices of this moment; see {@link IdeaProducts#follow}. Reads
+     * the stored prices of the share first, so call it on a worker.
+     */
+    public Subscription products(TradeIdea idea, Consumer<List<IdeaProduct>> then) {
+        LocalDate today = MarketDays.today(idea.security().market(), parts.clock().instant());
+        LocalDate ends = IdeaText.ends(idea);
+        return load(idea.security()).flatMap(stock -> TypicalProducts.Need.of(stock, idea.levels(), idea.horizon(), today, parts.facts()))
+                .map(need -> need.until(ends.isAfter(today) ? ends : today.plusDays(1)))
+                .map(need -> parts.products().follow(new IdeaProducts.Wanted(idea.security(), need), idea.products(), then)).orElse(() -> { });
     }
 
     private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {

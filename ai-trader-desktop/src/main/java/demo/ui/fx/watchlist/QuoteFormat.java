@@ -1,6 +1,8 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
+import com.aresstack.aitrader.application.watchlist.WatchHint;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -24,18 +26,26 @@ public final class QuoteFormat {
     }
 
     public static String format(QuoteColumn column, Object value, ZoneId zone) {
+        return format(column, value, zone, LocalDate.now(zone));
+    }
+
+    /** @param today the day whose times are shown as such; an older one shows its date */
+    public static String format(QuoteColumn column, Object value, ZoneId zone, LocalDate today) {
         if (value == null) return MISSING;
         if (value instanceof Instant instant) {
             var local = instant.atZone(zone);
-            return local.toLocalDate().equals(LocalDate.now(zone)) ? TIME.format(local) : DATE.format(local);
+            return local.toLocalDate().equals(today) ? TIME.format(local) : DATE.format(local);
         }
+        if (value instanceof WatchHint hint) return hint.text();
+        if (value instanceof NextDate date) return date.text();
         if (!(value instanceof BigDecimal number)) return value.toString();
         return switch (column.kind()) {
             case PRICE -> new DecimalFormat("#,##0.00##", GERMAN).format(number);
             case SIZE -> new DecimalFormat("#,##0", GERMAN).format(number);
             case CHANGE -> (number.signum() > 0 ? "+" : "") + new DecimalFormat(
-                    column == QuoteColumn.CHANGE_PERCENT ? "#,##0.00" : "#,##0.00##", GERMAN).format(number);
+                    column == QuoteColumn.CHANGE ? "#,##0.00##" : "#,##0.00", GERMAN).format(number);
             case PERCENT -> new DecimalFormat("0.00", GERMAN).format(number);
+            case FACTOR -> new DecimalFormat("0.0", GERMAN).format(number) + "×";
             default -> number.toPlainString();
         };
     }

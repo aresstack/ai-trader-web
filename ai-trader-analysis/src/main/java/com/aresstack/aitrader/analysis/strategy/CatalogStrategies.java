@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.strategy;
 
+import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition.Kind;
@@ -22,8 +23,13 @@ import java.util.function.Function;
 final class CatalogStrategies {
     static final int RULE_VERSION = 1;
 
+    /** @param sellingParameters the parameters that matter for the exit strategy */
     private record Entry(String id, String name, String description, String buyRule, String sellRule, List<StrategyParameter> parameters,
-                         String requiredData, Function<Run, CatalogRules.Marks> rule) {
+                         List<StrategyParameter> sellingParameters, String requiredData, Function<Run, CatalogRules.Marks> rule) {
+        Entry(String id, String name, String description, String buyRule, String sellRule, List<StrategyParameter> parameters,
+              String requiredData, Function<Run, CatalogRules.Marks> rule) {
+            this(id, name, description, buyRule, sellRule, parameters, parameters, requiredData, rule);
+        }
     }
 
     private static final StrategyParameter VALID_BARS = p("validBars", "Signal gültig für", "1", "20", "1", "1", "Kerzen");
@@ -116,7 +122,19 @@ final class CatalogStrategies {
             new Entry(CatalogStrategyIds.VOLATILITY_EXPANSION, "Volatility Expansion-Close", "Schluss weit vom Vorschluss entfernt, gemessen an der ATR.",
                     "Schluss liegt um mehr als das ATR-Vielfache über dem Vorschluss.", "Schluss liegt um mehr als das ATR-Vielfache unter dem Vorschluss.",
                     List.of(period("atrPeriod", "ATR-Periode", "5"), p("multiple", "Abstand", "0.1", "10", "0.05", "0.75", "ATR")),
-                    "7 abgeschlossene Kerzen", CatalogRules::volatilityExpansion));
+                    "7 abgeschlossene Kerzen", CatalogRules::volatilityExpansion),
+            new Entry(CatalogStrategyIds.CANDLE_PATTERNS, "Candlestick Patterns",
+                    "Die Kerzenmuster, die auch im Chart markiert sind. Einzelne Kerzen, die alle paar Tage vorkommen, zählen nur, wenn man sie auswählt.",
+                    "Ein Kaufmuster aus einer bis fünf Kerzen ist vollständig und dieselbe Kerze zeigt kein Verkaufsmuster.",
+                    "Ein Verkaufsmuster aus einer bis fünf Kerzen ist vollständig und dieselbe Kerze zeigt kein Kaufmuster.",
+                    PatternSignals.parameters(PatternCategory.CANDLE), PatternSignals.sellingParameters(PatternCategory.CANDLE),
+                    PatternSignals.CANDLES_NEEDED + " abgeschlossene Kerzen", PatternSignals::candles),
+            new Entry(CatalogStrategyIds.CHART_PATTERNS, "Chart Patterns",
+                    "Die Formationen, die auch im Chart markiert sind, zum Beispiel Doppelboden, Dreieck und Flagge.",
+                    "Der Kurs schließt über der Linie, die das Muster nach oben begrenzt.",
+                    "Der Kurs schließt unter der Linie, die das Muster nach unten begrenzt.",
+                    PatternSignals.parameters(PatternCategory.CHART), PatternSignals.sellingParameters(PatternCategory.CHART),
+                    PatternSignals.FORMATION_NEEDED + " abgeschlossene Kerzen", PatternSignals::formations));
 
     static List<StrategyDefinition> definitions() {
         List<StrategyDefinition> all = new ArrayList<>();
@@ -133,7 +151,7 @@ final class CatalogStrategies {
             all.add(StrategyNames.plain(new StrategyDefinition(CatalogStrategyIds.exitOf(entry.id()), "K" + number + " " + entry.name() + " (Ausstieg)",
                     Kind.EXIT, RULE_VERSION,
                     "Verkauft beim Gegensignal von „" + StrategyNames.of(entry.id()).name() + "“. Mit jeder Kaufstrategie kombinierbar.",
-                    "", "Erstes Mal nach dem Kauf: " + entry.sellRule(), entry.parameters(),
+                    "", "Erstes Mal nach dem Kauf: " + entry.sellRule(), entry.sellingParameters(),
                     List.of("offene Position", entry.requiredData()), List.of(37))));
         }
         return all;

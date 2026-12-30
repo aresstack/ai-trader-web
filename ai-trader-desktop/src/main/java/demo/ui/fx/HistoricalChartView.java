@@ -222,7 +222,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final javafx.beans.property.BooleanProperty showOrders = new javafx.beans.property.SimpleBooleanProperty();
     private final javafx.beans.property.BooleanProperty showPositions = new javafx.beans.property.SimpleBooleanProperty();
     private final javafx.beans.property.BooleanProperty showExecutions = new javafx.beans.property.SimpleBooleanProperty();
-    private final com.aresstack.aitrader.application.chart.ChartTradeMarkers tradeMarkers =
+    private Subscription rateNews = () -> { };
+    private com.aresstack.aitrader.application.chart.ChartTradeMarkers tradeMarkers =
             new com.aresstack.aitrader.application.chart.ChartTradeMarkers();
     private final ChangeListener<com.aresstack.aitrader.application.chart.TradeActivity> tradeListener =
             (observable, oldValue, value) -> updateTrades();
@@ -1043,14 +1044,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void saveDrawings(List<com.aresstack.aitrader.analysis.drawing.Drawing> drawings) {
         com.aresstack.aitrader.analysis.drawing.DrawingScope scope = drawingScope;
         if (scope == null || closed) return;
+        // What is drawn for a moment only is in this chart alone.
+        List<com.aresstack.aitrader.analysis.drawing.Drawing> kept = drawings.stream()
+                .filter(drawing -> !demo.ui.fx.chart.DrawingLayer.passing(drawing)).toList();
         try {
-            drawingStore.save(scope, drawings);
+            drawingStore.save(scope, kept);
         } catch (RuntimeException failure) {
             status.setText("Zeichnungen: " + InstrumentText.failure(failure));
         }
         for (HistoricalChartView other : List.copyOf(OPEN)) {
             if (other != this && !other.closed && other.drawingStore == drawingStore && scope.equals(other.drawingScope)) {
-                other.chart.drawings().setDrawings(drawings);
+                other.chart.drawings().setDrawings(kept);
                 other.chart.refresh();
             }
         }
@@ -2172,6 +2176,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Follow the selected account's orders, positions and executions; {@code null} shows none. */
     public void setTradeActivity(ObservableValue<com.aresstack.aitrader.application.chart.TradeActivity> source) {
+        setTradeActivity(source, com.aresstack.aitrader.application.currency.CurrencyRates.none());
+    }
+
+    /** @param rates for the entry price of a depot that is kept in another currency than the chart's */
+    public void setTradeActivity(ObservableValue<com.aresstack.aitrader.application.chart.TradeActivity> source,
+                                 com.aresstack.aitrader.application.currency.CurrencyRates rates) {
+        rateNews.close();
+        tradeMarkers = new com.aresstack.aitrader.application.chart.ChartTradeMarkers(rates);
+        rateNews = rates.onChange(() -> Platform.runLater(() -> {
+            if (!closed) updateTrades();
+        }));
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
         tradeActivity = source;
         if (source != null) source.addListener(tradeListener);
@@ -2904,6 +2919,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         OPEN.remove(this);
         connection.stateProperty().removeListener(connectionListener);
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
+        rateNews.close();
         version++;
         secondsRenewal.stop();
         retireHistory();

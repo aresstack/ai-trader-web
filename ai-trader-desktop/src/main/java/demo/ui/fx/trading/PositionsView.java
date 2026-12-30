@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.cost.BreakEven;
@@ -16,6 +17,7 @@ import com.aresstack.aitrader.domain.trading.plan.ExitDecision;
 import com.aresstack.aitrader.domain.trading.plan.ExitSignal;
 import com.aresstack.aitrader.domain.trading.plan.PositionStatus;
 import demo.ui.fx.export.ExportActions;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -37,7 +39,9 @@ import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -68,6 +72,8 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
     private final Button toTicket = new Button("Entwurf in die Ordermaske übernehmen");
     private final Subscription changes;
     private final Subscription account;
+    /** The products of the positions as the broker knows them, by the key of their reference. */
+    private Map<String, Instrument> products = Map.of();
     private PlannedOrder draft;
     private boolean closed;
 
@@ -112,8 +118,11 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
         });
         MenuItem open = new MenuItem("Handelsplan öffnen");
         open.setOnAction(action -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).ifPresent(this::openPlan));
-        ContextMenu menu = new ContextMenu(open);
+        ContextMenu menu = new ContextMenu(open, InstrumentActions.place());
         menu.getItems().addAll(ExportActions.table(table, () -> "Positionsüberwachung"));
+        InstrumentActions.attach(context.research(), menu, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem())
+                .flatMap(row -> Optional.ofNullable(products.get(row.product().key())))
+                .map(product -> new InstrumentActions.Target(product, null, null, PanelKind.POSITIONS, this)));
         table.setContextMenu(menu);
 
         GridPane detail = TradingUi.form();
@@ -164,7 +173,9 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
         if (closed) return;
         String selected = Optional.ofNullable(table.getSelectionModel().getSelectedItem())
                 .map(row -> row.plan().id().value()).orElse(null);
-        async.run(() -> desk.monitor().positions(), positions -> {
+        async.run(this::read, read -> {
+            List<PositionStatus> positions = read.positions();
+            products = read.products();
             table.getItems().setAll(positions);
             PositionStatus again = positions.stream().filter(row -> row.plan().id().value().equals(selected)).findFirst()
                     .orElse(positions.isEmpty() ? null : positions.get(0));
@@ -173,6 +184,19 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
             status.setText(positions.isEmpty() ? "" : positions.size() + (positions.size() == 1 ? " Position" : " Positionen")
                     + " · Stand " + TradingText.stamp(desk.environment().clock().instant()));
         }, failure -> status.setText(failure.getMessage() == null ? "Die Positionen konnten nicht gelesen werden." : failure.getMessage()));
+    }
+
+    private record Read(List<PositionStatus> positions, Map<String, Instrument> products) {
+    }
+
+    private Read read() {
+        List<PositionStatus> positions = desk.monitor().positions();
+        Map<String, Instrument> found = new HashMap<>();
+        for (PositionStatus row : positions) {
+            Optional.ofNullable(products.get(row.product().key())).or(() -> desk.data().instrument(row.product()))
+                    .ifPresent(product -> found.put(row.product().key(), product));
+        }
+        return new Read(positions, found);
     }
 
     private void showDetail(PositionStatus row) {

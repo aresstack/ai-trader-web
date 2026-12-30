@@ -31,6 +31,8 @@ Beispiel mit erfundenen Zahlen: 900 € kaufen eine Aktie für 1.000 $ (1 $ = 0,
 
 Das gilt auch für eine US-Aktie, die in Euro an einer deutschen Börse gekauft wurde: Ihr Eurokurs trägt den Dollar mit. Welche Währung mitspielt, sagt `HomeCurrency` aus dem Land der ISIN. Länder, die nur als Sitz dienen (Irland, Luxemburg, Kaimaninseln), bleiben unbeantwortet. Bei Derivaten zählt die Währung des Basiswerts, bei währungsgesicherten gar keine.
 
+Mehrere Käufe und Verkäufe rechnet `CurrencySplit`: `held` für das, was noch im Depot liegt (durchschnittlicher Wechselkurs der Käufe), `sold` für das Verkaufte (zuerst gekauft, zuerst verkauft). Rücktest, Handelshistorie und Depot benutzen dieselbe Rechnung. `DepotCurrency` macht daraus die Anzeige je Position, siehe [Depot](portfolio.md).
+
 ## Wo umgerechnet wird
 
 | Stelle | Was |
@@ -43,6 +45,10 @@ Das gilt auch für eine US-Aktie, die in Euro an einer deutschen Börse gekauft 
 | Größte Stückzahl | Budget in Euro gegen einen Briefkurs in anderer Währung |
 | Grenze je Basiswert | Entwurf und Bestand in der Währung der Grenze, zum aktuellen Kurs |
 | Ordervorbereitung | Kurswert auch in Euro, Vergleich mit dem Guthaben auf dem Konto, Summe der Kosten, die der Broker in mehreren Währungen nennt |
+| Depot | Positionswert aus einem Kurs in fremder Währung, wenn die Bank keinen Wert nennt; Spalte „davon Währung“ für den Anteil des Wechselkurses am Gewinn |
+| Gewichte im Indexbeitrag unter dem Chart | Marktkapitalisierungen und Kurse der Mitglieder in der Währung, in der die meisten vorliegen (`OneCurrency`) |
+| Einstandslinie im Chart | Einstand aus Depot oder Übungskonto in der Währung des Charts, zum aktuellen Kurs |
+| Kursalarm „Abstand zum Einstand“ | Einstand in der Währung des Kurses, zum aktuellen Kurs; im Gedächtnis bleibt der gezahlte Betrag |
 | Dividenden von Basiswerten | Ausschüttung in einer anderen Währung als der Kurs, zum Kurs des Bewertungstags; ohne Kurs zählt die Dividendenrendite |
 
 Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.

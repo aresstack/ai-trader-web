@@ -14,7 +14,7 @@
     {"say": "An den großen US-Feiertagen steht alles still, auch wenn bei uns normal gearbeitet wird. Der Freitag nach Thanksgiving ist dort nur ein halber Tag."},
     {"ask": "Deine US-Aktie hat heute kein Volumen, und der Kurs bewegt sich nicht. Was ist am wahrscheinlichsten?", "choices": ["In den USA ist Feiertag", "Die Aktie wurde vom Handel genommen", "Das Programm hängt"], "right": 0, "because": ["Richtig. Ein Blick in den Kalender erspart dir die Aufregung.", "Sehr selten, und dann stünde es in den Nachrichten.", "Schau auf die Uhrzeit neben dem Kurs, sie verrät es dir."]},
     {"say": "In Deutschland kannst du viele US-Aktien auch am Vormittag handeln. Es geht nur nicht zum besten Preis.", "do": [{"open": {"window": "exchanges", "instrument": "us-aktie"}}]},
-    {"task": "Jetzt du: Schau dir die Börsenplätze zu einer US-Aktie an. Wo ist die Spanne gerade am kleinsten?", "until": {"opened": {"window": "exchanges"}}, "hint": "Die Börsenplätze stehen im Menü unter Panel öffnen in der Gruppe Kurse und Charts."}
+    {"task": "Jetzt du: Schau dir die Börsenplätze zu einer US-Aktie an. Wo ist die Spanne gerade am kleinsten?", "until": {"opened": {"window": "exchanges"}}, "hint": "Die Börsenplätze stehen im Menü unter Fenster öffnen in der Gruppe Kurse und Charts."}
   ],
   "remember": "Für US-Aktien ist der Abend deine Zeit, von halb vier bis zweiundzwanzig Uhr. Davor und danach nur mit Limit.",
   "next": ["usa/new-york-oder-deutschland"],

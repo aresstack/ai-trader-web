@@ -34,6 +34,36 @@ Fenster bekommt beides von selbst und braucht nur seinen Eintrag in `windows.jso
 Fortschritt und Antworten liegen in `~/.ai-trader/school/progress.json`, was das Fenster sich merkt (Reiter, Breiten,
 Zahlen in den Rechnern) in `window.json` daneben.
 
+## So läuft eine Lektion
+
+Eine Lektion läuft in einer eigenen Perspektive „Trading-Schule“; die Fenster des Nutzers bleiben, wie sie sind. Eine
+Anleitung („Zeig es mir“) und der Ort eines Begriffs werden dagegen in seinen eigenen Fenstern gezeigt. In beiden Fällen
+stellt `LessonStage` am Ende zurück, was verändert wurde, nimmt weg, was gezeichnet wurde, und geht dorthin zurück, wo der
+Nutzer war. Stürzt das Programm mittendrin ab, räumt der nächste Start die Perspektive auf.
+
+| Klasse | Aufgabe |
+|---|---|
+| `LessonPlayer` | eine Lektion nach der anderen; Stimme an und aus; „Fragen“ |
+| `LessonScript` | macht aus Lektion, Anleitung oder Begriff die Schritte eines `Walkthrough` (`demo.ui.fx.present`) |
+| `LessonRun` | der Ablauf: anhalten, vor, zurück, Hilfe in Stufen, Fragen, Ende |
+| `LessonStage` | die Fenster: betreten, Handgriffe ausführen, zeichnen, vor einer Aufgabe wegräumen, zurückstellen |
+| `LessonGoals` | merkt, dass der Nutzer die Aufgabe geschafft hat; es zählt nur, was er nach Beginn der Aufgabe tut |
+| `LessonCard`, `LessonBar` | die Karte neben dem gezeigten Ort und die Leiste am unteren Rand des Hauptfensters |
+
+- Gesprochen wird mit der Stimme des Beraters. Ohne Stimme steht der Text nur auf der Karte und wartet die Lesezeit ab.
+- Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
+  vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
+- Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.
+- „Fragen“ hält an und öffnet die Berater mit dem Berater der Lektion. Er bekommt Lektion und Schritt mit. Nur diese Frage
+  geht an ein Sprachmodell, die Lektion selbst nie.
+
+### Werkzeuge der Berater
+
+`SchoolTools` meldet fünf Werkzeuge an: `school_list` (Lektionen zu einem Thema, mit dem Stand des Nutzers), `school_start`,
+`school_control` (weiter, zurück, anhalten, fortsetzen, hilfe, beenden), `school_term` und `school_howto`. Fragt jemand „Wie
+wähle ich einen Optionsschein aus?“, findet der Berater so die passende Lektion und führt sie vor. Beginnt er eine, wartet
+sie, bis er ausgeredet hat.
+
 ## Dateiformat
 
 Was hier steht, liest der Lader genau so. Geprüft wird es mit

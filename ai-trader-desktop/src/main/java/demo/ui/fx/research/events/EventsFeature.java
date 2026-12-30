@@ -31,8 +31,8 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.ResearchSetup;
-import demo.ui.fx.research.ResearchViews;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.sources.SourceCatalog;
 import javafx.beans.value.ObservableValue;
@@ -55,7 +55,8 @@ import java.util.stream.Collectors;
  * <p>Provides {@link EventCalendar} (every feature records its dated events there and reads report
  * dates from it), {@link CalendarReader} (the same as a person reads it, own securities marked), {@link EventWatch}
  * (holding periods checked against the calendar), {@link UpcomingEvents} (what happens to a security before a given
- * day) and {@link EarningsHistory} (what former reports did to its price).
+ * day), {@link EarningsHistory} (what former reports did to its price) and {@link EventViews} (the warning before a
+ * purchase, and the calendar opened at one date).
  */
 public final class EventsFeature {
     /** Name of the group of everything in the depot, for readers that filter the calendar by it. */
@@ -91,6 +92,7 @@ public final class EventsFeature {
         setup.services().provide(CalendarReader.class, desk);
         setup.services().provide(UpcomingEvents.class, desk.upcoming());
         setup.services().provide(EarningsHistory.class, desk.history());
+        setup.services().provide(EventViews.class, new EventViews(desk));
         // Sources such as Finviz name US tickers only, readers ask by ISIN: what the desk knows bridges the two.
         calendar.setTickerOfIsin(isin -> desk.links().of(new Instrument(isin, "", "", "", isin, "", null, List.of())).keys().stream()
                 .filter(key -> !key.equalsIgnoreCase(isin)).findFirst());
@@ -121,27 +123,20 @@ public final class EventsFeature {
         }
         // A warning in an order needs the dates before anybody has looked at the calendar; the start of the program goes first.
         desk.upkeep().start(demo ? Duration.ZERO : Duration.ofSeconds(15));
+        EventChoices choices = new EventChoices(setup.folder("events").resolve("view.properties"));
         setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
-            EventCalendarView view = new EventCalendarView(context, workspace);
+            EventCalendarView view = new EventCalendarView(desk, choices, workspace);
             return new WorkspacePanel() {
                 @Override public Node node() { return view; }
                 @Override public ObservableValue<String> title() { return view.titleProperty(); }
                 @Override public boolean needsInstrument() { return false; }
+                @Override public Presentable presentable() { return view.presentable(); }
                 @Override public void apply(PanelState panelState) { }
                 @Override public void selectionChanged(Selection selection) { view.show(selection == null ? null : selection.instrument()); }
                 @Override public void close() { view.close(); }
             };
         });
-        setup.views().section("events", "Ereignisse", 200, (context, workspace) -> {
-            EventCalendarView view = new EventCalendarView(context, workspace);
-            view.setPrefHeight(300);
-            view.showOwnOnly();
-            return new ResearchViews.Section() {
-                @Override public Node node() { return view; }
-                @Override public void show(Selection selection) { view.show(selection == null ? null : selection.instrument()); }
-                @Override public void close() { view.close(); }
-            };
-        });
+        setup.views().section("events", "Termine", 200, (context, workspace) -> new EventSection(desk));
     }
 
     /** What the program reads for the real calendar. */

@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
-            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal";
+            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -38,6 +38,10 @@ public final class Suggestions {
             NEWS_ITEM, List.of(
                     new Suggestion("Zusammenfassen", "Fass mir diese Nachricht kurz zusammen."),
                     new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?")),
+            LESSON, List.of(
+                    new Suggestion("Einfacher erklären", "Erklär mir das bitte noch einmal einfacher."),
+                    new Suggestion("Ein Beispiel", "Gib mir ein Beispiel mit Zahlen dazu."),
+                    new Suggestion("Warum ist das wichtig?", "Warum ist das wichtig, und was passiert, wenn ich es nicht beachte?")),
             INSTRUMENT, List.of(
                     new Suggestion("Kurz vorstellen", "Stell mir dieses Wertpapier kurz vor: Was ist das, und wie steht es gerade da?"),
                     new Suggestion("Warum bewegt es sich?", "Warum hat sich der Kurs dieses Wertpapiers zuletzt so bewegt?"),
@@ -50,6 +54,7 @@ public final class Suggestions {
             view(PanelKind.QUOTE, "Kurs einordnen", "Ordne mir den Kurs in diesem Fenster ein: Wie steht der Wert heute da?"),
             view(PanelKind.NEWS, "Nachrichten zusammenfassen", "Fass mir die Nachrichten in diesem Fenster kurz zusammen."),
             view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
+            view(PanelKind.ORDERS, "Orders durchgehen", "Geh mit mir meine offenen Orders durch: Passen Limit, Stopp und Laufzeit noch zum Kurs?"),
             view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
             view(PanelKind.TODAY, "Tag zusammenfassen", "Fass mir zusammen, was heute für mich wichtig ist."),
             view(PanelKind.ALERTS, "Alarme durchgehen", "Geh mit mir meine Alarme durch: Welche sind nah dran, und welche fehlen?"),
@@ -63,7 +68,9 @@ public final class Suggestions {
             view(PanelKind.INDICES, "Markt einordnen", "Wie steht der Markt gerade da? Schau in die Marktübersicht."),
             view(PanelKind.SECTORS, "Branchen vergleichen", "Welche Branchen laufen gerade gut und welche schlecht, und warum?"),
             view(PanelKind.MARKET_MAP, "Marktkarte erklären", "Erklär mir die Marktkarte: Was sticht heraus?"),
-            view(PanelKind.EVENT_CALENDAR, "Termine erklären", "Welche Termine in diesem Kalender sind wichtig, und warum?"),
+            view(PanelKind.EVENT_CALENDAR, "Was zählt?", "Welche Termine in diesem Kalender sind wichtig, und warum?",
+                    "Wer berichtet morgen?", "Wer legt am nächsten Handelstag Quartalszahlen vor, und was davon betrifft mich?",
+                    "Was ist nach Zahlen üblich?", "Was passiert bei den nächsten Quartalszahlen meiner Werte üblicherweise mit dem Kurs?"),
             view(PanelKind.WORLD, "Weltlage erklären", "Erklär mir, was die Weltlage gerade zeigt."),
             view(PanelKind.COMPANY, "Unternehmen vorstellen", "Stell mir das Unternehmen in diesem Fenster kurz vor."),
             view(PanelKind.STOCK_BRIEFING, "Überblick erklären", "Erklär mir den Aktienüberblick in diesem Fenster."),

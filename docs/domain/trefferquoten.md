@@ -14,7 +14,7 @@ Markt steigt nach fast jedem Signal die Mehrheit der Aktien.
 
 ## Was gemessen wird
 
-185 Signale auf Tageskerzen. Jedes hat eine feste Kennung, einen Namen, eine Regel in einem Satz und eine übliche Lesart
+189 Signale auf Tageskerzen. Jedes hat eine feste Kennung, einen Namen, eine Regel in einem Satz und eine übliche Lesart
 (höher, tiefer, offen).
 
 | Gruppe | Zahl | Beispiele | Quelle |
@@ -23,7 +23,7 @@ Markt steigt nach fast jedem Signal die Mehrheit der Aktien.
 | Chartmuster | 52 | jede Formation erkannt, bestätigt und gescheitert; bei offener Richtung Ausbruch nach oben und unten | `PatternSubjects` |
 | Kerzenmuster | 44 | der ganze Katalog | `PatternSubjects` |
 | Indikatorsignale | 35 | RSI unter 30, MACD über seiner Signallinie, Kurs über dem 200-Tage-Durchschnitt | `IndicatorSubjects`, `PriceSubjects` |
-| Strategien | 39 | Kauf- und Verkaufssignale der eingebauten Strategien | `StrategySubjects` |
+| Strategien | 43 | Kauf- und Verkaufssignale der eingebauten Strategien, auch der beiden auf Muster | `StrategySubjects` |
 
 Muster werden mit denselben Toleranzen gesucht wie im Chart (`PatternRules`, siehe
 [Mustererkennung](mustererkennung.md)). Ändert der Nutzer die Strenge, wird im Hintergrund neu gemessen.
@@ -77,6 +77,10 @@ Alles liegt in `research/evidence` in einer H2-Datei und ist nach einem Neustart
 Fingerabdruck der Regeln: Ändert sich ein Muster, ein Indikator, eine Strategie oder eine Toleranz, wird alles neu gemessen,
 ohne dass jemand daran denken muss. Bis dahin bleiben die alten Antworten stehen, und `status().message()` sagt es.
 
+Solange gerechnet wird, steht der Stand unten rechts in der Karte „Trefferquote“, daneben ein Knopf zum Anhalten und
+Fortsetzen (`Evidence.pause()`, `Evidence.resume()`). Angehalten bleibt die Messung bis zum nächsten Start; dann geht sie
+dort weiter, wo sie war. Was gemessen ist, bleibt lesbar.
+
 ## In einem Fenster verwenden
 
 Alle Antworten kommen aus dem Speicher und dürfen im UI-Thread gefragt werden. Fehlt der Dienst oder eine Messung, ist die
@@ -112,7 +116,8 @@ Spalte setzt ihre Haltedauer in den Satz, die Auswahl darüber wechselt die Lage
 
 `evidence_ask` (ein Signal, auf Wunsch in der Lage einer Aktie), `evidence_share` (was eine Aktie gerade für Signale gibt und
 was daraus wurde), `evidence_ranking` (welche Signale etwas taugen), `evidence_found` (welche Aktien ein Signal zuletzt gaben),
-`evidence_status`, `evidence_show` (zeigt dem Nutzer die Karte). Jede längere Antwort endet mit den Grenzen.
+`evidence_status`, `evidence_pause` (hält die Messung an oder setzt sie fort), `evidence_show` (zeigt dem Nutzer die Karte).
+Jede längere Antwort endet mit den Grenzen.
 
 ## Ein Signal ergänzen
 

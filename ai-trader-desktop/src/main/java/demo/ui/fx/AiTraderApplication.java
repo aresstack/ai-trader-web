@@ -45,7 +45,7 @@ public final class AiTraderApplication extends Application {
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
     private com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker;
-    private AutoCloseable toolServer;
+    private java.util.concurrent.CompletableFuture<AutoCloseable> toolServer;
     private demo.ui.fx.setup.BackupDesk backups;
     private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
 
@@ -69,11 +69,13 @@ public final class AiTraderApplication extends Application {
                 .log(java.util.logging.Level.WARNING, "While the program was ending, on " + thread.getName(), failure));
         // Before the stores are closed that a copy may just be made of.
         if (backups != null) backups.close();
+        demo.ui.fx.setup.access.Accesses.use(null);
         // The engine behind the advisors' figures runs a thread of its own that would keep the program alive.
         demo.ui.fx.assistant.AdvisorFigure.shutdown();
-        if (toolServer != null) {
-            try { toolServer.close(); } catch (Exception ignored) { }
-        }
+        // Still starting, it is closed as soon as it runs.
+        if (toolServer != null) toolServer.thenAccept(server -> {
+            if (server != null) try { server.close(); } catch (Exception ignored) { }
+        });
         if (indexWatchlists != null) {
             try { indexWatchlists.close(); } catch (Exception ignored) { }
         }
@@ -124,6 +126,7 @@ public final class AiTraderApplication extends Application {
         Path home = dataDirectory();
         // Opened by the entry point already, which brings back a state that was put ready; a test starts here.
         backups = demo.ui.fx.setup.BackupDesk.open(home, demoMode);
+        EarlyStart.begin(home, worker);
         // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
         demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
@@ -245,6 +248,7 @@ public final class AiTraderApplication extends Application {
                         "Orderaufgabe gesperrt")).withPractice(practice, practiceClock);
         research.provide(OrderDesk.class, orderDesk);
         if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
+        if (demoMode) research.provide(com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket.class, demoBroker.supply().market());
         // The tools of the advisors, before the features: each one registers its own (ResearchSetup.tools).
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
@@ -268,6 +272,7 @@ public final class AiTraderApplication extends Application {
                         demo.ui.fx.connection.AccessKeys.shared(), demo.ui.fx.research.screener.ScreenerDesk.get().access(),
                         demo.ui.fx.assistant.Staff.settings(), worker);
         research.provide(demo.ui.fx.setup.access.Accesses.class, accesses);
+        demo.ui.fx.setup.access.Accesses.use(accesses);
         host = new PerspectiveHost(context, fxPerspectives);
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
@@ -279,11 +284,15 @@ public final class AiTraderApplication extends Application {
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         // A window that needs a setting opens the page it is on.
         research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
+        research.find(com.aresstack.aitrader.application.search.ProgramSearch.class).ifPresent(search -> search.register("settings", 400,
+                () -> settingsPages.entries(page -> settingsWindow.show(stage, page))));
+        accesses.openWith((owner, id) -> settingsWindow.show(owner, "access/access-" + id));
         research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
             settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());
             notices.settings(() -> settingsWindow.show(stage, "notices"));
         });
         research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
+        research.find(com.aresstack.aitrader.application.product.ProductMemory.class).ifPresent(settingsPages::products);
         research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
                 notices.settings(() -> settingsWindow.show(stage, "advisors")));
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
@@ -321,7 +330,8 @@ public final class AiTraderApplication extends Application {
                 () -> show(com.aresstack.aitrader.application.workspace.PanelKind.SCHOOL));
         this.toolbox = toolbox;
         demo.ui.fx.assistant.Staff.tools(toolbox);
-        toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
+        // Nobody at the windows waits for it: the server is only there for assistants outside the program.
+        toolServer = java.util.concurrent.CompletableFuture.supplyAsync(() -> demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox), worker);
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo());
         handleArguments(stage, arguments, overview, sources.comdirect());
@@ -428,8 +438,7 @@ public final class AiTraderApplication extends Application {
                 } else if (oldState == ConnectionController.State.CONNECTING
                         && newState == ConnectionController.State.DISCONNECTED) {
                     String detail = connection.messageProperty().get();
-                    String category = detail != null && detail.contains("Headless") ? "headless"
-                            : detail != null && detail.contains("KeePass") ? "keepass"
+                    String category = detail != null && detail.contains("KeePass") ? "keepass"
                             : detail != null && detail.contains("Browser") ? "browser"
                             : detail != null && detail.contains("TBMX") ? "transport" : "other";
                     System.out.println("SANITIZED_SCHEMA_LOGIN_FAILED: " + category);

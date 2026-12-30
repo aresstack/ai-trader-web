@@ -1,5 +1,7 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.currency.DepotCurrency;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
@@ -8,12 +10,17 @@ import com.aresstack.aitrader.domain.PortfolioSummary;
 import com.aresstack.aitrader.domain.PositionValuation;
 import com.aresstack.aitrader.domain.PositionValuation.PriceStatus;
 import com.aresstack.aitrader.domain.PositionValuation.ValueSource;
+import com.aresstack.aitrader.domain.currency.CurrencyEffect;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
 import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.practice.PracticeReport;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.account.AccountChooser;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.account.NamedAmount;
 import demo.ui.fx.account.PositionValuationModel;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeStrip;
@@ -50,6 +57,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -60,11 +68,10 @@ import java.util.function.Function;
 public final class PortfolioView extends BorderPane implements AutoCloseable {
     /** Navigation targets for a position; the instrument may still be unresolved. */
     public record Actions(Consumer<PositionValuation> openChart, Consumer<PositionValuation> openNews,
-                          Consumer<PositionValuation> addToWatchlist, Consumer<PositionValuation> prepareOrder,
-                          Consumer<PositionValuation> prepareSale) {
+                          Consumer<PositionValuation> prepareOrder, Consumer<PositionValuation> prepareSale) {
         public static Actions none() {
             Consumer<PositionValuation> ignore = value -> { };
-            return new Actions(ignore, ignore, ignore, ignore, ignore);
+            return new Actions(ignore, ignore, ignore, ignore);
         }
     }
 
@@ -95,6 +102,13 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     private java.util.Map<String, PracticePosition> exits = java.util.Map.of();
     private TableColumns columns;
     private TableColumn<PositionValuation, String> exitColumn;
+    /** What the exchange rates made of the results; null while nobody has attached it. */
+    private DepotCurrency currencies;
+    private Subscription currencyNews = () -> { };
+    private TableColumn<PositionValuation, String> currencyColumn;
+    private boolean foreign;
+    private String currencySum = "";
+    private final ListChangeListener<PositionValuation> currencyListener = change -> updateCurrency();
     /** The instrument of the position the user has picked; it stays picked while the prices run. */
     private String picked;
     private boolean exchanging;
@@ -244,6 +258,56 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         productBox.setVisible(product != null && getHeight() >= ROOM_FOR_PRODUCT);
     }
 
+    /** Show how much of each result the exchange rate made, e.g. the dollar behind a US share. */
+    public void attachCurrency(DepotCurrency service) {
+        if (currencies != null || service == null) return;
+        currencies = service;
+        // Rates, underlyings and purchase days may arrive after the positions.
+        currencyNews = service.onChange(() -> javafx.application.Platform.runLater(() -> {
+            updateCurrency();
+            positions.refresh();
+        }));
+        valuation.rows().addListener(currencyListener);
+        updateCurrency();
+        positions.refresh();
+    }
+
+    /** The column is there while a position depends on another currency; the sum stands behind the whole result. */
+    private void updateCurrency() {
+        AccountId account = overview.selectedProperty().get();
+        boolean now = valuation.rows().stream().anyMatch(row -> currencies.of(account, row).concerned());
+        if (now != foreign) columns.show(currencyColumn, now);
+        foreign = now;
+        currencySum = now ? currencies.sum(account, valuation.rows()).map(PortfolioView::describe).orElse("") : "";
+        strip.currency(currencySum);
+        PortfolioSummary summary = valuation.summaryProperty().get();
+        if (summary != null && summary.unrealisedProfit().isPresent()) profit.note(currencySum);
+    }
+
+    private static String describe(DepotCurrency.Sum sum) {
+        String part = "Davon hat der Wechselkurs " + CurrencyNotes.signed(sum.exchange()) + " ausgemacht.";
+        return sum.open() == 0 ? part : part + (sum.open() == 1 ? "\nEin Wert" : "\n" + sum.open() + " Werte") + " in fremder Währung "
+                + (sum.open() == 1 ? "ist" : "sind") + " darin nicht enthalten.";
+    }
+
+    private DepotCurrency.Share share(PositionValuation row) {
+        return currencies == null ? null : currencies.of(overview.selectedProperty().get(), row);
+    }
+
+    private String currencyPart(PositionValuation row) {
+        DepotCurrency.Share share = share(row);
+        return share == null || share.effect().isEmpty() ? "–" : signed(share.effect().get().exchange().toCents().amount());
+    }
+
+    /** What the row's tooltip says about the exchange rate; empty for a position without another currency. */
+    private List<String> currencyNote(PositionValuation row) {
+        DepotCurrency.Share share = share(row);
+        if (share == null || share.effect().isEmpty()) return share == null || share.missing().isEmpty() ? List.of() : List.of("Währung: " + share.missing());
+        CurrencyEffect effect = share.effect().get();
+        return List.of(CurrencyNotes.effect(effect.price(), effect.exchange(), effect.foreign()).message(),
+                CurrencyNotes.name(effect.foreign()) + " seit dem Kauf: " + percent(effect.changePercent()));
+    }
+
     private boolean practising() {
         return practice != null && overview.practising();
     }
@@ -320,48 +384,48 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         percent.setCellFactory(ignored -> profitCell(PositionValuation::unrealisedProfitPercent));
         TableColumn<PositionValuation, String> currency = column("Währung", row -> text(row.currency()), 60);
         exitColumn = numeric("Stopp / Ziel", this::exit);
+        currencyColumn = numeric("davon Währung", this::currencyPart);
         positions.getColumns().addAll(List.of(name, wkn, isin, quantity, averageCost, costBasis, last, time,
-                value, basis, profitColumn, percent, exitColumn, currency));
+                value, basis, profitColumn, percent, currencyColumn, exitColumn, currency));
         // A narrow tool window keeps name, value and result; the rest returns with room.
-        columns = TableColumns.of(positions, "depot").always(percent).fills(name, 110)
-                .optional(value, profitColumn, quantity, last, exitColumn, averageCost, time, costBasis, basis, wkn, isin, currency)
-                .numbers(quantity, averageCost, costBasis, last, value, basis, profitColumn, percent, exitColumn)
+        columns = TableColumns.of(positions, "depot").always(percent).fills(name, 150)
+                .optional(value, profitColumn, quantity, last, exitColumn, currencyColumn, averageCost, time, costBasis, basis, wkn, isin, currency)
+                .numbers(quantity, averageCost, costBasis, last, value, basis, profitColumn, percent, currencyColumn, exitColumn)
                 .explain(averageCost, "Preis je Stück beim Kauf. Im Übungskonto sind die Gebühren des Kaufs enthalten.")
                 .explain(basis, "Welchem Kurs der Wert der Bank entspricht.")
+                .explain(currencyColumn, "Teil von Gewinn oder Verlust, den der Wechselkurs gemacht hat, etwa der Dollar bei US-Aktien. Den Rest hat der Kurs gemacht.")
                 .explain(exitColumn, "Preise, zu denen offene Verkaufsorders die Position beenden.");
         columns.show(exitColumn, false);
+        columns.show(currencyColumn, false);
         columns.install();
     }
 
-    private Consumer<PositionValuation> onTradePlan;
+    private ResearchServices services;
 
-    /** Open the trade plan that belongs to a position; the plan shows exit, fees and remainder. */
-    public void setOnTradePlan(Consumer<PositionValuation> handler) {
-        onTradePlan = handler;
+    /** Offer in the menu of a position what the program offers for every security: practise, alarm, trade plan, watchlist, advisor. */
+    public void attachActions(ResearchServices value) {
+        services = value;
     }
 
     private TableRow<PositionValuation> row() {
         TableRow<PositionValuation> row = new TableRow<PositionValuation>();
-        MenuItem watchlist = menuItem("Zur Watchlist hinzufügen", () -> run(actions.addToWatchlist(), row.getItem()));
         MenuItem sale = menuItem("Verkauf vorbereiten (Positionsmenge)", () -> run(actions.prepareSale(), row.getItem()));
         ContextMenu menu = new ContextMenu(
                 menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
                 menuItem("Nachrichten anzeigen", () -> run(actions.openNews(), row.getItem())),
-                watchlist,
                 new SeparatorMenuItem(),
                 menuItem("Order vorbereiten", () -> run(actions.prepareOrder(), row.getItem())),
                 sale,
-                menuItem("Handelsplan öffnen", () -> {
-                    if (onTradePlan != null) run(onTradePlan, row.getItem());
-                }),
-                new SeparatorMenuItem(),
+                InstrumentActions.place(),
                 menuItem("Kennung kopieren", () -> copy(row.getItem().position().instrumentId())));
         menu.setOnShowing(event -> {
             PositionValuation item = row.getItem();
-            watchlist.setDisable(item == null || item.listing() == null);
             sale.setDisable(item == null || item.position().quantity() == null
                     || item.position().quantity().signum() <= 0);
         });
+        InstrumentActions.attach(services, menu, () -> Optional.ofNullable(row.getItem())
+                .flatMap(item -> item.instrumentIfKnown()
+                        .map(instrument -> new InstrumentActions.Target(instrument, item.listing(), null, PanelKind.PORTFOLIO, this))));
         row.contextMenuProperty().bind(Bindings.when(row.emptyProperty()).then((ContextMenu) null).otherwise(menu));
         row.itemProperty().addListener((observable, oldValue, item) ->
                 row.setTooltip(item == null ? null : new Tooltip(details(item))));
@@ -373,7 +437,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         return row;
     }
 
-    private static String details(PositionValuation item) {
+    private String details(PositionValuation item) {
         List<String> lines = new ArrayList<String>();
         lines.add(item.instrumentIfKnown().map(InstrumentText::details)
                 .orElse(item.displayName() + "\nInstrumentdetails nicht verfügbar."));
@@ -385,11 +449,14 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         }
         if (item.basis() != null) {
             lines.add("Brokerwert je Stück: " + demo.ui.fx.account.AmountText.basis(item)
-                    + (item.basis().matches().isEmpty() ? " (passt zu keinem Kurs dieser Notierung)" : ""));
+                    + (!item.basis().matches().isEmpty() ? "" : item.priceCurrency().equalsIgnoreCase(item.currency()) ? " (passt zu keinem Kurs dieser Notierung)"
+                    : " (umgerechnet aus " + item.priceCurrency() + ")"));
         }
         if (item.valueSource() == ValueSource.CALCULATED) {
-            lines.add("Positionswert berechnet (Menge × Kurs × Preisfaktor), kein Brokerwert.");
+            lines.add("Positionswert berechnet (Menge × Kurs × Preisfaktor), kein Brokerwert."
+                    + (item.priceCurrency().equalsIgnoreCase(item.currency()) ? "" : " In " + item.currency() + " umgerechnet."));
         }
+        lines.addAll(currencyNote(item));
         return String.join("\n", lines);
     }
 
@@ -472,7 +539,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         if (summary.unrealisedProfit().isPresent()) {
             BigDecimal result = summary.unrealisedProfit().get();
             profit.show(signed(result) + currency + summary.unrealisedProfitPercent().map(p -> " (" + percent(p) + ")").orElse(""), result.signum());
-            profit.note("");
+            profit.note(currencySum);
         } else {
             profit.show("unvollständig");
             profit.note("Bei " + summary.missingProfit() + " von " + summary.positionCount() + " Positionen fehlt der Einstand oder der Wert.");
@@ -560,6 +627,8 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         if (product != null) product.close();
         valuation.rows().removeListener(exchangeBegins);
         valuation.rows().removeListener(exchangeEnds);
+        valuation.rows().removeListener(currencyListener);
+        currencyNews.close();
         overview.cash().removeListener(cashListener);
         overview.selectedProperty().removeListener(selectedListener);
         overview.portfolioProperty().removeListener(portfolioListener);

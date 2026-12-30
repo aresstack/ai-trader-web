@@ -67,6 +67,9 @@ public final class ValuationNote {
         if (position.listing() == null || (position.bid() == null && position.ask() == null && position.lastPrice() == null)) {
             return text.append(", kein Kurs zum Vergleich").toString();
         }
+        if (basis.matches().isEmpty() && !position.priceCurrency().equalsIgnoreCase(position.currency())) {
+            return text.append(", umgerechnet aus ").append(position.priceCurrency()).append(venue).append(" (").append(quote).append(")").toString();
+        }
         if (basis.matches().isEmpty()) {
             return text.append(", passt zu keinem Kurs von").append(venue).append(" (").append(quote).append(")").toString();
         }

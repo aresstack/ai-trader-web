@@ -3,7 +3,10 @@ package com.aresstack.aitrader.application.replay;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
+import com.aresstack.aitrader.domain.finder.ProductRules;
 import com.aresstack.aitrader.domain.replay.CourseFigures;
+import com.aresstack.aitrader.domain.replay.OfferCourse;
 import com.aresstack.aitrader.domain.replay.ReplayBalance;
 import com.aresstack.aitrader.domain.replay.ReplayChoice;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
@@ -14,6 +17,7 @@ import com.aresstack.aitrader.domain.replay.ReplaySession;
 import com.aresstack.aitrader.domain.replay.ReplaySnapshot;
 import com.aresstack.aitrader.domain.replay.ReplayWarrant;
 import com.aresstack.aitrader.domain.replay.SeenBar;
+import com.aresstack.aitrader.domain.replay.SeenWarrant;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -29,6 +33,7 @@ import java.util.stream.Collectors;
 
 import static com.aresstack.aitrader.domain.replay.ReplayWords.euros;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.percent;
+import static com.aresstack.aitrader.domain.replay.ReplayWords.piece;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.price;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.risk;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.signed;
@@ -52,6 +57,8 @@ public final class ReplayTools {
      */
     public static void register(DeskToolbox toolbox, ReplayDesk desk, Executor ui, Consumer<String> show) {
         String ids = Arrays.stream(ReplayExercise.values()).map(exercise -> exercise.id() + " (" + exercise.title() + ")").collect(Collectors.joining(", "));
+        toolbox.topic(ToolTopic.of("replay", "exercises on real courses of the past with the name hidden, for the user to practise deciding", "",
+                "zeitreise", "übung", "üben", "trainier", "training", "alte kurse", "alten kursen"));
         toolbox.register(new DeskTool("replay_start",
                         "Begin an exercise on old prices for the user: a real course from the past with name and date hidden. The user "
                                 + "decides, lets the days pass and sees how it went. Opens the trading school's window at the exercise; a case "
@@ -111,14 +118,21 @@ public final class ReplayTools {
         List<SeenBar> bars = seen.bars().subList(0, seen.first(seen.today()) + 1);
         CourseFigures figures = CourseFigures.ofSeen(bars);
         int now = figures.size() - 1;
-        text.append("Frage: ").append(seen.exercise().question()).append('\n');
+        text.append("Frage: ").append(seen.question()).append('\n');
         text.append("Kurse sind umgerechnet: 100 ist der Schluss am Stichtag (Tag 0). Umsatz in Prozent des Üblichen.\n");
         text.append(seen.over() ? "Der Fall ist vorbei.\n" : seen.phase() == ReplaySession.Phase.ASKING && seen.today() == 0
                 ? "Der Nutzer ist am Stichtag und hat noch nicht entschieden.\n"
                 : "Heute ist Tag " + seen.today() + " von " + seen.days() + ", Schluss " + price(seen.now().close()) + ".\n");
         if (seen.span() > 0) text.append("Gefragt ist nach den letzten ").append(seen.span()).append(" Tagen vor dem Stichtag, im Chart markiert.\n");
         if (!Double.isNaN(seen.level())) text.append("Eingezeichnet ist das alte Hoch bei ").append(price(seen.level())).append(".\n");
-        if (!seen.choices().isEmpty()) {
+        if (!seen.offers().isEmpty()) {
+            text.append("Zur Wahl stehen drei Optionsscheine auf diese Aktie (gerechnet, keine echten):\n");
+            for (SeenWarrant offer : seen.offers()) text.append(offered(offer)).append('\n');
+            text.append("Gekauft wird sofort, verkauft an Tag ").append(seen.days()).append(". Richtig ist der Schein, der die Faustregeln einhält: ")
+                    .append(Arrays.stream(new ProductRules.Rule[] {ProductRules.Rule.TERM, ProductRules.Rule.DELTA, ProductRules.Rule.VOLATILITY, ProductRules.Rule.SPREAD})
+                            .map(rule -> rule.label() + " (" + rule.reason() + ")").collect(Collectors.joining(" ")));
+            text.append(seen.over() ? "\n" : " Erkläre auf Wunsch, worauf es ankommt; wählen soll der Nutzer selbst.\n");
+        } else if (!seen.choices().isEmpty()) {
             text.append("Zur Wahl: ").append(seen.choices().stream().map(ReplayChoice::label).collect(Collectors.joining(", "))).append(".\n");
         }
         if (seen.position() != null) {
@@ -132,9 +146,11 @@ public final class ReplayTools {
             text.append(seen.position() == null ? " (noch Vorschlag, der Nutzer kann beides verschieben).\n" : ".\n");
         }
         if (seen.stake() != null && !seen.over()) {
-            text.append("Einsatz ").append(euros(seen.stake().amount())).append(", am Stopp ").append(signed(seen.stake().atStop()));
-            if (!Double.isNaN(seen.stake().atTarget())) text.append(", am Ziel ").append(signed(seen.stake().atTarget()));
-            text.append(" nach Gebühren.\n");
+            text.append("Einsatz ").append(euros(seen.stake().amount()));
+            if (!Double.isNaN(seen.stake().stop())) text.append(", am Stopp ").append(signed(seen.stake().atStop()));
+            if (!Double.isNaN(seen.stake().target())) text.append(", am Ziel ").append(signed(seen.stake().atTarget()));
+            text.append(Double.isNaN(seen.stake().stop()) ? ".\n" : " nach Gebühren.\n");
+            if (seen.stake().warrant() != null) warrant(seen, text);
         }
         if (!seen.event().isEmpty()) text.append("Heute: ").append(seen.event()).append(".\n");
         text.append("Übliche Tagesschwankung ").append(percent(figures.usualRange(now) / figures.close(now) * 100));
@@ -152,12 +168,39 @@ public final class ReplayTools {
         else text.append("Name, Datum und der weitere Verlauf sind noch verdeckt, auch für dich. Rate nicht und tu nicht so, als wüsstest du es.\n");
     }
 
+    /** What the window says beside the figures of the share: the same amount in a common warrant. */
+    private static void warrant(ReplaySnapshot seen, StringBuilder text) {
+        ReplaySnapshot.Stake stake = seen.stake();
+        text.append("Dasselbe Geld in einem üblichen Optionsschein (Modellwert, ").append(kind(stake.warrant())).append("): ");
+        if (seen.position() != null) text.append("jetzt ").append(signed(stake.warrant().percent())).append(", ");
+        text.append("am Stopp ").append(signed(stake.warrantAt(stake.stop())));
+        if (!Double.isNaN(stake.target())) text.append(", am Ziel ").append(signed(stake.warrantAt(stake.target())));
+        text.append(", wenn der Kurs in ").append(stake.ahead()).append(" Tagen dort steht.\n");
+    }
+
+    private static String kind(ReplayWarrant warrant) {
+        return "Basispreis " + price(warrant.strike()) + ", " + warrant.weeks() + " Wochen Restlaufzeit, Omega " + price(warrant.leverage());
+    }
+
+    private static String offered(SeenWarrant offer) {
+        return offer.name() + ": Basispreis " + price(offer.strike()) + ", noch " + offer.weeks() + " Wochen, Geld " + piece(offer.bid()) + ", Brief " + piece(offer.ask())
+                + " (Spanne " + percent(offer.spread()) + "), Delta " + String.format(Locale.GERMANY, "%.2f", offer.delta()) + ", Omega " + price(offer.omega())
+                + ", erwartete Schwankung " + percent(offer.fluctuation());
+    }
+
     private static void reveal(ReplaySnapshot seen, StringBuilder text) {
         ReplayReveal reveal = seen.reveal();
         ReplayResult result = reveal.result();
         text.append("Aufgelöst: ").append(reveal.name()).append(reveal.invented() ? " (erfundenes Unternehmen, erfundene Kurse)" : ", " + reveal.marketName())
                 .append(", Stichtag ").append(DAY.format(reveal.days().get(seen.first(0)))).append(".\n");
-        if (reveal.answer() != null) {
+        if (!reveal.offers().isEmpty()) {
+            text.append("Gewählt hat der Nutzer ").append(name(seen.chosen())).append(", gepasst hätte ").append(name(reveal.answer().id())).append(". Die Aktie: ")
+                    .append(signed(result.exit() / result.entry() * 100 - 100)).append(". Nach Gebühren und Spanne:\n");
+            for (OfferCourse offer : reveal.offers()) {
+                text.append(name(offer.id())).append(' ').append(signed(offer.percent())).append(offer.broken().isEmpty() ? ", hält alle Regeln ein" : ", verstößt gegen: "
+                        + offer.broken().stream().map(ProductRules.Rule::label).collect(Collectors.joining(", "))).append('\n');
+            }
+        } else if (reveal.answer() != null) {
             text.append("Richtig war: ").append(reveal.answer().label()).append(". Geantwortet: ")
                     .append(seen.choices().stream().filter(choice -> choice.id().equals(seen.chosen())).map(ReplayChoice::label).findFirst().orElse("nichts")).append(".\n");
         } else if (result.bought()) {
@@ -175,8 +218,8 @@ public final class ReplayTools {
         text.append(result.right() ? "Die Entscheidung war richtig" : "Die Entscheidung war nicht richtig").append(": ").append(reveal.verdict()).append(".\n");
         if (reveal.warrant() != null) {
             ReplayWarrant warrant = reveal.warrant();
-            text.append("Derselbe Handel mit einem üblichen Optionsschein (Modellwert, kein echter Schein: Basispreis ").append(price(warrant.strike())).append(", ")
-                    .append(warrant.weeks()).append(" Wochen Restlaufzeit, Omega ").append(price(warrant.leverage())).append("): ").append(signed(warrant.percent())).append(".\n");
+            text.append("Derselbe Handel mit einem üblichen Optionsschein (Modellwert, kein echter Schein: ").append(kind(warrant)).append("): ")
+                    .append(signed(warrant.percent())).append(".\n");
         }
         if (reveal.market() != null) {
             text.append("Der Markt insgesamt: ").append(signed(reveal.market().before())).append(" in den 20 Tagen davor, ")
@@ -184,6 +227,10 @@ public final class ReplayTools {
         }
         for (ReplayHappening happening : reveal.happenings()) text.append(DAY.format(happening.day())).append(": ").append(happening.text()).append('\n');
         text.append("Dazu steht im Fenster: ").append(String.join(" ", reveal.remarks())).append('\n');
+    }
+
+    private static String name(String id) {
+        return id.toUpperCase(Locale.ROOT);
     }
 
     private static String overview(ReplayDesk desk) {
@@ -207,6 +254,9 @@ public final class ReplayTools {
             text.append(" Mittleres Ergebnis ").append(signed(balance.mean())).append(" je Fall, per Zufall ").append(signed(balance.chance()))
                     .append(", immer kaufen und halten ").append(signed(balance.always())).append('.');
         }
+        balance.warrants().ifPresent(warrants -> text.append(" Gewählte Optionsscheine: ").append(signed(warrants.mean())).append(" je Schein, die passenden ")
+                .append(signed(warrants.fitting())).append("; mehr als die Hälfte verloren bei ").append(Math.round(warrants.halved() * 100))
+                .append(" %, mit den passenden bei ").append(Math.round(warrants.fittingHalved() * 100)).append(" %."));
         balance.strength().ifPresent(sentence -> text.append("\nStärke: ").append(sentence));
         balance.weakness().ifPresent(sentence -> text.append("\nSchwäche: ").append(sentence));
         return text.toString();

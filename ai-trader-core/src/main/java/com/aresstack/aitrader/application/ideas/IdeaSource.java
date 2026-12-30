@@ -1,6 +1,9 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.domain.ideas.TrackRecord;
+
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One place ideas come from: a chart rule, reports of insiders, the world's news, an advisor's hypothesis. A new
@@ -30,6 +33,11 @@ public interface IdeaSource {
 
     default Stage stage() {
         return Stage.WIDE;
+    }
+
+    /** What its rule achieved on the stored prices, as measured in the last run; empty for a source that measures nothing itself. */
+    default Optional<TrackRecord> record() {
+        return Optional.empty();
     }
 
     /** Begins one run. */

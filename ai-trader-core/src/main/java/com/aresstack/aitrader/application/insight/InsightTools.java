@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.insight;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.DataSource;
 import com.aresstack.aitrader.domain.insight.Finding;
@@ -30,6 +31,10 @@ public final class InsightTools {
     public static void register(DeskToolbox toolbox, Insights insights) {
         ZoneId zone = ZoneId.systemDefault();
         registerCountries(toolbox, insights);
+        toolbox.topic(ToolTopic.of("insight", "investment hypotheses with analyses and stored reports, and the countries a company depends on "
+                        + "(sites, sales, suppliers)", "",
+                "hypothese", "these", "dossier", "bericht", "gutachten", "szenario", "länderrisiko", "standort", "absatzmarkt", "zuliefer",
+                "lieferant", "abhängig"));
         toolbox.register(DeskTool.of("insight_methods",
                 "The catalogue of analysis methods: id, version, what each needs and its parameters.",
                 arguments -> DeskToolResult.text(methods(insights))));

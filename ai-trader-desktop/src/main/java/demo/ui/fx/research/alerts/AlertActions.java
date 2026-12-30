@@ -17,6 +17,7 @@ import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.stage.Popup;
+import javafx.stage.Window;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -31,6 +32,8 @@ import java.util.function.Consumer;
 public final class AlertActions {
     /** Place in the common menu, see {@link InstrumentActions#register}. */
     private static final int ORDER = 200;
+    /** What the strip's shadow takes on both sides together. */
+    private static final double SHADOW = 32;
 
     private final AlertDesk desk;
     private final AlertSupplies supplies;
@@ -130,9 +133,15 @@ public final class AlertActions {
         fill.accept(strip);
         popup = window;
         input = strip;
-        window.show(owner, x, y);
+        window.show(owner, inside(owner, x), y);
         // Only now is there a window that can have the keyboard.
         Platform.runLater(strip::focus);
+    }
+
+    /** Not beyond the right edge of the program's window: there it would lie on the next screen or on other programs. */
+    private static double inside(Node owner, double x) {
+        Window around = owner.getScene() == null ? null : owner.getScene().getWindow();
+        return around == null ? x : Math.max(around.getX(), Math.min(x, around.getX() + around.getWidth() - AlertInput.WIDTH - SHADOW));
     }
 
     void close() {
