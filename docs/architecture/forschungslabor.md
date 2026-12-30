@@ -77,7 +77,8 @@ Ein Skript stammt von einem Sprachmodell, das fremde Texte liest. Deshalb kann e
 - Der einzige Weg nach draußen ist die Frage nach Daten (`desk`), und die beantwortet `LabData` nur lesend.
 - 60 Sekunden Rechenzeit (Warten auf Daten zählt nicht) und 1,5 GB Speicher je Skript, siehe `PythonLimits`. Danach wird
   angehalten, notfalls wird der Browser beendet und beim nächsten Skript neu gestartet.
-- Jedes Skript beginnt leer. Der Browser läuft neben dem Programm, die Oberfläche bleibt flüssig; nach 15 Minuten ohne
+- Jedes Skript beginnt leer, auch bei Einstellungen von numpy, pandas und `decimal`: Ein Ergebnis hängt nie davon ab, was
+  vorher gerechnet wurde. Der Browser läuft neben dem Programm, die Oberfläche bleibt flüssig; nach 15 Minuten ohne
   Skript wird er geschlossen.
 
 `RoomWallsTest` prüft diese Wände in einem echten Browser.
@@ -95,6 +96,11 @@ Vier Stellen, alle klein:
 
 Nie hinein gehören Konten, Orders, Zugangsdaten und Dateien des Nutzers. Vom Depot erfährt ein Skript nur, welche Aktien
 darin liegen (`desk.members("Mein Depot")`), nie Stückzahl, Wert oder Konto.
+
+Was ein Name bedeutet, entscheidet `LabNames`: erst Indizes, dann die Aktien, die das Programm kennt, dann die Suche des
+Brokers. Von etwa 8.000 US-Firmen kennt das Programm nur Symbol und Namen. Ihre Aktie sucht `NamedShare` beim Broker und
+nimmt sie nur, wenn der Name passt. An 2.513 US-Aktien mit bekannter ISIN geprüft (2026-12-30, Namen aus
+`known-instruments.tsv`): 85 % gefunden, keine Aktie einer anderen Firma. Sonst sagt die Meldung, dass die ISIN hilft.
 
 Womit eine Aktie verglichen wird, sagt `desk.prices(…).attrs["index"]`: derselbe Index wie in Chart und Beraterbericht
 (`ComparisonPartners`).
