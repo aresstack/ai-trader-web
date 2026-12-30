@@ -1,0 +1,78 @@
+area;number;title;calculation;given;expected
+Kosten;1;Prozentgebühr zwischen Mindest- und Höchstbetrag;fee;volume=10000 percent=0.25 minimum=4.90 maximum=59.90;fee=25.00
+Kosten;2;Kleine Order: es gilt der Mindestbetrag;fee;volume=1234.56 percent=0.25 minimum=4.90 maximum=59.90;fee=4.90
+Kosten;3;Große Order: es gilt der Höchstbetrag;fee;volume=50000 percent=0.25 minimum=4.90 maximum=59.90;fee=59.90
+Kosten;4;Ein halber Cent wird aufgerundet;fee;volume=5002 percent=0.25 minimum=4.90 maximum=59.90;fee=12.51
+Kosten;5;Grundgebühr, Prozente und Entgelt des Börsenplatzes;fee;volume=7777.78 percent=0.25 fixed=4.90 minimum=9.90 maximum=59.90 venue=2.50;fee=26.84
+Kosten;6;Dollar-Order: Mindestgebühr zum Wechselkurs;fee;volume=1500 percent=0.25 minimum=4.90 maximum=59.90 dollarsPerEuro=1.25;fee=6.13
+Kosten;7;Stückzahl für 2.000 Euro, Gebühr eingerechnet;size;budget=2000 ask=1.23 percent=0.25 minimum=4.90 maximum=59.90;pieces=1621 volume=1993.83 fee=4.98
+Kosten;8;Stückzahl eines billigen Scheins für 10.000 Euro;size;budget=10000 ask=0.37 percent=0.25 fixed=4.90 minimum=9.90 maximum=59.90 venue=2.50;pieces=26939 volume=9967.43 fee=32.32
+Kosten;9;Stückzahl einer US-Aktie für 5.000 Euro;size;budget=5000 ask=187.40 percent=0.25 minimum=4.90 maximum=59.90 dollarsPerEuro=1.25;pieces=33 volume=4947.36 fee=12.37
+Kosten;10;Gewinnschwelle nach Kauf- und Verkaufsgebühr;breakEven;pieces=750 bought=0.87 tick=0.01 percent=0.25 minimum=4.90 maximum=59.90;price=0.890 surplus=5.20
+Kosten;11;Gewinnschwelle bei Prozentgebühr und feinem Preisraster;breakEven;pieces=24000 bought=0.642 tick=0.001 percent=0.25 fixed=4.90 minimum=9.90 maximum=59.90 venue=2.50;price=0.646 surplus=3.92
+Kosten;12;Gewinnschwelle an der Grenze zum gebührenfreien Verkauf;breakEven;pieces=500 bought=1.98 tick=0.01 fixed=3.90 freeFrom=1000;price=2.000 surplus=6.10
+Kosten;13;Verkauf in zwei Schritten, die ältesten Stücke zuerst;exit;lots=100:1254.90,200:2365.90 sales=150:14.20,90:15.65 bid=13.90 percent=0.25 minimum=4.90 maximum=59.90;first=278.30 second=338.95 total=617.24 restAtBid=834.00
+Derivate;1;Lehrbuch (Hull): Call und Put auf eine Aktie;option;spot=42 volatility=0.2 rate=0.1 yield=0 years=0.5 strike=40;call=4.759422 put=0.808599
+Derivate;2;Lehrbuch (Hull): Index-Call mit laufender Dividende;option;spot=930 volatility=0.2 rate=0.08 yield=0.03 years=0.1666666667 strike=900;call=51.83296
+Derivate;3;Lehrbuch (Haug): Put mit Barriere darunter;barrierPut;spot=100 volatility=0.25 rate=0.08 yield=0.04 years=0.5 strike=110 barrier=95;alive=0.345376 awake=11.301115
+Derivate;4;Lehrbuch (Haug): Call mit Barriere darüber;barrierCall;spot=100 volatility=0.25 rate=0.08 yield=0.04 years=0.5 strike=100 barrier=105;alive=0.012671
+Derivate;5;Call-Schein auf eine US-Aktie in Euro: Wert, Delta und Hebel;product;kind=CLASSIC_CALL days=200 spot=187.4 volatility=0.28 rate=0.04 strike=190 ratio=0.1 dollarsPerEuro=1.25;value=1.2941 intrinsic=0.0000 timeValue=1.2941 delta=0.044545 omega=6.45
+Derivate;6;Call-Schein: was ein Tag kostet und was mehr Schwankung bringt;product;kind=CLASSIC_CALL days=200 spot=187.4 volatility=0.28 rate=0.04 strike=190 ratio=0.1 dollarsPerEuro=1.25;gamma=0.000813 theta=-0.003845 vega=0.043816
+Derivate;7;Put-Schein im Geld: innerer Wert, Zeitwert und Delta;product;kind=CLASSIC_PUT days=120 spot=96.5 volatility=0.24 rate=0.02 strike=105 ratio=0.1;value=1.0270 intrinsic=0.8500 timeValue=0.1770 delta=-0.069036
+Derivate;8;Call-Schein über den Dividendentag hinweg;product;kind=CLASSIC_CALL days=120 spot=96.5 volatility=0.24 rate=0.02 strike=100 ratio=0.1 dividend=3.20 dividendInDays=75;value=0.2805
+Derivate;9;Implizite Volatilität aus Geld- und Briefkurs eines Call-Scheins;product;kind=CLASSIC_CALL days=200 spot=187.4 rate=0.04 strike=190 ratio=0.1 dollarsPerEuro=1.25 bid=1.426466 ask=1.446466;impliedVolatility=0.3125
+Derivate;10;Implizite Volatilität eines Discount-Calls;product;kind=DISCOUNT_CALL days=180 spot=100 volatility=0.25 rate=0.02 strike=90 cap=110 ratio=0.1 bid=0.956524 ask=0.976524;impliedVolatility=0.2650
+Derivate;11;Gewinnschwelle eines Call-Scheins am letzten Tag;product;kind=CLASSIC_CALL days=200 spot=187.4 volatility=0.28 rate=0.04 strike=190 ratio=0.1 dollarsPerEuro=1.25 bid=0.93 ask=0.95;breakEven=201.875
+Derivate;12;Discount-Call: Wert und höchste Auszahlung;product;kind=DISCOUNT_CALL days=250 spot=100 volatility=0.22 rate=0.025 strike=95 cap=115 ratio=0.1;value=0.7923 maxPayout=2.0000
+Derivate;13;Discount-Put: Wert und höchste Auszahlung;product;kind=DISCOUNT_PUT days=250 spot=100 volatility=0.22 rate=0.025 strike=105 cap=85 ratio=0.1;value=0.7671 maxPayout=2.0000
+Derivate;14;Discount-Zertifikat: Wert und höchste Auszahlung;product;kind=DISCOUNT_CERTIFICATE days=250 spot=100 volatility=0.22 rate=0.025 cap=98 ratio=1;value=90.8987 maxPayout=98.0000
+Derivate;15;Outperformance-Zertifikat: anderthalbfach über dem Startkurs;product;kind=OUTPERFORMANCE_CERTIFICATE days=250 spot=100 volatility=0.22 rate=0.025 strike=100 participation=1.5 ratio=1;value=104.0363
+Derivate;16;Bonus-Zertifikat mit Cap: Wert vor dem letzten Tag;product;kind=BONUS_CERTIFICATE days=250 spot=100 volatility=0.22 rate=0.025 bonus=112 barrier=78 cap=120 ratio=1;value=106.0950 maxPayout=120.0000
+Derivate;17;Reverse-Bonus-Zertifikat mit Cap;product;kind=REVERSE_BONUS_CERTIFICATE days=250 spot=100 volatility=0.22 rate=0.025 strike=200 bonus=88 barrier=122 cap=80 ratio=1;value=101.9648
+Derivate;18;Aktienanleihe, Barriere zählt nur am letzten Tag;product;kind=REVERSE_CONVERTIBLE days=250 spot=100 volatility=0.22 rate=0.025 strike=100 barrier=80 nominal=1000 coupon=0.08 barrierAtEnd=true;value=1008.306
+Derivate;19;Aktienanleihe, Barriere zählt jeden Tag;product;kind=REVERSE_CONVERTIBLE days=250 spot=100 volatility=0.22 rate=0.025 strike=100 barrier=80 nominal=1000 coupon=0.08;value=994.492
+Derivate;20;Kapitalschutz-Zertifikat mit Cap;product;kind=CAPITAL_PROTECTION days=250 spot=100 volatility=0.22 rate=0.025 strike=100 cap=125 nominal=1000 protection=0.95 participation=0.8;value=988.075
+Derivate;21;Express-Zertifikat mit zwei Tagen vorzeitiger Rückzahlung;product;kind=EXPRESS_CERTIFICATE days=540 spot=100 volatility=0.22 rate=0.025 strike=100 barrier=70 nominal=1000 coupon=0.07 observed=180,360;value=1003
+Derivate;22;Turbo Long auf eine US-Aktie: innerer Wert, Hebel und Gewinnschwelle;product;kind=TURBO_LONG spot=187.4 volatility=0.28 rate=0.04 strike=151.25 barrier=155 ratio=0.1 dollarsPerEuro=1.25 bid=2.91 ask=2.95;value=2.8920 omega=5.18 breakEven=188.125
+Derivate;23;Turbo Long ohne Laufzeitende: was 30 Tage kosten;product;kind=TURBO_LONG spot=187.4 volatility=0.28 rate=0.04 strike=151.25 barrier=155 ratio=0.1 after=30 bid=3.605 ask=3.625;later=3.534
+Derivate;24;Auszahlung am letzten Tag in Euro, durch den Cap begrenzt;payout;kind=DISCOUNT_CALL days=100 strike=140 cap=165 ratio=0.1 minimum=0.001 price=171.30 dollarsPerEuro=1.25;payout=2.0000
+Derivate;25;Auszahlung am letzten Tag in Euro, zwischen Basispreis und Cap;payout;kind=DISCOUNT_CALL days=100 strike=140 cap=165 ratio=0.1 minimum=0.001 price=152.75 dollarsPerEuro=1.25;payout=1.0200
+Derivate;26;Auszahlung am letzten Tag: der Mindestbetrag wird nicht umgerechnet;payout;kind=DISCOUNT_CALL days=100 strike=140 cap=165 ratio=0.1 minimum=0.001 price=139 dollarsPerEuro=1.25;payout=0.0010
+Derivate;27;Faktor 5 Long: 60 Tage hin und her ohne Ergebnis;factor;factor=5 change=1 volatility=0.25 rate=0.03 days=60;growth=0.8847
+Derivate;28;Faktor 3 Short: der Basiswert fällt in 60 Tagen um 12 Prozent;factor;factor=-3 change=0.88 volatility=0.25 rate=0.03 days=60;growth=1.4072
+Depot;1;Käufe und Teilverkäufe: die ältesten Stücke zuerst, Gebühren eingerechnet;ledger;start=10000 bookings=buy:100:12.50:4.90,buy:200:11.80:5.90,sell:150:14.20:5.33,buy:80:13.45:4.90,sell:175:12.05:5.27;firstResult=278.30 secondResult=-8.73 realised=269.57 cash=9526.45 pieces=55 cost=743.12
+Depot;2;US-Aktie im Depot: was der Kurs und was der Dollar gebracht hat;currencyHeld;purchases=2026-01-12:50:4000.00,2026-02-10:25:2250.00 value=7180.50 dollarsPerEuro=2026-01-12:1.25,2026-02-10:1.20,2026-03-02:1.16;price=542.57 exchange=387.93
+Depot;3;US-Aktie in zwei Schritten verkauft: was der Dollar gebracht hat;currencySold;purchases=2026-01-12:50:4000.00,2026-02-10:25:2250.00 sales=2026-02-16:30,2026-02-27:35 dollarsPerEuro=2026-01-12:1.25,2026-02-10:1.20,2026-02-16:1.30,2026-02-27:1.10;exchange=248.60
+Depot;4;Depotwert aus Kursen in Euro, Dollar und Pence;depotValue;positions=EUR:120:31.50:34.85,USD:40:150.10:172.40,GBp:900:2.95:261.5 dollarsPerEuro=1.25 poundsPerEuro=0.80;euros=4182.00 dollars=5516.80 pence=2941.88 cost=12439.00 profit=201.68
+Depot;5;Trefferquote, Gewinnfaktor und größter Rückgang;performance;trades=0:3:1000:84.10:9.80,1:9:1500:-212.40:11.30,4:6:800:35.00:9.80,8:12:2000:-96.75:14.90,10:15:700:-41.20:9.80,16:21:1200:310.60:9.90,17:18:900:0:9.80,22:30:1600:128.35:12.20;net=207.70 hitRate=0.5714 profitFactor=1.5928 averageWin=139.51 averageLoss=-116.78 drawdown=350.35
+Depot;6;Gebundenes Kapital und Anteil der Kosten;performance;trades=0:3:1000:84.10:9.80,1:9:1500:-212.40:11.30,4:6:800:35.00:9.80,8:12:2000:-96.75:14.90,10:15:700:-41.20:9.80,16:21:1200:310.60:9.90,17:18:900:0:9.80,22:30:1600:128.35:12.20;capital=3500.00 costShare=29.64
+Depot;7;Schwankung im Jahr, gemessen über 20, 60 und 250 Tage;volatility;bars=520;days20=0.095690 days60=0.097061 days250=0.283561
+Depot;8;Schwankung heute gegen die letzten zwölf Monate;volatilityCompared;bars=520 days=60;calm=0.148362 usual=0.271781 wild=0.396448 calmerDays=0
+Depot;9;Beta und Gleichlauf mit dem Index über 250 Tage;beta;bars=520;beta=1.209980 correlation=0.740877
+Depot;10;Aktiensplit 4 zu 1: Kurse davor durch vier, Schwankung unverändert;split;bars=520 splitBefore=40 newShares=4;closeBefore=56.74 days60=0.097061
+Depot;11;Index: wie viele Punkte jeder Titel beigetragen hat;contributions;index=12754.0,12789.0,12867.5,12897.0 members=100,102,101,104.5|212,208,209,207|31.40,31.90,32.75,32.20 weights=0.324106381329,0.401256106071,0.274637512600;member1=180.0000 member2=-125.0000 member3=88.0000 unexplained=0.0000
+Depot;12;Indexgewichte aus Börsenwerten in Euro und Dollar;weights;sizes=EUR:120,USD:310,EUR:85,USD:47 dollarsPerEuro=1.25;member1=0.244598 member2=0.505503 member3=0.173257 member4=0.076641
+Indikatoren;1;Lehrbuch (StockCharts): Relative-Stärke-Index vom ersten Wert an;rsiOfCloses;period=14 closes=44.3389,44.0902,44.1497,43.6124,44.3278,44.8264,45.0955,45.4245,45.8433,46.0826,45.8931,46.0328,45.614,46.282,46.282,46.0028,46.0328,46.4116,46.2222,45.6439,46.2122,46.2521,45.7137,46.4515,45.7835,45.3548,44.0288,44.1783,44.2181,44.5672,43.4205,42.6628,43.1314;first=70.53 second=66.32 last=37.77
+Indikatoren;2;Gleitender Durchschnitt über 20 Tage;indicator;kind=SMA bar=519 period=20;value=55.606500
+Indikatoren;3;Exponentieller Durchschnitt über 20 Tage;indicator;kind=EMA bar=519 period=20;value=55.901669
+Indikatoren;4;Gewichteter Durchschnitt über 14 Tage;indicator;kind=WMA bar=519 period=14;value=56.251905
+Indikatoren;5;Bollinger-Bänder, zwei Abweichungen über 20 Tage;indicator;kind=BOLLINGER bar=519 period=20 deviations=2;upper=57.181026 lower=54.031974
+Indikatoren;6;Relative-Stärke-Index über 14 Tage;indicator;kind=RSI bar=519 period=14;value=58.662886
+Indikatoren;7;MACD 12/26/9 mit Signallinie;indicator;kind=MACD bar=519 fast=12 slow=26 signal=9;macd=0.290172 signal=0.130809 histogram=0.159362
+Indikatoren;8;Durchschnittliche Tagesspanne (ATR) über 14 Tage;indicator;kind=ATR bar=519 period=14;value=0.477983
+Indikatoren;9;Durchschnittliche Tagesspanne (ATR) kurz nach Beginn der Kurse;indicator;kind=ATR bar=14 period=14;value=1.567602
+Indikatoren;10;Trendstärke (ADX) mit +DI und -DI über 14 Tage;indicator;kind=ADX bar=519 period=14;adx=23.448598 plusDi=30.949978 minusDi=21.500146
+Indikatoren;11;Trendstärke (ADX) kurz nach Beginn der Kurse;indicator;kind=ADX bar=30 period=14;adx=64.357228 plusDi=29.229331 minusDi=30.957579
+Indikatoren;12;Stochastik langsam 10/3/3;indicator;kind=STOCHASTIC_SLOW bar=519 period=10 smoothing=3 signal=3;k=66.522610 d=78.366265
+Indikatoren;13;Williams %R über 10 Tage;indicator;kind=WILLIAMS_R bar=519 period=10;value=-43.575419
+Indikatoren;14;Commodity Channel Index über 20 Tage;indicator;kind=CCI bar=519 period=20;value=77.690157
+Indikatoren;15;Änderungsrate über 12 Tage in Prozent;indicator;kind=ROC bar=519 period=12;value=2.064096
+Indikatoren;16;Momentum über 14 Tage;indicator;kind=MOMENTUM bar=519 period=14;value=1.750000
+Indikatoren;17;On-Balance-Volumen;indicator;kind=OBV bar=519;value=-969136
+Indikatoren;18;Akkumulation und Distribution;indicator;kind=ACCUMULATION_DISTRIBUTION bar=519;value=-1576538.71
+Indikatoren;19;Standardabweichung über 10 Tage;indicator;kind=STANDARD_DEVIATION bar=519 period=10 deviations=1;value=0.471699
+Indikatoren;20;Historische Volatilität aus 20 Schlusskursen;indicator;kind=HISTORICAL_VOLATILITY bar=519 period=20;value=0.612394
+Indikatoren;21;Aroon über 25 Tage;indicator;kind=AROON bar=519 period=25;up=92.0000 down=24.0000
+Indikatoren;22;Supertrend 10/3;indicator;kind=SUPERTREND bar=519 period=10 multiplier=3;line=55.396374
+Indikatoren;23;Parabolic SAR;indicator;kind=PARABOLIC_SAR bar=519 step=0.02 maximum=0.2;value=56.213287
+Indikatoren;24;Pivot-Punkte aus dem Tag davor;indicator;kind=PIVOT_POINTS bar=519;pivot=56.4200 r1=56.5300 s1=56.3600 r2=56.5900 s2=56.2500
