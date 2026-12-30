@@ -98,7 +98,20 @@ class EventPlacesTest {
         EventPlaces.Answer answer = two.answer(at(TUESDAY, "16:05"), null, now).orElseThrow();
         assertTrue(answer.percent() < -6 && answer.percent() > -7.5, answer.text());
         assertTrue(answer.far(), answer.text());
-        assertTrue(answer.text().contains("in der halben Stunde danach, weit mehr als üblich"), answer.text());
+        assertTrue(answer.text().contains("in der ersten halben Stunde des nächsten Handelstags, weit mehr als üblich"), answer.text());
+        EventPlaces.Answer noon = two.answer(at(TUESDAY, "12:00"), null, now).orElseThrow();
+        assertTrue(noon.text().endsWith(" % in der halben Stunde danach"), noon.text());
+    }
+
+    @Test void anOwnPurchaseTellsWhatHasBecomeOfThePriceSince() {
+        List<Candle> candles = days(100, 80, 90, 88);
+        EventPlaces places = EventPlaces.of(candles, AggregationPeriod.ONE_DAY, WALL_STREET, BERLIN);
+        Instant now = at(LocalDate.of(2026, 12, 4), "20:00");
+
+        assertEquals("+10 % seitdem", places.since(at(LocalDate.of(2026, 12, 2), "11:00"), now).orElseThrow().text());
+        assertEquals("−12 % seitdem", places.since(at(TUESDAY, "11:00"), now).orElseThrow().text());
+        assertTrue(places.since(at(LocalDate.of(2026, 12, 4), "11:00"), now).isEmpty(), "nothing has happened since");
+        assertTrue(places.since(at(LocalDate.of(2026, 11, 20), "11:00"), now).isEmpty(), "before the chart begins");
     }
 
     @Test void weekendAndMondayGoTogether() {
@@ -126,7 +139,7 @@ class EventPlacesTest {
 
         EventPlaces.Answer fall = places.answer(at(LocalDate.of(2026, 12, 3), "16:30"), null, now).orElseThrow();
         assertEquals(-5, fall.percent(), 0.01);
-        assertEquals("−5 % an diesem Tag, weit mehr als üblich", fall.text());
+        assertEquals("−5 % am nächsten Handelstag, weit mehr als üblich", fall.text());
         EventPlaces.Answer quiet = places.answer(at(LocalDate.of(2026, 12, 2), "10:00"), null, now).orElseThrow();
         assertEquals("+1 % an diesem Tag", quiet.text());
     }

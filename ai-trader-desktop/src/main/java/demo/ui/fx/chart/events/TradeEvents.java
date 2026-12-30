@@ -66,7 +66,7 @@ final class TradeEvents implements Source {
             orders.computeIfAbsent(List.of(fill.instrumentId(), fill.side(), order), key -> new ArrayList<>()).add(fill);
         }
         List<Event> events = new ArrayList<>();
-        orders.values().forEach(fills -> events.add(event(fills, charted, today)));
+        orders.values().forEach(fills -> events.add(event(fills, charted, query.listing(), today)));
         return events;
     }
 
@@ -78,19 +78,25 @@ final class TradeEvents implements Source {
         return same ? link.instrument() : null;
     }
 
-    private Event event(List<Execution> fills, Instrument charted, LocalDate today) {
+    private Event event(List<Execution> fills, Instrument charted, Listing listing, LocalDate today) {
         Execution first = fills.getFirst();
         boolean bought = first.side() == OrderDraft.Side.BUY;
         BigDecimal pieces = fills.stream().map(Execution::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
         Instant at = fills.stream().map(Execution::time).min(Instant::compareTo).orElseThrow();
         String price = fills.stream().allMatch(fill -> fill.price() != null) && pieces.signum() != 0
                 ? " zu " + BriefingText.price(fills.stream().map(fill -> fill.price().multiply(fill.quantity())).reduce(BigDecimal.ZERO, BigDecimal::add)
-                        .divide(pieces, MathContext.DECIMAL64), first.currency()) : "";
+                        .divide(pieces, MathContext.DECIMAL64), currency(first, listing)) : "";
         Instrument product = first.instrumentId().equals(charted.id()) ? null : product(first, charted);
         String title = (practising.getAsBoolean() ? "Übungskonto: " : "") + (bought ? "gekauft, " : "verkauft, ") + PIECES.format(pieces) + " Stück" + price;
         String id = "trade-" + first.instrumentId() + "-" + first.side() + "-" + (first.orderId() != null ? first.orderId() : at.getEpochSecond());
         return new Event(id, Kind.TRADE, bought ? "K" : "V", at, EventTime.when(at, today), Character.toUpperCase(title.charAt(0)) + title.substring(1),
                 product == null ? "" : product.name(), true, "Orders öffnen");
+    }
+
+    /** The broker does not name the currency of a fill; at the venue on screen it is that of the chart. */
+    private static String currency(Execution fill, Listing listing) {
+        if (fill.currency() != null) return fill.currency();
+        return listing != null && listing.instrumentId().equals(fill.instrumentId()) && listing.exchangeId().equals(fill.exchangeId()) ? listing.currency() : "";
     }
 
     @Override public void open(Event event, Instrument instrument, Listing listing) {

@@ -137,6 +137,17 @@ public final class EventPlaces {
         return Optional.of(new Answer(percent, far, BriefingText.signed(percent) + " " + when(first, last, at, now) + (far ? ", weit mehr als üblich" : "")));
     }
 
+    /**
+     * What has become of the price since then, for the user's own purchases and sales; they move no price. Empty at the
+     * last candle.
+     */
+    public Optional<Answer> since(Instant at, Instant now) {
+        int there = candleOf(at, now);
+        if (there < 0 || there == candles.size() - 1) return Optional.empty();
+        double percent = percent(candles.get(there).close(), candles.getLast().close());
+        return Optional.of(new Answer(percent, false, BriefingText.signed(percent) + " seitdem"));
+    }
+
     /** The last candle of the half hour after an event that belongs to the same trading day. */
     private int lastOf(int first, Instant at) {
         Instant begin = candles.get(first).time().isAfter(at) ? candles.get(first).time() : at;

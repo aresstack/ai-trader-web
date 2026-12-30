@@ -66,6 +66,11 @@ final class HoverCard {
         }
     }
 
+    /** What it says, line by line as it is painted. */
+    List<String> text() {
+        return lines.stream().map(Line::text).toList();
+    }
+
     /** Broken at its blanks; a word that is wider than the box is cut. */
     private static List<String> broken(String text, Font font) {
         List<String> lines = new ArrayList<>();

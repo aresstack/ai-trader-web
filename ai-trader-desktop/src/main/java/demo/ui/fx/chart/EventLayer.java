@@ -35,7 +35,7 @@ final class EventLayer {
     /** Height of the row. */
     static final double ROW = 18;
     /** Below this height a chart keeps its room for the prices. */
-    private static final double LOWEST = 190;
+    private static final double LOWEST = 130;
     private static final double RADIUS = 6.5;
     /** Two marks never stand closer than this. */
     private static final double APART = 2 * RADIUS + 3;
@@ -210,6 +210,11 @@ final class EventLayer {
         graphics.setFont(CandleChart.LABEL);
     }
 
+    /** The lines of the box beside the mouse; empty while there is none. */
+    List<String> said() {
+        return card == null ? List.of() : card.text();
+    }
+
     private HoverCard card(Mark mark) {
         HoverCard text = new HoverCard();
         if (mark.events().size() == 1) {
@@ -227,6 +232,8 @@ final class EventLayer {
             Event event = shown.event();
             text.small(event.when());
             text.heading(event.title());
+            // The warrant that was bought; everything else has said enough with its title.
+            if (event.kind() == Kind.TRADE) text.plain(event.text());
             if (shown == mark.lead()) answer(event).ifPresent(answer -> text.move(answer.text(), answer.percent()));
             text.gap();
         }
@@ -235,7 +242,8 @@ final class EventLayer {
     }
 
     private Optional<EventPlaces.Answer> answer(Event event) {
-        return places == null ? Optional.empty() : places.answer(event.at(), before.get(), Instant.now());
+        if (places == null) return Optional.empty();
+        return event.kind() == Kind.TRADE ? places.since(event.at(), Instant.now()) : places.answer(event.at(), before.get(), Instant.now());
     }
 
     /** Everything the box beside the mouse says about an event, in one line for whoever cannot see it. */

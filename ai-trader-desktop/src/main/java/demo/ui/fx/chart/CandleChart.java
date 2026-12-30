@@ -722,6 +722,11 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** What the box beside a mark says at the moment, line by line; empty while there is none. */
+    List<String> eventBox() {
+        return eventLayer.said();
+    }
+
     /** An event and what the price made of it in one line. */
     public String describe(com.aresstack.aitrader.application.chart.ChartEvents.Event event) {
         current();

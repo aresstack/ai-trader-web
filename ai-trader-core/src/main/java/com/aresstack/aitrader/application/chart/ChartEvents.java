@@ -23,13 +23,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * source answers from memory, reads what is missing somewhere else and calls {@link #changed()} when there is more.
  */
 public final class ChartEvents {
-    /** In the order the user reads them, the most telling first. */
+    /** In the order the user reads them, the most telling first; where several share a mark, the first gives it its letter. */
     public enum Kind {
         REPORT("Quartalszahlen", "Q"),
+        TRADE("Eigene Käufe und Verkäufe", "K"),
         DIVIDEND("Dividende", "D"),
         ANALYST("Analysten", "A"),
         NEWS("Nachrichten", "N"),
-        TRADE("Eigene Käufe und Verkäufe", "K"),
         ECONOMY("Wirtschaftsdaten und Notenbanken", "W");
 
         private final String label;
