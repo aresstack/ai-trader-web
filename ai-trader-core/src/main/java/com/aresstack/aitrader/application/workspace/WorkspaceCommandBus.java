@@ -544,7 +544,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         synchronized (scopeLock) {
             WorkspaceState state = workspace.state();
             PanelState window = state.window(panelId).orElse(null);
-            if (window == null && panelId != null) return CommandResult.failed(state, "Panel nicht gefunden: " + panelId);
+            if (window == null && panelId != null) return CommandResult.failed(state, "Fenster nicht gefunden: " + panelId);
             String group = window == null ? WorkspaceState.FOCUS_GROUP : window.selectionGroup();
             MarketScope before = state.scope(group), plain = state.scope(WorkspaceState.FOCUS_GROUP);
             narrowed(workspace, group, choice.apply(before), panelId);
