@@ -575,7 +575,7 @@ public final class Stagehand {
         Node bar = titleBar(panel.node());
         PanelReader frame = bar == null ? null : new PanelReader(List.of(bar), roots::contains);
         DockWidget window = host.active().panels().widget(id);
-        List<MenuItem> menu = window == null ? panel.options() : window.getOptionsMenu().getItems();
+        List<MenuItem> menu = window == null ? panel.options() : window.options();
         return new Look(state.kind().label(), operable(state.kind()), new PanelReader(roots), frame, panel.presentable(), menu);
     }
 

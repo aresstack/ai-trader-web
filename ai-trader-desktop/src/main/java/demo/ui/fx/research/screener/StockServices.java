@@ -4,8 +4,8 @@ import com.aresstack.aitrader.adapter.demo.app.DemoStockFigures;
 import com.aresstack.aitrader.adapter.sec.SecHttp;
 import com.aresstack.aitrader.adapter.sec.SecMarketFigures;
 import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.events.EventCalendar;
-import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.CachedDailyHistory;
@@ -15,10 +15,12 @@ import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
 import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.alerts.AlertField;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.alerts.AlertSearches;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.nio.file.Path;
@@ -26,6 +28,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -86,14 +89,24 @@ record StockServices(IndexUniverses universes, DailyHistory history, BooleanSupp
         ReportDates reports = new ReportDates(() -> services.find(EventCalendar.class), demo ? DemoStockFigures::reports : (from, to) -> Map.of());
         StockDesk stocks = new StockDesk(history, keeper, markets, sectors, figures, reports, clock);
         SearchBook book = new SearchBook(folder == null ? null : folder.resolve("searches.json"));
-        SearchDesk searches = new SearchDesk(stocks, book, () -> services.find(Notifications.class),
-                () -> context.worker().execute(() -> Stagehand.get().open(PanelKind.SCREENER, null)), clock);
+        SearchBells bells = new SearchBells(() -> services.find(AlertDesk.class), clock);
+        SearchDesk searches = new SearchDesk(stocks, book, bells, () -> context.worker().execute(() -> Stagehand.get().open(PanelKind.SCREENER, null)));
         services.provide(DailyHistory.class, history);
         services.provide(IndexUniverses.class, universes);
         services.provide(StockSectors.class, sectors);
         services.provide(HistoryKeeper.class, keeper);
         services.provide(StockDesk.class, stocks);
         services.provide(SearchDesk.class, searches);
+        services.provide(ViewMemory.class, new ViewMemory(folder == null ? null : folder.resolve("view.json"), context.worker()));
+        services.provide(AlertSearches.class, new AlertSearches() {
+            @Override public List<AlertField.Choice> choices() {
+                return searches.places().stream().map(place -> new AlertField.Choice(SearchBells.profile(place), searches.label(place))).toList();
+            }
+
+            @Override public void open(String profile) {
+                SearchBells.place(profile).ifPresent(searches::open);
+            }
+        });
 
         // The user's own lists first: they are short and matter most.
         Set<String> wanted = new HashSet<>();
@@ -117,7 +130,7 @@ record StockServices(IndexUniverses universes, DailyHistory history, BooleanSupp
             wish.run();
             for (IndexUniverses.Definition market : universes.definitions()) keeper.want("markets", market.code(), HistoryKeeper.FIRST_SESSIONS);
             keeper.start();
-            searches.watchBells();
+            bells.start(context.worker());
         });
         return new StockServices(universes, history, connected, searches);
     }

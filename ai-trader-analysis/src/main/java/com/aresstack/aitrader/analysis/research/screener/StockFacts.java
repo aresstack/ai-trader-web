@@ -9,7 +9,9 @@ import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.sectors.StockSectors.Classified;
@@ -19,6 +21,7 @@ import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -65,7 +68,11 @@ public final class StockFacts {
     private final double[] close;
     private final double[] volume;
     private final Map<IndicatorSpec, List<IndicatorLine>> indicators = new ConcurrentHashMap<>();
-    private volatile List<PatternMatch> patterns;
+    private volatile Found patterns;
+
+    /** Patterns with the rules they were found with; the user can change those. */
+    private record Found(PatternSettings rules, List<PatternMatch> matches) {
+    }
 
     public StockFacts(String isin, String name, DailySeries series, Classified classified, StockFigures figures) {
         this(isin, name, series, classified, figures, 1);
@@ -181,6 +188,16 @@ public final class StockFacts {
     /** The newest trading day known; null without any. */
     public LocalDate session() {
         return days.length == 0 ? null : days[days.length - 1];
+    }
+
+    /** When the newest prices were read. */
+    public Instant readAt() {
+        return series.checkedAt();
+    }
+
+    /** Whether the newest day was over when it was read, so that its last price is the close. */
+    public boolean dayOver() {
+        return dayShare >= 1;
     }
 
     public LocalDate day(int back) {
@@ -326,15 +343,16 @@ public final class StockFacts {
     /**
      * An indicator of the chart on daily bars.
      *
-     * @param line the key of its line; empty for the first one
+     * @param line the key of its line; empty for the first one that has a value that day, because the Supertrend, for
+     *             example, runs either below or above the price
      */
     public double indicator(IndicatorSpec spec, String line, int back) {
-        List<IndicatorLine> lines = lines(spec);
-        for (IndicatorLine one : lines) {
-            if (line.isEmpty() || one.key().equals(line)) {
-                int index = days.length - 1 - back;
-                return back < 0 || index < 0 || index >= one.length() ? Double.NaN : one.at(index);
-            }
+        int index = days.length - 1 - back;
+        if (back < 0 || index < 0) return Double.NaN;
+        for (IndicatorLine one : lines(spec)) {
+            if (!line.isEmpty() && !one.key().equals(line)) continue;
+            double value = one.at(index);
+            if (!line.isEmpty() || !Double.isNaN(value)) return value;
         }
         return Double.NaN;
     }
@@ -356,15 +374,16 @@ public final class StockFacts {
 
     /** Chart and candle patterns of the known days; the indexes count from the oldest day. */
     public List<PatternMatch> patterns() {
-        List<PatternMatch> known = patterns;
-        if (known != null) return known;
+        PatternSettings rules = PatternRules.inForce();
+        Found known = patterns;
+        if (known != null && known.rules().equals(rules)) return known.matches();
         List<PatternMatch> found;
         try {
-            found = List.copyOf(PATTERNS.detect(PatternSeries.of(candles()), Set.of(PatternKind.values())));
+            found = List.copyOf(PATTERNS.detect(PatternSeries.of(candles()), Set.of(PatternKind.values()), rules));
         } catch (RuntimeException impossible) {
             found = List.of();
         }
-        patterns = found;
+        patterns = new Found(rules, found);
         return found;
     }
 
