@@ -2,6 +2,8 @@ package demo.ui.fx.research.daily;
 
 import com.aresstack.aitrader.application.daily.ArchiveRows;
 import com.aresstack.aitrader.application.daily.DailyReportStore;
+import com.aresstack.aitrader.application.search.ProgramEntry;
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -9,8 +11,12 @@ import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPlace;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
+import com.aresstack.aitrader.domain.school.Act;
+import com.aresstack.aitrader.domain.school.HowTo;
+import com.aresstack.aitrader.domain.school.LessonStep;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.school.SchoolFiles;
 import demo.ui.fx.ui.SearchField;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -31,6 +37,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -168,6 +175,26 @@ class DailyReportsInProgramTest {
         DailyReport evening = room.reports().list(new DailyReportStore.Query("", null, null, DailyKind.EVENING, 1)).getFirst();
         room.show(evening.id(), false);
         await("the report of the notice", () -> title().equals("Abendbericht"));
+    }
+
+    @Test void theSearchAndTheSchoolLeadThere() throws Exception {
+        ProgramSearch search = program.services().find(ProgramSearch.class).orElseThrow();
+        ProgramEntry evening = search.find("Abendbericht").getFirst().entry();
+        assertEquals("Bericht Abendbericht", evening.toString());
+        onFx(() -> {
+            evening.open();
+            return null;
+        });
+        await("the newest evening report", () -> title().equals("Abendbericht"));
+
+        // The instructions of the school point at places by their names on screen. A renamed button shows up here.
+        List<HowTo> instructions = SchoolFiles.bundled().content().howTos().stream().filter(howTo -> howTo.window().equals("insight")).toList();
+        assertTrue(instructions.size() >= 6, "instructions: " + instructions.size());
+        Stagehand hands = Stagehand.get();
+        for (HowTo howTo : instructions) for (LessonStep step : howTo.steps()) for (Act act : ((LessonStep.Say) step).acts()) {
+            if (act instanceof Act.Put put) hands.set(window, put.setting(), put.value());
+            if (act instanceof Act.Point point) assertEquals(Optional.empty(), hands.missing(window, point.target()), howTo.question());
+        }
     }
 
     private void size(double width, double height) throws Exception {

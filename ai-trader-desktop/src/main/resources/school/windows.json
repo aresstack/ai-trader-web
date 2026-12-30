@@ -155,10 +155,10 @@
   },
   {
     "window": "insight",
-    "purpose": "Verfolgt eine Vermutung über Wochen und sammelt, was dafür und was dagegen spricht.",
-    "howto": ["vermutung-verfolgen", "analyse-lesen", "analyse-aktualisieren"],
-    "lesson": "pruefen/forschungsberater",
-    "terms": ["Investmentanalyse", "These", "Datenstand"]
+    "purpose": "Der Bericht deiner Berater für jeden Tag, zum Lesen und Anhören. Und deine Vermutungen, über Wochen an den Daten geprüft.",
+    "howto": ["tagesbericht-anhoeren", "tagesbericht-von-selbst", "bericht-wiederfinden", "vermutung-verfolgen", "analyse-lesen", "analyse-aktualisieren"],
+    "lesson": "programm/mein-alltag",
+    "terms": ["Bericht des Beraters", "Investmentanalyse", "These", "Datenstand"]
   },
   {
     "window": "whiteboard",
