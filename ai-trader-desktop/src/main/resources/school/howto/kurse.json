@@ -213,9 +213,9 @@
     "question": "Wie blende ich Spalten ein oder aus?",
     "also": ["Spalten ändern", "WKN anzeigen", "mehr Spalten", "Tabelle anpassen", "Hoch und Tief anzeigen"],
     "window": "watchlist",
-    "answer": "In der Watchlist sitzt neben der Auswahl das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
+    "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
     "steps": [
-      {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+      {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"set": {"window": "watchlist", "setting": "Ansicht", "value": "Tabelle"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
     ],
     "lesson": "programm/watchlist"
   },

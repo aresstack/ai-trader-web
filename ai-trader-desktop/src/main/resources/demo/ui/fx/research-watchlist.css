@@ -52,7 +52,6 @@
 .watchlist .watch-footer .label.price-down { -fx-text-fill: -at-down; }
 .watchlist .watch-footer .button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-effect: null; -fx-padding: 0 6; -fx-min-height: 17; -fx-font-size: 11px; -fx-cursor: hand; -fx-background-radius: 8; }
 .watchlist .watch-footer .watch-urgent { -fx-font-weight: bold; -fx-text-fill: -at-text; -fx-border-color: -at-warn; -fx-border-radius: 8; }
-.watchlist .watch-footer .watch-undo { -fx-text-fill: -at-accent; -fx-underline: true; }
 .watchlist .watch-footer .button:hover { -fx-background-color: -at-hover; }
 
 /* ── Card beside a row ── */

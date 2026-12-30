@@ -1,7 +1,9 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Watchlist;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.workspace.ActiveDesk;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -69,12 +71,7 @@ class WatchlistInTheDemoTest {
     @Test void theSideColumnSaysWhatNeedsAttentionAndWhy() throws Exception {
         try (DemoDesk opened = DemoDesk.open(home, EVENING)) {
             desk = opened;
-            await("hints", () -> names().size() > 10 && onFx(() -> lines().getItems().getFirst().value().hint().filter(hint -> hint.attention()).isPresent()));
-            await("figures of every value", () -> onFx(() -> lines().getItems().stream().allMatch(row -> row.value().figures() != null)));
-            await("the urgent ones first", () -> onFx(() -> {
-                List<Boolean> urgent = lines().getItems().stream().map(row -> row.value().hint().filter(hint -> hint.attention()).isPresent()).toList();
-                return urgent.getFirst() && urgent.lastIndexOf(true) == urgent.stream().filter(each -> each).count() - 1;
-            }));
+            settled();
             assertTrue(onFx(() -> footer().text()).matches("\\d+ steigen, \\d+ fallen(, \\d+ unverändert)?, im Mittel [+−][\\d,]+ %"), onFx(() -> footer().text()));
 
             // An advisor reads the whole names, also where the column has no room for them.
@@ -98,6 +95,15 @@ class WatchlistInTheDemoTest {
             theCardSaysMoreThanTheRow();
             theViewIsAChoice();
         }
+    }
+
+    /** Every value is known, and those that need attention stand first. */
+    private void settled() throws Exception {
+        await("figures of every value", () -> names().size() > 10 && onFx(() -> lines().getItems().stream().allMatch(row -> row.value().figures() != null)));
+        await("the urgent ones first", () -> onFx(() -> {
+            List<Boolean> urgent = lines().getItems().stream().map(row -> row.value().hint().filter(hint -> hint.attention()).isPresent()).toList();
+            return urgent.getFirst() && urgent.lastIndexOf(true) == urgent.stream().filter(each -> each).count() - 1;
+        }));
     }
 
     private void aListWithGroups() throws Exception {
@@ -142,13 +148,19 @@ class WatchlistInTheDemoTest {
             return null;
         });
         await("removed", () -> !names().contains("Demo Chemie AG"));
-        assertEquals("Demo Chemie AG entfernt", onFx(() -> footer().text()));
-        onFx(() -> {
-            footer().takeBack();
-            return null;
-        });
+        undo();
         await("back again", () -> names().contains("Demo Chemie AG"));
         assertEquals(before, list("Demo-Werte").entries().stream().map(entry -> entry.instrumentName()).toList(), "at its old place");
+
+        String id = list("Demo-Werte").id();
+        desk.services().find(ActiveDesk.class).orElseThrow().get().execute(new WorkspaceCommand.DeleteWatchlist(id));
+        await("another list", () -> !names().contains("Demo Chemie AG"));
+        undo();
+        await("the list returns into its window", () -> names().contains("Demo Chemie AG"));
+    }
+
+    private void undo() {
+        desk.services().find(ActiveDesk.class).orElseThrow().get().execute(new WorkspaceCommand.Undo());
     }
 
     /** The card for a value: its reasons in whole sentences, its range, its next date and since when it is watched. */
@@ -178,6 +190,7 @@ class WatchlistInTheDemoTest {
 
     /** A lesson or an advisor finds the choices by their names, and the rows survive the change of the view. */
     private void theViewIsAChoice() throws Exception {
+        settled();
         WatchRow row = onFx(() -> lines().getItems().getFirst());
         desk.call("view_set", Map.of("panel", "watchlist", "setting", "Ansicht", "value", "Tabelle"));
         await("the table", () -> onFx(() -> desk.stage().getScene().lookup("#watchlist-entries") instanceof TreeTableView<?> table && table.getExpandedItemCount() > 10

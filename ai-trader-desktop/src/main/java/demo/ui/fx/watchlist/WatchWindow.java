@@ -52,6 +52,7 @@ import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -121,8 +122,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         model = new WatchModel(context, desk, SuppliedColumn.all(context), this);
         bar = new WatchBar(new Choices());
         footer = new WatchFooter(this::reveal, () -> order(WatchOrder.URGENT));
-        indices = new IndexLists(context, text -> footer.notice(text, null), this::showList);
-        edits = new WatchEdits(context, workspace, () -> list, footer::notice);
+        indices = new IndexLists(context, footer::notice, this::showList);
+        edits = new WatchEdits(context, workspace, () -> list);
         menus = new WatchMenus(context, edits, new Menus());
         preview = new WatchPreview(root, desk, model, indices::memberships);
         openings = new HintOpening(context, workspace);
@@ -193,10 +194,15 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     private void lists(List<Watchlist> all) {
         if (closed) return;
         loaded = true;
-        String wanted = list != null ? list.id() : layout.now().watchlistId();
-        Watchlist next = all.stream().filter(each -> each.id().equals(wanted)).findFirst().orElse(all.isEmpty() ? null : all.getFirst());
+        // The chosen list may have been deleted and brought back; until then the window stays with the one it shows instead.
+        Watchlist next = find(all, layout.now().watchlistId()).or(() -> list == null ? Optional.empty() : find(all, list.id()))
+                .orElse(all.isEmpty() ? null : all.getFirst());
         bar.lists(all, next);
         show(next);
+    }
+
+    private static Optional<Watchlist> find(List<Watchlist> all, String id) {
+        return all.stream().filter(each -> each.id().equals(id)).findFirst();
     }
 
     /** Bring a list into the window as if the user had chosen it. */
@@ -305,7 +311,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     }
 
     @Override public void trouble(String text) {
-        if (!closed && text != null && !text.isBlank()) footer.notice(text, null);
+        if (!closed && text != null && !text.isBlank()) footer.notice(text);
     }
 
     private void resort() {

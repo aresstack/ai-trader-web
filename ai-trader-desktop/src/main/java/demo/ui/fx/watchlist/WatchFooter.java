@@ -7,7 +7,6 @@ import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.TextWidths;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Orientation;
-import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
@@ -21,8 +20,7 @@ import java.util.function.Consumer;
 
 /**
  * The list in one line: how many values rise and fall, the strongest and the weakest, and how many deserve attention today.
- * A narrow window gets a second line for the two values. For a moment it says what has just happened instead, and offers to
- * take it back.
+ * A narrow window gets a second line for the two values. For a moment it says what has just happened instead.
  */
 final class WatchFooter extends Region {
     private static final double SIDE = 8, GAP = 14, LINE = 17, PADDING = 3;
@@ -32,7 +30,6 @@ final class WatchFooter extends Region {
     private final Side strongest = new Side("Größter Gewinn");
     private final Side weakest = new Side("Größter Verlust");
     private final Button urgent = new Button();
-    private final Button undo = new Button("Rückgängig");
     private final PauseTransition over = new PauseTransition(WHILE);
     /** The summary, first in full, then in fewer and fewer letters. */
     private List<String> said = List.of("");
@@ -54,11 +51,8 @@ final class WatchFooter extends Region {
         urgent.setTooltip(new Tooltip("Zeigt zuerst, was heute Aufmerksamkeit braucht"));
         urgent.setOnAction(event -> first.run());
         AdvisorMay.press(urgent);
-        undo.getStyleClass().add("watch-undo");
-        undo.setFocusTraversable(false);
         over.setOnFinished(event -> forget());
-        getChildren().addAll(text, strongest, weakest, urgent, undo);
-        undo.setVisible(false);
+        getChildren().addAll(text, strongest, weakest, urgent);
         show(null, "", null);
     }
 
@@ -95,13 +89,8 @@ final class WatchFooter extends Region {
     }
 
     /** Something has just happened; it stays for a moment in place of the summary. */
-    void notice(String happened, Runnable back) {
+    void notice(String happened) {
         notice = happened;
-        undo.setOnAction(event -> {
-            forget();
-            if (back != null) back.run();
-        });
-        undo.setVisible(back != null);
         over.playFromStart();
         say();
     }
@@ -109,7 +98,6 @@ final class WatchFooter extends Region {
     private void forget() {
         over.stop();
         notice = null;
-        undo.setVisible(false);
         say();
     }
 
@@ -120,11 +108,6 @@ final class WatchFooter extends Region {
     /** What is said about the list; for tests. */
     String text() {
         return notice != null ? notice : said.getFirst();
-    }
-
-    /** Take back what the footer tells of, as a click on "Rückgängig" does; for tests. */
-    void takeBack() {
-        if (undo.isVisible()) undo.fire();
     }
 
     private void say() {
@@ -160,7 +143,7 @@ final class WatchFooter extends Region {
 
     /** What the first line needs for these words besides the two values. */
     private double first(String words) {
-        double right = notice != null ? undo.isVisible() ? GAP + undo.prefWidth(-1) : 0 : urgent.isVisible() ? GAP + urgent.prefWidth(-1) : 0;
+        double right = notice == null && urgent.isVisible() ? GAP + urgent.prefWidth(-1) : 0;
         return 2 * SIDE + measured(words) + right;
     }
 
@@ -202,14 +185,14 @@ final class WatchFooter extends Region {
         boolean single = oneLine(width);
         String words = fitting(width);
         put(words);
-        Node right = notice != null ? undo : urgent;
         double edge = width - SIDE;
-        if (right.isVisible()) {
-            double wide = Math.ceil(right.prefWidth(-1));
-            right.resizeRelocate(edge - wide, y, wide, LINE);
+        if (notice != null) {
+            urgent.resizeRelocate(0, 0, 0, 0);
+        } else if (urgent.isVisible()) {
+            double wide = Math.ceil(urgent.prefWidth(-1));
+            urgent.resizeRelocate(edge - wide, y, wide, LINE);
             edge -= wide + GAP;
         }
-        if (notice != null) urgent.resizeRelocate(0, 0, 0, 0);
         double room = Math.min(measured(words), Math.max(0, edge - SIDE));
         text.resizeRelocate(SIDE, y, room, LINE);
         boolean sides = extremes();
