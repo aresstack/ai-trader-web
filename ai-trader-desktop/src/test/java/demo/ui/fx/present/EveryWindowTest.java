@@ -23,8 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Every window of the program as an advisor finds it: something is to be read there, and whatever can be set or pressed
- * and every table has a name the user would understand and the advisor finds it by. A new window is part of this by
- * itself, and so are new tools: somebody has to say what they are for.
+ * and every table has a name the user would understand and the advisor finds it by. What an advisor points at can be
+ * seen, also where the window has to scroll there first. A new window is part of this by itself, and so are new tools:
+ * somebody has to say what they are for.
  *
  * <p>What to do where something is missing stands in the message; more in {@code docs/architecture/berater-praesentation.md}
  * and {@code desk-tools.md}.</p>
@@ -78,6 +79,48 @@ class EveryWindowTest {
             names(window + "the button ", reader.presses(), Press::name, press -> press.node().getId(), reader::pressNamed, missing);
             names(window + "the table ", reader.grids(), Grid::name, Grid::id, reader::grid, missing);
             return null;
+        });
+        hand.toFront(id);
+        for (String name : DemoDesk.onFx(() -> places(hand.look(id).reader()))) {
+            if (!framed(hand, id, name)) {
+                missing.add(window + "\"" + name + "\" cannot be seen when an advisor points at it, nor can the user get there: the window has no room for it, however large."
+                        + " Let the row wrap (FlowPane), or the window scroll");
+            }
+        }
+    }
+
+    /** What can be set, pressed or read in columns, by its name. */
+    private static List<String> places(PanelReader reader) {
+        List<String> names = new ArrayList<>();
+        reader.settings().forEach(setting -> names.add(setting.name()));
+        reader.presses().forEach(press -> names.add(press.name()));
+        // An empty table does not scroll sideways, for nobody.
+        reader.grids().stream().filter(grid -> grid.rows() > 0).forEach(grid -> names.addAll(grid.headings()));
+        return names;
+    }
+
+    private static boolean framed(Stagehand hand, String id, String name) throws Exception {
+        DemoDesk.onFx(() -> hand.look(id).point(name, ""));
+        for (int i = 0; i < 10; i++) {
+            if (framed()) return true;
+            Thread.sleep(25);
+        }
+        // As an advisor does it, which takes longer: a window that hangs over the edge of the desk moves in.
+        String said = hand.point(id, name, "");
+        if (framed()) return true;
+        assertTrue(said.contains("nicht zu sehen"), "the advisor has to know: " + said);
+        if (!said.contains("maximieren")) return false;
+        hand.maximise(id, true);
+        hand.point(id, name, "");
+        boolean seen = framed();
+        hand.maximise(id, false);
+        return seen;
+    }
+
+    private static boolean framed() throws Exception {
+        return DemoDesk.onFx(() -> {
+            Spotlight.get().place();
+            return Spotlight.get().bounds() != null;
         });
     }
 

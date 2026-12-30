@@ -24,9 +24,9 @@ Kopf. Berichte, die zu keiner Hypothese gehören, stehen darunter.
 | Was noch fehlt | Datenlücken, zugeklappt |
 
 „Neu“ und der Stift öffnen denselben Dialog. Wertpapiere werden mit Namen, WKN oder ISIN gesucht, ein Optionsschein steht für
-seinen Basiswert. Kennt das Programm den nicht sicher, fragt es unter der Suche, worauf sich der Schein bezieht. Kriterien,
-die das Programm misst, stellt der Nutzer aus Wertpapier, Bewegung und Zahl zusammen („Demo US Corp steigt um mehr als 10 %“);
-daneben gehen eigene Worte. Jede Änderung ist eine neue Fassung, gemessen wird weiter ab der ersten.
+seinen Basiswert. Kennt das Programm den nicht sicher, fragt es unter der Suche, worauf sich der Schein bezieht, bei mehreren
+der Reihe nach. Kriterien, die das Programm misst, stellt der Nutzer aus Wertpapier, Bewegung und Zahl zusammen („Demo US Corp
+steigt um mehr als 10 %“); daneben gehen eigene Worte. Jede Änderung ist eine neue Fassung, gemessen wird weiter ab der ersten.
 
 Im Fenstermenü: kopieren, Länderbezüge, „Stündlich aktualisieren“, Datenbestand. Das Fenster merkt sich Reiter und Hypothese.
 
