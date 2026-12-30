@@ -3,6 +3,7 @@ package demo.ui.fx.shell;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.collections.ListChangeListener;
@@ -141,7 +142,9 @@ public final class PerspectiveTabs extends Region {
             close.setTooltip(new Tooltip("Perspektive schließen"));
             close.setOnAction(event -> perspectives.execute(new WorkspaceCommand.ClosePerspective(tab.id())));
         }
-        Tab box = new Tab(new Label(tab.name()), close, active);
+        Label name = new Label(tab.name());
+        Confidential.mark(PerspectiveTemplates.all().stream().noneMatch(template -> template.name().equals(tab.name())), name);
+        Tab box = new Tab(name, close, active);
         box.setOnMouseClicked(event -> {
             if (event.getButton() != MouseButton.PRIMARY) return;
             if (event.getClickCount() == 2) rename(box, tab);

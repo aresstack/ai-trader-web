@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.whiteboard.SvgReader;
 import com.aresstack.aitrader.application.whiteboard.Whiteboard;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.ToggleIconButton;
@@ -99,6 +100,7 @@ public final class WhiteboardView extends BorderPane implements Presentable {
     public WhiteboardView(Whiteboard board) {
         this.board = board;
         getStyleClass().add("whiteboard");
+        Confidential.mark(sheet);
 
         Toolbar bar = new Toolbar(toolButton(Tool.SELECT, SELECT_ICON, "Auswählen und verschieben"),
                 toolButton(Tool.PEN, PEN_ICON, "Freihand zeichnen"),

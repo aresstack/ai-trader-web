@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.ui.IconButton;
@@ -56,6 +57,7 @@ final class ProductPane extends VBox {
         number.getStyleClass().add("caption");
         number.setMinWidth(0);
         brief.getStyleClass().add("muted");
+        Confidential.stake(brief, story);
         brief.setMinWidth(0);
         story.setWrapText(true);
         story.setMinHeight(Region.USE_PREF_SIZE);

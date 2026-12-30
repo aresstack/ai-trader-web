@@ -74,7 +74,8 @@ public final class AdvisorMay {
         return buttons.getProperties().get(NAME) instanceof String name ? name : null;
     }
 
-    static String words(Labeled label) {
+    /** The whole text of a label, whatever it has room for. */
+    public static String words(Labeled label) {
         return label.hasProperties() && label.getProperties().get(WORDS) instanceof String whole ? whole : label.getText();
     }
 
