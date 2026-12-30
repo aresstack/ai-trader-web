@@ -24,20 +24,25 @@ public final class ProductNames {
 
     /** What the product is and the figures that tell it from the next one, without its underlying. */
     public static String of(DerivativeTerms terms) {
+        return of(terms, terms.underlyingCurrency());
+    }
+
+    /** @param unit what stands behind a level of the underlying; empty for an index, whose levels are points */
+    public static String of(DerivativeTerms terms, String unit) {
         CertificateTerms more = terms.certificate();
         String end = end(terms);
         return switch (terms.type()) {
-            case CLASSIC_CALL, CLASSIC_PUT -> join(" ", terms.type().label(), level(terms, terms.strike()), end);
+            case CLASSIC_CALL, CLASSIC_PUT -> join(" ", terms.type().label(), level(unit, terms.strike()), end);
             case DISCOUNT_CALL, DISCOUNT_PUT, RANGE_CERTIFICATE -> join(" ", terms.type().label().replace("Bandbreiten-Zertifikat", "Sprint"),
-                    terms.cap() == null ? level(terms, terms.strike()) : between(terms.strike(), terms.cap(), terms), end);
-            case TURBO_LONG, TURBO_SHORT -> join(", ", terms.type().label(), named("K.-o.", level(terms, terms.barrier() == null ? terms.strike() : terms.barrier())), end);
+                    terms.cap() == null ? level(unit, terms.strike()) : between(terms.strike(), terms.cap(), unit), end);
+            case TURBO_LONG, TURBO_SHORT -> join(", ", terms.type().label(), named("K.-o.", level(unit, terms.barrier() == null ? terms.strike() : terms.barrier())), end);
             case FACTOR_LONG, FACTOR_SHORT -> "Faktor " + (more.factor() == null ? "" : number(more.factor()) + " ") + (terms.type().gainsWhenUnderlyingRises() ? "Long" : "Short");
-            case DISCOUNT_CERTIFICATE -> join(", ", "Discount", named("Obergrenze", level(terms, terms.cap())), end);
-            case BONUS_CERTIFICATE -> join(", ", join(" ", terms.cap() == null ? "Bonus" : "Capped Bonus", number(more.bonusLevel())), named("Barriere", level(terms, terms.barrier())), end);
-            case REVERSE_BONUS_CERTIFICATE -> join(", ", join(" ", "Reverse-Bonus", number(more.bonusLevel())), named("Barriere", level(terms, terms.barrier())), end);
-            case EXPRESS_CERTIFICATE -> join(", ", join(" ", "Express", percent(more.coupon())), named("Barriere", level(terms, terms.barrier())), end);
-            case REVERSE_CONVERTIBLE -> join(", ", join(" ", "Aktienanleihe", percent(more.coupon())), named("Basispreis", level(terms, terms.strike())), end);
-            case OUTPERFORMANCE_CERTIFICATE -> join(", ", join(" ", "Outperformance", percent(more.participation())), named("ab", level(terms, terms.strike())), end);
+            case DISCOUNT_CERTIFICATE -> join(", ", "Discount", named("Obergrenze", level(unit, terms.cap())), end);
+            case BONUS_CERTIFICATE -> join(", ", join(" ", terms.cap() == null ? "Bonus" : "Capped Bonus", number(more.bonusLevel())), named("Barriere", level(unit, terms.barrier())), end);
+            case REVERSE_BONUS_CERTIFICATE -> join(", ", join(" ", "Reverse-Bonus", number(more.bonusLevel())), named("Barriere", level(unit, terms.barrier())), end);
+            case EXPRESS_CERTIFICATE -> join(", ", join(" ", "Express", percent(more.coupon())), named("Barriere", level(unit, terms.barrier())), end);
+            case REVERSE_CONVERTIBLE -> join(", ", join(" ", "Aktienanleihe", percent(more.coupon())), named("Basispreis", level(unit, terms.strike())), end);
+            case OUTPERFORMANCE_CERTIFICATE -> join(", ", join(" ", "Outperformance", percent(more.participation())), named("ab", level(unit, terms.strike())), end);
             case CAPITAL_PROTECTION -> join(", ", join(" ", "Kapitalschutz", percent(more.protection())), end);
             case UNDERLYING -> terms.product().label();
             default -> join(", ", terms.type().label(), end);
@@ -86,12 +91,12 @@ public final class ProductNames {
         return last == null ? ENDLESS : "bis " + DAY.format(last);
     }
 
-    private static String between(BigDecimal from, BigDecimal to, DerivativeTerms terms) {
-        return from == null ? level(terms, to) : number(from) + "–" + level(terms, to);
+    private static String between(BigDecimal from, BigDecimal to, String unit) {
+        return from == null ? level(unit, to) : number(from) + "–" + level(unit, to);
     }
 
-    private static String level(DerivativeTerms terms, BigDecimal value) {
-        return value == null ? "" : join(" ", number(value), terms.underlyingCurrency());
+    private static String level(String unit, BigDecimal value) {
+        return value == null ? "" : join(" ", number(value), unit);
     }
 
     private static String named(String name, String value) {

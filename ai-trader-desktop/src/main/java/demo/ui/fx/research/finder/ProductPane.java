@@ -108,7 +108,7 @@ final class ProductPane extends VBox {
         name.setText(product == null ? next.family().plural() : next.family() == ProductFamily.SHARE ? share.name() : product.product().label());
         name.setTooltip(new Tooltip(next.family().explanation()));
         number.setText(!next.buyable() ? "" : String.join(" · ", List.of(product.product().wkn(), product.answer().terms().issuer()).stream().filter(text -> !text.isBlank()).toList()));
-        brief.setText(there ? words.purchase(product.answer()) + " " + words.bad(product.answer()) : next.missing());
+        brief.setText(there ? AnswerText.bought(product.answer()) : next.missing());
         brief.setTooltip(there ? tip(words.story(product)) : null);
         story.setText(there ? words.story(product) + " " + words.costs(product.answer()) : next.missing().isEmpty() ? next.family().explanation() : next.missing() + " " + next.family().explanation());
         doubts.getChildren().clear();

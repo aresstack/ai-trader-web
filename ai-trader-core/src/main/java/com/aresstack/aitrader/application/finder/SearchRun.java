@@ -299,7 +299,7 @@ final class SearchRun {
     }
 
     private Conditions conditions() {
-        return new Conditions(volatility, sources.currencies().perEuro(market.currency()).orElse(null));
+        return new Conditions(volatility, sources.currencies().perEuro(market.currency()).orElse(null), request.underlying().isIndex());
     }
 
     /** The share for the same money; {@code null} for an index, which nobody can buy. */

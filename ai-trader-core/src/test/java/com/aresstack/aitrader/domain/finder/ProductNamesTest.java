@@ -35,6 +35,12 @@ class ProductNamesTest {
     }
 
     @Test
+    void aLevelOfAnIndexHasNoCurrency() {
+        assertEquals("Call 10.250 bis 18.09.26", ProductNames.of(terms(ProductType.CLASSIC_CALL, "10250", null, null, END, CertificateTerms.NONE), ""));
+        assertEquals("Discount-Call 9.250–10.000 bis 18.09.26", ProductNames.of(terms(ProductType.DISCOUNT_CALL, "9250", "10000", null, END, CertificateTerms.NONE), ""));
+    }
+
+    @Test
     void inAListTheKindIsSaidOnceAndTheCurrencyNotAtAll() {
         assertEquals("Call 120 bis 18.09.26", brief(ProductType.CLASSIC_CALL, "120", null, null, END, CertificateTerms.NONE).whole());
         assertEquals(new ProductNames.Brief("Discount-Call", "100–110 bis 18.09.26"), brief(ProductType.DISCOUNT_CALL, "100", "110", null, END, CertificateTerms.NONE));

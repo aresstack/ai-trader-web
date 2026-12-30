@@ -239,7 +239,9 @@ class ProductFinderWindowTest {
         List<ProductRow> lines = found(panel);
         assertTrue(lines.getFirst().buyable());
         assertTrue(lines.stream().noneMatch(row -> row.family() == ProductFamily.SHARE));
-        assertTrue(text(panel, "finder-target").contains(" Pkt. "), text(panel, "finder-target"));
+        assertTrue(text(panel, "finder-target").matches("1\\d\\.\\d{3} \\(\\+\\d+(,\\d)? %\\)"), text(panel, "finder-target"));
+        assertTrue(text(panel, "finder-story").matches("(?s).* Steigt der Index bis zum 30\\. März auf 1\\d\\.\\d{3} Pkt\\., .* ab 1\\d\\.\\d{3}(,\\d+)? Pkt\\. Kaufen .*"), text(panel, "finder-story"));
+        assertFalse(lines.getFirst().product().product().name().contains("EUR"), lines.getFirst().product().product().name());
         desk.shot("finder-index.png");
     }
 
@@ -287,6 +289,44 @@ class ProductFinderWindowTest {
         press(panel, "finder-errand");
         List<ProductRow> all = found(panel);
         assertTrue(all.stream().filter(ProductRow::buyable).anyMatch(row -> !row.product().answer().terms().valuationDate().isAfter(end)), "without the limit the nearer ones are back");
+    }
+
+    /** "Zeig es mir" in the school frames something in these windows; it has to be there. */
+    @Test void theSchoolPointsAtWhatIsThere() throws Exception {
+        List<String> missing = new ArrayList<>();
+        for (PanelKind kind : List.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES)) {
+            found(open(kind, desk.instrument(SHARE)));
+            String window = kind.name().toLowerCase(java.util.Locale.ROOT);
+            String text = java.nio.file.Files.readString(Path.of("src/main/resources/school/howto/suchen.json"));
+            var places = java.util.regex.Pattern.compile("\\{\\s*\"window\"\\s*:\\s*\"" + window + "\"\\s*,\\s*\"target\"\\s*:\\s*\"([^\"]+)\"").matcher(text);
+            while (places.find()) {
+                String target = places.group(1);
+                demo.ui.fx.present.Stagehand.get().missing(window, target).ifPresent(why -> missing.add(window + ": " + target));
+            }
+        }
+        assertEquals(List.of(), missing.stream().distinct().toList());
+    }
+
+    // ── Where a product goes ────────────────────────────────────
+
+    @Test void aProductIsPractisedWatchedAndGivenAnAlarm() throws Exception {
+        String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
+        ProductRow best = found(panel).getFirst();
+        String wkn = best.product().product().wkn();
+        press(panel, "finder-watch");
+        await("it is in the watchlist", () -> onFx(() -> desk.context().watchlists().all().stream().flatMap(list -> list.entries().stream()).anyMatch(entry -> wkn.equals(entry.wkn()))));
+
+        press(panel, "finder-alarm");
+        await("the strip for the alarm", () -> onFx(() -> javafx.stage.Window.getWindows().stream().filter(window -> window instanceof javafx.stage.PopupWindow && window.isShowing())
+                .anyMatch(window -> labels(window.getScene().getRoot()).stream().anyMatch(label -> label.contains("Arvenix")))));
+        onFx(() -> {
+            List.copyOf(javafx.stage.Window.getWindows()).stream().filter(javafx.stage.PopupWindow.class::isInstance).forEach(javafx.stage.Window::hide);
+            return null;
+        });
+
+        press(panel, "finder-practise");
+        await("the ticket", () -> onFx(() -> labels(desk.stage().getScene().getRoot()).stream().anyMatch(label -> label.contains("Übungskonto"))));
+        desk.shot("finder-practise.png");
     }
 
     private static List<String> panels() throws Exception {

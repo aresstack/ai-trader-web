@@ -170,7 +170,7 @@ class ProductSearchTest {
         } while (page.more());
         ProductEvaluation evaluation = new ProductEvaluation(analysis, new UnderlyingReader(broker.tradingData(), CurrencyRates::none, ListingPreference.first(), environment.clock()), environment.clock());
         List<FittingProduct> order = evaluation.evaluate(ProductFamily.WARRANT, rows, List.of(),
-                new ProductEvaluation.Conditions(result.inputs().volatility().value().doubleValue(), result.inputs().fxRate()), result.expectation(), Limits.NONE);
+                new ProductEvaluation.Conditions(result.inputs().volatility().value().doubleValue(), result.inputs().fxRate(), false), result.expectation(), Limits.NONE);
         int place = order.stream().map(FittingProduct::product).toList().indexOf(result.best().orElseThrow().product());
         assertTrue(rows.size() > 200 && place >= 0 && place < order.size() / 10, "Platz " + (place + 1) + " von " + order.size());
     }

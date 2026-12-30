@@ -69,6 +69,11 @@ public final class AnswerText {
         return pieces(answer) + (one ? " kostet " : " kosten ") + amount(answer.invested()) + ".";
     }
 
+    /** "120 Stück für 984 €", where there is room for a few words only. */
+    public static String bought(ProductAnswer answer) {
+        return pieces(answer) + " für " + amount(answer.invested());
+    }
+
     /** "Steigt die Aktie bis zum 30. März auf 212 $, gewinnst du etwa 640 €." */
     public String target(ProductAnswer answer) {
         String level = OpinionText.price(expectation.target(), currency);
@@ -112,7 +117,7 @@ public final class AnswerText {
     /** "Im Plus bist du dann ab 195,40 $."; empty when there is no such price. */
     public Optional<String> breakEven(ProductAnswer answer) {
         boolean falling = !answer.terms().type().gainsWhenUnderlyingRises();
-        return answer.breakEven().map(price -> "Im Plus bist du an diesem Tag " + (falling ? "unter " : "ab ") + OpinionText.price(price, currency) + ".");
+        return answer.breakEven().map(price -> "Im Plus bist du an diesem Tag " + (falling ? "unter " : "ab ") + ended(OpinionText.price(price, currency)));
     }
 
     /** "Jeder Tag ohne Bewegung kostet etwa 3,10 €."; empty when a day costs nothing worth mentioning. */
@@ -171,6 +176,11 @@ public final class AnswerText {
     public static String signed(Money money) {
         String amount = amount(money);
         return amount.startsWith("0,00") ? amount : (money.signum() < 0 ? "−" : "+") + amount;
+    }
+
+    /** With a full stop, unless a unit such as "Pkt." has brought one. */
+    private static String ended(String text) {
+        return text.endsWith(".") ? text : text + ".";
     }
 
     private static String capital(String text) {

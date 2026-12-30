@@ -6,6 +6,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.text.Text;
 
 import java.util.function.Consumer;
 
@@ -16,21 +17,31 @@ import java.util.function.Consumer;
  */
 final class SayField extends TextField {
     private static final String USUAL = "usual", REFUSED = "refused";
+    /** The width follows the entry in steps, so that the row does not move with every digit while the target is dragged. */
+    private static final double STEP = 8, ROOM = 14, SPARE = 24;
     private final Consumer<String> taker;
+    private final double least;
+    private final Text measure = new Text();
     private final Tooltip reason = new Tooltip();
     private String shown = "";
     private boolean own;
 
-    /** @param taker takes what was typed; throws an {@link IllegalArgumentException} with a sentence for the user */
+    /**
+     * @param width the least width; a longer entry gets the room it needs
+     * @param taker takes what was typed; throws an {@link IllegalArgumentException} with a sentence for the user
+     */
     SayField(String id, String name, String tip, double width, Consumer<String> taker) {
         this.taker = taker;
+        least = width;
         setId(id);
         setAccessibleText(name);
         setTooltip(new Tooltip(tip));
         getStyleClass().add("said");
-        setPrefWidth(width);
-        setMinWidth(width);
-        setMaxWidth(width);
+        wide(width);
+        fontProperty().addListener((observable, before, font) -> {
+            wide(least);
+            fit();
+        });
         setMinHeight(Ui.CONTROL_HEIGHT);
         setPrefHeight(Ui.CONTROL_HEIGHT);
         setMaxHeight(Ui.CONTROL_HEIGHT);
@@ -65,6 +76,21 @@ final class SayField extends TextField {
             setText(text);
             if (isFocused()) selectAll();
         }
+        fit();
+    }
+
+    /** What is shown is never cut. */
+    private void fit() {
+        measure.setFont(getFont());
+        measure.setText(shown);
+        double needed = Math.max(least, Math.ceil((measure.getLayoutBounds().getWidth() + ROOM) / STEP) * STEP);
+        if (needed > getPrefWidth() || needed < getPrefWidth() - SPARE) wide(needed);
+    }
+
+    private void wide(double width) {
+        setPrefWidth(width);
+        setMinWidth(width);
+        setMaxWidth(width);
     }
 
     private void take() {

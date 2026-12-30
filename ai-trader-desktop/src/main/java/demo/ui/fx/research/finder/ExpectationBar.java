@@ -1,6 +1,7 @@
 package demo.ui.fx.research.finder;
 
 import com.aresstack.aitrader.application.finder.AnswerText;
+import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.finder.Opinion;
 import com.aresstack.aitrader.application.finder.Opinion.Level;
 import com.aresstack.aitrader.application.finder.OpinionText;
@@ -223,7 +224,8 @@ final class ExpectationBar extends HBox {
         filling = true;
         opinion = next;
         now = price;
-        currency = unit;
+        // A level of an index is a bare number, as one types it.
+        currency = unit = bare(unit);
         view.setValue(next.view());
         boolean moves = next.view() != View.SIDEWAYS;
         to.setText(moves ? "auf" : "bei");
@@ -243,6 +245,7 @@ final class ExpectationBar extends HBox {
     /** The target while it is being dragged. */
     void dragging(Opinion aimed, BigDecimal price, String unit, java.time.LocalDate today) {
         filling = true;
+        unit = bare(unit);
         view.setValue(aimed.view());
         to.setText(aimed.view() == View.SIDEWAYS ? "bei" : "auf");
         target.show(OpinionText.level(aimed.target() == null ? price : aimed.target().from(price), price, unit), true);
@@ -254,6 +257,10 @@ final class ExpectationBar extends HBox {
     /** Chooses a kind of product as if the user had. */
     void pick(Kinds wanted) {
         wishes.look(wanted);
+    }
+
+    private static String bare(String unit) {
+        return FittingProducts.POINTS.equals(unit) ? "" : unit;
     }
 
     private String said(Level level) {
