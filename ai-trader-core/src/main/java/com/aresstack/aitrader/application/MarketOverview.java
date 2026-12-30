@@ -61,6 +61,11 @@ public final class MarketOverview {
         return instruments.resolve(instrumentId);
     }
 
+    /** The name people know the instrument by; the provider's name where there is no other. */
+    public String commonName(Instrument instrument) {
+        return instruments.commonName(instrument).orElse(instrument.name());
+    }
+
     public List<Candle> candles(Instrument instrument) {
         if (legacyHistory == null) throw new IllegalStateException("Select a listing and history range.");
         return List.copyOf(legacyHistory.loadCandles(instrument));

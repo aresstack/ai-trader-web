@@ -87,4 +87,79 @@ class TbmxInstrumentSearchPortTest {
             server.stop(1000);
         }
     }
+
+    /** One hit that is answered late must not hold up the others; the late answer serves the next search. */
+    @Test
+    void aSlowHitDoesNotHoldUpTheOthers() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch slowAsked = new CountDownLatch(1);
+        List<Runnable> late = new java.util.concurrent.CopyOnWriteArrayList<>();
+        ObjectMapper json = new ObjectMapper();
+        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+            @Override public void onStart() { started.countDown(); }
+            @Override public void onOpen(WebSocket ws, ClientHandshake handshake) {}
+            @Override public void onClose(WebSocket ws, int code, String reason, boolean remote) {}
+            @Override public void onError(WebSocket ws, Exception error) {}
+
+            @Override public void onMessage(WebSocket ws, String message) {
+                if (message.equals("connect 79")) {
+                    ws.send("connected");
+                    return;
+                }
+                if (!message.startsWith("sub ")) return;
+                String[] parts = message.split(" ", 3);
+                try {
+                    var request = json.readTree(parts[2]);
+                    if ("simpleSearch".equals(request.path("type").asText())) {
+                        ws.send(parts[1] + " A " + ("both".equals(request.path("text").asText()) ? "[\"SLOW\",\"FAST\"]" : "[\"SLOW\"]"));
+                        return;
+                    }
+                    String id = request.path("id").asText();
+                    Runnable answer = () -> ws.send(parts[1] + " A {\"id\":\"" + id + "\",\"name\":\"" + id + "\"}");
+                    if (id.equals("FAST")) {
+                        answer.run();
+                    } else {
+                        late.add(answer);
+                        slowAsked.countDown();
+                    }
+                } catch (Exception failure) {
+                    ws.close();
+                }
+            }
+        };
+        server.start();
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            try (TbmxSnapshotClient client = new TbmxSnapshotClient(URI.create("ws://127.0.0.1:" + server.getPort()))) {
+                client.connect(Map.of());
+                var search = new TbmxInstrumentSearchPort(client, java.time.Duration.ofMillis(300));
+                long before = System.nanoTime();
+                var hits = search.find("both");
+                assertTrue(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - before) < 5, "waited for the slow hit");
+                assertEquals(List.of("FAST"), hits.instruments().stream().map(i -> i.id()).toList());
+                assertEquals(List.of("SLOW"), hits.unresolvedIds());
+                assertEquals(2, hits.totalHits());
+
+                assertTrue(slowAsked.await(5, TimeUnit.SECONDS));
+                late.forEach(Runnable::run);
+                long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                List<String> ids;
+                do {
+                    ids = search.search("both").stream().map(i -> i.id()).toList();
+                } while (ids.size() < 2 && System.nanoTime() < giveUp);
+                assertEquals(List.of("SLOW", "FAST"), ids, "the late answer is kept");
+
+                // A slow hit that is the only one is worth waiting for.
+                var alone = new TbmxInstrumentSearchPort(client, java.time.Duration.ofMillis(50));
+                late.clear();
+                var waiting = java.util.concurrent.CompletableFuture.supplyAsync(() -> alone.search("alone"));
+                while (late.isEmpty()) Thread.sleep(10);
+                Thread.sleep(200);
+                late.forEach(Runnable::run);
+                assertEquals(List.of("SLOW"), waiting.get(5, TimeUnit.SECONDS).stream().map(i -> i.id()).toList());
+            }
+        } finally {
+            server.stop(1000);
+        }
+    }
 }

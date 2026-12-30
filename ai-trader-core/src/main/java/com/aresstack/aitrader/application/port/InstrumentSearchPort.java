@@ -17,4 +17,9 @@ public interface InstrumentSearchPort {
     default Optional<Instrument> resolve(String instrumentId) {
         return Optional.empty();
     }
+
+    /** The name people know an instrument by, where the provider calls it differently: "GERMANY DAX(TR)" is the DAX. */
+    default Optional<String> commonName(Instrument instrument) {
+        return Optional.empty();
+    }
 }

@@ -7,28 +7,38 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
+    private static final System.Logger LOG = System.getLogger(TbmxInstrumentSearchPort.class.getName());
     static final int MAX_RESOLVED_HITS = 100;
     private static final int PARALLEL_DETAIL_REQUESTS = 8;
     private static final int MAX_CACHED_INSTRUMENTS = 2_000;
+    /** A hit whose details take longer does not hold up the others; the request itself only ends after 15 seconds. */
+    private static final Duration DETAIL_PATIENCE = Duration.ofSeconds(5);
 
     private final TbmxSnapshotClient client;
+    private final Duration patience;
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, Instrument> details = new ConcurrentHashMap<>();
 
     public TbmxInstrumentSearchPort(TbmxSnapshotClient client) {
+        this(client, DETAIL_PATIENCE);
+    }
+
+    TbmxInstrumentSearchPort(TbmxSnapshotClient client, Duration patience) {
         this.client = client;
+        this.patience = patience;
     }
 
     @Override public List<Instrument> search(String query) {
@@ -42,11 +52,19 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         List<Lookup> lookups = resolve(requested);
         List<Instrument> found = new ArrayList<>();
         List<String> unresolved = new ArrayList<>();
+        List<String> reasons = new ArrayList<>();
         RuntimeException firstFailure = null;
         for (Lookup lookup : lookups) {
-            if (lookup.instrument != null) found.add(lookup.instrument);
-            else unresolved.add(lookup.id);
+            if (lookup.instrument != null) {
+                found.add(lookup.instrument);
+                continue;
+            }
+            unresolved.add(lookup.id);
+            reasons.add(lookup.id + " (" + (lookup.failure == null ? "leere Antwort" : lookup.failure.getMessage()) + ")");
             if (firstFailure == null) firstFailure = lookup.failure;
+        }
+        if (!reasons.isEmpty()) {
+            LOG.log(System.Logger.Level.INFO, "Suche \"" + query.strip() + "\": Treffer ohne Details: " + String.join(", ", reasons));
         }
         if (!requested.isEmpty() && found.isEmpty()) {
             if (firstFailure != null) throw firstFailure;
@@ -77,19 +95,23 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
 
     private List<Lookup> resolve(List<String> ids) {
         Semaphore permits = new Semaphore(PARALLEL_DETAIL_REQUESTS);
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<Lookup>> pending = new ArrayList<>();
-            for (String id : ids) pending.add(executor.submit(() -> lookupWithPermit(id, permits)));
-            List<Lookup> result = new ArrayList<>();
-            for (int i = 0; i < pending.size(); i++) result.add(await(ids.get(i), pending.get(i)));
-            return result;
-        }
+        List<CompletableFuture<Lookup>> pending = new ArrayList<>();
+        // Never interrupted: a late answer is kept for the next search, and an interrupted request can end the connection.
+        for (String id : ids) pending.add(CompletableFuture.supplyAsync(() -> lookupWithPermit(id, permits), Thread::startVirtualThread));
+        List<Lookup> result = new ArrayList<>();
+        long deadline = System.nanoTime() + patience.toNanos();
+        for (int i = 0; i < pending.size(); i++) result.add(await(ids.get(i), pending.get(i), deadline));
+        if (result.stream().anyMatch(lookup -> lookup.instrument != null)) return result;
+        // Nothing to show yet, so the slow answers are worth waiting for.
+        result.clear();
+        for (int i = 0; i < pending.size(); i++) result.add(await(ids.get(i), pending.get(i), Long.MAX_VALUE));
+        return result;
     }
 
-    private Lookup lookupWithPermit(String id, Semaphore permits) throws InterruptedException {
+    private Lookup lookupWithPermit(String id, Semaphore permits) {
         Instrument cached = details.get(id);
         if (cached != null) return new Lookup(id, cached, null);
-        permits.acquire();
+        permits.acquireUninterruptibly();
         try {
             return new Lookup(id, loadInstrument(id).map(this::remember).orElse(null), null);
         } catch (RuntimeException failure) {
@@ -100,9 +122,12 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         }
     }
 
-    private Lookup await(String id, Future<Lookup> pending) {
+    private Lookup await(String id, CompletableFuture<Lookup> pending, long deadline) {
         try {
-            return pending.get();
+            return deadline == Long.MAX_VALUE ? pending.get()
+                    : pending.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException slow) {
+            return new Lookup(id, null, new IllegalStateException("keine Antwort nach " + patience.toSeconds() + " Sekunden"));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Instrumentensuche abgebrochen.", interrupted);
