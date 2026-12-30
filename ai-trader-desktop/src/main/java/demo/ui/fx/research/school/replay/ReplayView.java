@@ -421,6 +421,9 @@ final class ReplayView implements SchoolReplay.View {
         if (another) {
             unroll.stop();
             playback.stop();
+            // Also when somebody else started it, while the user was looking at a round or at an earlier case.
+            roundPage = false;
+            again = null;
             reached = next.over() ? next.days() : next.today();
         } else if (!next.over()) {
             reached = next.today();

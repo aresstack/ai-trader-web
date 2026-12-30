@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.background;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -19,6 +20,8 @@ public final class BackgroundTools {
     }
 
     public static void register(DeskToolbox toolbox, BackgroundModel model) {
+        toolbox.topic(ToolTopic.of("ai", "what the language models of this program cost", "",
+                "sprachmodell", "ki kosten", "tageslimit", "openrouter", "guthaben", "kostest du", "tokens"));
         toolbox.register(new DeskTool("ai_costs", "What the language models cost today and on the last days, purpose by purpose, and the daily "
                 + "limit for what the program asks by itself. Read only: the limit is changed by the user, in the settings under \"Berater\".",
                 List.of(new DeskTool.Parameter("days", "So many days back, 7 when left out.", DeskTool.Kind.NUMBER, false)),

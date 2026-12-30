@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
@@ -31,6 +32,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -339,6 +341,18 @@ public final class TradeIdeas {
             System.getLogger(TradeIdeas.class.getName()).log(System.Logger.Level.WARNING, "Zu den Ideen wurden keine Produkte gesucht.", failure);
         }
         return complete;
+    }
+
+    /**
+     * Looks for what an open idea can be followed with at the prices of this moment; see {@link IdeaProducts#follow}. Reads
+     * the stored prices of the share first, so call it on a worker.
+     */
+    public Subscription products(TradeIdea idea, Consumer<List<IdeaProduct>> then) {
+        LocalDate today = MarketDays.today(idea.security().market(), parts.clock().instant());
+        LocalDate ends = IdeaText.ends(idea);
+        return load(idea.security()).flatMap(stock -> TypicalProducts.Need.of(stock, idea.levels(), idea.horizon(), today, parts.facts()))
+                .map(need -> need.until(ends.isAfter(today) ? ends : today.plusDays(1)))
+                .map(need -> parts.products().follow(new IdeaProducts.Wanted(idea.security(), need), idea.products(), then)).orElse(() -> { });
     }
 
     private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {
