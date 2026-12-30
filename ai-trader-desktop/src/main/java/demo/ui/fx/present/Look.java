@@ -351,6 +351,8 @@ final class Look {
         for (Grid grid : reader.grids()) {
             Optional<TableColumnBase<?, ?>> column = grid.column(wanted);
             if (column.isEmpty()) continue;
+            if (!grid.shows(column.get())) throw new IllegalArgumentException("Für die Spalte „" + wanted + "“ ist im Fenster gerade kein Platz. "
+                    + "Mach es breiter, etwa mit view_window und maximieren; lesen kannst du sie auch so.");
             Presentable.Spot spot = grid.spot(column.get());
             Spotlight.get().show(spot.node(), spot.area(), null);
             return Optional.of("Hervorgehoben: die Spalte „" + wanted + "“ in " + grid.name() + "." + explained(Grid.about(column.get())));

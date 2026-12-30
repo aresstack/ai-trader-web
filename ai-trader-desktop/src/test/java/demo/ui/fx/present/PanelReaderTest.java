@@ -204,6 +204,47 @@ class PanelReaderTest {
         assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Hebel", "", false)));
     }
 
+    @Test void rowsScrolledOutAndColumnsWithoutRoomReadAsTheyWouldLook() throws Exception {
+        onFx(() -> {
+            TableView<Integer> many = new TableView<>();
+            TableColumn<Integer, String> name = new TableColumn<>("Name");
+            name.setCellValueFactory(row -> new SimpleStringProperty("TEST " + row.getValue()));
+            TableColumn<Integer, Double> change = new TableColumn<>("Veränderung");
+            change.setCellValueFactory(row -> new javafx.beans.property.SimpleObjectProperty<>(row.getValue() / 100.0));
+            change.setCellFactory(unused -> new TableCell<>() {
+                @Override protected void updateItem(Double item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty || item == null ? null : String.format(java.util.Locale.GERMANY, "%+.2f %%", item));
+                }
+            });
+            TableColumn<Integer, String> longer = new TableColumn<>("Beschreibung");
+            longer.setCellValueFactory(row -> new SimpleStringProperty("Ein langer Text zum Wert Nummer " + row.getValue()));
+            many.getColumns().add(name);
+            many.getColumns().add(longer);
+            many.getColumns().add(change);
+            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change).install();
+            for (int i = 1; i <= 200; i++) many.getItems().add(i);
+            stage.getScene().setRoot(new StackPane(many));
+            stage.setWidth(170);
+            stage.setHeight(300);
+            return null;
+        });
+        await("the column without room is out", () -> onFx(() -> !look(true).reader().grids().get(0).columns().equals(List.of("Name", "Beschreibung", "Veränderung"))));
+        String text = onFx(() -> look(true).describe(3, 150, ""));
+        assertTrue(text.contains("Spalten: Name | Beschreibung | Veränderung (gerade kein Platz)"), text);
+        assertTrue(text.contains("  150: TEST 150 | Ein langer Text zum Wert Nummer 150 | +1,50 %\n"), text);
+        IllegalArgumentException noRoom = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Veränderung", "", false)));
+        assertTrue(noRoom.getMessage().contains("kein Platz"), noRoom.getMessage());
+    }
+
+    private static void await(String what, Callable<Boolean> condition) throws Exception {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!condition.call()) {
+            if (System.currentTimeMillis() > deadline) throw new AssertionError("not in time: " + what);
+            Thread.sleep(50);
+        }
+    }
+
     @Test void opensAMenuAndChoosesNothing() throws Exception {
         more.getItems().forEach(item -> item.setOnAction(event -> done.add(item.getText())));
         String said = onFx(() -> look(true).point("Mehr > Drucken", "", false));

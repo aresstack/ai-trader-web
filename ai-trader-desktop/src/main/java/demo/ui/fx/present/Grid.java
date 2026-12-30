@@ -1,19 +1,23 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.ui.TableColumns;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Control;
 import javafx.scene.control.IndexedCell;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableColumnBase;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
+import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.skin.TableColumnHeader;
@@ -27,8 +31,9 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * A table, list or tree of a window as rows of text, the texts being the ones on screen where a row is on
- * screen. Rows and columns can be framed. Lives for one look at the window; on the JavaFX thread.
+ * A table, list or tree of a window as rows of text, the texts being the ones on screen; what is scrolled out or
+ * has no room reads as it would look there. Rows and columns can be framed. Lives for one look at the window; on
+ * the JavaFX thread.
  */
 public final class Grid {
     private static final String NO_HEADING = "–";
@@ -39,6 +44,9 @@ public final class Grid {
     private Map<Integer, IndexedCell<?>> onScreen;
     /** The columns without a heading and what is pressed in them, looked up once as well. */
     private Map<TableColumnBase<?, ?>, String> actions;
+    /** The same rows in a table nobody sees, and a cell of it for each column that was asked for. */
+    private Control unseen;
+    private final Map<TableColumnBase<?, ?>, IndexedCell<?>> stencils = new HashMap<>();
 
     Grid(Control control) {
         this.control = control;
@@ -67,7 +75,9 @@ public final class Grid {
         // An empty table has nobody to say what a column without a heading is for.
         boolean empty = rows() == 0;
         for (TableColumnBase<?, ?> column : leaves()) {
-            if (action(column).isEmpty() && !(empty && header(column).equals(NO_HEADING))) names.add(header(column));
+            if (action(column).isEmpty() && !(empty && header(column).equals(NO_HEADING))) {
+                names.add(header(column) + (shows(column) ? "" : " (gerade kein Platz)"));
+            }
         }
         return names;
     }
@@ -117,18 +127,16 @@ public final class Grid {
             for (TableColumnBase<?, ?> column : leaves()) {
                 if (!action(column).isEmpty()) continue;
                 String text = shown == null ? null : cellText(shown, column);
-                if (text == null) text = plain(((TableColumn<?, ?>) column).getCellData(index));
-                texts.add(text);
+                texts.add(text == null ? unseen(column, index) : text);
             }
         } else if (control instanceof TreeTableView<?>) {
             for (TableColumnBase<?, ?> column : leaves()) {
                 if (!action(column).isEmpty()) continue;
                 String text = shown == null ? null : cellText(shown, column);
-                if (text == null) text = plain(((TreeTableColumn<?, ?>) column).getCellData(index));
-                texts.add(text);
+                texts.add(text == null ? unseen(column, index) : text);
             }
         } else if (control instanceof ListView<?> list) {
-            String text = shown == null ? "" : PanelReader.textOf(shown);
+            String text = shown == null ? unseen(list, list.getItems().get(index)) : PanelReader.textOf(shown);
             texts.add(text.isEmpty() ? plain(list.getItems().get(index)) : text);
         } else if (control instanceof TreeView<?> tree) {
             String text = shown == null ? "" : PanelReader.textOf(shown);
@@ -182,7 +190,7 @@ public final class Grid {
         String wanted = heading.strip();
         TableColumnBase<?, ?> found = leaves().stream().filter(column -> header(column).equalsIgnoreCase(wanted)
                 || action(column).equalsIgnoreCase(wanted)).findFirst().orElse(null);
-        if (found == null) return Optional.empty();
+        if (found == null || !shows(found)) return Optional.empty();
         scrollTo(found);
         if (rendered(index) == null) spot(index);
         return Optional.of(new Presentable.Spot(control, () -> {
@@ -263,11 +271,99 @@ public final class Grid {
         return own == null || own.getItems().isEmpty() ? null : own;
     }
 
+    /** The columns the user wants to see, also those a narrow window has no room for at the moment. */
     private List<TableColumnBase<?, ?>> leaves() {
+        TableColumns arranged = TableColumns.on(control);
+        if (arranged != null) return arranged.wanted();
         List<TableColumnBase<?, ?>> leaves = new ArrayList<>();
         if (control instanceof TableView<?> table) table.getVisibleLeafColumns().forEach(leaves::add);
         else if (control instanceof TreeTableView<?> tree) tree.getVisibleLeafColumns().forEach(leaves::add);
         return leaves;
+    }
+
+    /** Whether a column is on screen; one without room can be read but not pointed at. */
+    boolean shows(TableColumnBase<?, ?> column) {
+        return control instanceof TableView<?> table ? table.getVisibleLeafColumns().contains(column)
+                : control instanceof TreeTableView<?> tree && tree.getVisibleLeafColumns().contains(column);
+    }
+
+    /**
+     * What a cell that is not on screen would show. The window's own kind of cell draws it, for a table nobody
+     * sees, so "0,24 %" reads like that also in a row that is scrolled out.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private String unseen(TableColumnBase<?, ?> column, int index) {
+        Object value = column instanceof TableColumn<?, ?> flat ? flat.getCellData(index) : ((TreeTableColumn<?, ?>) column).getCellData(index);
+        if (value == null || value instanceof String) return plain(value);
+        String drawn = "";
+        try {
+            if (control instanceof TableView table) {
+                if (unseen == null) unseen = new TableView(table.getItems());
+                TableView copy = (TableView) unseen;
+                TableCell cell = (TableCell) stencils.computeIfAbsent(column, original -> {
+                    TableColumn twin = new TableColumn();
+                    twin.setCellValueFactory(((TableColumn) original).getCellValueFactory());
+                    copy.getColumns().add(twin);
+                    TableCell made = (TableCell) ((TableColumn) original).getCellFactory().call(twin);
+                    made.updateTableView(copy);
+                    made.updateTableColumn(twin);
+                    return made;
+                });
+                TableRow row = new TableRow();
+                row.updateTableView(copy);
+                row.updateIndex(index);
+                cell.updateTableRow(row);
+                cell.updateIndex(index);
+                drawn = PanelReader.textOf(cell);
+                // Emptied at once: a cell that follows its row lets go of it.
+                cell.updateIndex(-1);
+                row.updateIndex(-1);
+            } else if (control instanceof TreeTableView tree) {
+                if (unseen == null) {
+                    TreeTableView copy = new TreeTableView(tree.getRoot());
+                    copy.setShowRoot(tree.isShowRoot());
+                    unseen = copy;
+                }
+                TreeTableView copy = (TreeTableView) unseen;
+                TreeTableCell cell = (TreeTableCell) stencils.computeIfAbsent(column, original -> {
+                    TreeTableColumn twin = new TreeTableColumn();
+                    twin.setCellValueFactory(((TreeTableColumn) original).getCellValueFactory());
+                    copy.getColumns().add(twin);
+                    TreeTableCell made = (TreeTableCell) ((TreeTableColumn) original).getCellFactory().call(twin);
+                    made.updateTreeTableView(copy);
+                    made.updateTableColumn(twin);
+                    return made;
+                });
+                TreeTableRow row = new TreeTableRow();
+                row.updateTreeTableView(copy);
+                row.updateIndex(index);
+                cell.updateTableRow(row);
+                cell.updateIndex(index);
+                drawn = PanelReader.textOf(cell);
+                cell.updateIndex(-1);
+                row.updateIndex(-1);
+            }
+        } catch (RuntimeException onlyOnScreen) {
+            // A cell that needs its window around it: the value's own words do.
+        }
+        return drawn.isBlank() ? plain(value) : drawn;
+    }
+
+    /** The same for an entry of a list. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static String unseen(ListView list, Object entry) {
+        if (entry == null || entry instanceof String || list.getCellFactory() == null) return plain(entry);
+        try {
+            ListView copy = new ListView(javafx.collections.FXCollections.observableArrayList(entry));
+            ListCell cell = (ListCell) list.getCellFactory().call(copy);
+            cell.updateListView(copy);
+            cell.updateIndex(0);
+            String drawn = PanelReader.textOf(cell);
+            cell.updateIndex(-1);
+            return drawn;
+        } catch (RuntimeException onlyOnScreen) {
+            return "";
+        }
     }
 
     /** The row as it is on screen, or null when it is scrolled out or the window is not shown. */
