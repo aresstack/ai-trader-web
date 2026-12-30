@@ -1,0 +1,23 @@
+{
+  "id": "ruecksetzer/in-stufen",
+  "title": "In Stufen kaufen",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["ruecksetzer/worauf-warten"],
+  "opening": "Alles auf einmal kaufen oder in drei Schritten? Beides geht, aber nur eins davon verzeiht dir einen zu frühen Einstieg.",
+  "steps": [
+    {"say": "Statt dreihundert Aktien auf einmal kaufst du dreimal hundert, zu festgelegten Kursen. So findest du einen vernünftigen Durchschnitt, ohne den Tiefpunkt zu kennen."},
+    {"say": "Unser Beispiel: hundert Stück bei zwanzig Euro, hundert bei achtzehn und hundert bei sechzehn. Dein Durchschnitt liegt bei achtzehn Euro."},
+    {"ask": "Alle drei Käufe sind gemacht, die Aktie steht wieder bei zwanzig Euro. Wie viel bist du im Plus?", "choices": ["600 Euro", "Nichts, sie steht ja bei meinem ersten Kaufkurs", "900 Euro"], "right": 0, "because": ["Richtig, 300 Aktien mal 2 Euro.", "Beim ersten Kauf stimmt das. Die beiden anderen waren billiger.", "Du hast 300 Aktien, und jede steht 2 Euro über deinem Durchschnitt."]},
+    {"say": "Der wichtigste Satz dazu: Alle Stufen stehen fest, bevor du die erste kaufst. Sonst ist es kein Plan, sondern Hoffnung in Scheiben."},
+    {"say": "Und jede Stufe braucht einen Grund. Eine Unterstützung ist einer, zwei Euro billiger ist keiner."},
+    {"say": "Rechne den Stopp gleich mit allen Stufen. Liegt er bei fünfzehn Euro, verlierst du mit dreihundert Aktien neunhundert Euro und nicht dreihundert."},
+    {"ask": "Zwei Stufen sind gekauft, und die Aktie dreht nach oben, ohne die dritte zu erreichen. Was machst du?", "choices": ["Nichts, der Rest bleibt einfach weg", "Schnell den Rest kaufen", "Die ersten beiden verkaufen"], "right": 0, "because": ["Genau. Du hast weniger, aber du liegst richtig, und Hinterherlaufen war nicht der Plan.", "Dann kaufst du teurer, als du geplant hast, und nur aus Angst.", "Warum? Es läuft doch gerade gut."]},
+    {"say": "Bedenke auch die Gebühren, denn du zahlst sie jedes Mal. Bei tausend Euro im Ganzen lohnen sich drei Käufe selten."},
+    {"task": "Jetzt du: Zeichne eine waagerechte Linie für jede Stufe, die für dich Sinn hat.", "until": {"drawn": {"tool": "horizontal-line"}}, "hint": "Der Stift oben rechts im Chart öffnet die Zeichenwerkzeuge. Nimm die horizontale Linie und klick auf die Kurse, bei denen du kaufen würdest."}
+  ],
+  "remember": "Stufen gehen nur mit einem festen Plan: alle Kurse und ein gemeinsamer Stopp vor dem ersten Kauf. Sonst vergrößerst du einen Fehler.",
+  "next": ["ruecksetzer/nachkaufen", "risiko/stueckzahl-berechnen"],
+  "terms": ["Durchschnittskurs", "Stopp", "Gebühren", "Positionsgröße", "Unterstützung"],
+  "asOf": "2026-12-30"
+}

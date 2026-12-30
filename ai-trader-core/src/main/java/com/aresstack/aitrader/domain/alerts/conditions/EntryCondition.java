@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.alerts.AlertNeed;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.Finding;
 import com.aresstack.aitrader.domain.alerts.Situation;
+import com.aresstack.aitrader.domain.trading.Money;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -29,7 +30,7 @@ public record EntryCondition(boolean below, BigDecimal percent, Entries entries)
     /** What the user paid. Answers at once from what is known; empty without a position or before the depot is loaded. */
     @FunctionalInterface
     public interface Entries {
-        Optional<BigDecimal> entry(Instrument instrument);
+        Optional<Money> entry(Instrument instrument);
     }
 
     public EntryCondition {
@@ -52,8 +53,23 @@ public record EntryCondition(boolean below, BigDecimal percent, Entries entries)
 
     /** The depot first; the last known entry while it is not loaded. */
     private Optional<BigDecimal> entry(Alert alert) {
-        Optional<BigDecimal> now = alert.instrument() == null ? Optional.empty() : entries.entry(alert.instrument());
-        return now.filter(price -> price.signum() > 0).or(() -> alert.memory().number(KNOWN));
+        Optional<Money> now = paid(alert);
+        // What was paid in euros says nothing about a price in dollars.
+        if (now.isPresent()) return now.filter(price -> comparable(price, alert)).map(Money::amount);
+        return alert.memory().number(KNOWN);
+    }
+
+    private Optional<Money> paid(Alert alert) {
+        return alert.instrument() == null ? Optional.empty() : entries.entry(alert.instrument()).filter(price -> price.amount().signum() > 0);
+    }
+
+    private static boolean comparable(Money paid, Alert alert) {
+        return alert.currency().isBlank() || paid.currency().equalsIgnoreCase(alert.currency().strip());
+    }
+
+    @Override public String missing(Alert alert) {
+        if (entry(alert).isPresent()) return "";
+        return paid(alert).map(paid -> "Einstand in " + paid.currency() + ", Kurs in " + alert.currency()).orElse("Einstandskurs fehlt");
     }
 
     private BigDecimal markOf(BigDecimal entry) {

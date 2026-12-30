@@ -1,0 +1,120 @@
+package demo.ui.fx.research.events;
+
+import com.aresstack.aitrader.application.events.InstrumentLinks;
+import com.aresstack.aitrader.application.events.OwnValue;
+import com.aresstack.aitrader.domain.AccountPortfolio;
+import com.aresstack.aitrader.domain.AccountPosition;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Watchlist;
+import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import demo.ui.fx.workspace.DesktopContext;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The securities the user holds or watches, as the calendar looks for their dates: the depot first, then the
+ * underlyings of the products in it, then the watchlists. A list that mirrors an index is no choice of the user
+ * and does not count.
+ */
+final class OwnValues {
+    private final DesktopContext context;
+    private final DateLinks links;
+    /** Names of positions, which the account knows by their identifier only. */
+    private final Map<String, Optional<Instrument>> instruments = new ConcurrentHashMap<>();
+    private final Set<String> asked = ConcurrentHashMap.newKeySet();
+    private final Runnable changed;
+
+    /** @param changed called on a worker once the name of a position is known */
+    OwnValues(DesktopContext context, DateLinks links, Runnable changed) {
+        this.context = context;
+        this.links = links;
+        this.changed = changed;
+    }
+
+    /** Never blocks: what is known now, each security once with its strongest relation. */
+    List<OwnValue> all() {
+        Map<String, OwnValue> values = new LinkedHashMap<>();
+        for (AccountPosition position : positions()) {
+            String id = position.instrumentId();
+            if (id == null || id.isBlank()) continue;
+            ProductLink link = links.product(new InstrumentRef(id, "", "", ""));
+            Instrument instrument = instrument(id);
+            // The account names a position by its identifier; the broker is asked for the name.
+            String own = instrument != null ? instrument.name() : link.instrument().name().equals(id) ? "" : link.instrument().name();
+            OwnValue.Relation relation = link.known() ? OwnValue.Relation.UNDERLYING : OwnValue.Relation.HELD;
+            values.put("position|" + id, new OwnValue(link.known() ? link.subject().name() : own, links.of(link).keys(), relation, link.known() ? own : "", instrument));
+        }
+        for (Watchlist list : watchlists()) {
+            if (list.index().isPresent()) continue;
+            for (WatchlistEntry entry : list.entries()) {
+                Instrument instrument = instrument(entry);
+                InstrumentLinks.Link link = links.of(instrument);
+                if (link.keys().isEmpty()) continue;
+                values.putIfAbsent("watched|" + link.keys(), new OwnValue(entry.instrumentName(), link.keys(), OwnValue.Relation.WATCHED, list.name(), instrument));
+            }
+        }
+        return List.copyOf(values.values());
+    }
+
+    /** ISINs, identifiers and tickers of everything in the depot, for the calendar's group of open positions. */
+    Set<String> positionKeys() {
+        Set<String> keys = new LinkedHashSet<>();
+        for (AccountPosition position : positions()) {
+            String id = position.instrumentId();
+            if (id == null || id.isBlank()) continue;
+            keys.add(id);
+            keys.addAll(links.of(links.product(new InstrumentRef(id, "", "", ""))).keys());
+        }
+        return keys;
+    }
+
+    private List<AccountPosition> positions() {
+        Map<String, AccountPosition> positions = new LinkedHashMap<>();
+        var accounts = context.accountOverview();
+        AccountPortfolio portfolio = accounts == null ? null : accounts.portfolioProperty().get();
+        if (portfolio != null) for (AccountPosition position : portfolio.positions()) positions.putIfAbsent(position.instrumentId(), position);
+        var account = context.trading() == null ? null : context.trading().data().account();
+        if (account != null && account.positionsKnown()) for (AccountPosition position : account.positions()) positions.putIfAbsent(position.instrumentId(), position);
+        return new ArrayList<>(positions.values());
+    }
+
+    private Collection<Watchlist> watchlists() {
+        return context.watchlists() == null ? List.of() : context.watchlists().all();
+    }
+
+    private static Instrument instrument(WatchlistEntry entry) {
+        return new Instrument(entry.listing().instrumentId(), entry.instrumentName(), entry.listing().venue(), entry.listing().currency(),
+                entry.isin(), entry.wkn(), java.math.BigDecimal.ONE, List.of());
+    }
+
+    private Instrument instrument(String id) {
+        Optional<Instrument> known = instruments.get(id);
+        if (known != null) return known.orElse(null);
+        if (context.overview() != null && asked.add(id)) {
+            context.worker().execute(() -> {
+                try {
+                    Optional<Instrument> found = context.overview().instrument(id);
+                    if (found.isPresent()) {
+                        instruments.put(id, found);
+                        changed.run();
+                    }
+                } catch (RuntimeException failure) {
+                    // The position keeps its date without a name of its own; the next look asks again.
+                } finally {
+                    if (!instruments.containsKey(id)) asked.remove(id);
+                }
+            });
+        }
+        return null;
+    }
+}

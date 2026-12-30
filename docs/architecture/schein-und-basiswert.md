@@ -48,3 +48,57 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 Es läuft immer nur ein Nachschlagen, denn eine Produktseite wird mit einem unsichtbaren Browser gelesen. Der Basiswert
 wird für immer gemerkt (`research/product/links.json`), die Bedingungen werden aufgefrischt: täglich bei Produkten ohne
 Ende, weil der Emittent Basispreis und Barriere jeden Tag anpasst, sonst wöchentlich, nach dem Verfall gar nicht mehr.
+
+## Wie es um einen Schein steht
+
+`ProductSituations` (`application/product`) rechnet aus dem Kurs des Scheins, dem Kurs des Basiswerts und dem
+Wechselkurs aus, wie es um ihn steht. Es ist die einzige Rechnung dafür; Fenster, Hinweise, Alarme und Berater nehmen sie.
+
+```java
+ProductSituations situations = context.research().find(ProductSituations.class).orElseThrow();
+
+Subscription following = situations.follow(schein, situation -> …);   // sofort, dann höchstens einmal je Sekunde
+ProductSituation now = situations.now(schein);                        // einmal, wartet; nie auf dem JavaFX-Thread
+ProductSituation bought = situations.now(schein, new Holding(stück, Optional.of(kaufkurs)));
+```
+
+Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst für ein Stück, das man jetzt kauft
+(`holding()` ist dann leer).
+
+| Frage | Antwort in `ProductSituation` |
+|---|---|
+| Was ist er wert, was habe ich gewonnen? | `value()`, `profit()`, `profitShare()` |
+| Was kostet jeder Tag, an dem nichts passiert? | `lossPerDay()`, `lossPerDayShare()`; negativ, wenn die Zeit für den Nutzer läuft |
+| Wie lange noch? | `lastDay()`, `daysLeft()` |
+| Wo muss die Aktie stehen? | `breakEven()`, `strike()`, `barrier()`, `cap()`, je mit Kurs und Abstand vom jetzigen Kurs |
+| Was wird daraus bei −10, −5, +5, +10 %? | `outlook()` an den Tagen `outlookDays()`: heute, in zwei Wochen, am letzten Tag |
+| Aktie bei 150 $, wo steht der Schein? Und umgekehrt? | `priceAt(aktie, tag)`, `valueAt(aktie, tag)`, `underlyingAt(schein, tag)` |
+
+- Jeder Betrag ist das, was ein Verkauf bringt, also zum Geldkurs. Gebühren sind nicht abgezogen.
+- Was nicht bekannt ist, ist leer, und `gap()` sagt in einem Satz, warum.
+- Schläft die Heimatbörse der Aktie oder liefert sie verzögert, zählt der frischeste Kurs eines anderen Handelsplatzes,
+  umgerechnet in die Währung des Basispreises (`MarketDataAggregation`). Sonst passten morgens der Kurs des Emittenten
+  und der Schlusskurs aus New York nicht zusammen.
+
+`ProductText` macht daraus Worte, überall dieselben:
+
+- `title(link)`: „Discount-Call auf Demo Industrie AG“
+- `describe(link)`: dasselbe mit Basispreis, Knock-out und letztem Tag, für Tooltips
+- `sentence(situation)`: „Die Aktie muss bis 18. September noch 4,6 % steigen, damit du im Plus bist. Jeder Tag ohne
+  Bewegung kostet dich etwa 0,96 €.“
+- `whatIf(situation, aktie, tag)`: „Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,37 € wert.“
+
+## Die kleine Ansicht
+
+`ProductView` (`demo.ui.fx.research.product`) zeigt das alles in jedem Fenster:
+
+```java
+ProductView product = ProductView.of(context.research(), ProductView.Size.SMALL);
+column.getChildren().add(product);
+product.show(instrument);      // bei jedem Wechsel; bei einer Aktie nimmt sie keinen Platz weg
+product.close();               // mit dem Fenster
+```
+
+`SMALL` ist der Satz mit den Kennzahlen, etwa für die Vorschau einer Zeile. `FULL` zeigt dazu die Tabelle „was wäre,
+wenn“ und die Umrechnung zwischen Aktie und Schein in beide Richtungen. Passen mehrere Basiswerte, wählt der Nutzer den
+richtigen gleich dort aus, einmal und für das ganze Programm.

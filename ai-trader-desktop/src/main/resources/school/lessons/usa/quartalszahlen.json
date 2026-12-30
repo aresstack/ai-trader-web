@@ -1,0 +1,26 @@
+{
+  "id": "usa/quartalszahlen",
+  "title": "Quartalszahlen überstehen",
+  "minutes": 5,
+  "advisor": "handel",
+  "opening": "Viermal im Jahr sagt eine Firma, wie es läuft. An diesen Tagen kann der Kurs stärker springen als sonst im ganzen Monat.",
+  "steps": [
+    {"say": "US-Firmen melden entweder vor dem Start der Börse oder nach dem Schluss. Die Uhrzeit steht im Kalender.", "do": [{"open": {"window": "event_calendar"}}]},
+    {"say": "Kommen die Zahlen nach dem Schluss, ist es bei uns schon nach zweiundzwanzig Uhr. Der Sprung kommt also, wenn du gerade die Zähne putzt."},
+    {"say": "Drei Dinge zählen: der Umsatz, der Gewinn je Aktie und der Ausblick. Der Ausblick wiegt oft am schwersten, denn an der Börse wird die Zukunft gehandelt."},
+    {"ask": "Der Gewinn ist um zwanzig Prozent gestiegen, die Aktie fällt trotzdem um acht. Wie kann das sein?", "choices": ["Der Markt hatte mehr erwartet, oder der Ausblick ist schlecht", "Die Zahlen sind gefälscht", "Der Markt ist unlogisch"], "right": 0, "because": ["Genau. Der Kurs reagiert auf den Unterschied zur Erwartung, nicht auf den Gewinn.", "Das wäre eine eigene Meldung wert.", "Meistens nicht. Er war nur schon weiter als du."]},
+    {"say": "Danach gibt es ein Telefongespräch mit den Analysten. Da dreht der Kurs gern noch einmal, wenn die Chefin über das nächste Quartal spricht."},
+    {"say": "Bei Optionsscheinen kommt noch etwas dazu. Vor den Zahlen steigt die erwartete Schwankung, danach fällt sie, und der Schein kann trotz richtiger Richtung billiger werden."},
+    {"ask": "Deine Aktie meldet morgen, du bist zwölf Prozent im Plus und kein Anleger für zehn Jahre. Was ist vernünftig?", "choices": ["Einen Teil verkaufen und den Rest laufen lassen", "Alles behalten, es lief ja gut", "Schnell noch nachkaufen"], "right": 0, "because": ["Eine gute Lösung, sie kostet dich nur die Hälfte der Nerven.", "Kann klappen. Es ist aber eine Wette auf eine Nacht.", "Dann wettest du noch mehr auf eine Zahl, die niemand kennt."]},
+    {"say": "Die Firmen melden in Wellen: Mitte Januar, April, Juli und Oktober geht es los, die Banken zuerst. In diesen Wochen lohnt sich jeden Abend ein Blick in den Kalender."},
+    {"say": "In den USA wird übrigens darüber gestritten, ob Firmen künftig nur noch zweimal im Jahr berichten müssen. Bis Ende zweitausendsechsundzwanzig war dazu nichts beschlossen."},
+    {"task": "Jetzt du: Such im Kalender, wann deine nächste Aktie berichtet. Steht der Termin vor oder nach dem Handel?", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt. Oben schaltest du die Zahlen ein."}
+  ],
+  "remember": "Es zählt die Überraschung, nicht der Gewinn. Und entscheide vor den Zahlen, wie viel du in der Nacht halten willst.",
+  "next": ["nachrichten/erwartung-zaehlt", "unternehmen/quartalsbericht"],
+  "terms": ["Quartalszahlen", "Ausblick", "Ergebnis je Aktie", "Berichtssaison", "Implizite Volatilität"],
+  "sources": [
+    {"title": "Vorschlag der US-Börsenaufsicht zu Halbjahresberichten (Mai 2026)", "url": "https://www.federalregister.gov/documents/2026/05/07/2026-09095/semiannual-reporting"}
+  ],
+  "asOf": "2026-12-30"
+}

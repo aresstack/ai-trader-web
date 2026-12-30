@@ -409,6 +409,39 @@ class AlertDeskTest {
         assertEquals(3, asked.size());
     }
 
+    @Test
+    void onlyWhatIsOlderThanThisRunWasMissed() {
+        List<Happening> published = new ArrayList<>();
+        AlertSource news = new AlertSource() {
+            @Override public String name() {
+                return Happening.NEWS;
+            }
+
+            @Override public Duration every() {
+                return Duration.ofMinutes(5);
+            }
+
+            @Override public List<Happening> read(List<Alert> waiting) {
+                return List.copyOf(published);
+            }
+        };
+        bench.desk.source(news);
+        bench.start().add(AlertRequest.of(DEMO, null, new NewsCondition(List.of())).repeating());
+        bench.pass(Duration.ofMinutes(1));
+        published.add(headline("1", bench.clock.instant(), "Demo Industrie AG baut ein Werk"));
+        bench.pass(Duration.ofMinutes(6));
+        assertFalse(bench.hits.getFirst().getFirst().last().missed(), "it is only late because nobody asks every second");
+        bench.desk.close();
+        Instant away = bench.clock.instant().plus(Duration.ofHours(1));
+        published.add(headline("2", away, "Demo Industrie AG hebt die Prognose an"));
+        bench.clock.set(away.plus(Duration.ofHours(1)));
+        bench.restart().source(news);
+        bench.start();
+        bench.desk.tick();
+        assertTrue(bench.hits.getLast().getFirst().last().missed());
+        assertEquals(away, bench.hits.getLast().getFirst().last().time());
+    }
+
     private static Happening headline(String id, Instant time, String title) {
         return new Happening(Happening.NEWS, id, time, title, "", Set.of(DEMO.isin()));
     }
