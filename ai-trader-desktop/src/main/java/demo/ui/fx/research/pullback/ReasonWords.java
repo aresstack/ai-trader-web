@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackCause;
 
 import java.util.List;
+import java.util.Locale;
 
 /** The reason of a fall as the window writes it: in German where a translation is known, always with who said it and when. */
 final class ReasonWords {
@@ -34,6 +35,7 @@ final class ReasonWords {
         if (inVain(row)) return "kein Grund gefunden";
         if (finding.state() != CauseFinding.State.FOUND) return brief(row);
         PullbackCause cause = finding.causes().getFirst();
+        if (reported(cause)) return cause.kind().label();
         return switch (cause.kind()) {
             case MARKET -> "mit dem Gesamtmarkt gefallen";
             case SECTOR -> "mit der Branche gefallen";
@@ -50,12 +52,18 @@ final class ReasonWords {
         if (inVain(row)) return finding.others().isEmpty() ? "" : meanwhile(finding.others().size());
         if (finding.state() != CauseFinding.State.FOUND) return "";
         PullbackCause cause = finding.causes().getFirst();
+        if (reported(cause)) return shortened(row, said(finding, cause));
         return switch (cause.kind()) {
             case MARKET -> row.parts() == null ? "" : row.parts().marketName();
             case SECTOR -> row.parts() == null ? "" : row.parts().sectorName();
             case REPORT -> cause.report().map(ReasonWords::source).orElse("");
             default -> without(kind(row), shortened(row, said(finding, cause)));
         };
+    }
+
+    /** Whether only a headline speaks of the market or the sector, while the prices of the others do not show it. */
+    private static boolean reported(PullbackCause cause) {
+        return cause.kind().reach() == CauseKind.Reach.PASSING && cause.sentence().isEmpty() && !cause.reports().isEmpty();
     }
 
     /** Whether a reason was looked for and there is none; a price that moved no more than usual needs none. */
@@ -93,11 +101,12 @@ final class ReasonWords {
         return row.noLoss() || row.finding().state() == CauseFinding.State.FOUND && (!row.slight() || !row.finding().causes().getFirst().reports().isEmpty());
     }
 
-    /** The own sentence, otherwise the kind of the reason and what was reported. */
+    /** The own sentence, otherwise what was reported, after the kind of the reason unless the report names it itself. */
     String cause(PullbackCause cause) {
         if (!cause.sentence().isEmpty() || cause.report().isEmpty()) return cause.text();
         String headline = headline(cause.report().get());
-        return cause.kind() == CauseKind.REPORT ? headline : cause.kind().label() + ": " + headline;
+        boolean named = headline.toLowerCase(Locale.GERMAN).contains(cause.kind().label().toLowerCase(Locale.GERMAN));
+        return cause.kind() == CauseKind.REPORT || named ? headline : cause.kind().label() + ": " + headline;
     }
 
     String headline(CauseReport report) {

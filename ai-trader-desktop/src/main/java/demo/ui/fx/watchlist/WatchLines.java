@@ -134,6 +134,10 @@ final class WatchLines implements WatchView {
         if (index >= 0) flow.reveal(index);
     }
 
+    @Override public Optional<Node> place(WatchRow row) {
+        return flow.cell(row);
+    }
+
     @Override public boolean showsLines() {
         return true;
     }

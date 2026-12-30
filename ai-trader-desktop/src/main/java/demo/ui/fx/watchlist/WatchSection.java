@@ -87,7 +87,7 @@ record WatchSection(WatchRow head, List<WatchRow> rows) {
         return (left, right) -> values.compare(left.raw(column), right.raw(column));
     }
 
-    /** Whether every word is found somewhere in what the row says: its name, its numbers, its hints. */
+    /** Whether every word is found somewhere in what the row says: its name, its numbers, its hints, the user's note. */
     static Predicate<WatchRow> matching(String words) {
         List<String> wanted = List.of(words == null ? new String[0] : words.strip().toLowerCase(Locale.ROOT).split("\\s+"));
         if (wanted.isEmpty() || wanted.getFirst().isEmpty()) return row -> true;
@@ -95,6 +95,7 @@ record WatchSection(WatchRow head, List<WatchRow> rows) {
             WatchlistEntry entry = row.entry();
             StringBuilder text = new StringBuilder(String.join(" ", entry.instrumentName(), entry.wkn(), entry.isin(), entry.group()));
             row.value().hints().forEach(hint -> text.append(' ').append(hint.text()));
+            text.append(' ').append(row.value().own().note());
             String all = text.toString().toLowerCase(Locale.ROOT);
             return wanted.stream().allMatch(all::contains);
         };

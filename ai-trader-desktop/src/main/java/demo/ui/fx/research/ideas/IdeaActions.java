@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
@@ -69,6 +70,11 @@ final class IdeaActions {
     /** What the user calls an idea source. */
     String source(String id) {
         return desk.ideas().sourceName(id);
+    }
+
+    /** Why an idea of the book that still runs is not proposed at the moment; empty for one that is. */
+    String absence(IdeaEntry entry) {
+        return desk.ideas().absence(entry);
     }
 
     // ---- other windows
