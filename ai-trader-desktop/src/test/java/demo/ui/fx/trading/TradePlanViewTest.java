@@ -23,6 +23,7 @@ import javafx.scene.Node;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
@@ -132,6 +133,28 @@ class TradePlanViewTest {
             assertEquals(1, kept.versions().size());
             close(view);
         });
+    }
+
+    @Test void whatCannotBeDoneSaysWhy() throws Exception {
+        withDesk((fx, desk) -> {
+            // A program without alarms, practice account and depot.
+            TradePlanView view = opened(fx, Theme.METAL, 1240, 820);
+            onFx(() -> {
+                assertEquals(Map.of("plan-alarms", "Kursalarme sind gerade nicht verfügbar.", "plan-practise", "Das Übungskonto ist gerade nicht verfügbar.",
+                        "plan-order", "Dafür muss dein Depot bei der Bank verbunden sein."), Map.of("plan-alarms", grey(view, "#plan-alarms"),
+                        "plan-practise", grey(view, "#plan-practise"), "plan-order", grey(view, "#plan-order")));
+                return null;
+            });
+            close(view);
+        });
+    }
+
+    /** The reason a greyed out button gives; its tooltip hangs on what is around it, for a disabled button shows none. */
+    private static String grey(TradePlanView view, String id) {
+        Node button = view.lookup(id);
+        assertTrue(button.isDisabled(), id);
+        Tooltip tip = (Tooltip) button.getParent().getProperties().get("javafx.scene.control.Tooltip");
+        return tip.getText();
     }
 
     @Test void aCloserStopAllowsMorePiecesAndAnImpossibleOneIsRefused() throws Exception {

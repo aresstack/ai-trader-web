@@ -104,6 +104,11 @@ class PlanOrderTest {
         editor.risk(Money.eur("100"));
         editor.idea("Erholt sich nach guten Zahlen");
         TradePlan plan = editor.save(TradePlan.OpenedFrom.CHART);
+        assertTrue(PlanOrder.over(editor).isEmpty());
+        editor.follow(plans.revise(plan.id(), PlanChange.state(ThesisState.REFUTED), "Schlechte Zahlen"));
+        assertEquals("Die Idee dieses Plans ist widerlegt.", PlanOrder.gap(editor).orElseThrow());
+        editor.follow(plans.revise(plan.id(), PlanChange.state(ThesisState.ACTIVE), "Doch nicht"));
+        assertTrue(PlanOrder.gap(editor).isEmpty());
         editor.follow(plans.revise(plan.id(), PlanChange.state(ThesisState.CLOSED), "Verkauft"));
         assertEquals("Dieser Plan ist abgeschlossen.", PlanOrder.gap(editor).orElseThrow());
     }

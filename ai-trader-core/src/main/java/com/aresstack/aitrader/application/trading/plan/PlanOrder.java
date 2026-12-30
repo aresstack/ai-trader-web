@@ -31,13 +31,21 @@ public record PlanOrder(InstrumentRef product, boolean itself, BigDecimal pieces
     /** Later the share would have less time to get to the target than the plan gives it. */
     private static final int WAITS = 7;
 
-    /** Why there is nothing to buy yet, in a sentence for the user; empty when there is. */
-    public static Optional<String> gap(PlanEditor editor) {
+    /** Why nothing can be begun with the plan any more, in a sentence for the user; empty while it is good for something. */
+    public static Optional<String> over(PlanEditor editor) {
         if (editor.falling()) return Optional.of("Dieser Plan setzt auf fallende Kurse.");
-        if (editor.readOnly()) {
-            boolean closed = editor.plan().filter(plan -> plan.current().state() == ThesisState.CLOSED).isPresent();
-            return Optional.of(closed ? "Dieser Plan ist abgeschlossen." : "Das ist ein früherer Stand des Plans.");
-        }
+        return switch (editor.plan().map(plan -> plan.current().state()).orElse(ThesisState.ACTIVE)) {
+            case CLOSED -> Optional.of("Dieser Plan ist abgeschlossen.");
+            case REFUTED -> Optional.of("Die Idee dieses Plans ist widerlegt.");
+            case EXPIRED -> Optional.of("Die Zeit dieses Plans ist abgelaufen.");
+            case ACTIVE -> editor.readOnly() ? Optional.of("Das ist ein früherer Stand des Plans.") : Optional.empty();
+        };
+    }
+
+    /** Why there is nothing to buy, or not yet, in a sentence for the user; empty when there is. */
+    public static Optional<String> gap(PlanEditor editor) {
+        Optional<String> over = over(editor);
+        if (over.isPresent()) return over;
         PlanProduct product = editor.product().orElse(null);
         PlanOutlook outlook = editor.outlook().orElse(null);
         if (product == null || outlook == null) return Optional.of("Der Plan ist noch nicht fertig.");

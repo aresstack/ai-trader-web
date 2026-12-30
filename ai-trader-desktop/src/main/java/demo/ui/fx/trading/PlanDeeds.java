@@ -123,7 +123,7 @@ final class PlanDeeds {
         Set<PlanPrice> on = planAlarms().map(found -> found.on(plan())).orElse(Set.of());
         watch.setSelected(!on.isEmpty());
         String watched = on.stream().map(PlanPrice::label).collect(Collectors.joining(", ")).replaceFirst(", (?=[^,]*$)", " und ");
-        String over = editor.falling() ? "Dieser Plan setzt auf fallende Kurse." : editor.readOnly() ? PlanOrder.gap(editor).orElse("") : "";
+        String over = PlanOrder.over(editor).orElse("");
         alarms.show(planAlarms().isEmpty() ? "Kursalarme sind gerade nicht verfügbar." : !over.isEmpty() && on.isEmpty() ? over
                         : editor.prices().isEmpty() ? "Es fehlen noch Einstieg, Stopp und Ziel." : "",
                 on.isEmpty() ? "Meldet sich, wenn der Kurs Einstieg, Stopp oder Ziel erreicht." : "Alarm an " + watched + ". Ein Klick schaltet ab.");
