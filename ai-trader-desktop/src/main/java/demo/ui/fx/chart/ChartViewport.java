@@ -225,6 +225,14 @@ final class ChartViewport {
         else if (price > priceMaximum) priceMaximum = price + margin;
     }
 
+    /** Widen a fixed or held range so that these prices lie in it with a little air; it never gets narrower. */
+    void widen(double lowest, double highest) {
+        if (!manualPrice) return;
+        double air = Math.max(priceMaximum, highest) - Math.min(priceMinimum, lowest);
+        if (lowest < priceMinimum) priceMinimum = Math.max(0, lowest - air * 0.04);
+        if (highest > priceMaximum) priceMaximum = highest + air * 0.04;
+    }
+
     private void setPriceRange(double minimum, double maximum) {
         manualPrice = true;
         heldPrice = false;

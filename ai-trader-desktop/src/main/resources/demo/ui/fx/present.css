@@ -13,3 +13,20 @@
 .step-card.beside .step-turn { -fx-padding: 0; }
 .step-card .icon-button.step-ready { -fx-background-color: -at-accent-soft; }
 .step-card .icon-button.step-ready .icon { -fx-stroke: -at-accent; }
+
+/* On the board, while no window is open: a speech bubble beside the advisor, read from further away. */
+.step-card.on-board {
+    -fx-background-radius: 14; -fx-border-color: -at-border; -fx-border-width: 1; -fx-border-radius: 14;
+    -fx-padding: 20 22 18 24; -fx-spacing: 14; -fx-cursor: default;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.18), 18, 0.05, 0, 4);
+}
+.step-card.on-board.step-met { -fx-border-color: -at-up; }
+.step-card.on-board .step-title { -fx-text-fill: -at-text; -fx-font-size: 25px; -fx-font-weight: bold; -fx-padding: 0 0 4 0; }
+.step-card.on-board .step-text { -fx-font-size: 18px; -fx-line-spacing: 4; }
+.step-card.on-board .step-turn { -fx-font-size: 13px; }
+.step-card.on-board .svg-picture { -fx-max-width: 620px; }
+.step-card.on-board .question-card { -fx-max-width: 640px; }
+.step-card.on-board .answer-text { -fx-font-size: 15px; }
+.step-card.on-board .because, .step-card.on-board .article-note { -fx-font-size: 14px; }
+.step-tail { -fx-fill: -at-surface-raised; }
+.step-tail-line { -fx-stroke: -at-border; -fx-stroke-width: 1; -fx-fill: transparent; }

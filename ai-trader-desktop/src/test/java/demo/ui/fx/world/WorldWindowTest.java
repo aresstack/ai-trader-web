@@ -213,9 +213,7 @@ class WorldWindowTest {
         // The click itself needs a picture of the globe; what it does is the same.
         fx(() -> {
             panel.globe().globe().select("FR");
-            panel.filters().place("FR");
-            type("-");
-            type("");
+            panel.country("FR");
         });
         await("fewer events", () -> titles().size() < all);
         List<String> france = titles();
@@ -227,11 +225,7 @@ class WorldWindowTest {
     @Test void theNumberOnACountryIsWhatAClickOnItFinds() throws Exception {
         for (String code : List.of("US", "CN", "DE", "FR")) {
             int number = onFx(() -> panel.view().byCountry().getOrDefault(code, 0));
-            fx(() -> {
-                panel.filters().place(code);
-                type("-");
-                type("");
-            });
+            fx(() -> panel.country(code));
             long running = onFx(() -> panel.list().rows().stream().filter(row -> row instanceof CaseRow.Event event
                     && event.entry().worldCase().state(panel.view().moment()) != WorldCase.State.QUIET).count());
             assertEquals(number, running, code);
@@ -359,11 +353,7 @@ class WorldWindowTest {
         assertTrue(titles().contains(title), title + " for " + first);
 
         // Narrowed to a country it runs what is said about that country.
-        fx(() -> {
-            panel.filters().place("FR");
-            type("-");
-            type("");
-        });
+        fx(() -> panel.country("FR"));
         await("France only", () -> onFx(() -> panel.ticker().shown().stream().noneMatch(headline -> headline.equals(first))));
         // Whoever does not want it switches it off in the window's menu; the strip is gone, not empty.
         CheckMenuItem item = onFx(() -> (CheckMenuItem) panel.options().stream()

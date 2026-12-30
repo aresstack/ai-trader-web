@@ -33,8 +33,8 @@ final class CompactInstrumentSearch extends HBox {
         getStyleClass().add("compact-instrument-search");
         setAlignment(Pos.CENTER_LEFT);
         field.setId(id);
-        field.setPromptText("Instrument: Name, ISIN oder WKN");
-        field.setTooltip(new Tooltip("Instrument für dieses Fenster suchen · Enter: bester Treffer"));
+        field.setPromptText("Wertpapier: Name, ISIN oder WKN");
+        field.setTooltip(new Tooltip("Wertpapier für dieses Fenster suchen · Enter: bester Treffer"));
         field.setPrefColumnCount(18);
         HBox.setHgrow(field, Priority.ALWAYS);
         getChildren().addAll(Icons.of(Icons.SEARCH, 14), field);
