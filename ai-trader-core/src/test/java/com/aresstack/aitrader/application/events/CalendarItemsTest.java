@@ -135,9 +135,96 @@ class CalendarItemsTest {
         assertEquals(List.of("US-Arbeitsmarktbericht", "US-Handelsumsatz der Woche"), titles(items, CalendarSelection.ECONOMY));
         assertEquals(List.of("DME"), titles(items, CalendarSelection.DIVIDENDS));
         assertEquals(List.of("Verfallstag"), titles(items, CalendarSelection.EXPIRY));
+        assertEquals(List.of(), titles(items, CalendarSelection.COMPANY));
         assertEquals(5, titles(items, CalendarSelection.ALL).size());
         assertFalse(titles(items, CalendarSelection.IMPORTANT).contains("US-Handelsumsatz der Woche"));
         assertEquals("Ex-Tag, 0,25 $ je Aktie", CalendarText.note(items.stream().filter(CalendarSelection.DIVIDENDS::shows).findFirst().orElseThrow()));
+    }
+
+    private static MarketEvent dated(EventKind kind, EventSubject subject, LocalDate day, String words) {
+        return MarketEvent.of(kind, subject, EventTiming.on(day, MarketPhase.UNKNOWN, MarketSession.BERLIN).withRawText(words), EventStatus.CONFIRMED, COMDIRECT);
+    }
+
+    private static MarketEvent closed(String country, LocalDate day, String holiday) {
+        return dated(EventKind.EXCHANGE_HOLIDAY, EventSubject.country(country), day, holiday).withDetails(new EventDetails.Economic("Börse geschlossen", null, null, null));
+    }
+
+    private static CalendarItem only(List<CalendarItem> items, CalendarItem.Group group) {
+        return items.stream().filter(item -> item.group() == group).reduce((one, two) -> { throw new AssertionError(one + " and " + two); }).orElseThrow();
+    }
+
+    @Test void whatElseACompanyAnnouncesHasAChoiceOfItsOwnAndSaysWhatItMeans() {
+        EventSubject german = EventSubject.company("", "DE000DEMO109", "Demo Software SE"), american = EventSubject.company("DMU", "US000DEMO019", "Demo US Corp");
+        calendar.record(List.of(dated(EventKind.GENERAL_MEETING, german, DAY.plusDays(1), ""), dated(EventKind.STOCK_SPLIT, american, DAY, "Aktiensplit 5:1"),
+                dated(EventKind.CAPITAL_MEASURE, german, DAY, "Kapitalerhöhung mit Bezugsrecht"), dated(EventKind.LISTING, EventSubject.company("", "", "Demo Neuland AG"), DAY, ""),
+                dated(EventKind.LISTING, EventSubject.company("", "", "Demo Neufeld AG"), DAY, "")));
+        List<CalendarItem> items = items();
+
+        assertEquals(Set.of("Demo Software", "Demo US", "Demo Neuland", "Demo Neufeld"), Set.copyOf(titles(items, CalendarSelection.COMPANY)));
+        assertEquals(List.of(), titles(items, CalendarSelection.ECONOMY));
+        CalendarItem split = only(items, CalendarItem.Group.SPLIT), capital = only(items, CalendarItem.Group.CAPITAL), meeting = only(items, CalendarItem.Group.MEETING);
+        assertEquals("Aktiensplit 5:1", CalendarText.note(split));
+        assertEquals("Hauptversammlung", CalendarText.note(meeting));
+        assertTrue(CalendarText.line(split, DAY).endsWith("Aktiensplit Demo US, Aktiensplit 5:1"), CalendarText.line(split, DAY));
+        assertTrue(consequence(split).startsWith("Aus einer Aktie werden mehrere") && consequence(split).endsWith(CapitalStep.PRODUCTS), consequence(split));
+        assertTrue(consequence(capital).startsWith("Die Firma gibt neue Aktien aus"), consequence(capital));
+        // The meeting is on a Friday, so the share trades without the dividend from Monday on.
+        assertTrue(consequence(meeting).contains("hier am Montag, 18. Januar."), consequence(meeting));
+        CalendarItem listing = items.stream().filter(item -> item.title().equals("Demo Neuland")).findFirst().orElseThrow();
+        assertEquals("listing-demo-neuland-ag-2027-01-14", listing.key().replace(" ", "-"));
+        assertTrue(consequence(listing).startsWith("Die Aktie wird zum ersten Mal"), consequence(listing));
+    }
+
+    private static String consequence(CalendarItem item) {
+        return CalendarText.consequence(item, VenueCalendars.of("ETR"), DAY);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Aktiensplit 1:4, SPLIT", "Reverse Split 1:10, MERGER", "Aktienzusammenlegung, MERGER", "Ausgabe von Berichtigungsaktien, FREE_SHARES", "Spin-off, SPIN_OFF",
+            "Kapitalerhöhung, NEW_SHARES", "Kapitalherabsetzung, REDUCTION", "Kapitalmaßnahme, OTHER"})
+    void theStepIsReadFromTheWordsOfTheSource(String words, CapitalStep step) {
+        calendar.record(List.of(dated(EventKind.CAPITAL_MEASURE, EventSubject.company("", "DE000DEMO109", "Demo Software SE"), DAY, words)));
+        assertEquals(step, CapitalStep.of(items().getFirst().entry()));
+    }
+
+    @Test void exchangesThatStayClosedOnOneDayAreOneItem() {
+        calendar.record(List.of(closed("Japan", DAY, "Tag der Erwachsenen"), closed("Großbritannien", DAY, "Boxing Day"), closed("Japan", DAY.plusDays(1), ""),
+                closed("Schweiz", DAY, "Berchtoldstag"), closed("Österreich", DAY, "Neujahr")));
+        List<CalendarItem> items = items();
+
+        assertEquals(List.of("London, Tokio und 2 weitere geschlossen", "Tokio geschlossen"), items.stream().map(CalendarItem::title).toList());
+        assertEquals(List.of("London: Boxing Day", "Tokio: Tag der Erwachsenen", "Zürich: Berchtoldstag", "Wien: Neujahr"), CalendarText.closed(items.getFirst()));
+        assertEquals(List.of("London", "Tokio", "Zürich", "Wien"), CalendarText.closedCities(items.getFirst()));
+        assertEquals(List.of("Tokio"), CalendarText.closed(items.get(1)));
+        assertEquals(CalendarItem.Group.HOLIDAY, items.getFirst().group());
+        assertTrue(CalendarSelection.ECONOMY.shows(items.getFirst()) && !CalendarSelection.IMPORTANT.shows(items.getFirst()));
+        assertFalse(consequence(items.getFirst()).isEmpty());
+    }
+
+    @Test void aReportThatTwoSourcesPutOnDifferentDaysIsOneItemOnTheSurerDay() {
+        EventDetails.Earnings expected = new EventDetails.Earnings(new BigDecimal("1.50"), null, null, null, "USD");
+        MarketEvent guessed = MarketEvent.earnings(EventSubject.company("DMS", "", "Demo Software SE ADR").withMarketCap(BigDecimal.valueOf(250e9), "USD"),
+                EventTiming.us(DAY.plusDays(4), MarketPhase.AFTER_CLOSE), EventStatus.UNKNOWN, FINVIZ).withDetails(expected);
+        EventSubject german = EventSubject.company("", "DE000DEMO109", "Demo Software SE");
+        calendar.record(List.of(guessed, MarketEvent.earnings(german, EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN), EventStatus.CONFIRMED, COMDIRECT),
+                MarketEvent.earnings(german, EventTiming.on(DAY.plusDays(90), MarketPhase.UNKNOWN, MarketSession.BERLIN), EventStatus.ESTIMATED, COMDIRECT)));
+        List<CalendarItem> items = items();
+
+        assertEquals(List.of(DAY, DAY.plusDays(90)), items.stream().map(CalendarItem::day).toList());
+        CalendarItem report = items.getFirst();
+        assertEquals(CalendarItem.Size.LARGE, report.size());
+        assertEquals("erwartet 1,50 $ je Aktie", CalendarText.note(report));
+        assertEquals("", report.moment().shortText());
+        assertEquals("Die Quellen sind sich nicht einig: Finviz 18.01.27 nach Handelsschluss, comdirect 14.01.27.", CalendarText.certainty(report));
+        assertEquals("Finviz, comdirect", CalendarText.sources(report));
+        assertFalse(items.get(1).conflicting());
+    }
+
+    @Test void twoCompaniesThatShareAShortNameStayTwo() {
+        calendar.record(List.of(report("DMO", "Demo & Co. Inc", 200, DAY, MarketPhase.BEFORE_OPEN), report("DMT", "Demo Test Inc", 200, DAY, MarketPhase.BEFORE_OPEN),
+                MarketEvent.earnings(EventSubject.company("", "DE000DEMO117", "Demo KGaA"), EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN), EventStatus.CONFIRMED, COMDIRECT),
+                MarketEvent.earnings(EventSubject.company("", "US000DEMO027", "Demo Test"), EventTiming.on(DAY.plusDays(1), MarketPhase.UNKNOWN, MarketSession.BERLIN), EventStatus.CONFIRMED, COMDIRECT)));
+        assertEquals(List.of("DE000DEMO117", "DMO", "DMT"), items().stream().map(item -> item.entry().subject().display()).sorted().toList());
     }
 
     private static List<String> titles(List<CalendarItem> items, CalendarSelection selection) {

@@ -45,6 +45,11 @@ record WorldFilter(Set<String> themes, String place, Set<String> codes, String t
         return new WorldFilter(themes, name, value, text);
     }
 
+    /** The same for the whole world: what a click on any country would find. */
+    WorldFilter anywhere() {
+        return withPlace("", Set.of());
+    }
+
     WorldFilter withText(String value) {
         return new WorldFilter(themes, place, codes, value);
     }

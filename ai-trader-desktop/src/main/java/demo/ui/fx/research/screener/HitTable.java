@@ -72,7 +72,7 @@ final class HitTable extends TableView<HitTable.Row> {
         setId("search-hits");
         getStyleClass().add("hit-table");
         setAccessibleText("Treffer");
-        setFixedCellSize(UPPER + LOWER + 5);
+        fixedCellSizeProperty().bind(demo.ui.fx.theme.ThemeManager.get().row(UPPER + LOWER + 5, UPPER + LOWER + 1));
         SortedList<Row> sorted = new SortedList<>(rows);
         sorted.comparatorProperty().bind(comparatorProperty());
         setItems(sorted);

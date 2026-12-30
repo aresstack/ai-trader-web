@@ -28,8 +28,8 @@ import java.util.Set;
 
 /**
  * The event calendar of the demo: the quarterly reports of the invented companies ({@link DemoReports}), their
- * dividends and general meetings, and an economic calendar with invented figures ({@link DemoEconomy}). The dates
- * depend on nothing but the calendar, so a date seen once never moves.
+ * dividends and general meetings, an economic calendar with invented figures ({@link DemoEconomy}) and the rarer dates
+ * ({@link DemoRareDates}). The dates depend on nothing but the calendar, so a date seen once never moves.
  */
 public final class DemoEventCalendar implements EventCalendarSource {
     public static final String NAME = "Demo";
@@ -60,6 +60,7 @@ public final class DemoEventCalendar implements EventCalendarSource {
             shareholders(events, kinds, from, to, source);
         }
         if (kinds.contains(EventKind.ECONOMIC_RELEASE)) events.addAll(DemoEconomy.between(from, to, now, source));
+        DemoRareDates.between(from, to, source).stream().filter(event -> kinds.contains(event.kind())).forEach(events::add);
         // Expiry days come from the exchanges' calendars, also in the demo.
         Set<EventKind> covered = EnumSet.complementOf(EnumSet.of(EventKind.EXPIRY));
         covered.retainAll(kinds);
@@ -129,7 +130,7 @@ public final class DemoEventCalendar implements EventCalendarSource {
     }
 
     /** The first Monday on or after a day whose week has that place in a cycle of weeks. */
-    private static LocalDate week(int place, int cycle, LocalDate from) {
+    static LocalDate week(int place, int cycle, LocalDate from) {
         long weeks = java.time.temporal.ChronoUnit.WEEKS.between(DemoReports.FIRST_WEEK, from);
         LocalDate monday = DemoReports.FIRST_WEEK.plusWeeks(weeks);
         return monday.plusWeeks(Math.floorMod(place - weeks, cycle));
@@ -140,7 +141,7 @@ public final class DemoEventCalendar implements EventCalendarSource {
         return day;
     }
 
-    private static EventSubject subject(DemoCompanies.Company company) {
+    static EventSubject subject(DemoCompanies.Company company) {
         return DemoReports.subject(company, company.instrument().currency());
     }
 

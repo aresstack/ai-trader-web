@@ -3,12 +3,14 @@ package demo.ui.fx.world;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.world.CaseDirection;
+import com.aresstack.aitrader.domain.world.MarketRegion;
 import com.aresstack.aitrader.domain.world.WorldCase;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.ui.SearchField;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -17,6 +19,7 @@ import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -251,6 +254,77 @@ class WorldWindowTest {
         // From there to one of the events: its page starts with this share.
         click("US-Zölle auf Halbleiter");
         assertEquals("Lumoptic Devices", onFx(() -> panel.caseView().table().selected().orElseThrow().name()));
+    }
+
+    @Test void theGlobeCanHaveTheWindowToItselfAndTheCardLeadsToTheEvents() throws Exception {
+        Button turn = onFx(() -> node("#world-turn", Button.class));
+        String before = onFx(() -> turn.getTooltip().getText());
+        fx(turn::fire);
+        try {
+            await("the globe alone", () -> onFx(() -> !panel.list().isVisible() && panel.globe().getWidth() == panel.layout().getWidth()));
+            assertNotEquals(before, onFx(() -> turn.getTooltip().getText()), "the button leads back");
+            // The card of a country names its events now, because no list does.
+            fx(() -> panel.globe().visit("TW"));
+            await("the events of Taiwan", () -> texts(".globe-card").contains("US-Zölle auf Halbleiter"));
+            assertFalse(onFx(() -> panel.layout().detailOpen()));
+            fx(() -> {
+                Node row = panel.node().lookupAll(".globe-card-link").stream()
+                        .filter(link -> link.lookupAll(".label").stream().anyMatch(label -> "US-Zölle auf Halbleiter".equals(((Label) label).getText()))).findFirst().orElseThrow();
+                Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, 1,
+                        false, false, false, false, false, false, false, true, false, true, new PickResult(row, 5, 5)));
+            });
+            await("its page beside the globe", () -> onFx(() -> panel.layout().detailOpen() && "US-Zölle auf Halbleiter".equals(node("#world-title", Label.class).getText())
+                    && panel.globe().isVisible() && panel.globe().getWidth() * panel.globe().getHeight() < 0.8 * panel.layout().getWidth() * panel.layout().getHeight()));
+            Button back = onFx(() -> (Button) panel.caseView().lookupAll(".icon-button").stream()
+                    .filter(button -> "Zurück zur Weltkugel".equals(((Button) button).getTooltip().getText())).findFirst().orElseThrow());
+            assertTrue(onFx(back::isVisible));
+            fx(back::fire);
+            await("the globe alone again", () -> onFx(() -> panel.globe().getHeight() == panel.layout().getHeight() && panel.globe().getWidth() == panel.layout().getWidth()));
+            assertTrue(onFx(() -> desk.services().find(WorldDesk.class).orElseThrow().memory().state().look().alone()), "and the next start as well");
+        } finally {
+            fx(turn::fire);
+        }
+        await("list, globe and page", () -> onFx(() -> panel.list().isVisible() && panel.list().getWidth() > 100));
+        assertFalse(texts(".globe-card").contains("US-Zölle auf Halbleiter"), "the list names them again");
+    }
+
+    @Test void theHeadlinesRunAlongTheTopAndAClickOpensTheReport() throws Exception {
+        await("headlines", () -> onFx(() -> panel.ticker().shown().size() > 1));
+        assertTrue(onFx(() -> panel.ticker().isVisible()));
+        String first = onFx(() -> panel.ticker().shown().get(0));
+        fx(() -> panel.ticker().click(0));
+        await("the report among those of its event", () -> onFx(() -> panel.caseView().isVisible()
+                && node("#world-tabs", TabPane.class).getSelectionModel().getSelectedIndex() == 1 && panel.caseView().chosenReport().isPresent()));
+        String title = onFx(() -> node("#world-title", Label.class).getText());
+        assertTrue(titles().contains(title), title + " for " + first);
+
+        // Narrowed to a country it runs what is said about that country.
+        fx(() -> {
+            panel.filters().place("FR");
+            type("-");
+            type("");
+        });
+        await("France only", () -> onFx(() -> panel.ticker().shown().stream().noneMatch(headline -> headline.equals(first))));
+        // Whoever does not want it switches it off in the window's menu; the strip is gone, not empty.
+        CheckMenuItem item = onFx(() -> (CheckMenuItem) panel.options().stream()
+                .filter(option -> "Schlagzeilen oben durchlaufen lassen".equals(option.getText())).findFirst().orElseThrow());
+        fx(() -> item.setSelected(false));
+        assertFalse(onFx(() -> panel.ticker().isVisible() || panel.ticker().isManaged()));
+        fx(() -> item.setSelected(true));
+        assertTrue(onFx(() -> panel.ticker().isVisible()));
+    }
+
+    @Test void theCardOfTheTitleSaysWhichExchangesTradeAndWhatTheWindowKnows() throws Exception {
+        await("prices and dates", () -> onFx(() -> {
+            panel.titleCard();
+            return panel.status().texts().stream().anyMatch(line -> line.contains("von 33 Leitindizes")) && panel.status().texts().stream().anyMatch(line -> line.contains("Termin"));
+        }));
+        List<String> lines = onFx(() -> panel.status().texts());
+        assertEquals(3, lines.size(), lines.toString());
+        assertTrue(lines.get(0).contains("laufende Vorgänge"), lines.toString());
+        assertTrue(onFx(() -> panel.status().region(MarketRegion.EUROPE_AFRICA).getText()).startsWith("Europa & Afrika"));
+        // Nothing of it stands on the globe any more.
+        assertFalse(texts(".globe-hud").contains("offen"), texts(".globe-hud"));
     }
 
     @Test void aWindowOpenedAgainStandsAsItWasLeft() throws Exception {

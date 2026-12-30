@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.domain.statistics.IndustryCourse;
 import com.aresstack.aitrader.domain.statistics.MarketBeta;
+import com.aresstack.aitrader.domain.statistics.VolatilityPoint;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 
 import java.time.Clock;
@@ -70,6 +71,11 @@ public final class LocalSecurityStatistics implements SecurityStatistics {
 
     @Override public Optional<VolatilityProfile> volatility(String isin, HomeMarket market) {
         return keep("volatility", market.id(), isin, () -> source.days(isin, market, VolatilityMeasure.SESSIONS + 1).flatMap(VolatilityMeasure::of));
+    }
+
+    @Override public List<VolatilityPoint> volatilityCourse(String isin, HomeMarket market) {
+        return keep("course", market.id(), isin, () -> source.days(isin, market, VolatilityMeasure.SESSIONS + 1).map(VolatilityMeasure::course)
+                .filter(course -> !course.isEmpty())).orElse(List.of());
     }
 
     @Override public Optional<MarketBeta> beta(String isin, HomeMarket market) {

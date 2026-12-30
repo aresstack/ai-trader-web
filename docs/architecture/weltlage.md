@@ -1,7 +1,7 @@
 # Weltlage: die Weltkugel als Mitte des Arbeitsplatzes
 
-Stand: 2026-12-28. Zielbild, erster und zweiter Schritt. Das Zielbild ist ein Entwurf; umgesetzt ist,
-was unter „Schritt 1" und „Schritt 2" steht.
+Stand: 2026-12-30. Zielbild, erster und zweiter Schritt, dazu das Fenster, wie es heute aussieht („Bedienelemente").
+Das Zielbild ist ein Entwurf; umgesetzt ist, was unter „Schritt 1", „Schritt 2" und „Bedienelemente" steht.
 
 ## Warum
 
@@ -46,7 +46,7 @@ gibt eine Bühne, die Welt, und alles andere zeigt etwas über das, was dort ger
 | Zone | Aufgabe | Stand |
 |---|---|---|
 | Mitte | Weltkugel: drehen, zoomen, auswählen | Schritt 1 |
-| Oben links: Lage | Zeit, die drei Sitzungen, Sprung dorthin | Schritt 1 |
+| Oben links: Lage | Zeit, die drei Sitzungen, Sprung dorthin | seit 2026-12-30 am Fensternamen, nicht mehr auf der Kugel |
 | Rechts: Fokus | Was zum Ausgewählten bekannt ist, vom Land bis zur Position | Land: Handelsplätze, Leitindex, Termine, Meldungen |
 | Unten links: Kartenmodus | Dieselbe Kugel nach anderen Daten eingefärbt | Schritt 2: Kurse, Meldungen, Termine |
 | Unten: Zeitleiste | Zeitpunkt wählen, Termine voraus | Schritt 2, ohne Abspielen |
@@ -81,7 +81,7 @@ anstehende Termine, eigene Positionen nach Land. Eigene Modi sollen sich später
   drehbar und zoombar. Ohne 3D-Unterstützung erscheint dieselbe Karte flach.
 - Tag und Nacht nach dem tatsächlichen Sonnenstand; die Grenze wandert mit der Uhr.
 - 15 Handelsplätze mit Zustand (offen, Mittagspause, geschlossen) nach Ortszeit, offene pulsieren.
-- Lage oben links: Zeit und je Sitzung die Zahl offener Plätze; ein Klick fliegt in die Region.
+- Lage: Zeit und je Sitzung die Zahl offener Plätze; ein Klick fliegt in die Region (heute am Fensternamen).
 - Klick auf ein Land hebt es hervor und zeigt rechts seine Handelsplätze mit nächstem Wechsel.
 
 Aufbau: `domain.world` (Ort, Sonnenstand, Handelsplatz mit Sitzung) und
@@ -117,8 +117,8 @@ Uhr der Bühne. Tag und Nacht, Handelsplätze, Kurse, Meldungen und Termine zeig
 - **Termine.** Wirtschaftsdaten aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag.
   Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
 - Länder mit Meldungen tragen ihre Anzahl als kleine Zahl auf der Kugel, in jedem Kartenmodus.
-- Ein Modus ohne Daten lässt sich nicht wählen. Die Tafel links oben nennt je Datenart, wie viel
-  vorliegt und von welchem Tag die Kurse sind.
+- Ein Modus ohne Daten lässt sich nicht wählen. Was je Datenart vorliegt und von welchem Tag die Kurse sind,
+  steht am Fensternamen; warum ein Modus blass ist, sagt der Tooltip seines Knopfes.
 - Die Zeitleiste reicht 30 Tage zurück und 14 Tage voraus; „Jetzt" führt zur laufenden Uhr zurück.
   Für die Zukunft gibt es weder Kurse noch Meldungen, nur Handelszeiten und Termine.
 - Die Farben des Kartenmodus leuchten auf der Nachtseite abgeschwächt durch, damit Asien während
@@ -129,7 +129,7 @@ den Port `WorldMarketSource`, `WorldEvents` und `WorldNews` mit Zeitfenster. In 
 `HistoryWorldMarkets` die Schlüsse aus der gemeinsamen Tageshistorie (`DailyHistory`, Ablage unter
 `research/history/index`), sodass die Kugel schon vor der Anmeldung den letzten Stand zeigt; im
 Demo-Modus liefert `DemoWorldMarkets` erfundene Verläufe. `WorldPanel` rechnet je Zeitpunkt und
-reicht der Kugel Farben, Karteninhalt und Statuszeilen (`showColours`, `showFacts`, `showStatus`).
+reicht der Kugel Farben und Karteninhalt (`showColours`, `showFacts`).
 
 ## Ruhe beim Bedienen
 
@@ -143,8 +143,7 @@ Die Steuerung geht vor. Was die Kugel dafür einhält:
   Sekunden nachgeführt, nicht je Index.
 - Namen, Ringe und Zahlen werden zu Beginn jedes Bildes für genau die Drehung gesetzt, mit der die
   Kugel in diesem Bild gezeichnet wird (`placeOverlay`), ohne Layoutanforderung an das Fenster.
-- Die Karte eines Landes, die Zahlen auf der Kugel und die Tafel links vergleichen den neuen Stand mit
-  dem gezeigten: Gleiches bleibt unberührt, ein geänderter Text ändert nur sein Feld, und nur bei
+- Die Karte eines Landes und die Zahlen auf der Kugel vergleichen den neuen Stand mit dem gezeigten: Gleiches bleibt unberührt, ein geänderter Text ändert nur sein Feld, und nur bei
   anderen Zeilen werden diese fertig gebaut und in einem Schritt getauscht.
 - Steht die Zeitleiste nicht auf jetzt, steht der gezeigte Zeitpunkt unten links auf der Kugel, weiß
   mit dunkler Kontur und für die Maus durchlässig. Auf jetzt steht dort nichts.
@@ -177,7 +176,23 @@ mit dessen Grund.
 
 - Kartenmodus: je Modus ein quadratischer Knopf in der Mitte der Titelleiste (`headerCentre`), in
   Graustufen wie die Taskleiste; genau einer ist gedrückt, ein Modus ohne Daten ist blass und nicht
-  wählbar. Der Name steht im Tooltip. Dieselbe Wahl steht im Fenstermenü.
+  wählbar, sein Tooltip nennt den Grund, und solange die Daten unterwegs sind, dreht sich ein Ring um ihn.
+  Der Name steht im Tooltip. Dieselbe Wahl steht im Fenstermenü.
+- Fenstername: Ruht die Maus auf „Weltlage", klappt darunter auf, was man nur ab und zu wissen will: Uhrzeit, offene
+  Börsen je Region (ein Klick dreht dorthin) und je Datenart eine Zeile mit dem Zeichen ihres Kartenmodus
+  (`WorkspacePanel.titleCard`, `WorldStatus`). Auf der Kugel steht davon nichts.
+- Schlagzeilen: Über den Filtern läuft ein Band wie im Fernsehen (`NewsTicker`): je laufendem Vorgang die neueste
+  Meldung, der meistgemeldete zuerst, danach Meldungen ohne Vorgang; Filter und gewähltes Land gelten auch hier. Die
+  Maus hält es an, ein Klick öffnet den Vorgang mit dieser Meldung und dreht die Kugel dorthin. Es verschiebt nur
+  einen fertig gesetzten Streifen und steht, solange das Fenster verdeckt oder minimiert ist. Abschaltbar im
+  Fenstermenü; in sehr niedrigen Fenstern entfällt es.
+- Karte eines Landes: Der Pfeil rechts neben dem Namen klappt sie bis auf den Namen zu. So bleibt sie für jedes
+  weitere Land und nach einem Neustart, bis der Nutzer sie wieder öffnet; ruht die Maus darauf, steht sie für diese
+  Zeit ganz da (`HoverIntent`).
+- Kugel allein: Der Knopf links in der Filterzeile gibt der Kugel das ganze Fenster und holt die Vorgänge zurück. Die
+  Karte eines Landes nennt dann seine laufenden Vorgänge; ein Klick darauf öffnet die Seite neben oder unter der Kugel.
+- Hat ein Land keinen Kurs, nennt seine Karte den Grund für genau diesen Index. `HistoryWorldMarkets` fragt den Broker
+  nach einem solchen Index immer seltener (4 Minuten bis 2 Stunden) und schreibt ihn einmal mit Grund ins Protokoll.
 - Legende unten rechts und Zeitpunkt unten links stehen auf der Kugel, auf derselben Zeile mit
   gleichem Randabstand. Die Legende ist nur der Farbbalken; was die Farben in der gezeigten Ansicht
   bedeuten, sagt sein Tooltip. Ziehen und Mausrad über dem Balken bewegen die Kugel trotzdem. Reicht

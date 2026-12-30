@@ -4,9 +4,9 @@
     "question": "Wie finde ich Nachrichten zu einer Aktie?",
     "also": ["Meldungen zu einer Firma", "was ist passiert", "News anzeigen", "warum bewegt sich die Aktie"],
     "window": "news",
-    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit.\nSiehst du zu wenig, schalte Branchenmeldungen und Marktmeldungen dazu.",
+    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
     "steps": [
-      {"say": "Dieser Schalter zeigt nur Meldungen zu deinem Wert.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Nur Nachrichten zum ausgewählten Instrument"}}]}
+      {"say": "Hier wählst du, worum es geht. „Dieser Wert“ zeigt nur Meldungen zu deiner Aktie, „Wichtiges“ das, was heute zählt.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
     "lesson": "nachrichten/erwartung-zaehlt"
   },
@@ -15,9 +15,9 @@
     "question": "Wie filtere ich Nachrichten?",
     "also": ["nur bestimmte Quellen", "Nachrichten von heute", "Land filtern", "weniger Meldungen", "nach einem Wort suchen"],
     "window": "news",
-    "answer": "Über der Liste wählst du Zeitraum, Quelle und Land. Im Feld „Filtern …“ suchst du nach einem Wort.\nKommt gar nichts mehr, steht meistens noch ein alter Filter drin.",
+    "answer": "Über der Liste wählst du Themen, Regionen und Zeitraum, im Feld daneben suchst du nach einem Wort. Ist das Fenster schmal, stecken die drei hinter dem Trichter. Quellen wählst du im Menü „…“.\nKommt gar nichts mehr, nimmt „Alles zeigen“ jeden Filter weg.",
     "steps": [
-      {"say": "Hier stellst du den Zeitraum ein, daneben Quellen und Länder.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeitraum"}}]}
+      {"say": "Hier suchst du nach einem Wort, daneben wählst du Themen, Regionen und Zeitraum.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Suchen"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },
@@ -41,7 +41,7 @@
     "window": "news",
     "answer": "Drei Fragen: Wer meldet es, wann genau, und wer meldet es noch? Pflichtmitteilungen der Firma sind am verlässlichsten.\nEin Aktientipp, um den du nicht gebeten hast, ist fast immer eine Falle.",
     "steps": [
-      {"say": "Schau zuerst auf die Uhrzeit und auf die Quelle.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeit"}}]}
+      {"say": "Jede Zeile nennt Uhrzeit und Quelle. Steht dort „3 Quellen“, melden es drei, und im geöffneten Artikel stehen sie untereinander.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },

@@ -51,6 +51,11 @@ public class PanelHeader extends HBox {
         title.setLead(lead);
     }
 
+    /** What opens below the name while the mouse rests on it, see {@link WindowTitle#setCard}. */
+    public void setTitleCard(java.util.function.Supplier<? extends Node> card) {
+        title.setCard(card);
+    }
+
     /** Left-aligned area next to the title for panel-specific controls. */
     public HBox actions() {
         return actions;
