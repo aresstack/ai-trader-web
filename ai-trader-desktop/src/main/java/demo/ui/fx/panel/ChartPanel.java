@@ -109,6 +109,7 @@ final class ChartPanel implements WorkspacePanel {
         context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
         context.research().find(com.aresstack.aitrader.application.chart.ChartEvents.class).ifPresent(view::setEvents);
         view.events().setOnAskAdvisor(this::askAdvisor);
+        view.trend().setRecords(new demo.ui.fx.chart.TrendRecords(context.research()));
         root.getChildren().add(view);
         view.setViewSwitch(new TimeframeSwitch(analysis));
         analysis.addListener((observable, oldValue, on) -> {
@@ -217,6 +218,7 @@ final class ChartPanel implements WorkspacePanel {
                 label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).filter(style -> style.toString().equals(label))
                         .findFirst().ifPresent(style -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, null, style, null))),
                 "Chartstil > " + now.style()));
+        choices.addAll(view.trend().choices("Chart-Einstellungen"));
         choices.addAll(view.events().choices());
         return choices;
     }
@@ -296,6 +298,7 @@ final class ChartPanel implements WorkspacePanel {
         if (on) {
             if (timeframes == null) {
                 timeframes = new MultiTimeframeView(context.overview(), context.connection());
+                timeframes.trend().setRecords(new demo.ui.fx.chart.TrendRecords(context.research()));
                 timeframes.setViewSwitch(new TimeframeSwitch(analysis), view.viewSwitchX());
                 root.getChildren().add(timeframes);
             }

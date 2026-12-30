@@ -86,6 +86,7 @@ final class LabWords {
             session Reaktion am
             move Reaktion %
             two_days Zwei Handelstage
+            underlying Kurs des Basiswerts
             actual Ergebnis
             forecast Erwartung
             previous Vorher

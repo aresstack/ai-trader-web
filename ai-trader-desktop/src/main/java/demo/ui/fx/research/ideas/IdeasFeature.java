@@ -25,6 +25,8 @@ import com.aresstack.aitrader.application.ideas.sources.ReportSource;
 import com.aresstack.aitrader.application.ideas.sources.ScreenerSource;
 import com.aresstack.aitrader.application.ideas.sources.SignalSource;
 import com.aresstack.aitrader.application.ideas.sources.ThesisSource;
+import com.aresstack.aitrader.application.ideas.sources.WorldSource;
+import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -113,6 +115,7 @@ public final class IdeasFeature {
         all.add(new CompanySource(pages));
         all.add(new InsiderSource(pages));
         all.add(new NewsSource(pages));
+        all.add(new WorldSource(() -> services.find(WorldImpact.class)));
         all.add(new FallSource(security -> services.find(PullbackRadar.class)
                 .flatMap(radar -> radar.explain(instruments.find(security).instrument(), PullbackSpan.MONTH))));
         return all;

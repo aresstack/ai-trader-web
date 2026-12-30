@@ -149,7 +149,7 @@
   {
     "window": "insider_trades",
     "purpose": "Zeigt, welche Chefs und Großaktionäre eigene Aktien gekauft oder verkauft haben.",
-    "howto": ["chefs-kaufen", "insider-bewerten", "insider-zeitraum"],
+    "howto": ["chefs-kaufen", "insider-bewerten", "insider-sortieren", "insider-einzelheiten", "verkauf-angekuendigt", "insider-zeitraum"],
     "lesson": "nachrichten/insider-und-analysten",
     "terms": ["Insidergeschäft", "Aktienoptionen"]
   },

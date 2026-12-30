@@ -1,20 +1,19 @@
 package com.aresstack.aitrader.application.briefing;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.insider.InsiderDeals;
+import com.aresstack.aitrader.application.insider.InsiderTally;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.insider.InsiderRecord;
-import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.Set;
 
 /**
  * What others think of a share: the analysts' price targets next to today's price, their advice, and what
@@ -25,10 +24,10 @@ import java.util.Set;
  * @param latest   the newest single call; null when the source lists none
  * @param insiders trades of the insiders; null when the source knows none for this company
  */
-public record OpinionSummary(Targets targets, Advice advice, Call latest, Insiders insiders) {
+public record OpinionSummary(Targets targets, Advice advice, Call latest, InsiderTally insiders) {
     /** Older calls describe another company at another price. */
     private static final int CALL_MONTHS = 12;
-    public static final int INSIDER_MONTHS = 6;
+    private static final int INSIDER_MONTHS = 6;
 
     /** @param currency currency of the targets */
     public record Targets(BigDecimal low, BigDecimal average, BigDecimal high, String currency) {
@@ -76,25 +75,6 @@ public record OpinionSummary(Targets targets, Advice advice, Call latest, Inside
         }
     }
 
-    /**
-     * Executed trades of insiders on their own account.
-     *
-     * @param bought sum of the purchases; null when no purchase states a value
-     * @param sold   sum of the sales; null when no sale states a value
-     */
-    public record Insiders(int buyers, int sellers, BigDecimal bought, BigDecimal sold, String currency, int months) {
-        public String text() {
-            if (buyers == 0 && sellers == 0) return "Keine Insidergeschäfte in " + months + " Monaten";
-            if (sellers == 0) return (buyers == 1 ? "Ein Insider hat" : buyers + " Insider haben") + " gekauft" + sum(bought);
-            if (buyers == 0) return (sellers == 1 ? "Ein Insider hat" : sellers + " Insider haben") + " verkauft" + sum(sold);
-            return "Insider: " + buyers + " gekauft" + sum(bought) + ", " + sellers + " verkauft" + sum(sold);
-        }
-
-        private String sum(BigDecimal value) {
-            return value == null || value.signum() == 0 ? "" : " (" + BriefingText.money(value, currency) + ")";
-        }
-    }
-
     public static OpinionSummary of(AnalystOpinions opinions, List<InsiderRecord> insiderRecords, LocalDate today) {
         return of(opinions, insiderRecords, today, CurrencyRates.none());
     }
@@ -134,35 +114,11 @@ public record OpinionSummary(Targets targets, Advice advice, Call latest, Inside
         return consensus == null || consensus.total() == 0 ? null : new Advice(consensus.buy(), consensus.hold(), consensus.sell());
     }
 
-    private static Insiders insiders(List<InsiderRecord> records, LocalDate today) {
-        if (records == null) return null;
-        Set<String> buyers = new HashSet<>();
-        Set<String> sellers = new HashSet<>();
-        BigDecimal bought = null;
-        BigDecimal sold = null;
-        String currency = "";
-        LocalDate from = today.minusMonths(INSIDER_MONTHS);
-        for (InsiderRecord entry : records) {
-            InsiderTransaction trade = entry.current();
-            if (!trade.type().executedTrade() || trade.derivative() || trade.transactionDate() == null || trade.transactionDate().isBefore(from)) continue;
-            if (currency.isEmpty()) currency = trade.currency();
-            boolean counted = trade.value() != null && trade.currency().equalsIgnoreCase(currency);
-            switch (trade.type()) {
-                case PURCHASE -> {
-                    buyers.add(trade.personKey());
-                    if (counted) bought = bought == null ? trade.value() : bought.add(trade.value());
-                }
-                case SALE -> {
-                    sellers.add(trade.personKey());
-                    if (counted) sold = sold == null ? trade.value() : sold.add(trade.value());
-                }
-                default -> { }
-            }
-        }
-        return new Insiders(buyers.size(), sellers.size(), bought, sold, currency, INSIDER_MONTHS);
+    private static InsiderTally insiders(List<InsiderRecord> records, LocalDate today) {
+        return records == null ? null : InsiderDeals.of(records, today).tally(today.minusMonths(INSIDER_MONTHS), INSIDER_MONTHS + " Monaten");
     }
 
     public boolean isEmpty() {
-        return targets == null && advice == null && latest == null && (insiders == null || insiders.buyers() + insiders.sellers() == 0);
+        return targets == null && advice == null && latest == null && (insiders == null || insiders.isEmpty());
     }
 }

@@ -76,9 +76,9 @@ final class ChartTools {
                         + "Kopf-Schulter-Formationen; nenne dem Nutzer die Farbe (die türkisen). Nimm mit chart_highlight_end und "
                         + "chart_erase wieder weg, was du nicht mehr brauchst, bevor du etwas anderes erklärst. Zeichnungen des "
                         + "Nutzers löschst du nur, wenn er es verlangt.",
-                "chart", "charts", "kerze", "candle", "indikator", "rsi", "macd", "bollinger", "stochastik", "durchschnitt", "gleitend", "pivot",
-                "trendlinie", "trendkanal", "unterstützung", "widerstand", "muster", "formation", "doji", "hammer", "kopf schulter", "dreieck",
-                "fibonacci", "zeichne", "zeichnung", "einzeichnen", "kursverlauf", "chance", "risiko", "stückzahl", "einstieg", "stopp", "kursziel",
+                "chart", "kerze", "candle", "indikator", "rsi", "macd", "bollinger", "stochastik", "durchschnitt", "gleitend", "pivot",
+                "trend", "unterstützung", "widerstand", "muster", "formation", "doji", "hammer", "kopf schulter", "dreieck",
+                "fibonacci", "zeichne", "zeichnung", "blende", "einblend", "ausblend", "volumen", "zoom", "kursverlauf", "chance", "risiko", "stückzahl", "einstieg", "stopp", "kursziel",
                 "im vergleich zu", "vergleich mit", "verglichen mit", "besser als der", "schlechter als der", "stärker als der", "schwächer als der",
                 "als der markt", "als der index", "mit dem index", "gegen den index"));
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the chart window as view_list and view_open give "

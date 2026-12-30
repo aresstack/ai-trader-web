@@ -148,13 +148,13 @@ class TradingDeskDemoRunTest {
 
             demo.ui.fx.trading.PositionsView positions = onFx(() -> new demo.ui.fx.trading.PositionsView(fx.context, fx.workspace));
             fx.show(positions, Theme.DARK, 1100, 700);
-            FxHarness.awaitTrue(() -> onFx(() -> ((javafx.scene.control.TableView<?>) positions.lookup("#positions-table")).getItems().size() == 1));
+            FxHarness.awaitTrue(() -> onFx(() -> positions.lookup("#position-title") != null && positions.lookup(".position-note-title") != null));
             onFx(() -> {
-                javafx.scene.control.TableView<?> table = (javafx.scene.control.TableView<?>) positions.lookup("#positions-table");
-                table.getSelectionModel().select(0);
                 positions.applyCss();
                 positions.layout();
-                assertTrue(text(positions, "#positions-holdings").contains("1.000 Stück"), text(positions, "#positions-holdings"));
+                assertEquals(1, ((Parent) positions.lookup("#positions-list")).getChildrenUnmodifiable().size());
+                assertEquals("1.000 Stück", ((javafx.scene.control.Label) positions.lookup(".position-about")).getText());
+                assertEquals("Läuft nach Plan", ((javafx.scene.control.Label) positions.lookup(".position-note-title")).getText(), "the stop of the plan is a price of the share, not of the warrant");
                 UiPreview.write(positions, "trading-demo-run-positions.png");
                 positions.close();
                 return null;
