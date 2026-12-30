@@ -1,9 +1,12 @@
 package demo.ui.fx.research.alerts;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.alerts.AlertView;
+import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import demo.ui.fx.DemoDesk;
@@ -11,6 +14,8 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.TableColumns;
+import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -22,7 +27,10 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TreeTableCell;
+import javafx.scene.control.TreeTableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.robot.Robot;
@@ -198,7 +206,7 @@ class AlertInputTest {
         onFx(() -> { robot.mouseMove(tag.getX(), tag.getY() + 80); return null; });
         var line = onFx(() -> chart.priceLineTag(alert.id()));
         rightClick(chart, line.getCenterX(), line.getCenterY());
-        choose("Alarm bei " + com.aresstack.aitrader.domain.alerts.AlertText.price(((PriceCondition) desk().find(alert.id()).orElseThrow().condition()).price(), "EUR") + " löschen");
+        choose("Alarm bei " + AlertText.price(((PriceCondition) desk().find(alert.id()).orElseThrow().condition()).price(), "EUR") + " löschen");
         assertTrue(set().isEmpty());
         await("and the line is gone", () -> onFx(() -> chart.priceLineTag(alert.id()) == null));
     }
@@ -247,6 +255,49 @@ class AlertInputTest {
         assertTrue(set().isEmpty());
     }
 
+    @Test void theWatchlistShowsTheNearestAlarmAndAClickSetsOne() throws Exception {
+        open();
+        TreeTableView<?> table = onFx(() -> (TreeTableView<?>) program.stage().getScene().getRoot().lookup("#watchlist-entries"));
+        onFx(() -> {
+            table.getColumns().stream().filter(column -> column.getUserData() == QuoteColumn.ALERT).findFirst()
+                    .ifPresent(column -> TableColumns.on(table).choose(true, column));
+            // As wide as whoever wants more than name and price makes the list.
+            Parent parent = table.getParent();
+            while (!(parent instanceof SplitPane split && split.getOrientation() == Orientation.HORIZONTAL)) parent = parent.getParent();
+            ((SplitPane) parent).setDividerPosition(0, 0.3);
+            return null;
+        });
+        Instrument share = program.instrument("DEMO-A");
+        BigDecimal near = program.price(share).multiply(new BigDecimal("0.98")).setScale(1, java.math.RoundingMode.HALF_UP);
+        desk().add(AlertRequest.below(share, null, near));
+        desk().add(AlertRequest.below(share, null, near.subtract(BigDecimal.TWO)));
+        String said = "unter " + AlertText.price(near) + " +1";
+        await("the nearest of the two is in the list", () -> onFx(() -> cell(table, said).isPresent()));
+        picture("alert-column.png");
+
+        // A click into the empty cell of another security opens the strip for that one.
+        TreeTableCell<?, ?> empty = onFx(() -> cell(table, "").orElseThrow());
+        String name = onFx(() -> empty.getTableRow().lookupAll(".tree-table-cell").stream().map(cell -> ((Labeled) cell).getText())
+                .filter(text -> text != null && text.startsWith("Demo")).findFirst().orElseThrow());
+        onFx(() -> {
+            robot.mouseMove(empty.localToScreen(empty.getWidth() / 2, empty.getHeight() / 2));
+            return null;
+        });
+        Thread.sleep(80);
+        onFx(() -> { robot.mouseClick(MouseButton.PRIMARY); return null; });
+        AlertInput strip = strip();
+        assertEquals(name, onFx(() -> ((MenuButton) strip.lookup("#alert-subject")).getText()));
+        await("a price is proposed", () -> onFx(() -> !field(strip, "price").getText().isBlank()));
+        onFx(() -> { robot.keyPress(KeyCode.ENTER); robot.keyRelease(KeyCode.ENTER); return null; });
+        await("it is set and stands in the cell", () -> onFx(() -> set().size() == 3 && empty.getText() != null && !empty.getText().isEmpty()));
+    }
+
+    /** The cell of the column "Alarm" with this text. */
+    private static Optional<TreeTableCell<?, ?>> cell(TreeTableView<?> table, String text) {
+        return table.lookupAll(".tree-table-cell").stream().filter(TreeTableCell.class::isInstance).<TreeTableCell<?, ?>>map(cell -> (TreeTableCell<?, ?>) cell)
+                .filter(cell -> cell.getTableColumn() != null && cell.getTableColumn().getUserData() == QuoteColumn.ALERT && text.equals(cell.getText())).findFirst();
+    }
+
     private void type(String text) throws Exception {
         for (char one : text.toCharArray()) {
             KeyCode key = one == ',' ? KeyCode.COMMA : KeyCode.getKeyCode(String.valueOf(one));
@@ -265,7 +316,17 @@ class AlertInputTest {
         });
         AlertInput strip = strip();
         await("a price is proposed", () -> onFx(() -> !field(strip, "price").getText().isBlank()));
-        kind(strip, "Veränderung in Prozent");
+        assertTrue(onFx(() -> offers(strip).stream().map(Labeled::getText).noneMatch(offer -> offer.startsWith("in ") || offer.startsWith("morgen"))),
+                "a price is no time of day");
+        kind(strip, "Uhrzeit");
+        onFx(() -> {
+            offers(strip).stream().filter(offer -> offer.getText().equals("in 1 Stunde")).findFirst().orElseThrow().fire();
+            return null;
+        });
+        assertEquals("in 1 Stunde", onFx(() -> field(strip, "when").getText()));
+        assertFalse(onFx(() -> strip.lookup("#alert-set").isDisabled()));
+        picture("alert-strip-time.png");
+        kind(strip, "Veränderung");
         onFx(() -> { field(strip, "percent").setText("3"); return null; });
         assertTrue(onFx(() -> hint(strip)).startsWith("Bei "), onFx(() -> hint(strip)));
         picture("alert-strip-percent.png");

@@ -64,6 +64,27 @@ dort ausschalten wie jeder andere.
 und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
 `profile`.
 
+## Eingabe, Linie, Spalte
+
+Überall, wo ein Wert steht, setzt ein Rechtsklick den Alarm: `AlertActions` hängt „Alarm …“ in das gemeinsame Menü
+der Werte (`InstrumentActions`). Zeigt der Mauszeiger im Chart auf einen Kurs, steht darüber „Alarm bei 48,20 €“
+und setzt ihn sofort. Wer aus einem eigenen Fenster heraus fragen will:
+
+```java
+context.research().find(AlertActions.class).ifPresent(alarme ->
+        alarme.open(knopf, x, y, wert, handelsplatz, kurs));        // wert, handelsplatz, kurs dürfen null sein
+```
+
+- `AlertInput` ist die kleine Eingabe an Ort und Stelle. Was sie fragt, liest sie aus `AlertKind.fields()`; eine neue
+  Art braucht keine eigene Oberfläche. Eine Art, die für den Wert nicht geht, steht grau in der Liste, mit dem Grund
+  aus `unavailable()` in Klammern dahinter.
+- `AlertPreset` nennt Kurse, auf die sich ein Alarm lohnt: Einstand, letztes Hoch und Tief, runde Marken, fünf Prozent.
+  Der beste steht schon im Feld. `AlertPreview` sagt vor dem Setzen, wann der Alarm käme und wie weit es noch ist.
+- `AlertLines` zeichnet jeden Alarm, der an einem Kurs hängt, in alle Charts des Werts (`PriceLines`), auch den, der
+  gerade eingegeben wird. Ziehen ändert ihn, ein Rechtsklick auf die Linie ändert oder löscht ihn. Ausgelöste bleiben
+  zwölf Stunden stehen. Die Schwelle eines Knock-outs liegt im Chart des Basiswerts.
+- `AlertColumn` füllt die Spalte „Alarm“ der Watchlist mit dem nächsten Alarm; ein Klick in die Zelle öffnet die Eingabe.
+
 ## Regeln der Überwachung
 
 - **Nur der Wechsel zählt.** Ein Alarm löst aus, wenn der Kurs die Marke von der anderen Seite erreicht oder

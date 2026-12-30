@@ -117,6 +117,10 @@ public record TimeCondition(Instant when, String title) implements AlertConditio
             return false;
         }
 
+        @Override public boolean takesNote() {
+            return false;
+        }
+
         @Override public AlertCondition read(Map<String, String> settings) {
             return new TimeCondition(time(settings.getOrDefault("when", "")), settings.get("title"));
         }

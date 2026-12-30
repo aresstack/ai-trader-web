@@ -51,6 +51,11 @@ public interface AlertKind {
         return Optional.empty();
     }
 
+    /** Whether a note says more than its own settings do; a reminder consists of words already. */
+    default boolean takesNote() {
+        return true;
+    }
+
     /** Whether it is usually meant for every time, not only for once. */
     default boolean repeats() {
         return false;

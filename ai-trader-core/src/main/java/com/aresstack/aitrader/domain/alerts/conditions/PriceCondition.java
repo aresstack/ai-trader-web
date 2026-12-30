@@ -31,14 +31,16 @@ public record PriceCondition(Side side, BigDecimal price, boolean atClose) imple
 
     /** From which side the price has to come. */
     public enum Side {
-        ABOVE("above", "steigt über"), BELOW("below", "fällt unter"), REACHED("reached", "erreicht");
+        ABOVE("above", "steigt über", "über"), BELOW("below", "fällt unter", "unter"), REACHED("reached", "erreicht", "bei");
 
         final String value;
         final String label;
+        final String word;
 
-        Side(String value, String label) {
+        Side(String value, String label, String word) {
             this.value = value;
             this.label = label;
+            this.word = word;
         }
 
         public String value() {
@@ -48,6 +50,11 @@ public record PriceCondition(Side side, BigDecimal price, boolean atClose) imple
         /** As a verb between name and price: "fällt unter". */
         public String label() {
             return label;
+        }
+
+        /** Before a price: "unter" 98,00 €. */
+        public String word() {
+            return word;
         }
 
         static Side read(String text) {
@@ -102,12 +109,7 @@ public record PriceCondition(Side side, BigDecimal price, boolean atClose) imple
     }
 
     @Override public String text(Alert alert) {
-        String mark = AlertText.price(price, alert.currency());
-        String text = switch (side) {
-            case ABOVE -> "über " + mark;
-            case BELOW -> "unter " + mark;
-            case REACHED -> "bei " + mark;
-        };
+        String text = side.word + " " + AlertText.price(price, alert.currency());
         return atClose ? text + " zum Tagesschluss" : text;
     }
 

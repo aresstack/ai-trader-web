@@ -459,6 +459,8 @@ final class AlertInput extends VBox {
         words.setVisible(!words.getChildren().isEmpty());
         words.setManaged(!words.getChildren().isEmpty());
         if (!timesChosen) times.setWanted(chosen.repeats());
+        note.setVisible(chosen.takesNote());
+        note.setManaged(chosen.takesNote());
         fillSubject();
         if (instrument != null || !chosen.needsInstrument()) searching(false);
         offer(true);
@@ -714,7 +716,7 @@ final class AlertInput extends VBox {
     private AlertRequest request() {
         Instrument about = kind.takesInstrument() ? instrument : null;
         if (about == null && kind.needsInstrument()) throw new IllegalArgumentException("Bitte einen Wert wählen.");
-        AlertRequest request = AlertRequest.of(about, about == null ? null : listing, kind.read(values())).note(note.getText())
+        AlertRequest request = AlertRequest.of(about, about == null ? null : listing, kind.read(values())).note(kind.takesNote() ? note.getText() : "")
                 .repeating(Boolean.TRUE.equals(times.value())).until(until());
         if (request.until() != null && !request.until().isAfter(clock.instant())) throw new IllegalArgumentException("Dieser Tag ist schon vorbei.");
         return request;
