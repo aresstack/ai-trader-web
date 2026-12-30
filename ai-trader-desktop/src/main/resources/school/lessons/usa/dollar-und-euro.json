@@ -6,10 +6,10 @@
   "needs": ["usa/new-york-oder-deutschland"],
   "opening": "Mit einer US-Aktie kaufst du immer zwei Dinge: die Aktie und den Dollar. Und das zweite vergessen die meisten.",
   "steps": [
-    {"say": "Unser Beispiel: Die Aktie kostet hundert Dollar, und ein Euro kostet einen Dollar. Du zahlst also hundert Euro."},
-    {"say": "Dann steigt die Aktie um zehn Prozent auf hundertzehn Dollar. Gleichzeitig wird der Euro teurer und kostet einen Dollar zehn, und du bekommst wieder hundert Euro."},
+    {"say": "Unser Beispiel: Die Aktie kostet hundert Dollar, und ein Euro kostet einen Dollar. Du zahlst also hundert Euro.", "picture": "waehrung.svg"},
+    {"say": "Dann steigt die Aktie um zehn Prozent auf hundertzehn Dollar. Gleichzeitig wird der Euro teurer und kostet einen Dollar zehn, und du bekommst wieder hundert Euro.", "picture": "waehrung.svg"},
     {"ask": "Die Aktie ist zehn Prozent gestiegen und dein Depot steht in Euro bei null. Wer hat das gemacht?", "choices": ["Der Dollar ist gefallen", "Die Bank hat sich verrechnet", "Die Gebühren"], "right": 0, "because": ["Genau. Der Gewinn der Aktie steckt im Wechselkurs fest.", "Nein, sie hat richtig umgerechnet.", "Gebühren wären viel kleiner, dafür müsste der Dollar mitspielen."]},
-    {"say": "Umgekehrt hilft er dir genauso. Steigt die Aktie nicht, aber der Dollar um fünf Prozent, bist du trotzdem im Plus."},
+    {"say": "Umgekehrt hilft er dir genauso. Steigt die Aktie nicht, aber der Dollar um fünf Prozent, bist du trotzdem im Plus.", "picture": "waehrung.svg"},
     {"say": "Für ein paar Tage ist das meistens egal. Für ein paar Monate kann der Dollar mehr bewegen als die Aktie."},
     {"ask": "Du hältst eine US-Aktie seit einem Jahr. Sie steht genau dort, wo du gekauft hast, und du bist sechs Prozent im Plus, warum?", "choices": ["Der Dollar ist gegen den Euro gestiegen", "Die Dividende", "Eine Aktie steigt nie ohne Grund"], "right": 0, "because": ["Richtig. Verdient hat hier die Währung.", "Sie kann etwas dazugegeben haben, sechs Prozent aus der Dividende sind aber selten.", "In Dollar gerechnet ist sie ja gar nicht gestiegen."]},
     {"say": "Dagegen kannst du dich absichern, das heißt dann währungsgesichert. Es kostet Geld und lohnt sich nur, wenn du es wirklich brauchst."},

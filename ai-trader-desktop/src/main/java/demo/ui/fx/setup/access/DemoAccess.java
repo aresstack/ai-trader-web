@@ -1,17 +1,19 @@
 package demo.ui.fx.setup.access;
 
-import demo.ui.fx.setup.access.AccessState.Kind;
-
 import java.util.Optional;
 
 /** An access of the demo that no other part of it knows: nothing is asked and nothing is kept; whatever is entered works. */
 final class DemoAccess extends Access {
     private final AccessState entered;
-    private volatile AccessState now = AccessState.of(Kind.MISSING);
+    private volatile AccessState now;
 
-    /** @param entered the state once something was entered */
-    DemoAccess(Offer offer, AccessState entered) {
+    /**
+     * @param first   the state at the start
+     * @param entered the state once something was entered
+     */
+    DemoAccess(Offer offer, AccessState first, AccessState entered) {
         super(offer);
+        this.now = first;
         this.entered = entered;
     }
 

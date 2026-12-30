@@ -3,11 +3,15 @@ package demo.ui.fx.informer;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.HouseComparison;
+import com.aresstack.aitrader.domain.HouseRecord;
 import com.aresstack.aitrader.domain.InfoSection;
+import com.aresstack.aitrader.domain.OtherCall;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.Trend;
 import org.junit.jupiter.api.Test;
@@ -80,6 +84,28 @@ class JsonSecurityInfoStoreTest {
         store.appendAnalysts(failed);
         assertEquals("Seite nicht erreichbar", store.latestAnalysts("DE0007164600").orElseThrow().error());
         assertEquals(2, store.analystHistory("DE0007164600").size());
+    }
+
+    @Test void keepsTheReportsOfAShareAndWhatIsKnownOfTheHouses(@TempDir Path directory) {
+        JsonSecurityInfoStore store = new JsonSecurityInfoStore(directory);
+        Instant read = Instant.parse("2026-12-30T05:30:00Z");
+        HouseRecord house = new HouseRecord("Demo Bank", 99, new BigDecimal("51.51"), List.of(
+                new OtherCall(LocalDate.of(2026, 12, 9), "Muster", "DE0000000002", AnalystRating.Recommendation.BUY, new BigDecimal("400"), "EUR", "Demo Bank belässt Muster", "https://example.test/2"),
+                new OtherCall(null, "", "", null, null, "", "Demo Bank sagt et..", "")), read);
+        AnalystReport newer = new AnalystReport("Demo Bank hebt Beispiel", "Ein Text\nmit zwei Absätzen.", "Rechtliches", "DEMO BANK AG", LocalDate.of(2026, 12, 14), LocalTime.of(5, 30), house, read);
+        AnalystReport older = new AnalystReport("Demo Haus senkt Beispiel", "Ein Text.", "", "", LocalDate.of(2026, 11, 2), null, null, read);
+        assertTrue(store.reports("DE0000000001").isEmpty());
+        store.keepReport("DE0000000001", older);
+        store.keepReport("de0000000001", newer);
+        store.keepReport("DE0000000001", newer);
+        store.keepHouses(new HouseComparison(List.of(house, new HouseRecord("Demo Haus", null, new BigDecimal("40"), List.of(), read)), "So zählt der Anbieter."));
+
+        JsonSecurityInfoStore again = new JsonSecurityInfoStore(directory);
+        assertEquals(List.of(newer, older), again.reports("DE0000000001"), "newest first, every field, each report once");
+        assertEquals(List.of(house, new HouseRecord("Demo Haus", null, new BigDecimal("40"), List.of(), read)), again.houses().houses());
+        assertEquals("So zählt der Anbieter.", again.houses().explanation());
+        assertTrue(again.reports("DE0000000002").isEmpty());
+        assertTrue(again.latestAnalysts("DE0000000001").isEmpty(), "a report is no list of ratings");
     }
 
     private static SecurityFundamentals snapshot(Instant at, String kgv) {

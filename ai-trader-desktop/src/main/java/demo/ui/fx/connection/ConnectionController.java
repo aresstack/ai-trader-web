@@ -79,7 +79,7 @@ public final class ConnectionController implements AutoCloseable {
 
     public void connect() {
         if (closed || state() != State.DISCONNECTED) return;
-        execute(State.CONNECTING, "Anmeldung abschließen und gegebenenfalls photoTAN am Handy freigeben. Im Headless-Modus erscheint kein Browserfenster.", session::connect);
+        execute(State.CONNECTING, "Gib die photoTAN am Handy frei, sobald sie kommt. Öffnet sich ein Browserfenster, melde dich dort an.", session::connect);
     }
 
     /** Deliberate disconnect; also cancels a running recovery. */

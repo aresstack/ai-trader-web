@@ -9,10 +9,13 @@ import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.HouseRecord;
 import com.aresstack.aitrader.domain.InfoSection;
+import com.aresstack.aitrader.domain.OtherCall;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.Trend;
 
@@ -23,6 +26,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -98,11 +102,14 @@ public final class CompanyTools {
                 arguments -> DeskToolResult.text(company(asked(arguments), number(arguments, "years", YEARS)))));
         toolbox.register(new DeskTool("data_analysts",
                 "What analysts say about a share: how many recommend buying, holding or selling, the single ratings with "
-                        + "house, day and price target, and the average target. The single ratings come from the comdirect "
+                        + "house, day and price target, and the average target. Next to a house stands how many of its forecasts "
+                        + "for all shares came true so far, and the house that was right most often comes first; weigh the "
+                        + "opinions by that. Name a house to read why it says so. The single ratings come from the comdirect "
                         + "customer area and need the user's login; without it you get the counts another source gives, or the "
                         + "reason why there are none.",
-                List.of(security),
-                arguments -> DeskToolResult.text(analysts(asked(arguments)))));
+                List.of(security, new DeskTool.Parameter("house", "A bank or research house from the list, e.g. RBC: gives the reason behind its newest "
+                        + "call, its hit rate and its latest calls on other shares.", DeskTool.Kind.TEXT, false)),
+                arguments -> DeskToolResult.text(analysts(asked(arguments), arguments.get("house") == null ? "" : arguments.get("house").toString().strip()))));
     }
 
     /** Older conversations name the share by {@code symbol}. */
@@ -176,7 +183,7 @@ public final class CompanyTools {
 
     private static void figures(StringBuilder text, SecurityFundamentals snapshot, int years) {
         List<String> periods = snapshot.periods();
-        List<String> annual = periods.stream().filter(period -> period.matches("(19|20)\\d{2}.*")).sorted(java.util.Comparator.reverseOrder()).toList();
+        List<String> annual = periods.stream().filter(period -> period.matches("(19|20)\\d{2}.*")).sorted(Comparator.reverseOrder()).toList();
         long estimates = annual.stream().filter(period -> period.endsWith("e")).count();
         List<String> shown = new ArrayList<>(annual.stream().limit(years + estimates).toList());
         table(text, "Geschäftsjahre. " + NUMBER_ORDER, snapshot, List.copyOf(shown));
@@ -255,7 +262,7 @@ public final class CompanyTools {
         return row.stream().filter(figure -> figure.kind() == FundamentalFigure.Kind.CURRENT).findFirst()
                 .or(() -> label.equals(FigureNames.REVENUE) || label.equals(FigureNames.EARNINGS_PER_SHARE) ? Optional.empty()
                         : row.stream().filter(figure -> figure.period().startsWith("Q")).findFirst())
-                .or(() -> row.stream().max(java.util.Comparator.comparing(FundamentalFigure::period))).orElse(null);
+                .or(() -> row.stream().max(Comparator.comparing(FundamentalFigure::period))).orElse(null);
     }
 
     private static String ratio(FundamentalFigure sum, FundamentalFigure shares) {
@@ -333,7 +340,7 @@ public final class CompanyTools {
 
     // ── Analysts ───────────────────────────────────────────────
 
-    String analysts(String asked) {
+    String analysts(String asked, String house) {
         SecurityLookup.Answer answer = lookup.find(asked);
         if (!answer.found()) return unknown(asked, answer);
         SecurityLookup.Security security = answer.security();
@@ -351,6 +358,9 @@ public final class CompanyTools {
                         + (information.authenticated() ? "; die Seite hat die Anmeldung nicht angenommen." : ". Der Nutzer ist gerade nicht angemeldet.")
                         + (snapshot.error() == null ? "" : " " + snapshot.error())
                         : nothing(snapshot == null ? null : snapshot.error(), read.problem(), "Analystenbewertungen")).append('\n');
+            } else if (!house.isEmpty() && !snapshot.ratings().isEmpty()) {
+                report(text, security.isin(), snapshot, house);
+                return text.toString().stripTrailing();
             } else {
                 text.append("Quelle: ").append(snapshot.source()).append(", gelesen ").append(moment(snapshot.collectedAt())).append('\n');
                 if (read.problem() != null) text.append("Nicht aufgefrischt: ").append(read.problem()).append('\n');
@@ -358,8 +368,7 @@ public final class CompanyTools {
                 snapshot.provider().ifPresent(consensus -> text.append("Urteil laut Quelle: ").append(consensus(consensus)).append('\n'));
                 snapshot.derived().ifPresent(consensus -> text.append("Aus den Einzelbewertungen berechnet: ").append(consensus(consensus)).append('\n'));
                 ratings(text, snapshot);
-                sections(text, snapshot.ratings().isEmpty() ? snapshot.sections()
-                        : snapshot.sections().stream().filter(section -> section.title().equals(AnalystOpinions.REASONS)).toList());
+                if (snapshot.ratings().isEmpty()) sections(text, snapshot.sections());
             }
         }
         String symbol = symbol(security);
@@ -387,16 +396,74 @@ public final class CompanyTools {
 
     private void ratings(StringBuilder text, AnalystOpinions snapshot) {
         if (snapshot.ratings().isEmpty()) return;
+        information.houses().look(snapshot);
         lately(text, snapshot);
-        text.append("Einzelne Bewertungen: Tag | Haus | Urteil | Kursziel\n");
-        for (AnalystRating rating : snapshot.ratings().stream().limit(RATINGS).toList()) {
-            text.append("  ").append(rating.date() == null ? "–" : DAY.format(rating.date())).append(rating.time() == null ? "" : " " + rating.time())
-                    .append(" | ").append(rating.house()).append(" | ").append(advice(rating)).append(" | ").append(target(rating));
+        // The newest ones; among them the house that was right most often first, as in the window.
+        List<AnalystRating> shown = snapshot.ratings().stream().sorted(Comparator.comparing(AnalystRating::date, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(RATINGS).sorted(information.houses().ranking()).toList();
+        boolean counted = shown.stream().anyMatch(rating -> rate(rating.house()) != null);
+        text.append("Einzelne Bewertungen").append(counted ? ", das Haus mit der besten Trefferquote zuerst" : "").append(": Tag | Haus | Urteil | Kursziel\n");
+        for (AnalystRating rating : shown) {
+            String rate = rate(rating.house());
+            text.append("  ").append(when(rating.date(), rating.time())).append(" | ").append(rating.house()).append(rate == null ? "" : " (" + rate + ")")
+                    .append(" | ").append(advice(rating)).append(" | ").append(target(rating));
             // The headline repeats what stands in front of it, unless something could not be read from it.
             boolean said = rating.recommendation() != AnalystRating.Recommendation.OTHER && rating.targetPrice() != null && rating.ratingTrend() != Trend.UNKNOWN;
             text.append(rating.note().isEmpty() || said ? "" : " | " + rating.note()).append('\n');
         }
-        if (snapshot.ratings().size() > RATINGS) text.append("  (").append(snapshot.ratings().size() - RATINGS).append(" ältere nicht gezeigt)\n");
+        if (snapshot.ratings().size() > shown.size()) text.append("  (").append(snapshot.ratings().size() - shown.size()).append(" ältere nicht gezeigt)\n");
+        if (counted) text.append(meaning()).append('\n');
+        if (snapshot.authenticated() && information.authenticated() && shown.stream().anyMatch(rating -> !rating.house().isEmpty() && rate(rating.house()) == null)) {
+            text.append("Häuser ohne Trefferquote liest das Programm im Hintergrund nach.\n");
+        }
+    }
+
+    private static String when(LocalDate date, java.time.LocalTime time) {
+        return (date == null ? "–" : DAY.format(date)) + (time == null ? "" : " " + time);
+    }
+
+    /** "51,51 % von 99 Prognosen eingetroffen"; null for a house nobody has read about. */
+    private String rate(String house) {
+        HouseRecord record = information.houses().of(house).orElse(null);
+        if (record == null || record.hitRate() == null) return null;
+        return number(record.hitRate()) + " % von " + (record.forecasts() == null ? "seinen" : record.forecasts()) + " Prognosen eingetroffen";
+    }
+
+    /** What the rate counts, as far as the provider says it, so that nobody makes up a definition. */
+    private String meaning() {
+        String words = information.houses().explanation();
+        return "Die Trefferquote zählt comdirect je Haus über alle Aktien. " + (words.isEmpty() ? "Wann eine Prognose dort als eingetroffen gilt, hat das Programm auf der Seite "
+                + "nicht gefunden; sag das, statt es zu vermuten." : "comdirect erklärt sie so: " + words);
+    }
+
+    /** Why a house says what it says: the report behind its newest call. */
+    private void report(StringBuilder text, String isin, AnalystOpinions snapshot, String house) {
+        String wanted = AnalystHouses.name(house);
+        AnalystRating call = snapshot.ratings().stream().filter(rating -> rating.house().equalsIgnoreCase(wanted) || rating.house().equalsIgnoreCase(house))
+                .max(Comparator.comparing(AnalystRating::date, Comparator.nullsFirst(Comparator.naturalOrder()))).orElse(null);
+        if (call == null) {
+            text.append("„").append(house).append("“ steht nicht in der Liste. Bewertet haben die Aktie: ")
+                    .append(String.join(", ", snapshot.ratings().stream().map(AnalystRating::house).filter(name -> !name.isEmpty()).distinct().toList())).append('\n');
+            return;
+        }
+        text.append(call.house()).append(", ").append(when(call.date(), call.time())).append(": ").append(advice(call)).append(", Kursziel ").append(target(call)).append('\n');
+        if (!call.note().isEmpty()) text.append("Schlagzeile: ").append(call.note()).append('\n');
+        Read<AnalystReport> read = attempt(() -> information.report(isin, call), firstRead);
+        AnalystReport report = read.value();
+        if (report == null) {
+            text.append("Keine Begründung: ").append(read.problem()).append('\n');
+        } else {
+            text.append("Begründung").append(report.source().isEmpty() ? "" : " (Quelle: " + report.source() + ")").append(": ").append(report.text()).append('\n');
+        }
+        String rate = rate(call.house());
+        if (rate != null) text.append(call.house()).append(": ").append(rate).append(". ").append(meaning()).append('\n');
+        List<OtherCall> others = information.houses().of(call.house()).map(HouseRecord::others).orElse(List.of());
+        if (!others.isEmpty()) text.append("Andere Bewertungen dieses Hauses:\n");
+        for (OtherCall other : others) {
+            text.append("  ").append(when(other.date(), null)).append(" | ").append(other.share().isEmpty() ? other.title() : other.share())
+                    .append(other.code().isEmpty() ? "" : " (" + other.code() + ")").append(" | ").append(other.recommendation().label().isEmpty() ? "–" : other.recommendation().label())
+                    .append(other.target() == null ? "" : " | " + number(other.target()) + " " + other.currency()).append('\n');
+        }
     }
 
     /** "Overweight (Kaufen), herabgestuft von Kaufen": the house's own word, what it means and what it was. */
@@ -462,20 +529,24 @@ public final class CompanyTools {
             if (event instanceof SecurityInformation.Event.Failed failed && failed.isin().equals(isin) && failed.what().equals(what)) failure.set(failed.message());
         });
         try {
-            T value = CompletableFuture.supplyAsync(refresh, worker)
-                    .get((kept.isPresent() ? readAgain : firstRead).toMillis(), TimeUnit.MILLISECONDS);
-            if (value == null) return new Read<>(null, "wird gerade gelesen, frag in einer halben Minute noch einmal");
-            return new Read<>(value, failure.get());
-        } catch (TimeoutException slow) {
-            return new Read<>(kept.orElse(null), "wird noch gelesen, frag in einer halben Minute noch einmal");
-        } catch (ExecutionException failed) {
-            Throwable cause = failed.getCause() == null ? failed : failed.getCause();
-            return new Read<>(kept.orElse(null), message(cause));
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return new Read<>(kept.orElse(null), "Abruf abgebrochen");
+            Read<T> read = attempt(refresh, kept.isPresent() ? readAgain : firstRead);
+            return read.value() == null ? new Read<>(kept.orElse(null), read.problem()) : new Read<>(read.value(), failure.get());
         } finally {
             listening.close();
+        }
+    }
+
+    private <T> Read<T> attempt(Supplier<T> reading, Duration patience) {
+        try {
+            T value = CompletableFuture.supplyAsync(reading, worker).get(patience.toMillis(), TimeUnit.MILLISECONDS);
+            return new Read<>(value, value == null ? "wird gerade gelesen, frag in einer halben Minute noch einmal" : null);
+        } catch (TimeoutException slow) {
+            return new Read<>(null, "wird noch gelesen, frag in einer halben Minute noch einmal");
+        } catch (ExecutionException failed) {
+            return new Read<>(null, message(failed.getCause() == null ? failed : failed.getCause()));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return new Read<>(null, "Abruf abgebrochen");
         }
     }
 

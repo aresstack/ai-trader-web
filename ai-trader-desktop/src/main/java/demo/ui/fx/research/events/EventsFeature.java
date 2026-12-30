@@ -31,8 +31,8 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.ResearchSetup;
-import demo.ui.fx.research.ResearchViews;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.sources.SourceCatalog;
 import javafx.beans.value.ObservableValue;
@@ -121,27 +121,20 @@ public final class EventsFeature {
         }
         // A warning in an order needs the dates before anybody has looked at the calendar; the start of the program goes first.
         desk.upkeep().start(demo ? Duration.ZERO : Duration.ofSeconds(15));
+        EventChoices choices = new EventChoices(setup.folder("events").resolve("view.properties"));
         setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
-            EventCalendarView view = new EventCalendarView(context, workspace);
+            EventCalendarView view = new EventCalendarView(desk, choices, workspace);
             return new WorkspacePanel() {
                 @Override public Node node() { return view; }
                 @Override public ObservableValue<String> title() { return view.titleProperty(); }
                 @Override public boolean needsInstrument() { return false; }
+                @Override public Presentable presentable() { return view.presentable(); }
                 @Override public void apply(PanelState panelState) { }
                 @Override public void selectionChanged(Selection selection) { view.show(selection == null ? null : selection.instrument()); }
                 @Override public void close() { view.close(); }
             };
         });
-        setup.views().section("events", "Ereignisse", 200, (context, workspace) -> {
-            EventCalendarView view = new EventCalendarView(context, workspace);
-            view.setPrefHeight(300);
-            view.showOwnOnly();
-            return new ResearchViews.Section() {
-                @Override public Node node() { return view; }
-                @Override public void show(Selection selection) { view.show(selection == null ? null : selection.instrument()); }
-                @Override public void close() { view.close(); }
-            };
-        });
+        setup.views().section("events", "Termine", 200, (context, workspace) -> new EventSection(desk));
     }
 
     /** What the program reads for the real calendar. */

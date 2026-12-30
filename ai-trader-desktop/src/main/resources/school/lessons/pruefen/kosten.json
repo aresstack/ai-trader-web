@@ -5,7 +5,7 @@
   "advisor": "forschung",
   "opening": "Ein halbes Prozent je Handel klingt nach nichts. Über ein Jahr kann es deine ganze Arbeit auffressen.",
   "steps": [
-    {"say": "Nehmen wir an, Kaufen und Verkaufen kosten dich zusammen ein halbes Prozent. Bei einem Geschäft im Monat sind das sechs Prozent im Jahr, bei zwei in der Woche mehr als fünfzig."},
+    {"say": "Nehmen wir an, Kaufen und Verkaufen kosten dich zusammen ein halbes Prozent. Bei einem Geschäft im Monat sind das sechs Prozent im Jahr, bei zwei in der Woche mehr als fünfzig.", "picture": "kosten-im-jahr.svg"},
     {"say": "So viel musst du erst einmal verdienen, bevor für dich etwas übrig bleibt. Kaum eine Regel schafft das."},
     {"ask": "Regel eins gewinnt im Schnitt ein Prozent je Geschäft, Regel zwei gewinnt zwei Zehntel und handelt zehnmal so oft. Beide kosten ein halbes Prozent, welche nimmst du?", "choices": ["Regel eins", "Regel zwei, sie gewinnt öfter", "Beide sind gleich gut"], "right": 0, "because": ["Genau. Dort bleibt jedes Mal ein halbes Prozent übrig, bei Regel zwei zahlst du jedes Mal drauf.", "Vor Kosten ja. Danach verliert sie bei jedem Geschäft, und das zehnmal so oft.", "Zieh die Kosten ab. Dann ist die eine im Plus und die andere im Minus."]},
     {"say": "Drei Kosten hat jedes Geschäft: die Gebühr, die Spanne und den kleinen Rutsch. Der Rutsch ist der Unterschied zwischen dem Kurs, den du gesehen hast, und dem, den du bekommst."},

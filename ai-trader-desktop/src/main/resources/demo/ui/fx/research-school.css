@@ -99,3 +99,21 @@
 .school .loss-table { -fx-spacing: 4; -fx-padding: 8 0 0 0; }
 .school .loss-row { -fx-spacing: 9; -fx-alignment: center-left; }
 .school .loss-bar { -fx-background-color: -at-accent; -fx-background-radius: 2; -fx-min-height: 9; -fx-max-height: 9; -fx-opacity: 0.75; }
+
+/* ── A lesson that runs: what it adds to the card, and its bar ── */
+.school.on-card { -fx-background-color: transparent; -fx-spacing: 10; -fx-cursor: default; }
+.school .task-help { -fx-spacing: 7; }
+.school .task-done { -fx-font-size: 13px; -fx-font-weight: bold; -fx-graphic-text-gap: 6; }
+.school .task-done .icon { -fx-stroke: -at-accent; }
+.school .lesson-end { -fx-spacing: 14; -fx-padding: 2 0 2 0; }
+.school.on-card .question-card { -fx-spacing: 6; }
+.school.lesson-bar {
+    -fx-background-color: -at-surface-raised; -fx-padding: 6 12 6 12; -fx-spacing: 14;
+    -fx-border-color: -at-accent transparent transparent transparent; -fx-border-width: 2 0 0 0;
+}
+.school .lesson-bar-title { -fx-font-size: 13px; -fx-font-weight: bold; }
+.school .lesson-progress { -fx-background-color: -at-active; -fx-background-radius: 2; -fx-min-height: 4; -fx-max-height: 4; }
+.school .lesson-progress-done { -fx-background-color: -at-accent; -fx-background-radius: 2; -fx-min-height: 4; -fx-max-height: 4; }
+.school .icon-button.lesson-ready { -fx-background-color: -at-accent; }
+.school .icon-button.lesson-ready .icon { -fx-stroke: white; }
+.school .icon-button.lesson-ready:hover { -fx-background-color: derive(-at-accent, 12%); }

@@ -6,9 +6,9 @@
   "needs": ["derivate/optionsschein-verstehen"],
   "opening": "Ein Optionsschein wird jeden Tag ein bisschen weniger wert, auch wenn die Aktie stillsteht. Ich zeige dir, wie viel.",
   "steps": [
-    {"say": "Der Zeitwert ist der Preis für die Chance, dass noch etwas passiert. Je weniger Zeit bleibt, desto weniger ist diese Chance wert."},
-    {"say": "Nehmen wir einen Call, Aktie und Basispreis bei hundert Euro. Mit sechs Monaten Laufzeit kostet er neunundachtzig Cent, mit drei Monaten zweiundsechzig."},
-    {"say": "Mit einem Monat sind es noch fünfunddreißig Cent. Die Aktie hat sich in der ganzen Zeit keinen Cent bewegt."},
+    {"say": "Der Zeitwert ist der Preis für die Chance, dass noch etwas passiert. Je weniger Zeit bleibt, desto weniger ist diese Chance wert.", "picture": "zeitwert.svg"},
+    {"say": "Nehmen wir einen Call, Aktie und Basispreis bei hundert Euro. Mit sechs Monaten Laufzeit kostet er neunundachtzig Cent, mit drei Monaten zweiundsechzig.", "picture": "zeitwert.svg"},
+    {"say": "Mit einem Monat sind es noch fünfunddreißig Cent. Die Aktie hat sich in der ganzen Zeit keinen Cent bewegt.", "picture": "zeitwert.svg"},
     {"say": "Das Schmelzen wird also schneller. Der erste Monat kostet acht Cent, der letzte fünfunddreißig."},
     {"ask": "Die Aktie bleibt genau stehen. In welchem Monat verliert ein Schein mit sechs Monaten Laufzeit am meisten?", "choices": ["Im letzten", "Im ersten", "In jedem gleich viel"], "right": 0, "because": ["Genau. Dann bleibt kaum noch Zeit für eine Bewegung, und der Rest der Hoffnung löst sich auf.", "Am Anfang ist noch viel Zeit übrig, da fällt ein Monat weniger ins Gewicht.", "Das wäre bequem. Der Verlust wird aber zum Ende hin immer größer."]},
     {"say": "Dieser Verlust pro Tag hat einen Namen: Theta. Bei unserem Schein ist es am Anfang ein viertel Cent am Tag."},

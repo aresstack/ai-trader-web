@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="16" y1="186" x2="216" y2="186" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="16" y="24" font-size="15" font-weight="bold">Outperformance</text>
+  <polyline points="16,186 216,38" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="16,186 78.5,139.8 170.2,38" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="78.5" cy="139.8" r="4.5" stroke="none"/>
+  <text x="86.5" y="159.8" font-size="14">Basispreis</text>
+  <text x="16" y="212" font-size="14"><tspan x="16">über dem Basispreis</tspan><tspan x="16" dy="16.8">anderthalbmal so schnell</tspan></text>
+  <line x1="252" y1="186" x2="452" y2="186" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="252" y="24" font-size="15" font-weight="bold">Bandbreite, auch Sprint</text>
+  <polyline points="252,186 452,38" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="252,186 314.5,139.8 377,47.2 452,47.2" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="314.5" cy="139.8" r="4.5" stroke="none"/>
+  <text x="322.5" y="159.8" font-size="14">Basispreis</text>
+  <text x="252" y="212" font-size="14"><tspan x="252">bis zum Cap doppelt so</tspan><tspan x="252" dy="16.8">schnell, dann ist Schluss</tspan></text>
+  <circle cx="377" cy="47.2" r="4.5" fill="#d98a2b" stroke="none"/>
+  <text x="369" y="49.2" font-size="14" text-anchor="end">Cap</text>
+  <line x1="16" y1="256" x2="40" y2="256" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5"/>
+  <text x="46" y="261" font-size="14">Aktie</text>
+  <line x1="252" y1="256" x2="276" y2="256" stroke="#d98a2b" stroke-width="3"/>
+  <text x="282" y="261" font-size="14">Zertifikat</text>
+</svg>
