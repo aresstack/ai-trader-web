@@ -413,6 +413,44 @@ class LabPanelTest {
         assertEquals("Noch nicht gerechnet", empty());
     }
 
+    /** Someone who wrote half a script and looks something up in between goes on where they stopped. */
+    @Test void aScriptThatWasBegunComesBackUntilItHasRun() throws Exception {
+        look(BANK);
+        await("the share in focus", () -> "Demo Bank AG".equals(subject()));
+        press("lab-own");
+        type("mine = 1");
+        press("lab-script");
+        assertTrue(asks());
+        press("lab-ask-moves");
+        room.answers.add(report(table("Weite")));
+        await("the answer", () -> texts().contains("Weite"));
+        press("lab-script");
+        assertEquals(calculations.list().getFirst().code(), code(), "behind an answer stands its own script");
+        press("lab-script");
+
+        press("lab-add");
+        press("lab-own");
+        assertEquals("mine = 1", code());
+        press("lab-run");
+        room.answers.add(report(table("Meins")));
+        await("the own result", () -> texts().contains("Meins"));
+        assertEquals("mine = 1", room.ran.getLast().code());
+        press("lab-add");
+        press("lab-own");
+        assertEquals("", code(), "what has run is kept with its result");
+    }
+
+    @Test void theListSaysWhatItIsForWhileNothingIsChosen() throws Exception {
+        assertEquals("Auswertung", onFx(() -> results().getButtonCell().getText()));
+        assertTrue(onFx(() -> results().isDisabled()));
+        calculate("Der Berater rechnet", "theirs()", report(table("Fremd")));
+        await("the result", () -> texts().contains("Fremd"));
+        assertEquals("1 · Der Berater rechnet", onFx(() -> results().getButtonCell().getText()));
+        press("lab-add");
+        assertEquals("Auswertung", onFx(() -> results().getButtonCell().getText()));
+        assertFalse(onFx(() -> results().isDisabled()));
+    }
+
     /** With a long question in a narrow window its lines follow each other, and nothing sticks out at the side. */
     @Test void theQuestionsFitANarrowWindow() throws Exception {
         look(BANK);

@@ -281,9 +281,10 @@ public final class LabPanel implements WorkspacePanel {
         }
     }
 
-    /** What fills the window; null for nothing yet. */
+    /** What fills the window; null for nothing yet. Where the questions stand already, nothing leads to them. */
     private void display(Node content) {
         for (Node one : List.of(page, questions, empty)) one.setVisible(one == content);
+        add.setDisable(content == questions);
     }
 
     private void busy() {
@@ -432,7 +433,6 @@ public final class LabPanel implements WorkspacePanel {
         boolean own = shown == null || script.isSelected() && !code.getText().equals(shown.code());
         run.setTooltipText(own ? RUN + "  (Strg+Enter)" : AGAIN);
         run.setDisable(calculations.running().isPresent() || asked != null || own && (code.getText().isBlank() || !script.isSelected()));
-        add.setDisable(questions.isVisible());
         delete.setDisable(shown == null);
     }
 
