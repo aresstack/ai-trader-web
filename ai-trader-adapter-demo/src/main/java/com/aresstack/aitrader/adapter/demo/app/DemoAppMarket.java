@@ -79,7 +79,10 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
             market.list(share.company().instrument(), share.company().open(), share.company().halfSpread());
             market.course(share.company().instrument().id(), DemoUsPrices.course(share));
         }
-        for (DemoEtfs.Fund fund : DemoEtfs.all()) market.list(fund.instrument(), fund.open(), "0.02");
+        for (DemoEtfs.Fund fund : DemoEtfs.all()) {
+            market.list(fund.instrument(), fund.open(), "0.02");
+            market.course(fund.instrument().id(), new DemoFundPrices(fund));
+        }
         DemoTodayMarkets.listAt(market);
         // Quarterly figures move the companies of Demo Xetra as they move the American ones.
         for (DemoCompanies.Company company : DemoCompanies.all()) market.shape(company.instrument().id(), DemoReports.course(company.instrument().id()));
