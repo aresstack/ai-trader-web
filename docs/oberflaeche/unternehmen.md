@@ -22,6 +22,7 @@ Einträge im Menü gibt es weiter. Sie öffnen dasselbe Fenster gleich im passen
   Aktien darin. Der gewünschte Reiter ist mit der nächsten Aktie wieder da.
 - Bei einem Schein zeigt das Fenster die Aktie dahinter. Das erledigt der Rahmen des Fensters, siehe
   [Schein und Basiswert](../architecture/schein-und-basiswert.md).
+- Ein Rechtsklick bietet dasselbe wie überall, im Reiter „Analysten“ dazu „Alarm bei neuer Analystenbewertung“.
 - Im schmalen Fenster fallen zuerst die älteren Jahre und die unwichtigeren Spalten weg. Namen und Zahlen werden nie
   abgeschnitten. Was wann weicht, steht in `ColumnPlan` und am Anfang des jeweiligen Reiters.
 
@@ -39,7 +40,7 @@ im Menü des Fensters unter „Sortieren“.
 | Trefferquote | Anteil der eingetroffenen Prognosen des Hauses, daneben klein die Zahl der Prognosen; Häuser ohne Quote stehen beim Sortieren am Ende |
 
 Alte Bewertungen und Häuser mit wenigen Prognosen werden nur blasser. Ihr Platz in der Tabelle ändert sich dadurch nicht.
-Ab wann das gilt, stellt der Nutzer unter Einstellungen, „Informer und Finder“ ein: älter als 6 Monate und weniger als 10
+Ab wann das gilt, stellt der Nutzer unter Einstellungen, „Firmen und Derivate“ ein: älter als 6 Monate und weniger als 10
 Prognosen sind die Vorgaben, beides lässt sich ausschalten. Den Grund nennt der Hinweis an der Zeile.
 
 Aufgeklappt zeigt eine Zeile den Text der Agentur, die Quelle, die Trefferquote und bis zu fünf weitere Analysen des
@@ -53,9 +54,10 @@ getrennt und hinter dem Info-Symbol zu lesen.
   Reiter vorn gehört. `FormerLayouts` übernimmt gespeicherte Arbeitsbereiche mit den alten Fenstern.
 - Was die Reiter sagen, berechnet `application.briefing` ohne Oberfläche: `CompanyFacts`, `CompanyPortrait`,
   `FigureTable`, `Expectations`, `DividendYears`, `PriceSpans`. Reihenfolge und Grenzen der Bewertungen stehen in
-  `application.analysts`: `RatingRow`, `RatingOrder`, `RatingColumn`, `RatingWeight`.
+  `application.analysts`: `RatingRow`, `RatingColumn`, `RatingWeight`; die Reihenfolge ist ein `application.list.ListOrder`.
 - Die Oberfläche liegt in `demo.ui.fx.research.company`. `CompanyWindow` hält die Reiter, `CompanyWork` rechnet im
-  Hintergrund, jeder Reiter ist ein `TabContent`. Eine aufklappbare Liste ist ein `FoldList` aus `Line`s.
+  Hintergrund, jeder Reiter ist ein `TabContent`. Eine aufklappbare Liste ist ein `FoldList` aus `Line`s, ihre Köpfe zum
+  Sortieren ein `SortHead`. Beides benutzt auch das Fenster [Insidergeschäfte](insidergeschaefte.md).
 - Berater lesen den Reiter vorn vollständig und finden jede Zeile der anderen Reiter über ihren Namen
   (`CompanyPresentation`). Zeigt einer auf eine Zeile eines anderen Reiters, kommt dieser nach vorn.
 - `RatingWeight` ist ein Dienst (`ResearchServices.find(RatingWeight.class)`): Wer Bewertungen woanders zeigt oder

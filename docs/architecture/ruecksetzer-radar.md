@@ -36,6 +36,11 @@ Wer eine Liste mit `follow` verfolgt, bekommt dafür laufende Kurse und Gründe,
 bevorzugt. Wer nicht zu sehen ist, schließt deshalb die Verfolgung. Das Fenster tut das, sobald es zehn Sekunden im Hintergrund
 steht. Kommt es zurück, bleiben die alten Zeilen stehen, bis die neue Liste vollständig ist.
 
+**Vor der Anmeldung** zeigt das Fenster, was gespeichert ist, und nennt den Tag dieser Kurse. Wo etwas fehlt, steht der Knopf
+„Anmelden“ (`BankLogin`), und danach geht es ohne weiteren Klick weiter. Der Dienst merkt spätestens nach einer halben Minute,
+dass jemand angemeldet ist oder dass in Watchlist und Depot andere Werte liegen. Sofort merkt er es mit `lookAgain()`, das
+übernimmt `DeskMarkets.follow`.
+
 ## Was gerechnet wird
 
 **Rückgang.** Schlusskurs vor dem Zeitraum gegen den letzten Kurs, in heutigen Aktien (Splits sind herausgerechnet).

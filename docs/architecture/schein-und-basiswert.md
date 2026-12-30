@@ -59,13 +59,18 @@ Wechselkurs aus, wie es um ihn steht. Es ist die einzige Rechnung dafür; Fenste
 ```java
 ProductSituations situations = context.research().find(ProductSituations.class).orElseThrow();
 
-Subscription following = situations.follow(schein, situation -> …);   // sofort, dann höchstens einmal je Sekunde
+Subscription following = situations.follow(schein, situation -> …);   // mit den ersten Kursen, dann höchstens einmal je Sekunde
 ProductSituation now = situations.now(schein);                        // einmal, wartet; nie auf dem JavaFX-Thread
 ProductSituation bought = situations.now(schein, new Holding(stück, Optional.of(kaufkurs)));
 ```
 
 Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst für ein Stück, das man jetzt kauft
 (`holding()` ist dann leer).
+
+Mit langsamen Kursen wartet niemand vor einem leeren Fenster: Fehlt nach einer knappen halben Sekunde noch einer, meldet
+`follow` schon einmal, was ohne Kurse feststeht, also Bedingungen, Restzeit und Bestand (`isLoading()`). Die volle Antwort
+folgt, sobald beide Kurse da sind, spätestens nach fünf Sekunden mit dem, was dann bekannt ist. Findet sich kein
+Handelsplatz für den Schein, etwa ohne Verbindung, wird alle zehn Sekunden wieder gesucht.
 
 | Frage | Antwort in `ProductSituation` |
 |---|---|
@@ -78,11 +83,14 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 | Dasselbe für einen Kauf | `costAt(aktie, tag)`, `underlyingForCost(schein, tag)` |
 
 - Jeder Betrag ist das, was ein Verkauf bringt, also zum Geldkurs. Nur `costAt` und `underlyingForCost` rechnen mit dem
-  Briefkurs. Gebühren sind nicht abgezogen.
+  Briefkurs. Gebühren sind nicht abgezogen. Kauft gerade niemand, gibt es keinen Wert und keinen Gewinn, auch wenn ein
+  Briefkurs da ist.
 - Was nicht bekannt ist, ist leer, und `gap()` sagt in einem Satz, warum.
 - Schläft die Heimatbörse der Aktie oder liefert sie verzögert, zählt der frischeste Kurs eines anderen Handelsplatzes,
   umgerechnet in die Währung des Basispreises (`MarketDataAggregation`). Sonst passten morgens der Kurs des Emittenten
-  und der Schlusskurs aus New York nicht zusammen.
+  und der Schlusskurs aus New York nicht zusammen. Alle Plätze werden gleichzeitig gefragt, höchstens einmal in der Minute,
+  und einer, der nicht antwortet, hält die anderen nicht auf. Die Seite des Scheins wird nur gelesen, wenn kein Platz einen
+  Kurs kennt.
 
 `ProductText` macht daraus Worte, überall dieselben:
 
@@ -166,7 +174,8 @@ Marken der Scheine, die der Nutzer hält, und des Scheins, den er zuletzt angese
 verschwinden die Marken von selbst.
 
 - Basispreis, Höchstbetrag, Barriere oder Knock-out aus den Bedingungen, sofort
-- die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute
+- die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute; fehlen die Kurse für eine
+  Weile, bleibt sie, wo sie war
 - alles, was am Schein selbst als Linie gemeldet ist: Alarm, Order, Einstand, Stopp und Ziel stehen dort, wo die Aktie den
   Schein heute auf diesen Kurs bringt, etwa „Schein: Stopp 1,50 €“. Wer eine Linie meldet, muss dafür nichts tun. Zieht der
   Nutzer sie in der Aktie, bekommt ihre Quelle den Kurs des Scheins zurück; Orders lassen sich dort nicht ziehen.
@@ -179,13 +188,13 @@ Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `Product
 
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 
-Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen) und Insidergeschäfte die Aktie
-dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
-nur in `PanelKind`:
+Wählt der Nutzer einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen), Insidergeschäfte und
+Strategien die Aktie dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie
+arbeitet, steht nur in `PanelKind`:
 
 | Methode | Fenster |
 |---|---|
-| `aboutUnderlying()` | erzählt über das Unternehmen: immer die Aktie |
+| `aboutUnderlying()` | erzählt über das Unternehmen oder prüft Regeln an der Vergangenheit: immer die Aktie |
 | `choosesUnderlying()` | beides ergibt Sinn, der Nutzer wechselt im Titel: der Chart |
 
 Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
@@ -246,7 +255,7 @@ Answer answer = successors.await(situation, Duration.ofSeconds(30));    // warte
 `ProductSwitch` (`domain/product`) vergleicht beide Wege am letzten Tag des alten Scheins, bei Papieren ohne Ende in zwei
 Wochen: `cost()` sind beide Gebühren und die Spanne des neuen Papiers, `kept(aktie)` und `changed(aktie)` das Geld danach,
 `keepingBetter()` die Kurse der Aktie, bei denen Halten mehr bringt. Die Gebühr eines späteren Verkaufs ist nicht enthalten.
-Kennt das Preisverzeichnis keine Gebühr, zählt die übliche Annahme und heißt „geschätzt“. `SwitchText` macht daraus zwei Sätze:
+Kennt die [Preisliste](../domain/gebuehren.md) keine Gebühr, zählt die übliche Annahme und heißt „geschätzt“. `SwitchText` macht daraus zwei Sätze:
 
 > Der Wechsel kostet etwa 16,34 €: 10,00 € Gebühren und 6,34 € Spanne. Halten bringt nur mehr, wenn die Aktie am 22. März
 > über 106,51 € (+6,5 %) steht.
@@ -272,7 +281,7 @@ Nutzers darauf gemeint, ohne Angabe alle, auch die im Übungskonto.
 Mit `show` legt der Berater dem Nutzer die Karte „Lage des Scheins“ auf den Bildschirm. Keines der Werkzeuge füllt eine Order aus.
 
 Im leeren Eingabefeld des Beraterfensters stehen Fragen zu dem Schein, den der Nutzer gerade ansieht, in der Watchlist oder im
-Depot angeklickt oder mit „Berater fragen“ angehängt hat: „Aktie fällt?“ und „Halten oder wechseln?“, bei einem Schein, den er
+Depot doppelt angeklickt oder mit „Berater fragen“ angehängt hat: „Aktie fällt?“ und „Halten oder wechseln?“, bei einem Schein, den er
 nicht hat, „Gibt es Besseres?“. Die Worte richten sich nach dem Papier: Bei einem Put heißt es „Aktie steigt?“, bei einem Turbo auf
 einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit der Frage die Bedingungen und die WKN.
 

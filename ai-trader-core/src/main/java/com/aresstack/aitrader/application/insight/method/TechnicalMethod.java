@@ -30,12 +30,13 @@ import java.util.Optional;
 public final class TechnicalMethod implements AnalysisMethod {
     public static final String ID = "technical_picture";
     private static final int[] HORIZONS = {5, 21, 63, 126, 252};
-    private static final String[] HORIZON_LABELS = {"1 Woche", "1 Monat", "3 Monate", "6 Monate", "12 Monate"};
+    private static final String QUARTER = "3 Monate";
+    private static final String[] HORIZON_LABELS = {"1 Woche", "1 Monat", QUARTER, "6 Monate", "12 Monate"};
     private static final String[] HORIZON_METRICS = {"return_1w", "return_1m", "return_3m", "return_6m", "return_12m"};
 
     @Override public String id() { return ID; }
-    @Override public String version() { return "1.0"; }
-    @Override public String label() { return "Technisches Bild"; }
+    @Override public String version() { return "1.1"; }
+    @Override public String label() { return "Kursbild"; }
     @Override public ReportKind kind() { return ReportKind.TECHNICAL; }
     @Override public Scope scope() { return Scope.SECURITY; }
     @Override public Duration validFor() { return Duration.ofHours(12); }
@@ -62,14 +63,13 @@ public final class TechnicalMethod implements AnalysisMethod {
         List<String> sources = new ArrayList<>();
         Optional<Evidence.Prices> found = run.evidence().prices(security, sessions);
         if (found.isEmpty() || found.get().bars().size() < 2) {
-            sections.add(new ReportSection("Datenlücken", List.of(Finding.gap("Für " + security.name()
-                    + " liegen keine Tageskurse vor. Ohne Anmeldung beim Broker werden nur bereits gespeicherte Kurse gelesen."))));
-            return report(reportId, run, now, null, null, null, sources, "Keine Tageskurse für " + security.name() + ".", sections);
+            sections.add(new ReportSection("Datenlücken", List.of(Finding.gap("Für " + security.name() + " liegen keine Tageskurse vor."))));
+            return report(reportId, run, now, null, null, null, sources, "Es liegen keine Tageskurse vor.", sections);
         }
         Evidence.Prices prices = found.get();
         List<Evidence.Bar> bars = prices.bars();
         sources.add(prices.sourceId());
-        String source = prices.sourceId() + (prices.venue().isBlank() ? "" : " · " + prices.venue());
+        String source = Text.source(prices), currency = prices.currency();
         Evidence.Bar last = bars.get(bars.size() - 1);
         double close = last.close().doubleValue();
         List<Observation> derived = new ArrayList<>();
@@ -81,8 +81,7 @@ public final class TechnicalMethod implements AnalysisMethod {
         }
 
         List<Finding> course = new ArrayList<>();
-        course.add(Finding.fact("Schlusskurs " + Text.number(last.close()) + " " + prices.currency() + " am "
-                + Text.day(last.day()) + ", " + bars.size() + " Handelstage gelesen ab " + Text.day(bars.get(0).day()) + ".", source));
+        course.add(Finding.fact("Schlusskurs " + Text.price(last.close(), currency) + " am " + Text.day(last.day(), now) + ".", source));
         Map<String, Double> returns = new LinkedHashMap<>();
         for (int index = 0; index < HORIZONS.length; index++) {
             if (bars.size() <= HORIZONS[index]) continue;
@@ -92,12 +91,14 @@ public final class TechnicalMethod implements AnalysisMethod {
             returns.put(HORIZON_LABELS[index], change);
             derived.add(derived(security, HORIZON_METRICS[index], change, "%", observed, now));
         }
+        Double quarter = returns.get(QUARTER);
+        if (quarter != null) {
+            Signal way = Text.signal(quarter);
+            course.add(Finding.metric("In 3 Monaten " + (way == Signal.NONE ? "kaum verändert (" + Text.percent(quarter) + ")."
+                    : "um " + Text.size(quarter) + (way == Signal.UP ? " gestiegen." : " gefallen.")), Text.OWN, way));
+        }
         if (!returns.isEmpty()) {
-            StringBuilder text = new StringBuilder("Kursveränderung: ");
-            returns.forEach((label, change) -> text.append(label).append(' ').append(Text.percent(change)).append(", "));
-            Double quarter = returns.get("3 Monate");
-            course.add(Finding.metric(text.substring(0, text.length() - 2) + ".", ID,
-                    quarter == null ? Signal.NONE : quarter > 0 ? Signal.UP : quarter < 0 ? Signal.DOWN : Signal.NONE));
+            course.add(Finding.metric(String.join(", ", returns.entrySet().stream().map(entry -> entry.getKey() + " " + Text.percent(entry.getValue())).toList()) + ".", Text.OWN));
         }
         sections.add(new ReportSection("Kursverlauf", course));
 
@@ -107,31 +108,25 @@ public final class TechnicalMethod implements AnalysisMethod {
         if (average200 != null) {
             double distance = (close / average200 - 1) * 100;
             derived.add(derived(security, "distance_sma200", distance, "%", observed, now));
-            trend.add(Finding.metric("Der Kurs liegt " + Text.percent(distance) + " " + (distance >= 0 ? "über" : "unter")
-                    + " dem Durchschnitt der letzten 200 Handelstage (" + Text.number(average200, 2) + ").", ID,
-                    distance >= 0 ? Signal.UP : Signal.DOWN));
+            trend.add(Finding.metric(place(distance, 200, average200, currency), Text.OWN, Text.signal(distance)));
         } else {
             trend.add(Finding.gap("Für den Durchschnitt der letzten 200 Handelstage reichen " + bars.size() + " Tageskurse nicht."));
         }
         if (average50 != null) {
-            double distance = (close / average50 - 1) * 100;
-            trend.add(Finding.metric("Der Kurs liegt " + Text.percent(distance) + " " + (distance >= 0 ? "über" : "unter")
-                    + " dem Durchschnitt der letzten 50 Handelstage (" + Text.number(average50, 2) + ").", ID));
+            trend.add(Finding.metric(place((close / average50 - 1) * 100, 50, average50, currency), Text.OWN));
             if (average200 != null) {
                 boolean above = average50 >= average200;
-                trend.add(Finding.metric("Der 50-Tage-Durchschnitt liegt " + (above ? "über" : "unter") + " dem 200-Tage-Durchschnitt.",
-                        ID, above ? Signal.UP : Signal.DOWN));
+                trend.add(Finding.metric("Der Durchschnitt der letzten 50 Tage liegt " + (above ? "über" : "unter") + " dem der letzten 200 Tage.",
+                        Text.OWN, above ? Signal.UP : Signal.DOWN));
             }
         }
         List<Evidence.Bar> year = bars.subList(Math.max(0, bars.size() - 252), bars.size());
         double high = year.stream().mapToDouble(bar -> bar.close().doubleValue()).max().orElse(close);
         double low = year.stream().mapToDouble(bar -> bar.close().doubleValue()).min().orElse(close);
         if (high > low) {
-            double position = (close - low) / (high - low) * 100;
-            derived.add(derived(security, "range_position", position, "%", observed, now));
-            trend.add(Finding.metric("Spanne der Schlusskurse der letzten " + year.size() + " Handelstage: "
-                    + Text.number(low, 2) + " bis " + Text.number(high, 2) + "; der Kurs steht bei "
-                    + Text.number(position, 0) + " % dieser Spanne, " + Text.percent((close / high - 1) * 100) + " zum Hoch.", ID));
+            derived.add(derived(security, "range_position", (close - low) / (high - low) * 100, "%", observed, now));
+            trend.add(Finding.metric("In den letzten " + year.size() + " Handelstagen lag der Schlusskurs zwischen " + Text.price(low, "") + " und "
+                    + Text.price(high, currency) + ", jetzt " + (close >= high ? "am Hoch." : Text.size((close / high - 1) * 100) + " unter dem Hoch."), Text.OWN));
         }
         sections.add(new ReportSection("Trend", trend));
 
@@ -139,44 +134,47 @@ public final class TechnicalMethod implements AnalysisMethod {
         Double volatility = volatility(bars, 21);
         if (volatility != null) {
             derived.add(derived(security, "volatility_21d", volatility, "%", observed, now));
-            risk.add(Finding.metric("Schwankung der letzten 21 Handelstage, aufs Jahr gerechnet: "
-                    + Text.number(volatility, 1) + " %.", ID));
+            risk.add(Finding.metric("Schwankung der letzten 21 Handelstage: " + Text.size(volatility) + ", aufs Jahr gerechnet.", Text.OWN));
         }
         Double drawdown = drawdown(year);
-        if (drawdown != null) {
-            risk.add(Finding.metric("Größter Rückgang von einem Hoch innerhalb der letzten " + year.size()
-                    + " Handelstage: " + Text.percent(drawdown) + ".", ID));
+        if (drawdown != null && drawdown < 0) {
+            risk.add(Finding.metric("Größter Rückgang von einem Hoch in den letzten " + year.size() + " Handelstagen: " + Text.size(drawdown) + ".", Text.OWN));
         }
         List<Evidence.Bar> withVolume = bars.subList(Math.max(0, bars.size() - 21), bars.size() - 1).stream()
                 .filter(bar -> bar.volume() != null && bar.volume().signum() > 0).toList();
         if (last.volume() != null && last.volume().signum() > 0 && withVolume.size() >= 10) {
             double usual = withVolume.stream().mapToDouble(bar -> bar.volume().doubleValue()).average().orElse(0);
-            double ratio = last.volume().doubleValue() / usual;
-            risk.add(Finding.metric("Umsatz am letzten Handelstag: das " + Text.number(ratio, 1)
-                    + "-fache des Durchschnitts der " + withVolume.size() + " Tage davor.", ID));
+            risk.add(Finding.metric("Gehandelte Stücke am letzten Handelstag: das " + Text.number(last.volume().doubleValue() / usual, 1)
+                    + "-Fache des Durchschnitts der " + withVolume.size() + " Tage davor.", Text.OWN));
         } else {
-            risk.add(Finding.gap("Die Kursquelle nennt für " + security.name() + " keinen verwertbaren Umsatz."));
+            risk.add(Finding.gap("Für " + security.name() + " ist nicht bekannt, wie viele Stücke gehandelt wurden."));
         }
         sections.add(new ReportSection("Schwankung und Umsatz", risk));
 
         String benchmark = run.parameters().getOrDefault("benchmark", "").strip();
         if (!benchmark.isEmpty()) sections.add(relative(run, benchmark, bars, sessions, sources));
 
-        List<Finding> gaps = new ArrayList<>();
-        long age = ChronoUnit.DAYS.between(last.day(), LocalDate.ofInstant(now, ZoneOffset.UTC));
+        long age = ChronoUnit.DAYS.between(last.day(), Text.today(now));
         if (age > 5) {
-            gaps.add(Finding.gap("Der letzte Tageskurs ist vom " + Text.day(last.day()) + " und damit " + age
-                    + " Tage alt. Neuere Kurse kommen erst mit einer Verbindung zum Broker."));
+            sections.add(new ReportSection("Datenlücken", List.of(Finding.gap("Der letzte Tageskurs von " + security.name() + " ist vom "
+                    + Text.day(last.day(), now) + " und damit " + age + " Tage alt."))));
         }
-        if (!gaps.isEmpty()) sections.add(new ReportSection("Datenlücken", gaps));
         run.record().accept(derived);
 
-        StringBuilder summary = new StringBuilder(security.name()).append(": Schlusskurs ").append(Text.number(last.close()))
-                .append(' ').append(prices.currency()).append(" am ").append(Text.day(last.day()));
-        if (returns.containsKey("3 Monate")) summary.append(", 3 Monate ").append(Text.percent(returns.get("3 Monate")));
-        if (average200 != null) summary.append(", ").append(close >= average200 ? "über" : "unter").append(" dem 200-Tage-Durchschnitt");
+        StringBuilder summary = new StringBuilder("Schlusskurs ").append(Text.price(last.close(), currency)).append(" am ").append(Text.day(last.day(), now));
+        if (quarter != null) summary.append(", in 3 Monaten ").append(Text.percent(quarter));
+        if (average200 != null) {
+            Signal side = Text.signal((close / average200 - 1) * 100);
+            summary.append(side == Signal.UP ? ", über dem" : side == Signal.DOWN ? ", unter dem" : ", nahe am").append(" Durchschnitt der letzten 200 Tage");
+        }
         summary.append('.');
         return report(reportId, run, now, bars.get(0).day(), last.day(), observed, sources, summary.toString(), sections);
+    }
+
+    private static String place(double distance, int days, double average, String currency) {
+        String mean = " dem Durchschnitt der letzten " + days + " Handelstage (" + Text.price(average, currency) + ").";
+        return Text.signal(distance) == Signal.NONE ? "Der Kurs liegt nahe an" + mean
+                : "Der Kurs liegt " + Text.size(distance) + (distance > 0 ? " über" : " unter") + mean;
     }
 
     private ReportSection relative(Run run, String benchmark, List<Evidence.Bar> bars, int sessions, List<String> sources) {
@@ -194,10 +192,9 @@ public final class TechnicalMethod implements AnalysisMethod {
             double own = change(bars, days);
             double theirs = change(base, days);
             double lead = own - theirs;
-            findings.add(Finding.metric("Über " + HORIZON_LABELS[index] + " " + Text.percent(own) + " gegenüber "
-                    + Text.percent(theirs) + " beim Vergleichswert " + benchmark + ": "
-                    + (lead >= 0 ? "Vorsprung " : "Rückstand ") + Text.number(Math.abs(lead), 1) + " Prozentpunkte.", ID,
-                    index == 2 ? (lead >= 0 ? Signal.UP : Signal.DOWN) : Signal.NONE));
+            findings.add(Finding.metric(HORIZON_LABELS[index] + " " + Text.percent(own) + ", der Vergleichswert " + benchmark + " " + Text.percent(theirs) + ": "
+                    + (lead >= 0 ? "Vorsprung " : "Rückstand ") + Text.number(Math.abs(lead), 1) + " Prozentpunkte.", Text.OWN,
+                    index == 2 ? Text.signal(lead) : Signal.NONE));
         }
         if (findings.isEmpty()) findings.add(Finding.gap("Für einen Vergleich mit " + benchmark + " reichen die Tageskurse nicht."));
         return new ReportSection("Vergleich", findings);

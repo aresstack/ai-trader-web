@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.product.ProductText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.dnd.InstrumentDrag;
@@ -22,6 +23,7 @@ import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.ObservableMap;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -37,6 +39,8 @@ import javafx.scene.text.TextAlignment;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What every window that shows an instrument has in common (chart, quotes, venues, depth, Time &amp; Sales,
@@ -52,8 +56,8 @@ import java.util.List;
  * {@link ShownInstrument}; the title names both.
  */
 final class InstrumentPanelFrame implements WorkspacePanel {
-    static final String SEARCH_HINT = "Instrument für dieses Fenster suchen, Enter nimmt den besten Treffer. "
-            + "Es lässt sich auch aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
+    static final String SEARCH_HINT = "Wertpapier für dieses Fenster suchen, Enter nimmt den besten Treffer. "
+            + "Es lässt sich auch aus Watchlist, Suche, Index oder Depot hierher ziehen.";
     static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
     static final String LOOKING_UP = "Der Basiswert wird nachgeschlagen.";
     private static final double QUESTION_WIDTH = 320;
@@ -71,6 +75,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private final InstrumentTitle lead;
     /** The instrument by its name and the kind of window; the bar itself shows the code instead of the name. */
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
+    private final ReadOnlyStringWrapper name;
     private final WatchlistStar star;
     /** What the panel tells about: the instrument chosen, or the share behind it. */
     private final ShownInstrument shown;
@@ -115,7 +120,11 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         CompactInstrumentSearch search = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
         search.field().setTooltip(new Tooltip(SEARCH_HINT));
         overview = context.overview();
-        lead = new InstrumentTitle(state, workspace, search, overview::asKnown, links, instrument -> assign(InstrumentTransfer.of(instrument)));
+        name = new ReadOnlyStringWrapper(state.kind().label());
+        lead = new InstrumentTitle(new WindowChain(state, workspace, overview::asKnown), new ScopeChips(state, workspace, panel.outOfScope()),
+                search, overview::asKnown, links, instrument -> assign(InstrumentTransfer.of(instrument)));
+        lead.code().setId("instrument-code-" + state.panelId());
+        lead.chips().text().addListener((observable, before, text) -> showTitle());
 
         star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
         swap.setId("product-swap-" + state.panelId());
@@ -176,6 +185,10 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         return lead;
     }
 
+    @Override public ObservableValue<String> titleName() {
+        return name.getReadOnlyProperty();
+    }
+
     @Override public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();
         items.add(star.menuItem());
@@ -192,6 +205,18 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         if (state.kind() == PanelKind.CHART) controls.add(PanelHeader.alsoInMenu(star.button()));
         controls.addAll(panel.headerControls());
         return controls;
+    }
+
+    @Override public Node headerCentre() {
+        return panel.headerCentre();
+    }
+
+    @Override public List<Node> titleControls() {
+        return panel.titleControls();
+    }
+
+    @Override public Node titleCard() {
+        return panel.titleCard();
     }
 
     @Override public void refresh() {
@@ -227,18 +252,42 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         context.research().find(ProductLines.class).ifPresent(lines -> lines.look(selection.instrument()));
     }
 
+    /** For a window whose content can also be narrowed, such as the news. */
+    @Override public void scopeChanged(MarketScope scope) {
+        panel.scopeChanged(scope);
+        lead.chips().show(scope);
+    }
+
+    @Override public ObservableMap<MarketScope.Part, String> outOfScope() {
+        return panel.outOfScope();
+    }
+
     /** Names the instrument, also one the window still waits for after a start before the login. */
     private void showInstrument() {
-        Instrument instrument = selection != null ? selection.instrument()
-                : workspace.instrument(state.selectionGroup()).orElse(null);
+        Instrument instrument = instrument();
         shown.expect(instrument);
         lead.show(instrument);
-        String behind = shown.behind() == null ? "" : overview.commonName(shown.behind());
+        String behind = behind();
         lead.about(behind, behind.isEmpty() ? "" : behind + ", Basiswert von " + ProductText.brief(shown.link()));
-        title.set(WindowTitle.text(instrument == null ? "" : overview.commonName(instrument), WindowTitle.about(state.kind().label(), behind)));
+        showTitle();
         question.show(shown.open() ? shown.link() : null);
         if (state.kind().choosesUnderlying()) swap.show(shown.product() ? shown.link() : null, state.showsUnderlying());
         showEmptyState();
+    }
+
+    private Instrument instrument() {
+        return selection != null ? selection.instrument() : workspace.instrument(state.selectionGroup()).orElse(null);
+    }
+
+    /** The name of the share behind the product while the window shows that one, else nothing. */
+    private String behind() {
+        return shown.behind() == null ? "" : overview.commonName(shown.behind());
+    }
+
+    private void showTitle() {
+        Instrument instrument = instrument();
+        title.set(WindowTitle.text(Stream.of(instrument == null ? "" : overview.commonName(instrument), lead.chips().text().get())
+                .filter(part -> !part.isEmpty()).collect(Collectors.joining(", ")), WindowTitle.about(name.get(), behind())));
     }
 
     /** In a chart the user changes between the prices of the share and those of the product. */

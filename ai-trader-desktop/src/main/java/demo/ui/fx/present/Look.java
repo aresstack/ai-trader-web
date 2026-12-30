@@ -417,6 +417,11 @@ final class Look {
                 .map(grid -> new Stagehand.Selected(grid.selected() + 1, grid.row(grid.selected())));
     }
 
+    /** How often rows of a table were handed on with a double click; -1 where selecting one is all there is to do. */
+    int picks(String table) {
+        return grids(table).stream().mapToInt(Grid::picks).max().orElse(-1);
+    }
+
     void unselect(String table) {
         (table.isBlank() ? reader.grids() : reader.grid(table).stream().toList()).forEach(Grid::unselect);
     }
@@ -445,7 +450,7 @@ final class Look {
             Optional<Row> row = row(wanted, table);
             if (row.isPresent()) return at(row.get());
         }
-        return partly(wanted).or(() -> switchedOff(wanted, table)).or(() -> toChoose(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
+        return partly(wanted).or(() -> switchedOff(wanted, table)).or(() -> toChoose(wanted)).or(() -> inMenus(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
                 + "“ finde ich in diesem Fenster nicht. " + alike(wanted) + "view_read zeigt, was es gibt."));
     }
 
@@ -535,6 +540,27 @@ final class Look {
         for (Presentable.Choice choice : choices) {
             if (choice.where().isBlank() || Setting.exact(choice.options(), wanted) < 0) continue;
             return Optional.of(() -> find(choice.where(), "").show() + " Dort steht „" + wanted + "“ zur Wahl.");
+        }
+        return Optional.empty();
+    }
+
+    /** An entry of a menu by its name alone, e.g. "Nebeneinander": who asks where it is does not know the way to it. */
+    private Optional<Found> inMenus(String wanted) {
+        for (Press press : reader.presses()) {
+            Optional<List<String>> way = press.opensMenu() ? way(press.items(), wanted) : Optional.empty();
+            if (way.isPresent()) return Optional.of(() -> openMenu(press, way.get()));
+        }
+        return frame == null ? Optional.empty() : way(menu, wanted).flatMap(way -> frame.pressNamed(OPTIONS).map(press -> () -> openMenu(press, way)));
+    }
+
+    /** From the first level of a menu to the entry called so. */
+    private static Optional<List<String>> way(List<MenuItem> items, String wanted) {
+        for (MenuItem item : items) {
+            if (!item.isVisible()) continue;
+            String name = Press.textOf(item);
+            if (name.replaceFirst("\\s*…$", "").equalsIgnoreCase(wanted.replaceFirst("\\s*…$", ""))) return Optional.of(List.of(name));
+            Optional<List<String>> inside = item instanceof Menu sub ? way(sub.getItems(), wanted) : Optional.empty();
+            if (inside.isPresent()) return Optional.of(Stream.concat(Stream.of(name), inside.get().stream()).toList());
         }
         return Optional.empty();
     }

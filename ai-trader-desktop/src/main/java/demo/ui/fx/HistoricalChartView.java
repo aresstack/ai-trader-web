@@ -69,7 +69,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Other securities over the candles, in percent. */
     private final demo.ui.fx.chart.ComparisonControl comparison = new demo.ui.fx.chart.ComparisonControl(chart, java.time.ZoneId.systemDefault());
     private final demo.ui.fx.chart.EventControl happened = new demo.ui.fx.chart.EventControl(chart, java.time.ZoneId.systemDefault());
+    /** Where the security is heading, in words beside the legend. */
+    private final demo.ui.fx.chart.TrendControl trend;
     private final Label status = new Label();
+    /** With less room than this the status stays away. */
+    private static final double STATUS_WIDTH = 70;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private final Label price = new Label("–");
     private final Label change = new Label();
@@ -90,12 +94,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final Label candleValues = new Label();
     private final Label candleExtra = new Label();
     private boolean volumeHasData = true;
-    private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Instrument suchen …");
+    private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Wertpapier suchen …");
     /** The price row; whatever does not fit in a narrow window leaves it whole, the quick access first. */
     private final demo.ui.fx.ui.FitRow header = new demo.ui.fx.ui.FitRow(8);
     /** Quick access: the drawing tools used last, next to the tool buttons. */
     private final javafx.scene.layout.HBox recentTools = new javafx.scene.layout.HBox(2);
-    private final demo.ui.fx.ui.ValueChip instrumentChip = new demo.ui.fx.ui.ValueChip("Instrument");
+    private final demo.ui.fx.ui.ValueChip instrumentChip = new demo.ui.fx.ui.ValueChip("Wertpapier");
     private final demo.ui.fx.ui.ValueChip periodChip = new demo.ui.fx.ui.ValueChip("Intervall");
     private final demo.ui.fx.ui.ValueChip venueChip = new demo.ui.fx.ui.ValueChip("Handelsplatz");
     private final ToggleGroup rangePills = new ToggleGroup();
@@ -317,6 +321,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                                com.aresstack.aitrader.analysis.drawing.DrawingStore drawingStore) {
         this.drawingStore = drawingStore;
         this.overview = overview;
+        trend = new demo.ui.fx.chart.TrendControl(overview);
         OPEN.add(this);
         this.connection = connection;
         connection.stateProperty().addListener(connectionListener);
@@ -402,6 +407,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         }
         status.setMinWidth(0);
+        status.widthProperty().addListener((observable, before, width) -> showStatusWhereItFits());
+        status.textProperty().addListener((observable, before, text) -> showStatusWhereItFits());
         footer.shrinks(status);
         javafx.scene.Node extraSlot = footer.givesWay(candleExtra, demo.ui.fx.ui.Ui.GAP);
         // The music button leaves early; the settings menu offers the music as well.
@@ -426,7 +433,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         footer.getChildren().addAll(pillSlot, status, grow, valuesSlot, extraSlot, growRight, contributionSlot, periodSlot, venueSlot, musicSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
-        chart.setPlaceholder("Kein Instrument ausgewählt");
+        chart.setPlaceholder("Kein Wertpapier ausgewählt");
         chart.setCaption("");
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
         contributionPane.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
@@ -573,6 +580,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     public demo.ui.fx.chart.EventControl events() {
         return happened;
+    }
+
+    /** Where the security is heading over weeks, months and a year. */
+    public demo.ui.fx.chart.TrendControl trend() {
+        return trend;
     }
 
     /** Offer the index contributions; {@code null} hides them. */
@@ -1137,14 +1149,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return chart.drawings();
     }
 
+    /** Its first two letters say nothing: a status that is cut needs room for some words. */
+    private void showStatusWhereItFits() {
+        status.setOpacity(status.getWidth() < Math.min(STATUS_WIDTH, status.prefWidth(-1)) ? 0 : 1);
+    }
+
     /**
      * The price row. Top left, where the eye goes first, sit the indicators as small coloured boxes:
      * the legend of what the chart draws. Then the price with its change, unless the window shows
-     * them in its title bar, and in the right corner the tools that put something into the chart
+     * them in its title bar, and the trend in words; in the right corner the tools that put something into the chart
      * (drawings, patterns, indicators, comparisons, events) with the tools used last beside them and, for "Heute", the
      * trading day it shows. In a narrow window whole parts leave the row instead of being squeezed:
-     * the quick access first, then the search, the change, the instrument name and the day; the
-     * indicator boxes leave last, one by one.
+     * the trend shortens first, then the quick access leaves, the search, the change, the instrument
+     * name and the day; the indicator boxes leave last, one by one.
      */
     private javafx.scene.layout.HBox header() {
         price.getStyleClass().add("value-large");
@@ -1179,8 +1196,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         quote.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         rowQuote = quote;
         header.shrinks(diagnostics);
+        header.shrinks(trend.line());
         header.shrinksLast(quick);
-        header.getChildren().addAll(quick, quote, diagnostics, grow, searchSlot, instrumentSlot, daySlot, recentSlot, tools);
+        header.getChildren().addAll(quick, quote, trend.line(), diagnostics, grow, searchSlot, instrumentSlot, daySlot, recentSlot, tools);
         header.setId("chart-header");
         header.getStyleClass().add("chart-header");
         demo.ui.fx.ui.Ui.clipToBounds(header);
@@ -1367,11 +1385,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             return items;
         });
         picker.instrumentProperty().addListener((observable, oldValue, value) -> {
-            instrumentChip.setValue(value == null ? "Instrument" : value.name());
+            instrumentChip.setValue(value == null ? "Wertpapier" : value.name());
             lookUpIndex(value);
             if (value != null && !value.name().isBlank() && !value.name().equals(search.getText())) search.setText(value.name());
         });
-        instrumentChip.setValue("Instrument");
+        instrumentChip.setValue("Wertpapier");
         venueChip.setItems(() -> {
             List<MenuItem> items = new ArrayList<>();
             for (Listing candidate : picker.listings()) {
@@ -1425,6 +1443,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         showVolume.setSelected(volume.isSelected());
         showVolume.setOnAction(event -> volume.setSelected(showVolume.isSelected()));
         items.add(showVolume);
+        items.add(trend.menu(this));
         CheckMenuItem playMusic = new CheckMenuItem("Kurs als Musik");
         playMusic.setSelected(music.isSelected());
         playMusic.setDisable(music.isDisable());
@@ -1529,6 +1548,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 && (quote.isEmpty() || (quote.get().time() != null && quote.get().time().isBefore(candle.time())));
         java.math.BigDecimal last = behind ? candle.close() : quote.map(com.aresstack.aitrader.domain.MarketDataSnapshot.Quote::price).orElse(null);
         if (last == null) return;
+        java.time.Instant at = behind ? null : quote.get().time();
+        trend.price(last.doubleValue(), at != null ? hours.dateOf(at) : candle == null ? null : dayOf(candle));
         priceText.set(String.format(java.util.Locale.GERMANY, "%,.2f", last) + (listing.currency().isBlank() ? "" : " " + listing.currency()));
         // Without the stream (a state shown before the login) the reference kept with that state counts.
         if (lastQuote != null) {
@@ -2273,7 +2294,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Build the widget options menu like the original chart: renderer, volume, range and interval. */
     public List<MenuItem> optionsMenu() {
         List<MenuItem> items = new ArrayList<>();
-        MenuItem choose = new MenuItem("Instrument wählen…");
+        MenuItem choose = new MenuItem("Wertpapier wählen…");
         choose.setOnAction(event -> search.textField().requestFocus());
         items.add(choose);
         items.add(new SeparatorMenuItem());
@@ -2284,6 +2305,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         CheckMenuItem showVolume = new CheckMenuItem("Volumen anzeigen");
         showVolume.selectedProperty().bindBidirectional(volume.selectedProperty());
         items.add(showVolume);
+        items.add(trend.menu(this));
         items.addAll(tradeItems());
         items.add(new SeparatorMenuItem());
         items.add(demo.ui.fx.export.ExportActions.item("Kursdaten als CSV exportieren …", this::exportCandles));
@@ -2517,6 +2539,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 else selectListing(listing);
                 followQuote(listing, !kept);
             }
+            trend.connected();
         } else if (state == ConnectionController.State.DISCONNECTED && kept) {
             followQuote(null, false);
             retireHistory();
@@ -2532,6 +2555,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             comparison.disconnected();
             version++;
             candles = List.of();
+            trend.selected(null);
             showDay();
             live.reset();
             demo.ui.fx.sound.MarketMusic.get().restart(this);
@@ -2612,6 +2636,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void selectListing(Listing listing) {
         setHours(picker.instrument(), listing);
+        trend.selected(listing);
         if (listing != null && rememberedOnScreen && listing.id().value().equals(waitingListing) && !candles.isEmpty()) {
             // The instrument of the remembered candles is known again: they stay until the answer replaces them.
             waitingListing = null;
@@ -2652,7 +2677,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (listing == null) {
             comparison.cleared();
             happened.cleared();
-            chart.setPlaceholder(waitingListing == null ? "Kein Instrument ausgewählt" : WAITING);
+            chart.setPlaceholder(waitingListing == null ? "Kein Wertpapier ausgewählt" : WAITING);
             // Still waiting for the login, e.g. after another range was chosen: what is remembered for that one.
             if (waitingListing != null) showRemembered(waitingListing);
             return;
@@ -2811,6 +2836,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (before.isEmpty() || anotherDay) showStart();
         comparison.candles(candles, hours);
         happened.candles(picker.instrument(), picker.listing(), candles, candlePeriod(), hours);
+        if (!candles.isEmpty()) trend.security(picker.instrument(), picker.listing(), hours);
         showDay();
         if (anotherDay) reloadContributions(true);
         return before.size() != next.size() || !before.isEmpty() && !before.getFirst().time().equals(next.getFirst().time());
@@ -3101,6 +3127,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         patternRules.run();
         comparison.close();
         happened.close();
+        trend.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
         OPEN.remove(this);

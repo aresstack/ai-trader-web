@@ -7,8 +7,10 @@ import com.aresstack.aitrader.domain.CostEstimate;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.research.etf.EtfCostComparison;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct;
 import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -50,6 +52,10 @@ class EtfOrderCostPreviewTest {
                 return closed::incrementAndGet;
             }
         };
+    }
+
+    private static EtfOrderCostPreview.Answer named(String purchase, String sale) {
+        return new EtfOrderCostPreview.Answer(Optional.of(Money.eur(purchase)), Optional.ofNullable(sale).map(Money::eur), "", NOW);
     }
 
     @Test void thePreviewAsksForALimitPurchaseAtTheAskAndSumsOnlyTransactionCosts() {
@@ -105,13 +111,51 @@ class EtfOrderCostPreviewTest {
         EtfVariants.Plan plan = new EtfVariants.Plan(Money.eur("2000"), List.of(), "comdirect", "", null, null);
         List<EtfVariants.Variant> loaded = variants.load(product, plan);
 
-        List<EtfVariants.Variant> compared = variants.reprice(product, loaded, plan, Map.of(TRADEGATE.id().value(), Money.eur("12.40")));
+        List<EtfVariants.Variant> compared = variants.reprice(product, loaded, plan, Map.of(TRADEGATE.id().value(), named("12.40", null)));
 
         assertTrue(compared.get(0).costs().orElseThrow().findings().stream().anyMatch(finding -> finding.code().equals(EtfTradeCosts.PREVIEW_DEVIATION)));
         assertTrue(compared.get(1).costs().orElseThrow().findings().stream().noneMatch(finding -> finding.code().equals(EtfTradeCosts.PREVIEW_DEVIATION)));
         assertTrue(Money.eur("9.90").sameValue(compared.get(0).costs().get().purchaseFee().total().orElseThrow()), "the calculation itself is not replaced");
-        List<EtfVariants.Variant> same = variants.reprice(product, loaded, plan, Map.of(TRADEGATE.id().value(), Money.eur("9.90")));
+        List<EtfVariants.Variant> same = variants.reprice(product, loaded, plan, Map.of(TRADEGATE.id().value(), named("9.90", null)));
         assertTrue(same.get(0).costs().orElseThrow().findings().stream().noneMatch(finding -> finding.code().equals(EtfTradeCosts.PREVIEW_DEVIATION)));
+    }
+
+    @Test void whatTheBrokerNamesForALaterSaleIsReadAsWell() {
+        OrderCostPort port = new OrderCostPort() {
+            @Override public Optional<String> incompatibility(OrderDraft draft) { return Optional.empty(); }
+            @Override public Subscription estimate(OrderDraft draft, Consumer<CostEstimate> onEstimate, Consumer<Throwable> onError) {
+                onEstimate.accept(new CostEstimate(draft, Optional.empty(), "EUR", "EUR", Optional.empty(), List.of(
+                        new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, "Kauf", new BigDecimal("9.90"), "EUR"),
+                        new CostEstimate.Item(CostEstimate.Phase.EXIT, "Provision", new BigDecimal("7.90"), "EUR"),
+                        new CostEstimate.Item(CostEstimate.Phase.EXIT, "Handelsplatz", new BigDecimal("2.50"), "EUR")), NOW));
+                return () -> { };
+            }
+        };
+        EtfOrderCostPreview.Answer answer = new EtfOrderCostPreview(() -> port, Duration.ofSeconds(2), CLOCK).purchase(TRADEGATE, BigDecimal.TEN, BigDecimal.ONE);
+        assertTrue(Money.eur("10.40").sameValue(answer.saleCosts().orElseThrow()));
+    }
+
+    /** Nobody has to enter a tariff: where none is known, the calculation stands on what the broker names. */
+    @Test void withoutATariffThePreviewIsWhatThePurchaseCosts() {
+        EtfProduct product = product(WORLD_ACC, "Demo Core MSCI World UCITS ETF USD (Acc)")
+                .withInstrument(instrument("DEMO-1", WORLD_ACC, "DEMO01", "Demo Core MSCI World UCITS ETF USD (Acc)"));
+        EtfVariants variants = new EtfVariants(instrument -> List.of(TRADEGATE), EtfOrderCostPreviewTest::quote, OrderCapabilitiesPort.unknown("nicht angebunden"),
+                new EtfTradeCosts(costs(request -> FeeQuote.unknown("", "Kein Tarif hinterlegt.")), List::of), CLOCK);
+        EtfVariants.Plan plan = new EtfVariants.Plan(Money.eur("2000"), List.of(), "comdirect", "", null, null);
+        List<EtfVariants.Variant> loaded = variants.load(product, plan);
+        assertTrue(loaded.getFirst().costs().orElseThrow().purchaseFee().total().isEmpty());
+
+        EtfCostComparison priced = variants.reprice(product, loaded, plan, Map.of(TRADEGATE.id().value(), named("9.90", "7.90"))).getFirst().costs().orElseThrow();
+        assertEquals(0, new BigDecimal("19").compareTo(priced.quantity()), "20 pieces and the costs would be more than the budget");
+        assertTrue(Money.eur("9.90").sameValue(priced.purchaseFee().total().orElseThrow()));
+        assertEquals(EtfTradeCosts.BROKER_PREVIEW, priced.purchaseFee().ruleId());
+        // 19 × (99.90 − 100.00) − 9.90 − 7.90
+        assertTrue(Money.eur("-19.70").sameValue(priced.immediateExit().orElseThrow()));
+        assertEquals(new BigDecimal("100.94"), priced.breakEven().bid().orElseThrow());
+
+        EtfCostComparison alike = variants.reprice(product, loaded, plan, Map.of(TRADEGATE.id().value(), named("9.90", null))).getFirst().costs().orElseThrow();
+        assertTrue(Money.eur("9.90").sameValue(alike.saleFeeNow().total().orElseThrow()), "a sale the broker says nothing about costs what the purchase does");
+        assertTrue(alike.saleFeeNow().notes().stream().anyMatch(note -> note.message().contains("wie der Kauf")));
     }
 
     private static MarketDataSnapshot quote(Listing listing) {

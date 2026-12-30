@@ -1,4 +1,4 @@
-/* Styles of the package demo.ui.fx.watchlist only; every rule starts below .watchlist, .watch-preview or .watch-reasons. */
+/* Styles of the package demo.ui.fx.watchlist only; every rule starts below .watchlist, .watch-preview, .watch-reasons or .many-values. */
 
 /* ── Controls ── */
 .watchlist .icon-choice { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-effect: null; -fx-padding: 0; -fx-font-size: 11px; -fx-cursor: hand; }
@@ -54,6 +54,7 @@
 /* ── Two lines per value ── */
 .watchlist .watch-lines .list-cell { -fx-cell-size: 43; -fx-padding: 0; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; }
 .watchlist .watch-lines .list-cell:empty { -fx-border-color: transparent; }
+.watchlist .watch-lines .list-cell:picked { -fx-background-position: left top, left bottom 1px, left top, right top; }
 .watchlist .watch-lines .list-cell.quote-group { -fx-cell-size: 24; -fx-background-color: -at-table-header; -fx-padding: 0 8; -fx-cursor: hand; }
 .watchlist .watch-lines .list-cell.urgent-group { -fx-cursor: default; }
 .watchlist .watch-lines .watch-head { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-graphic-text-gap: 4; }
@@ -71,6 +72,17 @@
 .watchlist .tree-table-cell.starred-member { -fx-label-padding: 0 0 0 -18; }
 .watchlist .quote-group .watch-title { -fx-text-fill: -at-text-muted; }
 .watchlist .urgent-group .watch-title { -fx-text-fill: -at-text; }
+
+/* ── The empty row at the end ── */
+.watchlist .watch-adder { -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; -fx-padding: 0 4 0 9; -fx-spacing: 4; -fx-cursor: text; }
+.watchlist .watch-adder:edge { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.watchlist .watch-adder:hover { -fx-background-color: -at-hover; }
+.watchlist .watch-adder:focus-within { -fx-background-color: -at-field; -fx-border-color: -at-accent; -fx-border-width: 1; -fx-padding: 0 3 0 8; }
+.watchlist .watch-adder .icon { -fx-stroke: -at-text-faint; }
+.watchlist .watch-adder:hover .icon, .watchlist .watch-adder:focus-within .icon { -fx-stroke: -at-accent; }
+.watchlist .watch-adder .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0 2; -fx-prompt-text-fill: -at-text-faint; }
+.watchlist .watch-adder:hover .text-field { -fx-prompt-text-fill: -at-text-muted; }
+.watchlist .watch-adder .adder-group { -fx-background-color: -at-active; -fx-background-radius: 3; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 1 6; }
 
 /* ── Where something that is dragged would go ── */
 .watchlist .watch-marks .into-group { -fx-background-color: -at-accent-soft; -fx-background-radius: 3; -fx-border-color: -at-accent; -fx-border-radius: 3; }
@@ -96,3 +108,19 @@
 .watch-preview .quiet { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
 .watch-preview .reason .icon { -fx-stroke: -at-text-muted; }
 .watch-preview .reason:urgent .icon { -fx-stroke: -at-warn; }
+
+/* ── Many values at once ── */
+.many-values .toolbar { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0; }
+.many-values .combo-box-popup .list-cell.to-be-made { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-graphic-text-gap: 5; }
+.many-values .pasted-values { -fx-background-color: -at-field; -fx-border-color: -at-border; }
+.many-values .pasted-line { -fx-spacing: 6; -fx-padding: 3 8 3 6; -fx-min-height: 30; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; }
+.many-values .pasted-head { -fx-padding: 6 8 2 10; -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; }
+.many-values .pasted-line:hover { -fx-background-color: -at-hover; }
+.many-values .pasted-name { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-effect: null; -fx-padding: 1 4; -fx-font-weight: bold; -fx-text-fill: -at-text; -fx-cursor: hand; -fx-graphic-text-gap: 5; }
+.many-values .pasted-name:hover, .many-values .pasted-name:focused { -fx-underline: true; }
+.many-values .pasted-name:disabled { -fx-opacity: 1; -fx-text-fill: -at-text-muted; -fx-font-weight: normal; -fx-underline: false; }
+.many-values .pasted-name .icon { -fx-stroke: -at-warn; -fx-stroke-width: 2; }
+.many-values .pasted-number, .many-values .pasted-text { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.many-values .pasted-text.missing { -fx-text-fill: -at-text; }
+.many-values .stays-out .pasted-name { -fx-text-fill: -at-text-muted; -fx-font-weight: normal; }
+.many-values .pasted-line .text-field { -fx-padding: 2 6; }

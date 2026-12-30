@@ -13,6 +13,7 @@ final class TimeframePanel implements WorkspacePanel {
 
     TimeframePanel(DesktopContext context) {
         view = new MultiTimeframeView(context.overview(), context.connection());
+        view.trend().setRecords(new demo.ui.fx.chart.TrendRecords(context.research()));
     }
 
     @Override public Node node() {

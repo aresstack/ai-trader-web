@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.journal.JournalBook;
 import com.aresstack.aitrader.application.journal.JournalSources;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
@@ -97,23 +98,27 @@ final class JournalFeed implements AutoCloseable {
 
     private String currency(BrokerOrder order) {
         try {
-            return instrument(order.instrumentId()).map(instrument -> context.overview().listings(instrument).stream()
-                    .filter(listing -> listing.exchangeId().equals(order.exchangeId())).findFirst().map(Listing::currency)
+            return instrument(order.instrumentId()).map(instrument -> listing(order, instrument).map(Listing::currency)
                     .filter(known -> !known.isBlank()).orElse(instrument.currency())).orElse("EUR");
         } catch (RuntimeException unreachable) {
             return "EUR";
         }
     }
 
-    private Optional<BigDecimal> fee(BrokerOrder order, Instrument instrument, OrderExecution execution, int number) {
+    private Optional<Listing> listing(BrokerOrder order, Instrument instrument) {
+        return context.overview().listings(instrument).stream().filter(listing -> listing.exchangeId().equals(order.exchangeId())).findFirst();
+    }
+
+    private Optional<BigDecimal> fee(BrokerOrder order, Instrument instrument, OrderExecution execution) {
         Instant at = execution.time() == null ? order.lastChange() : execution.time();
         if (at == null || instrument == null) return Optional.empty();
         BigDecimal factor = instrument.priceFactor() == null || instrument.priceFactor().signum() <= 0 ? BigDecimal.ONE : instrument.priceFactor();
         Money volume = new Money(execution.price().multiply(execution.quantity()).multiply(factor), currency(order));
         OrderDraft.Type type = order.stop() != null ? OrderDraft.Type.STOP : order.limit() != null ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET;
         try {
-            return context.trading().costs().fee(new FeeRequest("", "", order.exchangeId(), instrument.issuer(), ProductType.tariffGroupOf(instrument.type()),
-                    order.side(), type, execution.quantity(), volume, at, number)).total().filter(fee -> fee.currency().equals("EUR")).map(Money::amount);
+            String venue = listing(order, instrument).map(listing -> DirectTrading.names(listing, instrument.issuer())).orElse(order.exchangeId());
+            return context.trading().costs().fee(new FeeRequest("", "", venue, instrument.issuer(), ProductType.tariffGroupOf(instrument.type()),
+                    order.side(), type, execution.quantity(), volume, at, 1)).total().filter(fee -> fee.currency().equals("EUR")).map(Money::amount);
         } catch (RuntimeException noTariff) {
             return Optional.empty();
         }

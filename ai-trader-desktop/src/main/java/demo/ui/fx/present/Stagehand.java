@@ -70,7 +70,7 @@ public final class Stagehand {
     /** Windows that are shown and read but not operated. */
     private static final Set<PanelKind> SHOWN_ONLY = Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
     /** Windows without a chain in the title that nevertheless are about the security one hands them. */
-    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.TRADE_PLAN, PanelKind.STRATEGIES, PanelKind.EVALUATION, PanelKind.PULLBACKS);
+    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.TRADE_PLAN, PanelKind.EVALUATION, PanelKind.PULLBACKS);
     /** So long a button is framed before it is pressed, in milliseconds. */
     private static final long PRESS_AFTER = 500;
     /** So long after a change a window may begin with what follows from it: many wait until nothing more is typed, in milliseconds. */
@@ -388,7 +388,7 @@ public final class Stagehand {
     String set(String window, String setting, String value, boolean rest) {
         if (program(window)) return onFx(() -> lookAtProgram().set(setting, value));
         String id = panelId(window);
-        if (setting.strip().equalsIgnoreCase(Setting.INSTRUMENT) && instrumentBound(id)) return showIn(id, value.strip());
+        if (Setting.instrument(setting) && instrumentBound(id)) return showIn(id, value.strip());
         String before = onFx(() -> {
             requireOperable(id);
             return look(id).valueOf(setting);
@@ -447,6 +447,14 @@ public final class Stagehand {
     /** As {@link #selected}, but with its place in the table, to tell another row from the same one with new prices. */
     public Optional<Selected> selectedRow(String window, String table) {
         return quietly(() -> lookAt(window).selectedRow(text(table)));
+    }
+
+    /**
+     * How often a row of a table was handed on to the other windows, which takes the user a double click or Enter; -1 for
+     * a table in which selecting a row is all there is to do.
+     */
+    public int picks(String window, String table) {
+        return quietly(() -> Optional.of(lookAt(window).picks(text(table)))).orElse(-1);
     }
 
     /**

@@ -53,7 +53,7 @@
     "short": "Das, woran ein Schein oder Zertifikat hängt: meistens eine Aktie oder ein Index, manchmal ein Rohstoff oder eine Währung.",
     "example": "Zu einer bekannten Aktie gibt es oft Tausende Scheine. Alle hängen am Kurs dieser einen Aktie.",
     "watch": "Schau zuerst auf den Chart der Aktie und erst danach auf den Schein. Entschieden wird bei der Aktie.",
-    "show": {"window": "warrants", "target": "Instrument"},
+    "show": {"window": "warrants", "target": "Wertpapier"},
     "related": ["Optionsschein", "Zertifikat", "Heimatbörse"],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -104,7 +104,7 @@
     "example": "500 alte Scheine für 1,20 € verkauft, zweimal 5 € Gebühr bezahlt: Das reicht für 295 neue zu 2 €.",
     "watch": "Jeder Wechsel kostet zwei Gebühren und eine Spanne. Frag dich vorher, ob du die Idee heute noch einmal kaufen würdest.",
     "show": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"},
-    "related": ["Restlaufzeit", "Zeitwert", "Letzter Handelstag", "Spread"],
+    "related": ["Restlaufzeit", "Zeitwert", "Letzter Handelstag", "Spanne"],
     "lesson": "derivate/halten-oder-wechseln"
   },
   {
@@ -269,7 +269,7 @@
     "example": "Basispreis 100 €, zehn Scheine zu 0,89 €: 108,90 €.",
     "watch": "Verkaufst du vor dem Ende, liegt sie näher, weil du noch Zeitwert bekommst. Die Suche zeigt sie dir für den Tag, an dem du aussteigen willst.",
     "show": {"window": "warrants", "target": "Im Plus ab"},
-    "related": ["Gebühren", "Spread", "Zeitwert", "Rest-Break-even"],
+    "related": ["Gebühren", "Spanne", "Zeitwert", "Rest-Gewinnschwelle"],
     "lesson": "derivate/durchrechnen"
   },
   {
@@ -729,7 +729,7 @@
     "example": "Zwei Emittenten, gleicher Basispreis, gleiche Laufzeit: Der eine verlangt 0,89 €, der andere 0,95 €. Am Ende zahlen beide dasselbe.",
     "watch": "Vergleich Preis, Spanne und erwartete Schwankung. Bei langer Haltedauer zählt auch, wie solide die Bank ist.",
     "show": {"window": "warrants", "target": "Emittent"},
-    "related": ["Emittentenrisiko", "Spread", "Market Maker"],
+    "related": ["Emittentenrisiko", "Spanne", "Market Maker"],
     "lesson": "derivate/spanne-und-emittent"
   },
   {
@@ -844,8 +844,7 @@
     "short": "Ein befristetes Angebot deines Brokers, bei dem der Kauf bestimmter Papiere weniger Gebühr kostet oder keine.",
     "example": "10 € Gebühr gespart auf 500 € Einsatz sind 2 %. Kostet das Papier dafür 3 % mehr Spanne, war es kein gutes Geschäft.",
     "watch": "Oft gilt sie nur für bestimmte Emittenten, ab einem Mindestbetrag und nicht für den Verkauf. Lies die Bedingungen.",
-    "show": {"window": "etf_screener", "target": "Aktion"},
-    "related": ["Gebühren", "Spread", "Emittent"],
+    "related": ["Gebühren", "Spanne", "Emittent"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {

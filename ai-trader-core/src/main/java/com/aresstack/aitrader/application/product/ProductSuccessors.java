@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.finder.VariedChoice;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
@@ -216,7 +217,7 @@ public final class ProductSuccessors {
     /** The sale of the old product, which pays for every successor. */
     private final class Sale {
         private final ProductSituation old;
-        private String venue;
+        private Listing listing;
         private TypicalCosts.Fee fee;
 
         Sale(ProductSituation old) {
@@ -237,7 +238,7 @@ public final class ProductSuccessors {
             Money proceeds = old.value().orElseThrow();
             BigDecimal ask = next.prices().ask();
             if (fee == null) {
-                venue = situations.venue(old.link()).map(Listing::exchangeId).orElse("");
+                listing = situations.venue(old.link()).orElse(null);
                 fee = fee(old, OrderDraft.Side.SELL, old.holding().orElseThrow().quantity(), proceeds);
             }
             BigDecimal left = proceeds.amount().subtract(fee.amount().amount());
@@ -257,7 +258,7 @@ public final class ProductSuccessors {
 
         private TypicalCosts.Fee fee(ProductSituation product, OrderDraft.Side side, BigDecimal pieces, Money volume) {
             DerivativeTerms terms = product.link().terms().orElseThrow();
-            return TypicalCosts.fee(costs, venue, terms.issuer(), terms.type().tariffGroup(), side, pieces, volume, environment.clock().instant());
+            return TypicalCosts.fee(costs, DirectTrading.names(listing, terms.issuer()), terms.issuer(), terms.type().tariffGroup(), side, pieces, volume, environment.clock().instant());
         }
     }
 

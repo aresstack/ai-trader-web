@@ -18,7 +18,6 @@ import demo.ui.fx.toolwindow.ToolWindowLayout;
 import demo.ui.fx.toolwindow.ToolWindowModel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.scene.Node;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -147,7 +146,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     /** What a panel puts into the bar of its side window; null for the plain name. */
     private static ToolHeader header(WorkspacePanel panel, PanelKind kind) {
         if (panel.headerCentre() != null) {
-            return new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls(), panel::titleCard);
+            return new ToolHeader(panel.titleName(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls(), panel::titleCard);
         }
         return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, panel.headerControls(), panel::titleCard);
     }
@@ -177,7 +176,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case WORLD -> Icons.GLOBE;
             case WHITEBOARD -> Icons.WHITEBOARD;
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, VOLATILITY ->
+                 STOCK_BRIEFING, INSIGHT, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, HIT_RATES, LAB, SCHOOL, VOLATILITY ->
                     demo.ui.fx.research.ResearchPanels.icon(kind);
             default -> demo.ui.fx.trading.TradingPanels.icon(kind);
         };

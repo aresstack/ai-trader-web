@@ -37,7 +37,7 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Startseite", "Übersicht", "Tagesüberblick");
             case INDICES -> about("Indizes wie DAX und Nasdaq mit ihren Mitgliedern, Gewinnern und Verlierern.",
                     "Indizes", "DAX", "Nasdaq", "Gewinner", "Verlierer", "Börse");
-            case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spread");
+            case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spanne", "Spread");
             case TIME_AND_SALES -> about("Wer gerade kauft und verkauft: jeder einzelne Handel, große hervorgehoben.", "Umsätze", "Ticks", "Trades", "Abschlüsse");
             case DEPTH -> about("Das Orderbuch: wie viele Stück zu welchem Kurs gesucht und angeboten werden.", "Orderbuch", "Level 2", "Geld und Brief");
             case VOLATILITY -> about("Wie stark der Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer sind.",
@@ -50,7 +50,7 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Kennzahlen-Chart", "Performance", "Umsatz", "Gewinn", "KGV", "Geschäftszahlen");
             case WARRANTS -> about("Findet Optionsscheine zu einer Aktie oder einem Index.", "Call", "Put", "Hebel", "Derivate", "Scheine");
             case CERTIFICATES -> about("Findet Zertifikate zu einer Aktie oder einem Index.", "Knock-out", "Turbo", "Discount", "Bonus", "Derivate");
-            case TRADE_PLAN -> about("Hält fest, warum du einen Handel eingehst und wann du wieder aussteigst.", "Plan", "Stop", "Ziel", "Risiko");
+            case TRADE_PLAN -> about("Hält fest, warum du einen Handel eingehst und wann du wieder aussteigst.", "Plan", "Stopp", "Ziel", "Risiko");
             case PRODUCT_COMPARISON -> about("Stellt mehrere Produkte nebeneinander: Laufzeit, Kosten und was sie in jedem Fall bringen.",
                     "Vergleich", "Szenario", "Optionsscheine vergleichen");
             case POSITIONS -> about("Behält im Auge, was du hältst: Plan, Grenzen und Zeichen zum Ausstieg.", "Überwachung", "Ausstieg", "Limits");
@@ -61,7 +61,7 @@ public record PanelAbout(String sentence, List<String> words) {
             case MARKET_MAP -> about("Der Markt als Karte: Große Felder sind große Firmen, die Farbe zeigt, wohin der Kurs läuft.",
                     "Heatmap", "Landkarte", "Treemap");
             case EVENT_CALENDAR -> about("Was ansteht: Quartalszahlen, Dividenden und Wirtschaftsdaten.", "Termine", "Earnings", "Quartalszahlen", "Zinsentscheid");
-            case ETF_SCREENER -> about("Findet ETFs und vergleicht, was sie kosten.", "Fonds", "ETF", "Sparplan", "Indexfonds");
+            case ETF_SCREENER -> about("Zeigt ETFs nach Regionen und Branchen und vergleicht sie.", "Fonds", "ETF", "Sparplan", "Indexfonds");
             case INSIDER_TRADES -> about("Käufe und Verkäufe, die Vorstände und andere Insider melden mussten.", "Vorstand", "Directors' Dealings", "SEC");
             case QUOTE_SOURCES -> about("Woher ein Kurs kommt, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.",
                     "Datenquelle", "Kursqualität", "Verzögerung");
@@ -77,6 +77,8 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Dip", "Kursrutsch", "Einbruch", "Gelegenheit");
             case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps", "Musterdepot", "Beraterdepot");
             case JOURNAL -> about("Jedes Geschäft mit seinem Grund und seinem Ergebnis, damit du daraus lernst.", "Tagebuch", "Notizen", "Fehler");
+            case HIT_RATES -> about("Welche Muster und Signale früher recht hatten, wie oft, und welche Aktien sie gerade zeigen.",
+                    "Trefferquote", "Muster", "Signale", "Wahrscheinlichkeit", "Erfolgsquote", "Statistik", "Kerzenmuster", "Chartmuster", "Indikatoren");
             case LAB -> about("Was der Forschungsberater gerechnet hat, mit den Ergebnissen.", "Python", "Berechnung", "Forschung");
             case SCHOOL -> about("Lektionen, Begriffe und Hilfe zu jedem Fenster.", "Hilfe", "Lernen", "Lexikon", "Glossar", "Anleitung");
         };

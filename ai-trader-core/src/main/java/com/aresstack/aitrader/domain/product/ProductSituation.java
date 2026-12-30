@@ -65,6 +65,7 @@ public final class ProductSituation {
     private final Prices prices;
     private final ProductCurve curve;
     private final String gap;
+    private final boolean loading;
     private final LocalDate today;
 
     /**
@@ -73,12 +74,27 @@ public final class ProductSituation {
      * @param gap     why it cannot be valued, for the user; empty when it can
      */
     public ProductSituation(ProductLink link, Holding holding, Prices prices, ProductCurve curve, String gap, LocalDate today) {
+        this(link, holding, prices, curve, gap, false, today);
+    }
+
+    private ProductSituation(ProductLink link, Holding holding, Prices prices, ProductCurve curve, String gap, boolean loading, LocalDate today) {
         this.link = Objects.requireNonNull(link, "link");
         this.holding = holding;
         this.prices = Objects.requireNonNull(prices, "prices");
         this.curve = curve;
         this.gap = gap == null ? "" : gap;
+        this.loading = loading;
         this.today = Objects.requireNonNull(today, "today");
+    }
+
+    /** What can be told while the prices are still on their way: the terms and the days left. */
+    public static ProductSituation loading(ProductLink link, Holding holding, LocalDate today) {
+        return new ProductSituation(link, holding, Prices.NONE, null, "Die Kurse werden geladen.", true, today);
+    }
+
+    /** The same product for another holding of it; {@code null} for one piece bought now. */
+    public ProductSituation of(Holding other) {
+        return new ProductSituation(link, other, prices, curve, gap, loading, today);
     }
 
     public ProductLink link() {
@@ -98,6 +114,16 @@ public final class ProductSituation {
         return gap;
     }
 
+    /** Whether the prices are still on their way, so that the rest is told in a moment. */
+    public boolean isLoading() {
+        return loading;
+    }
+
+    /** What everything here is worked out with, for a calculation of one's own; empty when it cannot be valued. */
+    public Optional<ProductCurve> curve() {
+        return Optional.ofNullable(curve);
+    }
+
     // ── Now ─────────────────────────────────────────────────────
 
     /** The prices everything is worked out with; each may be missing. */
@@ -105,9 +131,9 @@ public final class ProductSituation {
         return prices;
     }
 
-    /** What one piece brings now. */
+    /** What one piece brings now; empty while nobody buys it, whatever it costs. */
     public Optional<BigDecimal> price() {
-        return Optional.ofNullable(prices.bid()).or(() -> Optional.ofNullable(prices.ask()));
+        return Optional.ofNullable(prices.bid());
     }
 
     /** What the holding, or one piece, brings now. */
@@ -360,6 +386,6 @@ public final class ProductSituation {
     }
 
     private static BigDecimal rounded(double price) {
-        return BigDecimal.valueOf(price).setScale(price < 10 ? 4 : 2, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(price).setScale(price < 0.01 ? 8 : price < 10 ? 4 : 2, RoundingMode.HALF_UP);
     }
 }

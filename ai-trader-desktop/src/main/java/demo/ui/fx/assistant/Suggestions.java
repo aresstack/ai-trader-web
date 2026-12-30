@@ -15,7 +15,7 @@ public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
             NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion", CHART_EVENT = "Ereignis im Chart",
-            REPORT = "Bericht", DRAWN_TRADE = "Gezeichneter Kauf";
+            REPORT = "Bericht", HYPOTHESIS = "Hypothese", DRAWN_TRADE = "Gezeichneter Kauf";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -54,6 +54,10 @@ public final class Suggestions {
                     new Suggestion("Einfacher erklären", "Erklär mir diesen Satz aus dem Bericht einfacher: Was heißt das?"),
                     new Suggestion("Was heißt das für mich?", "Was bedeutet dieser Satz aus dem Bericht für meine Werte?"),
                     new Suggestion("Was sagtet ihr früher?", "Was habt ihr in euren früheren Berichten dazu gesagt, und was ist eingetreten?")),
+            HYPOTHESIS, List.of(
+                    new Suggestion("Was spricht dagegen?", "Was spricht am stärksten gegen diese Hypothese?"),
+                    new Suggestion("Woran messen?", "Woran merke ich früh, dass diese Hypothese falsch ist? Schlag mir Kriterien vor, die sich an Kursen messen lassen."),
+                    new Suggestion("Einfacher erklären", "Erklär mir einfach, wie es um diese Hypothese steht.")),
             INSTRUMENT, List.of(
                     new Suggestion("Kurz vorstellen", "Stell mir dieses Wertpapier kurz vor: Was ist das, und wie steht es gerade da?"),
                     new Suggestion("Warum bewegt es sich?", "Warum hat sich der Kurs dieses Wertpapiers zuletzt so bewegt?"),
@@ -87,6 +91,8 @@ public final class Suggestions {
             view(PanelKind.INSIGHT, "Das Wichtigste nennen", "Was ist in eurem neuesten Tagesbericht heute für mich wirklich wichtig?",
                     "Was ist eingetreten?", "Was habt ihr in euren letzten Tagesberichten vorhergesagt, und was ist davon eingetreten?"),
             view(PanelKind.JOURNAL, "Aus Trades lernen", "Was kann ich aus meinen letzten zehn Käufen lernen?"),
+            view(PanelKind.HIT_RATES, "Was taugt etwas?", "Welche Signale in diesem Fenster hatten einen messbaren Vorteil, und was davon hilft mir beim Kauf?",
+                    "Welche Aktien jetzt?", "Welche Aktien zeigen gerade ein Signal, das früher messbar besser war als sonst? Prüf sie kurz und sag, was dagegen spricht."),
             view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster.",
                     "Wie sicher ist das?", "Wie sicher ist das Ergebnis in diesem Fenster, und was spricht dagegen?",
                     "Rechne mir etwas aus", "Such dir eine spannende Frage zu den Werten meiner Watchlist, die du mit Python ausrechnen kannst, und rechne sie aus."),
@@ -111,7 +117,9 @@ public final class Suggestions {
             view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
             view(PanelKind.DATA_SOURCES, "Was fehlt mir?", "Welche Datenquellen liefern gerade nicht, was entgeht mir dadurch, und was richte ich am besten zuerst ein?"),
             view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
-            view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
+            view(PanelKind.ETF_SCREENER, "Was ist der Unterschied?", "Worin unterscheiden sich die ETFs, die in diesem Fenster nebeneinanderstehen, wirklich?",
+                    "Kaufe ich doppelt?", "Stecken in den ETFs, die ich hier vergleiche, dieselben Firmen, und wie viel davon habe ich schon im Depot?",
+                    "Welcher ETF wofür?", "Ich suche einen ETF. Frag mich, was ich damit vorhabe, und zeig mir dann, welche dafür infrage kommen."));
 
     private Suggestions() {
     }

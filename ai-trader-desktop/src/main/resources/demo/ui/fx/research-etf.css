@@ -1,9 +1,70 @@
-/*
- * ETF screener (S11): how direct hits, unverified products and deviating alternatives differ in
- * the result table. Colours come from the theme's looked-up colours.
- */
-.etf-screener .table-row-cell.etf-unverified .table-cell { -fx-text-fill: -at-text-muted; }
-.etf-screener .table-row-cell.etf-alternative .table-cell { -fx-text-fill: -at-text-faint; }
-.etf-screener .table-row-cell.etf-direct .table-cell { -fx-text-fill: -at-text; }
-.etf-screener .table-row-cell:selected .table-cell { -fx-text-fill: -at-text; }
-.etf-screener .etf-detail { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+/* The ETF screener. What it has in common with the other windows about whole markets stands in research-screener.css. */
+
+/* A compared fund has one of four colours, wherever it is named: the box in the list, its line, its share of a company. */
+.etf-view .fund-0 { -fund: -at-accent; }
+.etf-view .fund-1 { -fund: -at-line-1; }
+.etf-view .fund-2 { -fund: -at-line-3; }
+.etf-view .fund-3 { -fund: -at-line-2; }
+.etf-view .fund-mark { -fx-fill: -fund; }
+.etf-view .percent-plot .group-line { -fx-stroke: -fund; }
+.etf-view .percent-plot .dot { -fx-fill: -fund; }
+
+/* The areas, and above those of one kind what they are. */
+.area-list { -fx-padding: 2 0 6 0; }
+.list-cell.area-cell { -fx-padding: 0 8 0 14; }
+.list-cell.area-cell .label { -fx-text-fill: -at-text; }
+.list-cell.area-cell .label.price-up { -fx-text-fill: -at-up; }
+.list-cell.area-cell .label.price-down { -fx-text-fill: -at-down; }
+.area-list .list-cell.area-cell:filled:selected { -fx-background-color: -at-accent-soft; }
+.list-cell.area-cell.area-heading { -fx-padding: 0 8 0 8; -fx-opacity: 1; }
+.list-cell.area-cell.area-heading:filled:hover { -fx-background-color: -at-surface; }
+.list-cell.area-cell.area-heading .label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-opacity: 1; }
+
+/* The funds. JavaFX moves the content of rows higher than 24 pixels to the top unless a style sheet says where it belongs. */
+.fund-table .table-cell { -fx-alignment: CENTER_LEFT; }
+.fund-table .table-cell.number { -fx-alignment: CENTER_RIGHT; }
+.fund-table .table-cell.fund-title { -fx-padding: 0 6 0 8; -fx-graphic-text-gap: 7; }
+.fund-box { -fx-min-width: 14; -fx-pref-width: 14; -fx-max-width: 14; -fx-min-height: 14; -fx-pref-height: 14; -fx-max-height: 14;
+    -fx-background-color: -at-field; -fx-background-radius: 3; -fx-border-color: -at-border-strong; -fx-border-radius: 3; }
+.fund-box .icon { visibility: hidden; }
+.fund-box:hover { -fx-border-color: -at-text-muted; }
+.fund-box:compared { -fx-border-color: -fund; -fx-border-width: 2; }
+.fund-box:ticked { -fx-background-color: -fund; -fx-border-color: -fund; }
+.fund-box:ticked .icon { visibility: visible; -fx-stroke: white; }
+.fund-box:full { -fx-opacity: 0.45; }
+
+/* The chart. */
+.fund-reading { -fx-background-color: -at-surface-raised; -fx-background-radius: 4; -fx-border-color: -at-border-strong; -fx-border-radius: 4; -fx-padding: 4 8 5 8; }
+.fund-reading .label { -fx-font-size: 11px; }
+.fund-reading .fund-value { -fx-font-weight: bold; }
+
+/* Side by side. */
+.fund-compare .fund-heads { -fx-padding: 4 0 5 0; -fx-border-color: transparent transparent -at-border-strong transparent; -fx-border-width: 0 0 1 0; }
+.fund-compare .fund-name { -fx-font-size: 11px; -fx-line-spacing: -1; }
+.fund-compare .fund-name:selected { -fx-font-weight: bold; }
+.fund-compare .fund-name:hover { -fx-underline: true; }
+.fund-compare .icon-button.fund-remove { -fx-min-width: 14; -fx-pref-width: 14; -fx-max-width: 14; -fx-min-height: 14; -fx-pref-height: 14; -fx-max-height: 14; -fx-padding: 0; }
+.fund-compare .hit-text, .fund-compare .hit-text > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.fund-compare .fund-rule { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 0.5 0; }
+.fund-compare .fund-figure.fund-long { -fx-font-size: 11px; }
+.fund-compare .fund-figure.fund-best { -fx-font-weight: bold; }
+.fund-compare .section-title { -fx-padding: 0; }
+.fund-compare .hyperlink { -fx-padding: 3 0; -fx-border-width: 0; -fx-text-fill: -at-text; -fx-underline: false; }
+.fund-compare .hyperlink:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+/* A line has its name before its figures, or above them where there is too little room beside it. */
+.fund-compare .fund-figure, .fund-compare .fund-line { -fx-padding: 3 0; }
+.fund-compare .fund-lines:below .fund-line { -fx-padding: 4 0 0 0; }
+.fund-compare .fund-lines:below .fund-figure { -fx-padding: 0 0 4 0; }
+
+/* What a purchase costs at each venue, folded in at first. */
+.fund-purchase { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-font-weight: bold; }
+.fund-purchase > .title { -fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 6 0 6 0;
+    -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.fund-purchase > .title > .arrow-button { -fx-padding: 0 6 0 0; -fx-background-color: transparent; }
+.fund-purchase > .title > .arrow-button > .arrow { -fx-background-color: -at-text-muted; }
+.fund-purchase > .title:hover > .text { -fx-fill: -at-text; }
+.fund-purchase:focused > .title { -fx-background-color: transparent; }
+/* The title is small and bold, what folds out below it is written like any other table. */
+.fund-purchase > .content { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-font-size: 12px; -fx-font-weight: normal; }
+.fund-venues .table-row-cell:best .table-cell { -fx-font-weight: bold; }
+.fund-problem { -fx-text-fill: -at-warn; }

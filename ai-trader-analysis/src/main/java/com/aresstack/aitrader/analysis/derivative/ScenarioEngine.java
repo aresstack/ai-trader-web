@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.analysis.derivative;
 
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -257,7 +258,7 @@ final class ScenarioEngine {
     }
 
     FeeQuote feeQuote(ProductCandidate candidate, MarketInputs inputs, OrderDraft.Side side, BigDecimal quantity, BigDecimal volume, String currency) {
-        return feeQuote(candidate.terms(), candidate.quote().listing().exchangeId(), inputs, side, quantity, volume, currency);
+        return feeQuote(candidate.terms(), DirectTrading.names(candidate.quote().listing(), candidate.terms().issuer()), inputs, side, quantity, volume, currency);
     }
 
     /** @param exchangeId trading venue; empty when it is not chosen yet, as for a finder row */

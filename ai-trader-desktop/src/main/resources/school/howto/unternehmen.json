@@ -4,7 +4,7 @@
     "question": "Wie finde ich Nachrichten zu einer Aktie?",
     "also": ["Meldungen zu einer Firma", "was ist passiert", "News anzeigen", "warum bewegt sich die Aktie"],
     "window": "news",
-    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
+    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist doppelt an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
     "steps": [
       {"say": "Hier wählst du, worum es geht. „Dieser Wert“ zeigt nur Meldungen zu deiner Aktie, „Wichtiges“ das, was heute zählt.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
@@ -95,7 +95,7 @@
     "question": "Kaufen die Chefs ihre eigene Aktie?",
     "also": ["Insiderkäufe", "Vorstand kauft Aktien", "Directors Dealings", "Form 4", "wer verkauft"],
     "window": "insider_trades",
-    "answer": "Das Fenster „Insidergeschäfte“ zeigt gemeldete Käufe und Verkäufe. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\n„Zuteilung“ und „Optionsausübung“ sind Teil des Gehalts und sagen fast nichts.\nAuf den nächsten Kauf musst du nicht lauern: Unter „Kursalarme“ meldet sich dafür auch ein Alarm.",
+    "answer": "Das Fenster „Insidergeschäfte“ sagt es oben in einem Satz, darunter steht jedes Geschäft. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\nAktien und Optionen aus dem Gehalt sagen fast nichts. Die Liste zeigt sie erst, wenn du „Alle Meldungen“ wählst.\nAuf den nächsten Kauf musst du nicht lauern: Ein Rechtsklick in die Liste stellt dir einen Alarm dafür.",
     "steps": [
       {"say": "Achte auf die Spalte mit der Art: Ein echter Kauf mit eigenem Geld ist das stärkste Zeichen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
     ],
@@ -106,20 +106,53 @@
     "question": "Warum steht bei den Insidergeschäften nichts?",
     "also": ["Insidertabelle leer", "keine Geschäfte", "längerer Zeitraum", "deutsche Aktie Insider"],
     "window": "insider_trades",
-    "answer": "Meistens hat in der Zeit einfach niemand gehandelt. Stell den Zeitraum auf ein Jahr.\nDie Daten kommen von der US-Börsenaufsicht, für viele deutsche Aktien gibt es dort nichts.",
+    "answer": "Meistens hat in der Zeit einfach niemand gehandelt. Stell den Zeitraum auf ein Jahr.\nDie Daten kommen von der US-Börsenaufsicht. Deutsche Firmen melden der BaFin, dorthin führt dich dann ein Knopf im Fenster.",
     "steps": [
-      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum der Transaktionstage", "value": "1 Jahr"}}, {"point": {"window": "insider_trades", "target": "Zeitraum der Transaktionstage"}}]}
+      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "insider_trades", "target": "Zeitraum"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
   {
     "id": "insider-bewerten",
     "question": "Ist es ein schlechtes Zeichen, wenn der Vorstand verkauft?",
-    "also": ["Insiderverkauf", "Chef verkauft Aktien", "geplanter Verkauf", "muss ich auch verkaufen"],
+    "also": ["Insiderverkauf", "Chef verkauft Aktien", "muss ich auch verkaufen"],
     "window": "insider_trades",
     "answer": "Meistens nicht. Verkauft wird für Steuern, Häuser und Scheidungen, und vieles ist Monate vorher geplant.\nAufhorchen solltest du, wenn mehrere auf einmal ungeplant und in großen Mengen verkaufen.",
     "steps": [
-      {"say": "Verkäufe haben viele Gründe, Käufe eigentlich nur einen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Hinweis"}}]}
+      {"say": "Verkäufe haben viele Gründe, Käufe eigentlich nur einen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "verkauf-angekuendigt",
+    "question": "Was heißt „Verkauf angekündigt“?",
+    "also": ["geplanter Verkauf", "Form 144", "Insider will verkaufen", "Ankündigung eines Verkaufs"],
+    "window": "insider_trades",
+    "answer": "Wer viele Aktien seiner Firma verkaufen will, muss das der US-Börsenaufsicht oft vorher sagen. Verkauft ist damit noch nichts.\nIst es passiert, kommt eine zweite Meldung, und in der Liste steht dann nur noch der Verkauf.",
+    "steps": [
+      {"say": "Hier steht, ob schon verkauft wurde oder ob es nur angekündigt ist.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "insider-einzelheiten",
+    "question": "Wie viele Aktien hat ein Insider danach noch?",
+    "also": ["Besitz nach dem Verkauf", "Insidermeldung im Original", "was hat er sonst gehandelt", "Einzelheiten zu einem Insidergeschäft"],
+    "window": "insider_trades",
+    "answer": "Klick auf die Zeile, dann klappt sie auf. Dort steht, wie viele Aktien die Person danach noch besitzt, was sie sonst gehandelt hat und wo du die Meldung im Original findest.\nWer verkauft und trotzdem fast alles behält, hat seine Meinung über die Firma kaum geändert.",
+    "steps": [
+      {"say": "Klick auf eine Zeile dieser Liste, dann steht alles Weitere darunter.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Person"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "insider-sortieren",
+    "question": "Wie finde ich die größten Insiderkäufe?",
+    "also": ["Insidergeschäfte sortieren", "nur Käufe zeigen", "größter Kauf eines Insiders"],
+    "window": "insider_trades",
+    "answer": "Wähl über der Liste „Nur Käufe“ und klick auf den Spaltennamen „Wert“, dann steht der größte oben.\nIst das Fenster schmal, wählst du die Reihenfolge über der Liste oder im Menü des Fensters unter „Sortieren“.",
+    "steps": [
+      {"say": "Ein Klick auf diesen Spaltennamen sortiert danach, wie viel Geld es war.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Wert"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -206,7 +239,7 @@
     "question": "Warum sind manche Bewertungen blasser?",
     "also": ["graue Zeilen bei Analysten", "ausgegraute Bewertung", "alte Bewertung", "Grenze für alte Bewertungen einstellen"],
     "window": "analysts",
-    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Informer und Finder“ ein. Beides lässt sich auch ausschalten.",
+    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Firmen und Derivate“ ein. Beides lässt sich auch ausschalten.",
     "steps": [
       {"say": "Hinter den drei Punkten führt „Blasse Zeilen einstellen“ direkt zu den Einstellungen.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Optionen > Blasse Zeilen einstellen …"}}]}
     ],
@@ -312,7 +345,7 @@
     "answer": "Vergleich nur Firmen, die dasselbe tun. Im „Aktienüberblick“ stehen unter „Ähnliche Werte“ schon ein paar passende, mit ihren Zahlen daneben.\nNimm für den genauen Vergleich vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.",
     "steps": [
       {"say": "Hier stehen Firmen, die ihr ähnlich sind.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Ähnliche Werte"}}]},
-      {"say": "Und hier stehen die genauen Zahlen einer Firma. Für die zweite öffnest du das Fenster noch einmal und tippst hinter diesem Kürzel ihren Namen ein.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Instrument"}}]}
+      {"say": "Und hier stehen die genauen Zahlen einer Firma. Für die zweite öffnest du das Fenster noch einmal und tippst hinter diesem Kürzel ihren Namen ein.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Wertpapier"}}]}
     ],
     "lesson": "unternehmen/firmen-vergleichen"
   },
@@ -398,35 +431,46 @@
   {
     "id": "vermutung-verfolgen",
     "question": "Wie verfolge ich eine Vermutung über mehrere Wochen?",
-    "also": ["Hypothese anlegen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
+    "also": ["Hypothese anlegen", "Vermutung aufstellen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
     "window": "insight",
-    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und leg mit dem Plus eine an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
+    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und klick auf „Neu“. Schreib auf, was du vermutest, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“, und such die Aktien dazu mit ihrem Namen.\nAb diesem Tag misst das Programm die Kurse und sammelt, was dafür und was dagegen spricht. Das kostet nichts.",
     "steps": [
-      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
+      {"say": "Mit diesem Knopf stellst du eine Vermutung auf. Darunter stehen alle, die du schon hast.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Neu"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
   {
     "id": "analyse-aktualisieren",
-    "question": "Wie bringe ich eine Investmentanalyse auf den neuesten Stand?",
-    "also": ["Bericht neu rechnen", "Analyse aktualisieren", "stündlich aktualisieren", "alter Bericht"],
+    "question": "Wie bringe ich eine Hypothese auf den neuesten Stand?",
+    "also": ["Bericht neu rechnen", "Analyse aktualisieren", "stündlich aktualisieren", "alter Bericht", "was kostet eine Einschätzung"],
     "window": "insight",
-    "answer": "Wähl die Hypothese aus und klick auf den runden Pfeil. Mit „Stündlich aktualisieren“ geschieht das von allein, solange das Programm läuft.",
+    "answer": "Sobald du sie anklickst, rechnet das Programm nach, was veraltet ist. Hinter dem runden Pfeil fragst du auch deine Berater nach ihrer Einschätzung, der Preis steht gleich dabei.\nMit „Stündlich aktualisieren“ im Menü mit den drei Punkten geschieht das Rechnen von allein, und du bekommst eine Meldung, wenn eintritt, was deine Vermutung widerlegt.",
     "steps": [
-      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
+      {"say": "Mit diesem Haken bleiben alle Hypothesen von allein aktuell. Das kostet nichts.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
   {
     "id": "analyse-lesen",
-    "question": "Wie lese ich einen Bericht der Investmentanalyse?",
-    "also": ["Datenstand", "was bedeutet der Bericht", "spricht dafür und dagegen"],
+    "question": "Woran sehe ich, ob meine Vermutung stimmt?",
+    "also": ["Hypothese lesen", "Investmentanalyse lesen", "was bedeutet der Bericht", "spricht dafür und dagegen", "Hypothese widerlegt"],
     "window": "insight",
-    "answer": "Lies zuerst, was gegen deine Vermutung spricht, und danach erst den Rest. In der Spalte „Datenstand“ steht, wie frisch die Zahlen sind.",
+    "answer": "Oben stehen die Kurse seit dem Tag, an dem du sie aufgestellt hast, darunter was dafür und was dagegen spricht. Lies zuerst, was dagegen spricht.\nUnter „Widerlegt, wenn“ siehst du, ob schon eingetreten ist, was du selbst als Gegenbeweis festgelegt hast.",
     "steps": [
-      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
+      {"say": "Hier steht, was deine Vermutung widerlegen würde und ob es schon eingetreten ist.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Widerlegt, wenn"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "id": "schein-zur-vermutung",
+    "question": "Wie komme ich von einer Vermutung zu einem Optionsschein?",
+    "also": ["Optionsschein zur Hypothese", "Schein zu einer Idee", "auf eine Vermutung setzen"],
+    "window": "insight",
+    "answer": "Öffne deine Hypothese. Neben jedem Kurs sitzt ein Knopf, der Optionsscheine sucht.\nRichtung und Zeit sind dann schon eingestellt: fallende Kurse, wenn du fallende erwartest, und so lange, wie deine Vermutung noch läuft.",
+    "steps": [
+      {"say": "Rechts neben jedem Kurs sitzt der Knopf, der passende Optionsscheine sucht.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Kurse seit dem"}}]}
+    ],
+    "lesson": "derivate/optionsschein-auswaehlen"
   },
   {
     "id": "etwas-aufmalen",

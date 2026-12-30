@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
+import java.util.Set;
 
 /**
  * The measured track record as tools of the desk, so that an advisor answers "is it worth buying after this
@@ -180,44 +180,25 @@ public final class EvidenceTools {
 
     private static String ranking(Evidence evidence, Situation situation, String family, int days) {
         Optional<EvidenceFamily> only = family(family);
-        List<EvidenceReport> reports = new ArrayList<>();
-        int tested = 0;
-        Map<Verdict, Integer> counts = new TreeMap<>();
-        for (EvidenceSubject subject : evidence.subjects()) {
-            if (only.isPresent() && subject.family() != only.get()) continue;
-            tested++;
-            Optional<EvidenceReport> report = evidence.report(subject.id(), situation);
-            Optional<Outcome> outcome = report.flatMap(one -> one.after(days));
-            counts.merge(outcome.map(Outcome::verdict).orElse(Verdict.TOO_FEW), 1, Integer::sum);
-            if (outcome.isPresent() && (outcome.get().verdict() == Verdict.BETTER || outcome.get().verdict() == Verdict.WORSE)) reports.add(report.get());
-        }
         if (!evidence.status().hasResults()) return "Noch nichts gemessen. " + status(evidence.status());
-        if (evidence.subjects().stream().flatMap(subject -> evidence.report(subject.id(), Situation.ANY).stream()).noneMatch(report -> report.after(days).isPresent())) {
-            throw new IllegalArgumentException("Gemessen sind 1, 5, 10, 20 und 60 Handelstage.");
-        }
+        if (!EvidenceReport.HOLDING_DAYS.contains(days)) throw new IllegalArgumentException("Gemessen sind 1, 5, 10, 20 und 60 Handelstage.");
+        EvidenceRanking ranking = EvidenceRanking.of(evidence, situation, days, only.map(Set::of).orElse(Set.of()));
         StringBuilder text = new StringBuilder(situation.text()).append(", ").append(days).append(days == 1 ? " Handelstag" : " Handelstage")
-                .append(" nach dem Signal: ").append(tested).append(" Signale geprüft, ").append(counts.getOrDefault(Verdict.BETTER, 0))
-                .append(" mit messbarem Vorteil, ").append(counts.getOrDefault(Verdict.WORSE, 0)).append(" mit messbarem Nachteil, ")
-                .append(counts.getOrDefault(Verdict.NO_DIFFERENCE, 0)).append(" ohne messbaren Unterschied, ")
-                .append(counts.getOrDefault(Verdict.TOO_FEW, 0)).append(" mit zu wenigen Fällen.\n");
-        list(text, "Messbar besser als vergleichbare Aktien", reports, days, Verdict.BETTER);
-        list(text, "Messbar schlechter als vergleichbare Aktien", reports, days, Verdict.WORSE);
-        return text.append(limits(reports)).toString();
+                .append(" nach dem Signal: ").append(ranking.rows().size()).append(" Signale geprüft, ").append(ranking.count(Verdict.BETTER))
+                .append(" mit messbarem Vorteil, ").append(ranking.count(Verdict.WORSE)).append(" mit messbarem Nachteil, ")
+                .append(ranking.count(Verdict.NO_DIFFERENCE)).append(" ohne messbaren Unterschied, ")
+                .append(ranking.count(Verdict.TOO_FEW)).append(" mit zu wenigen Fällen.\n");
+        list(text, "Messbar besser als vergleichbare Aktien", ranking.rows(Verdict.BETTER));
+        list(text, "Messbar schlechter als vergleichbare Aktien", ranking.rows(Verdict.WORSE));
+        return text.append(limits(ranking.rows().stream().filter(EvidenceRanking.Row::measurable).map(row -> row.report().orElseThrow()).toList())).toString();
     }
 
-    /** Ordered by the part of the difference that is certain, not by the average, which favours lucky rare signals. */
-    private static void list(StringBuilder text, String title, List<EvidenceReport> reports, int days, Verdict verdict) {
-        List<EvidenceReport> chosen = reports.stream().filter(report -> report.after(days).orElseThrow().verdict() == verdict)
-                .sorted(Comparator.comparingDouble(report -> -certain(report.after(days).orElseThrow()))).toList();
+    private static void list(StringBuilder text, String title, List<EvidenceRanking.Row> chosen) {
         if (chosen.isEmpty()) return;
         text.append(title).append(":\n");
-        chosen.stream().limit(LIST).forEach(report -> text.append("  ").append(report.subject().label()).append(": ")
-                .append(EvidenceText.row(report, report.after(days).orElseThrow())).append(" [").append(report.subject().id()).append("]\n"));
+        chosen.stream().limit(LIST).forEach(row -> text.append("  ").append(row.subject().label()).append(": ")
+                .append(EvidenceText.row(row.report().orElseThrow(), row.outcome().orElseThrow())).append(" [").append(row.subject().id()).append("]\n"));
         if (chosen.size() > LIST) text.append("  und ").append(chosen.size() - LIST).append(" weitere\n");
-    }
-
-    private static double certain(Outcome outcome) {
-        return outcome.verdict() == Verdict.BETTER ? outcome.low() : -outcome.high();
     }
 
     private static String found(Evidence evidence, String wanted, Situation.Market market, int days) {

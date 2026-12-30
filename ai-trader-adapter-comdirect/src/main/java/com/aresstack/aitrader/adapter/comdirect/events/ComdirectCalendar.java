@@ -92,13 +92,19 @@ public final class ComdirectCalendar implements EventCalendarSource {
     /**
      * A company whose dates are wanted wherever it is at home.
      *
-     * @param wkn empty when unknown; the company is looked for by its name then
-     * @param own held or watched by the user, and not only a member of a leading index
+     * @param wkn    empty when unknown; the company is looked for by its name then
+     * @param symbol its ticker at the American exchanges, by which other sources know it; empty when it has none or nobody knows it
+     * @param own    held or watched by the user, and not only a member of a leading index
      */
-    public record Company(String isin, String wkn, String name, boolean own) {
+    public record Company(String isin, String wkn, String symbol, String name, boolean own) {
+        public Company(String isin, String wkn, String name, boolean own) {
+            this(isin, wkn, "", name, own);
+        }
+
         public Company {
             isin = isin == null ? "" : isin.strip().toUpperCase(Locale.ROOT);
             wkn = wkn == null ? "" : wkn.strip();
+            symbol = symbol == null ? "" : symbol.strip().toUpperCase(Locale.ROOT);
             name = name == null ? "" : name.strip();
             // The number of a German share is a part of its ISIN.
             if (wkn.isEmpty() && isin.startsWith("DE000") && isin.length() == 12) wkn = isin.substring(5, 11);
@@ -172,8 +178,9 @@ public final class ComdirectCalendar implements EventCalendarSource {
     private int strays;
 
     /**
-     * @param includeUs whether US economic figures and the reports of US companies are taken as well; false
-     *                  when another source already delivers them with times and expectations
+     * @param includeUs whether US economic figures and the reports of all US companies are taken as well; false
+     *                  when another source already delivers them with times and expectations. The companies of
+     *                  {@code wanted} are always taken whole, because that source looks some weeks ahead only
      * @param wanted    companies whose dates are asked for one by one, the most important first; asked on the reading thread
      */
     public ComdirectCalendar(InformerPages pages, Clock clock, Path stateFile, boolean includeUs, Supplier<List<Company>> wanted) {
@@ -335,7 +342,7 @@ public final class ComdirectCalendar implements EventCalendarSource {
             }
             strays = 0;
             EventSource source = new EventSource(NAME, address.toString(), run.now);
-            for (Row row : rows) take(row, company.isin(), source, run);
+            for (Row row : rows) take(row, company, source, run);
             if (!page.nextPage() || run.spent()) break;
         }
         run.companies++;
@@ -420,10 +427,20 @@ public final class ComdirectCalendar implements EventCalendarSource {
         return whole;
     }
 
+    /** A row of a list, where every company of a country appears. */
     private void take(Row row, String isin, EventSource source, Run run) {
-        EventKind kind = ComdirectDates.kindOf(row);
-        if (kind == null) run.left.merge(ComdirectDates.what(row), 1, Integer::sum);
-        else if (kind != EventKind.EARNINGS_RELEASE || includeUs || !isin.startsWith("US")) ComdirectDates.company(row, isin, source).ifPresent(run.events::add);
+        if (!includeUs && isin.startsWith("US") && ComdirectDates.kindOf(row) == EventKind.EARNINGS_RELEASE) return;
+        take(row, isin, "", source, run);
+    }
+
+    /** A row of a company that was asked for. */
+    private static void take(Row row, Company company, EventSource source, Run run) {
+        take(row, company.isin(), company.symbol(), source, run);
+    }
+
+    private static void take(Row row, String isin, String symbol, EventSource source, Run run) {
+        if (ComdirectDates.kindOf(row) == null) run.left.merge(ComdirectDates.what(row), 1, Integer::sum);
+        else ComdirectDates.company(row, isin, symbol, source).ifPresent(run.events::add);
     }
 
     // --- Companies -------------------------------------------------------------------------------

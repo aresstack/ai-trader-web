@@ -81,13 +81,18 @@ final class ComdirectDates {
         return EX_DAY.matcher(what).find() ? EventKind.EX_DIVIDEND : PAY_DAY.matcher(what).find() ? EventKind.DIVIDEND_PAYMENT : null;
     }
 
-    /** @param isin empty for a company that has no share yet; it is known by its name then */
-    static Optional<MarketEvent> company(Row row, String isin, EventSource source) {
+    /**
+     * @param isin   empty for a company that has no share yet; it is known by its name then
+     * @param symbol its American ticker; empty when there is none or the caller does not know it
+     */
+    static Optional<MarketEvent> company(Row row, String isin, String symbol, EventSource source) {
         EventKind kind = kindOf(row);
         if (kind == null) return Optional.empty();
         Wording wording = Wording.of(row.text());
-        EventSubject subject = EventSubject.company("", isin, wording.name().isEmpty() ? row.company() : wording.name());
-        EventTiming timing = EventTiming.on(row.day(), MarketPhase.UNKNOWN, MarketSession.BERLIN);
+        EventSubject subject = EventSubject.company(symbol, isin, wording.name().isEmpty() ? row.company() : wording.name());
+        // The day of a company that reports in New York is a day there, so another source can add the hour to it.
+        boolean american = isin.startsWith("US") || !symbol.isEmpty() && !isin.startsWith("DE");
+        EventTiming timing = EventTiming.on(row.day(), MarketPhase.UNKNOWN, american ? MarketSession.NEW_YORK : MarketSession.BERLIN);
         if (kind == EventKind.EARNINGS_RELEASE) {
             return Optional.of(new MarketEvent(kind, subject, timing, wording.status(), source,
                     wording.what().substring("Bericht".length()).strip(), EventDetails.NONE));

@@ -118,7 +118,7 @@ Luft davor. Wird es eng, weicht immer in dieser Reihenfolge:
 5. der Name wird gekürzt und fällt mit seinem Strich weg, wenn keine drei Buchstaben mehr passen
 6. Zahlen, die kein Menü ersetzen kann, etwa Kurs und Prozent im Chart. Sie stehen dann in der Karte unter dem Kürzel
 
-Kette, Kürzel, „⋯“, Minimieren und Schließen bleiben immer. Schmaler als sie zusammen (`PanelHeader.leastWidth`, mindestens
+Kette, Kürzel, „⋯“, Minimieren und Schließen bleiben immer, ebenso worauf eine Liste eingegrenzt ist („Japan ×“, `ScopeChips`). Schmaler als sie zusammen (`PanelHeader.leastWidth`, mindestens
 200 px, ein Chart 240 px) lässt sich ein Fenster nicht ziehen. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
 
 - **Was weicht, steht im Menü „⋯“**, ohne dass das Fenster etwas dafür tut (`ControlMenu`): ein Knopf als Befehl, ein
@@ -140,7 +140,8 @@ Die Reihenfolge steht in `PanelHeader.decide`, das Verteilen der Breite in `BarF
 ## Namen und Werte: `Facts` und `RangeBar`
 
 `Facts` setzt Paare aus Name und Wert so in Spalten, wie das Fenster Platz hat: breit mehrere nebeneinander, schmal
-untereinander. Kein Wert wird gekürzt. `RangeBar` zeigt, wo ein Wert zwischen zwei Grenzen liegt, etwa der Kurs
+untereinander. In einer Seitenspalte, die für eine gemeinsame Flucht zu schmal ist, stehen die Werte am rechten Rand.
+Kein Wert wird gekürzt. `RangeBar` zeigt, wo ein Wert zwischen zwei Grenzen liegt, etwa der Kurs
 zwischen Tagestief und Tageshoch.
 
 ```java
@@ -188,6 +189,35 @@ light.price(listing.id(), price, time);       // der erste Kurs eines anderen We
 Gibt dem Inhalt eines Fensters genau den Platz, den das Fenster hat. Was trotzdem nicht passt, endet am Rand und liegt
 nie über dem Nachbarn. Fenster der Mitte und Seitenfenster benutzen ihn schon, ein neues Fenster braucht nichts zu tun.
 
+## Listen, die andere Fenster steuern: `ListPick`
+
+Eine Liste, aus der ein Wertpapier in andere Fenster geht (Watchlist, Depot, Screener, Kalender …), verhält sich überall gleich:
+
+| Der Nutzer | Was geschieht |
+|---|---|
+| klickt einmal oder benutzt die Pfeiltasten | die Zeile ist markiert, sonst nichts. Was das Fenster in sich selbst zeigt, folgt der Markierung |
+| klickt doppelt oder drückt Enter | der Wert geht an alle Fenster, die der Liste folgen, siehe [Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster) |
+| markiert danach eine andere Zeile | der **gepunktete Rahmen** bleibt an der Zeile, deren Wert die anderen Fenster zeigen |
+
+```java
+table.setRowFactory(…);                                                         // zuerst die eigenen Zeilen
+ListPick.in(table, workspace, row -> InstrumentTransfer.of(row.instrument(), row.listing()));   // TableView, ListView, TreeTableView
+ListPick.tiles(this, workspace, this::shown, value).tile(kachel, zeile);        // Zeilen, die Kacheln sind
+```
+
+- `workspace` ist der, den das Fenster bekommen hat: Er weiß, welche Kette die Liste hat. Kein Fenster setzt selbst eine Gruppe.
+- `null` als Wert heißt: Diese Zeile steht für kein Wertpapier, etwa eine Überschrift. Mit `everyRow()` lässt sie sich trotzdem
+  wählen, und `does((zeile, chart) -> …)` sagt, was dann geschieht. `does` braucht auch, wer den Wert erst suchen muss; `chart`
+  geht unverändert an `workspace.pick(…)`.
+- Stehen mehrere Zeilen für denselben Wert, unterscheidet sie `by(…)` (zwei Orders für eine Aktie) und bevorzugt `prefer(…)`
+  welche (kommende Termine). `also(…)` rahmt eine Zeile ein, die kein Wertpapier ist, etwa das Land, auf das die Listen
+  eingegrenzt sind.
+- `pick(zeile)` tut dasselbe wie der Doppelklick, für einen Eintrag im Menü.
+- Der Rahmen ist ein Hintergrundbild am Zustand `:picked` (`aitrader.css`, „Picked rows“). Er verschiebt weder Text noch Zeilen.
+  Er sagt immer, was die verknüpften Fenster jetzt zeigen: Wechselt der Wert woanders, wandert er mit oder verschwindet.
+- Knöpfe in einer Zeile, Strg- und Umschaltklick lösen nichts aus. Berater und Lektionen wählen eine Zeile wie der Nutzer, siehe
+  [Berater führen vor](../architecture/berater-praesentation.md).
+
 ## Farbe einer gewählten Zeile
 
 Die Schriftfarbe einer gewählten Zeile setzt man an der Zelle (`.table-row-cell:filled:selected .table-cell`), nie am
@@ -224,6 +254,20 @@ menu.getItems().add(MenuTips.tip(item, "Stellt die Fenster wieder so hin, wie di
 
 Er steht neben dem Menü und verdeckt keinen Eintrag. Er geht auch an ausgegrauten Einträgen, dort sagt er, warum es
 gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
+
+## Tooltips in Tabellen: `CellTip`
+
+Jeder `Tooltip` ist ein eigenes kleines Fenster, dessen Stil beim Anlegen nachgeschlagen wird. `setTooltip(new Tooltip(…))` in
+`updateItem` kostet darum mehr als der ganze Rest der Tabelle, bei jedem Öffnen und bei jedem Scrollen. Mit `CellTip` teilen
+sich alle Zellen einen einzigen, und gefragt wird erst, wenn die Maus auf der Zelle steht:
+
+```java
+private final CellTip tips = new CellTip();                                  // einer je Tabelle
+
+tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle
+```
+
+Ein leerer Text heißt: kein Tooltip. Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst.
 
 ## Karte eines Wertpapiers: `InstrumentCard`
 

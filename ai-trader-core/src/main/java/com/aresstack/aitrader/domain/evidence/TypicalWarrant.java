@@ -30,10 +30,14 @@ public final class TypicalWarrant {
 
     /** @param tradingDays how long it is held */
     public TypicalWarrant(int tradingDays) {
-        int held = Math.max(1, Math.round(tradingDays * 7 / 5f));
+        int held = calendarDays(tradingDays);
         term = Math.max(held * ProductRules.TERM_PER_HOLDING_TIME, held + LEFT);
         bought = Math.sqrt(term / YEAR);
         sold = Math.sqrt((term - held) / YEAR);
+    }
+
+    private static int calendarDays(int tradingDays) {
+        return Math.max(1, Math.round(tradingDays * 7 / 5f));
     }
 
     /** Calendar days it runs when it is bought. */
@@ -49,6 +53,19 @@ public final class TypicalWarrant {
      * @param after  the same at the sale
      */
     public double result(double move, double before, double after) {
+        return result(move, before, after, sold);
+    }
+
+    /**
+     * The same for one that was bought to be held as long as planned and was sold earlier, e.g. at its target or its stop.
+     *
+     * @param tradingDays how long it really was held
+     */
+    public double result(double move, double before, double after, int tradingDays) {
+        return result(move, before, after, Math.sqrt(Math.max(1, term - calendarDays(tradingDays)) / YEAR));
+    }
+
+    private double result(double move, double before, double after, double sold) {
         double share = 1 + move / 100;
         if (share <= 0) return -100;
         // The formula of OptionMath.call for a strike of 1 and without interest, because this runs millions of times.

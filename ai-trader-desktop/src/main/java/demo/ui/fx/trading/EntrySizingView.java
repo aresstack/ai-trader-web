@@ -1,5 +1,6 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanStress;
 import com.aresstack.aitrader.domain.Listing;
@@ -165,7 +166,7 @@ public final class EntrySizingView extends VBox implements AutoCloseable {
         Optional<BigDecimal> ask = quote.ask().fresh().filter(value -> value.signum() > 0);
         if (ask.isEmpty()) return Result.none("Gerade gibt es keinen Kurs, zu dem du kaufen könntest.");
         String currency = listing.currency() == null || listing.currency().isBlank() ? EURO : listing.currency();
-        EntrySizing sizing = desk.costs().sizeEntry(listing, new FeeRequest("", "", listing.exchangeId(), product.issuer(),
+        EntrySizing sizing = desk.costs().sizeEntry(listing, new FeeRequest("", "", DirectTrading.names(listing, product.issuer()), product.issuer(),
                 product.productGroup(), OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, BigDecimal.ONE, new Money(ask.get(), currency), at, 1),
                 ask.get(), new Money(budget, EURO), BigDecimal.ONE, BigDecimal.ONE, null);
         // That a fee is estimated is said beside it; notes that change nothing stay away.

@@ -67,6 +67,22 @@ den Ordner.
 
 Der Demo-Modus hat eigene Stände. Er liest und ändert die Preferences nicht, weil er sie mit dem echten Programm teilt.
 
+## Nur ein Programm je Datenordner
+
+Zwei laufende Programme auf demselben Datenordner würden sich gegenseitig überschreiben: Jedes hält seine Daten im
+Speicher und schreibt ganze Dateien, und die Datenbanken öffnen sich nur für das erste. Darum fragt `AiTraderDesktop.main`
+zuerst `RunningCopy.takes`, noch bevor es etwas aus dem Ordner liest.
+
+- Läuft schon eines, holt der zweite Start dessen Fenster nach vorn und endet. Dort steht eine Karte mit „Neu starten“
+  (`SecondStart`), denn wer nach einer Aktualisierung startet, will die neue Fassung.
+- Ist das Fenster gerade geschlossen worden und das Programm schreibt noch, wartet der neue Start, höchstens zehn Sekunden.
+- Antwortet das andere nicht, startet das neue trotzdem. Die Notiz `running.lock` eines abgestürzten Programms hält also
+  niemanden auf.
+
+Das laufende Programm schreibt in `running.lock` seine Prozessnummer, seine Startzeit und einen Anschluss, der nur auf
+diesem Rechner erreichbar ist. `starting.lock` sorgt dafür, dass zwei Starts im selben Moment nacheinander drankommen.
+Beide Dateien kommen in keinen Stand. Der Demo-Modus hat einen eigenen Datenordner und darf neben dem echten Programm laufen.
+
 ## Wo was liegt
 
 | Baustein | Aufgabe |
@@ -76,7 +92,8 @@ Der Demo-Modus hat eigene Stände. Er liest und ändert die Preferences nicht, w
 | `demo.ui.fx.setup.BackupDesk` | der Dienst im laufenden Programm, ein eigener Thread für alles mit Dateien |
 | `demo.ui.fx.setup.RestorePreview` | die Vorschau: damals und jetzt nebeneinander |
 | `demo.ui.fx.setup.Restart` | Neustart des Programms, so wie es gestartet wurde; `Restart.end()` beendet es auch dann, wenn noch Dialoge offen sind |
+| `demo.ui.fx.setup.RunningCopy` | je Datenordner nur ein laufendes Programm |
 | `demo.ui.fx.settings.BackupPage` | die Seite in den Einstellungen |
 
-Tests: `BackupsTest`, `OwnDataTest`, `ZipBackupStoreTest`, `RestartTest`, dazu mit `AITRADER_FX_TEST=1`
+Tests: `BackupsTest`, `OwnDataTest`, `ZipBackupStoreTest`, `RestartTest`, `RunningCopyTest`, dazu mit `AITRADER_FX_TEST=1`
 `BackupPageTest` und `RestorePreviewTest`.

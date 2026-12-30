@@ -27,6 +27,8 @@ Niemand muss etwas eintragen. Ein Eintrag ist ein Geschäft vom ersten Kauf bis 
 
 - Ergebnis immer nach Gebühren (`JournalTrade`). Der Verkauf nimmt die ältesten Stücke zuerst.
 - Je Euro Risiko: Ergebnis geteilt durch den Verlust, den der Stopp gekostet hätte. Nur Geschäfte mit Stopp zählen.
+- Verglichen wird nach Grund, Papierart, Haltedauer, Wertpapier oder Tageszeit (`JournalReview.Aspect`). Die Haltedauer zählt
+  Kalendertage: am selben Tag, bis eine Woche, bis einen Monat, länger. Sie zeigt, welcher [Handelsstil](handelsstile.md) einem liegt.
 - Unter 20 abgeschlossenen Geschäften steht dabei, dass es Zufall sein kann. Gruppen mit weniger als fünf Fällen sind blass.
 - Bis zu drei Beobachtungen kommen aus festen Regeln (`JournalHabits`), die teuerste zuerst, jede mit einer Lektion der Trading-Schule. Kein Modell ist beteiligt. Dieselben Geschäfte können in mehreren Beobachtungen vorkommen, ihre Beträge darf man nicht addieren.
 

@@ -82,7 +82,7 @@ final class ReplayEvaluation implements Evaluation {
                      DerivativeAnalysis derivatives, StrategyAnalysis strategies, TradePlans plans, TradeHistory history, CurrencyRates rates) {
         this.environment = environment;
         this.store = store;
-        this.market = new ReplayMarket(data, costs, derivatives, rates);
+        this.market = new ReplayMarket(data, costs, derivatives, rates, environment.clock());
         this.life = new ProductLife(market, derivatives);
         this.derivatives = derivatives;
         this.strategies = strategies;

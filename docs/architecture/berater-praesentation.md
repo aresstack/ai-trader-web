@@ -28,6 +28,7 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | `chart_draw(panel, tool, points, text?, colour?, dash?, extend?)` | zeichnet mit einem Zeichenwerkzeug des Charts; Anker als `Zeit Kurs; Zeit Kurs` |
 | `chart_erase(panel, drawings)` | löscht Zeichnungen: eigene frei, die des Nutzers nach dessen Einstellung |
 | `chart_indicator(panel, indicator, show?, parameters?)` | blendet einen Indikator ein (fügt ihn nötigenfalls hinzu) oder aus |
+| `chart_compare(panel, with?, show?)` | stellt in Prozent daneben, was `with` nennt: `index`, `branche`, `basiswert` oder ein Name, eine WKN, eine ISIN; sagt, was jeder Kurs seit dem Anfang des Bildes gemacht hat und wer besser lief. Ohne `with` nur lesen, mit `show=false` wieder wegnehmen |
 | `chart_highlight(panel, pattern, colour?)` | lässt alle Muster einer Art in einer Neonfarbe leuchten |
 | `chart_highlight_end(panel, highlight?)` | nimmt eine Hervorhebung oder alle wieder weg |
 
@@ -37,7 +38,8 @@ Ziel von `view_point` ist eines davon:
 - eine Zeilennummer oder Worte einer Zeile; `Zeile 2 > Kurs` ist eine einzelne Zelle,
 - der Name einer Einstellung, eines Knopfs, eines Reiters oder einer Spalte,
 - ein Weg in ein Menü: `Optionen > Drucken`, `Chart-Einstellungen > Intervall`, `Zeile 2 > Rechtsklick > Chart öffnen`.
-  Das Menü geht auf, der Eintrag ist markiert, ausgewählt wird nichts; es schließt sich mit dem Rahmen,
+  Das Menü geht auf, der Eintrag ist markiert, ausgewählt wird nichts; es schließt sich mit dem Rahmen.
+  Der Name des Eintrags allein reicht auch: `Nebeneinander` findet den Weg `Menü > Fenster anordnen > Nebeneinander`,
 - was in einem Auswahlfeld oder Menü zur Wahl steht, z. B. „Limit“: eingerahmt ist dann das Feld „Ordertyp“,
 - ein Wort aus den Texten des Fensters.
 
@@ -176,8 +178,8 @@ seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit o
 4. **`AdvisorMay.choose(knopf, einträge)` an einem Knopf, in dessen Menü genau eines gewählt ist.** Er wird damit eine
    Einstellung wie eine Auswahlliste.
 5. **`AdvisorMay.pick(liste, was)` an einer Liste, in der erst der Klick etwas auslöst und nicht schon die Auswahl.**
-   Wählt ein Berater oder eine Lektion eine Zeile, geschieht dann dasselbe wie beim Klick des Nutzers: Aus der Watchlist
-   geht das Wertpapier an alle verknüpften Fenster.
+   Listen, die andere Fenster steuern, haben das mit `ListPick` von selbst: Wählt ein Berater oder eine Lektion eine Zeile,
+   geht ihr Wert wie beim Doppelklick des Nutzers an alle verknüpften Fenster, nur öffnet sich dabei kein Chart.
 6. **`AdvisorMay.refuses(feld, grund)` an einem Feld, das nicht alles annimmt.** Der Berater erfährt dann in deinen Worten,
    was daran nicht stimmt, und kann es richtigstellen.
 

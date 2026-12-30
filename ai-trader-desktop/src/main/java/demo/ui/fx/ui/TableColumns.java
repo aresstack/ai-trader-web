@@ -281,6 +281,12 @@ public final class TableColumns {
 
     // ---- sideways ----
 
+    /**
+     * The width a column of JavaFX begins with. A table with such a column builds the cells of its first thirty rows when it is
+     * first shown, only to find a width that is replaced here at once.
+     */
+    private static final double UNSET = 80;
+
     private static final PseudoClass PINNED = PseudoClass.getPseudoClass("pinned");
     private static final String PINNED_STYLE = "pinned";
 
@@ -368,9 +374,10 @@ public final class TableColumns {
         userChange.run();
     }
 
-    /** Switch a column on or off as the application's own decision, e.g. for another kind of result; nothing is remembered. */
-    public void show(TableColumnBase<?, ?> column, boolean wanted) {
+    /** Switch a column on or off as the application's own decision, e.g. for another kind of result; nothing is remembered. One the user has switched off stays off. */
+    public void show(TableColumnBase<?, ?> column, boolean show) {
         Spec spec = spec(column);
+        boolean wanted = show && !store.load().hidden().contains(nameOf(column));
         if (spec.known && spec.wanted == wanted) return;
         spec.known = true;
         spec.wanted = wanted;
@@ -512,6 +519,7 @@ public final class TableColumns {
         for (TableColumnBase<?, ?> column : grid.leaves()) {
             Spec spec = spec(column);
             if (watched.put(column, true) == null) {
+                if (column.getPrefWidth() == UNSET) column.setPrefWidth(Math.nextUp(UNSET));
                 column.visibleProperty().addListener((observable, before, visible) -> visibility(column, visible));
                 if (column.getContextMenu() == null) column.setContextMenu(titleMenu());
             }

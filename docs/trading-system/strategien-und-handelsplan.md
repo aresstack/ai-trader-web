@@ -4,6 +4,8 @@ Was die Fenster zeigen, woher die Zahlen kommen und wo man weiterbaut. Die Regel
 [p4-strategien.md](packages/p4-strategien.md), der Rechenkern der Auswertung in
 [p5-historie.md](packages/p5-historie.md).
 
+Was aus einem Kauf wird, zeigt die [Positionsüberwachung](positionsueberwachung.md).
+
 Beide Fenster stehen zusammen in der Perspektive „Handel planen“, mit Watchlist, Screener und Chart auf derselben Kette
 ([fensterplaetze.md](../oberflaeche/fensterplaetze.md)).
 
@@ -11,18 +13,23 @@ Beide Fenster stehen zusammen in der Perspektive „Handel planen“, mit Watchl
 
 Öffnen heißt prüfen: Alle Strategien laufen auf einmal über die Tageskurse des Werts im Fokus und stehen
 nach ihrem Ergebnis geordnet in einer Liste, mitten darin „Einfach halten“. Was über dieser Zeile steht,
-war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „Strategien prüfen“ her.
+war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „Strategien prüfen“ her. Im Titel stehen
+Kette, Kürzel und Suche wie bei jedem Fenster eines Wertpapiers ([Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster)).
+
+Ist ein Schein gewählt, wird die Aktie dahinter geprüft, denn die Vergangenheit eines Scheins sagt nichts über eine Regel.
+Der Knopf „Handelsplan“ plant dann mit Stopp und Ziel der Aktie und kauft den gewählten Schein.
 
 | Teil | Inhalt |
 |---|---|
 | Kopf | Kaufen oder Verkaufen, wie weit zurück (1, 3, 5, 10 Jahre), dazu die Antwort in einem Satz. Ein Klick darauf zeigt die Strategie, um die es geht. |
-| Liste | Name und Satz; „Jetzt“ (Kaufsignal, hält, wartet); Ergebnis nach Kosten; Käufe mit Gewinn; Trefferquote bei allen Aktien; Abstand zum Halten |
+| Liste | Name und Satz; „Jetzt“ (Kaufsignal, hält, wartet); Ergebnis nach Kosten; Trefferquote bei allen Aktien; Käufe mit Gewinn; Abstand zum Halten |
 | Urteil | ein Satz („Hat sich hier bewährt“, „Halten brachte hier mehr“ …), darunter, worauf er beruht: Zahl der Käufe, Zeitraum, Rückschläge und was ein guter Kauf üblicherweise brachte |
 | Bild | Kurs mit jedem Kauf als Linie bis zum Verkauf, grün oder rot, dazu das laufende Signal als Raute |
 | Reiter | jeder einzelne Kauf mit Grund, die Regel mit ihren Zahlen und Auswahlfeldern, die Prüfung mit kürzeren Kerzen |
 
 Das technische Kürzel steht nur im Tooltip. Seite, Zeitraum, gewählte Strategie und geänderte Zahlen
-bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`).
+bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`). Geänderte Zahlen gelten in jedem Fenster
+(`StrategySettings`).
 
 ### Wann eine Strategie sich bewährt hat
 

@@ -1,74 +1,70 @@
 package com.aresstack.aitrader.application.analysts;
 
+import com.aresstack.aitrader.application.list.ListColumn;
+import com.aresstack.aitrader.application.list.ListOrder;
 import com.aresstack.aitrader.domain.AnalystRating;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 
-/** The columns of a list of ratings. Each can be sorted by; the first click shows what people look for first. */
-public enum RatingColumn {
-    DATE("Datum", "Wann die Bewertung erschienen ist.", "Neueste zuerst", "Älteste zuerst", true, RatingColumn::published),
-    HOUSE("Haus", "Die Bank oder das Analysehaus.", "Von A bis Z", "Von Z bis A", false, row -> row.rating().house().isBlank() ? null : row.rating().house().toLowerCase(Locale.GERMAN)),
-    ADVICE("Urteil", "Wozu das Haus rät: kaufen, halten oder verkaufen.", "Kaufen zuerst", "Verkaufen zuerst", true, row -> switch (row.rating().recommendation()) {
+/** The columns of a list of ratings. Neither the age of a rating nor the number of forecasts shifts anything in their order. */
+public enum RatingColumn implements ListColumn<RatingRow> {
+    DATE("Datum", "Wann die Bewertung erschienen ist.", By.value("Neueste zuerst", "Älteste zuerst", true, RatingColumn::published)),
+    HOUSE("Haus", "Die Bank oder das Analysehaus.",
+            By.value("Von A bis Z", "Von Z bis A", false, row -> row.rating().house().isBlank() ? null : row.rating().house().toLowerCase(Locale.GERMAN))),
+    ADVICE("Urteil", "Wozu das Haus rät: kaufen, halten oder verkaufen.", By.value("Kaufen zuerst", "Verkaufen zuerst", true, row -> switch (row.rating().recommendation()) {
         case BUY -> 3;
         case HOLD -> 2;
         case SELL -> 1;
         case OTHER -> null;
-    }),
-    TARGET("Kursziel", "So viel ist die Aktie nach Meinung des Hauses wert. ▲ heißt angehoben, ▼ gesenkt.", "Höchstes zuerst", "Niedrigstes zuerst", true, RatingRow::target),
-    DISTANCE("Abstand", "Wie weit das Kursziel vom Kurs heute entfernt ist.", "Größter Abstand nach oben zuerst", "Größter Abstand nach unten zuerst", true, RatingRow::distance),
-    HIT_RATE("Trefferquote", "Wie viele Prognosen des Hauses eingetroffen sind, daneben, wie viele gezählt wurden.", "Beste zuerst", "Schlechteste zuerst", true, row -> row.house().hitRate());
+    })),
+    TARGET("Kursziel", "So viel ist die Aktie nach Meinung des Hauses wert. ▲ heißt angehoben, ▼ gesenkt.",
+            By.value("Höchstes zuerst", "Niedrigstes zuerst", true, RatingRow::target)),
+    DISTANCE("Abstand", "Wie weit das Kursziel vom Kurs heute entfernt ist.",
+            By.value("Größter Abstand nach oben zuerst", "Größter Abstand nach unten zuerst", true, RatingRow::distance)),
+    HIT_RATE("Trefferquote", "Wie viele Prognosen des Hauses eingetroffen sind, daneben, wie viele gezählt wurden.",
+            By.value("Beste zuerst", "Schlechteste zuerst", true, row -> row.house().hitRate()));
+
+    /** As the source lists them: the newest first. */
+    public static final ListOrder<RatingRow, RatingColumn> USUAL = new ListOrder<>(DATE, false);
+    /** Among equals the newest comes first. */
+    private static final Comparator<RatingRow> NEWEST = Comparator.comparing(RatingColumn::published, Comparator.nullsLast(Comparator.reverseOrder()));
 
     private final String label;
     private final String meaning;
-    private final String first;
-    private final String second;
-    private final boolean falling;
-    private final Comparator<RatingRow> ascending;
-    private final Function<RatingRow, ?> value;
+    private final By<RatingRow> by;
 
-    <T extends Comparable<? super T>> RatingColumn(String label, String meaning, String first, String second, boolean falling, Function<RatingRow, T> value) {
+    RatingColumn(String label, String meaning, By<RatingRow> by) {
         this.label = label;
         this.meaning = meaning;
-        this.first = first;
-        this.second = second;
-        this.falling = falling;
-        this.value = value;
-        ascending = Comparator.comparing(value);
+        this.by = by;
     }
 
-    public String label() {
+    /** The kept order; the usual one for anything unreadable. */
+    public static ListOrder<RatingRow, RatingColumn> order(String key) {
+        return ListOrder.of(key, List.of(values()), USUAL);
+    }
+
+    public static List<RatingRow> sorted(List<RatingRow> rows, ListOrder<RatingRow, RatingColumn> order) {
+        return rows.stream().sorted(order.comparator(NEWEST)).toList();
+    }
+
+    @Override public String label() {
         return label;
     }
 
-    /** What stands in the column, in one sentence. */
-    public String meaning() {
+    @Override public String meaning() {
         return meaning;
     }
 
-    /** The order in words, e.g. "Neueste zuerst". */
-    public String order(boolean reversed) {
-        return reversed ? second : first;
+    @Override public By<RatingRow> by() {
+        return by;
     }
 
-    /** Whether the first click puts the largest value on top. */
-    boolean falling() {
-        return falling;
-    }
-
-    boolean known(RatingRow row) {
-        return value.apply(row) != null;
-    }
-
-    /** Smallest value first; only for rows whose value is known. */
-    Comparator<RatingRow> ascending() {
-        return ascending;
-    }
-
-    static LocalDateTime published(RatingRow row) {
+    private static LocalDateTime published(RatingRow row) {
         AnalystRating rating = row.rating();
         return rating.date() == null ? null : rating.date().atTime(rating.time() == null ? LocalTime.MIN : rating.time());
     }

@@ -5,13 +5,14 @@ import com.aresstack.aitrader.application.workspace.PanelSettings.ColumnLayout;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.explorer.SuppliedColumn;
-import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.ui.ColumnMemory;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ListChangeListener;
-import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TreeItem;
@@ -20,7 +21,6 @@ import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,6 +41,7 @@ public final class WatchTable implements WatchView {
     private static final String COLUMN_ID = "quote-column-";
 
     private final TreeTableView<WatchRow> table = new TreeTableView<>();
+    private final WatchFlow flow = new WatchFlow(table);
     /** The column that is indented in a list without groups: none that is shown, so no room is lost to arrows nobody sees. */
     private final TreeTableColumn<WatchRow, String> nowhere = new TreeTableColumn<>();
     private final Map<QuoteColumn, TreeTableColumn<WatchRow, WatchRow.Cell>> columns = new EnumMap<>(QuoteColumn.class);
@@ -56,7 +57,7 @@ public final class WatchTable implements WatchView {
     /** The table follows its window at the moment; what it reports meanwhile is not the user's doing. */
     private boolean following;
 
-    WatchTable(WatchLayout layout, Map<QuoteColumn, SuppliedColumn> supplied, WatchActions actions) {
+    WatchTable(WatchLayout layout, Map<QuoteColumn, SuppliedColumn> supplied, FxWorkspace workspace, WatchActions actions) {
         this.layout = layout;
         this.actions = actions;
         cells = new WatchCells(actions, supplied);
@@ -78,16 +79,12 @@ public final class WatchTable implements WatchView {
         table.setSortPolicy(ignored -> true);
         table.getSortOrder().addListener((ListChangeListener<TreeTableColumn<WatchRow, ?>>) change -> sorted());
         table.getSelectionModel().getSelectedItems().addListener((ListChangeListener<TreeItem<WatchRow>>) change -> {
-            if (following) return;
-            actions.marked();
-            List<WatchRow> marked = marked();
-            if (table.isFocused() && marked.size() == 1 && table.getSelectionModel().getSelectedItems().size() == 1) actions.chosen(marked.getFirst());
+            if (!following) actions.marked();
         });
         table.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.DELETE) actions.remove();
-            if (event.getCode() == KeyCode.ENTER) single().ifPresent(actions::opened);
         });
-        AdvisorMay.pick(table, () -> single().ifPresent(actions::chosen));
+        ListPick.in(table, workspace, WatchTransfers::any);
         table.getColumns().setAll(columns.values());
         following = true;
         try {
@@ -138,7 +135,7 @@ public final class WatchTable implements WatchView {
         return Arrays.stream(quotes).map(columns::get).filter(Objects::nonNull).toArray(TreeTableColumn[]::new);
     }
 
-    @Override public Node node() {
+    @Override public Parent node() {
         return table;
     }
 
@@ -297,6 +294,10 @@ public final class WatchTable implements WatchView {
         if (!table.getRoot().getChildren().isEmpty()) table.scrollTo(0);
     }
 
+    @Override public boolean atEnd() {
+        return table.getFocusModel().getFocusedIndex() >= table.getExpandedItemCount() - 1;
+    }
+
     @Override public void mark(Collection<WatchRow> rows, boolean intoView) {
         boolean before = following;
         following = true;
@@ -311,10 +312,15 @@ public final class WatchTable implements WatchView {
                 table.getSelectionModel().select(index);
                 if (first < 0) first = index;
             }
-            if (intoView && first >= 0 && !onScreen(first)) table.scrollTo(Math.max(0, first - 2));
+            if (intoView && first >= 0) flow.reveal(first);
         } finally {
             following = before;
         }
+    }
+
+    @Override public void see(WatchRow row) {
+        TreeItem<WatchRow> item = items.get(row);
+        if (item != null && visible(item)) flow.reveal(table.getRow(item));
     }
 
     private boolean visible(TreeItem<WatchRow> item) {
@@ -324,16 +330,6 @@ public final class WatchTable implements WatchView {
             parent = parent.getParent();
         }
         return parent == table.getRoot();
-    }
-
-    private boolean onScreen(int index) {
-        for (Node node : table.lookupAll(".tree-table-row-cell")) {
-            if (node instanceof TreeTableRow<?> row && !row.isEmpty() && row.getIndex() == index) {
-                return row.getBoundsInParent().getMinY() >= 0 && node.getParent() != null
-                        && table.sceneToLocal(node.localToScene(node.getBoundsInLocal())).getMaxY() <= table.getHeight();
-            }
-        }
-        return false;
     }
 
     @Override public boolean showsLines() {
@@ -359,14 +355,6 @@ public final class WatchTable implements WatchView {
             if (!row.isSelected()) table.getSelectionModel().clearAndSelect(row.getIndex());
             actions.menu(row.getItem(), row, event.getScreenX(), event.getScreenY());
             event.consume();
-        });
-        row.setOnMouseClicked(event -> {
-            if (event.getButton() != MouseButton.PRIMARY || row.isEmpty() || row.getItem() == null) return;
-            if (event.isControlDown() || event.isShiftDown() || event.isShortcutDown()) return;
-            // The head of a group folds through the control's own double click and its arrow.
-            if (row.getItem().isHead()) return;
-            if (event.getClickCount() == 2) actions.opened(row.getItem());
-            else if (event.getClickCount() == 1) actions.chosen(row.getItem());
         });
         return row;
     }

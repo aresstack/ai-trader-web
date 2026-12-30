@@ -27,8 +27,8 @@ nennt, und „–“, wenn Comdirect für diesen Index gar keine Mitglieder nenn
 World). Von welchem Tag die Liste ist, sagt der Hinweis an der Zeile. Alle Listen erneuern sich
 jede Woche von selbst, solange das Programm läuft, auch ohne dass jemand den Index öffnet; das
 Aktualisieren-Symbol liest nur früher. Die Erhebung braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
-es über die Brokersuche auf und macht es zur Auswahl der Gruppe A (Chart, Nachrichten,
-Unternehmen folgen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
+es über die Brokersuche auf und gibt es an alle Fenster, die folgen (Chart, Nachrichten,
+Unternehmen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
 der Broker kennt; die Statuszeile nennt, wie viele aufgelöst wurden. Für beides ist die
 Brokerverbindung nötig, die Erhebung selbst nicht.
 
@@ -36,8 +36,9 @@ Brokerverbindung nötig, die Erhebung selbst nicht.
 
 Was in welchem Reiter steht und wie man das Fenster bedient, beschreibt [Unternehmen](oberflaeche/unternehmen.md). Das
 Fenster zeigt sofort den gespeicherten Stand und liest im Hintergrund neu, wenn dieser älter ist als in den Einstellungen
-festgelegt (Einstellungen → Informer und Finder, Standard 7 Tage, 0 = nur manuell). Das Aktualisieren-Symbol liest immer
-neu, das Symbol unten rechts öffnet die Seite der Quelle im Browser.
+festgelegt (Einstellungen → Firmen und Derivate, Standard 7 Tage, 0 = nur manuell). Das Aktualisieren-Symbol liest immer
+neu, das Symbol unten rechts öffnet die Seite der Quelle im Browser. Wartet ein Kursalarm auf neue Bewertungen, werden die dieser
+Aktie werktags stündlich gelesen ([mehr](architecture/kursalarme.md#was-gemeldet-wird)).
 
 Prognose und Analystenbewertungen zeigt comdirect nur angemeldeten Kunden. Mit Brokerverbindung liest AiTrader sie mit der
 Websitzung des Logins, ohne zweite Anmeldung. Ohne Verbindung bleibt der letzte gespeicherte Stand stehen, und gibt es

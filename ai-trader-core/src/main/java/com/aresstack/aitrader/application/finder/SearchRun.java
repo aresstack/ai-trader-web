@@ -195,7 +195,7 @@ final class SearchRun {
         FinderRows finder = sources.finder();
         Optional<FinderForm> form = finder.form(family);
         if (form.isEmpty()) {
-            gaps.put(family, family.plural() + " bietet der Finder nicht an.");
+            gaps.put(family, family.plural() + " bietet comdirect in der Suche nicht an.");
             return;
         }
         Optional<FinderOption> underlying = finder.underlying(request.underlying(), form.get().kind());

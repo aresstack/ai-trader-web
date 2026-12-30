@@ -31,6 +31,7 @@ final class ReasonWords {
     String kind(Pullback row) {
         if (row.noLoss()) return row.adjustment().kind().label();
         CauseFinding finding = row.finding();
+        if (inVain(row)) return "kein Grund gefunden";
         if (finding.state() != CauseFinding.State.FOUND) return brief(row);
         PullbackCause cause = finding.causes().getFirst();
         return switch (cause.kind()) {
@@ -46,6 +47,7 @@ final class ReasonWords {
     String said(Pullback row) {
         if (row.noLoss()) return row.adjustment().detail().isEmpty() ? "kein echter Verlust" : row.adjustment().detail() + ", kein echter Verlust";
         CauseFinding finding = row.finding();
+        if (inVain(row)) return finding.others().isEmpty() ? "" : meanwhile(finding.others().size());
         if (finding.state() != CauseFinding.State.FOUND) return "";
         PullbackCause cause = finding.causes().getFirst();
         return switch (cause.kind()) {
@@ -54,6 +56,16 @@ final class ReasonWords {
             case REPORT -> cause.report().map(ReasonWords::source).orElse("");
             default -> without(kind(row), shortened(row, said(finding, cause)));
         };
+    }
+
+    /** Whether a reason was looked for and there is none; a price that moved no more than usual needs none. */
+    private static boolean inVain(Pullback row) {
+        return row.finding().state() == CauseFinding.State.NONE && !row.slight();
+    }
+
+    /** Reports about the company that name no reason. */
+    static String meanwhile(int reports) {
+        return (reports == 1 ? "1 Meldung" : reports + " Meldungen") + " aus dieser Zeit";
     }
 
     private String said(CauseFinding finding, PullbackCause cause) {

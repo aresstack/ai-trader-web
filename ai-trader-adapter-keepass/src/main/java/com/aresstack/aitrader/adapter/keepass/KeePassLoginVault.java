@@ -3,13 +3,17 @@ package com.aresstack.aitrader.adapter.keepass;
 import com.aresstack.aitrader.application.port.LoginCredentials;
 import com.aresstack.aitrader.application.port.LoginCredentialSource;
 import com.aresstack.enterpriseai.proasteion.platform.security.keepassrpc.*;
+import com.aresstack.enterpriseai.adyton.SecretUnavailableException;
 import com.aresstack.enterpriseai.adyton.SecretVault;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.logging.Logger;
 
 public final class KeePassLoginVault implements LoginCredentialSource {
+    private static final Logger LOG = Logger.getLogger(KeePassLoginVault.class.getName());
+
     private final BrokerLoginSettings settings;
     private final OwnerOnlyPairingStore keys;
     private final SecretVault interactive;
@@ -29,9 +33,25 @@ public final class KeePassLoginVault implements LoginCredentialSource {
     public java.util.List<String> pairAndListTitles() {
         try {
             return titles(interactive);
-        } catch (Exception failure) {
-            throw new IllegalStateException("KeePass-Kopplung fehlgeschlagen. Prüfe KeePassRPC und die geöffnete Datenbank.");
+        } catch (SecretUnavailableException failure) {
+            // Its message never names a secret.
+            LOG.info("KeePass was not coupled: " + failure.getMessage());
+            throw new IllegalStateException(nextStep(failure.reason()));
+        } catch (RuntimeException failure) {
+            LOG.info("KeePass was not coupled: " + failure.getClass().getSimpleName());
+            throw new IllegalStateException("Das Koppeln hat nicht geklappt. Starte KeePass neu und versuche es noch einmal.");
         }
+    }
+
+    /** Why coupling did not work, as something the user can do; KeePass itself says no more than the reason. */
+    static String nextStep(SecretUnavailableException.Reason reason) {
+        return switch (reason) {
+            case NOT_AVAILABLE -> "KeePass antwortet nicht. Starte KeePass, öffne deine Datenbank und versuche es noch einmal. "
+                    + "Kommt wieder nichts, fehlt das Plugin KeePassRPC.";
+            case ACCESS_DENIED -> "Der Code stimmte nicht. Versuche es noch einmal, KeePass zeigt dann einen neuen.";
+            case CANCELLED -> "Das Koppeln wurde abgebrochen.";
+            case NOT_FOUND, ALREADY_EXISTS -> "Das Koppeln hat nicht geklappt. Starte KeePass neu und versuche es noch einmal.";
+        };
     }
 
     public java.util.List<String> listTitles() {
@@ -43,7 +63,7 @@ public final class KeePassLoginVault implements LoginCredentialSource {
         }
     }
 
-    private java.util.List<String> titles(SecretVault vault) throws com.aresstack.enterpriseai.adyton.SecretUnavailableException {
+    private java.util.List<String> titles(SecretVault vault) throws SecretUnavailableException {
         return vault.list().stream().map(com.aresstack.enterpriseai.adyton.VaultEntry::title)
                 .filter(title -> !title.isBlank()).distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }

@@ -7,7 +7,6 @@ import com.aresstack.aitrader.application.ideas.IdeaTools;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
@@ -16,6 +15,8 @@ import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.assistant.Staff;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.trader.TraderProfilePane;
@@ -148,16 +149,12 @@ final class IdeasView extends BorderPane implements AutoCloseable {
                 return actions.alarmed(watch);
             }
 
-            @Override public void open(BoardLine line) {
-                actions.chart(line.security());
-            }
-
             @Override public String source(String id) {
                 return actions.source(id);
             }
         });
         detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper, desk::atStop,
-                new MarketProducts(ideas, () -> context.research().findOr(SecurityStatistics.class, SecurityStatistics.none())), debates, voice);
+                new MarketProducts(ideas), debates, voice);
         detail.setOnAside(this::putAside);
         balance = new BalanceView(this::today, this::profile, (source, choice) -> {
             ideas.choose(source, choice);
@@ -165,6 +162,8 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         });
         depots = new DepotView(this::today, voice, trade -> list.choose(BoardLine.Deal.key(trade)));
         list.chosenProperty().addListener((observable, before, now) -> explain(now));
+        ListPick.in(list, workspace, line -> line.security() == null ? null : InstrumentTransfer.byId(line.security().key(), line.security().name()))
+                .by(BoardLine::key).does((line, chart) -> actions.pick(line.security(), chart));
         right.setCenter(detail);
         split.getItems().addAll(list, right);
         split.setDividerPositions(LIST_SHARE);

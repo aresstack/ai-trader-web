@@ -17,6 +17,7 @@ import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TooltipDelay;
+import demo.ui.fx.ui.Ui;
 import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Bounds;
@@ -272,7 +273,7 @@ final class WatchPreview {
     }
 
     private static Node reason(WatchHint hint) {
-        Label detail = new Label(hint.detail());
+        Label detail = new Label(Ui.unitsKept(hint.detail()));
         detail.setWrapText(true);
         detail.setMinHeight(Region.USE_PREF_SIZE);
         HBox.setHgrow(detail, Priority.ALWAYS);

@@ -29,7 +29,7 @@ class HitKindTest {
             Option, OTHER
             Bezugs-/Optionsrecht, OTHER
             Spot, OTHER
-            Referenzinstrument, OTHER
+            Referenzwert, OTHER
             '', OTHER
             """)
     void everyKindOfTheBrokerHasItsTab(String type, HitKind expected) {

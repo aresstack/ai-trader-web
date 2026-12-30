@@ -19,12 +19,15 @@ import demo.ui.fx.account.InstrumentNames;
 import demo.ui.fx.account.OrderPrices;
 import demo.ui.fx.account.OrderText;
 import demo.ui.fx.account.OwnOrdersController;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.InstrumentColumns;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
@@ -38,8 +41,6 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -103,7 +104,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private OrderPrices prices;
     /** While the list is being filled anew, the marks in between mean nothing. */
     private boolean filling;
-    private Consumer<String> onInstrument = id -> { };
+    private Consumer<BrokerOrder> onPick = order -> { };
     private String selectedInstrument;
     private final demo.ui.fx.ui.Toolbar top;
     private AccountChooser accounts;
@@ -187,9 +188,16 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         top.grow(accounts);
     }
 
-    /** Called with the instrument id when the user picks an order (double-click, Enter, menu). */
-    public void setOnInstrument(Consumer<String> handler) {
-        onInstrument = handler == null ? id -> { } : handler;
+    /** Let a double click, Enter or the menu of an order show its security in the windows that go by this list. */
+    public void attachPicks(FxWorkspace workspace) {
+        ListPick<BrokerOrder> picks = ListPick.in(table, workspace, this::transfer).by(BrokerOrder::id);
+        onPick = picks::pick;
+    }
+
+    private InstrumentTransfer transfer(BrokerOrder order) {
+        String id = order.instrumentId();
+        if (id == null || id.isBlank()) return null;
+        return Optional.ofNullable(names).flatMap(known -> known.instrument(id)).map(InstrumentTransfer::of).orElseGet(() -> InstrumentTransfer.byId(id, null));
     }
 
     /** Instrument of the workspace selection, used by the "only selected instrument" filter. */
@@ -212,7 +220,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, String> side = column("Seite", order -> OrderText.side(order.side()), 72);
         TableColumn<BrokerOrder, String> type = column("Typ", order -> OrderText.text(order.type()), 60);
         TableColumn<BrokerOrder, java.math.BigDecimal> limit = typed("Limit", BrokerOrder::limit, OrderText::price, 64);
-        TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stop", BrokerOrder::stop, OrderText::price, 64);
+        TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stopp", BrokerOrder::stop, OrderText::price, 64);
         TableColumn<BrokerOrder, String> state = column("Zustand", this::state, 200);
         // Without the column of the state, the price says that an order is over; otherwise it would look like a waiting one.
         TableColumn<BrokerOrder, String> price = column("Preis",
@@ -249,13 +257,8 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
                     if (!empty && item != null && changed.contains(item.id())) getStyleClass().add("order-changed");
                 }
             };
-            row.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()) {
-                    pick(row.getItem());
-                }
-            });
             MenuItem select = new MenuItem("Wertpapier auswählen");
-            select.setOnAction(event -> pick(row.getItem()));
+            select.setOnAction(event -> onPick.accept(row.getItem()));
             MenuItem change = new MenuItem("Ändern…");
             change.setOnAction(event -> change(row.getItem()));
             MenuItem cancel = new MenuItem("Streichen…");
@@ -274,9 +277,6 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty())
                     .then((ContextMenu) null).otherwise(menu));
             return row;
-        });
-        table.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) pick(table.getSelectionModel().getSelectedItem());
         });
         table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, value) -> showDetail(value));
         table.getSelectionModel().getSelectedItems().addListener((ListChangeListener<BrokerOrder>) change -> {
@@ -422,10 +422,6 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             actionStatus.setText(text);
             actionStatus.setVisible(!text.isBlank());
         });
-    }
-
-    private void pick(BrokerOrder order) {
-        if (order != null && order.instrumentId() != null) onInstrument.accept(order.instrumentId());
     }
 
     private void show() {

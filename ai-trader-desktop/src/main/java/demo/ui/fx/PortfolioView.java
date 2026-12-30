@@ -43,6 +43,7 @@ import demo.ui.fx.account.PositionValuationModel;
 import demo.ui.fx.account.RiskLines;
 import demo.ui.fx.account.SplitTable;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeStrip;
@@ -54,6 +55,7 @@ import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.InstrumentColumns;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
@@ -69,7 +71,6 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 
@@ -129,6 +130,8 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     private final RiskLines risk = new RiskLines(this::lesson);
     private DepotDesk desk;
     private DepotWatch watch;
+    /** Counts the readings of {@link #day}. */
+    private final javafx.beans.property.IntegerProperty moment = new javafx.beans.property.SimpleIntegerProperty();
     private DepotWatch.State day = DepotWatch.State.empty();
     private Supplier<List<BrokerOrder>> bankOrders = List::of;
     private boolean products, levels;
@@ -152,12 +155,11 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     private boolean foreign;
     private String currencySum = "";
     private final ListChangeListener<PositionValuation> currencyListener = change -> updateCurrency();
-    /** The instrument of the position the user has picked; it stays picked while the prices run. */
-    private String picked;
+    /** The instrument of the position the user has marked; it stays marked while the prices run. */
+    private String marked;
     private boolean exchanging;
-    private Consumer<PositionValuation> onPosition = position -> { };
     private final ListChangeListener<PositionValuation> exchangeBegins = change -> exchanging = true;
-    private final ListChangeListener<PositionValuation> exchangeEnds = change -> keepPicked();
+    private final ListChangeListener<PositionValuation> exchangeEnds = change -> keepMarked();
     private final ListChangeListener<AccountCash> cashListener = change -> updateCash();
     private final javafx.beans.value.ChangeListener<AccountId> selectedListener =
             (observable, oldValue, value) -> accountChanged();
@@ -230,7 +232,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         sorted.comparatorProperty().bind(positions.comparatorProperty());
         positions.setItems(sorted);
         valuation.rows().addListener(exchangeEnds);
-        positions.getSelectionModel().selectedItemProperty().addListener((observable, before, position) -> pick(position, false));
+        positions.getSelectionModel().selectedItemProperty().addListener((observable, before, position) -> mark(position));
         positions.setRowFactory(table -> row());
         // A position goes into any instrument-bound window by drag-and-drop.
         demo.ui.fx.dnd.InstrumentDrag.source(positions, () -> java.util.Optional.ofNullable(
@@ -269,7 +271,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         accountChanged();
     }
 
-    /** Say below the positions how the picked warrant, knock-out or certificate stands; this view closes it. */
+    /** Say below the positions how the marked warrant, knock-out or certificate stands; this view closes it. */
     public void attachProduct(ProductView view) {
         product = view;
         view.setPadding(new Insets(8, 6, 4, 6));
@@ -277,29 +279,28 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         fit();
     }
 
-    /** Told whenever the user picks a position, e.g. to show it in the chart beside the depot. */
-    public void setOnPosition(Consumer<PositionValuation> handler) {
-        onPosition = handler == null ? position -> { } : handler;
+    /** Let a double click or Enter on a position show it in the windows that go by the depot, e.g. the chart beside it. */
+    public void attachPicks(FxWorkspace workspace) {
+        ListPick.in(positions, workspace, PortfolioView::transfer);
     }
 
-    /** @param again whether the same position counts once more, e.g. because the user clicked on it again */
-    private void pick(PositionValuation position, boolean again) {
+    /** What the window says about a position goes by the marked one. */
+    private void mark(PositionValuation position) {
         if (exchanging || position == null || position.position().instrumentId() == null) return;
         String instrument = position.position().instrumentId();
-        if (instrument.equals(picked) && !again) return;
-        picked = instrument;
+        if (instrument.equals(marked)) return;
+        marked = instrument;
         showProduct(position);
-        onPosition.accept(position);
     }
 
-    private void keepPicked() {
+    private void keepMarked() {
         try {
-            if (picked == null) return;
+            if (marked == null) return;
             PositionValuation now = null;
             for (PositionValuation row : positions.getItems()) {
-                if (picked.equals(row.position().instrumentId())) now = row;
+                if (marked.equals(row.position().instrumentId())) now = row;
             }
-            if (now == null) picked = null;
+            if (now == null) marked = null;
             if (now == null) positions.getSelectionModel().clearSelection();
             else if (positions.getSelectionModel().getSelectedItem() != now) positions.getSelectionModel().clearAndSelect(positions.getItems().indexOf(now));
             showProduct(now);
@@ -377,7 +378,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     }
 
     private void accountChanged() {
-        picked = null;
+        marked = null;
         positions.getSelectionModel().clearSelection();
         showProduct(null);
         boolean practising = practising();
@@ -446,23 +447,23 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         profitColumn.setCellFactory(ignored -> profitCell(PositionValuation::unrealisedProfit));
         TableColumn<PositionValuation, String> percent = numeric("G/V %", row -> percent(row.unrealisedProfitPercent()));
         percent.setCellFactory(ignored -> profitCell(PositionValuation::unrealisedProfitPercent));
-        TableColumn<PositionValuation, String> todayPercent = numeric("Heute", row -> change(day(row)));
+        TableColumn<PositionValuation, String> todayPercent = liveNumber("Heute", row -> change(day(row)));
         todayPercent.setCellFactory(ignored -> profitCell(row -> day(row) == null || day(row).held().change() == null ? null : BigDecimal.valueOf(day(row).held().change())));
-        TableColumn<PositionValuation, String> todayMoney = numeric("Heute €", row -> day(row) == null || day(row).held().gained() == null ? "–" : signed(BigDecimal.valueOf(day(row).held().gained())));
+        TableColumn<PositionValuation, String> todayMoney = liveNumber("Heute €", row -> day(row) == null || day(row).held().gained() == null ? "–" : signed(BigDecimal.valueOf(day(row).held().gained())));
         todayMoney.setCellFactory(ignored -> profitCell(row -> day(row) == null || day(row).held().gained() == null ? null : BigDecimal.valueOf(day(row).held().gained())));
         TableColumn<PositionValuation, String> line = column("Verlauf", row -> "", 76);
         line.setSortable(false);
         line.setCellFactory(ignored -> lineCell());
-        TableColumn<PositionValuation, String> part = numeric("Anteil", this::part);
-        TableColumn<PositionValuation, String> behind = column("Basiswert", row -> day(row) == null || day(row).held().behind() == null ? "–" : day(row).part().behind(), 150);
-        TableColumn<PositionValuation, String> behindPrice = numeric("Kurs Basiswert", this::behindPrice);
-        TableColumn<PositionValuation, String> breakEven = numeric("Gewinnschwelle", row -> figure(row, ProductSituation::breakEven, level -> price(cents(level.price()))
+        TableColumn<PositionValuation, String> part = liveNumber("Anteil", this::part);
+        TableColumn<PositionValuation, String> behind = live("Basiswert", 150, row -> day(row) == null || day(row).held().behind() == null ? "–" : day(row).part().behind());
+        TableColumn<PositionValuation, String> behindPrice = liveNumber("Kurs Basiswert", this::behindPrice);
+        TableColumn<PositionValuation, String> breakEven = liveNumber("Gewinnschwelle", row -> figure(row, ProductSituation::breakEven, level -> price(cents(level.price()))
                 + " (" + percent(level.move().movePointRight(2).setScale(1, java.math.RoundingMode.HALF_UP)) + ")"));
-        TableColumn<PositionValuation, String> left = numeric("Restlaufzeit", row -> situation(row) == null || situation(row).daysLeft().isEmpty() ? "–" : days(situation(row).daysLeft().getAsLong()));
-        TableColumn<PositionValuation, String> decay = numeric("Zeitwert je Tag", row -> figure(row, ProductSituation::lossPerDay, loss -> signed(loss.amount().negate().setScale(2, java.math.RoundingMode.HALF_UP))));
+        TableColumn<PositionValuation, String> left = liveNumber("Restlaufzeit", row -> situation(row) == null || situation(row).daysLeft().isEmpty() ? "–" : days(situation(row).daysLeft().getAsLong()));
+        TableColumn<PositionValuation, String> decay = liveNumber("Zeitwert je Tag", row -> figure(row, ProductSituation::lossPerDay, loss -> signed(loss.amount().negate().setScale(2, java.math.RoundingMode.HALF_UP))));
         productColumns = List.of(behind, behindPrice, breakEven, left, decay);
-        distanceColumn = column("Abstand", this::distance, 120);
-        sinceColumn = numeric("Gehalten", this::since);
+        distanceColumn = live("Abstand", 120, this::distance);
+        sinceColumn = liveNumber("Gehalten", this::since);
         TableColumn<PositionValuation, String> currency = column("Währung", row -> text(row.currency()), 60);
         exitColumn = numeric("Stopp / Ziel", this::exit);
         currencyColumn = numeric("davon Währung", this::currencyPart);
@@ -527,7 +528,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         TableRow<PositionValuation> row = new TableRow<PositionValuation>();
         MenuItem sale = menuItem("Verkauf vorbereiten (Positionsmenge)", () -> run(actions.prepareSale(), row.getItem()));
         ContextMenu menu = new ContextMenu(
-                menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
+                menuItem("Im neuen Chart zeigen", () -> run(actions.openChart(), row.getItem())),
                 menuItem("Nachrichten anzeigen", () -> run(actions.openNews(), row.getItem())),
                 new SeparatorMenuItem(),
                 menuItem("Order vorbereiten", () -> run(actions.prepareOrder(), row.getItem())),
@@ -552,11 +553,6 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
             Tooltip tip = new Tooltip(details(item));
             tip.setOnShowing(event -> tip.setText(details(item)));
             row.setTooltip(tip);
-        });
-        row.setOnMouseClicked(event -> {
-            if (event.getButton() != MouseButton.PRIMARY || row.isEmpty()) return;
-            if (event.getClickCount() == 1) pick(row.getItem(), true);
-            if (event.getClickCount() == 2) run(actions.openChart(), row.getItem());
         });
         return row;
     }
@@ -584,6 +580,8 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     }
 
     private void showDay(DepotWatch.State state) {
+        // Other rows, or their first figures, may need other widths.
+        boolean another = !state.rows().keySet().equals(day.rows().keySet()) || (state.reading() == null || state.reading().pending()) != (day.reading() == null || day.reading().pending());
         day = state;
         boolean product = state.rows().values().stream().anyMatch(row -> !row.part().plain() && row.situation() != null);
         if (product != products) productColumns.forEach(column -> columns.show(column, product));
@@ -596,8 +594,21 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         else course.show(state.course(), state.index().name(), "Nur was die Kurse gebracht haben, Ein- und Auszahlungen zählen nicht. Aufgezeichnet an den Tagen, an denen das Programm lief.");
         showToday();
         showSplit();
-        positions.refresh();
-        columns.refresh();
+        moment.set(moment.get() + 1);
+        if (another) columns.refresh();
+    }
+
+    /** A column of what changes with every reading: its cells follow in place, the rows keep standing. */
+    private TableColumn<PositionValuation, String> live(String title, double width, Function<PositionValuation, String> value) {
+        TableColumn<PositionValuation, String> column = column(title, value, width);
+        column.setCellValueFactory(cell -> Bindings.createStringBinding(() -> value.apply(cell.getValue()), moment));
+        return column;
+    }
+
+    private TableColumn<PositionValuation, String> liveNumber(String title, Function<PositionValuation, String> value) {
+        TableColumn<PositionValuation, String> column = live(title, 90, value);
+        column.setSortable(false);
+        return column;
     }
 
     private void showToday() {
@@ -761,14 +772,22 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     private TableCell<PositionValuation, String> lineCell() {
         return new TableCell<>() {
             private final Sparkline drawn = new Sparkline();
+            private final javafx.beans.InvalidationListener follow = changed -> draw();
 
             {
+                moment.addListener(new javafx.beans.WeakInvalidationListener(follow));
                 drawn.setPrefSize(64, 18);
                 drawn.setMaxHeight(18);
             }
 
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
+                draw();
+            }
+
+            private void draw() {
+                moment.get();
+                boolean empty = isEmpty();
                 PositionValuation row = empty || getTableRow() == null ? null : getTableRow().getItem();
                 DepotWatch.Row known = row == null ? null : day(row);
                 if (known == null || known.course() == null) drawn.clear();
@@ -781,7 +800,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     private String details(PositionValuation item) {
         List<String> lines = new ArrayList<String>();
         lines.add(instruments.describe(item));
-        if (item.instrumentIfKnown().isEmpty()) lines.add("Instrumentdetails nicht verfügbar.");
+        if (item.instrumentIfKnown().isEmpty()) lines.add("Mehr weiß das Programm über dieses Wertpapier gerade nicht.");
         if (item.listing() != null) lines.add("Kurs von: " + InstrumentText.listing(item.listing()));
         if (!item.priceQuality().isBlank()) lines.add("Kursqualität: " + item.priceQuality());
         lines.add(priceStatus(item));
@@ -979,6 +998,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         if (ownsValuation) valuation.close();
     }
 
+    /** A position as an instrument at its venue: for a drag or the windows that go by the depot. */
     static demo.ui.fx.dnd.InstrumentTransfer transfer(PositionValuation position) {
         if (position.instrument() != null) {
             com.aresstack.aitrader.domain.Listing listing = position.listing() != null && position.listing().instrumentId().equals(position.instrument().id())

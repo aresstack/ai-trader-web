@@ -13,7 +13,7 @@ import javafx.scene.control.Spinner;
 
 import java.util.Map;
 
-/** "Informer und Finder": how fresh company data is kept, which ratings of analysts step back, and the criteria new finder searches start with. */
+/** "Firmen und Derivate": how fresh company data is kept, which ratings of analysts step back, and the criteria new finder searches start with. */
 final class ResearchPage extends SettingsPage {
     private final BrokerLoginSettings settings;
     private final FinderDefaults finders;
@@ -24,13 +24,14 @@ final class ResearchPage extends SettingsPage {
 
     /** @param weight which ratings step back; null where nobody shows any */
     ResearchPage(BrokerLoginSettings settings, RatingWeight weight, FinderDefaults finders) {
-        super("research", "Informer und Finder", Icons.BUILDING);
+        super("research", "Firmen und Derivate", Icons.BUILDING);
         this.settings = settings;
         this.finders = finders;
         days = Controls.number(0, 365, settings.informerRefreshDays(), 1);
         days.setId("informer-days");
         section("Fundamentaldaten und Analysten").row("Aktualisieren, wenn älter als", "0 = nur manuell über das "
-                + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
+                + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar. "
+                + "Wartet ein Kursalarm auf neue Analystenbewertungen, werden die dieser Aktie werktags stündlich gelesen.",
                 days, new Label("Tage"));
         ratings = weight == null ? null : new RatingLimitFields(weight);
         if (ratings != null) ratings.addTo(section("Blasse Zeilen bei Analysten"));

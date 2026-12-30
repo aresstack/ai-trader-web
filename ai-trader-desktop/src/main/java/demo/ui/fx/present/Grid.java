@@ -22,6 +22,7 @@ import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.skin.TableColumnHeader;
+import javafx.scene.layout.Region;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -310,7 +311,12 @@ public final class Grid {
         else if (control instanceof ListView<?> list) list.getSelectionModel().clearAndSelect(index);
         else if (control instanceof TreeTableView<?> tree) tree.getSelectionModel().clearAndSelect(index);
         else if (control instanceof TreeView<?> tree) tree.getSelectionModel().clearAndSelect(index);
-        AdvisorMay.picked(control);
+        AdvisorMay.pickSelected(control);
+    }
+
+    /** As {@link AdvisorMay#picks}. */
+    int picks() {
+        return AdvisorMay.picks(control);
     }
 
     /** The menu a right-click opens on a row or on the table, as far as it stands before the click; or null. */
@@ -417,11 +423,26 @@ public final class Grid {
             ListCell cell = (ListCell) list.getCellFactory().call(copy);
             cell.updateListView(copy);
             cell.updateIndex(0);
+            arrange(cell, list.getWidth());
             String drawn = PanelReader.textOf(cell);
             cell.updateIndex(-1);
             return drawn;
         } catch (RuntimeException onlyOnScreen) {
             return "";
+        }
+    }
+
+    /**
+     * What a row draws may depend on its width: of two forms of a headline only one is there once the row is laid out, and
+     * a figure only where it fits. A cell nobody sees is laid out here, for it never gets a skin that would do so.
+     */
+    private static void arrange(Labeled cell, double width) {
+        if (!(cell.getGraphic() instanceof Region drawn) || width <= 0) return;
+        try {
+            drawn.resize(width, drawn.prefHeight(width));
+            drawn.layout();
+        } catch (RuntimeException onlyOnScreen) {
+            // It reads as it was filled.
         }
     }
 
