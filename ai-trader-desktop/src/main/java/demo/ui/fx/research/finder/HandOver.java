@@ -10,8 +10,10 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.dnd.InstrumentTransfer;
@@ -44,6 +46,23 @@ import java.util.function.Supplier;
 final class HandOver {
     static final String OFFLINE = "Dafür mit dem Broker verbinden.";
 
+    /**
+     * What is handed over.
+     *
+     * @param terms the terms as far as they are known, or null
+     * @param share whether it is the underlying itself and no product
+     */
+    record Paper(InstrumentRef reference, DerivativeTerms terms, boolean share) {
+        static Paper of(FittingProduct product) {
+            return new Paper(product.product(), product.answer().terms(), product.family() == ProductFamily.SHARE);
+        }
+
+        /** A row of the provider's own list. */
+        static Paper of(DerivativeHit hit, DerivativeTerms terms) {
+            return new Paper(new InstrumentRef("", hit.wkn(), hit.isin(), hit.name()), terms, false);
+        }
+    }
+
     private final FinderDesk desk;
     private final DesktopContext context;
     private final FxWorkspace workspace;
@@ -64,14 +83,21 @@ final class HandOver {
 
     /** The product as the other windows know it; as long as the broker was not asked, with little more than its number. */
     Instrument instrument(FittingProduct product, Instrument underlying) {
-        if (product.family() == ProductFamily.SHARE) return underlying;
-        return resolved.getOrDefault(product.product().key(), ProductLinks.instrument(product.product()));
+        return instrument(Paper.of(product), underlying);
+    }
+
+    Instrument instrument(Paper paper, Instrument underlying) {
+        return paper.share() ? underlying : resolved.getOrDefault(paper.reference().key(), ProductLinks.instrument(paper.reference()));
     }
 
     /** Finds out early what a later click needs, for the product somebody looks at. */
     void prepare(FittingProduct product, Instrument underlying) {
-        if (product.family() == ProductFamily.SHARE || !online() || resolved.containsKey(product.product().key())) return;
-        InstrumentRef reference = product.product();
+        prepare(Paper.of(product), underlying);
+    }
+
+    void prepare(Paper paper, Instrument underlying) {
+        if (paper.share() || !online() || resolved.containsKey(paper.reference().key())) return;
+        InstrumentRef reference = paper.reference();
         context.worker().execute(() -> {
             try {
                 find(reference).ifPresent(found -> Platform.runLater(() -> resolved.put(reference.key(), found)));
@@ -79,17 +105,25 @@ final class HandOver {
                 // The click itself asks again and says what went wrong.
             }
         });
-        learn(product, underlying);
+        learn(paper, underlying);
     }
 
     // ── Where it goes ───────────────────────────────────────────
 
     /** Fills in the order window for the depot that is chosen there. */
     void order(FittingProduct product, Instrument underlying) {
-        with(product, underlying, (instrument, listing) -> workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).thenAccept(selected -> {
+        order(Paper.of(product), underlying, product.answer().quantity(), product.answer().ask());
+    }
+
+    /**
+     * @param quantity null when nobody has said how many
+     * @param limit    the price it is offered at, or null
+     */
+    void order(Paper paper, Instrument underlying, BigDecimal quantity, BigDecimal limit) {
+        with(paper, underlying, (instrument, listing) -> workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).thenAccept(selected -> {
             if (!selected.ok()) return;
             workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, product.answer().quantity(), product.answer().ask(), null, null));
+            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, quantity, limit, null, null));
         }));
     }
 
@@ -100,7 +134,7 @@ final class HandOver {
     /** The same in the practice account, with stop and target as prices of the product. */
     void practise(FittingProduct product, Instrument underlying) {
         ProductAnswer answer = product.answer();
-        with(product, underlying, (instrument, listing) -> context.research().find(PracticeDesk.class).ifPresent(practice -> practice.prepare(
+        with(Paper.of(product), underlying, (instrument, listing) -> context.research().find(PracticeDesk.class).ifPresent(practice -> practice.prepare(
                 new PracticeTicket(instrument, listing, OrderDraft.Side.BUY, answer.quantity(), answer.ask(), level(answer.badCase().price(), answer.bid(), false), level(answer.atTarget().price(), answer.bid(), true),
                         "Suche: " + underlying.name()))));
     }
@@ -122,14 +156,18 @@ final class HandOver {
 
     /** An alarm on the product; the strip offers the distance to the barrier for one that has it. */
     void alarm(FittingProduct product, Instrument underlying, Node owner) {
-        with(product, underlying, (instrument, listing) -> {
+        with(Paper.of(product), underlying, (instrument, listing) -> {
             var at = owner.getScene() == null ? null : owner.localToScreen(0, owner.getLayoutBounds().getHeight() + 2);
             if (at != null) context.research().find(AlertActions.class).ifPresent(alarms -> alarms.open(owner, at.getX(), at.getY(), instrument, listing, null));
         });
     }
 
     void chart(FittingProduct product, Instrument underlying) {
-        with(product, underlying, (instrument, listing) -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, listing)));
+        chart(Paper.of(product), underlying);
+    }
+
+    void chart(Paper paper, Instrument underlying) {
+        with(paper, underlying, (instrument, listing) -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, listing)));
     }
 
     void page(FittingProduct product) {
@@ -139,14 +177,14 @@ final class HandOver {
     // ── The broker's record of it ───────────────────────────────
 
     /** Goes on with the product and its venue on the FX thread, or says why it cannot. */
-    private void with(FittingProduct product, Instrument underlying, BiConsumer<Instrument, Listing> next) {
-        learn(product, underlying);
+    private void with(Paper paper, Instrument underlying, BiConsumer<Instrument, Listing> next) {
+        learn(paper, underlying);
         if (!online()) {
             say.accept(OFFLINE);
             return;
         }
-        boolean share = product.family() == ProductFamily.SHARE;
-        InstrumentRef reference = product.product();
+        boolean share = paper.share();
+        InstrumentRef reference = paper.reference();
         Instrument known = share ? underlying : resolved.get(reference.key());
         context.worker().execute(() -> {
             try {
@@ -175,7 +213,7 @@ final class HandOver {
     }
 
     /** Whoever looks at the product elsewhere then knows its share without looking it up. */
-    private void learn(FittingProduct product, Instrument underlying) {
-        if (product.family() != ProductFamily.SHARE) desk.links().learn(instrument(product, underlying), underlying, product.answer().terms());
+    private void learn(Paper paper, Instrument underlying) {
+        if (!paper.share() && underlying != null) desk.links().learn(instrument(paper, underlying), underlying, paper.terms());
     }
 }
