@@ -185,6 +185,12 @@ public final class Grid {
         return new Presentable.Spot(control, area);
     }
 
+    /** Whether a column or a sign in every row is called so. */
+    boolean has(String heading) {
+        String wanted = heading.strip();
+        return leaves().stream().anyMatch(column -> header(column).equalsIgnoreCase(wanted) || action(column).equalsIgnoreCase(wanted));
+    }
+
     /** Where one cell of a row is, by the heading of its column or the name of what is pressed there. */
     Optional<Presentable.Spot> spot(int index, String heading) {
         String wanted = heading.strip();
