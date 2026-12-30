@@ -84,6 +84,14 @@ public record DailyReport(String id, DailyKind kind, LocalDate day, Instant crea
                 .mapToObj(at -> new Passage(this, part.section(), at, part.sentences().get(at).text()))).toList();
     }
 
+    /** The sentence that tells a statement, whoever worded it; the beginning of its part when it was left out. */
+    public Optional<Passage> telling(String factId) {
+        return fact(factId).flatMap(fact -> part(fact.section())).filter(part -> !part.sentences().isEmpty()).map(part -> {
+            int at = IntStream.range(0, part.sentences().size()).filter(each -> part.sentences().get(each).facts().contains(factId)).findFirst().orElse(0);
+            return new Passage(this, part.section(), at, part.sentences().get(at).text());
+        });
+    }
+
     /** For comparing: small letters, and ordinary spaces where a number is tied to its unit. */
     private static String lower(String text) {
         return text.replace('\u00A0', ' ').toLowerCase(Locale.GERMAN);

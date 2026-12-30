@@ -40,11 +40,10 @@ final class ReviewPart {
         if (in.kind() == DailyKind.WEEK) weight = balance(in, draft, all, weight);
         List<WatchOutcome> shown = in.kind() == DailyKind.WEEK ? all : outcomes;
         int read = 0;
-        // What came differently teaches more than what came true, and an open point is told last.
         for (WatchOutcome outcome : shown.stream().sorted(Comparator.comparingInt(ReviewPart::order)).toList()) {
             DailyFact fact = draft.fact(DailyFact.of(DailySection.REVIEW, outcome.point().subject(), in.kind() == DailyKind.WEEK ? withDay(outcome) : outcome.text(), weight--)
                     .named(outcome.point().names()).withFigures(outcome.state().label(), null).from("Vergleich mit dem früheren Bericht", in.now(), ""));
-            if (read++ < (in.kind() == DailyKind.WEEK ? READ - 1 : READ)) draft.line(fact.statement(), List.of(fact), outcome.state() == WatchOutcome.State.OPEN ? 5 : 9 - read);
+            if (read++ < (in.kind() == DailyKind.WEEK ? READ - 1 : READ)) draft.line(fact.statement(), List.of(fact), outcome.state() == WatchOutcome.State.OPEN ? 6 : 9 - read);
         }
         if (in.kind() == DailyKind.EVENING) published(in, draft, points);
         ideas(in, draft, weight);
@@ -57,7 +56,7 @@ final class ReviewPart {
         int left = Math.max(1, READ - 1 - draft.lines().size());
         for (DailyFact fact : Published.facts(in, ValuePart.names(in), DailySection.REVIEW, told)) {
             draft.fact(fact);
-            if (left-- > 0) draft.line(fact.statement(), List.of(fact), 7);
+            if (left-- > 0) draft.line(fact.statement(), List.of(fact), Published.rank(fact));
         }
     }
 
@@ -66,7 +65,8 @@ final class ReviewPart {
         return "Am " + DailyText.weekday(outcome.point().day()) + ": " + outcome.text().replace(" und steht bei ", " und stand bei ");
     }
 
-    private static int order(WatchOutcome outcome) {
+    /** What came differently teaches more than what came true, and an open point is told last. */
+    static int order(WatchOutcome outcome) {
         return switch (outcome.state()) {
             case CAME_DIFFERENTLY -> 0;
             case CAME_TRUE -> 1;

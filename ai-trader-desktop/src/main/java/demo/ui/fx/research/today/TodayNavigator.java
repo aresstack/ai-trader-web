@@ -1,5 +1,6 @@
 package demo.ui.fx.research.today;
 
+import com.aresstack.aitrader.application.daily.ReportWish;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -9,6 +10,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.daily.Newsroom;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -139,6 +141,10 @@ final class TodayNavigator {
             }).orElse(false);
             case EVENT_CALENDAR -> services.find(EventViews.class).map(calendar -> {
                 calendar.open(null, reference);
+                return true;
+            }).orElse(false);
+            case INSIGHT -> services.find(Newsroom.class).map(room -> {
+                room.expect(ReportWish.of(reference));
                 return true;
             }).orElse(false);
             default -> false;

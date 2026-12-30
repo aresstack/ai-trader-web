@@ -139,7 +139,7 @@ final class DatePart {
         if (in.kind() != DailyKind.BEFORE_NEW_YORK) return;
         for (DailyFact fact : Published.facts(in, names, DailySection.DATES, Set.of())) {
             DailyFact added = draft.fact(fact);
-            if (draft.lines().size() < 3) draft.line(added.statement(), List.of(added), 8);
+            if (draft.lines().size() < 3) draft.line(added.statement(), List.of(added), Published.rank(added));
         }
     }
 

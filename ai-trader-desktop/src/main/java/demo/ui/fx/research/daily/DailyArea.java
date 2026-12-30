@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.daily.ArchiveRows;
 import com.aresstack.aitrader.application.daily.ArchiveSearch;
 import com.aresstack.aitrader.application.daily.DailyReportStore;
 import com.aresstack.aitrader.application.daily.DailyReports;
+import com.aresstack.aitrader.application.daily.ReportWish;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
@@ -20,7 +21,6 @@ import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
-import javafx.beans.value.ChangeListener;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.control.MenuItem;
@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -50,6 +51,8 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     /** The list and a report beside it need at least this much. */
     private static final double BESIDE = 700;
     private static final int MOST = 150;
+    /** Longer than any report takes to be written, also by the advisors. */
+    private static final long PATIENCE = TimeUnit.MINUTES.toNanos(5);
     private static final PseudoClass OVER = PseudoClass.getPseudoClass("over");
 
     private final Newsroom room;
@@ -61,9 +64,6 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     /** Takes the clicks beside the list while it lies over the report. */
     private final Region curtain = new Region();
     private final Subscription written, settings;
-    private final ChangeListener<Newsroom.Wanted> wanted = (observable, before, now) -> {
-        if (now != null) wanted(now);
-    };
     /** Looks whether another report fits the moment by now. */
     private final Timeline clock = new Timeline(new KeyFrame(Duration.seconds(30), event -> tick()));
     private DailyKind fitting;
@@ -71,6 +71,8 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     private boolean newest = true;
     /** Somebody has pressed a key of this window for it, so it is shown whatever else is on the page. */
     private boolean asked;
+    /** Until when the report of now is read aloud as soon as it is there; nobody wants a voice out of nowhere much later. */
+    private long aloudUntil = System.nanoTime();
     private int looking;
     private boolean closed;
 
@@ -82,8 +84,7 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         setMinSize(0, 0);
         page = new ReportPage(room, context, open, new ReportPage.Host() {
             @Override public void choose(DailyReport version) {
-                newest = false;
-                show(version, null, false);
+                pick(version, null);
             }
 
             @Override public void write(DailyReports.Words words) {
@@ -96,9 +97,8 @@ public final class DailyArea extends StackPane implements AutoCloseable {
             }
 
             @Override public void open(DailyReport report, DailyReport.Passage found) {
-                newest = false;
                 curtain(false);
-                show(report, found, false);
+                pick(report, found);
             }
 
             @Override public void write(DailyKind kind) {
@@ -123,10 +123,8 @@ public final class DailyArea extends StackPane implements AutoCloseable {
             page.windows(changed.windows());
             list();
         }));
-        room.wantedProperty().addListener(wanted);
         clock.setCycleCount(Animation.INDEFINITE);
         clock.play();
-        if (room.wantedProperty().get() != null) wanted(room.wantedProperty().get());
         enter();
     }
 
@@ -180,23 +178,54 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         context.research().find(SettingsWindow.class).ifPresent(window -> window.show(getScene() == null ? null : getScene().getWindow(), "daily"));
     }
 
+    /** Shows what somebody asked for outside this window, e.g. with a click on a line of the page "Heute". */
+    public void show(ReportWish wish) {
+        if (wish.report().isEmpty()) {
+            newest = true;
+            aloudUntil = System.nanoTime() + (wish.aloud() ? PATIENCE : 0);
+            enter();
+            return;
+        }
+        work(() -> room.reports().find(wish.report()).orElse(null), report -> {
+            if (report == null) return;
+            newest = true;
+            show(report, report.telling(wish.fact()).orElse(null), wish.aloud());
+        });
+    }
+
+    /** What there is when somebody comes to read. */
+    private record Found(DailyReport report, boolean ofNow) {
+    }
+
     /** Somebody has come to read: everything there is, and the report of now if it is missing. */
     private void enter() {
         list();
         work(() -> {
-            room.prepare();
-            return newest();
-        }, report -> {
+            boolean coming = room.prepare();
+            DailyReport now = room.reports().current().orElse(null);
+            // While a new one is being written the one before it can be read.
+            return new Found(now != null ? now : room.reports().newest().orElse(null), now != null && !coming);
+        }, found -> {
             list();
+            DailyReport report = found.report();
+            boolean aloud = found.ofNow() && aloud();
             if (page.shown() == null && report == null) missing();
-            else if (report != null && (page.shown() == null || newest && page.reader().state() == ReportReader.State.SILENT)) show(report, null, false);
+            else if (report != null && (page.shown() == null || aloud || newest && page.reader().state() == ReportReader.State.SILENT)) show(report, null, aloud);
         });
     }
 
-    /** The latest version of the report that fits, else the last one there is. */
-    private DailyReport newest() {
-        DailyReports reports = room.reports();
-        return reports.of(reports.fitting(), reports.today()).or(reports::newest).orElse(null);
+    /** Whether somebody is waiting to hear the report of now; whoever asks sees to it. */
+    private boolean aloud() {
+        boolean waiting = aloudUntil - System.nanoTime() > 0;
+        aloudUntil = System.nanoTime();
+        return waiting;
+    }
+
+    /** The user has chosen this one in the window. */
+    private void pick(DailyReport report, DailyReport.Passage found) {
+        newest = false;
+        aloudUntil = System.nanoTime();
+        show(report, found, false);
     }
 
     private void missing() {
@@ -214,21 +243,12 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         if (closed) return;
         list();
         // Whoever is listening or has picked an older report is not interrupted; the new one stands in the list.
-        boolean silent = page.reader().state() == ReportReader.State.SILENT;
-        if (page.shown() == null || asked || newest && silent) {
+        boolean silent = page.reader().state() == ReportReader.State.SILENT, aloud = aloud();
+        if (page.shown() == null || asked || aloud || newest && silent) {
             newest = true;
             asked = false;
-            show(report, null, false);
+            show(report, null, aloud);
         } else again();
-    }
-
-    private void wanted(Newsroom.Wanted now) {
-        room.wantedProperty().set(null);
-        work(() -> room.reports().find(now.report()).orElse(null), report -> {
-            if (report == null) return;
-            newest = true;
-            show(report, null, now.aloud());
-        });
     }
 
     private void tick() {
@@ -302,7 +322,6 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         clock.stop();
         written.close();
         settings.close();
-        room.wantedProperty().removeListener(wanted);
         page.close();
     }
 }
