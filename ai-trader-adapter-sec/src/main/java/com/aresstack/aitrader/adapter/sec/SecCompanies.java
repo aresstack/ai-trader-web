@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.sec;
 
+import com.aresstack.aitrader.application.company.QuarterResults;
 import com.aresstack.aitrader.application.port.CompanyReportsPort;
 import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.CompanyProfile;
@@ -89,8 +90,16 @@ public final class SecCompanies implements CompanyReportsPort {
         return directory.byTicker(symbol).flatMap(company -> figures("", company));
     }
 
-    private Optional<SecurityFundamentals> figures(String isin, SecDirectory.Company company) {
-        Instant now = clock.instant();
+    /**
+     * The last quarters as a company reported them, newest first; empty when the SEC does not know the symbol or the
+     * company files no quarterly reports.
+     */
+    public List<QuarterResults.Reported> quarters(String symbol, int most) {
+        return directory.byTicker(symbol).flatMap(this::filed).map(reader -> reader.results(most)).orElse(List.of());
+    }
+
+    /** Everything a company filed as data; empty when it filed nothing of the kind. */
+    private Optional<SecFigures> filed(SecDirectory.Company company) {
         Optional<String> body = read(company.paddedCik());
         // After a reorganisation the years before stand under the company's earlier number.
         Optional<String> earlier = company.earlierCik().isEmpty() ? Optional.empty() : read(SecDirectory.padded(company.earlierCik()));
@@ -98,6 +107,13 @@ public final class SecCompanies implements CompanyReportsPort {
         SecFigures reader = new SecFigures();
         body.ifPresent(reader::add);
         earlier.ifPresent(reader::add);
+        return Optional.of(reader);
+    }
+
+    private Optional<SecurityFundamentals> figures(String isin, SecDirectory.Company company) {
+        Instant now = clock.instant();
+        SecFigures reader = filed(company).orElse(null);
+        if (reader == null) return Optional.empty();
         List<FundamentalFigure> figures = reader.figures();
         if (figures.isEmpty()) return Optional.empty();
         String name = reader.companyName().isEmpty() ? company.title() : reader.companyName();

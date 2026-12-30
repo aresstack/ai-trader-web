@@ -31,6 +31,11 @@ public record VenueQuote(Listing listing, Optional<MarketDataSnapshot> snapshot,
         error = error == null ? Optional.empty() : error;
     }
 
+    /** What one venue has sent, judged at this moment: for a window that shows a single venue. */
+    public static VenueQuote of(Listing listing, MarketDataSnapshot snapshot, Instant now) {
+        return new VenueQuote(listing, Optional.ofNullable(snapshot), Freshness.WAITING, Optional.empty()).at(now, ExchangeComparison.DEFAULT_STALE_AFTER);
+    }
+
     static VenueQuote waiting(Listing listing) {
         return new VenueQuote(listing, Optional.empty(), Freshness.WAITING, Optional.empty());
     }

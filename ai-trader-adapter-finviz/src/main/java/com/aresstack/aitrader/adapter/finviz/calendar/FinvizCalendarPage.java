@@ -60,6 +60,8 @@ public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPa
     private static final Pattern PROPS = Pattern.compile("<script[^>]*data-ssr-props=\"[^\"]*\"[^>]*>(.*?)</script>", Pattern.DOTALL);
     private static final Pattern VALUE = Pattern.compile("^([^\\d+\\-.]*)([+\\-]?\\d[\\d,]*(?:\\.\\d+)?|[+\\-]?\\.\\d+)\\s*(.*)$");
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
+    private static final Pattern QUARTER = Pattern.compile("Q([1-4])");
+    private static final List<String> MONTHS = List.of("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec");
 
     /**
      * @throws IllegalStateException when the page does not carry the expected data block; the caller
@@ -154,7 +156,7 @@ public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPa
                 ? EventTiming.on(when.toLocalDate(), MarketPhase.UNKNOWN, MarketSession.NEW_YORK)
                 : EventTiming.at(when.toLocalDate(), when.toLocalTime(), MarketSession.NEW_YORK);
         String period = period(text(item, "reference"), dateTime(text(item, "referenceDate")), when);
-        EventDetails.Economic details = new EventDetails.Economic(title, reading(text(item, "previous"), period),
+        EventDetails.Economic details = new EventDetails.Economic(title, reading(text(item, "previous"), before(period)),
                 reading(text(item, "forecast"), period), reading(text(item, "actual"), period));
         return MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("USA"), timing, EventStatus.CONFIRMED, source)
                 .withPeriod(period).withDetails(details);
@@ -162,11 +164,31 @@ public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPa
 
     /**
      * "Dec" alone names the same month every year, and the period decides whether two releases are
-     * the same event: the year of the period reported on is added, or the release's own year.
+     * the same event: the year of the period reported on is added. Where the page names no date for
+     * the period, it is the last one of that name that had begun when the figure was released.
      */
     static String period(String reference, LocalDateTime referenceDate, LocalDateTime released) {
         if (reference.isEmpty() || reference.matches(".*\\b(19|20)\\d{2}\\b.*")) return reference;
-        return reference + " " + (referenceDate != null ? referenceDate : released).getYear();
+        if (referenceDate != null) return reference + " " + referenceDate.getYear();
+        int first = firstMonth(reference);
+        return reference + " " + (first > released.getMonthValue() ? released.getYear() - 1 : released.getYear());
+    }
+
+    /** The month a month or quarter begins with; 0 for anything else. */
+    private static int firstMonth(String reference) {
+        Matcher quarter = QUARTER.matcher(reference);
+        if (quarter.matches()) return Integer.parseInt(quarter.group(1)) * 3 - 2;
+        return MONTHS.indexOf(reference) + 1;
+    }
+
+    /** The month or quarter before, which the value called "previous" belongs to; empty when it cannot be told. */
+    static String before(String period) {
+        String[] parts = period.split(" ");
+        int first = parts.length == 2 && parts[1].matches("\\d{4}") ? firstMonth(parts[0]) : 0;
+        if (first == 0) return "";
+        int year = Integer.parseInt(parts[1]) - (first == 1 ? 1 : 0);
+        if (parts[0].startsWith("Q")) return "Q" + (first == 1 ? 4 : (first + 2) / 3 - 1) + " " + year;
+        return MONTHS.get((first + 10) % 12) + " " + year;
     }
 
     private static EventSubject company(JsonNode item, String ticker) {
