@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.Locale;
 
 /** How prices, spreads, ages and trading hours are written in the windows about quotes and in the answers of the advisors. */
@@ -41,6 +42,16 @@ public final class QuoteText {
     /** A price; the currency is named only when it is not the euro. */
     public static String price(BigDecimal price, String currency) {
         return currency == null || currency.isBlank() || currency.equals("EUR") ? price(price) : price(price) + " " + currency;
+    }
+
+    /** How many decimals a list of prices needs so that all of them can stand below each other: two at least, four at most. */
+    public static int decimals(Collection<BigDecimal> prices) {
+        return Math.min(4, prices.stream().mapToInt(price -> price.stripTrailingZeros().scale()).reduce(2, Math::max));
+    }
+
+    /** A price with exactly this many decimals, for a column of prices. */
+    public static String price(BigDecimal price, int decimals) {
+        return format("#,##0." + "0".repeat(decimals), price);
     }
 
     public static String pieces(BigDecimal pieces) {

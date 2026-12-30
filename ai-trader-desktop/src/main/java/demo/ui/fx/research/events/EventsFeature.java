@@ -142,8 +142,6 @@ public final class EventsFeature {
     /** What the program reads for the real calendar. */
     private static EventDesk.Sources sources(ResearchSetup setup) {
         ResearchServices services = setup.services();
-        ReportDays official = (symbol, most) -> MarketIntel.get().companyReports().resultReports(symbol, most).stream()
-                .map(report -> new ReportDays.ReportDay(report.published(), report.form(), report.url())).toList();
         TickerNumbers numbers = new TickerNumbers(() -> MarketIntel.get().companyReports().listed().stream()
                 .collect(Collectors.toMap(SecCompanies.Listed::symbol, SecCompanies.Listed::isin, (one, other) -> one)));
         return new EventDesk.Sources(
@@ -155,7 +153,7 @@ public final class EventsFeature {
                     return tickers;
                 },
                 numbers::isinOf,
-                () -> services.findOr(ReportDays.class, official),
+                () -> services.findOr(ReportDays.class, ReportDays.none()),
                 () -> services.findOr(PastFigures.class, PastFigures.none()),
                 () -> services.findOr(DailyHistory.class, null),
                 (isin, name, sessions) -> services.find(DailyHistory.class).flatMap(history -> history.series(isin, name, INDEXES, sessions))

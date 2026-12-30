@@ -74,13 +74,18 @@ class FinvizCalendarPageTest {
         MarketEvent release = page.events().get(0);
         assertEquals(EventKind.ECONOMIC_RELEASE, release.kind());
         assertEquals(LocalTime.of(8, 30), release.timing().exactTime());
-        // The release date's year stands in when the page names no date for the period.
-        assertEquals("Dec 2027", release.period());
+        // Without a date for the period it is the last December that had begun when the figure came out.
+        assertEquals("Dec 2026", release.period());
+        assertEquals("Jan 2027", FinvizCalendarPage.period("Jan", null, java.time.LocalDateTime.parse("2027-01-19T08:30:00")));
+        assertEquals("Q4 2026", FinvizCalendarPage.period("Q4", null, java.time.LocalDateTime.parse("2027-01-19T11:00:00")));
+        assertEquals("Q4 2026", FinvizCalendarPage.period("Q4", null, java.time.LocalDateTime.parse("2026-12-16T11:00:00")));
         assertEquals("Dec 2026", FinvizCalendarPage.period("Dec", java.time.LocalDateTime.parse("2026-12-31T00:00:00"), java.time.LocalDateTime.parse("2027-01-19T08:30:00")));
         assertEquals("Q3 2026", FinvizCalendarPage.period("Q3 2026", null, java.time.LocalDateTime.parse("2027-01-19T08:30:00")));
         assertEquals("", FinvizCalendarPage.period("", null, java.time.LocalDateTime.parse("2027-01-19T08:30:00")));
         EventDetails.Economic figures = (EventDetails.Economic) release.details();
         assertEquals("Testindex Verbraucherpreise", figures.title());
+        assertEquals("Dec 2026", figures.consensus().period());
+        assertEquals("Nov 2026", figures.previous().period(), "the value called previous is the one of the month before");
         assertEquals(0, new BigDecimal("3.1").compareTo(figures.actual().value()));
         assertEquals("%", figures.actual().unit());
         assertEquals(0, new BigDecimal("3.0").compareTo(figures.consensus().value()));
@@ -89,6 +94,15 @@ class FinvizCalendarPageTest {
         EventDetails.Economic auction = (EventDetails.Economic) allDay.details();
         assertEquals(0, new BigDecimal("4.199").compareTo(auction.previous().value()));
         assertNull(auction.actual());
+    }
+
+    @Test void thePeriodBeforeIsNamedOnlyWhenItIsCertain() {
+        assertEquals("Dec 2026", FinvizCalendarPage.before("Jan 2027"));
+        assertEquals("Q3 2026", FinvizCalendarPage.before("Q4 2026"));
+        assertEquals("Q4 2025", FinvizCalendarPage.before("Q1 2026"));
+        assertEquals("", FinvizCalendarPage.before("12/26 2026"), "a week");
+        assertEquals("", FinvizCalendarPage.before("Dec/26 2026"));
+        assertEquals("", FinvizCalendarPage.before(""));
     }
 
     @Test void aPageWithoutTheDataBlockIsRefusedInsteadOfReadAsEmpty() {

@@ -176,10 +176,13 @@ public final class IndexWatchlists {
 
     private SyncResult synchronize(String indexIsin, IndexMemberResolver resolver, int position) {
         Objects.requireNonNull(resolver, "resolver");
-        IndexComposition composition = directory.composition(indexIsin)
+        Optional<Watchlist> existing = linked(indexIsin);
+        // A new list starts from the best list that is known, an existing one also takes in what an incomplete reading names.
+        IndexComposition composition = existing.flatMap(list -> directory.lastReading(indexIsin))
+                .filter(snapshot -> !snapshot.members().isEmpty())
+                .or(() -> directory.composition(indexIsin))
                 .filter(snapshot -> !snapshot.members().isEmpty())
                 .orElseThrow(() -> new IllegalStateException("Mitglieder von " + name(indexIsin) + " sind noch nicht erfasst."));
-        Optional<Watchlist> existing = linked(indexIsin);
         Set<String> present = new HashSet<>();
         existing.ifPresent(list -> list.entries().forEach(entry -> { if (!entry.isin().isEmpty()) present.add(key(entry.isin())); }));
 

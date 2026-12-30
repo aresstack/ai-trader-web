@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import demo.ui.fx.OrderDesk;
 import demo.ui.fx.OrderFlow;
+import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -52,6 +53,9 @@ public final class PracticeFeature implements AutoCloseable {
         services.find(InstrumentActions.class).ifPresent(actions -> PracticeActions.register(desk, actions, context, problem));
         services.find(Notifications.class).ifPresent(notifications ->
                 feature.subscriptions.add(PracticeNotices.follow(desk, notifications, clock)));
+        // The cards are installed after this feature, so they are looked for when there is something to say.
+        desk.onSent(result -> PracticeNotices.waiting(desk, result, clock.instant()).ifPresent(notice ->
+                services.find(NoticeCenter.class).ifPresent(cards -> cards.mention(notice, false))));
         services.find(PriceLines.class).ifPresent(lines -> feature.subscriptions.add(new PracticeLines(desk, context.accountOverview(), layers, lines,
                 services.findOr(CurrencyRates.class, CurrencyRates.none()), () -> new OrderFlow(orders, OrderFlow.dialogs(PracticeFeature::window), context.worker(), Platform::runLater, text -> { }), problem)::close));
         services.find(DeskToolbox.class).ifPresent(toolbox ->
