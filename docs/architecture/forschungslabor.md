@@ -25,7 +25,7 @@ Fenster (LabPanel) ───┘       │              ▲                      
 | `PythonTools` | Kern | `python_run`, `python_question`, `python_help`, `python_results` für die Berater. Die Anleitung ist `python-guide.md` daneben. |
 | `BrowserPythonRoom` | `ai-trader-adapter-python` | Python als WebAssembly (Pyodide) in einer Seite des gewählten Browsers. |
 | `WebBrowser`, `BrowserChoice` | `ai-trader-adapter-browser` | Edge oder Chrome hinter einem Interface, für Anmeldung, Informer und Python. |
-| `LabData`, `LabPanel`, `QuestionPage`, `CalculationFiles` | Oberfläche, `demo.ui.fx.research.lab` | Daten des Programms, Fenster, Seite mit den Fragen, Ablage unter `research/lab/<Nummer>.json`. |
+| `LabData`, `LabPanel`, `QuestionPage`, `AskLab`, `CalculationFiles` | Oberfläche, `demo.ui.fx.research.lab` | Daten des Programms, Fenster, Seite mit den Fragen, Menüeintrag dorthin, Ablage unter `research/lab/<Nummer>.json`. |
 
 Welcher Rechenraum gilt, entscheidet nur `LabFeature`. Ein anderer Weg (ein installiertes Python, ein Dienst) ist eine
 weitere Umsetzung von `PythonRoom`; Werkzeuge, Fenster und Daten bleiben, wie sie sind.
@@ -50,6 +50,8 @@ Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
 - **Wovon sie handeln**, steht über den Fragen: das Wertpapier, das der Nutzer gerade ansieht. Der Name ist der Link zur
   Suche, und jedes Wertpapier lässt sich auf die Seite ziehen. Bei einem Schein oder Zertifikat zählt die Aktie dahinter
   (`ProductLinks`), auch im Depot. Nur `product` fragt nach dem Papier selbst; seine Nummer steht hinter dem Namen.
+- **„Im Forschungslabor fragen“** im Rechtsklick-Menü jedes Wertpapiers führt zu den Fragen über genau dieses (`AskLab`),
+  auch wenn die anderen Fenster etwas anderes zeigen.
 - **Dieselbe Frage zum selben Wert** ersetzt ihre frühere Antwort. Diese steht sofort da, bis die neue kommt.
 - **Was gerade nicht geht**, ist grau, und der Tooltip nennt den Grund.
 - **Berater** stellen dieselben Fragen mit `python_question`, das kostet kein selbst geschriebenes Skript. Ihre Antwort
