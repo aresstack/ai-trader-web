@@ -116,7 +116,22 @@ class EarningsHistoryTest {
         }, (subject, market, sessions) -> List.of()).read(COMPANY);
         assertEquals(4, withoutPrices.reports().size());
         assertEquals(OptionalDouble.empty(), withoutPrices.usual());
-        assertTrue(withoutPrices.gap().contains("Tageskurse"));
+        assertEquals("Es sind keine Tageskurse da, deshalb fehlt, wie der Kurs reagiert hat.", withoutPrices.gap());
+    }
+
+    /** The calendar page tells the move after the last reports, so one is known even where no prices are. */
+    @Test void withoutPricesTheMoveTheCalendarTellsStandsIn() {
+        calendar.record(List.of(MarketEvent.earnings(COMPANY, EventTiming.us(LocalDate.of(2026, 10, 20), MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, EventSource.of("Finviz", NOW))
+                .withDetails(new EventDetails.Earnings(new BigDecimal("1.00"), new BigDecimal("1.10"), null, null, "USD", new BigDecimal("-8.75")))));
+
+        EarningsRecord without = history(documents(), figures(), (subject, market, sessions) -> List.of()).read(COMPANY);
+        assertEquals(OptionalDouble.of(-8.75), without.last());
+        assertEquals("Der Gewinn je Aktie lag mit 1,10 $ über den erwarteten 1,00 $. Der Kurs fiel danach um 8,8 %, obwohl das Ergebnis besser war als erwartet.",
+                without.reports().getFirst().sentence());
+        assertEquals("Es sind keine Tageskurse da, deshalb fehlt bei früheren Berichten, wie der Kurs reagiert hat.", without.gap());
+
+        assertEquals(-9.0, history(documents(), figures(), EarningsHistoryTest::bars).read(COMPANY).last().orElseThrow(), 0.001, "own prices are asked first");
+        assertEquals("", history((symbol, most) -> List.of(), PastFigures.none(), (subject, market, sessions) -> List.of()).read(COMPANY).gap(), "nothing is missing");
     }
 
     @Test void readingHappensInTheBackgroundAndTheLastOneAskedForComesFirst() {

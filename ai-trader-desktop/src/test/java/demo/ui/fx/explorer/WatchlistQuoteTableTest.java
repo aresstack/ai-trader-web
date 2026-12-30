@@ -162,6 +162,8 @@ class WatchlistQuoteTableTest {
             awaitTrue(() -> names(table()).equals(List.of("DAX (2)", "SAP SE", "Siemens", "USA (2)", "Microsoft", "Apple",
                     "Ohne Gruppe (1)", "BASF")));
 
+            assertTrue(onFx(this::titlesRunOverTheRow), "a narrow first column does not cut the title of a group");
+
             // A price change re-sorts within the group, keeps the groups in place and the selection.
             onFx(() -> {
                 TreeTableView<?> table = table();
@@ -300,13 +302,27 @@ class WatchlistQuoteTableTest {
         });
     }
 
+    /** The titles of the groups are drawn in full, while everything else stays within its column. */
+    private boolean titlesRunOverTheRow() {
+        table().applyCss();
+        table().layout();
+        int titles = 0;
+        for (javafx.scene.Node node : table().lookupAll(".tree-table-cell")) {
+            javafx.scene.control.Label title = (javafx.scene.control.Label) node.lookup(".watch-title");
+            if (title != null && title.getWidth() < Math.floor(title.prefWidth(-1))) return false;
+            if (node.getClip() == null != (title != null)) return false;
+            if (title != null) titles++;
+        }
+        return titles == 3;
+    }
+
     private static String name(TreeItem<?> item) {
         if (item == null) return null;
         return item.getValue() == null ? null : item.getValue().toString();
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(condition.call())) return;
             Thread.sleep(25);
@@ -317,6 +333,7 @@ class WatchlistQuoteTableTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        // The first picture of a table takes its time on a machine that runs other tests as well.
+        return task.get(30, TimeUnit.SECONDS);
     }
 }

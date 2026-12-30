@@ -45,6 +45,8 @@ class JsonEventStoreTest {
         List<MarketEvent> events = List.of(
                 MarketEvent.earnings(company, EventTiming.us(DAY, MarketPhase.AFTER_CLOSE).withRawText("Jan 20/a"), EventStatus.CONFIRMED, source)
                         .withPeriod("Q4").withDetails(new EventDetails.Earnings(new BigDecimal("1.25"), null, new BigDecimal("2000000000"), null, "USD")),
+                MarketEvent.earnings(company, EventTiming.us(DAY.minusDays(91), MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, source).withPeriod("Q3")
+                        .withDetails(new EventDetails.Earnings(new BigDecimal("1.10"), new BigDecimal("1.19"), null, null, "USD", new BigDecimal("-6.22"))),
                 MarketEvent.earnings(EventSubject.ofSymbol("TESTB"), EventTiming.undated("Jan 05/b"), EventStatus.UNKNOWN, source),
                 MarketEvent.of(EventKind.EX_DIVIDEND, company, EventTiming.us(DAY.minusDays(1), MarketPhase.UNKNOWN), EventStatus.CONFIRMED, source)
                         .withDetails(new EventDetails.Dividend(new BigDecimal("0.50"), "USD")),

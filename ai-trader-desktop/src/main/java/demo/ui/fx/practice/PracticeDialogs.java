@@ -30,12 +30,14 @@ import java.util.function.Supplier;
 
 /** The few questions about the practice accounts themselves: open, rename, begin again, delete, fees, bookings. */
 public final class PracticeDialogs {
+    private final PracticeDesk desk;
     private final PracticeBroker broker;
     private final AccountOverviewController accounts;
     private final Supplier<Window> owner;
 
-    public PracticeDialogs(PracticeBroker broker, AccountOverviewController accounts, Supplier<Window> owner) {
-        this.broker = broker;
+    public PracticeDialogs(PracticeDesk desk, AccountOverviewController accounts, Supplier<Window> owner) {
+        this.desk = desk;
+        this.broker = desk.broker();
         this.accounts = accounts;
         this.owner = owner;
     }
@@ -64,10 +66,15 @@ public final class PracticeDialogs {
     }
 
     public void open() {
+        open(broker, accounts, owner.get());
+    }
+
+    /** Asks for the name and the play money of a new account and puts it on screen; for places that need no more than this. */
+    public static void open(PracticeBroker broker, AccountOverviewController accounts, Window owner) {
         TextField name = field("practice-name", "");
         name.setPromptText(PracticeAccount.USUAL_NAME);
         TextField capital = field("practice-capital", Numbers.sum(PracticeAccount.USUAL_CAPITAL));
-        Dialog<ButtonType> dialog = dialog("Neues Übungskonto", "Anlegen", () -> Numbers.positive(capital.getText()).isPresent(), name, capital);
+        Dialog<ButtonType> dialog = dialog(owner, "Neues Übungskonto", "Anlegen", () -> Numbers.positive(capital.getText()).isPresent(), name, capital);
         dialog.getDialogPane().setContent(form("Name", name, "Spielgeld in €", capital));
         Platform.runLater(name::requestFocus);
         if (!agreed(dialog)) return;
@@ -147,13 +154,17 @@ public final class PracticeDialogs {
     }
 
     public void bookings(AccountId account) {
-        PracticeBookings.show(broker, account, owner.get());
+        PracticeBookings.show(desk, account, owner.get());
     }
 
     private Dialog<ButtonType> dialog(String title, String yes, BooleanSupplier complete, TextField... watched) {
+        return dialog(owner.get(), title, yes, complete, watched);
+    }
+
+    private static Dialog<ButtonType> dialog(Window owner, String title, String yes, BooleanSupplier complete, TextField... watched) {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle(title);
-        dialog.initOwner(owner.get());
+        dialog.initOwner(owner);
         ButtonType agree = new ButtonType(yes, ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(agree, new ButtonType("Abbrechen", ButtonBar.ButtonData.CANCEL_CLOSE));
         Node button = dialog.getDialogPane().lookupButton(agree);

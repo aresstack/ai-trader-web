@@ -1,5 +1,6 @@
 package demo.ui.fx.research.events;
 
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarSelection;
 import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
@@ -191,6 +192,24 @@ class EventCalendarViewTest {
             bench.size(1180, 640);
             settle(view);
             assertTrue(text(view, ".week-board").contains("Nach Schluss (ab 22:00 Uhr)"));
+        }
+    }
+
+    @Test void aDateAnotherWindowAsksForIsOpenAtOnceAndTheDaysComeBackWhereItStands() throws Exception {
+        try (CalendarBench bench = bench(home)) {
+            LocalDate friday = THURSDAY.plusDays(1);
+            bench.calendar.record(List.of(CalendarBench.report("LAST", "Letzte Werke", 3, friday, MarketPhase.AFTER_CLOSE, "0.40", null)));
+            EventCalendarView view = bench.open(480, 230);
+            pick(view, "#events-selection", "Alles");
+            assertFalse(onFx(() -> inside(view, tile(view, "Letzte Werke"))), "Friday is far below in a small window");
+
+            CalendarItem item = bench.desk.between(friday, friday).stream().filter(found -> found.title().equals("Letzte Werke")).findFirst().orElseThrow();
+            new EventViews(bench.desk).open(null, item.key());
+            CalendarBench.await("its details", () -> onFx(() -> view.chosen() != null && view.chosen().id().equals(item.id())));
+            settle(view);
+            assertTrue(text(view, "#events-detail").startsWith("Letzte Werke"), text(view, "#events-detail"));
+            press(view, "#events-close");
+            assertTrue(onFx(() -> inside(view, tile(view, "Letzte Werke"))), "the days are scrolled to it");
         }
     }
 
@@ -400,9 +419,9 @@ class EventCalendarViewTest {
             assertEquals(List.of("Neuland Robotik", "Nordlicht Energy"), tiles(view).stream().sorted().toList());
             assertTrue(text(view, ".week-board").contains("Neuland Robotik\nBörsengang"), "a small name says what happens: " + text(view, ".week-board"));
             pick(view, "#events-layout", "Liste");
-            assertEquals(List.of("Tag", "Zeit", "Name", "Termin", "Erwartet oder Ergebnis", "Quelle"), columns(view));
+            assertEquals(List.of("Tag", "Name", "Termin", "Erwartet oder Ergebnis", "Quelle"), columns(view), "none of them has a time");
             pick(view, "#events-selection", "Alles");
-            assertTrue(columns(view).containsAll(List.of("Üblich", "Kurs danach")), columns(view).toString());
+            assertTrue(columns(view).containsAll(List.of("Zeit", "Üblich", "Kurs danach")), columns(view).toString());
             pick(view, "#events-selection", "Weitere Firmentermine");
             pick(view, "#events-layout", "Woche");
             click(view, tile(view, "Nordlicht Energy"));
