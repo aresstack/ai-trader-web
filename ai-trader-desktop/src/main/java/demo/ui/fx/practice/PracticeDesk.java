@@ -177,7 +177,7 @@ public final class PracticeDesk implements AutoCloseable {
 
     /** The ticket opened in this workspace; it is handed out once. */
     public Optional<Handed> take(FxWorkspace asking) {
-        if (waiting == null || waiting.workspace() != asking) return Optional.empty();
+        if (waiting == null || !waiting.workspace().same(asking)) return Optional.empty();
         Handed handed = new Handed(waiting.ticket(), waiting.send());
         waiting = null;
         return Optional.of(handed);

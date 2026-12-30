@@ -47,7 +47,8 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case ALERTS -> open(400, 260, 720, 420);
             case ASSISTANT -> column(300, 300, 480, 600, 960);
             case WARRANTS, CERTIFICATES, PRODUCT_COMPARISON -> open(480, 320, 900, 520);
-            case ETF_SCREENER, SECTORS -> open(460, 320, 920, 540);
+            case SECTORS -> open(460, 320, 920, 540);
+            case ETF_SCREENER -> open(460, 320, 1200, 660);
             case EVENT_CALENDAR -> open(400, 260, 920, 540);
             case MARKET_MAP -> open(400, 280, 920, 540);
             case WORLD -> open(440, 340, 1100, 760);
@@ -58,6 +59,8 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case LAB, INSIGHT, WHITEBOARD, EVALUATION -> open(560, 400, 1000, 660);
             // One above the other when it is narrow, side by side when it is wide.
             case STRATEGIES -> open(560, 420, 1200, 760);
+            // The list of signals, and beside it the record of one with the shares that show it.
+            case HIT_RATES -> open(560, 400, 1160, 700);
             // Searches, their hits and the chart of a hit beside each other.
             case SCREENER -> open(560, 400, 1160, 660);
             case TODAY -> open(620, 460, 1200, 860);

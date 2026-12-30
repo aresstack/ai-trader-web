@@ -4,12 +4,12 @@ import com.aresstack.aitrader.analysis.evidence.StrategyRecord;
 import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanIdeas;
-import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
@@ -23,7 +23,6 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
-import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.evidence.EvidenceCard;
@@ -35,9 +34,7 @@ import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
 import javafx.geometry.Orientation;
 import javafx.scene.control.ButtonType;
@@ -55,10 +52,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Which strategies work at the security in focus. Opening the window checks all of them at once
@@ -70,7 +67,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     /** What the strategies are for: getting in or getting out. */
     enum Side { BUY, SELL }
 
-    private static final String SIDE = "strategies.side", YEARS = "strategies.years", SETTINGS = "strategies.settings", PICKED = "strategies.picked.";
+    private static final String SIDE = "strategies.side", YEARS = "strategies.years", PICKED = "strategies.picked.";
     private static final int DEFAULT_YEARS = 5;
     private static final PseudoClass UNPROVEN = PseudoClass.getPseudoClass("unproven");
     /** Below this width the detail stands under the list instead of beside it, unless the window is too low for that. */
@@ -84,10 +81,11 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private final TradingDesk desk;
     private final TradingWorkbench workbench;
     private final WindowMemory memory;
+    private final StrategySettings settings;
+    private final Supplier<Instrument> chosen;
     private final Async reading;
     private final Async checking;
     private final Evidence evidence;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Strategien");
     private final ChoiceMenu<Side> side = new ChoiceMenu<>("Strategien zum Kaufen oder zum Verkaufen");
     private final ChoiceMenu<Integer> years = new ChoiceMenu<>("Wie weit die Prüfung zurückreicht");
     private final Hyperlink verdict = new Hyperlink();
@@ -99,7 +97,6 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private final StrategyDetail detail;
     private final SplitPane split = new SplitPane();
     private final PauseTransition typed = new PauseTransition(Duration.millis(250));
-    private final Map<String, StrategySpec> edited = new LinkedHashMap<>();
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final ChangeListener<PlanId> planChanged = (observable, before, after) -> recheck();
 
@@ -117,20 +114,20 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private record Loaded(PastOfSecurity past, Optional<TradePlan> plan, StrategyReview review) {
     }
 
-    public StrategiesView(DesktopContext context, FxWorkspace workspace) {
+    /** @param chosen what the user has chosen in the window: the share that is checked, or a warrant on it; {@code null} for nothing */
+    public StrategiesView(DesktopContext context, FxWorkspace workspace, Supplier<Instrument> chosen) {
         this.context = context;
         this.workspace = workspace;
+        this.chosen = chosen;
         desk = context.trading();
         workbench = TradingWorkbench.of(context);
         memory = workbench.windows();
+        settings = workbench.strategySettings();
         reading = new Async(context.worker());
         checking = new Async(context.worker());
         evidence = context.research().find(Evidence.class).orElseGet(Evidence::none);
         getStyleClass().add("strategies-view");
         setId("strategies-view");
-        for (StrategySpec kept : memory.read(SETTINGS, StrategySpec[].class).orElse(new StrategySpec[0])) {
-            if (desk.strategies().defaults(kept.strategyId()).isPresent()) edited.put(kept.strategyId(), kept);
-        }
 
         rule = new StrategyRulePane(desk.strategies()::validate, this::settingsChanged);
         exact = new StrategyExactCheck(desk, context.worker(), () -> plan);
@@ -163,10 +160,8 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         subscriptions.add(evidence.observe(() -> Platform.runLater(() -> {
             if (!closed) fill();
         })));
-
+        subscriptions.add(settings.onChange(typed::playFromStart)::run);
         showSide();
-        Selection focus = workspace == null ? null : workspace.focusSelection().orElse(null);
-        showInstrument(focus == null ? null : focus.instrument(), focus == null ? null : focus.listing());
     }
 
     private Toolbar toolbar() {
@@ -196,9 +191,6 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         Toolbar bar = new Toolbar(side, years, busy, verdict);
         bar.spacer();
         bar.getChildren().add(TradingUi.modeBadge(desk.mode()));
-        InstrumentDrag.target(bar, transfer -> {
-            if (transfer.resolved()) showInstrument(transfer.instrument(), transfer.listing());
-        });
         return bar;
     }
 
@@ -210,10 +202,6 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         split.setDividerPositions(wanted == Orientation.VERTICAL ? getHeight() > LOW ? 0.38 : 0.5 : 0.5);
     }
 
-    public ObservableValue<String> titleProperty() {
-        return title.getReadOnlyProperty();
-    }
-
     /** What belongs into the menu of the window. */
     public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();
@@ -223,11 +211,10 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         known.setOnAction(action -> showCoverage());
         items.add(known);
         MenuItem reset = new MenuItem("Alle Zahlen zurücksetzen");
-        reset.setDisable(edited.isEmpty());
+        reset.setDisable(settings.changed().isEmpty());
         reset.setOnAction(action -> {
-            edited.clear();
-            keepSettings();
-            recheck();
+            settings.reset();
+            evaluateNow();
         });
         items.add(reset);
         return items;
@@ -251,16 +238,20 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
 
     // ---- reading and checking ----
 
-    /** Check the strategies at another security; the same one again changes nothing. */
+    /**
+     * Check the strategies at another security; the same one again changes nothing.
+     *
+     * @param selected a share or an index, never a product on one: the past of a warrant tells nothing about a rule
+     * @param venue    {@code null} for the one the user prefers
+     */
     public void showInstrument(Instrument selected, Listing venue) {
-        boolean same = java.util.Objects.equals(selected, instrument) && java.util.Objects.equals(venue, listing);
+        boolean same = java.util.Objects.equals(selected, instrument) && (venue == null || venue.equals(listing));
         if (same && instrument != null) return;
         instrument = selected;
         listing = venue;
         past = null;
         review = null;
         plan = Optional.empty();
-        title.set(selected == null ? "Strategien" : selected.name() + " – Strategien");
         fill();
         read();
     }
@@ -280,11 +271,12 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         int back = years.value();
         Money stake = context.research().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard).stakePerTrade();
         DailyHistory kept = context.research().find(DailyHistory.class).orElse(null);
-        Map<String, StrategySpec> specs = Map.copyOf(edited);
+        Map<String, StrategySpec> specs = settings.changed();
         busy.setVisible(true);
         sayVerdict();
         reading.run(() -> {
-            PastOfSecurity read = PastOfSecurity.read(desk, target, venue, back, stake, kept);
+            Listing at = venue != null ? venue : context.listingPreference().choose(target, desk.data().listings(InstrumentRef.of(target))).orElse(null);
+            PastOfSecurity read = PastOfSecurity.read(desk, target, at, back, stake, kept);
             Optional<TradePlan> known = planFor(target);
             return new Loaded(read, known, read.check(desk, known, specs));
         }, this::show, this::failed);
@@ -295,7 +287,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         if (closed || past == null) return;
         PastOfSecurity known = past;
         Instrument target = instrument;
-        Map<String, StrategySpec> specs = Map.copyOf(edited);
+        Map<String, StrategySpec> specs = settings.changed();
         busy.setVisible(true);
         checking.run(() -> {
             Optional<TradePlan> current = planFor(target);
@@ -306,6 +298,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private void show(Loaded loaded) {
         busy.setVisible(false);
         past = loaded.past();
+        listing = past.listing();
         plan = loaded.plan();
         review = loaded.review();
         fill();
@@ -411,8 +404,8 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private void showDetail(StrategyRow row) {
         if (row == null) return;
         StrategyDefinition strategy = row.strategy();
-        StrategySpec standard = strategy == null ? null : desk.strategies().defaults(strategy.id()).orElse(null);
-        StrategySpec spec = strategy == null ? null : edited.getOrDefault(strategy.id(), standard);
+        StrategySpec standard = strategy == null ? null : settings.standard(strategy.id()).orElse(null);
+        StrategySpec spec = strategy == null ? null : settings.of(strategy.id()).orElse(null);
         exact.about(spec, instrument, listing);
         detail.show(strategy, row.holding(), row.trial(), row.signal() ? row.tip() : "", spec, standard, instrument == null ? null : past, review);
         Optional<HitRate> rate = hitRate(row);
@@ -443,16 +436,8 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     // ---- settings ----
 
     private void settingsChanged(StrategySpec spec) {
-        StrategySpec standard = desk.strategies().defaults(spec.strategyId()).orElse(null);
-        if (standard != null && standard.parameters().equals(spec.parameters())) edited.remove(spec.strategyId());
-        else edited.put(spec.strategyId(), spec);
-        keepSettings();
         keepInSight = true;
-        typed.playFromStart();
-    }
-
-    private void keepSettings() {
-        memory.keep(SETTINGS, edited.isEmpty() ? null : edited.values().toArray(new StrategySpec[0]));
+        settings.change(spec);
     }
 
     /** The settings of the strategy on screen; empty for the comparison with holding. */
@@ -462,7 +447,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     }
 
     private Optional<StrategySpec> spec(StrategyDefinition strategy) {
-        return Optional.ofNullable(edited.get(strategy.id())).or(() -> desk.strategies().defaults(strategy.id()));
+        return settings.of(strategy.id());
     }
 
     /** Check now instead of after the typing pause, e.g. in a test. */
@@ -477,14 +462,19 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     /** The plan window shows what the strategy brings along; it is kept there, together with whatever the user makes of it. */
     private void takeIntoPlan() {
         StrategyRow row = shown().view().getSelectionModel().getSelectedItem();
-        Optional<StrategySpec> chosen = spec();
-        if (row == null || row.strategy() == null || chosen.isEmpty() || instrument == null) return;
+        Optional<StrategySpec> wanted = spec();
+        if (row == null || row.strategy() == null || wanted.isEmpty() || instrument == null) return;
         TradingWorkbench.PlanRequest about = TradingWorkbench.PlanRequest.about(instrument, listing);
         if (row.strategy().kind() == StrategyDefinition.Kind.EXIT) {
-            TradingActions.plan(context, workspace, about.leaving(chosen.get()));
+            TradingActions.plan(context, workspace, about.leaving(wanted.get()));
             return;
         }
-        StrategyTrial trial = row.trial().filter(made -> past != null && made.spec() != null).orElseGet(() -> StrategyTrial.notChecked(row.strategy(), chosen.get(), ""));
+        // A warrant the user looks at is the one to buy; its entry, stop and target are still those of the share.
+        Instrument paper = chosen.get();
+        if (paper != null && !InstrumentRef.of(paper).sameInstrument(InstrumentRef.of(instrument))) {
+            about = about.buying(InstrumentRef.of(paper), context.research().findOr(ProductLinks.class, ProductLinks.none()).find(paper).terms().orElse(null));
+        }
+        StrategyTrial trial = row.trial().filter(made -> past != null && made.spec() != null).orElseGet(() -> StrategyTrial.notChecked(row.strategy(), wanted.get(), ""));
         TradingActions.plan(context, workspace, about.with(PlanIdeas.strategy(trial, past == null ? List.of() : past.daily().closedCandles(), desk.strategies())));
     }
 

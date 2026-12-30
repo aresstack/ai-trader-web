@@ -1,5 +1,6 @@
 package demo.ui.fx.research.sectors;
 
+import demo.ui.fx.research.screener.Change;
 import javafx.geometry.HPos;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
@@ -52,8 +53,8 @@ final class Ranking extends GridPane {
             name.setTooltip(new Tooltip(entry.name()));
             name.setFocusTraversable(false);
             name.setOnAction(event -> chosen.accept(entry.key()));
-            Label change = new Label(Texts.percent(entry.change(), 1));
-            Texts.colour(change, entry.change());
+            Label change = new Label(Change.percent(entry.change(), 1));
+            Change.colour(change, entry.change(), 2);
             addRow(i + 1, name, change);
         }
     }

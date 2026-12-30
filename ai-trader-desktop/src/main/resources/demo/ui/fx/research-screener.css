@@ -8,6 +8,14 @@
 .market-view .market-split > .split-pane-divider { -fx-background-color: -at-border; -fx-padding: 0 0.5 0 0.5; }
 .market-view .market-split:vertical > .split-pane-divider { -fx-padding: 0.5 0 0.5 0; }
 
+/* A few courses beside each other in percent. Every window gives its own courses their colours. */
+.percent-plot .group-line { -fx-stroke-width: 2; -fx-fill: null; -fx-stroke-line-join: round; }
+.percent-plot .level { -fx-stroke: -at-border; -fx-stroke-width: 0.6; }
+.percent-plot .zero { -fx-stroke: -at-text-faint; -fx-stroke-width: 0.9; -fx-stroke-dash-array: 3 3; }
+.percent-plot .hair { -fx-stroke: -at-text-faint; -fx-stroke-width: 0.8; }
+.percent-plot .tick { -fx-font-size: 10px; -fx-text-fill: -at-text-faint; -fx-padding: 0; }
+.percent-plot .end { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text; -fx-graphic-text-gap: 4; -fx-padding: 0; }
+
 /* The searches: name, new hits, all hits. */
 .search-list { -fx-padding: 4 0; }
 .search-list .search-cell { -fx-cell-size: 27; -fx-padding: 0 8 0 10; }
@@ -27,6 +35,7 @@
 .hit-table .table-row-cell:filled:hover { -fx-background-color: -at-hover; }
 .hit-table .table-row-cell:filled:selected { -fx-background-color: -at-selection; }
 .hit-table .table-row-cell:empty { -fx-border-color: transparent; }
+.hit-table .table-row-cell:picked { -fx-background-position: left top, left bottom 1px, left top, right top; }
 .hit-table .hit-title { -fx-font-weight: bold; }
 .hit-table .table-row-cell:filled:selected .hit-reason { -fx-text-fill: -at-text-muted; }
 .hit-table .table-row-cell:filled:selected .hit-new { -fx-text-fill: -at-accent; }

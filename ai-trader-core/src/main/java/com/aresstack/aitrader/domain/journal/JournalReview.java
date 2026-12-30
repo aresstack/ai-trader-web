@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.domain.journal;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -15,6 +17,7 @@ public record JournalReview(JournalFigures all, Map<Aspect, List<Group>> groups)
     public enum Aspect {
         REASON("Grund", "Warum du gekauft hast"),
         PRODUCT("Papierart", "Aktie, Schein, Zertifikat oder Fonds"),
+        HELD("Haltedauer", "Wie lange du gehalten hast"),
         SECURITY("Wertpapier", "Jedes Papier für sich"),
         HOUR("Tageszeit", "Wann du gekauft hast");
 
@@ -39,6 +42,7 @@ public record JournalReview(JournalFigures all, Map<Aspect, List<Group>> groups)
     public record Group(String name, List<JournalTrade> trades, JournalFigures figures) {
     }
 
+    static final String SAME_DAY = "am selben Tag";
     private static final String NO_REASON = "ohne Angabe", NO_TIME = "Uhrzeit unbekannt";
 
     public static JournalReview of(Collection<JournalTrade> trades) {
@@ -53,6 +57,7 @@ public record JournalReview(JournalFigures all, Map<Aspect, List<Group>> groups)
         Function<JournalTrade, String> name = switch (aspect) {
             case REASON -> trade -> trade.reason() == null ? NO_REASON : trade.reason().label();
             case PRODUCT -> trade -> trade.product().label();
+            case HELD -> JournalReview::held;
             case SECURITY -> trade -> trade.instrument().label();
             case HOUR -> JournalReview::hour;
         };
@@ -65,6 +70,13 @@ public record JournalReview(JournalFigures all, Map<Aspect, List<Group>> groups)
     /** Whether a group has a name of its own, i.e. the journal knows what its trades have in common. */
     static boolean known(Group group) {
         return !group.name().equals(NO_REASON) && !group.name().equals(NO_TIME);
+    }
+
+    /** In calendar days, so that it also works where the bank tells only the day. */
+    private static String held(JournalTrade trade) {
+        long days = ChronoUnit.DAYS.between(LocalDate.ofInstant(trade.opened(), JournalTrades.ZONE), LocalDate.ofInstant(trade.ended(), JournalTrades.ZONE));
+        if (days <= 0) return SAME_DAY;
+        return days <= 7 ? "bis eine Woche" : days <= 31 ? "bis einen Monat" : "länger als einen Monat";
     }
 
     private static String hour(JournalTrade trade) {

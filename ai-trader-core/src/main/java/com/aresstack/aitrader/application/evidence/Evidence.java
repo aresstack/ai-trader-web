@@ -6,8 +6,13 @@ import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * What came of patterns, indicator signals, strategies and pullbacks in the past: measured on the
@@ -55,11 +60,40 @@ public interface Evidence {
     /** What the share was in at its newest measured close; {@link Situation#ANY} for a share that is not measured. */
     Situation situation(String isin);
 
+    /**
+     * How a market was doing at its newest measured close; for all markets together what they have in common.
+     * {@link Situation.Phase#ANY} where that is not known or the markets differ.
+     */
+    default Situation.Phase phase(Situation.Market market) {
+        return Situation.Phase.ANY;
+    }
+
     /** The signals the share gave within its newest trading days, newest first. */
     List<SignalDay> signals(String isin, int tradingDays);
 
     /** The signals all measured shares of a market gave within the newest trading days, newest first. */
     List<SignalDay> signals(Situation.Market market, int tradingDays);
+
+    /**
+     * Which shares show a signal at the moment: by the id of the signal those that are in this situation now and gave it
+     * within the newest trading days of the market. Every share stands there once, with the newest day it gave the signal;
+     * the newest come first.
+     */
+    default Map<String, List<SignalDay>> showing(Situation situation, int tradingDays) {
+        Map<String, Boolean> fitting = new HashMap<>();
+        Map<String, List<SignalDay>> found = new HashMap<>();
+        Set<List<String>> seen = new HashSet<>();
+        for (SignalDay signal : signals(situation.market(), tradingDays)) {
+            if (!fitting.computeIfAbsent(signal.isin(), isin -> situation.covers(situation(isin)))) continue;
+            if (seen.add(List.of(signal.subject(), signal.isin()))) found.computeIfAbsent(signal.subject(), none -> new ArrayList<>()).add(signal);
+        }
+        return found;
+    }
+
+    /** The same for one signal. */
+    default List<SignalDay> showing(String subjectId, Situation situation, int tradingDays) {
+        return showing(situation, tradingDays).getOrDefault(subjectId, List.of());
+    }
 
     EvidenceStatus status();
 

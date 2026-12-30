@@ -76,6 +76,25 @@ class H2EvidenceStoreTest {
         }
     }
 
+    /** A window that closes and a measurement that is stopped both call off what reads for them. */
+    @Test void aReaderThatIsCalledOffLeavesTheStoreUsable() {
+        try (H2EvidenceStore store = H2EvidenceStore.open(folder)) {
+            for (int i = 0; i < 600; i++) store.save("rules-1", share("DEMO" + i, i));
+            store.publish(results(214));
+        }
+        try (H2EvidenceStore store = H2EvidenceStore.open(folder)) {
+            Thread.currentThread().interrupt();
+            try {
+                assertEquals(600, store.stamps("rules-1").size());
+                assertTrue(store.results().isPresent());
+            } finally {
+                assertTrue(Thread.interrupted(), "whoever called the reader off is still heard");
+            }
+            store.save("rules-1", share("DEMO", 1));
+            assertEquals(601, store.stamps("rules-1").size());
+        }
+    }
+
     @Test void aShareAndAMeasurementReplaceTheirPredecessors() {
         try (H2EvidenceStore store = H2EvidenceStore.inMemory("replace")) {
             store.save("rules-1", share("DEMO1", 7));

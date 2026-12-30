@@ -91,6 +91,8 @@ public final class Suggestions {
             view(PanelKind.INSIGHT, "Das Wichtigste nennen", "Was ist in eurem neuesten Tagesbericht heute für mich wirklich wichtig?",
                     "Was ist eingetreten?", "Was habt ihr in euren letzten Tagesberichten vorhergesagt, und was ist davon eingetreten?"),
             view(PanelKind.JOURNAL, "Aus Trades lernen", "Was kann ich aus meinen letzten zehn Käufen lernen?"),
+            view(PanelKind.HIT_RATES, "Was taugt etwas?", "Welche Signale in diesem Fenster hatten einen messbaren Vorteil, und was davon hilft mir beim Kauf?",
+                    "Welche Aktien jetzt?", "Welche Aktien zeigen gerade ein Signal, das früher messbar besser war als sonst? Prüf sie kurz und sag, was dagegen spricht."),
             view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster.",
                     "Wie sicher ist das?", "Wie sicher ist das Ergebnis in diesem Fenster, und was spricht dagegen?",
                     "Rechne mir etwas aus", "Such dir eine spannende Frage zu den Werten meiner Watchlist, die du mit Python ausrechnen kannst, und rechne sie aus."),
@@ -115,7 +117,9 @@ public final class Suggestions {
             view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
             view(PanelKind.DATA_SOURCES, "Was fehlt mir?", "Welche Datenquellen liefern gerade nicht, was entgeht mir dadurch, und was richte ich am besten zuerst ein?"),
             view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
-            view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
+            view(PanelKind.ETF_SCREENER, "Was ist der Unterschied?", "Worin unterscheiden sich die ETFs, die in diesem Fenster nebeneinanderstehen, wirklich?",
+                    "Kaufe ich doppelt?", "Stecken in den ETFs, die ich hier vergleiche, dieselben Firmen, und wie viel davon habe ich schon im Depot?",
+                    "Welcher ETF wofür?", "Ich suche einen ETF. Frag mich, was ich damit vorhabe, und zeig mir dann, welche dafür infrage kommen."));
 
     private Suggestions() {
     }

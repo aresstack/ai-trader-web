@@ -1,7 +1,10 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.domain.MarketScope;
+
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Every view the workspace can show. A panel of any kind may sit in one of the four tool slots
@@ -48,8 +51,8 @@ public enum PanelKind {
     PRODUCT_COMPARISON("Produktvergleich", true, PanelGroup.FINDERS),
     /** Watched positions with plan, limits, free pieces and exit signals. */
     POSITIONS("Positionsüberwachung", false, PanelGroup.TRADING),
-    /** Strategy catalogue, parameters and signals. */
-    STRATEGIES("Strategien", false, PanelGroup.TRADING),
+    /** The strategies, checked against the past years of the selected security, and what each says now. */
+    STRATEGIES("Strategien", true, PanelGroup.TRADING),
     /** Imported history, replays and the virtual parallel portfolio. */
     EVALUATION("Auswertung", true, PanelGroup.TRADING),
     /** Saved stock screener profiles and their hit lists. */
@@ -84,6 +87,8 @@ public enum PanelKind {
     IDEAS("Handelsideen", false, PanelGroup.TRADING),
     /** Every trade with its reason and its outcome, and what can be learned from them. */
     JOURNAL("Handelstagebuch", false, PanelGroup.TRADING),
+    /** How often each pattern and signal was right in the past, and which shares show it now. */
+    HIT_RATES("Trefferquoten", false, PanelGroup.ANALYSIS),
     /** The research advisor's workbench: calculations on the program's data and their results. */
     LAB("Forschungslabor", false, PanelGroup.ANALYSIS),
     /** Lessons shown in the running program, the glossary and the help. */
@@ -132,19 +137,46 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY, STRATEGIES -> true;
             default -> false;
         };
     }
 
     /**
+     * What the list of such a window can be narrowed to: to a place, to a line of business, to both or, like every
+     * window that shows one instrument only, to neither. A choice in one window narrows all windows linked with it as
+     * far as they are named here; the desktop hands it to the window with {@code WorkspacePanel.scopeChanged}.
+     */
+    public Set<MarketScope.Part> narrowedBy() {
+        return switch (this) {
+            case INDICES -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
+            default -> Set.of();
+        };
+    }
+
+    /** Kinds with a list to pick an instrument from: a pick goes where the window's link leads. */
+    public boolean lists() {
+        return switch (this) {
+            case WATCHLIST, PORTFOLIO, ORDERS, SEARCH, INDICES, POSITIONS, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
+                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL -> true;
+            default -> false;
+        };
+    }
+
+    /** Whether the windows of this kind can be linked with others. */
+    public boolean linkable() {
+        return instrumentBound() || lists() || !narrowedBy().isEmpty();
+    }
+
+    /**
      * Kinds that tell about the company or the market behind an instrument. A warrant or a certificate has no news,
-     * ratings or figures of its own, so with one chosen these windows show the share or index behind it. The page of
-     * one stock is not among them: it shows the product and what is behind it by itself.
+     * ratings or figures of its own, and its past says nothing about a rule for buying, so with one chosen these windows
+     * show the share or index behind it. The page of one stock is not among them: it shows the product and what is
+     * behind it by itself.
      */
     public boolean aboutUnderlying() {
         return switch (this) {
-            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES -> true;
+            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, STRATEGIES -> true;
             default -> false;
         };
     }
