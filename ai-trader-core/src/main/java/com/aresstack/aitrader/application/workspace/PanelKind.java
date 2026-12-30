@@ -10,7 +10,8 @@ import java.util.Optional;
  *
  * <p>Adding a view: the third argument is its submenu under "Panel öffnen" ({@link PanelGroup}).
  * It is required, so a view cannot be added without a place in the menu; a view that deliberately
- * has no menu entry is listed in {@link #inMenu()}.
+ * has no menu entry is listed in {@link #inMenu()}. A kind whose window is still being built is a
+ * slot: the desktop offers it only once a feature has registered its view.
  */
 public enum PanelKind {
     CHART("Chart", true, PanelGroup.PRICES),
@@ -23,6 +24,8 @@ public enum PanelKind {
     ASSISTANT("KI-Assistent", false, PanelGroup.ANALYSIS),
     ORDERS("Orders", true, PanelGroup.TRADING),
     TIMEFRAMES("Multi-Timeframe", true, PanelGroup.PRICES),
+    /** The day on one page: the market, the own values, what moved and what is due. */
+    TODAY("Heute", false, PanelGroup.MARKET),
     INDICES("Marktübersicht", false, PanelGroup.MARKET),
     EXCHANGES("Börsenplätze", true, PanelGroup.PRICES),
     TIME_AND_SALES("Time & Sales", true, PanelGroup.PRICES),
@@ -70,7 +73,19 @@ public enum PanelKind {
     /** The sheet advisors and the user draw on together; everything on it is SVG. */
     WHITEBOARD("Whiteboard", false, PanelGroup.ANALYSIS),
     /** The standing news subscriptions of the user and the advisors: what runs, what for, and cancelling. */
-    NEWS_SUBSCRIPTIONS("Nachrichten-Abos", false, PanelGroup.ANALYSIS);
+    NEWS_SUBSCRIPTIONS("Nachrichten-Abos", false, PanelGroup.ANALYSIS),
+    /** Alarms on prices, moves, indicators, news and dates, and what they reported. */
+    ALERTS("Kursalarme", false, PanelGroup.PRICES),
+    /** Stocks that fell: why, and what followed similar falls. */
+    PULLBACKS("Rücksetzer", false, PanelGroup.FINDERS),
+    /** What could be bought or sold right now, each idea with its reasons and its record. */
+    IDEAS("Handelsideen", false, PanelGroup.TRADING),
+    /** Every trade with its reason and its outcome, and what can be learned from them. */
+    JOURNAL("Handelstagebuch", false, PanelGroup.TRADING),
+    /** The research advisor's workbench: calculations on the program's data and their results. */
+    LAB("Forschungslabor", false, PanelGroup.ANALYSIS),
+    /** Lessons shown in the running program, the glossary and the help. */
+    SCHOOL("Trading-Schule", false, PanelGroup.LEARNING);
 
     private final String label;
     private final boolean multiInstance;

@@ -17,8 +17,6 @@ import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -78,18 +76,13 @@ class ChartTradingDayTest {
         HistoricalChartView[] view = new HistoricalChartView[1];
         ConnectionController[] connection = new ConnectionController[1];
         Stage[] stage = new Stage[1];
-        HBox bar = new HBox();
         try {
             onFx(() -> {
                 connection[0] = new ConnectionController(connected());
                 connection[0].connect();
                 view[0] = new HistoricalChartView(overview, connection[0]);
-                bar.getStyleClass().add("panel-header");
-                bar.getChildren().add(view[0].titleQuote());
-                VBox root = new VBox(bar, view[0]);
-                VBox.setVgrow(view[0], javafx.scene.layout.Priority.ALWAYS);
                 stage[0] = new Stage();
-                stage[0].setScene(new Scene(root, 1100, 700));
+                stage[0].setScene(new Scene(view[0], 1100, 700));
                 stage[0].show();
                 return null;
             });
@@ -107,13 +100,9 @@ class ChartTradingDayTest {
             assertEquals(market.size(), (int) onFx(() -> chart.visibleSlots()));
             assertEquals(2, (int) onFx(() -> bands(chart)));
             String expected = DateTimeFormatter.ofPattern("EE, dd.MM.", Locale.GERMAN).format(day);
-            Label title = onFx(() -> (Label) bar.lookup("#chart-title-day"));
+            Label title = onFx(() -> (Label) view[0].lookup("#chart-day"));
             assertEquals(expected, onFx(title::getText));
             assertTrue(onFx(title::isVisible));
-            onFx(() -> { stage[0].setWidth(420); return null; });
-            await(() -> onFx(() -> !title.isVisible()), "the day leaves a narrow title bar");
-            onFx(() -> { stage[0].setWidth(1100); return null; });
-            await(() -> onFx(title::isVisible), "the day is back");
 
             // After zooming in, a double click shows the whole day again.
             onFx(() -> { chart.zoomTime(true, 0.5); return null; });
@@ -128,6 +117,12 @@ class ChartTradingDayTest {
             assertEquals(day, onFx(() -> chart.candles().getLast().time()).atZone(ZONE).toLocalDate());
             assertEquals(0, (int) onFx(() -> bands(chart)));
             assertTrue(asked.size() <= 4, "" + asked);
+
+            // The shortest line of the multi-timeframe view is that day as well.
+            MultiTimeframeView frames = onFx(() -> new MultiTimeframeView(overview, connection[0]));
+            onFx(() -> { frames.show(SHARE, NEW_YORK); return null; });
+            await(() -> onFx(() -> frames.presentation().items().stream().anyMatch(item -> item.toString().contains("1T"))), "the line of the last trading day");
+            onFx(() -> { frames.close(); return null; });
 
             // Another range has no day to name.
             onFx(() -> { view[0].applySettings(new com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings(

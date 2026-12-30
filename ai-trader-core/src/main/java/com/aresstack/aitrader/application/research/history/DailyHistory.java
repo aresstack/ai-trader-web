@@ -20,4 +20,14 @@ public interface DailyHistory {
      * @throws RuntimeException when the source fails
      */
     Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions);
+
+    /**
+     * What is kept already, whatever its age, without ever asking the source; empty when nothing
+     * is. For everything that goes through hundreds of securities: it reads from disk each time and
+     * leaves nothing behind in memory. May be called from several threads at once.
+     * {@link HistoryKeeper} sees to it that there is something to read.
+     */
+    default Optional<DailySeries> stored(String isin, HomeMarket market) {
+        return Optional.empty();
+    }
 }

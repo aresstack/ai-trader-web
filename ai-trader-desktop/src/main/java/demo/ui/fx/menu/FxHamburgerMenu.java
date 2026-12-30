@@ -24,8 +24,9 @@ public final class FxHamburgerMenu {
     private FxHamburgerMenu() {
     }
 
+    /** @param offered whether the program has a window of this kind to open */
     public static ContextMenu build(Scene scene, FxPerspectives perspectives, ConnectionController connection,
-                                    Runnable openSettings, FxShortcuts shortcuts) {
+                                    Runnable openSettings, FxShortcuts shortcuts, java.util.function.Predicate<PanelKind> offered) {
         ContextMenu menu = new ContextMenu();
         MenuItem connect = new MenuItem("Mit comdirect verbinden");
         connect.setOnAction(event -> connection.connect());
@@ -41,7 +42,7 @@ public final class FxHamburgerMenu {
         Menu more = new Menu("Weitere Ansicht öffnen");
         // One submenu per group; a view names its group in PanelKind, so none can be missing here.
         for (PanelGroup group : PanelGroup.values()) {
-            List<PanelKind> kinds = group.kinds();
+            List<PanelKind> kinds = group.kinds().stream().filter(offered).toList();
             if (kinds.isEmpty()) continue;
             Menu submenu = new Menu(group.label());
             for (PanelKind kind : kinds) {

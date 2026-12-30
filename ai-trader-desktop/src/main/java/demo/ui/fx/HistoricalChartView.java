@@ -969,9 +969,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * The price row. Top left, where the eye goes first, sit the indicators as small coloured boxes:
      * the legend of what the chart draws. Then the price with its change, unless the window shows
      * them in its title bar, and in the right corner the tools that put something into the chart
-     * (drawings, patterns, indicators) with the tools used last beside them. In a narrow window
-     * whole parts leave the row instead of being squeezed: the quick access first, then the search,
-     * the change and the instrument name; the indicator boxes leave last, one by one.
+     * (drawings, patterns, indicators) with the tools used last beside them and, for "Heute", the
+     * trading day it shows. In a narrow window whole parts leave the row instead of being squeezed:
+     * the quick access first, then the search, the change, the instrument name and the day; the
+     * indicator boxes leave last, one by one.
      */
     private javafx.scene.layout.HBox header() {
         price.getStyleClass().add("value-large");
@@ -996,16 +997,16 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         tools.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         javafx.scene.Node recentSlot = header.givesWay(recentTools, 8);
         javafx.scene.Node searchSlot = header.givesWay(search, 8);
-        javafx.scene.Node daySlot = header.givesWay(dayLabel("chart-day", new javafx.beans.property.SimpleBooleanProperty(true)), 8);
         javafx.scene.Node changeSlot = header.givesWay(changeBox, 8);
         javafx.scene.Node instrumentSlot = header.givesWay(instrumentChip, 8);
-        javafx.scene.layout.HBox quote = new javafx.scene.layout.HBox(8, price, changeSlot, daySlot);
+        javafx.scene.Node daySlot = header.givesWay(dayLabel(), 8);
+        javafx.scene.layout.HBox quote = new javafx.scene.layout.HBox(8, price, changeSlot);
         quote.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         quote.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         rowQuote = quote;
         header.shrinks(diagnostics);
         header.shrinksLast(quick);
-        header.getChildren().addAll(quick, quote, diagnostics, grow, searchSlot, instrumentSlot, recentSlot, tools);
+        header.getChildren().addAll(quick, quote, diagnostics, grow, searchSlot, instrumentSlot, daySlot, recentSlot, tools);
         header.setId("chart-header");
         header.getStyleClass().add("chart-header");
         demo.ui.fx.ui.Ui.clipToBounds(header);
@@ -1050,10 +1051,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         titlePrice.getStyleClass().add("title-price");
         titlePrice.textProperty().bind(priceText);
         titlePrice.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        javafx.beans.property.BooleanProperty room = new javafx.beans.property.SimpleBooleanProperty(true);
-        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, titlePrice, changeBox(new Label(), "chart-title-change"),
-                dayLabel("chart-title-day", room));
-        watchWidth(box, room);
+        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, titlePrice, changeBox(new Label(), "chart-title-change"));
         box.setId("chart-title-quote");
         box.getStyleClass().add("title-quote");
         box.setAlignment(javafx.geometry.Pos.CENTER);
@@ -1064,38 +1062,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return box;
     }
 
-    /**
-     * The trading day beside the price, with the hours in its tooltip; gone while another range than
-     * "Heute" is on screen or there is no room for it.
-     */
-    private Label dayLabel(String id, ObservableValue<Boolean> room) {
+    /** The trading day "Heute" stands for, with the hours in its tooltip; gone while another range is on screen. */
+    private Label dayLabel() {
         Label label = new Label();
-        label.setId(id);
-        label.getStyleClass().add("title-day");
+        label.setId("chart-day");
+        label.getStyleClass().add("caption");
         label.textProperty().bind(dayText);
         label.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        label.visibleProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> !dayText.get().isEmpty() && room.getValue(), dayText, room));
+        label.visibleProperty().bind(dayText.isNotEmpty());
         label.managedProperty().bind(label.visibleProperty());
         Tooltip hint = new Tooltip();
         hint.setOnShowing(event -> hint.setText(dayHint()));
         label.setTooltip(hint);
         return label;
-    }
-
-    /** Width of a title bar below which the day leaves it; the time axis names the day as well. */
-    private static final double DAY_NEEDS = 560;
-
-    /** Tells whether the title bar around the box is wide enough for the day. */
-    private static void watchWidth(javafx.scene.Node box, javafx.beans.property.BooleanProperty room) {
-        ChangeListener<Number> fit = (observable, before, width) -> room.set(width.doubleValue() == 0 || width.doubleValue() >= DAY_NEEDS);
-        box.parentProperty().addListener((observable, before, parent) -> {
-            if (before instanceof javafx.scene.layout.Region region) region.widthProperty().removeListener(fit);
-            if (parent instanceof javafx.scene.layout.Region region) {
-                region.widthProperty().addListener(fit);
-                fit.changed(region.widthProperty(), 0, region.getWidth());
-            }
-        });
     }
 
     /** Until when the day runs, or when trading goes on; nothing but the date is known for a venue without known hours. */
@@ -2271,6 +2250,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             retireHistory();
             version++;
             candles = List.of();
+            showDay();
             live.reset();
             demo.ui.fx.sound.MarketMusic.get().restart(this);
             chart.setCandles(Collections.emptyList());
@@ -2363,6 +2343,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         retireHistory();
         long request = ++version;
         candles = List.of();
+        showDay();
         serverCandles = List.of();
         live.reset();
         demo.ui.fx.sound.MarketMusic.get().restart(this);

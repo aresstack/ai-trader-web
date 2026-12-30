@@ -59,8 +59,9 @@
     -fx-padding: 2 8 2 8;
     -fx-spacing: 6;
 }
+/* The wider border takes its room from the padding, so the text does not move. */
 .global-search:contains-focus {
-    -fx-background-color: -at-surface; -fx-border-color: -at-accent; -fx-border-width: 1.5;
+    -fx-background-color: -at-surface; -fx-border-color: -at-accent; -fx-border-width: 1.5; -fx-padding: 1.5 7.5 1.5 7.5;
     -fx-effect: dropshadow(gaussian, rgba(41, 121, 255, 0.2), 4, 0, 0, 0);
 }
 .global-search .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-prompt-text-fill: -at-text-faint; }
@@ -226,7 +227,8 @@
 .table-view, .list-view { -fx-background-color: -at-surface; -fx-border-color: transparent; -fx-padding: 0; -fx-table-cell-border-color: transparent; }
 .table-view .column-header-background { -fx-background-color: -at-table-header; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .table-view .column-header, .table-view .filler { -fx-background-color: transparent; -fx-border-color: transparent -at-border transparent transparent; -fx-size: 24; }
-.table-view .column-header .label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-alignment: CENTER_LEFT; -fx-padding: 0 6; }
+/* 4 plus the 2 of the title itself: the title stands exactly above its entries. */
+.table-view .column-header .label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-alignment: CENTER_LEFT; -fx-padding: 0 4; }
 .table-row-cell, .list-cell { -fx-background-color: -at-surface; -fx-cell-size: 24; -fx-text-fill: -at-text; -fx-padding: 0; }
 .table-row-cell:odd { -fx-background-color: -at-table-stripe; }
 .table-row-cell:empty, .list-cell:empty { -fx-background-color: -at-surface; }
@@ -236,6 +238,16 @@
 .table-cell { -fx-padding: 0 6; -fx-border-color: transparent; }
 .table-view .placeholder .label, .list-view .placeholder .label { -fx-text-fill: -at-text-faint; }
 .table-view:focused, .list-view:focused { -fx-background-insets: 0; }
+/* Figures stand right-aligned below a right-aligned title (TableColumns.numbers). */
+.table-cell.number, .tree-table-cell.number { -fx-alignment: CENTER_RIGHT; }
+.table-view .column-header.number .label { -fx-alignment: CENTER_RIGHT; }
+
+/* ── Nothing to show: symbol, one sentence, one action (EmptyState) ── */
+.empty-state { -fx-padding: 12; }
+.empty-state .icon { -fx-stroke: -at-text-faint; }
+.empty-state .empty-sentence, .placeholder .empty-sentence { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
+.empty-state .progress-indicator { -fx-progress-color: -at-text-faint; }
+.empty-state .empty-action { -fx-font-size: 11px; -fx-min-height: 24; }
 
 /* ── Quote table (watchlist): tree table with optional groups ── */
 .tree-table-view { -fx-background-color: -at-surface; -fx-border-color: transparent; -fx-padding: 0; -fx-table-cell-border-color: transparent; }
@@ -243,6 +255,7 @@
 .tree-table-view .column-header, .tree-table-view .filler { -fx-background-color: transparent; -fx-border-color: transparent -at-border transparent transparent; -fx-size: 24; }
 .tree-table-view .column-header .label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-alignment: CENTER_LEFT; -fx-padding: 0 4; }
 .tree-table-view .column-header .label.quote-header { -fx-padding: 0; }
+.tree-table-view .column-header.number .label { -fx-alignment: CENTER_RIGHT; }
 .tree-table-row-cell { -fx-background-color: -at-surface; -fx-cell-size: 22; -fx-text-fill: -at-text; -fx-padding: 0; }
 .tree-table-row-cell:odd { -fx-background-color: -at-table-stripe; }
 .tree-table-row-cell:empty { -fx-background-color: -at-surface; }
@@ -548,8 +561,6 @@
 .panel-header .title-quote .title-price { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; }
 .panel-header .title-quote .change-box .label { -fx-font-size: 12px; -fx-font-weight: bold; }
 .panel-header .title-quote .change-box.flat .label { -fx-text-fill: -at-chrome-text; }
-.title-day { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
-.panel-header .title-quote .title-day { -fx-text-fill: -at-chrome-text; -fx-opacity: 0.75; }
 
 /* Snap zones shown while a window is dragged with the second mouse button held. */
 .snap-overlay { -fx-background-color: transparent; }

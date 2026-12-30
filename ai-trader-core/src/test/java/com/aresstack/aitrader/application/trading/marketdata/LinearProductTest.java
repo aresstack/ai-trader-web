@@ -28,10 +28,12 @@ class LinearProductTest {
     }
 
     @Test void plainCertificateQualifiesButStaysUnverified() {
-        LinearProduct.Qualification result = LinearProduct.fromTerms(terms(ProductType.OTHER_CERTIFICATE, null, null, null, "0.01", false));
-        assertTrue(result.product().isPresent());
-        assertFalse(result.product().get().verified());
-        assertFalse(result.product().get().approximate());
+        for (ProductType type : new ProductType[]{ProductType.OTHER_CERTIFICATE, ProductType.INDEX_CERTIFICATE}) {
+            LinearProduct.Qualification result = LinearProduct.fromTerms(terms(type, null, null, null, "0.01", false));
+            assertTrue(result.product().isPresent());
+            assertFalse(result.product().get().verified());
+            assertFalse(result.product().get().approximate());
+        }
     }
 
     @Test void warrantsDiscountAndCappedProductsNeverQualify() {

@@ -153,6 +153,13 @@ final class ChartViewport {
         heldPrice = false;
     }
 
+    /** The window a view asks for; it may reach beyond either end, but one candle always stays in it. */
+    void show(int first, int wantedSlots) {
+        slots = Math.max(1, wantedSlots);
+        start = inView(first);
+        autoPrice();
+    }
+
     boolean manualPrice() {
         return manualPrice;
     }
