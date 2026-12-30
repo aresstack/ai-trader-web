@@ -1,7 +1,6 @@
 package demo.ui.fx.ui;
 
 import javafx.scene.Node;
-import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 
@@ -30,7 +29,7 @@ public final class HeaderCentre {
      * @param panelControls  the panel's own buttons in the bar, hidden when there is no room; may be null
      * @param windowControls the window buttons at the right end of the bar
      */
-    public static void install(Pane bar, Label title, Node beside, Node centre, Node panelControls, Node windowControls) {
+    public static void install(Pane bar, Region title, Node beside, Node centre, Node panelControls, Node windowControls) {
         if (centre.getParent() instanceof Pane old) old.getChildren().remove(centre);
         centre.setManaged(false);
         bar.getChildren().add(centre);
@@ -46,7 +45,7 @@ public final class HeaderCentre {
         place.run();
     }
 
-    private static void place(Pane bar, Label title, Node beside, Node centre, Node panelControls, Node windowControls) {
+    private static void place(Pane bar, Region title, Node beside, Node centre, Node panelControls, Node windowControls) {
         if (centre.getParent() != bar) return; // the node moved on to another window
         double width = bar.getWidth();
         double nodeWidth = centre.prefWidth(-1);

@@ -141,6 +141,16 @@ seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit o
 3. **`AdvisorMay.open(knopf, menü)` an einem Knopf, der ein eigenes Kontextmenü öffnet.** Dann kann der Berater sagen,
    was darin steht, und es zum Zeigen öffnen. Füllt sich das Menü erst beim Öffnen, übergibt man eine Funktion, die
    die Einträge liefert. `MenuButton` und `ValueChip` gehen von selbst.
+4. **`AdvisorMay.choose(knopf, einträge)` an einem Knopf, in dessen Menü genau eines gewählt ist.** Er wird damit eine
+   Einstellung wie eine Auswahlliste.
+5. **`AdvisorMay.pick(liste, was)` an einer Liste, in der erst der Klick etwas auslöst und nicht schon die Auswahl.**
+   Wählt ein Berater oder eine Lektion eine Zeile, geschieht dann dasselbe wie beim Klick des Nutzers: Aus der Watchlist
+   geht das Wertpapier an alle verknüpften Fenster.
+
+Jedes Fenster mit Wertpapier hat zwei Einstellungen in der Titelleiste, um die es sich nicht kümmern muss:
+„Verknüpfung“ (die Kette) und „Instrument“ (das Kürzel, `InstrumentTitle`). `view_set` mit „Instrument“ nimmt Name, WKN
+oder ISIN und löst wie beim Nutzer die Verknüpfung, siehe
+[Verknüpfung der Fenster](workspace-and-commands.md#verknüpfung-der-fenster).
 
 `PanelReaderTest` zeigt an einem erfundenen Fenster, was daraus wird.
 

@@ -11,16 +11,20 @@ import java.util.List;
 
 /**
  * The main tabs of the settings window: one below the other on the left, as in Office. A click or the arrow
- * keys go through them; exactly one is always chosen.
+ * keys go through them; exactly one is always chosen. In the setup they are its steps, and the ones that are done
+ * show a check mark.
  */
 final class SettingsNav extends ListView<SettingsPage> {
     /** Room for the longest title in bold. */
-    static final double WIDTH = 224;
+    static final double WIDTH = 244;
     private static final double ROW = 32;
     /** Room above and below the rows, see settings.css. */
     private static final double PADDING = 16;
 
-    SettingsNav(List<SettingsPage> pages) {
+    private final boolean steps;
+
+    SettingsNav(List<SettingsPage> pages, boolean steps) {
+        this.steps = steps;
         getStyleClass().add("settings-nav");
         setId("settings-nav");
         getItems().setAll(pages);
@@ -29,6 +33,7 @@ final class SettingsNav extends ListView<SettingsPage> {
         setMinSize(WIDTH, 0);
         setPrefSize(WIDTH, pages.size() * ROW + PADDING);
         setMaxWidth(WIDTH);
+        if (steps) for (SettingsPage page : pages) page.doneProperty().addListener((observable, before, done) -> refresh());
         // Ctrl and a click would leave no page chosen.
         getSelectionModel().selectedItemProperty().addListener((observable, before, page) -> {
             if (page == null && before != null) Platform.runLater(() -> {
@@ -65,7 +70,7 @@ final class SettingsNav extends ListView<SettingsPage> {
         return false;
     }
 
-    private static final class Row extends ListCell<SettingsPage> {
+    private final class Row extends ListCell<SettingsPage> {
         Row() {
             // The list takes its width from its widest row; with none it never scrolls sideways.
             setPrefWidth(0);
@@ -74,8 +79,10 @@ final class SettingsNav extends ListView<SettingsPage> {
         @Override protected void updateItem(SettingsPage page, boolean empty) {
             super.updateItem(page, empty);
             boolean none = empty || page == null;
+            boolean done = !none && steps && page.doneProperty().get();
             setText(none ? null : page.title());
-            setGraphic(none ? null : Icons.of(page.icon(), 16));
+            setGraphic(none ? null : Icons.of(done ? Icons.CHECK : page.icon(), 16));
+            setAccessibleHelp(done ? "eingerichtet" : null);
             setId(none ? null : "settings-tab-" + page.id());
         }
     }

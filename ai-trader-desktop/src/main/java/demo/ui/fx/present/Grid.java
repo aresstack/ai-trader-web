@@ -274,6 +274,7 @@ public final class Grid {
         else if (control instanceof ListView<?> list) list.getSelectionModel().clearAndSelect(index);
         else if (control instanceof TreeTableView<?> tree) tree.getSelectionModel().clearAndSelect(index);
         else if (control instanceof TreeView<?> tree) tree.getSelectionModel().clearAndSelect(index);
+        AdvisorMay.picked(control);
     }
 
     /** The menu a right-click opens on a row or on the table, as far as it stands before the click; or null. */

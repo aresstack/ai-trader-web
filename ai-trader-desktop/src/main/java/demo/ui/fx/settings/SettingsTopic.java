@@ -17,7 +17,8 @@ import java.util.function.Consumer;
  */
 record SettingsTopic(String page, String title, String details, List<String> words) {
     static final List<SettingsTopic> ALL = List.of(
-            topic("general", "Allgemein", "Breite des Suchfelds, Wartezeit der Tooltips.", "Tooltip", "Suchfeld", "Verzögerung", "Hinweistexte"),
+            topic("general", "Allgemein", "Breite des Suchfelds, Wartezeit der Tooltips, Einrichtung Schritt für Schritt.",
+                    "Tooltip", "Suchfeld", "Verzögerung", "Hinweistexte", "Einrichtung", "Einrichten", "Erste Schritte", "Assistent"),
             topic("appearance", "Darstellung", "Farben, Fensterraster und Abstand zwischen den Fenstern.",
                     "Thema", "Dunkel", "Hell", "Nachtmodus", "Design", "Aussehen", "Farbschema", "Raster", "Fensterabstand"),
             topic("chart", "Chart", "Indikatorprofil für neue Charts, Zeiträume und ihre Farben.",
@@ -34,8 +35,8 @@ record SettingsTopic(String page, String title, String details, List<String> wor
                     "Lautsprecher", "Ausgabegerät", "Audio", "Sound", "Kopfhörer"),
             topic("notices", "Meldungen", "Ton und Ansage der Alarme, Windows-Benachrichtigung, Ruhezeit.",
                     "Benachrichtigungen", "Klingeln", "Ruhezeit", "Alarmton", "Ansage"),
-            topic("advisors", "Berater", "Was die Berater dürfen, und was die KI am Tag kosten darf.",
-                    "KI im Hintergrund", "Kosten", "Sprachmodell", "Rechte", "Zeichnungen löschen"),
+            topic("advisors", "Berater", "Sprachmodelle und Stimmen der Berater, was sie dürfen, und was die KI am Tag kosten darf.",
+                    "KI im Hintergrund", "Kosten", "Sprachmodell", "Modell", "Stimme", "Vorlesen", "Telefon", "Rechte", "Zeichnungen löschen"),
             topic("shortcuts", "Tastenkombinationen", "Welche Taste welchen Befehl auslöst.",
                     "Tastenkürzel", "Shortcuts", "Tastatur", "Hotkeys", "Tastenbelegung"),
             topic("access", "Zugänge", "Zugangsschlüssel und Anmeldungen: wofür sie gut sind und ob sie funktionieren.",
