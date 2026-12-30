@@ -39,7 +39,7 @@ public final class VenueCalendars {
     public static TradingCalendar of(String exchangeId) {
         String id = exchangeId == null ? "" : exchangeId.strip().toUpperCase(Locale.ROOT);
         return switch (id) {
-            case "ETR", "XETR" -> XETRA;
+            case "XTR", "ETR", "XETR" -> XETRA;
             case "FRA", "XFRA" -> FRANKFURT;
             default -> TradingCalendar.weekdays(BERLIN, LocalTime.of(8, 0), LocalTime.of(22, 0), null);
         };

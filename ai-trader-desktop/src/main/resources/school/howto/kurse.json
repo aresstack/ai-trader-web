@@ -194,11 +194,13 @@
   {
     "id": "kurs-woher",
     "question": "Woher kommt der angezeigte Kurs?",
-    "also": ["Kursquelle", "stimmt der Kurs", "verschiedene Kurse vergleichen", "welche Quelle"],
+    "also": ["Kursquelle", "Kursquellen", "stimmt der Kurs", "Kurs prüfen", "verschiedene Kurse vergleichen", "welche Quelle", "warum dieser Handelsplatz"],
     "window": "quote_sources",
-    "answer": "Das Fenster „Kursquellen“ zeigt für einen Wert alle Quellen mit Kurs, Alter und einer Note für die Qualität.\nWeicht eine Quelle stark ab, ist sie meistens einfach veraltet.",
+    "answer": "Klick im Fenster „Kurse“ ganz unten auf die Uhrzeit. Dann steht da, wer den Kurs macht, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.\nBei einem Optionsschein kommt die Aktie dahinter dazu, denn an ihr hängt sein Preis. Weicht ein Kurs ab, ist er meistens einfach alt.",
     "steps": [
-      {"say": "Je besser die Note, desto eher kannst du dem Kurs trauen.", "do": [{"open": {"window": "quote_sources"}}, {"point": {"window": "quote_sources", "target": "Note"}}]}
+      {"say": "Ein Klick auf die Uhrzeit unter dem Kurs zeigt, woher er kommt.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Kurs von"}}]},
+      {"say": "Hier steht, wer den Kurs macht. Darunter, wie alt er ist und warum gerade dieser Platz gezeigt wird.", "do": [{"open": {"window": "quote_sources"}}, {"point": {"window": "quote_sources", "target": "Woher?"}}]},
+      {"say": "In dieser Spalte siehst du, wie weit die anderen davon weg sind. Ein Klick auf einen Platz übernimmt ihn in Chart und Order.", "do": [{"point": {"window": "quote_sources", "target": "Abweichung"}}]}
     ],
     "lesson": "order/handelsplatz"
   },

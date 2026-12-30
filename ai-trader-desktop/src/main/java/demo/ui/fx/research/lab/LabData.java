@@ -190,10 +190,7 @@ final class LabData implements PythonData {
     /** What is stored is good enough and gets refreshed in the background; only a company never read before is waited for. */
     private SecurityFundamentals company(String name) {
         LabNames.Found found = names.find(name);
-        if (found.isin().isEmpty()) {
-            return (found.symbol().isEmpty() ? Optional.<SecurityFundamentals>empty() : bySymbol.apply(found.symbol())).filter(SecurityFundamentals::available)
-                    .orElseThrow(() -> new Missing("Zu " + found.name() + " gibt es keine Geschäftszahlen."));
-        }
+        if (found.isin().isEmpty()) return reported(found).orElseThrow(() -> new Missing("Zu " + found.described() + " gibt es keine Geschäftszahlen."));
         SecurityInformation information = context.securityInfo();
         if (information == null) throw new Missing("Geschäftszahlen sind in diesem Programm nicht eingerichtet.");
         Optional<SecurityFundamentals> kept = information.fundamentals(found.isin()).filter(SecurityFundamentals::available);
@@ -202,7 +199,13 @@ final class LabData implements PythonData {
         if (kept.isPresent()) return kept.get();
         SecurityFundamentals read = patiently(reading, "Die Geschäftszahlen zu " + found.described());
         if (read != null && read.available()) return read;
-        throw new Missing("Zu " + found.described() + " gibt es keine Geschäftszahlen" + (read == null || read.error() == null ? "." : ": " + read.error()));
+        return reported(found).orElseThrow(() -> new Missing("Zu " + found.described() + " gibt es keine Geschäftszahlen"
+                + (read == null || read.error() == null ? "." : ": " + read.error())));
+    }
+
+    /** What a company tells the American authority, where its symbol there is known. */
+    private Optional<SecurityFundamentals> reported(LabNames.Found found) {
+        return found.american().isEmpty() ? Optional.empty() : bySymbol.apply(found.american()).filter(SecurityFundamentals::available);
     }
 
     /**

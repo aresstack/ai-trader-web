@@ -15,6 +15,7 @@ class ShortNameTest {
         assertEquals("SIEMENS", ShortName.of("SIEMENS AG NA O.N."));
         assertEquals("Demo Brauerei", ShortName.of("Demo Brauerei AG & Co. KGaA Vorzugsaktien o.N."));
         assertEquals("ALPHABET", ShortName.of("ALPHABET INC. CL. A DL-,001"));
+        assertEquals("DEMO LAB USA", ShortName.of("DEMO LAB USA INC. -,0001"));
         assertEquals("S&P 500", ShortName.of("S&P 500 INDEX,RTH"));
         assertEquals("DAX", ShortName.of("DAX Performance-Index"));
         assertEquals("Demo-US-Index", ShortName.of("Demo-US-Index"));
@@ -24,6 +25,11 @@ class ShortNameTest {
     @Test void aLongNameEndsWithAWholeWord() {
         assertEquals("First Interstate", ShortName.of("First Interstate Bancsystem of Montana Inc."));
         assertEquals("MUENCHENER.RUECKV…", ShortName.of("MUENCHENER.RUECKVERSICHERUNGS"));
+    }
+
+    @Test void aSearchGetsTheWholeName() {
+        assertEquals("First Interstate Bancsystem of Montana", ShortName.whole("First Interstate Bancsystem of Montana Inc."));
+        assertEquals("", ShortName.whole(null));
     }
 
     @Test void withoutANameTheSymbolStandsForIt() {

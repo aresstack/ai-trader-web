@@ -89,8 +89,8 @@ class DemoBrokerTest {
     @Test void inventedFundsAreFoundByNameAndIsinAndCarryMasterDataForThemselvesOnly() {
         DemoBroker broker = connected();
         List<Instrument> world = broker.instrumentSearchPort().search("MSCI World");
-        assertEquals(4, world.size());
-        assertTrue(world.stream().allMatch(fund -> fund.name().startsWith("Demo ") && fund.name().contains("UCITS")));
+        assertEquals(5, world.size());
+        assertTrue(world.stream().allMatch(fund -> fund.name().matches("(Demo|Muster) .*UCITS.*")));
         for (DemoEtfs.Fund fund : DemoEtfs.all()) {
             String isin = fund.instrument().isin();
             assertTrue(isin.startsWith("XX") && Isin.valid(isin), isin);

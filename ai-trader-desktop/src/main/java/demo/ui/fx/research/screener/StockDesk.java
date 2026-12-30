@@ -153,7 +153,7 @@ public final class StockDesk implements AutoCloseable {
     public void show(String owner, String market) {
         if (keeper != null) keeper.show(owner, market);
         need(market);
-        if (market != null) listeners.forEach(listener -> listener.shown(market));
+        if (markets.market(market)) listeners.forEach(listener -> listener.shown(market));
     }
 
     /** The owner's window is closed or out of sight. */
@@ -227,7 +227,7 @@ public final class StockDesk implements AutoCloseable {
     /** The share with this ticker in the first index whose state is known; asks nobody. */
     public Optional<Place> byTicker(String symbol) {
         if (symbol == null || symbol.isBlank()) return Optional.empty();
-        return facts.values().stream().filter(market -> !market.code().startsWith(StockMarkets.LIST))
+        return facts.values().stream().filter(market -> !market.code().startsWith(StockMarkets.LIST) && markets.market(market.code()))
                 .flatMap(market -> market.stocks().stream().filter(stock -> symbol.strip().equalsIgnoreCase(stock.symbol())).map(stock -> new Place(market, stock)))
                 .findFirst();
     }
