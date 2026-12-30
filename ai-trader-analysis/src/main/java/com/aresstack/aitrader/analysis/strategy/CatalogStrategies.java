@@ -15,17 +15,17 @@ import java.util.function.Function;
 
 /**
  * The chart strategies of the catalogue as definitions: one entry and one exit strategy per rule,
- * both on the same parameters. Every default is the commonly published setting of the rule and a
- * test parameter, not a recommendation.
+ * both on the same parameters. The entry buys on the rule's upward signal; its downward signal only
+ * ever gets out of a purchase, nothing here bets on falling prices. Every default is the commonly
+ * published setting of the rule and a test parameter, not a recommendation.
  */
 final class CatalogStrategies {
     static final int RULE_VERSION = 1;
 
-    private record Entry(String id, String name, String description, String longRule, String shortRule, List<StrategyParameter> parameters,
+    private record Entry(String id, String name, String description, String buyRule, String sellRule, List<StrategyParameter> parameters,
                          String requiredData, Function<Run, CatalogRules.Marks> rule) {
     }
 
-    private static final StrategyParameter DIRECTION = p("direction", "Richtung (1 Long, -1 Short, 0 beide)", "-1", "1", "1", "1", "");
     private static final StrategyParameter VALID_BARS = p("validBars", "Signal gültig für", "1", "20", "1", "1", "Kerzen");
 
     private CatalogStrategies() {
@@ -123,18 +123,18 @@ final class CatalogStrategies {
         for (Entry entry : ENTRIES) {
             int number = CatalogStrategyIds.number(entry.id());
             List<StrategyParameter> entryParameters = new ArrayList<>(entry.parameters());
-            entryParameters.add(DIRECTION);
             entryParameters.add(VALID_BARS);
-            all.add(new StrategyDefinition(entry.id(), "K" + number + " " + entry.name(), Kind.ENTRY, RULE_VERSION,
-                    entry.description() + " Entschieden wird am Schluss der Kerze. Short-Signale dienen dem Vergleich; ausgeführt werden nur Long-Einstiege.",
-                    "Long: " + entry.longRule() + " Short: " + entry.shortRule(), "", entryParameters, List.of(entry.requiredData()), List.of(37)));
+            all.add(StrategyNames.plain(new StrategyDefinition(entry.id(), "K" + number + " " + entry.name(), Kind.ENTRY, RULE_VERSION,
+                    entry.description() + " Entschieden wird am Schluss der Kerze.",
+                    entry.buyRule(), "Gegensignal: " + entry.sellRule(), entryParameters, List.of(entry.requiredData()), List.of(37))));
         }
         for (Entry entry : ENTRIES) {
             int number = CatalogStrategyIds.number(entry.id());
-            all.add(new StrategyDefinition(CatalogStrategyIds.exitOf(entry.id()), "K" + number + " " + entry.name() + " (Ausstieg)", Kind.EXIT, RULE_VERSION,
-                    "Schließt eine Long-Position mit dem Gegensignal von „" + entry.name() + "“. Mit jeder Einstiegsstrategie kombinierbar.",
-                    "", "Erstes Short-Signal nach dem Einstieg: " + entry.shortRule(), entry.parameters(),
-                    List.of("offene Position", entry.requiredData()), List.of(37)));
+            all.add(StrategyNames.plain(new StrategyDefinition(CatalogStrategyIds.exitOf(entry.id()), "K" + number + " " + entry.name() + " (Ausstieg)",
+                    Kind.EXIT, RULE_VERSION,
+                    "Verkauft beim Gegensignal von „" + StrategyNames.of(entry.id()).name() + "“. Mit jeder Kaufstrategie kombinierbar.",
+                    "", "Erstes Mal nach dem Kauf: " + entry.sellRule(), entry.parameters(),
+                    List.of("offene Position", entry.requiredData()), List.of(37))));
         }
         return all;
     }
@@ -146,9 +146,5 @@ final class CatalogStrategies {
             rules.put(CatalogStrategyIds.exitOf(entry.id()), run -> CatalogRules.exit(run, entry.rule()));
         }
         return rules;
-    }
-
-    static String name(String entryId) {
-        return ENTRIES.stream().filter(entry -> entry.id().equals(entryId)).map(Entry::name).findFirst().orElseThrow();
     }
 }

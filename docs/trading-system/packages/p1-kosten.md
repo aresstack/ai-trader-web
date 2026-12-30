@@ -22,7 +22,7 @@ Stand: 2026-12-22. Vertragsversion 1.0.0, keine Vertragsdatei geändert.
 
 **Tarifauswahl.** Eine Gebühr gibt es nur, wenn genau eine Antwort möglich ist. Unbekannt
 (`FeeStatus.UNKNOWN`, nie „kostenlos“) ist sie bei leerem oder ungeprüftem Tarif, wenn am Tag der
-Order keine Regel gilt, wenn gleichrangige Regeln sich widersprechen, bei anderer Währung und wenn
+Order keine Regel gilt, wenn gleichrangige Regeln sich widersprechen, wenn der Wechselkurs fehlt und wenn
 eine Angabe fehlt, von der die Antwort abhängt (z. B. Emittent unbekannt, eine Regel gilt aber nur
 für einen Emittenten). Gültigkeitstage zählen in der Zeitzone des Tarifs, beide Grenztage
 inklusive. Unter mehreren passenden Regeln gewinnt die mit mehr Kriterien, dann die mit
@@ -30,6 +30,15 @@ Volumenschwelle, dann die höhere Schwelle. Kriterien dürfen Alternativen nenne
 (`"STU|EUWAX|Stuttgart"`); verglichen wird ohne Groß-/Kleinschreibung und Satzzeichen, ein
 längerer Name der Order darf den Regelwert enthalten. Broker und Depotmodell gelten als erfüllt,
 wenn die Order keine nennt, weil der Tarif der eigene ist.
+
+**Andere Währung.** Steht der Kurs in Dollar oder Pence und der Tarif in Euro, werden alle Beträge der
+Regel (fester Teil, Mindest- und Höchstgebühr, Schwelle, Fremdkosten) zum Kurs des Ordertags in die
+Währung der Order umgerechnet; die Schwelle wird dabei auf den nächsten Cent aufgerundet. Eine Regel in
+der Währung der Order geht vor, dann wird nichts umgerechnet. Die Gebühr steht in der Währung der
+Order, der Hinweis `CURRENCY_CONVERTED` nennt Kurs und Quelle und dass ein Aufschlag der Bank fehlt.
+Ohne Kurs ist die Gebühr unbekannt, der Befund `FX_MISSING` sagt warum. Eine Rechnung benutzt
+durchgehend denselben Kurs, auch wenn der Markt sich inzwischen bewegt. Kurse kommen aus
+`CurrencyRates` (siehe `docs/domain/waehrungen.md`).
 
 **Teilausführungen.** `FeeRequest.execution` größer 1 folgt der Regel: einmal je Order ergibt
 0, je Ausführung die normale Gebühr, je Tag die normale Gebühr mit Hinweis, „nicht genannt“
@@ -43,7 +52,13 @@ geplanten Verkauf. Die Summen schließen das Stress-Leg ein und nennen damit das
 ganzen Ausstiegs in diesem Szenario. Realisiert ist nur, was ausgeführt ist. `remainderAtBid`
 und `remainderAtStress` sind Marktwerte (Stück mal Kurs), der Geldkurs zählt nur, wenn er frisch
 ist. Kosten je Leg nach FIFO. `netTarget` bezieht sich auf den ersten geplanten Verkauf, ohne
-geplanten Verkauf auf den ganzen Ausstieg.
+geplanten Verkauf auf den ganzen Ausstieg. Alle Beträge stehen in der Währung der Kurse, auch der
+Einstand der Lots; ein Ziel in einer anderen Währung wird umgerechnet.
+
+**Größte Stückzahl (`sizeEntry`).** Kaufvolumen und Kaufgebühr stehen in der Währung des Budgets, der
+Briefkurs in der des Handelsplatzes. Ohne Wechselkurs ist die Stückzahl null mit dem Befund
+`FX_MISSING`, nicht „Budget zu klein“. Die Ausstiege bleiben in der Währung ihrer Kurse, der Einstand
+wird dorthin zurückgerechnet.
 
 **Zweiteilung.** Geprüft wird, wenn ein geplanter Verkauf, ein Stresskurs und eine Schwelle
 vorliegen (eigene Vorgabe, sonst die des Tarifs): Mindestmenge des ersten Verkaufs (für Volumen
@@ -78,8 +93,10 @@ Basiswert + offene Käufe + Entwurf. Über der harten Grenze: abgelehnt. Ebenfal
 die Grenze nicht prüfbar ist: Basiswert des Entwurfs unbekannt oder mehrdeutig, Kontostand nicht
 aktuell, Entwurf ohne Limit, Bestand ohne Einstandskurs, offene Kauforder ohne bekannten Wert.
 Ohne harte Grenze sind das Warnungen. Bestände ohne eindeutigen Basiswert werden nicht
-mitgezählt und genannt. Der Richtwert je Plan warnt nur. Beträge werden in der Währung der Grenze
-gelesen; eine Umrechnung findet nicht statt.
+mitgezählt und genannt. Der Richtwert je Plan warnt nur. Der Einsatz steht in der Währung der Grenze,
+ohne Grenze in Euro. Einstände zählen als Euro, weil der Broker das Depot in Euro führt; der Entwurf
+wird aus der Währung seines Handelsplatzes umgerechnet, ohne Kurs gilt die Grenze als nicht prüfbar.
+Eine offene Kauforder nennt keine Währung (`BrokerOrderState`), ihr Limit zählt als Euro.
 
 **Handelsplatzvergleich (`VenueComparison.forSale`).** Je Platz: Menge mal Geldkurs, Gebühr
 dieses Platzes, Nettoerlös und ob das gezeigte Geldvolumen die Menge trägt. Der Spread steckt

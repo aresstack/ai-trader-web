@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.news;
 
 import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
@@ -37,7 +38,8 @@ public final class CombinedNews {
     private final Duration refreshAfter;
     private final NewsMerger merger = new NewsMerger();
     private final Map<String, Instant> lastAttempt = new java.util.concurrent.ConcurrentHashMap<>();
-    private final Map<String, String> lastFailure = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Why the last attempt gave nothing; absent when it did. */
+    private final Map<String, NewsSourceState> lastFailure = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * @param refreshAfter a listing is read from the source again at the earliest after this time, so
@@ -273,15 +275,13 @@ public final class CombinedNews {
         Optional<ExternalNewsStore.Listing> known = store.read(key);
         Instant attempted = lastAttempt.get(key);
         if (attempted != null && Duration.between(attempted, now).compareTo(refreshAfter) < 0) {
-            String failure = lastFailure.get(key);
-            if (known.isEmpty() || known.get().items().isEmpty()) {
-                return new Listing(List.of(), NewsSourceState.failed(failure == null ? "" : failure));
-            }
-            return new Listing(known.get().items(), failure == null ? NewsSourceState.ok(known.get().fetchedAt())
-                    : NewsSourceState.stale(failure, known.get().fetchedAt()));
+            NewsSourceState failure = lastFailure.get(key);
+            if (failure != null) return withKept(known, failure);
+            return known.isEmpty() || known.get().items().isEmpty() ? new Listing(List.of(), NewsSourceState.failed(""))
+                    : new Listing(known.get().items(), NewsSourceState.ok(known.get().fetchedAt()));
         }
         lastAttempt.put(key, now);
-        String failure;
+        NewsSourceState failure;
         try {
             List<ExternalNewsItem> fresh = source.read();
             if (fresh != null && !fresh.isEmpty()) {
@@ -290,18 +290,26 @@ public final class CombinedNews {
                 lastFailure.remove(key);
                 return new Listing(remembered, NewsSourceState.ok(now));
             }
-            failure = "Quelle lieferte eine leere Liste";
+            failure = NewsSourceState.failed("Quelle lieferte eine leere Liste");
         } catch (ExternalNewsPort.SwitchedOff off) {
             // The user's choice, not an outage: the last list of a source that was switched off is not shown again.
             store.write(key, new ExternalNewsStore.Listing(now, List.of()));
-            lastFailure.put(key, message(off));
-            return new Listing(List.of(), NewsSourceState.off(message(off)));
+            known = Optional.empty();
+            failure = NewsSourceState.off(message(off));
+        } catch (SourceTrouble trouble) {
+            // Not asked, e.g. because KeePass is not open yet: no outage either, and the last list stays.
+            failure = trouble.asked() ? NewsSourceState.failed(message(trouble)) : NewsSourceState.off(message(trouble));
         } catch (RuntimeException problem) {
-            failure = message(problem);
+            failure = NewsSourceState.failed(message(problem));
         }
         lastFailure.put(key, failure);
-        if (known.isEmpty() || known.get().items().isEmpty()) return new Listing(List.of(), NewsSourceState.failed(failure));
-        return new Listing(known.get().items(), NewsSourceState.stale(failure, known.get().fetchedAt()));
+        return withKept(known, failure);
+    }
+
+    /** The last valid list with the reason why there is no newer one, or the reason alone. */
+    private static Listing withKept(Optional<ExternalNewsStore.Listing> known, NewsSourceState failure) {
+        if (known.isEmpty() || known.get().items().isEmpty()) return new Listing(List.of(), failure);
+        return new Listing(known.get().items(), NewsSourceState.stale(failure.message(), known.get().fetchedAt()));
     }
 
     /** Fresh items keep the first observation stored for the same article. */

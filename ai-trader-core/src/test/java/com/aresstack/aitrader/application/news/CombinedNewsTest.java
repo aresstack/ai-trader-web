@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.news;
 
 import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
@@ -252,10 +254,36 @@ class CombinedNewsTest {
         CombinedNews.Result off = news.load(new LiveNews(() -> feed), null, null);
         assertEquals(List.of("c1"), off.entries().stream().map(NewsEntry::id).toList());
         assertEquals(NewsSourceState.Status.OFF, off.sources().get(1).state().status());
-        assertEquals(1, news.load(new LiveNews(() -> feed), null, null).entries().size(), "also within the waiting time");
+        CombinedNews.Result again = news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(1, again.entries().size(), "also within the waiting time");
+        assertEquals(NewsSourceState.Status.OFF, again.sources().get(1).state().status(), "and it still counts as switched off, not as failing");
 
         feeds.failure = null;
         news.readAgain();
         assertEquals(2, news.load(new LiveNews(() -> feed), null, null).entries().size());
+    }
+
+    /** KeePass is not open yet: nobody was asked, so nothing failed, and what was read before stays on screen. */
+    @Test void aSourceThatWaitsForItsKeyKeepsItsLastList() {
+        Source finviz = new Source();
+        finviz.failure = SourceTrouble.waiting(SourceNeed.Kind.KEY, "kein Zugang");
+        Other keyed = new Other();
+        keyed.market.add(new ExternalNewsItem("otherfeed", NewsKind.NEWS, "Synthetic keyed item", "Test Bank", "en",
+                "https://bank.example.test/keyed", now.get(), null, now.get(), List.of(NewsLink.market())));
+        CombinedNews news = new CombinedNews(finviz, List.of(keyed), null, null, clock, Duration.ofMinutes(5));
+        CombinedNews.Result first = news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(NewsSourceState.Status.OFF, first.sources().get(0).state().status());
+        assertEquals("Testfeed: kein Zugang", first.sources().get(0).describe());
+
+        keyed.failure = SourceTrouble.waiting(SourceNeed.Kind.KEEPASS, "KeePass antwortet nicht");
+        news.readAgain();
+        CombinedNews.Result waiting = news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(2, waiting.entries().size());
+        assertEquals(NewsSourceState.Status.STALE, waiting.sources().get(1).state().status());
+        assertEquals("KeePass antwortet nicht", waiting.sources().get(1).state().message());
+
+        keyed.failure = SourceTrouble.refused(SourceNeed.Kind.KEY, "lehnt den Schlüssel ab");
+        now.set(START.plus(Duration.ofMinutes(6)));
+        assertEquals("lehnt den Schlüssel ab", news.load(new LiveNews(() -> feed), null, null).sources().get(1).state().message());
     }
 }
