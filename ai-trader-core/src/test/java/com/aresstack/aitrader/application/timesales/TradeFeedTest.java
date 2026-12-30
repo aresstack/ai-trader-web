@@ -137,6 +137,62 @@ class TradeFeedTest {
         }
     }
 
+    /** On a busy share the first two thousand trades take four minutes at the opening, and as many take an hour at noon. */
+    @Test void whereItHasBecomeQuieterTheListReachesAsFarBackAsOneAnswerHolds() {
+        Instant opening = Instant.parse("2026-12-18T08:00:00Z"), last = Instant.parse("2026-12-18T12:00:00Z");
+        TimeAndSales source = at("2026-12-18T12:00:00Z");
+        try (TradeFeed feed = source.follow(SHARE, XETRA, TimeAndSalesWindow.TODAY, last, Runnable::run, shown::add, failure -> fail(failure))) {
+            provider.answer(0, answer(XETRA, provider.starts.getFirst(), opening, Duration.ofMillis(120), 2000));
+            assertTrue(shown.isEmpty(), "the time of the last trade was known, so nobody sees the trades of the morning first");
+            assertEquals(2, provider.starts.size());
+            Instant part = provider.starts.get(1);
+            assertEquals(Duration.ofMinutes(2), Duration.between(part, last).plusMillis(60), "half as long as those took");
+            // Only 60 trades in these two minutes.
+            provider.answer(1, answer(XETRA, part, part, Duration.ofSeconds(2), 60));
+            assertEquals(3, provider.starts.size());
+            assertTrue(shown.isEmpty());
+            Instant wide = provider.starts.get(2);
+            assertTrue(Duration.between(wide, last).toMinutes() > 45 && Duration.between(wide, last).toMinutes() < 55, () -> "from " + wide);
+            TickHistorySnapshot found = answer(XETRA, wide, wide, Duration.ofSeconds(2), 1500);
+            provider.answer(2, found);
+            assertEquals(List.of(found), shown);
+            // Whatever comes later does not send it to and fro again.
+            provider.answer(2, answer(XETRA, wide, wide, Duration.ofSeconds(2), 1501));
+            assertEquals(3, provider.starts.size());
+            assertEquals(2, shown.size());
+            assertEquals(1, provider.open);
+        }
+    }
+
+    /** Two thousand trades in the first minute and then hardly any: one answer cannot hold both. */
+    @Test void itDoesNotGoToAndFroBetweenTooManyAndTooFew() {
+        Instant opening = Instant.parse("2026-12-18T08:00:00Z"), last = Instant.parse("2026-12-18T08:06:00Z");
+        try (TradeFeed feed = at("2026-12-18T08:06:00Z").follow(SHARE, XETRA, TimeAndSalesWindow.TODAY, last, Runnable::run, shown::add, failure -> fail(failure))) {
+            provider.answer(0, answer(XETRA, provider.starts.getFirst(), opening, Duration.ofMillis(30), 2000));
+            Instant part = provider.starts.get(1);
+            provider.answer(1, answer(XETRA, part, part, Duration.ofSeconds(3), 2));
+            assertTrue(provider.starts.get(2).isBefore(opening));
+            // The same two thousand again: then it stays with the newest part.
+            provider.answer(2, answer(XETRA, provider.starts.get(2), opening, Duration.ofMillis(30), 2000));
+            assertEquals(part, provider.starts.get(3));
+            provider.answer(3, answer(XETRA, part, part, Duration.ofSeconds(3), 2));
+            assertEquals(4, provider.starts.size());
+            assertEquals(2, shown.getFirst().ticks().size());
+        }
+    }
+
+    @Test void itNeverReachesFurtherBackThanTheChosenTime() {
+        Instant last = Instant.parse("2026-12-18T15:00:00Z");
+        try (TradeFeed feed = at("2026-12-18T15:00:00Z").follow(SHARE, XETRA, TimeAndSalesWindow.TEN_MINUTES, last, Runnable::run, shown::add, failure -> fail(failure))) {
+            Instant begins = provider.starts.getFirst();
+            assertEquals(Instant.parse("2026-12-18T14:50:00Z"), begins);
+            provider.answer(0, answer(XETRA, begins, begins, Duration.ofMillis(30), 2000));
+            Instant part = provider.starts.get(1);
+            provider.answer(1, answer(XETRA, part, part, Duration.ofSeconds(5), 3));
+            assertEquals(List.of(begins, part, begins), provider.starts);
+        }
+    }
+
     @Test void aFullListThatReachesTheLastTradeStays() {
         try (TradeFeed feed = follow("2026-12-18T15:00:00Z", XETRA, TimeAndSalesWindow.TODAY)) {
             feed.traded(Instant.parse("2026-12-18T14:59:59Z"));

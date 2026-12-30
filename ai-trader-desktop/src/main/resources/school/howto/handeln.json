@@ -516,9 +516,9 @@
   {
     "id": "womit-verdiene-ich",
     "question": "Womit verdiene ich Geld, und womit verliere ich es?",
-    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik"],
+    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik", "welcher Handelsstil passt zu mir", "lohnt sich Daytrading bei mir", "wie lange soll ich halten"],
     "window": "journal",
-    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
+    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Haltedauer, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
     "steps": [
       {"say": "Dieser Schalter vergleicht deine Geschäfte miteinander.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "an"}}, {"point": {"window": "journal", "target": "Auswertung"}}]},
       {"say": "Und hier wählst du, wonach.", "do": [{"point": {"window": "journal", "target": "Wonach"}}]}

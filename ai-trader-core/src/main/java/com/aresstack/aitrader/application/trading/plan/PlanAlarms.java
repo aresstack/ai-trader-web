@@ -70,6 +70,11 @@ public final class PlanAlarms implements AutoCloseable {
         return on;
     }
 
+    /** Whether an alarm tells of this price, or has told already. */
+    public boolean tells(PlanId plan, PlanPrice which) {
+        return alerts.get().flatMap(desk -> desk.view(key(plan, which))).filter(view -> watched(view) || view.alert().last() != null).isPresent();
+    }
+
     private static boolean watched(AlertView view) {
         return view.state() == AlertView.State.ARMED || view.state() == AlertView.State.WAITING;
     }

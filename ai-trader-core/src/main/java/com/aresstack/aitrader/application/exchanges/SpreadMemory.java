@@ -125,9 +125,12 @@ public final class SpreadMemory {
 
     /** The gap between bid and ask in percent of the middle; empty when it cannot be one. */
     public static Optional<BigDecimal> percent(Quote bid, Quote ask) {
-        BigDecimal sum = bid.price().add(ask.price());
-        BigDecimal gap = ask.price().subtract(bid.price());
-        if (bid.price().signum() <= 0 || gap.signum() < 0) return Optional.empty();
+        return percent(bid.price(), ask.price());
+    }
+
+    static Optional<BigDecimal> percent(BigDecimal bid, BigDecimal ask) {
+        BigDecimal sum = bid.add(ask), gap = ask.subtract(bid);
+        if (bid.signum() <= 0 || gap.signum() < 0) return Optional.empty();
         return Optional.of(gap.multiply(BigDecimal.valueOf(200)).divide(sum, MathContext.DECIMAL64));
     }
 }

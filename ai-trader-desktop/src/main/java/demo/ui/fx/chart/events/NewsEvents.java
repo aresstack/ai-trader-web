@@ -80,9 +80,10 @@ final class NewsEvents implements Source {
         settled.read(charted, ID + about.id(), () -> desk.about(about));
         LocalDate from = EventTime.dayOf(query.from());
         NewsDesk.Board board = desk.board();
-        if (from.isBefore(board.reach())) settled.read(charted, ID + "since " + from, () -> desk.reachBack(from));
+        Focus wanted = focus.apply(charted);
+        if (from.isBefore(board.reach())) settled.read(charted, ID + "since " + from, () -> desk.reachBack(wanted, from));
 
-        List<NewsStory> own = own(board, focus.apply(charted));
+        List<NewsStory> own = own(board, wanted);
         if (query.daily() || Duration.between(query.from(), clock.instant()).compareTo(FEW_DAYS) > 0) {
             older(desk, charted, about, own, query.from());
             own = own.stream().filter(NewsStory::important).toList();

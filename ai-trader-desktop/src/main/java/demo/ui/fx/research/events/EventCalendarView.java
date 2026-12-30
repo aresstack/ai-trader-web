@@ -3,9 +3,9 @@ package demo.ui.fx.research.events;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
 import com.aresstack.aitrader.application.events.CalendarSelection;
+import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.DaySlot;
 import com.aresstack.aitrader.application.events.EarningsRecord;
-import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.events.EventTableImport;
 import com.aresstack.aitrader.application.events.ItemBrief;
@@ -21,6 +21,7 @@ import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.OnScreen;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
@@ -111,9 +112,11 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private final ListPick<CalendarItem> picks;
     /** Where the dates are scrolled to once they are there; null for nowhere in particular. */
     private Runnable reveal;
-    /** The entry another window asked for, until its days are there. */
-    private String wanted = "";
+    /** The date another window asked for, until its days are there; null for none. */
+    private EventDesk.Wanted wanted;
     private long asked;
+    /** A reminder came or went: the tiles are made anew although the dates are the same. */
+    private boolean belled;
     private boolean closed, atToday = true;
     private final EventPresentation presentation = new EventPresentation(this);
 
@@ -173,16 +176,29 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         clock.play();
         subscriptions.add(desk.calendar().onChange(changes -> later(soon)));
         subscriptions.add(desk.onOwnChange(() -> later(soon)));
-        subscriptions.add(desk.upkeep().onChange(() -> Platform.runLater(this::showStand)));
+        subscriptions.add(desk.upkeep().onChange(() -> Platform.runLater(() -> {
+            showStand();
+            // Nothing was found: then nobody else says that the reading is over.
+            if (!closed && !desk.upkeep().busy() && page != null && page.all().isEmpty()) load();
+        })));
         subscriptions.add(desk.history().onChange(subject -> later(briefs)));
         subscriptions.add(desk.onConnection(() -> {
             if (chosen != null) detail.refresh();
         }));
-        Subscription reminders = actions.onReminders(() -> later(soon));
+        Subscription reminders = actions.onReminders(() -> Platform.runLater(() -> {
+            belled = true;
+            load();
+        }));
         if (reminders != null) subscriptions.add(reminders::close);
         desk.upkeep().read(query());
         load();
-        subscriptions.add(desk.onWanted(this::showWanted));
+        // A calendar left open in another perspective must not take the date the one before the user is asked for.
+        subscriptions.add(desk.onWanted(() -> {
+            if (OnScreen.seen(this)) showWanted();
+        }));
+        subscriptions.add(OnScreen.follow(this, seen -> {
+            if (seen) showWanted();
+        }));
         showWanted();
     }
 
@@ -298,7 +314,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private void showWanted() {
         EventDesk.Wanted date = desk.takeWanted();
         if (date == null) return;
-        wanted = date.entryId();
+        wanted = date;
         if (layout.value() == EventChoices.Layout.LIST) reveal = () -> list.reveal(date.day(), null);
         goTo(date.day());
     }
@@ -337,12 +353,15 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         now.setDisable(start.equals(EventPage.start(shape, EventPage.opening(day))));
         showStand();
         long number = ++asked;
+        EventPage before = page;
         try {
             desk.worker().execute(() -> {
                 EventPage fresh = EventPage.of(shape, what, day, span, desk.between(span.from(), span.to()));
                 CalendarItem next = fresh.chosen().isEmpty() && what == CalendarSelection.MINE ? nextOwn(span.to()) : null;
+                // What is on the screen stays there: nobody wants a tile to be replaced under the mouse.
+                boolean same = !fresh.chosen().isEmpty() && fresh.equals(before);
                 Platform.runLater(() -> {
-                    if (!closed && number == asked) show(fresh, next);
+                    if (!closed && number == asked) show(fresh, next, same && page == before);
                 });
             });
         } catch (RuntimeException rejected) {
@@ -358,26 +377,33 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
 
     // --- Showing them --------------------------------------------------------------------------
 
-    private void show(EventPage fresh, CalendarItem next) {
+    /** @param same the dates are those that are shown already */
+    private void show(EventPage fresh, CalendarItem next, boolean same) {
         page = fresh;
         histories(fresh);
-        Node content = content(fresh, next);
-        if (main.getChildren().size() != 1 || main.getChildren().get(0) != content) main.getChildren().setAll(content);
-        digest.show(fresh);
-        if (!wanted.isEmpty()) {
-            fresh.all().stream().filter(item -> item.entries().stream().anyMatch(entry -> entry.id().equals(wanted))).findFirst().ifPresent(item -> {
-                chosen = item;
-                if (reveal == null) reveal = () -> bring(item.id());
-            });
-            wanted = "";
+        if (!same || belled) {
+            belled = false;
+            Node content = content(fresh, next);
+            if (main.getChildren().size() != 1 || main.getChildren().get(0) != content) main.getChildren().setAll(content);
+            digest.show(fresh);
+        }
+        boolean led = false;
+        if (wanted != null) {
+            String entry = wanted.entryId();
+            CalendarItem there = fresh.all().stream().filter(item -> item.entries().stream().anyMatch(known -> known.id().equals(entry))).findFirst().orElse(wanted.item());
+            wanted = null;
+            if (there != null) {
+                led = true;
+                chosen = there;
+                if (reveal == null) reveal = () -> bring(there.id());
+            }
         }
         if (chosen != null) {
             // The same date with what has come in since: a result, another day, another hour.
             String id = chosen.id();
-            fresh.all().stream().filter(item -> item.id().equals(id)).findFirst().ifPresent(item -> {
-                chosen = item;
-                detail.show(item);
-            });
+            CalendarItem renewed = fresh.all().stream().filter(item -> item.id().equals(id)).findFirst().orElse(null);
+            if (renewed != null) chosen = renewed;
+            if (renewed != null || led) detail.show(chosen);
         }
         mark();
         arrange();
@@ -419,7 +445,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
             if (next == null) {
                 empty.show(Icons.CALENDAR, sentence).action("Wichtiges zeigen", () -> select(CalendarSelection.IMPORTANT));
             } else {
-                empty.show(Icons.CALENDAR, sentence + " Als Nächstes: " + next.title() + ", " + next.group().label() + " " + EventPhrases.on(next.day(), today) + ".")
+                empty.show(Icons.CALENDAR, sentence + " Als Nächstes: " + next.title() + ", " + next.group().label() + " " + CalendarText.on(next, today) + ".")
                         .action("Dorthin", () -> {
                             goTo(next.day());
                             choose(next);

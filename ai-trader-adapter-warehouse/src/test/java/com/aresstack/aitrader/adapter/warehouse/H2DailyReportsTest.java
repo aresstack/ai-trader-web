@@ -36,7 +36,7 @@ class H2DailyReportsTest {
         DailyFact price = DailyFact.of(DailySection.MINE, "Demo Autobau", "Demo Autobau hat 1,2\u00A0% verloren.", 40).withId("W1").named(List.of("Demo Autobau AG"))
                 .withFigures("58,10\u00A0€", -1.2).from("Demo-Broker", day.atTime(17, 35).toInstant(java.time.ZoneOffset.UTC), "").shownIn(new DailyPlace(DailyPlace.Window.CHART, "DE000DEMO042"));
         DailyFact date = DailyFact.of(DailySection.DATES, "ifo-Index", "Um 10:00 Uhr kommt der ifo-Index.", 20).withId("T1").on(day.plusDays(1), LocalTime.of(10, 0)).kept();
-        WatchPoint point = new WatchPoint(WatchPoint.Kind.HOLDS_ABOVE, "Demo Autobau", null, "DE000DEMO042", new BigDecimal("55.10"), "Hält Demo Autobau die 55,10\u00A0€?", "ein stabiler Tag", day);
+        WatchPoint point = new WatchPoint(WatchPoint.Kind.HOLDS_ABOVE, "Demo Autobau", null, "DE000DEMO042", new BigDecimal("55.10"), "Hält Demo Autobau die 55,10\u00A0€?", "ein stabiler Tag", day, LocalTime.of(22, 0));
         return new DailyReport(id, kind, day, day.atTime(6, 30, 0, 123_456_000).toInstant(java.time.ZoneOffset.UTC),
                 List.of(new DailyPart(DailySection.MARKETS, List.of(new DailySentence(sentence, List.of())), true), new DailyPart(DailySection.MINE, List.of(new DailySentence(price.statement(), List.of("W1"))), false)),
                 List.of(price, date), List.of(point), List.of(new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, "Demo Autobau blieb über 55,10\u00A0€.")),

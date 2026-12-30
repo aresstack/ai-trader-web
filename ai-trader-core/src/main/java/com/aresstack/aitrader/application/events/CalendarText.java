@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.ReportReactions;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
-import com.aresstack.aitrader.domain.events.EventStatus;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketSession;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
@@ -68,6 +67,22 @@ public final class CalendarText {
             // Elsewhere the source's own text is a way to write the day.
             default -> "";
         };
+    }
+
+    /**
+     * What happens on a date of politics or of a central bank and why it counts, as far as whoever listed it wrote that
+     * down; empty for all others.
+     */
+    public static String story(CalendarItem item) {
+        return item.entries().stream().map(CalendarText::story).filter(text -> !text.isEmpty()).findFirst().orElse("");
+    }
+
+    /** The same for a single entry of the calendar. */
+    public static String story(CalendarEntry entry) {
+        String text = entry.timing().rawText();
+        // Elsewhere the source's own text is a way to write the day.
+        boolean sentence = text.endsWith(".") && text.split(" ").length > 4;
+        return sentence && (entry.kind() == EventKind.POLITICS || entry.kind() == EventKind.CENTRAL_BANK) ? text : "";
     }
 
     /**
@@ -150,8 +165,19 @@ public final class CalendarText {
         return row.actual().value().compareTo(row.consensus().value());
     }
 
+    /** The day inside a sentence, e.g. "morgen", "am Donnerstag, 15. Januar" or for a day the program has estimated "um den 15. Januar". */
+    public static String on(CalendarItem item, LocalDate today) {
+        return guessed(item) ? EventPhrases.around(item.day(), today) : EventPhrases.on(item.day(), today);
+    }
+
+    /** No source names the day; the program worked it out from the company's former reports. */
+    public static boolean guessed(CalendarItem item) {
+        return ReportForecast.made(item.entry());
+    }
+
     /** One line that says when it happens and how sure that is, e.g. "Donnerstag, 15. Januar, ab 22:00 Uhr". */
     public static String when(CalendarItem item, LocalDate today) {
+        if (guessed(item)) return EventPhrases.around(item.day(), today);
         String text = EventPhrases.dayName(item.day(), today);
         String time = item.moment().shortText();
         if (!time.isEmpty()) text += ", " + (time.contains("–") ? time.replace("–", " bis ") : time) + " Uhr";
@@ -195,8 +221,12 @@ public final class CalendarText {
     public static String certainty(CalendarItem item) {
         CalendarEntry entry = item.entry();
         if (item.conflicting()) return "Die Quellen sind sich nicht einig: " + conflict(item) + ".";
-        if (item.moved()) return "Verschoben, vorher war es " + EventPhrases.weekday(entry.firstKnown().date()) + ", " + BriefingText.day(entry.firstKnown().date(), item.day()) + ".";
-        if (entry.status() == EventStatus.ESTIMATED) return "Der Tag ist geschätzt, das Unternehmen hat ihn noch nicht bestätigt.";
+        if (item.moved()) {
+            LocalDate before = item.entries().stream().filter(CalendarEntry::rescheduled).findFirst().orElse(entry).previous().date();
+            return "Verschoben, vorher war es " + EventPhrases.weekday(before) + ", " + BriefingText.day(before, item.day()) + ".";
+        }
+        if (guessed(item)) return "Der Tag ist geschätzt, weil die Zahlen vor einem Jahr am " + ReportForecast.yearBefore(entry) + " kamen. Meist stimmt das auf eine Woche genau.";
+        if (item.estimated()) return item.group().security() ? "Der Tag ist geschätzt, das Unternehmen hat ihn noch nicht bestätigt." : "Der Tag steht noch nicht endgültig fest.";
         return "";
     }
 

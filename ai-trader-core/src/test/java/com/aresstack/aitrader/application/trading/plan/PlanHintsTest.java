@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.events.GuessedReport;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
@@ -80,6 +81,17 @@ class PlanHintsTest {
         assertEquals("Aktiensplit 5:1 am Freitag, 6. März. Plane Einstieg, Stopp und Ziel danach neu.", hint.why());
         UpcomingEvent later = new UpcomingEvent(UpcomingEvent.Type.CAPITAL, editor.until().plusDays(1), Optional.empty(), false, "Aktiensplit 5:1", "", OptionalDouble.empty(), Optional.empty());
         assertEquals(List.of(), PlanHints.of(editor, List.of(later)));
+    }
+
+    @Test void aReportThatMayComeInTheHoldingTimeIsSaidAsAGuess() {
+        PlanEditor editor = editor(TradingFixtures.NOW);
+        editor.begin(basis(TODAY, "100"), USER);
+        editor.offer(share("1"));
+        LocalDate after = editor.until().plusDays(3);
+        PlanHints.Hint hint = PlanHints.of(editor, List.of(GuessedReport.of(after, after, 0))).getFirst();
+        assertEquals("Voraussichtlich um den " + after.getDayOfMonth() + ". April kommen Quartalszahlen.", hint.text(), "a guessed day right after the end may as well be one before it");
+        UpcomingEvent announced = new UpcomingEvent(UpcomingEvent.Type.REPORT, after, Optional.empty(), false, "Quartalszahlen", "", OptionalDouble.empty(), Optional.empty());
+        assertEquals(List.of(), PlanHints.of(editor, List.of(announced)));
     }
 
     @Test void aPlanWhoseTimeIsUpSaysSoFirst() {

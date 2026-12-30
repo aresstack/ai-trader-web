@@ -53,8 +53,18 @@ public final class TimeAndSales {
      */
     public TradeFeed follow(Instrument instrument, Listing listing, TimeAndSalesWindow window, Executor worker,
                             Consumer<TickHistorySnapshot> onSnapshot, Consumer<Throwable> onError) {
+        return follow(instrument, listing, window, null, worker, onSnapshot, onError);
+    }
+
+    /**
+     * The same for whoever wants a single answer: with the time of the last trade already the first list reaches up to now.
+     *
+     * @param lastTrade when the last trade was by the quote of the venue, or null
+     */
+    public TradeFeed follow(Instrument instrument, Listing listing, TimeAndSalesWindow window, Instant lastTrade, Executor worker,
+                            Consumer<TickHistorySnapshot> onSnapshot, Consumer<Throwable> onError) {
         Objects.requireNonNull(listing, "listing");
-        return new TradeFeed(ticks, listing, starts(instrument, listing, window), TickHistoryRequest.DEFAULT_LIMIT, worker, onSnapshot, onError);
+        return new TradeFeed(ticks, listing, starts(instrument, listing, window), TickHistoryRequest.DEFAULT_LIMIT, lastTrade, worker, onSnapshot, onError);
     }
 
     /** When the time the user has chosen begins at this venue; for "today" that is the last trading day until the venue opens. */
@@ -72,7 +82,7 @@ public final class TimeAndSales {
         Instant now = clock.instant();
         VenueHours hours = VenueHours.of(instrument, listing);
         LocalDate day = hours.dayAt(now);
-        if (window == TimeAndSalesWindow.TEN_MINUTES || window == TimeAndSalesWindow.SIXTY_MINUTES) {
+        if (window.minutes()) {
             // After the close the last minutes are those before it.
             Instant end = hours.known() && !hours.running(now) ? hours.endOf(day) : now;
             return List.of(window.start((end.isBefore(now) ? end : now).atZone(clock.getZone())));

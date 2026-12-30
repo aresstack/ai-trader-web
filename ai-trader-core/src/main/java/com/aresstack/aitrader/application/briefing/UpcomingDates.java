@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.briefing;
 
 import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.ReportRhythm;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventStatus;
@@ -81,26 +82,19 @@ public record UpcomingDates(List<Date> dates) {
     }
 
     /**
-     * Companies report in the same week every year. The report of a year ago therefore names the week of the
-     * next one; without it the distance of the last two reports does, as long as it looks like a quarter.
+     * Companies report in the same weeks every year, see {@link ReportRhythm}. When too little is known for that, the
+     * distance of the last two reports names the next one as long as it looks like a quarter.
      */
     static Optional<Date> estimate(List<ReportReactions.Release> past, LocalDate today) {
         if (past.size() < 2) return Optional.empty();
+        Optional<ReportRhythm.Expected> expected = ReportRhythm.next(past.stream().map(ReportReactions.Release::date).toList(), today);
+        if (expected.isPresent()) return Optional.of(estimated(expected.get().day(), past));
         LocalDate last = past.get(0).date();
-        LocalDate day = null;
-        for (ReportReactions.Release release : past) {
-            LocalDate again = release.date().plusDays(ONE_YEAR);
-            // The oldest report whose anniversary is still ahead, and clearly after the last one.
-            if (!again.isBefore(today) && ChronoUnit.DAYS.between(last, again) >= 45) day = again;
-        }
-        if (day == null || ChronoUnit.DAYS.between(today, day) > 120) {
-            long distance = ChronoUnit.DAYS.between(past.get(1).date(), last);
-            if (distance < 60 || distance > 200) return day == null ? Optional.empty() : Optional.of(estimated(day, past));
-            LocalDate following = last.plusDays(distance);
-            if (following.isBefore(today)) return day == null ? Optional.empty() : Optional.of(estimated(day, past));
-            if (day == null || following.isBefore(day)) day = following;
-        }
-        return Optional.of(estimated(day, past));
+        // Somebody of whom a year is known and who breaks the rhythm would only get a wrong all-clear.
+        if (past.getLast().date().isBefore(last.minusDays(ONE_YEAR))) return Optional.empty();
+        long distance = ChronoUnit.DAYS.between(past.get(1).date(), last);
+        LocalDate following = last.plusDays(distance);
+        return distance < 60 || distance > 200 || following.isBefore(today) ? Optional.empty() : Optional.of(estimated(following, past));
     }
 
     private static Date estimated(LocalDate day, List<ReportReactions.Release> past) {

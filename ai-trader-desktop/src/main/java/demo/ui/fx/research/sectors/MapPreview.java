@@ -8,6 +8,7 @@ import com.aresstack.aitrader.analysis.research.sectors.Period;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree;
 import com.aresstack.aitrader.analysis.research.sectors.map.HeatMap;
 import com.aresstack.aitrader.application.briefing.BriefingText;
+import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.research.screener.StockChart;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -88,8 +89,8 @@ final class MapPreview implements AutoCloseable {
                     stock.industry()).filter(part -> !part.isBlank()).collect(Collectors.joining(" · ")));
             price.setText(ConditionText.value(Measure.PRICE, stock.close(0), stock.currency()));
             double today = cell.row().change(Period.DAY);
-            change.setText(Texts.percent(today, 2));
-            Texts.colour(change, today);
+            change.setText(Change.percent(today, 2));
+            Change.colour(change, today, 2);
             chart.show(stock);
             List<SectorTree.Row> rows = new ArrayList<>(List.of(cell.row()));
             cell.row().sector().flatMap(sector -> tree.find(sector.name())).ifPresent(rows::add);

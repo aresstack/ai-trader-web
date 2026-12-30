@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.research.screener.Change;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
@@ -100,7 +101,7 @@ final class MapPanel implements WorkspacePanel {
 
         private static Item item(Box box) {
             Cell cell = box.cell();
-            String change = Double.isNaN(cell.change()) ? "Veränderung nicht bekannt" : Texts.percent(cell.change(), 1);
+            String change = Double.isNaN(cell.change()) ? "Veränderung nicht bekannt" : Change.percent(cell.change(), 1);
             String what = switch (cell.level()) {
                 case SECTOR -> "Branche ";
                 case INDUSTRY -> "Teilbranche ";

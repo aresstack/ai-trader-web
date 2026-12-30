@@ -55,13 +55,13 @@ class DepotWindowTest {
             await("the day is known", () -> text(view, "portfolio-today").contains("%"));
             await("the warrants are worked out", () -> onFx(() -> cell(view, "DEMO06", "Restlaufzeit").endsWith("Tage")));
             await("the risk is told", () -> onFx(() -> !view.lookupAll(".risk-line").isEmpty()));
+            await("the share behind the warrant has a price", () -> onFx(() -> cell(view, "DEMO04", "Kurs Basiswert").startsWith("101,95 (")));
             onFx(() -> {
                 assertEquals("17.500,40 EUR", ((Label) view.lookup("#portfolio-total")).getText());
                 assertEquals("23 %", cell(view, "DEMOC1", "Anteil"));
                 assertTrue(cell(view, "DEMOC1", "Abstand").startsWith("Stopp "), "the waiting order of the bank counts");
                 assertTrue(cell(view, "DEMO04", "Abstand").startsWith("Knock-out "));
                 assertEquals("Demo Industrie AG", cell(view, "DEMO04", "Basiswert"));
-                assertTrue(cell(view, "DEMO04", "Kurs Basiswert").startsWith("101,95 ("));
                 assertTrue(view.lookupAll(".risk-line").stream().map(Labeled.class::cast).anyMatch(line -> line.getText().contains("um 5 %")));
                 return null;
             });

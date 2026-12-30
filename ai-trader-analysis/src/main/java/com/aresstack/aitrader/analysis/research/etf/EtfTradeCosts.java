@@ -30,8 +30,8 @@ import java.util.function.Supplier;
 /**
  * Costs of an ETF purchase up to the exit for one tradable variant. Every fee comes from the
  * shared cost planning (tariff per depot model, venue, side, volume and time), from a promotion
- * whose conditions are all met, or from a figure the user entered; nothing is priced here by own
- * rules. The needed bids are searched tick by tick upwards from the lowest price that could
+ * whose conditions are all met, or from a figure the user entered; where none of them says
+ * anything, from the broker's own cost preview for this order. Nothing is priced here by own rules. The needed bids are searched tick by tick upwards from the lowest price that could
  * suffice, with the sale fee determined anew at every candidate, so a fee that changes at a
  * volume threshold or a tick size that changes at a price are both respected.
  *
@@ -42,6 +42,8 @@ public final class EtfTradeCosts {
     /** Product group of the tariff rules for exchange-traded funds. */
     public static final String PRODUCT_GROUP = "ETF";
     public static final String PREVIEW_DEVIATION = "ETF_PREVIEW_DEVIATION";
+    /** The rule of a fee that was taken from the broker's cost preview. */
+    public static final String BROKER_PREVIEW = "BROKER_PREVIEW";
     public static final String PROMOTION_PURCHASE_ONLY = "ETF_PROMOTION_PURCHASE_ONLY";
     public static final String PROMOTION_THRESHOLD = "ETF_PROMOTION_THRESHOLD";
     public static final String BUDGET_TOO_SMALL = "ETF_BUDGET_TOO_SMALL";
@@ -58,11 +60,11 @@ public final class EtfTradeCosts {
      * @param at                  moment the fees are asked for
      * @param manualPurchaseFee   purchase costs the user entered; {@code null} to use tariff and promotion
      * @param manualSaleFee       sale costs the user entered; {@code null} to use the tariff
-     * @param previewPurchaseCosts purchase costs of the broker's own cost preview for this order; {@code null} when none exists
+     * @param preview             the broker's own cost preview for this order; {@code null} when none exists
      */
     public record Request(EtfProduct product, Listing listing, BigDecimal ask, BigDecimal bid, Money budget,
                           List<BigDecimal> profitTargets, PriceGrid grid, String broker, String depotModel, Instant at,
-                          Money manualPurchaseFee, Money manualSaleFee, Money previewPurchaseCosts) {
+                          Money manualPurchaseFee, Money manualSaleFee, EtfOrderCostPreview.Answer preview) {
         public Request {
             java.util.Objects.requireNonNull(product, "product");
             java.util.Objects.requireNonNull(listing, "listing");
@@ -142,12 +144,9 @@ public final class EtfTradeCosts {
         Optional<Money> remaining = outlay.map(request.budget()::minus);
         note(findings, purchaseFee, "Kauf");
         thresholdHint(request, purchase.promotion(), quantity, findings);
-        if (request.previewPurchaseCosts() != null && purchaseCosts.isPresent()
-                && request.previewPurchaseCosts().currency().equals(currency)
-                && request.previewPurchaseCosts().amount().compareTo(purchaseCosts.get().amount()) != 0) {
-            findings.add(Finding.warning(PREVIEW_DEVIATION, "Die Orderkostenvorschau nennt " + cents(request.previewPurchaseCosts())
-                    + " Kaufkosten, die Rechnung " + cents(purchaseCosts.get()) + "."));
-        }
+        preview(request, OrderDraft.Side.BUY).filter(named -> purchaseCosts.isPresent() && named.amount().compareTo(purchaseCosts.get().amount()) != 0)
+                .ifPresent(named -> findings.add(Finding.warning(PREVIEW_DEVIATION, "Die Orderkostenvorschau nennt " + cents(named)
+                        + " Kaufkosten, die Rechnung " + cents(purchaseCosts.get()) + ".")));
 
         // Sale now, at the bid.
         FeeQuote saleFeeNow;
@@ -226,7 +225,24 @@ public final class EtfTradeCosts {
         }
         FeeQuote quote = costs.fee(new FeeRequest(request.broker(), request.depotModel(), DirectTrading.names(request.listing(), ""), request.product().provider(),
                 PRODUCT_GROUP, side, OrderDraft.Type.LIMIT, quantity, volume, request.at(), 1));
-        return new Priced(quote, promotion);
+        if (quote.status() != FeeStatus.UNKNOWN) return new Priced(quote, promotion);
+        return new Priced(preview(request, side).map(named -> previewed(request, side, named)).orElse(quote), promotion);
+    }
+
+    /** What the broker's preview names for one side in the settlement currency; a sale it says nothing about costs what the purchase does. */
+    private static Optional<Money> preview(Request request, OrderDraft.Side side) {
+        if (request.preview() == null) return Optional.empty();
+        Optional<Money> purchase = request.preview().purchaseCosts();
+        return (side == OrderDraft.Side.BUY ? purchase : request.preview().saleCosts().or(() -> purchase))
+                .filter(named -> named.currency().equals(request.budget().currency()));
+    }
+
+    /** The preview names all costs of the order, so nothing is left open beside them. */
+    private static FeeQuote previewed(Request request, OrderDraft.Side side, Money named) {
+        boolean assumed = side == OrderDraft.Side.SELL && request.preview().saleCosts().isEmpty();
+        return new FeeQuote(FeeStatus.ESTIMATED, Optional.of(named), Optional.of(Money.zero(named.currency())), "", BROKER_PREVIEW,
+                List.of(Finding.info(Finding.Codes.FEE_ESTIMATED, assumed ? "Der Verkauf ist so teuer gerechnet wie der Kauf."
+                        : (side == OrderDraft.Side.BUY ? "Kaufkosten" : "Verkaufskosten") + " laut unverbindlicher Kostenvorschau des Brokers.")));
     }
 
     /**

@@ -26,6 +26,30 @@ Bis zu zehn Namen, WKN, ISIN, US-Symbole, Indizes oder Währungspaare in einem A
 Mehrere Werte werden gleichzeitig gelesen. Wer nach 25 Sekunden nicht geantwortet hat, wird genannt, die anderen kommen
 trotzdem. Ohne Verbindung steht dort der letzte gespeicherte Schlusskurs mit seinem Tag.
 
+## Handelsplätze: `venue_compare`, `venue_book`, `venue_trades`
+
+Dieselben Rechnungen und Sätze wie in den Fenstern „Börsenplätze“, „Markttiefe“ und „Time & Sales“
+([Kurse und Börsenplätze](../oberflaeche/kurse-und-boersenplaetze.md)), für die Frage „Wo kaufe ich das jetzt?“ mitten im
+Gespräch. Alle drei sind ein Thema (`venue`) und schicken nie eine Order.
+
+- **`venue_compare(security, side, pieces, amount)`** sagt, wo ein Kauf gerade am wenigsten kostet oder ein Verkauf am meisten
+  bringt, mit Gebühr und in Euro, und nennt alle Plätze: Betrag, Kurs mit Alter, Spanne, Stückzahl zu diesem Kurs, wie lange
+  geöffnet ist oder was im Weg steht. Verglichen wird mit dem Platz, den der Nutzer eingestellt hat.
+- **`venue_book(security, venue, side, pieces, amount)`** liest das Orderbuch: bester Geld- und Briefkurs, wer überwiegt, was die
+  eigene Order im Schnitt kosten würde, auffällig große Aufträge mit ihrem Abstand, alle Preise.
+- **`venue_trades(security, venue, period)`** liest die einzelnen Umsätze: die Summe der letzten Minuten und des Tages, wer es eilig
+  hatte, ob mehr gehandelt wird als üblich, und die auffällig großen Umsätze.
+
+Ohne `pieces` und `amount` gilt, womit auch die Fenster anfangen (`UsualOrder`): beim Verkauf der Bestand im Depot, sonst was der
+Nutzer dort zuletzt eingestellt hat, sonst sein üblicher Einsatz. Die Antwort sagt dazu, woher der Betrag kommt.
+
+Ohne `venue` geht es bei einer Aktie an die Heimatbörse, denn dort wird am meisten gehandelt. Hat sie geschlossen, zählt für das
+Orderbuch der Platz des Nutzers. Ein Schein hat kein Orderbuch: Dann stehen Geld und Brief des Emittenten da, ob er gerade
+Kurse stellt und was Kauf und sofortiger Verkauf kosten würden. Darunter nennt die Antwort den Aufruf für die Aktie dahinter, weil
+dort der Handel stattfindet.
+
+Ein Platz, der nicht antwortet, hält die Antwort höchstens sechs Sekunden auf.
+
 ## Termine: `calendar_events(from, to, show, security)`
 
 Was der [Ereigniskalender](../trading-system/packages/s8-ereigniskalender.md) weiß, in deutscher Zeit: Quartalszahlen,

@@ -1,6 +1,7 @@
 package demo.ui.fx.research.events;
 
 import com.aresstack.aitrader.application.briefing.BriefingText;
+import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.EarningsRecord;
@@ -9,8 +10,10 @@ import com.aresstack.aitrader.application.events.MarketReactions;
 import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.EventSource;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
+import demo.ui.fx.research.news.MarketIntelUi;
 import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
@@ -33,8 +36,13 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 
@@ -189,15 +197,14 @@ final class EventDetail extends VBox implements AutoCloseable {
             case HOLIDAY -> holiday(parts);
             default -> economic(parts);
         }
-        String from = CalendarText.sources(item);
-        if (!from.isEmpty()) parts.add(small("Quelle: " + from));
+        sources().ifPresent(parts::add);
         body.getChildren().setAll(parts);
     }
 
     private Node when() {
-        String on = EventPhrases.on(item.day(), desk.today());
+        String on = CalendarText.on(item, desk.today());
         // "heute" and "morgen" alone leave the reader counting.
-        if (!on.startsWith("am ")) on += ", " + BriefingText.day(item.day(), desk.today());
+        if (!CalendarText.guessed(item) && !on.startsWith("am ")) on += ", " + BriefingText.day(item.day(), desk.today());
         Label day = text(item.group().security() ? item.group().label() + " " + on : EventTile.first(on));
         day.getStyleClass().add("event-detail-when");
         VBox box = new VBox(1, day);
@@ -285,10 +292,12 @@ final class EventDetail extends VBox implements AutoCloseable {
     private void economic(List<Node> parts) {
         List<CalendarText.Row> rows = CalendarText.rows(item);
         boolean figures = rows.stream().anyMatch(row -> !row.previous().isEmpty() || !row.consensus().isEmpty() || !row.actual().isEmpty());
-        String meaning = CalendarText.meaning(item);
+        String meaning = CalendarText.meaning(item), story = CalendarText.story(item);
         if (!meaning.isEmpty()) parts.add(strong(meaning));
+        if (!story.isEmpty()) parts.add(section("Worum es geht", text(story)));
         if (figures || rows.size() > 1) parts.add(table(rows));
-        if (item.topic() != null) {
+        // What politics is in general nobody needs to read below what this very date is about.
+        if (item.topic() != null && (story.isEmpty() || item.group() != CalendarItem.Group.POLITICS)) {
             if (!item.topic().what().isEmpty()) parts.add(section("Was das ist", text(item.topic().what())));
             VBox why = new VBox(4);
             if (!item.topic().why().isEmpty()) why.getChildren().add(text(item.topic().why()));
@@ -411,6 +420,44 @@ final class EventDetail extends VBox implements AutoCloseable {
         HBox line = new HBox(4, day, name);
         line.setAlignment(Pos.BASELINE_LEFT);
         return line;
+    }
+
+    /** Who names the date; a source whose page is known can be read there. */
+    private Optional<Node> sources() {
+        Map<String, String> pages = new LinkedHashMap<>();
+        for (CalendarEntry entry : item.entries()) {
+            for (EventSource source : entry.sources()) pages.merge(source.name(), source.url(), (known, other) -> known.isEmpty() ? other : known);
+        }
+        VBox lines = new VBox(1);
+        String bare = String.join(", ", pages.keySet().stream().filter(name -> !pages.get(name).startsWith("http")).toList());
+        if (!bare.isEmpty()) lines.getChildren().add(small("Quelle: " + bare));
+        pages.forEach((name, address) -> {
+            if (address.startsWith("http")) lines.getChildren().add(page(name, address));
+        });
+        return lines.getChildren().isEmpty() ? Optional.empty() : Optional.of(lines);
+    }
+
+    /** "Quelle: Politik-Kalender (ecb.europa.eu)", opened in the browser. */
+    private static Hyperlink page(String name, String address) {
+        String host = host(address);
+        boolean told = host.isEmpty() || host.startsWith(name.toLowerCase(Locale.ROOT));
+        Hyperlink page = new Hyperlink("Quelle: " + name + (told ? "" : " (" + host + ")"));
+        page.getStyleClass().addAll("caption", "event-link");
+        page.setWrapText(true);
+        page.setTooltip(new Tooltip(address));
+        page.setOnAction(event -> {
+            page.setVisited(false);
+            MarketIntelUi.browse(address);
+        });
+        return page;
+    }
+
+    private static String host(String address) {
+        try {
+            return Objects.requireNonNullElse(URI.create(address).getHost(), "").replaceFirst("^www\\.", "");
+        } catch (IllegalArgumentException unreadable) {
+            return "";
+        }
     }
 
     private static Node section(String heading, Node content) {

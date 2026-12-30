@@ -64,6 +64,8 @@ final class MarketBoard {
     private static final int FEWEST = 5;
     /** The past does not change; new days are added to it from time to time. */
     private static final Duration CASES_KEPT = Duration.ofMinutes(20);
+    /** While prices are still being read, it takes so many times as many of them before all is compared again. */
+    private static final double GROWN = 1.1;
     private static final Duration AUCTION = Duration.ofMinutes(20);
     private static final int LINE = 60;
     private static final int CHART = 260;
@@ -81,7 +83,8 @@ final class MarketBoard {
     private List<Decomposer.Peer> peers;
     private CaseHistory cases;
     private Instant casesAt;
-    private int casesOf;
+    /** Prices they were looked up in. */
+    private long casesOf;
     private final Map<CaseHistory.Query, SimilarCases> answered = new HashMap<>();
 
     MarketBoard(HomeMarket home, Clock clock) {
@@ -131,8 +134,8 @@ final class MarketBoard {
     /** @param checkedAt when the bars were read */
     void index(String name, PriceBars bars, Instant checkedAt) {
         if (bars.size() == 0) return;
-        // The earlier falls of the last weeks were compared with an index that had not come so far.
-        if (index != null && index.day(index.last()).plusDays(STALE_DAYS).isBefore(bars.day(bars.last()))) cases = null;
+        // The earlier falls were compared without an index, or with one that did not reach as far back or as far on.
+        if (index == null || bars.size() > indexStored.size() * GROWN || index.day(index.last()).plusDays(STALE_DAYS).isBefore(bars.day(bars.last()))) cases = null;
         indexName = name;
         indexStored = bars;
         indexCheckedAt = checkedAt;
@@ -287,13 +290,22 @@ final class MarketBoard {
         return peers;
     }
 
+    /** Everything has been read: what was compared with fewer or shorter prices before is compared again. */
+    void settled() {
+        if (prices() != casesOf) cases = null;
+    }
+
+    /** How much there is to compare with: the stored days of all stocks together. */
+    private long prices() {
+        return stocks.values().stream().mapToLong(stock -> stock.stored.size()).sum();
+    }
+
     private SimilarCases similar(PriceBars bars, Fall fall, PullbackSpan span, PullbackParts parts) {
         Instant now = clock.instant();
-        boolean grown = stocks.size() > casesOf * 1.05;
-        if (cases == null || grown || Duration.between(casesAt, now).compareTo(CASES_KEPT) > 0) {
+        if (cases == null || prices() > casesOf * GROWN || Duration.between(casesAt, now).compareTo(CASES_KEPT) > 0) {
             cases = new CaseHistory(stocks.values().stream().map(stock -> stock.stored).toList(), index != null ? byIndex() : byStocks());
             casesAt = now;
-            casesOf = stocks.size();
+            casesOf = prices();
             answered.clear();
         }
         double average = bars.average(fall.to(), PriceBars.SLOW);

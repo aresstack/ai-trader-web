@@ -146,7 +146,8 @@ public final class DatesAhead extends VBox implements AutoCloseable {
         line.setMaxWidth(Double.MAX_VALUE);
         line.setAlignment(Pos.TOP_LEFT);
         line.setOnAction(pressed -> open.accept(event));
-        line.setTooltip(new Tooltip((event.entry().isPresent() ? "Klick zeigt den Termin im Kalender." : "Klick zeigt diese Woche im Kalender.") + more));
+        String sure = event.guessed() ? "Angekündigt ist der Tag noch nicht. Die Schätzung stimmt meist auf eine Woche genau.\n" : "";
+        line.setTooltip(new Tooltip(sure + (event.entry().isPresent() ? "Klick zeigt den Termin im Kalender." : "Klick zeigt diese Woche im Kalender.") + more));
         Node sign = Icons.of(Icons.ALERT, Ui.ICON_SIZE);
         HBox row = new HBox(6, sign, line);
         row.setAlignment(Pos.TOP_LEFT);

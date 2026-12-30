@@ -17,6 +17,9 @@
 #                      =Wort nur in dieser Schreibweise, wort* mit beliebiger Endung, sonst als ganzes Wort
 # nicht                kommt eines dieser Wörter vor, gehört die Meldung nicht dazu
 # allein = ja          gilt nur für Meldungen, die zu keinem anderen Vorgang desselben Themas gehören
+# termine              regelmäßige Termine des Ereigniskalenders, auf die der Vorgang zuläuft, mit "|" getrennt: Name
+#                      aus events/economic-topics.txt, dahinter das Land, "*" für alle; ohne Angabe die Länder des
+#                      Vorgangs. Wahlen, Fristen und Gipfel stehen in politics-dates.tsv
 
 [richtung zins]
 hin = hike* | raise* | raising | higher | increase* | increasing | hawkish | tighten* | erhöh* | anheb* | angehoben | hebt | steig* | gestiegen | höher* | Zinserhöhung* | straffer* | Straffung
@@ -64,6 +67,7 @@ her = Zinsen sinken
 richtung = zins
 regeln = zinsen zinsen-usa
 land = US
+termine = zinsentscheid US | notenbank-protokoll US
 wörter = =Fed | Federal Reserve | =FOMC | US-Notenbank | US-Notenbanker* + rate | rates | hike* | cut | cuts | easing | tightening | policy | inflation | hawkish | dovish | basis points | minutes | meeting | outlook | dot plot | officials | official | chair | governor | Zins* | Leitzins* | Basispunkt* | Geldpolitik* | Sitzung | Protokoll | Notenbanker*
 wörter = US rate cut* | US rate hike* | US-Zinsen | US-Leitzins* | FOMC minutes | rate-cut bets | rate cut bets | rate-hike bets | rate hike bets
 
@@ -75,6 +79,7 @@ her = Zinsen sinken
 richtung = zins
 regeln = zinsen
 land = EU
+termine = zinsentscheid EU | notenbank-protokoll EU
 wörter = =EZB | =ECB | Europäische Zentralbank | Europäischen Zentralbank | European Central Bank | EZB-Rat* + rate | rates | hike* | cut | cuts | policy | inflation | hawkish | dovish | basis points | meeting | outlook | president | Zins* | Leitzins* | Einlagensatz | Basispunkt* | Geldpolitik* | Sitzung | Ratssitzung | Präsident* | Notenbanker*
 
 [bank-of-england]
@@ -85,6 +90,7 @@ her = Zinsen sinken
 richtung = zins
 regeln = zinsen
 land = GB
+termine = zinsentscheid GB
 wörter = Bank of England | =BoE | =BOE + rate | rates | hike* | cut | cuts | policy | inflation | meeting | Zins* | Leitzins* | Geldpolitik*
 
 [bank-of-japan]
@@ -95,6 +101,7 @@ her = Zinsen sinken
 richtung = zins
 regeln = zinsen
 land = JP
+termine = zinsentscheid JP
 wörter = Bank of Japan | =BoJ | =BOJ + rate | rates | hike* | cut | cuts | policy | inflation | meeting | yen | Zins* | Leitzins* | Geldpolitik*
 
 [snb]
@@ -105,6 +112,7 @@ her = Zinsen sinken
 richtung = zins
 regeln = zinsen
 land = CH
+termine = zinsentscheid CH
 wörter = =SNB | Schweizerische Nationalbank | Schweizer Nationalbank | Swiss National Bank
 
 [pboc]
@@ -115,6 +123,7 @@ her = Zinsen sinken
 richtung = zins
 regeln = zinsen
 land = CN
+termine = zinsentscheid CN
 wörter = =PBoC | =PBOC | People's Bank of China | People’s Bank of China | chinesische Notenbank | Chinas Notenbank | Chinas Zentralbank | China loan prime rate
 
 [leitzins]
@@ -126,6 +135,7 @@ richtung = zins
 regeln = zinsen
 je = land
 ohne = US EU DE FR IT ES NL BE AT IE PT GR FI LU GB JP CH CN
+termine = zinsentscheid
 wörter = central bank* | interest rate* | rate hike* | rate cut* | key rate | policy rate | Leitzins* | Notenbank* | Zentralbank* | Riksbank | Norges Bank | =RBA | =RBI | Banxico | Copom + rate | rates | hike* | cut | cuts | raise* | hold* | keep* | lower* | Zins* | Leitzins* | erhöh* | senk* | lässt
 
 # ---------------------------------------------------------------- Konjunktur
@@ -139,6 +149,7 @@ richtung = teuerung
 regeln = inflation
 je = land
 euroraum = ja
+termine = inflation | pce
 wörter = inflation | consumer price* | producer price* | =CPI | =PPI | =PCE | Verbraucherpreis* | Erzeugerpreis* | Teuerung* | Inflationsrate | Preisauftrieb
 nicht = inflation-adjusted | Inflation Reduction Act
 
@@ -150,6 +161,7 @@ her = Arbeitsmarkt wird stärker
 richtung = wirtschaft
 regeln = abschwung
 land = US
+termine = arbeitsmarktbericht US
 wörter = jobs report | payroll* | nonfarm | jobless claims | US unemployment | unemployment rate | US jobs | US hiring | labor market | US-Arbeitsmarkt* | Arbeitsmarktbericht | Erstanträge | =JOLTS
 nicht = Canada | Canadian | UK | British | Germany | German | euro zone | Eurozone | Japan | Australia* | China
 
@@ -162,6 +174,7 @@ richtung = wirtschaft
 regeln = abschwung
 je = land
 euroraum = ja
+termine = wachstum | ifo
 wörter = recession | =GDP | economic growth | economy grows | economy grew | economy shrinks | economy shrank | economy contracts | economic slowdown | economic activity | factory orders | factory activity | industrial production | manufacturing activity | =PMI | consumer confidence | retail sales | business climate | Rezession | =BIP | Bruttoinlandsprodukt | Wirtschaftswachstum | Konjunktur* | Industrieproduktion | Auftragseingang* | Auftragseingänge | Einkaufsmanager* | Einzelhandelsumsätze | Geschäftsklima | =ifo-Index | =Ifo-Index | =ZEW | Konsumklima
 nicht = stimulus | Konjunkturpaket* | Konjunkturhilfe* | Konjunkturprogramm*
 
@@ -207,6 +220,7 @@ her = Dollar fällt
 richtung = preis
 regeln = dollar
 land = US
+termine = zinsentscheid US
 wörter = dollar | US-Dollar | =USD | greenback | Dollarkurs | Eurokurs + index | euro | yen | strength* | strong* | weak* | rise* | rose | gain* | climb* | fall | falls | fell | slip* | slide* | drop* | slump* | rall* | high | low | steigt | fällt | stark* | schwach* | schwäch* | Kurs* | legt | verliert | gibt
 nicht = million-dollar | billion-dollar | trillion-dollar | Australian dollar | Canadian dollar | Hong Kong dollar | dollar store* | Dollar General | Dollar Tree
 
@@ -364,6 +378,7 @@ hin = Öl wird teurer
 her = Öl wird billiger
 richtung = preis
 regeln = oelpreis
+termine = opec *
 wörter = oil price* | crude | Brent | =WTI | =OPEC | =OPEC+ | oil output | oil supply | oil demand | oil market* | oil futures | oil rises | oil falls | oil jumps | oil drops | oil slips | oil gains | oil climbs | oil slides | oil surges | oil steadies | oil settles | Ölpreis* | Rohöl* | Ölmarkt | Ölförder* | Öl-Kartell | Ölsorte
 nicht = palm oil | olive oil | crude steel | Palmöl | Olivenöl
 
@@ -383,6 +398,7 @@ hin = Gold wird teurer
 her = Gold wird billiger
 richtung = preis
 regeln = goldpreis
+termine = zinsentscheid US
 wörter = gold price* | gold rises | gold falls | gold slips | gold jumps | gold climbs | gold hits | gold gains | gold drops | gold surges | gold rally | gold retreats | gold steadies | spot gold | bullion | Goldpreis* | Gold steigt | Gold fällt | Unze | precious metals | silver price* | Silberpreis* | Edelmetall*
 
 [kupferpreis]
@@ -402,6 +418,7 @@ hin = Agrarrohstoffe werden teurer
 her = Agrarrohstoffe werden billiger
 richtung = preis
 regeln = agrarpreise
+termine = agrar US
 wörter = wheat | corn | soybean* | grain | grains | cocoa | coffee | sugar | beef | food price* | crop | crops | Weizen* | Mais* | Soja* | Getreide* | Kakao* | Kaffee* | Zucker* | Lebensmittelpreis* | Agrarrohstoff* | Ernte* + price* | futures | rise* | rose | fall | falls | fell | jump* | surge* | drop* | record | high | low | shortage | drought | harvest | exports | index | Preis* | teurer | billiger | steigt | fällt | Rekord* | Dürre | Mangel | knapp* | Weizenpreis* | Kakaopreis* | Kaffeepreis* | Lebensmittelpreis* | schlecht* | gut*
 
 [stromnetze]
