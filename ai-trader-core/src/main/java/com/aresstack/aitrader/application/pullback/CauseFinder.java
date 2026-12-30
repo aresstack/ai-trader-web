@@ -62,6 +62,8 @@ public final class CauseFinder {
         for (CauseCandidate candidate : candidates) {
             HeadlineRules.Reading reading = candidate.kind() != null ? new HeadlineRules.Reading(candidate.kind(), weight(candidate.kind()))
                     : HeadlineRules.read(candidate.report().headline(), company);
+            // Found by the name alone it may be a namesake who is bankrupt.
+            if (reading.kind().grave() && !candidate.report().certain()) reading = HeadlineRules.TROUBLE;
             if (reading.weight() <= 0) continue;
             double strength = reading.weight() * timing(candidate.report(), days, zone) * (candidate.report().certain() ? 1 : 0.7);
             if (reading.kind().reach() != CauseKind.Reach.PASSING && reading.kind() != CauseKind.DIVIDEND) strength *= weight;
@@ -75,7 +77,8 @@ public final class CauseFinder {
         adjusted(drop, adjustment, byKind, others, causes);
         byKind.forEach((kind, rated) -> causes.add(cause(kind, rated)));
         around(parts, causes);
-        causes.sort(Comparator.comparingDouble(PullbackCause::strength).reversed());
+        // That everything may be lost matters more than whatever else was reported.
+        causes.sort(Comparator.comparing((PullbackCause cause) -> cause.kind().grave()).thenComparingDouble(PullbackCause::strength).reversed());
         return CauseFinding.of(causes, reports(others, OTHERS), silent, now);
     }
 
@@ -170,20 +173,14 @@ public final class CauseFinder {
         return 0;
     }
 
+    /** Of what a source names itself: figures from the calendar are certain, managers who sell are many. */
     private static double weight(CauseKind kind) {
         return switch (kind) {
             case EARNINGS -> 0.9;
-            case GUIDANCE, CAPITAL -> 0.95;
-            case DEAL -> 0.9;
-            case LEGAL -> 0.8;
-            case DOWNGRADE -> 0.8;
-            case MANAGEMENT -> 0.72;
-            case POLITICS -> 0.7;
             case INSIDER -> 0.42;
-            case SECTOR -> 0.5;
-            case MARKET -> 0.35;
             case DIVIDEND, SPLIT -> 0.6;
             case REPORT -> 0.35;
+            default -> HeadlineRules.weight(kind);
         };
     }
 }
