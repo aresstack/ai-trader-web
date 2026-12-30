@@ -13,7 +13,7 @@ import java.util.function.Function;
  * resource name, and a "login" target to a redirect, so readers can be tested without a
  * browser or the provider. Every visited URL is recorded.
  */
-final class FixtureBrowser implements BrowserBridge {
+class FixtureBrowser implements BrowserBridge {
     private final Function<String, String> resources;
     private final Map<String, String> fetches;
     final List<String> visited = new ArrayList<>();
