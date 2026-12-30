@@ -127,7 +127,7 @@ public final class ZipBackupStore implements BackupStore {
         try {
             return StateFile.present(home, live, values());
         } catch (IOException unreadable) {
-            throw new BackupException("Ihre Daten lassen sich gerade nicht lesen. " + StateFile.reason(unreadable), unreadable);
+            throw new BackupException("Deine Daten lassen sich gerade nicht lesen. " + StateFile.reason(unreadable), unreadable);
         }
     }
 
@@ -170,7 +170,7 @@ public final class ZipBackupStore implements BackupStore {
         StateFile.Contents contents = StateFile.read(file);
         if (contents.demo() != demo) {
             throw new BackupException(contents.demo() ? "Diese Sicherung stammt aus dem Demo-Modus und enthält nur erfundene Daten."
-                    : "Diese Sicherung enthält Ihre echten Daten. Im Demo-Modus lässt sie sich nicht zurückholen.");
+                    : "Diese Sicherung enthält deine echten Daten. Im Demo-Modus lässt sie sich nicht zurückholen.");
         }
         return state(file, contents);
     }
