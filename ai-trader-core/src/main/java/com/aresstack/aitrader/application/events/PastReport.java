@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.events.MarketPhase;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.OptionalDouble;
 
 /**
@@ -30,6 +31,19 @@ public record PastReport(LocalDate day, MarketPhase phase, String period, EventD
         surprise = surprise == null ? ReportReactions.Surprise.UNKNOWN : surprise;
         reaction = reaction == null ? OptionalDouble.empty() : reaction;
         link = link == null ? "" : link;
+    }
+
+    /** What the calendar itself knows of a report that is out; empty before that. */
+    static Optional<PastReport> of(CalendarItem item) {
+        EventDetails.Earnings figures = CalendarText.earnings(item);
+        if (figures == null || figures.epsActual() == null && figures.revenueActual() == null && figures.reaction() == null) return Optional.empty();
+        CalendarEntry entry = item.entry();
+        return Optional.of(new PastReport(entry.timing().date(), entry.timing().phase(), "", figures, ReportReactions.surprise(figures), told(figures), null, false, ""));
+    }
+
+    /** The move a source of report dates names itself; empty for most of them. */
+    static OptionalDouble told(EventDetails.Earnings figures) {
+        return figures == null || figures.reaction() == null ? OptionalDouble.empty() : OptionalDouble.of(figures.reaction().doubleValue());
     }
 
     /** "besser als erwartet", "schlechter als erwartet", "wie erwartet"; empty when nobody can say. */

@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Working on a plan: what is proposed, what the user's word changes, and what is kept. */
 class PlanEditorTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 3, 2);
-    private static final TraderProfile USER = TraderProfile.standard().withPreferred(TraderProfile.Product.SHARE);
+    static final TraderProfile USER = TraderProfile.standard().withPreferred(TraderProfile.Product.SHARE);
     private static final PlanOutlook.Fees FREE = (side, pieces, volume) -> new TypicalCosts.Fee(Money.eur("0"), false);
 
     private final TradePlans plans = PlanModule.plans(TradingEnvironment.forTest(TradingMode.DEMO, Clock.fixed(TradingFixtures.NOW, TradingFixtures.ZONE)),
@@ -49,7 +49,7 @@ class PlanEditorTest {
     private final PlanEditor editor = new PlanEditor(plans, Clock.fixed(TradingFixtures.NOW, TradingFixtures.ZONE));
 
     /** Quiet days around 100, each two up and two down. */
-    private static PlanBasis basis(String price) {
+    static PlanBasis basis(String price) {
         List<Candle> days = new ArrayList<>();
         Instant first = TODAY.minusDays(80).atStartOfDay(TradingFixtures.ZONE).toInstant();
         for (int i = 0; i < 80; i++) {
@@ -63,20 +63,20 @@ class PlanEditorTest {
         return new BigDecimal(price);
     }
 
-    private static PlanProduct share() {
+    static PlanProduct share() {
         return new PlanProduct(PlanProduct.Source.SHARE, TraderProfile.Product.SHARE, InstrumentRef.of(DemoMarket.UNDERLYING), "Demo Industrie AG", null, of("100"), "EUR", 1,
                 List.of(), PlanOutlook.Piece.share(1), FREE);
     }
 
     /** Costs 90 euros less than the share and moves with it. */
-    private static PlanProduct turbo(PlanProduct.Source source, InstrumentRef product) {
+    static PlanProduct turbo(PlanProduct.Source source, InstrumentRef product) {
         return new PlanProduct(source, TraderProfile.Product.KNOCK_OUT, product, "Turbo Long 90", null, of("10"), "EUR", 10, List.of(), new PlanOutlook.Piece() {
             @Override public double buy(double share) { return Math.max(0, share - 90); }
             @Override public double sale(double share, int day) { return Math.max(0, share - 90); }
         }, FREE);
     }
 
-    private static PlanProducts.Offer offer(PlanProduct... products) {
+    static PlanProducts.Offer offer(PlanProduct... products) {
         return new PlanProducts.Offer(List.of(products), share(), false, "");
     }
 

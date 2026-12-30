@@ -169,6 +169,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
 
     private TableColumns entryTable() {
         entries.setId("strategy-purchases");
+        entries.accessibleTextProperty().bind(entriesTab.textProperty());
         entries.getColumns().add(text(bought, 80, entry -> entry.trade() == null ? "" : StrategyWords.longDay(entry.trade().boughtAt(), zone)));
         entries.getColumns().add(text(buyPrice, 80, entry -> entry.trade() == null ? "" : TradingText.price(entry.trade().buyPrice())));
         entries.getColumns().add(text(whyBought, 150, entry -> entry.trade() == null ? "" : StrategyWords.inShort(entry.trade().buyReason())));
@@ -207,7 +208,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
             if (!picking && !selling) chart.pick(after == null || after.trade() == null ? -1 : index(after));
         });
         entries.setPlaceholder(new Label("Kein Kauf in dieser Zeit."));
-        return TableColumns.of(entries, "strategy-purchases").always(bought, sold, gain).fills(whyBought, REASON).fills(why, REASON).optional(whyBought, sellPrice, buyPrice)
+        return TableColumns.of(entries, "strategy-purchases").scrolls().always(bought, sold, gain).fills(whyBought, REASON).fills(why, REASON).optional(whyBought, sellPrice, buyPrice)
                 .numbers(buyPrice, sellPrice, gain).install();
     }
 

@@ -32,6 +32,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Meldungen:** Jede Ausführung steht in den Meldungen an der Glocke, auch eine sofortige. Schließt sich die Ordermaske
   nach dem Senden, sagt eine Karte, worauf die Order wartet.
 - **Neu, umbenennen, neu beginnen, Gebühren, Buchungen:** Menü „…“ im Depotfenster. Vorgabe sind 10.000 € Spielgeld.
+  Die Buchungen dürfen offen bleiben: Was gerade passiert, steht sofort oben. Wie im Depot steht dort die WKN, der Name im
+  Tooltip, und was angehakt ist, bleibt; reicht die Breite nicht, wird gescrollt.
 - **Im Chart:** Einstand, offene Orders, Stopp und Ziel als Linien mit „Übung“. Die Linie einer Order lässt sich ziehen.
 
 ## Wie ausgeführt wird
@@ -102,7 +104,8 @@ Subscription following = practice.broker().onReport(account -> Platform.runLater
 
 - `prepare` öffnet die ausgefüllte Maske und sendet nie. `order` sendet gleich, wenn der Nutzer die Rückfrage abgeschaltet
   hat, also nur nach einem Klick, der schon die Order ist. Ohne `limit` wird billigst gekauft, `stopp` und `ziel` dürfen
-  fehlen. Bei einem Verkauf ist `stopp` der Kurs, unter dem verkauft wird.
+  fehlen. Bei einem Verkauf ist `stopp` der Kurs, unter dem verkauft wird. Soll ein Kauf erst warten, bis der Kurs steigt,
+  nennt `from` diesen Kurs, und `until` sagt, bis wann eine Order gilt.
 - `PracticePosition` nennt Bestand, Einstand mit Gebühren, Kaufkurs, Geldkurs, Ergebnis, Stopp, Ziel und Herkunft.
 - `openModel(besitzer, name, betrag)` legt ein Musterdepot an, etwa für einen Berater. Dort handelt nur, wer es angelegt
   hat, mit `place(konto, kennung, order)` im Hintergrund. In den Konten des Nutzers geht jede Order über seine

@@ -32,15 +32,16 @@ import java.util.regex.Pattern;
  *       the open", 16:30 for "after the close", and an estimated date carries 12:00. So only the
  *       market phase is taken over and no time is passed on.</li>
  *   <li>Market capitalisation, revenue: millions of US dollars.</li>
+ *   <li>Price reaction: percent, on the first trading day that could answer the report.</li>
  *   <li>Economic figures: date and time in New York time; values as text with their unit.</li>
  * </ul>
  *
- * @param events     the rows as calendar events
- * @param page       number of this page, from 1
- * @param totalPages pages the provider reports for the day; 1 for the economic week
- * @param skipped    rows that could not be read, e.g. without a date
+ * @param events  the rows as calendar events
+ * @param listed  rows the provider counts for the day; a page never carries more than fifty of them, whatever page
+ *                number was asked for (seen on 2026-12-30)
+ * @param skipped rows of this page that could not be read, e.g. without a date
  */
-public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPages, int skipped) {
+public record FinvizCalendarPage(List<MarketEvent> events, int listed, int skipped) {
     /** The three calendars. */
     public enum View {
         EARNINGS("earnings"), DIVIDENDS("dividends"), ECONOMIC("economic");
@@ -89,9 +90,14 @@ public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPa
             if (event == null) skipped++;
             else events.add(event);
         }
-        int page = view == View.ECONOMIC ? 1 : Math.max(1, entries.path("page").asInt(1));
-        int total = view == View.ECONOMIC ? 1 : Math.max(page, entries.path("totalPages").asInt(1));
-        return new FinvizCalendarPage(List.copyOf(events), page, total, skipped);
+        int shown = events.size() + skipped;
+        int listed = view == View.ECONOMIC ? shown : Math.max(shown, entries.path("totalItemsCount").asInt(shown));
+        return new FinvizCalendarPage(List.copyOf(events), listed, skipped);
+    }
+
+    /** The page shows its day to the end. */
+    public boolean whole() {
+        return events.size() + skipped >= listed;
     }
 
     private static JsonNode props(String html) {
@@ -128,11 +134,26 @@ public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPa
         }
         EventTiming timing = EventTiming.us(when.toLocalDate(), phase).withRawText(raw);
         EventDetails.Earnings details = new EventDetails.Earnings(number(item, "epsEstimate"), number(item, "epsActual"),
-                millions(item, "salesEstimate"), millions(item, "salesActual"), "USD");
+                millions(item, "salesEstimate"), millions(item, "salesActual"), "USD",
+                answered(when.toLocalDate(), phase, source.observedAt()) ? percent(item, "oneDayPriceReaction") : null);
         MarketEvent event = MarketEvent.earnings(company(item, ticker), timing, estimate ? EventStatus.ESTIMATED : EventStatus.CONFIRMED, source);
         boolean figures = details.epsEstimate() != null || details.epsActual() != null || details.revenueEstimate() != null
                 || details.revenueActual() != null;
         return figures ? event.withDetails(details) : event;
+    }
+
+    /**
+     * Whether the trading day that answers a report is over: the day itself for figures before the open, else the next
+     * weekday. A move read earlier would be one that is still going on.
+     */
+    private static boolean answered(LocalDate report, MarketPhase phase, java.time.Instant read) {
+        LocalDate day = report;
+        if (phase != MarketPhase.BEFORE_OPEN) {
+            do {
+                day = day.plusDays(1);
+            } while (day.getDayOfWeek().getValue() > 5);
+        }
+        return !read.isBefore(day.atTime(MarketSession.US_EQUITIES.close()).atZone(MarketSession.NEW_YORK).toInstant());
     }
 
     private static MarketEvent dividend(JsonNode item, EventSource source) {
@@ -223,6 +244,11 @@ public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPa
     private static BigDecimal number(JsonNode node, String field) {
         JsonNode value = node.path(field);
         return value.isNumber() ? value.decimalValue() : null;
+    }
+
+    private static BigDecimal percent(JsonNode node, String field) {
+        BigDecimal value = number(node, field);
+        return value == null ? null : value.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     private static BigDecimal millions(JsonNode node, String field) {

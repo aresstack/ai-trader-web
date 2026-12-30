@@ -19,16 +19,14 @@ import java.util.function.Function;
  */
 public enum QuoteColumn {
     NAME("Name", "Name des Wertpapiers", Kind.TEXT, true, 104, value -> value.entry().instrumentName()),
-    LINE("Verlauf", "Der Kurs als kleine Linie: heute oder die letzten vier Wochen", Kind.PICTURE, true, 72, value -> null),
     WKN("WKN", "Wertpapierkennnummer", Kind.TEXT, false, 64, value -> text(value.entry().wkn())),
     ISIN("ISIN", "International Securities Identification Number", Kind.TEXT, false, 108, value -> text(value.entry().isin())),
+    LINE("Verlauf", "Der Kurs als kleine Linie: heute oder die letzten vier Wochen", Kind.PICTURE, true, 72, value -> null),
     EXCHANGE("Börse", "Kürzel des Handelsplatzes", Kind.TEXT, false, 50, value -> text(value.entry().listing().exchangeId())),
     VENUE("Handelsplatz", "Name des Handelsplatzes", Kind.TEXT, false, 96, value -> text(value.entry().listing().venue())),
     LAST("Kurs", "Letzter Kurs", Kind.PRICE, true, 80, value -> price(quote(value, MarketDataSnapshot::last))),
     CHANGE("+/-", "Veränderung zum Vortag", Kind.CHANGE, false, 64, value -> change(value.price())),
     CHANGE_PERCENT("%", "Veränderung zum Vortag in Prozent", Kind.CHANGE, true, 60, value -> changePercent(value.price())),
-    HINT("Hinweis", "Warum sich ein Blick auf diesen Wert lohnt; von mehreren Gründen der wichtigste", Kind.HINT, true, 128,
-            value -> value.hint().orElse(null)),
     BID("Geld", "Geldkurs (Bid)", Kind.PRICE, false, 80, value -> price(quote(value, MarketDataSnapshot::bid))),
     BID_SIZE("G-Menge", "Stückzahl zum Geldkurs", Kind.SIZE, false, 60, value -> size(quote(value, MarketDataSnapshot::bid))),
     ASK("Brief", "Briefkurs (Ask)", Kind.PRICE, false, 80, value -> price(quote(value, MarketDataSnapshot::ask))),
@@ -86,9 +84,9 @@ public enum QuoteColumn {
     public boolean defaultVisible() { return defaultVisible; }
     public double defaultWidth() { return defaultWidth; }
 
-    /** The name column identifies the row, cannot be hidden and fills the width the others leave. */
-    public boolean hideable() {
-        return this != NAME;
+    /** Whether it tells which value a row is about; one of these columns always stays, whatever the user hides. */
+    public boolean names() {
+        return this == NAME || this == WKN || this == ISIN;
     }
 
     /** Whether a table can show it; the others only decide an order. */
