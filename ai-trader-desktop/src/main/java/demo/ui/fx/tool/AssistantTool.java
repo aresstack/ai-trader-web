@@ -6,6 +6,8 @@ import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorMessage;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
+import com.aresstack.aitrader.application.advisors.AdvisorTelling;
+import com.aresstack.aitrader.application.advisors.VoiceProgress;
 import com.aresstack.aitrader.application.advisors.AdvisorAnswer;
 import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import demo.ui.fx.assistant.AdvisorComposer;
@@ -438,9 +440,9 @@ public final class AssistantTool implements AutoCloseable {
 
     /**
      * One answer being read aloud, piece by piece on a thread of its own; stopping may come before the voice
-     * has started.
+     * has started. While the answer is still being given, a tool that shows something in steps keeps pace with it.
      */
-    private final class Aloud {
+    private final class Aloud implements AdvisorTelling.Reader {
         /** The loudspeaker of the answer in the text view, or null for an answer read aloud by itself. */
         final IconButton button;
         final String advisorId;
@@ -456,6 +458,9 @@ public final class AssistantTool implements AutoCloseable {
             reader.setDaemon(true);
             return reader;
         });
+        private final VoiceProgress progress = new VoiceProgress();
+        /** Counts how often the voice fell silent in the middle; what was handed over before is not said any more. */
+        private final java.util.concurrent.atomic.AtomicInteger hushed = new java.util.concurrent.atomic.AtomicInteger();
         volatile boolean stopped;
         volatile AdvisorVoice.Speaking speaking;
         private volatile String failure;
@@ -473,23 +478,67 @@ public final class AssistantTool implements AutoCloseable {
         /** The next piece; sentences are spoken as soon as they are complete. */
         void say(String piece) {
             said += piece.length();
+            hand(piece);
+        }
+
+        private void hand(String piece) {
+            progress.handed(piece);
+            int before = hushed.get();
             line.execute(() -> {
-                if (stopped || failure != null) return;
+                if (stopped || failure != null || before != hushed.get()) return;
                 try {
-                    if (speaking == null) {
-                        AdvisorVoice.Speaking begun = mouth.speak(whose,
-                                sentence -> Platform.runLater(() -> sounds(this, sentence)));
+                    AdvisorVoice.Speaking begun = speaking;
+                    if (begun == null) {
+                        begun = mouth.speak(whose, new AdvisorVoice.Sounding() {
+                            @Override public void begins(String sentence, AdvisorVoice.Sound sound) {
+                                progress.begins(sentence, sound);
+                                Platform.runLater(() -> sounds(Aloud.this, sentence));
+                            }
+
+                            @Override public void ends() {
+                                progress.ends();
+                            }
+                        });
                         speaking = begun;
-                        if (stopped) {
+                        if (stopped || before != hushed.get()) {
+                            speaking = null;
                             begun.breakOff();
                             return;
                         }
                     }
-                    speaking.say(piece);
+                    begun.say(piece);
                 } catch (RuntimeException problem) {
                     failure = problem.getMessage() == null ? "Das Vorlesen ist fehlgeschlagen." : problem.getMessage();
+                    // Whoever waits for the voice goes on at the pace of reading.
+                    replies.unread(advisorId, this);
                 }
             });
+        }
+
+        @Override public boolean speaking() {
+            return !stopped && failure == null && progress.speaking();
+        }
+
+        @Override public void hush() {
+            hushed.incrementAndGet();
+            AdvisorVoice.Speaking begun = speaking;
+            speaking = null;
+            progress.reset();
+            if (begun != null) begun.breakOff();
+        }
+
+        @Override public void again(String text) {
+            if (stopped) return;
+            Platform.runLater(() -> {
+                // The mark goes back to where the sentence stands in the answer.
+                int at = AdvisorAnswer.spokenSoFar(drafts.getOrDefault(advisorId, "")).strip().lastIndexOf(text.strip());
+                if (at >= 0) reached = at;
+            });
+            try {
+                hand(text.strip() + "\n");
+            } catch (java.util.concurrent.RejectedExecutionException over) {
+                // Reading ended a moment ago.
+            }
         }
 
         /** The answer is complete; when its last word is spoken, reading is over. */
@@ -598,6 +647,7 @@ public final class AssistantTool implements AutoCloseable {
         stopAloud();
         Aloud mine = new Aloud(null, true, advisorId, voice.get());
         aloud = mine;
+        replies.readBy(advisorId, mine);
         scene.mood(AdvisorPresence.Mood.SPEAKING);
         return mine;
     }
@@ -607,6 +657,7 @@ public final class AssistantTool implements AutoCloseable {
         Aloud running = aloud;
         if (running == null) return;
         aloud = null;
+        replies.unread(running.advisorId, running);
         boolean finished = running.stopped;
         running.stopped = true;
         AdvisorVoice.Speaking speaking = running.speaking;

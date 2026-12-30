@@ -78,6 +78,13 @@ public final class CausePrompt {
         return finding.write(report.cause(), sentence);
     }
 
+    /** Puts a sentence in front that was written earlier about the report with this id; unchanged when that report no longer counts. */
+    static CauseFinding write(CauseFinding finding, String about, String sentence) {
+        // Beyond the numbered ones no sentence was ever written.
+        for (Numbered each : numbered(finding)) if (each.report().id().equals(about)) return finding.write(each.cause(), sentence);
+        return finding;
+    }
+
     /** Every figure of the sentence must stand in the report it speaks of. */
     private static boolean figuresStated(String sentence, Numbered report) {
         List<String> stated = figures(report.report().headline() + " " + report.cause().sentence());

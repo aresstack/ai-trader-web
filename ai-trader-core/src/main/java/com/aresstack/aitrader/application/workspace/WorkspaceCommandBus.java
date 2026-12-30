@@ -45,6 +45,11 @@ public final class WorkspaceCommandBus implements CommandBus {
     private final AtomicLong panelIds = new AtomicLong();
     /** Per perspective: the selection key of the instrument the user worked with last (focus instrument). */
     private final Map<String, String> focusGroups = new ConcurrentHashMap<>();
+    /** The central area of every perspective that was on screen, by perspective id. */
+    private final Map<String, CentralWindows.Area> areas = new ConcurrentHashMap<>();
+    private volatile CentralWindows.Area lastArea;
+    /** The central window the user worked in last, by perspective id. */
+    private final Map<String, String> lastWindow = new ConcurrentHashMap<>();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
 
     public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
@@ -131,6 +136,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
         rememberFocus(command, result);
+        rememberWindow(command, result);
         followFocus(workspace());
         return CommandResult.ok(workspace().state(), result.reference());
     }
@@ -142,7 +148,9 @@ public final class WorkspaceCommandBus implements CommandBus {
             case OpenPanel open -> openPanelWithFocus(workspace(), open);
             case ClosePanel close -> closePanel(workspace(), close.panelId());
             case UndockPanel undock -> undockPanel(workspace(), undock);
-            case MovePanel move -> updatePanel(workspace(), move.panelId(), panel -> panel.withBounds(move.bounds()),
+            case PlaceWindows place -> placeWindows(place);
+            case ArrangeWindows arrange -> arrangeWindows(workspace(), arrange);
+            case MovePanel move -> updatePanel(workspace(), move.panelId(), panel -> panel.withBounds(measured(move.bounds())),
                     (version, panel) -> new PanelMoved(version, panel));
             case SnapPanel snap -> updatePanel(workspace(), snap.panelId(),
                     panel -> panel.withMaximized(false).withBounds(snap.bounds()), (version, panel) -> new PanelMoved(version, panel));
@@ -392,7 +400,7 @@ public final class WorkspaceCommandBus implements CommandBus {
      */
     private Instrument completeMasterData(Instrument instrument) {
         Instrument completed = masterData.complete(instrument);
-        if (watchlists != null && completed != instrument && !completed.isin().isEmpty()) {
+        if (watchlists != null && completed != null && !completed.isin().isEmpty()) {
             try {
                 watchlists.completeMasterData(completed.id(), completed.isin(), completed.wkn());
             } catch (RuntimeException ignored) {
@@ -511,6 +519,8 @@ public final class WorkspaceCommandBus implements CommandBus {
                 updated = updated.withTools(updated.tools().withTool(panel.panelId(), slot.get()).withOpen(panel.panelId(), true));
                 events.add(new ToolsChanged(updated.version(), updated.tools()));
             }
+            CentralWindows.Area area = area(current.perspectiveId());
+            if (area != null) updated = CentralWindows.placeNew(updated, area, events);
             return new Workspace.Transition(updated, events);
         });
         return CommandResult.ok(next, reference[0]);
@@ -531,6 +541,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult closePanel(Workspace workspace, String panelId) {
         WorkspaceState next = workspace.update(current -> {
             if (current.panel(panelId).isEmpty()) return Workspace.Transition.unchanged(current);
+            PanelState gone = current.panel(panelId).get();
             List<PanelState> panels = new ArrayList<>(current.panels());
             panels.removeIf(panel -> panel.panelId().equals(panelId));
             List<WorkspaceEvent> events = new ArrayList<>();
@@ -540,6 +551,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (!current.inCenter(panelId)) {
                 updated = updated.withTools(updated.tools().without(panelId));
                 events.add(new ToolsChanged(updated.version(), updated.tools()));
+            } else {
+                updated = CentralWindows.closeGap(updated, gone, areaOrUsual(current.perspectiveId()), events);
             }
             return new Workspace.Transition(updated, events);
         });
@@ -597,8 +610,12 @@ public final class WorkspaceCommandBus implements CommandBus {
             ToolArrangement tools = ToolArrangement.CENTER.equals(command.slot()) ? updated.tools().without(id)
                     : updated.tools().placed(id, command.slot(), command.index()).withOpen(id, true);
             if (!tools.equals(updated.tools())) {
+                boolean wasCentral = updated.inCenter(id);
                 updated = updated.withTools(tools);
                 events.add(new ToolsChanged(updated.version(), tools));
+                CentralWindows.Area area = areaOrUsual(current.perspectiveId());
+                if (wasCentral && !updated.inCenter(id)) updated = CentralWindows.closeGap(updated, state, area, events);
+                if (!wasCentral && updated.inCenter(id)) updated = CentralWindows.bringBack(updated, id, area, events);
             }
             if (ToolArrangement.CENTER.equals(command.slot()) && !events.isEmpty()) {
                 events.add(new PanelFocused(updated.version(), id));
@@ -675,6 +692,62 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult undockPanel(Workspace workspace, UndockPanel command) {
         return updatePanel(workspace, command.panelId(), panel -> panel.withUndocked(command.undocked()),
                 (version, panel) -> new PanelDockingChanged(version, panel));
+    }
+
+    // ── Places of the central windows ──────────────────────────
+
+    /** The area a perspective was last shown in, else that of any perspective; null before the first one was on screen. */
+    private CentralWindows.Area area(String perspectiveId) {
+        return areas.getOrDefault(perspectiveId, lastArea);
+    }
+
+    private CentralWindows.Area areaOrUsual(String perspectiveId) {
+        CentralWindows.Area area = area(perspectiveId);
+        return area == null ? CentralWindows.Area.USUAL : area;
+    }
+
+    /** A place someone names in pixels is one in the area that is on screen now. */
+    private PanelBounds measured(PanelBounds bounds) {
+        CentralWindows.Area area = areas.get(workspace().state().perspectiveId());
+        return bounds.measured() || area == null ? bounds : bounds.in(area.width(), area.height());
+    }
+
+    private CommandResult placeWindows(PlaceWindows command) {
+        CentralWindows.Area area = new CentralWindows.Area(command.areaWidth(), command.areaHeight(), command.gap());
+        Optional<Workspace> workspace = perspectives.workspace(command.perspectiveId());
+        // Closed in the meantime: there is nothing left to place.
+        if (workspace.isEmpty()) return CommandResult.ok(workspace().state());
+        areas.put(command.perspectiveId(), area);
+        lastArea = area;
+        return CommandResult.ok(workspace.get().update(current -> {
+            List<WorkspaceEvent> events = new ArrayList<>();
+            WorkspaceState updated = command.settled() ? CentralWindows.measure(current, area, events) : current;
+            updated = CentralWindows.placeNew(updated, area, events);
+            return events.isEmpty() ? Workspace.Transition.unchanged(current) : new Workspace.Transition(updated, events);
+        }));
+    }
+
+    private CommandResult arrangeWindows(Workspace workspace, ArrangeWindows command) {
+        return CommandResult.ok(workspace.update(current -> {
+            List<WorkspaceEvent> events = new ArrayList<>();
+            WorkspaceState updated = CentralWindows.arrange(current, command.arrangement(), lastWindow.get(current.perspectiveId()),
+                    areaOrUsual(current.perspectiveId()), events);
+            return events.isEmpty() ? Workspace.Transition.unchanged(current) : new Workspace.Transition(updated, events);
+        }));
+    }
+
+    /** The window the user worked in last is the main one when all windows are put in order. */
+    private void rememberWindow(WorkspaceCommand command, CommandResult result) {
+        String panelId = switch (command) {
+            case FocusPanel focus -> focus.panelId();
+            case OpenPanel open -> result.reference();
+            case OpenInstrumentPanel open -> result.reference();
+            case MovePanel move -> move.panelId();
+            case SnapPanel snap -> snap.panelId();
+            default -> null;
+        };
+        WorkspaceState state = workspace().state();
+        if (panelId != null && state.panel(panelId).isPresent() && state.inCenter(panelId)) lastWindow.put(state.perspectiveId(), panelId);
     }
 
     private CommandResult configureChart(Workspace workspace, ConfigureChart command) {

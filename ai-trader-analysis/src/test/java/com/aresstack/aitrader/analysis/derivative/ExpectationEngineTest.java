@@ -74,7 +74,7 @@ class ExpectationEngineTest {
         assertTrue(answer.atTarget().result().compareTo(answer.against5().result()) > 0, "right is better than wrong");
         assertTrue(answer.against5().result().compareTo(answer.against10().result()) >= 0, "a larger mistake costs more");
         assertTrue(answer.badCaseLoss().compareTo(Money.eur("300")) <= 0, "the loss limit holds: " + answer.badCaseLoss());
-        assertTrue(answer.largestLoss().compareTo(Money.eur("1000")) <= 0 && answer.largestLoss().compareTo(answer.badCaseLoss()) >= 0,
+        assertTrue(answer.largestLoss().compareTo(answer.invested().plus(answer.fees().orElseThrow())) <= 0 && answer.largestLoss().compareTo(answer.badCaseLoss()) >= 0,
                 answer.largestLoss() + " / " + answer.badCaseLoss());
         assertTrue(answer.fees().isPresent());
         assertEquals(type.gainsWhenUnderlyingRises(), answer.leverage().signum() > 0, "leverage " + answer.leverage());
@@ -169,6 +169,51 @@ class ExpectationEngineTest {
         assertEquals(Fit.TOO_LARGE, answer.fit());
     }
 
+    // ── With a stop ─────────────────────────────────────────────
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = ProductType.class, names = {"CLASSIC_CALL", "DISCOUNT_CALL", "TURBO_LONG", "FACTOR_LONG", "DISCOUNT_CERTIFICATE", "BONUS_CERTIFICATE",
+            "UNDERLYING", "CLASSIC_PUT", "TURBO_SHORT"})
+    void aStopDecidesHowManyPiecesFit(ProductType type) {
+        boolean rises = type.gainsWhenUnderlyingRises();
+        Expectation open = rises ? RISE : FALL;
+        Expectation guarded = open.withMoney(Money.eur("1000"), Money.eur("60")).withStop(n(rises ? "96" : "104"));
+        ProductAnswer answer = answer(terms(type), guarded);
+        assertEquals(0, answer.atStop().orElseThrow().underlying().compareTo(guarded.stop()));
+        assertSame(answer.atStop().get(), answer.badCase());
+        assertTrue(answer.badCaseLoss().compareTo(Money.eur("60")) <= 0 || answer.fit() == Fit.TOO_LARGE, type + " " + answer.badCaseLoss());
+        // One more piece would break a limit.
+        BigDecimal more = answer.quantity().add(BigDecimal.ONE);
+        double perPiece = answer.ask().subtract(answer.atStop().get().price()).doubleValue();
+        boolean stakeFull = more.multiply(answer.ask()).compareTo(n("1000")) > 0;
+        assertTrue(stakeFull || more.doubleValue() * perPiece + answer.fees().orElseThrow().amount().doubleValue() > 60 - 0.01, type + ": " + answer.quantity());
+        // Neither a sale at once nor one on the last day costs more than the answer says.
+        ProductCurve curve = curve(terms(type));
+        double worst = Math.min(curve.sale(guarded.stop().doubleValue(), 0, 0, false), curve.sale(guarded.stop().doubleValue(), 91, 0, false));
+        assertEquals(worst, answer.atStop().get().price().doubleValue(), 0.0001, type.label());
+        assertTrue(answer(terms(type), open).atStop().isEmpty());
+    }
+
+    @Test void aStopBeforeTheBarrierSavesAKnockOutProduct() {
+        DerivativeTerms turbo = terms(ProductType.TURBO_LONG, "92", null, "92", CertificateTerms.NONE, null);
+        ProductAnswer guarded = answer(turbo, RISE.withStop(n("95")));
+        assertFalse(guarded.atStop().orElseThrow().ended());
+        assertTrue(guarded.against10().ended());
+        ProductAnswer late = answer(turbo, RISE.withStop(n("90")));
+        assertTrue(late.atStop().orElseThrow().ended(), "the barrier comes before the stop");
+        assertTrue(guarded.quantity().compareTo(late.quantity()) > 0);
+        assertThrows(IllegalArgumentException.class, () -> RISE.withStop(n("111")));
+        assertThrows(IllegalArgumentException.class, () -> FALL.withStop(n("89")));
+    }
+
+    @Test void theDeltaIsTheOneListsShow() {
+        ProductAnswer call = answer(terms(ProductType.CLASSIC_CALL), RISE);
+        double expected = 0.5 + 0.5 * 0.0738; // d1 of a call at the money, volatility 25 %, 200 days
+        assertEquals(expected, call.delta().orElseThrow().doubleValue(), 0.01);
+        assertEquals(-1, answer(terms(ProductType.TURBO_SHORT), FALL).delta().orElseThrow().doubleValue(), 0.001);
+        assertEquals(1, answer(terms(ProductType.UNDERLYING), RISE).delta().orElseThrow().doubleValue(), 1e-9);
+    }
+
     // ── The curve ───────────────────────────────────────────────
 
     @Test void theCurveEndsInThePayout() {
@@ -201,9 +246,12 @@ class ExpectationEngineTest {
         ProductAnswer answer = partner.answer(call, bid(value), ask(value), inputs(), RISE, new ArrayList<>()).orElseThrow();
         assertTrue(answer.fees().isPresent(), "the tariff names one venue for this issuer; a finder row has none");
         List<Finding> findings = new ArrayList<>();
-        DerivativeTerms bonus = terms(ProductType.BONUS_CERTIFICATE);
+        DerivativeTerms known = terms(ProductType.BONUS_CERTIFICATE);
+        DerivativeTerms bonus = new DerivativeTerms(known.product(), known.type(), known.underlying(), known.underlyingCurrency(), known.settlementCurrency(),
+                known.strike(), known.cap(), known.barrier(), known.ratio(), known.valuationDate(), known.maturity(), null, false, false,
+                "Unbekannte Bank", Set.of(), known.source(), known.collectedAt(), known.certificate());
         ProductAnswer unknown = partner.answer(bonus, bid(value(bonus)), ask(value(bonus)), inputs(), RISE, findings).orElseThrow();
-        assertTrue(unknown.fees().isEmpty(), "no rule for certificates in this tariff");
+        assertTrue(unknown.fees().isEmpty(), "no rule for this issuer in the tariff");
         assertTrue(Finding.contains(unknown.findings(), DerivativeCodes.GROSS_ONLY));
     }
 

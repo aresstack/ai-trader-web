@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.domain.Isin;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.data.ProductSheet;
 import org.jsoup.Jsoup;
@@ -15,12 +16,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Reads the Informer's public detail page of a warrant or certificate as a {@link ProductSheet}:
- * every label/value row of every table on the page, verbatim and in page order. Nothing is
- * interpreted here; which row is the strike, the cap or the ratio decides the derivative
- * package. No login is involved.
+ * every label/value row of every table on the page, verbatim and in page order. The page shows the
+ * underlying by name only; its ISIN stands in the link to its own page and is added as a row
+ * {@value #UNDERLYING_ISIN}. Nothing is interpreted here; which row is the strike, the cap or the
+ * ratio decides the derivative package. No login is involved.
  *
  * <p>The page is addressed like the finder's own result links, by ISIN below the warrant or the
  * certificate path; with only a WKN the Informer's search is asked. A page counts only when it
@@ -29,7 +33,9 @@ import java.util.function.Supplier;
  */
 public final class InformerProductSheets {
     public static final String SOURCE = "comdirect Informer";
+    static final String UNDERLYING_ISIN = "ISIN Basiswert";
     static final String BASE = "https://www.comdirect.de";
+    private static final Pattern ISIN = Pattern.compile("(?<![A-Z0-9])[A-Z]{2}[A-Z0-9]{9}[0-9](?![A-Z0-9])");
 
     private final Supplier<BrowserBridge> browsers;
     private final Clock clock;
@@ -86,12 +92,25 @@ public final class InformerProductSheets {
             if (!label.isEmpty() && !InformerHtml.placeholder(InformerHtml.text(value))) fields.putIfAbsent(label, InformerHtml.text(value));
         }
         if (fields.size() < 3 || !mentions(document, product)) return Optional.empty();
+        underlying(document).ifPresent(isin -> fields.putIfAbsent(UNDERLYING_ISIN, isin));
         return Optional.of(new ProductSheet(product, fields, SOURCE, url, clock.instant()));
+    }
+
+    private static Optional<String> underlying(Document document) {
+        for (Element label : document.select("th, td, dt")) {
+            Element value = label.nextElementSibling();
+            if (value == null || !InformerHtml.text(label).replaceAll(":$", "").equalsIgnoreCase("Basiswert")) continue;
+            for (Element link : value.select("a[href]")) {
+                Matcher isin = ISIN.matcher(link.attr("href"));
+                while (isin.find()) if (Isin.valid(isin.group())) return Optional.of(isin.group());
+            }
+        }
+        return Optional.empty();
     }
 
     private static boolean mentions(Document document, InstrumentRef product) {
         String text = document.text().toUpperCase(java.util.Locale.ROOT);
         if (!product.isin().isEmpty() && text.contains(product.isin())) return true;
-        return !product.wkn().isEmpty() && text.matches("(?s).*\\b" + java.util.regex.Pattern.quote(product.wkn()) + "\\b.*");
+        return !product.wkn().isEmpty() && text.matches("(?s).*\\b" + Pattern.quote(product.wkn()) + "\\b.*");
     }
 }
