@@ -7,7 +7,9 @@ import com.aresstack.aitrader.adapter.local.product.JsonProductMemoryStore;
 import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.background.ModelPrice;
 import com.aresstack.aitrader.application.background.PlainModel;
+import com.aresstack.aitrader.application.daily.DailyPreferences;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
@@ -24,6 +26,7 @@ import demo.ui.fx.assistant.VoiceSettings;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.research.daily.DailySettingsFile;
 import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.research.sources.DemoSources;
 import demo.ui.fx.setup.BackupDesk;
@@ -52,6 +55,7 @@ final class SettingsFixture {
     final TraderProfiles trader;
     final BackgroundModel background;
     final ProductMemory products;
+    final DailyPreferences daily;
     final BackupDesk backups;
     final Accesses accesses;
     final ModelSettings models;
@@ -75,6 +79,7 @@ final class SettingsFixture {
         background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
                 BackgroundModel.Teller.silent(), Clock.systemDefaultZone());
         products = new ProductMemory(new JsonProductMemoryStore(directory.resolve("products.json")), Runnable::run);
+        daily = new DailyPreferences(new DailySettingsFile(directory));
         backups = BackupDesk.open(directory, false);
         // Invented ones: no provider is asked and nobody's KeePass is touched.
         DataSources sources = new DataSources(Clock.systemUTC());
@@ -87,7 +92,7 @@ final class SettingsFixture {
 
     SettingsPages pages() {
         return new SettingsPages(login, accesses, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").products(products).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++);
+                .notices(NoticeSettings.get(), "").products(products).daily(daily, () -> new BackgroundModel.Quote("demo/schnell", ModelPrice.UNKNOWN, 0.8, "")).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++);
     }
 
     /** A broker nobody logs in to. */
