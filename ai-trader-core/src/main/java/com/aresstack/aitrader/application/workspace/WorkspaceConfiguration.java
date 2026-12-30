@@ -1,5 +1,8 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.InstrumentMasterData;
+import com.aresstack.aitrader.domain.Instrument;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,7 +24,8 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
      * @param placement tool slot the panel sits in; null means the central area
      * @param open      whether a slot panel is the one shown in its slot; ignored for the centre
      * @param minimized whether a central window is parked in the status bar; ignored for slots
-     * @param selection the instrument of an independent panel; null for a linked or empty panel.
+     * @param selection the panel's own instrument: the one an unlinked panel shows, or the one a linked
+     *                  panel had last and goes back to when it is unlinked; null when it never had one.
      *                  Panel ids are assigned anew on every load, so the reference travels with the panel.
      */
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -45,7 +49,6 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             group = PanelState.isOwnGroup(group) ? null : group;
             // Briefly released private chart groups ("panel:<id>") load as an unlinked window.
             if (group != null && group.startsWith("panel:")) group = null;
-            selection = group == null || PINNED.equals(group) ? selection : null;
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -78,11 +81,34 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
         }
     }
 
-    /** Enough to restore a selection without storing provider payloads. */
-    public record SelectionReference(String instrumentId, String instrumentName, String listingId) {
+    /**
+     * Enough to restore a selection without storing provider payloads.
+     *
+     * @param symbol the provider's symbol, so that a window has its title before the login; empty when unknown
+     * @param wkn    the German number for the same purpose; empty when unknown
+     */
+    public record SelectionReference(String instrumentId, String instrumentName, String listingId, String symbol, String wkn) {
         public SelectionReference {
             Objects.requireNonNull(instrumentId, "instrumentId");
             instrumentName = instrumentName == null ? instrumentId : instrumentName;
+            symbol = symbol == null ? "" : symbol.strip();
+            wkn = wkn == null ? "" : wkn.strip();
+        }
+
+        public SelectionReference(String instrumentId, String instrumentName, String listingId) {
+            this(instrumentId, instrumentName, listingId, "", "");
+        }
+
+        public static SelectionReference of(Selection selection) {
+            Instrument instrument = selection.instrument();
+            return new SelectionReference(instrument.id(), instrument.name(),
+                    selection.listing() == null ? null : selection.listing().id().value(), instrument.symbol(), instrument.wkn());
+        }
+
+        /** The instrument as far as it is known without the provider: enough to name it, not to trade it. */
+        public Instrument instrument() {
+            return InstrumentMasterData.withIsinFromId(new Instrument(instrumentId, instrumentName, "", "", "", wkn, null,
+                    List.of(), symbol, ""));
         }
     }
 
@@ -105,13 +131,15 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
      */
     public static WorkspaceConfiguration capture(WorkspaceState state, Map<String, SelectionReference> pending) {
         Map<String, SelectionReference> known = new LinkedHashMap<>(pending == null ? Map.of() : pending);
-        state.selections().forEach((group, selection) -> known.put(group, reference(selection)));
+        state.selections().forEach((group, selection) -> known.put(group, SelectionReference.of(selection)));
         List<PanelConfiguration> panels = new ArrayList<>();
         for (PanelState panel : state.panels()) {
             String slot = state.tools().slotOf(panel.panelId()).orElse(null);
-            SelectionReference own = panel.linked() ? null : known.get(PanelState.ownGroup(panel.panelId()));
-            // A side window with its own instrument was pinned by the user; mark it so it stays pinned.
-            String group = slot != null && own != null && panel.kind().instrumentBound() ? PanelConfiguration.PINNED : panel.group();
+            // Also for a linked window: it goes back to this instrument when it is unlinked.
+            SelectionReference own = known.get(PanelState.ownGroup(panel.panelId()));
+            // An unlinked side window needs a mark: in older files such a window follows the focus.
+            boolean unlinked = slot != null && !panel.linked() && own != null && panel.kind().instrumentBound();
+            String group = unlinked ? PanelConfiguration.PINNED : panel.group();
             panels.add(new PanelConfiguration(panel.kind(), group, panel.settings(), panel.row(), panel.column(),
                     panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own));
         }
@@ -121,11 +149,6 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             if (!PanelState.isOwnGroup(group)) selections.put(group, reference);
         });
         return new WorkspaceConfiguration(state.perspectiveId(), state.name(), state.tools(), panels, selections);
-    }
-
-    private static SelectionReference reference(Selection selection) {
-        return new SelectionReference(selection.instrument().id(), selection.instrument().name(),
-                selection.listing() == null ? null : selection.listing().id().value());
     }
 
     public WorkspaceConfiguration withIdAndName(String newId, String newName) {

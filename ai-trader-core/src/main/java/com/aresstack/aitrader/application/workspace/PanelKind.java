@@ -115,8 +115,8 @@ public enum PanelKind {
     }
 
     /**
-     * Kinds that show one instrument: they start without one when opened fresh, offer a compact
-     * instrument search and accept instruments dropped from watchlists, searches and finders.
+     * Kinds that show one instrument. Their windows name it in the title, accept another one by search or
+     * drop, can be linked, and the linked windows follow them while they have the focus.
      */
     public boolean instrumentBound() {
         return switch (this) {
@@ -124,6 +124,14 @@ public enum PanelKind {
                  FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Whether a new window of this kind keeps the instrument it was opened with instead of following the
+     * window with the focus. Charts do: several of them stand side by side for different instruments.
+     */
+    public boolean keepsInstrument() {
+        return this == CHART || this == TIMEFRAMES;
     }
 
     /**

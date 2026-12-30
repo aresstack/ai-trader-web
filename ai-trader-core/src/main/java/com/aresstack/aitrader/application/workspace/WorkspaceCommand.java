@@ -81,8 +81,8 @@ public sealed interface WorkspaceCommand {
     }
 
     /**
-     * Give one panel an instrument, e.g. after a drag-and-drop or a choice in its own search.
-     * Only that panel changes, or the group it is explicitly linked to; nothing else follows.
+     * Give one panel an instrument, e.g. after a drag-and-drop or a choice in its own search. A window that
+     * followed the one with the focus is unlinked by it; a window with a colour changes the whole colour.
      */
     record AssignInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId)
             implements WorkspaceCommand {
@@ -167,11 +167,18 @@ public sealed interface WorkspaceCommand {
     record MinimizePanel(String panelId, boolean minimized) implements WorkspaceCommand { }
 
     /**
-     * Follow a shared selection group, or none; the panel instance stays where it is. Linking to
-     * a group without a selection carries the panel's instrument over; unlinking keeps the
-     * group's instrument as the panel's own.
+     * Link a window to the one with the focus ({@link WorkspaceState#FOCUS_GROUP}), to a colour
+     * ({@link ColourGroup#id()}), or to none. The first window of a colour gives it its instrument, the
+     * others take the colour's. Without a link ({@code group == null}) the window goes back to the last
+     * instrument of its own; one that never had any keeps what it shows. The window stays where it is.
+     *
+     * @param keepShown unlinking keeps the instrument shown now, also when the window remembers one of its own
      */
-    record LinkPanel(String panelId, String group) implements WorkspaceCommand { }
+    record LinkPanel(String panelId, String group, boolean keepShown) implements WorkspaceCommand {
+        public LinkPanel(String panelId, String group) {
+            this(panelId, group, false);
+        }
+    }
 
     /** Bring a panel window to the front. */
     record FocusPanel(String panelId) implements WorkspaceCommand { }

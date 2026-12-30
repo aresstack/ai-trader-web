@@ -69,13 +69,13 @@ public final class Perspectives implements AutoCloseable {
 
     public synchronized List<WorkspaceConfiguration> perspectives() {
         List<WorkspaceConfiguration> result = new ArrayList<>();
-        for (Workspace workspace : workspaces.values()) {
-            WorkspaceState state = workspace.state();
-            // References still being resolved after a load must not be lost by a save in between.
-            Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(state.perspectiveId());
-            result.add(WorkspaceConfiguration.capture(state, pending == null ? Map.of() : pending));
-        }
+        for (Workspace workspace : workspaces.values()) result.add(capture(workspace.state()));
         return result;
+    }
+
+    /** What is stored of a perspective; references still being resolved after a load are part of it. */
+    private WorkspaceConfiguration capture(WorkspaceState state) {
+        return WorkspaceConfiguration.capture(state, pendingSelections(state.perspectiveId()));
     }
 
     public synchronized List<String> ids() {
@@ -143,7 +143,7 @@ public final class Perspectives implements AutoCloseable {
     public synchronized String duplicate(String perspectiveId) {
         Workspace source = workspaces.get(perspectiveId);
         if (source == null) throw new IllegalArgumentException("Perspektive nicht gefunden: " + perspectiveId);
-        WorkspaceConfiguration copy = WorkspaceConfiguration.capture(source.state());
+        WorkspaceConfiguration copy = capture(source.state());
         String id = uniqueId(copy.name() + " Kopie");
         int index = new ArrayList<>(workspaces.keySet()).indexOf(perspectiveId) + 1;
         add(copy.withIdAndName(id, copy.name() + " (Kopie)"), index, true);
@@ -226,6 +226,13 @@ public final class Perspectives implements AutoCloseable {
         return pending == null ? Optional.empty() : Optional.ofNullable(pending.get(group));
     }
 
+    /** A window or group waits for this instrument from now on, e.g. because it was linked before the login. */
+    public synchronized void awaitSelection(String perspectiveId, String group, WorkspaceConfiguration.SelectionReference reference) {
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>(pendingSelections(perspectiveId));
+        pending.put(group, reference);
+        pendingSelections.put(perspectiveId, pending);
+    }
+
     /** The reference is resolved, replaced by another choice, or its window is gone. */
     public synchronized void settlePendingSelection(String perspectiveId, String group) {
         Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(perspectiveId);
@@ -240,35 +247,44 @@ public final class Perspectives implements AutoCloseable {
      * A chart window in the central area that has no instrument and none to wait for. Such a window
      * is not opened: an empty centre stays empty until the user opens an instrument.
      */
-    private static boolean emptyChart(WorkspaceConfiguration configuration, WorkspaceConfiguration.PanelConfiguration panel) {
+    private static boolean emptyChart(WorkspaceConfiguration.PanelConfiguration panel, String group, boolean own, java.util.Set<String> stored) {
         if (panel.kind() != PanelKind.CHART || !panel.inCenter()) return false;
-        return panel.group() == null ? panel.selection() == null : !configuration.selections().containsKey(panel.group());
+        if (group == null) return !own;
+        // While nothing leads, the followers show what was picked last in a list.
+        return !stored.contains(group)
+                && !(WorkspaceState.FOCUS_GROUP.equals(group) && stored.contains(WorkspaceState.DEFAULT_GROUP));
     }
 
     /**
-     * Instrument windows in the side slots follow the focused central window, unless the user pinned
-     * one to its own instrument or linked it to group B or C. Templates and older files linked them to
-     * group A or left them unlinked; both now follow the focus.
+     * The link of a stored window. Templates and files from before the colours need a translation: their
+     * windows of group A follow the focus now, only a chart keeps the instrument the group had as its own;
+     * a side window without a mark follows the focus as well, and so does one that never got an instrument.
      */
-    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
-        String group = panel.group();
+    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel, java.util.Set<String> stored) {
+        String group = ColourGroup.current(panel.group());
         if (WorkspaceConfiguration.PanelConfiguration.PINNED.equals(group)) return null;
-        boolean sideInstrument = !panel.inCenter() && panel.kind().instrumentBound();
-        if (sideInstrument && (group == null || WorkspaceState.DEFAULT_GROUP.equals(group))) return WorkspaceState.FOCUS_GROUP;
-        return group;
+        if (!panel.kind().instrumentBound()) return group;
+        if (group == null) return panel.inCenter() && panel.selection() != null ? null : WorkspaceState.FOCUS_GROUP;
+        if (!WorkspaceState.DEFAULT_GROUP.equals(group)) return group;
+        return panel.inCenter() && panel.kind().keepsInstrument() && stored.contains(group) ? null : WorkspaceState.FOCUS_GROUP;
     }
 
     private void add(WorkspaceConfiguration configuration, int index, boolean announce) {
         List<PanelState> panels = new ArrayList<>();
         ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
                 configuration.tools().topShares());
-        Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>(configuration.selections());
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>();
+        configuration.selections().forEach((group, reference) -> pending.put(ColourGroup.current(group), reference));
+        java.util.Set<String> stored = java.util.Set.copyOf(pending.keySet());
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
-            if (emptyChart(configuration, panel)) continue;
+            String group = loadedGroup(panel, stored);
+            // A chart that was linked to group A keeps the instrument of the group as its own.
+            WorkspaceConfiguration.SelectionReference own = group == null && WorkspaceState.DEFAULT_GROUP.equals(panel.group())
+                    ? pending.get(WorkspaceState.DEFAULT_GROUP) : panel.selection();
+            if (emptyChart(panel, group, own != null, stored)) continue;
             String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
-            String group = loadedGroup(panel);
-            // Panel ids are new on every load: an independent panel's instrument moves to its new key.
-            if (group == null && panel.selection() != null) pending.put(PanelState.ownGroup(id), panel.selection());
+            // Panel ids are new on every load: a panel's own instrument moves to its new key.
+            if (own != null) pending.put(PanelState.ownGroup(id), own);
             panels.add(new PanelState(id, panel.kind(), group, panel.settings(), panel.row(), panel.column(),
                     false, panel.bounds(), panel.maximized(), panel.minimized()));
             if (!panel.inCenter()) {
@@ -292,7 +308,7 @@ public final class Perspectives implements AutoCloseable {
     }
 
     private Optional<WorkspaceConfiguration> stored(String id) {
-        return workspace(id).map(workspace -> WorkspaceConfiguration.capture(workspace.state()));
+        return workspace(id).map(workspace -> capture(workspace.state()));
     }
 
     private Workspace require(String perspectiveId) {

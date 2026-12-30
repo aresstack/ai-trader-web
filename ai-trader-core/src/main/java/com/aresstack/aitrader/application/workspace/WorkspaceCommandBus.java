@@ -43,8 +43,8 @@ public final class WorkspaceCommandBus implements CommandBus {
     private com.aresstack.aitrader.application.profiles.IndicatorProfiles indicatorProfiles;
     private final Map<String, AtomicLong> selectionSequence = new ConcurrentHashMap<>();
     private final AtomicLong panelIds = new AtomicLong();
-    /** Per perspective: the selection key of the instrument the user worked with last (focus instrument). */
-    private final Map<String, String> focusGroups = new ConcurrentHashMap<>();
+    /** Which window has the focus and therefore leads the linked ones. */
+    private final ActiveWindows activeWindows = new ActiveWindows();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
 
     public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
@@ -128,11 +128,21 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private CommandResult handle(WorkspaceCommand command) {
+        Workspace before = workspace();
+        Map<String, Selection> colours = colours(before.state());
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
         rememberFocus(command, result);
-        followFocus(workspace());
-        return CommandResult.ok(workspace().state(), result.reference());
+        Workspace shown = workspace();
+        if (command instanceof ActivatePerspective || command instanceof CreatePerspective || command instanceof ClosePerspective) {
+            if (shown != before) takeAlong(before, shown);
+            if (command instanceof ClosePerspective close) activeWindows.forget(close.perspectiveId());
+        }
+        boolean picked = command instanceof SelectInstrument select && WorkspaceState.DEFAULT_GROUP.equals(select.group())
+                || command instanceof SelectListing choice && WorkspaceState.DEFAULT_GROUP.equals(choice.group());
+        followFocus(shown, picked);
+        if (shown == before) spreadColours(shown, colours);
+        return CommandResult.ok(shown.state(), result.reference());
     }
 
     private CommandResult dispatch(WorkspaceCommand command) {
@@ -196,26 +206,32 @@ public final class WorkspaceCommandBus implements CommandBus {
     // ── Selection ──────────────────────────────────────────────
 
     private CommandResult selectInstrument(Workspace workspace, SelectInstrument command) {
-        String key = sequenceKey(workspace, command.group());
-        long sequence = nextSequence(key);
+        return selectInstrument(workspace, command, nextSequence(sequenceKey(workspace, command.group())));
+    }
+
+    /** @param sequence the claim on the group taken when the choice was made; a newer one wins */
+    private CommandResult selectInstrument(Workspace workspace, SelectInstrument command, long sequence) {
         Instrument instrument = command.instrument() != null ? completeMasterData(command.instrument())
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
             return failSelection(workspace, command.group(), "Instrument nicht gefunden: " + command.instrumentId());
         }
-        Listing listing = command.listing();
-        if (listing == null) listing = chooseListing(instrument).orElse(null);
-        if (isStale(key, sequence)) return CommandResult.ok(workspace.state());
+        Listing listing = command.listing() != null ? command.listing() : chooseListing(instrument).orElse(null);
+        String key = sequenceKey(workspace, command.group());
         Selection selection = new Selection(instrument, listing);
         WorkspaceState next = workspace.update(current -> {
+            // Checked together with the change, so an older choice never overwrites a newer one.
+            if (isStale(key, sequence)) return Workspace.Transition.unchanged(current);
             WorkspaceState updated = current.withSelection(command.group(), selection);
             return new Workspace.Transition(updated, List.of(
                     new InstrumentSelected(updated.version(), command.group(), selection, command.sourcePanelId())));
         });
-        if (listing == null) {
-            return CommandResult.failed(next, "Kein Handelsplatz für " + instrument.name() + " verfügbar.");
-        }
+        if (listing == null && !isStale(key, sequence)) return CommandResult.failed(next, noVenue(instrument));
         return CommandResult.ok(next);
+    }
+
+    private static String noVenue(Instrument instrument) {
+        return "Kein Handelsplatz für " + instrument.name() + " verfügbar.";
     }
 
     private CommandResult selectListing(Workspace workspace, SelectListing command) {
@@ -246,111 +262,201 @@ public final class WorkspaceCommandBus implements CommandBus {
         }));
     }
 
-    /** A drop or a panel's own search: the panel's own key, or the group it is explicitly linked to. */
+    /**
+     * A drop or a choice in the window's title. In an unlinked window it replaces the window's own instrument, in
+     * a window with a colour that of the whole colour. A window that follows another one is unlinked by it.
+     */
     private CommandResult assignInstrument(Workspace workspace, AssignInstrument command) {
-        Optional<PanelState> panel = workspace.state().panel(command.panelId());
-        if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.panelId());
-        // A side window that follows the focus is pinned by a deliberate choice: only it changes.
-        boolean pin = panel.get().followsFocus();
-        if (pin) linkPanel(workspace, new LinkPanel(command.panelId(), null));
-        PanelState target = workspace.state().panel(command.panelId()).orElseThrow();
-        CommandResult result = selectInstrument(workspace, new SelectInstrument(target.selectionGroup(),
-                command.instrument(), command.listing(), command.instrumentId(), null));
-        if (!result.ok() && pin) linkPanel(workspace, new LinkPanel(command.panelId(), WorkspaceState.FOCUS_GROUP));
-        return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
-    }
-
-    /**
-     * Keep the focus group on the instrument of the focused central window, so every side window
-     * that follows the focus shows it. Before the user focused a window in this session, the last
-     * central window with an instrument stands in, unless the focus group has its own already.
-     */
-    private void followFocus(Workspace workspace) {
-        WorkspaceState state = workspace.state();
-        String key = focusGroups.get(state.perspectiveId());
-        List<PanelState> central = state.panels().stream()
-                .filter(panel -> panel.kind().instrumentBound() && state.inCenter(panel.panelId())).toList();
-        Optional<Selection> focused;
-        if (key != null && central.stream().anyMatch(panel -> key.equals(panel.selectionGroup()))) {
-            focused = state.selection(key);
-        } else if (key == null && state.selection(WorkspaceState.FOCUS_GROUP).isEmpty()
-                && perspectives.pendingSelection(state.perspectiveId(), WorkspaceState.FOCUS_GROUP).isEmpty()) {
-            focused = central.stream().map(panel -> state.selection(panel.selectionGroup()))
-                    .flatMap(Optional::stream).reduce((first, last) -> last);
-        } else {
-            focused = Optional.empty();
+        PanelState panel = workspace.state().panel(command.panelId()).orElse(null);
+        if (panel == null) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.panelId());
+        if (!panel.followsFocus()) {
+            CommandResult result = selectInstrument(workspace, new SelectInstrument(panel.selectionGroup(),
+                    command.instrument(), command.listing(), command.instrumentId(), null));
+            return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
         }
-        if (focused.isEmpty() || focused.equals(state.selection(WorkspaceState.FOCUS_GROUP))) return;
-        selectInstrument(workspace, new SelectInstrument(WorkspaceState.FOCUS_GROUP, focused.get().instrument(),
-                focused.get().listing(), null, null));
+        String own = PanelState.ownGroup(panel.panelId());
+        String key = sequenceKey(workspace, own);
+        long sequence = nextSequence(key);
+        Instrument instrument = command.instrument() != null ? completeMasterData(command.instrument())
+                : resolveInstrument(command.instrumentId()).orElse(null);
+        if (instrument == null) {
+            return failSelection(workspace, panel.group(), "Instrument nicht gefunden: " + command.instrumentId());
+        }
+        Listing listing = command.listing() != null ? command.listing() : chooseListing(instrument).orElse(null);
+        // What the window shows and what it remembers stay as they are when the choice cannot be shown.
+        if (listing == null) return CommandResult.failed(workspace.state(), noVenue(instrument));
+        Selection selection = new Selection(instrument, listing);
+        WorkspaceState next = workspace.update(current -> {
+            PanelState existing = current.panel(panel.panelId()).orElse(null);
+            if (existing == null || isStale(key, sequence)) return Workspace.Transition.unchanged(current);
+            PanelState changed = existing.withGroup(null);
+            WorkspaceState updated = current.withSelection(own, selection).withPanel(changed);
+            return new Workspace.Transition(updated, List.of(
+                    new InstrumentSelected(updated.version(), own, selection, null),
+                    new PanelConfigured(updated.version(), changed)));
+        });
+        perspectives.settlePendingSelection(next.perspectiveId(), own);
+        return CommandResult.ok(next, command.panelId());
     }
 
     /**
-     * A window that arrives in a side slot follows the focus; one that leaves for the centre keeps
-     * the instrument it shows as its own.
+     * Show the instrument of the leading window in the ones that follow it.
+     *
+     * @param picked the user just picked an instrument in a list; it reaches the followers while no window leads
      */
-    private void placeFollower(Workspace workspace, String panelId) {
-        WorkspaceState state = workspace.state();
-        Optional<PanelState> panel = state.panel(panelId);
-        if (panel.isEmpty() || !panel.get().kind().instrumentBound()) return;
-        boolean side = !state.inCenter(panelId);
-        if (side && !panel.get().followsFocus() && (!panel.get().linked() || WorkspaceState.DEFAULT_GROUP.equals(panel.get().group()))) {
-            linkPanel(workspace, new LinkPanel(panelId, WorkspaceState.FOCUS_GROUP));
-        } else if (!side && panel.get().followsFocus()) {
-            linkPanel(workspace, new LinkPanel(panelId, null));
+    private void followFocus(Workspace workspace, boolean picked) {
+        java.util.Set<String> waiting = perspectives.pendingSelections(workspace.state().perspectiveId()).keySet();
+        Selection selection;
+        long sequence;
+        // One step: of two commands at a time the one that saw the newer state also has the newer claim.
+        synchronized (activeWindows) {
+            Optional<Selection> handed = activeWindows.handOver(workspace.state(), picked, waiting);
+            if (handed.isEmpty()) return;
+            selection = handed.get();
+            sequence = nextSequence(sequenceKey(workspace, WorkspaceState.FOCUS_GROUP));
+        }
+        selectInstrument(workspace, new SelectInstrument(WorkspaceState.FOCUS_GROUP, selection.instrument(),
+                selection.listing(), null, null), sequence);
+    }
+
+    /**
+     * The user changes the perspective: a colour goes on showing what it showed, and where no window leads,
+     * the instrument in focus comes along.
+     */
+    private void takeAlong(Workspace from, Workspace to) {
+        WorkspaceState left = from.state();
+        for (ColourGroup colour : ColourGroup.values()) {
+            if (left.panelsInGroup(colour.id()).isEmpty() || to.state().panelsInGroup(colour.id()).isEmpty()) continue;
+            left.selection(colour.id()).ifPresent(selection -> showInColour(to, colour, selection));
+        }
+        // First what the perspective shows by itself, so that the instrument brought along is the newer one.
+        followFocus(to, false);
+        WorkspaceState entered = to.state();
+        String id = entered.perspectiveId();
+        if (activeWindows.leader(entered, perspectives.pendingSelections(id).keySet()).isPresent()) return;
+        Selection brought = activeWindows.inFocus(left).orElse(null);
+        if (brought == null) return;
+        if (!brought.equals(entered.selection(WorkspaceState.FOCUS_GROUP).orElse(null))) {
+            selectInstrument(to, new SelectInstrument(WorkspaceState.FOCUS_GROUP, brought.instrument(), brought.listing(), null, null));
+        }
+        activeWindows.arrived(id);
+    }
+
+    private static Map<String, Selection> colours(WorkspaceState state) {
+        Map<String, Selection> result = new java.util.HashMap<>();
+        for (ColourGroup colour : ColourGroup.values()) {
+            state.selection(colour.id()).ifPresent(selection -> result.put(colour.id(), selection));
+        }
+        return result;
+    }
+
+    /** A colour means the same instrument everywhere: a change also reaches its windows in other perspectives. */
+    private void spreadColours(Workspace changed, Map<String, Selection> before) {
+        WorkspaceState state = changed.state();
+        for (ColourGroup colour : ColourGroup.values()) {
+            Selection selection = state.selection(colour.id()).orElse(null);
+            if (selection == null || selection.equals(before.get(colour.id()))) continue;
+            for (String id : perspectives.ids()) {
+                perspectives.workspace(id).filter(other -> other != changed
+                        && !other.state().panelsInGroup(colour.id()).isEmpty()).ifPresent(other -> showInColour(other, colour, selection));
+            }
         }
     }
 
+    private void showInColour(Workspace workspace, ColourGroup colour, Selection selection) {
+        if (selection.equals(workspace.state().selection(colour.id()).orElse(null))) return;
+        selectInstrument(workspace, new SelectInstrument(colour.id(), selection.instrument(), selection.listing(), null, null));
+    }
+
     /**
-     * A fresh instrument window (menu, shortcut) starts with the instrument in focus: the one of the
-     * window the user worked in last, else the main group's. It stays unlinked and can be changed by
-     * search or drop; only without any instrument in focus does it start empty.
+     * What a colour shows in any perspective; empty for a colour that is free, because no window but the given
+     * one wears it. A menu names it, and a window that takes the colour takes this instrument.
+     */
+    public Optional<Instrument> instrumentOf(ColourGroup colour, String exceptPanelId) {
+        for (Workspace workspace : wearing(colour, exceptPanelId)) {
+            WorkspaceState state = workspace.state();
+            Optional<Instrument> shown = state.selection(colour.id()).map(Selection::instrument)
+                    .or(() -> perspectives.pendingSelection(state.perspectiveId(), colour.id()).map(SelectionReference::instrument));
+            if (shown.isPresent()) return shown;
+        }
+        return Optional.empty();
+    }
+
+    /** The perspectives with a window of the colour, the active one first. */
+    private List<Workspace> wearing(ColourGroup colour, String exceptPanelId) {
+        List<Workspace> result = new ArrayList<>();
+        Workspace shown = workspace();
+        result.add(shown);
+        for (String id : perspectives.ids()) perspectives.workspace(id).filter(other -> other != shown).ifPresent(result::add);
+        result.removeIf(workspace -> workspace.state().panelsInGroup(colour.id()).stream()
+                .allMatch(panel -> panel.panelId().equals(exceptPanelId)));
+        return result;
+    }
+
+    /**
+     * A fresh instrument window (menu, shortcut). A chart starts with the instrument in focus as its own,
+     * because several of them stand side by side for different instruments. Any other window follows the one
+     * with the focus, unless that would only repeat what a window of its kind shows already, or the user has
+     * just picked another instrument in a list.
      */
     private CommandResult openPanelWithFocus(Workspace workspace, OpenPanel command) {
-        CommandResult opened = openPanelWithFocusUnplaced(workspace, command);
-        if (opened.ok() && opened.reference() != null) placeFollower(workspace, opened.reference());
-        return opened;
-    }
-
-    private CommandResult openPanelWithFocusUnplaced(Workspace workspace, OpenPanel command) {
         if (command.group() != null || command.focusExisting() || !command.kind().instrumentBound()) {
             return openPanel(workspace, command);
         }
-        Optional<Selection> focus = focusSelection(workspace.state());
-        if (focus.isEmpty()) {
+        WorkspaceState state = workspace.state();
+        Selection focus = activeWindows.inFocus(state).orElse(null);
+        if (focus == null && command.kind() == PanelKind.CHART) {
             // A chart is opened for an instrument; an empty chart window is not offered.
-            if (command.kind() == PanelKind.CHART) {
-                return CommandResult.failed(workspace.state(),
-                        "Kein Instrument gewählt. Ein Chart öffnet sich per Doppelklick in der Watchlist oder über die Suche.");
-            }
-            return openPanel(workspace, command);
+            return CommandResult.failed(state,
+                    "Kein Instrument gewählt. Ein Chart öffnet sich per Doppelklick in der Watchlist oder über die Suche.");
         }
-        return openInstrumentPanel(workspace, new OpenInstrumentPanel(command.kind(), focus.get().instrument(),
-                focus.get().listing(), null));
+        boolean repeats = state.panels().stream().anyMatch(panel -> panel.kind() == command.kind() && panel.followsFocus());
+        boolean other = focus != null && state.selection(WorkspaceState.FOCUS_GROUP)
+                .filter(followed -> !followed.instrument().sameAs(focus.instrument())).isPresent();
+        if (focus != null && (command.kind().keepsInstrument() || repeats || other)) {
+            return openInstrumentPanel(workspace, new OpenInstrumentPanel(command.kind(), focus.instrument(), focus.listing(), null));
+        }
+        return openPanel(workspace, new OpenPanel(command.kind(), WorkspaceState.FOCUS_GROUP, command.settings(), false));
     }
 
     /** The instrument in focus of a perspective, if any. */
     public Optional<Selection> focusSelection(WorkspaceState state) {
-        String group = focusGroups.get(state.perspectiveId());
-        return Optional.ofNullable(group).flatMap(state::selection)
-                .or(() -> state.selection(WorkspaceState.DEFAULT_GROUP));
+        return activeWindows.inFocus(state);
     }
 
+    /** The window the linked ones follow at the moment, if any leads. */
+    public Optional<PanelState> leadingWindow(WorkspaceState state) {
+        return activeWindows.leader(state, perspectives.pendingSelections(state.perspectiveId()).keySet());
+    }
+
+    /**
+     * Keep in mind which window and which instrument the user worked with. Showing a side window by its button
+     * does not count, a click into it does: only then the user turned to its instrument.
+     */
     private void rememberFocus(WorkspaceCommand command, CommandResult result) {
         WorkspaceState state = result.state();
-        String group = switch (command) {
-            case SelectInstrument select -> select.group();
-            case SelectListing select -> select.group();
-            case AssignInstrument assign -> state.panel(assign.panelId()).map(PanelState::selectionGroup).orElse(null);
-            case OpenInstrumentPanel open -> result.reference() == null ? null : PanelState.ownGroup(result.reference());
-            case OpenPanel open -> state.panel(String.valueOf(result.reference()))
-                    .filter(panel -> panel.kind().instrumentBound()).map(PanelState::selectionGroup).orElse(null);
-            case FocusPanel focus -> state.panel(focus.panelId()).filter(panel -> panel.kind().instrumentBound())
-                    .map(PanelState::selectionGroup).orElse(null);
-            default -> null;
-        };
-        // Only a window that shows an instrument moves the focus; an empty one keeps the last instrument.
-        if (group != null && state.selection(group).isPresent()) focusGroups.put(state.perspectiveId(), group);
+        switch (command) {
+            case SelectInstrument select -> activeWindows.worked(state, select.group(), select.sourcePanelId());
+            case SelectListing select -> activeWindows.worked(state, select.group(), select.sourcePanelId());
+            case AssignInstrument assign -> workedIn(state, assign.panelId());
+            case OpenInstrumentPanel open -> workedIn(state, result.reference());
+            case OpenPanel open -> workedIn(state, result.reference());
+            case FocusPanel focus -> workedIn(state, focus.panelId());
+            case MinimizePanel minimize when !minimize.minimized() -> workedIn(state, minimize.panelId());
+            case MoveTool move -> workedInCentre(state, move.toolId());
+            case ShowTool show when show.visible() -> workedInCentre(state, show.toolId());
+            default -> { }
+        }
+    }
+
+    private void workedInCentre(WorkspaceState state, String reference) {
+        resolvePanel(state, reference).map(PanelState::panelId).filter(state::inCenter).ifPresent(id -> workedIn(state, id));
+    }
+
+    private void workedIn(WorkspaceState state, String panelId) {
+        if (panelId == null) return;
+        state.panel(panelId).filter(panel -> panel.kind().instrumentBound())
+                .ifPresent(panel -> activeWindows.worked(state, panel.selectionGroup(), panelId));
     }
 
     /** A new independent window that starts with the given instrument; no other window changes. */
@@ -434,13 +540,16 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (workspace == null) return;
         perspectives.pendingSelections(perspectiveId).forEach((group, reference) -> {
             WorkspaceState state = workspace.state();
-            boolean windowGone = PanelState.isOwnGroup(group)
-                    && state.panels().stream().noneMatch(panel -> group.equals(panel.selectionGroup()));
+            Optional<PanelState> window = state.panels().stream()
+                    .filter(panel -> group.equals(PanelState.ownGroup(panel.panelId()))).findFirst();
+            boolean windowGone = PanelState.isOwnGroup(group) && window.isEmpty();
             // A choice made in the meantime wins over the stored one.
             if (windowGone || state.selection(group).isPresent()) {
                 perspectives.settlePendingSelection(perspectiveId, group);
                 return;
             }
+            // A linked window only remembers its own instrument; it is looked up when the window goes back to it.
+            if (window.filter(PanelState::linked).isPresent()) return;
             // Without a session the lookup can only fail; wait for the login instead of reporting that.
             if (connectionState != ConnectionState.CONNECTED) return;
             try {
@@ -454,10 +563,32 @@ public final class WorkspaceCommandBus implements CommandBus {
                 failSelection(workspace, group, message(failure));
             }
         });
-        followFocus(workspace);
+        followFocus(workspace, false);
     }
 
     // ── Panels ─────────────────────────────────────────────────
+
+    /**
+     * The group a window of this kind is linked to when {@code group} is asked for. Group A holds what was
+     * picked in a list; a window that shows an instrument follows the one with the focus instead.
+     */
+    private static String linkOf(PanelKind kind, String group) {
+        if (group == null || group.isBlank() || PanelState.isOwnGroup(group)) return null;
+        String current = ColourGroup.current(group);
+        return kind.instrumentBound() && WorkspaceState.DEFAULT_GROUP.equals(current) ? WorkspaceState.FOCUS_GROUP : current;
+    }
+
+    /**
+     * The open panel that is the view a group asks for: one linked to it. The main view, the one of a plain
+     * open, is also shown by a window with an instrument of its own, and if need be by one with a colour.
+     */
+    private static Optional<PanelState> existingView(WorkspaceState state, PanelKind kind, String group) {
+        List<PanelState> candidates = state.panels().stream().filter(panel -> panel.kind() == kind).toList();
+        Optional<PanelState> linked = candidates.stream().filter(panel -> Objects.equals(panel.group(), group)).findFirst();
+        if (!WorkspaceState.DEFAULT_GROUP.equals(group) && !WorkspaceState.FOCUS_GROUP.equals(group)) return linked;
+        return linked.or(() -> candidates.stream().filter(panel -> !panel.linked()).findFirst())
+                .or(() -> candidates.stream().filter(panel -> panel.colour().isPresent()).findFirst());
+    }
 
     /**
      * Open a panel or bring the existing one forward. Single-instance kinds are matched by kind
@@ -466,22 +597,12 @@ public final class WorkspaceCommandBus implements CommandBus {
      * window is focused. The first panel of a side kind goes to its default slot; additional
      * instances open as windows in the centre.
      */
-    /**
-     * Whether an open panel is the view a group asks for. Group A stands for the main view, which
-     * a side window now shows by following the focus, or a window keeps as its own instrument.
-     */
-    private static boolean sameView(PanelState panel, String group) {
-        if (Objects.equals(panel.group(), group)) return true;
-        return WorkspaceState.DEFAULT_GROUP.equals(group) && (panel.followsFocus() || !panel.linked());
-    }
-
     private CommandResult openPanel(Workspace workspace, OpenPanel command) {
         String[] reference = new String[1];
+        String group = linkOf(command.kind(), command.group());
         WorkspaceState next = workspace.update(current -> {
             Optional<PanelState> existing = command.kind().multiInstance()
-                    ? (command.focusExisting() ? current.panels().stream()
-                            .filter(panel -> panel.kind() == command.kind() && sameView(panel, command.group()))
-                            .findFirst() : Optional.empty())
+                    ? (command.focusExisting() ? existingView(current, command.kind(), group) : Optional.empty())
                     : current.panelOfKind(command.kind());
             if (existing.isPresent()) {
                 String id = existing.get().panelId();
@@ -493,11 +614,11 @@ public final class WorkspaceCommandBus implements CommandBus {
             }
             PanelSettings settings = command.settings();
             if (settings == null && command.kind() == PanelKind.CHART && defaults != null) {
-                settings = defaults.policy().chartDefaults(current.selection(command.group())
+                settings = defaults.policy().chartDefaults(Optional.ofNullable(group).flatMap(current::selection)
                         .map(Selection::instrument).orElse(null));
             }
             if (command.settings() == null && command.kind() == PanelKind.CHART) settings = withDefaultProfile(settings);
-            PanelState panel = new PanelState(newPanelId(command.kind()), command.kind(), command.group(),
+            PanelState panel = new PanelState(newPanelId(command.kind()), command.kind(), group,
                     settings, nextRow(current), 0, false);
             reference[0] = panel.panelId();
             List<PanelState> panels = new ArrayList<>(current.panels());
@@ -543,6 +664,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             }
             return new Workspace.Transition(updated, events);
         });
+        perspectives.settlePendingSelection(next.perspectiveId(), PanelState.ownGroup(panelId));
         return CommandResult.ok(next);
     }
 
@@ -571,19 +693,11 @@ public final class WorkspaceCommandBus implements CommandBus {
         return tools(workspace, tools -> tools.withOpen(id, command.visible()));
     }
 
+    /** Move a window to another place; it stays linked, or unlinked, the way it was. */
     private CommandResult moveTool(Workspace workspace, MoveTool command) {
         Optional<PanelState> panel = resolvePanel(workspace.state(), command.toolId());
         if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
-        boolean wasCentral = workspace.state().inCenter(panel.get().panelId());
-        CommandResult moved = moveToolUnplaced(workspace, command, panel.get().panelId());
-        // Only a change between centre and side changes what the window follows; slot to slot keeps it.
-        if (moved.ok() && wasCentral != workspace.state().inCenter(panel.get().panelId())) {
-            placeFollower(workspace, panel.get().panelId());
-        }
-        return CommandResult.ok(workspace.state(), moved.reference());
-    }
-
-    private CommandResult moveToolUnplaced(Workspace workspace, MoveTool command, String id) {
+        String id = panel.get().panelId();
         // A parked window leaves the status bar whichever way it is moved: into a slot or back
         // into the centre, where it reappears in its previous frame.
         return CommandResult.ok(workspace.update(current -> {
@@ -637,39 +751,76 @@ public final class WorkspaceCommandBus implements CommandBus {
                 new PanelFocused(updated.version(), panelId)));
     }
 
-    /**
-     * Link a panel to a shared group or make it independent again. Linking to a group without a
-     * selection hands the panel's instrument to the group; unlinking keeps the group's instrument
-     * as the panel's own, so the window does not go blank either way.
-     */
+    /** Link a window to the one with the focus or to a colour, or unlink it; see {@link LinkPanel}. */
     private CommandResult linkPanel(Workspace workspace, LinkPanel command) {
-        String target = command.group() == null || command.group().isBlank() || PanelState.isOwnGroup(command.group())
-                ? null : command.group();
+        WorkspaceState state = workspace.state();
+        PanelState panel = state.panel(command.panelId()).orElse(null);
+        if (panel == null) return CommandResult.failed(state, "Panel nicht gefunden: " + command.panelId());
+        String target = linkOf(panel.kind(), command.group());
+        if (Objects.equals(panel.group(), target)) return CommandResult.ok(state);
+        return target == null ? unlink(workspace, panel, command.keepShown()) : link(workspace, panel, target);
+    }
+
+    /** The window shows what its new group shows; its own instrument stays in memory for the way back. */
+    private CommandResult link(Workspace workspace, PanelState panel, String target) {
+        String perspective = workspace.state().perspectiveId();
+        Optional<ColourGroup> colour = ColourGroup.of(target);
+        List<Workspace> wearing = colour.map(worn -> wearing(worn, panel.panelId())).orElse(List.of());
+        // A colour may be worn in another perspective only. What this one still knows of it is then long gone.
+        boolean here = colour.isEmpty() || wearing.contains(workspace);
+        if (!here) perspectives.settlePendingSelection(perspective, target);
+        Optional<Selection> elsewhere = here ? Optional.empty()
+                : wearing.stream().map(other -> other.state().selection(target)).flatMap(Optional::stream).findFirst();
+        Optional<SelectionReference> awaited = here ? perspectives.pendingSelection(perspective, target)
+                : wearing.stream().map(other -> perspectives.pendingSelection(other.state().perspectiveId(), target))
+                        .flatMap(Optional::stream).findFirst();
         WorkspaceState next = workspace.update(current -> {
-            Optional<PanelState> existing = current.panel(command.panelId());
-            if (existing.isEmpty() || Objects.equals(existing.get().group(), target)) return Workspace.Transition.unchanged(current);
-            PanelState panel = existing.get();
-            PanelState changed = panel.withGroup(target);
-            Optional<Selection> shown = current.selection(panel.selectionGroup());
-            String own = PanelState.ownGroup(panel.panelId());
-            WorkspaceState updated = current.withPanel(changed);
-            boolean seeded = false;
-            if (target == null) {
-                if (shown.isPresent()) updated = updated.withSelection(own, shown.get());
-            } else {
-                updated = updated.withoutSelection(own);
-                if (current.selection(target).isEmpty() && shown.isPresent()) {
-                    updated = updated.withSelection(target, shown.get());
-                    seeded = true;
-                }
-            }
+            PanelState existing = current.panel(panel.panelId()).orElse(null);
+            if (existing == null || target.equals(existing.group())) return Workspace.Transition.unchanged(current);
+            PanelState changed = existing.withGroup(target);
+            // The first window of a group brings its instrument along.
+            Selection shown = (here ? current.selection(target) : elsewhere)
+                    .or(() -> awaited.isPresent() ? Optional.empty() : current.selection(existing.selectionGroup())).orElse(null);
+            boolean seeded = shown != null && !shown.equals(current.selection(target).orElse(null));
+            WorkspaceState updated = (shown == null ? current.withoutSelection(target) : current.withSelection(target, shown))
+                    .withPanel(changed);
             List<WorkspaceEvent> events = new ArrayList<>();
+            if (seeded) events.add(new InstrumentSelected(updated.version(), target, shown, null));
             events.add(new PanelConfigured(updated.version(), changed));
-            if (seeded) events.add(new InstrumentSelected(updated.version(), target, shown.get(), null));
             return new Workspace.Transition(updated, events);
         });
-        return next.panel(command.panelId()).isPresent() ? CommandResult.ok(next)
-                : CommandResult.failed(next, "Panel nicht gefunden: " + command.panelId());
+        if (next.selection(target).isEmpty()) {
+            // Before the login nothing is looked up yet: the group waits for its instrument, or for the window's.
+            awaited.or(() -> perspectives.pendingSelection(perspective, panel.selectionGroup()))
+                    .ifPresent(reference -> perspectives.awaitSelection(perspective, target, reference));
+        }
+        return CommandResult.ok(next);
+    }
+
+    /** The window goes back to its own instrument; without one, or when asked to, it keeps what it shows. */
+    private CommandResult unlink(Workspace workspace, PanelState panel, boolean keepShown) {
+        String perspective = workspace.state().perspectiveId();
+        String own = PanelState.ownGroup(panel.panelId());
+        boolean remembered = !keepShown && perspectives.pendingSelection(perspective, own).isPresent();
+        Optional<SelectionReference> awaited = perspectives.pendingSelection(perspective, panel.selectionGroup());
+        WorkspaceState next = workspace.update(current -> {
+            PanelState existing = current.panel(panel.panelId()).orElse(null);
+            if (existing == null || !existing.linked()) return Workspace.Transition.unchanged(current);
+            PanelState changed = existing.withGroup(null);
+            WorkspaceState updated = current.withPanel(changed);
+            Optional<Selection> shown = current.selection(existing.selectionGroup());
+            boolean goesBack = !keepShown && (remembered || current.selection(own).isPresent());
+            if (!goesBack && shown.isPresent()) updated = updated.withSelection(own, shown.get());
+            return new Workspace.Transition(updated, List.of(new PanelConfigured(updated.version(), changed)));
+        });
+        if (remembered) {
+            restoreSelections(perspective);
+        } else if (next.selection(own).isPresent()) {
+            perspectives.settlePendingSelection(perspective, own);
+        } else {
+            awaited.ifPresent(reference -> perspectives.awaitSelection(perspective, own, reference));
+        }
+        return CommandResult.ok(workspace.state());
     }
 
     private CommandResult undockPanel(Workspace workspace, UndockPanel command) {
@@ -678,12 +829,13 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private CommandResult configureChart(Workspace workspace, ConfigureChart command) {
+        String group = linkOf(PanelKind.CHART, command.group());
         WorkspaceState next = workspace.update(current -> {
             List<PanelState> panels = new ArrayList<>();
             List<PanelState> changed = new ArrayList<>();
             for (PanelState panel : current.panels()) {
                 boolean addressed = panel.kind() == PanelKind.CHART && (panel.panelId().equals(command.panelId())
-                        || (command.panelId() == null && Objects.equals(panel.group(), command.group())));
+                        || (command.panelId() == null && Objects.equals(panel.group(), group)));
                 if (addressed && panel.settings() instanceof ChartSettings settings) {
                     PanelState patched = panel.withSettings(patch(settings, command));
                     panels.add(patched);
