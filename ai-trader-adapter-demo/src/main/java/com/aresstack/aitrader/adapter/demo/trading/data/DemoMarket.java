@@ -50,10 +50,12 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     public static final String DELAYED_VENUE = "DEMO-FRA";
     public static final String QUIET_VENUE = "DEMO-TGT";
     public static final String FX_VENUE = "DEMO-FX";
+    /** A venue across the ocean: another time zone, a session that begins in the afternoon here, and trading before and after it. */
+    public static final String US_VENUE = "DEMO-NYS";
     public static final Instrument UNDERLYING = new Instrument("DEMO-A", "Demo Industrie AG", "Demo Xetra", "EUR", "", "DEMOA1",
             BigDecimal.ONE, List.of("XETRA", DELAYED_VENUE, QUIET_VENUE), "DMA", "Aktie");
     public static final Instrument US_UNDERLYING = new Instrument("DEMO-US", "Demo US Corp", "Demo Xetra", "USD", "", "DEMOU1",
-            BigDecimal.ONE, List.of("XETRA"), "DMU", "Aktie");
+            BigDecimal.ONE, List.of("XETRA", US_VENUE), "DMU", "Aktie");
     /** Two shares with almost the same name, for an underlying that cannot be resolved uniquely. */
     public static final Instrument TWIN_A = new Instrument("DEMO-T1", "Demo Zwilling AG St.", "Demo Xetra", "EUR", "", "DEMOT1",
             BigDecimal.ONE, List.of("XETRA"), "DT1", "Aktie");
@@ -70,6 +72,25 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             "Demo Devisen", "USD", BigDecimal.ONE);
 
     private static final ZoneId ZONE = TradingFixtures.ZONE;
+
+    /**
+     * Trading hours of a venue in its own zone. Between {@code early} and {@code open} and between
+     * {@code close} and {@code late} a few pieces change hands around the last regular price.
+     */
+    private record Session(ZoneId zone, LocalTime early, LocalTime open, LocalTime close, LocalTime late) {
+        Instant at(LocalDate day, LocalTime time) {
+            return day.atTime(time).atZone(zone).toInstant();
+        }
+    }
+
+    private static final Session BERLIN_DAY = new Session(ZONE, LocalTime.of(9, 0), LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 30));
+    private static final Session NEW_YORK_DAY = new Session(ZoneId.of("America/New_York"), LocalTime.of(7, 0), LocalTime.of(9, 30),
+            LocalTime.of(16, 0), LocalTime.of(18, 0));
+
+    private static Session session(String exchangeId) {
+        return US_VENUE.equals(exchangeId) ? NEW_YORK_DAY : BERLIN_DAY;
+    }
+
     private static final LocalDate ANCHOR = LocalDate.of(2025, 1, 1);
     private static final List<Instrument> INSTRUMENTS = List.of(UNDERLYING, US_UNDERLYING, TWIN_A, TWIN_B, PRODUCT, SECOND_PRODUCT,
             USD_PRODUCT, TURBO, TWIN_PRODUCT, EURUSD);
@@ -205,6 +226,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             case DELAYED_VENUE -> "Demo Frankfurt";
             case QUIET_VENUE -> "Demo Tradegate";
             case FX_VENUE -> "Demo Devisen";
+            case US_VENUE -> "Demo New York";
             case "NYSE" -> "Demo NYSE";
             case "NASDAQ" -> "Demo Nasdaq";
             default -> "Demo Stuttgart";
@@ -261,16 +283,18 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private MarketDataSnapshot generated(Listing listing) {
         Instant now = clock.instant();
+        Session hours = session(listing.exchangeId());
         Course course = courses.get(listing.instrumentId());
         DemoSession session = course == null ? null : DemoSession.last(course, shapes.get(listing.instrumentId()), now);
-        BigDecimal middle = session == null ? priceAt(listing.instrumentId(), now) : scaled(session.price(now), 2);
+        BigDecimal middle = session == null ? priceAt(listing.instrumentId(), hours, now) : scaled(session.price(now), 2);
         BigDecimal half = new BigDecimal(base(listing.instrumentId())[1]);
         boolean quiet = listing.exchangeId().equals(QUIET_VENUE);
         Instant time = quiet ? now.minus(Duration.ofMinutes(30)) : session != null && now.isAfter(session.closes()) ? session.closes() : now;
         String quality = listing.exchangeId().equals(DELAYED_VENUE) ? "delayed" : "realtime";
         BigDecimal size = BigDecimal.valueOf(5000);
+        // Bid and ask go on; the last trade is one of the session, at night that of the evening before.
         return new MarketDataSnapshot(listing, quality,
-                Optional.of(new MarketDataSnapshot.Quote(middle, BigDecimal.valueOf(100), time)),
+                Optional.of(new MarketDataSnapshot.Quote(middle, BigDecimal.valueOf(100), session == null ? lastTrade(hours, time) : time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.subtract(half), size, time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.add(half), size, time)),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now);
@@ -308,6 +332,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         Instant now = clock.instant();
         Course course = courses.get(listing.instrumentId());
         if (course != null) return DemoSession.candles(course, shapes.get(listing.instrumentId()), request, now);
+        Session session = session(listing.exchangeId());
         LocalDate today = now.atZone(ZONE).toLocalDate();
         LocalDate first = request.startDate().isBefore(ANCHOR) ? ANCHOR : request.startDate();
         Map<LocalDate, BigDecimal[]> days = days(listing.instrumentId(), today);
@@ -316,10 +341,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         for (Map.Entry<LocalDate, BigDecimal[]> day : days.entrySet()) {
             if (day.getKey().isBefore(first)) continue;
             BigDecimal[] ohlc = day.getValue();
-            Instant open = day.getKey().atTime(LocalTime.of(9, 0)).atZone(ZONE).toInstant();
-            Instant close = day.getKey().atTime(LocalTime.of(17, 30)).atZone(ZONE).toInstant();
-            if (open.isAfter(now)) break;
-            if (request.period() == AggregationPeriod.ONE_DAY) {
+            Instant open = session.at(day.getKey(), session.open());
+            Instant close = session.at(day.getKey(), session.close());
+            boolean daily = request.period() == AggregationPeriod.ONE_DAY;
+            if ((daily ? open : session.at(day.getKey(), session.early())).isAfter(now)) break;
+            if (daily) {
                 // The running day shows what has happened so far.
                 BigDecimal last = now.isBefore(close) ? intraday(listing.instrumentId(), ohlc, open, close, now) : ohlc[3];
                 DayShape shape = shapes.get(listing.instrumentId());
@@ -329,8 +355,18 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             }
             // Keep intraday history small: the last ten trading days are enough for every demo.
             if (day.getKey().isBefore(today.minusDays(14))) continue;
-            for (Instant start = open; start.isBefore(close) && !start.isAfter(now); start = start.plus(step)) {
+            Instant late = session.at(day.getKey(), session.late());
+            for (Instant start = session.at(day.getKey(), session.early()); start.isBefore(late) && !start.isAfter(now); start = start.plus(step)) {
+                if (request.start() != null && start.isBefore(request.start())) continue;
                 Instant end = start.plus(step).isAfter(now) ? now : start.plus(step);
+                if (start.isBefore(open) || !start.isBefore(close)) {
+                    // Outside the session: around the opening price before it, around the closing price after it.
+                    BigDecimal anchor = start.isBefore(open) ? ohlc[0] : ohlc[3];
+                    BigDecimal from = outside(listing.instrumentId(), anchor, start);
+                    BigDecimal to = outside(listing.instrumentId(), anchor, end);
+                    candles.add(new Candle(start, from, from.max(to), from.min(to), to, 40L));
+                    continue;
+                }
                 BigDecimal from = intraday(listing.instrumentId(), ohlc, open, close, start);
                 BigDecimal to = intraday(listing.instrumentId(), ohlc, open, close, end.isAfter(close) ? close : end);
                 candles.add(new Candle(start, from, from.max(to), from.min(to), to, 1_000L));
@@ -393,19 +429,35 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         lively.add(instrumentId);
     }
 
-    private BigDecimal priceAt(String instrumentId, Instant at) {
-        LocalDate today = at.atZone(ZONE).toLocalDate();
+    /** A slow swing of a few tenths of a percent, for the hours in which hardly anybody trades. */
+    private static BigDecimal outside(String instrumentId, BigDecimal anchor, Instant at) {
+        double minutes = at.getEpochSecond() / 60.0 + Math.floorMod(instrumentId.hashCode(), 90);
+        double swing = 0.0012 * Math.sin(minutes / 17) + 0.0008 * Math.sin(minutes / 7);
+        return anchor.multiply(BigDecimal.valueOf(1 + swing)).setScale(anchor.scale(), RoundingMode.HALF_EVEN);
+    }
+
+    private BigDecimal priceAt(String instrumentId, Session session, Instant at) {
+        LocalDate today = at.atZone(session.zone()).toLocalDate();
         Map<LocalDate, BigDecimal[]> days = days(instrumentId, today);
         BigDecimal[] latest = null;
         LocalDate latestDay = null;
         for (Map.Entry<LocalDate, BigDecimal[]> day : days.entrySet()) {
+            // Before a session beyond the first one of all days the price is still that of the day before.
+            if (latest != null && !session.equals(BERLIN_DAY) && session.at(day.getKey(), session.early()).isAfter(at)) break;
             latest = day.getValue();
             latestDay = day.getKey();
         }
         if (latest == null) return new BigDecimal(base(instrumentId)[0]);
-        Instant open = latestDay.atTime(LocalTime.of(9, 0)).atZone(ZONE).toInstant();
-        Instant close = latestDay.atTime(LocalTime.of(17, 30)).atZone(ZONE).toInstant();
-        return intraday(instrumentId, latest, open, close, at);
+        return intraday(instrumentId, latest, session.at(latestDay, session.open()), session.at(latestDay, session.close()), at);
+    }
+
+    /** The time of the last trade: now while somebody trades, else the end of the last trading day. */
+    private static Instant lastTrade(Session session, Instant now) {
+        LocalDate day = now.atZone(session.zone()).toLocalDate();
+        while (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY
+                || session.at(day, session.early()).isAfter(now)) day = day.minusDays(1);
+        Instant end = session.at(day, session.late()).minusSeconds(1);
+        return now.isAfter(end) ? end : now;
     }
 
     private static BigDecimal scaled(double value, int scale) {
