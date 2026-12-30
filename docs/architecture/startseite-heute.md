@@ -21,7 +21,7 @@ anstehen und welcher Wert einen zweiten Blick verdient. Jede Zeile führt in das
 | Märkte | Kurse und Tagesverlauf der Indizes, Euro/Dollar, Öl, Gold, Zinsen | immer oben |
 | Heute wichtig | Ereigniskalender: wichtige Termine und die eigener Werte; an ruhigen Tagen auch die nächsten sieben Tage | morgens vorn, sonst in der ersten Reihe |
 | Nachrichten für mich | `CombinedNews`, deutsche Schlagzeilen, eigene Werte zuerst | in der Mitte |
-| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders | während des Handels vorn, abends an zweiter Stelle |
+| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders. Kurse in fremder Währung sind umgerechnet; in „heute“ zählt die Bewegung der Währung mit | während des Handels vorn, abends an zweiter Stelle |
 | Übungskonto | das Übungskonto, sobald es benutzt wurde; nie mit dem Depot verrechnet | hinter dem, was das echte Geld betrifft |
 | Meine Werte in Bewegung | Depot, Übungskonto und Watchlists, mit dem Grund, wenn einer bekannt ist | abends und am Wochenende vorn |
 | Stark gefallen | `PullbackRadar`, höchstens fünf ab 2 % Minus, mit Grund; an einem ruhigen Tag fehlt sie | in der Mitte |
@@ -33,13 +33,17 @@ Regeln, die für alle gelten:
 - Höchstens fünf Zeilen je Karte. Eine Karte, deren Dienst fehlt oder die nichts zu sagen hat, erscheint nicht.
 - Zu einem Schein steht in der zweiten Zeile, was die Aktie dahinter heute macht, und wann er verfällt, wenn das in den
   nächsten 30 Tagen ist. Die Aktien hinter gehaltenen Scheinen zählen bei Terminen und Nachrichten als eigene Werte.
+- „Im Depot“ heißt immer das Depot der Bank. Ein Wert, der nur im Übungskonto liegt, heißt auch so, egal welches
+  Konto gerade gewählt ist. Bei den Terminen kommt das Depot vor allem anderen, und die Zahlen eines Werts aus
+  Übungskonto oder Watchlist weichen keinem Bericht, den niemand beobachtet.
 - Der Satz über den Markt entsteht aus den Zahlen (`MarketSentence`), nicht aus einem Sprachmodell.
 - Abends stehen die US-Märkte vorn, am Wochenende heißen die Karten „Die Woche an den Märkten“ und „Nächste Woche“.
 - Die kleinen Tageslinien zeigen den Handelstag nach der Regel aller Charts (`docs/domain/boersentage.md`): der letzte
-  ganz, bis der neue Kurse hat, dann nur der neue. Die Veränderung daneben gehört zu diesem Tag. Rechnet die Bank nachts
-  schon mit dem neuen Vortagesschluss, kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind,
-  steht keine Veränderung da statt einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben,
-  ist grau.
+  ganz, bis der neue Kurse hat, dann nur der neue. Linie und Veränderung daneben gehören immer zum selben Tag; bis zur
+  ersten Kerze eines neuen Tages gibt es keine Linie. Rechnet die Bank nachts schon mit dem neuen Vortagesschluss,
+  kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind, steht keine Veränderung da statt
+  einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben, ist grau. Hat ein Wert im
+  Depot heute noch keinen Kurs, zählt er für „heute“ mit null, nicht mit dem Gewinn von gestern.
 - Ohne Kurse behauptet keine Karte etwas: „Heute nichts, was sich aufdrängt“ steht erst da, wenn gesucht wurde.
 - „Xetra öffnet in 2 Stunden“ und „Heute Feiertag in den USA“ kommen aus `VenueCalendars` und `TradingCalendar`.
 

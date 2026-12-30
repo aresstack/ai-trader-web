@@ -38,7 +38,7 @@ public record VolumeCondition(BigDecimal times) implements AlertCondition {
     }
 
     @Override public Map<String, String> settings() {
-        return Map.of("times", times.toPlainString());
+        return Map.of("times", AlertText.plain(times));
     }
 
     @Override public String text(Alert alert) {

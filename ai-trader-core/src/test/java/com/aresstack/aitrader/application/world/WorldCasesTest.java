@@ -78,6 +78,35 @@ class WorldCasesTest {
     }
 
     @Test
+    void aReportSentAgainStaysOneReportAndKeepsItsFirstTime() {
+        WorldCase election = cases(
+                "2026-12-28T19:30:00Z | AP | France moves presidential election forward",
+                "2026-12-29T06:19:00Z | AP | ROUNDUP 2: France moves presidential election forward",
+                "2026-12-29T07:05:00Z | AP | WDH/KORREKTUR: France moves presidential election forward").read().cases().get(0);
+
+        assertEquals(1, election.reports().size());
+        assertEquals(Instant.parse("2026-12-28T19:30:00Z"), election.reports().get(0).time());
+        assertEquals("France moves presidential election forward", election.reports().get(0).headline());
+    }
+
+    @Test
+    void wordsThatComeBackEveryDayAreANewReportEachTime() {
+        WorldCase oil = cases(
+                "2026-12-27T08:15:00Z | dpa | Ölpreise steigen weiter",
+                "2026-12-28T08:10:00Z | dpa | Ölpreise steigen weiter",
+                "2026-12-29T08:20:00Z | dpa | Ölpreise steigen weiter").read().cases().get(0);
+
+        assertEquals(3, oil.reports().size());
+    }
+
+    @Test
+    void theMarksOfAnAgencyDoNotCountAsWords() {
+        assertEquals("china will mehr", CaseBundler.words("ROUNDUP/WDH: China will mehr"));
+        assertEquals("fed raises rates", CaseBundler.words("UPDATE 1-Fed raises rates"));
+        assertEquals("eilige reform", CaseBundler.words("Eilige Reform"), "a word that only begins like a mark stays");
+    }
+
+    @Test
     void aLongPauseBeginsANewEpisode() {
         WorldCase oil = cases(
                 "2026-12-29T07:00:00Z | Reuters | Oil prices climb as supply fears grow",

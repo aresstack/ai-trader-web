@@ -29,8 +29,8 @@ trotzdem. Ohne Verbindung steht dort der letzte gespeicherte Schlusskurs mit sei
 ## Termine: `calendar_events(from, to, show, security)`
 
 Was der [Ereigniskalender](../trading-system/packages/s8-ereigniskalender.md) weiß, in deutscher Zeit: Quartalszahlen,
-Notenbanken, Konjunktur, Dividenden, Verfall. `show` wählt wie die Knöpfe im Fenster (Wichtiges, Meine Werte, Alles und so
-weiter), Vorgabe ist Wichtiges der nächsten Woche. Bis vier Termine kommen mit Zahlen und dem, was sie bedeuten. Mit
+Notenbanken, Konjunktur, Dividenden, Hauptversammlungen, Splits, Börsengänge, Verfall und geschlossene Börsen. `show` wählt
+wie die Auswahl im Fenster (Wichtiges, Meine Werte, Weitere Firmentermine, Alles und so weiter), Vorgabe ist Wichtiges der nächsten Woche. Bis vier Termine kommen mit Zahlen und dem, was sie bedeuten. Mit
 `security` steht dort, was dem Wert bevorsteht, bei einem Schein auch sein letzter Tag und die Zahlen der Firma dahinter.
 Weiß der Kalender nichts, sagt die Antwort, dass das keine Entwarnung ist.
 

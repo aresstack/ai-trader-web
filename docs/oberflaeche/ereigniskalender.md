@@ -10,7 +10,7 @@ nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Q
 | --- | --- |
 | Leiste | eine Woche zurück, „Heute“, eine Woche weiter, Zeitraum, Auswahl, Ansicht, Stand der Daten, Menü „…“ |
 | Woche | die Tage nebeneinander, darin vor der Eröffnung, während des Handels, nach Schluss; im schmalen Fenster untereinander, heute zuerst |
-| Liste | jede Zeile ein Termin mit Uhrzeit, Erwartung, Ergebnis und üblicher Bewegung; Spalten zum Einschalten |
+| Liste | jede Zeile ein Termin mit Uhrzeit, Erwartung, Ergebnis, üblicher Bewegung und Quelle; Spalten zum Einschalten |
 | Monat | ein Blatt mit den wichtigsten Namen je Tag; ein Klick auf den Tag öffnet seine Woche |
 | Rechts | „Diese Woche zählt“, bis ein Termin gewählt ist, dann seine Einzelheiten; unter 560 Pixeln Breite an der Stelle der Termine |
 
@@ -20,9 +20,16 @@ nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Q
 - **Auswahl** (`CalendarSelection`): „Meine Werte“ ist die Vorgabe, sobald Depot oder Watchlists etwas enthalten. Ein Schein
   zählt mit der Firma dahinter, Listen eines Index zählen nicht. „Wichtiges“ zeigt eigene Werte, Firmen ab 100 Mrd. $ Börsenwert,
   Notenbanken, die großen Konjunkturdaten und den großen Verfall.
+- **Weitere Firmentermine** sind Hauptversammlungen, Splits, neue Aktien und Börsengänge.
+- **Geschlossene Börsen:** New York und Frankfurt stehen im Kopf des Tages, alle anderen großen Börsen in einem Eintrag
+  („London, Tokio und 2 weitere geschlossen“) und im Tooltip des Tages.
 - **Größe:** Große Firmen und große Termine stehen größer, eigene Werte tragen eine Markierung. Passt ein Tag nicht aufs
   Blatt, führt „weitere“ in die Liste.
 - **Ein Eintrag je Termin.** Zwölf Zeilen eines Arbeitsmarktberichts sind ein Termin, ebenso Bericht und Telefonkonferenz.
+  Nennen zwei Quellen für denselben Bericht verschiedene Tage, steht er einmal da, am bestätigten Tag, mit dem Hinweis „Die
+  Quellen sind sich nicht einig“. Gleichnamige Firmen hält ihre Rechtsform auseinander.
+- **Herkunft:** Die Quelle steht im Tooltip, unten in den Einzelheiten und als Spalte der Liste. Das Zeichen „i“ oben sagt je
+  Quelle, wie viele Termine ab heute sie nennt und wann sie gelesen wurde.
 - Ansicht, Auswahl, Spalten und Breiten bleiben über einen Neustart erhalten (`research/events/view.properties`).
 
 ### Einzelheiten eines Berichts
@@ -38,6 +45,13 @@ steht auch dort.
 Was gemessen wird, warum es zählt, letzter Wert, Erwartung, Ergebnis, und was Dow, Dax und Dollar am Tag der letzten
 Veröffentlichung gemacht haben. Die Texte stehen in `EconomicTopics`; ein unbekannter Termin behält seinen Originaltitel und
 bekommt keine erfundene Erklärung.
+
+### Einzelheiten der übrigen Firmentermine
+
+Was der Tag für einen Aktionär bedeutet: bis wann man für die Dividende kaufen muss, ab wann die Aktie nach einer deutschen
+Hauptversammlung ohne Dividende gehandelt wird, was bei einem Split mit Kurs, Kursalarmen und Scheinen geschieht
+(`CapitalStep`, `CalendarText.consequence`). Die Worte der Quelle bleiben stehen, wo sie mehr sagen als die Art des Termins.
+Eine Firma vor ihrem ersten Handelstag ist nur mit ihrem Namen bekannt (`EventSubject.named`) und hat noch keinen Chart.
 
 ### Letzter Tag eigener Scheine
 
@@ -59,8 +73,8 @@ keinen Platz weg, beim Verkaufen erscheint sie nicht. Ein Klick öffnet den Term
 
 | Wertpapier | Gewarnt wird vor |
 | --- | --- |
-| Aktie | Quartalszahlen in der Haltedauer, mit der üblichen Bewegung danach |
-| Schein auf eine Aktie | den Zahlen der Firma dahinter und dem letzten Tag des Scheins |
+| Aktie | Quartalszahlen in der Haltedauer, mit der üblichen Bewegung danach, Splits und neue Aktien |
+| Schein auf eine Aktie | den Zahlen der Firma dahinter, ihren Splits und neuen Aktien, dem letzten Tag des Scheins |
 | Schein auf Index, Gold, Währung | dem letzten Tag des Scheins, dazu Notenbanken und großen Konjunkturdaten bis zum nächsten Werktag |
 | Index, Fonds | Notenbanken und großen Konjunkturdaten bis zum nächsten Werktag |
 
@@ -106,4 +120,7 @@ wählen und einrahmen (`EventPresentation`).
   das und holt sie danach von selbst nach.
 - Früher gemeldete Ergebnisse kennt der Kalender nur, soweit er sie selbst gelesen hat oder ein Anbieter sie liefert
   (`PastFigures`).
-- Berichte europäischer Firmen außerhalb Deutschlands fehlen; keine der angeschlossenen Quellen nennt sie.
+- Berichte europäischer Firmen außerhalb Deutschlands gibt es für eigene Werte und die Mitglieder von DAX und Euro Stoxx 50,
+  soweit comdirect sie nennt.
+- Ob comdirects Kalender so antwortet wie erwartet, zeigt nur der Rechner von Angelo: Das Zeichen „i“ und eine Zeile je Abruf im
+  Protokoll (`comdirect-Kalender: …`) sagen, was kam und welche Worte nicht verstanden wurden.

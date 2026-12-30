@@ -3,6 +3,7 @@ package demo.ui.fx.research.events;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
+import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.DaySlot;
 import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.EventPhrases;
@@ -23,7 +24,9 @@ import javafx.scene.input.MouseButton;
 
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.OptionalDouble;
 import java.util.function.Function;
 
@@ -33,6 +36,11 @@ final class EventList extends TableView<CalendarItem> {
 
     private final Function<EventSubject, EarningsRecord> records;
     private final TableColumns columns;
+    /** Only reports have values for these. */
+    private final List<TableColumn<CalendarItem, CalendarItem>> ofReports;
+    /** Those of them that left because no report is listed. */
+    private final Set<TableColumn<CalendarItem, CalendarItem>> away = new HashSet<>();
+    private boolean reports = true;
     private LocalDate today = LocalDate.EPOCH;
     private boolean filling;
 
@@ -53,14 +61,17 @@ final class EventList extends TableView<CalendarItem> {
         TableColumn<CalendarItem, CalendarItem> after = column("Kurs danach",
                 Comparator.comparingDouble(item -> reaction(item).orElse(Double.NEGATIVE_INFINITY)),
                 item -> reaction(item).isPresent() ? BriefingText.signed(reaction(item).getAsDouble()) : "");
+        TableColumn<CalendarItem, CalendarItem> source = column("Quelle", Comparator.comparing(CalendarText::sources), CalendarText::sources);
         day.getStyleClass().add("event-day-cell");
         name.setCellFactory(column -> new NameCell());
         after.setCellFactory(column -> new ReactionCell());
-        getColumns().setAll(List.of(day, time, name, kind, note, usual, after));
-        columns = TableColumns.of(this, "event-list").always(day, time).fills(name, 210).optional(kind, note, after, usual).numbers(usual, after)
+        getColumns().setAll(List.of(day, time, name, kind, note, usual, after, source));
+        columns = TableColumns.of(this, "event-list").always(day, time).fills(name, 210).optional(kind, note, after, usual, source).numbers(usual, after)
                 .explain(time, "Deutsche Zeit. Vor der Eröffnung und nach Schluss meinen die Börse in New York, wenn der Termin aus den USA kommt.")
                 .explain(usual, "So weit bewegt sich der Kurs nach Quartalszahlen gewöhnlich, in beide Richtungen. Aus den letzten acht Berichten.")
                 .explain(after, "Was der Kurs an dem Handelstag gemacht hat, der auf die Zahlen geantwortet hat.").install();
+
+        ofReports = List.of(usual, after);
 
         setRowFactory(view -> new Row(clicks));
         getSelectionModel().selectedItemProperty().addListener((observable, before, item) -> {
@@ -127,10 +138,22 @@ final class EventList extends TableView<CalendarItem> {
         try {
             List<TableColumn<CalendarItem, ?>> order = List.copyOf(getSortOrder());
             getItems().setAll(page.chosen());
+            reports(page.chosen().stream().anyMatch(item -> item.group() == CalendarItem.Group.REPORT));
             if (!order.isEmpty()) sort();
             choose(chosen);
         } finally {
             filling = false;
+        }
+    }
+
+    /** Columns nobody has a value for leave, and come back with the first report unless the user has switched them off. */
+    private void reports(boolean listed) {
+        if (listed == reports) return;
+        reports = listed;
+        for (TableColumn<CalendarItem, CalendarItem> column : ofReports) {
+            if (listed ? !away.remove(column) : !columns.isWanted(column)) continue;
+            if (!listed) away.add(column);
+            columns.show(column, listed);
         }
     }
 

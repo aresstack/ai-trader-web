@@ -138,7 +138,14 @@
 .icon-button.tool-off .icon { -fx-opacity: 0.35; }
 .icon-button.drawing-active { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .icon-button.drawing-active .icon { -fx-stroke: -at-accent; }
-.icon-button.watchlist-on .icon, .icon-button.watchlist-on:hover .icon { -fx-fill: -at-warn; -fx-stroke: -at-warn; }
+/* The watchlist star: filled on every list that counts, hatched on some of them (see also .watch-star in research-watchlist.css). */
+.icon-button.watchlist-on .icon, .icon-button.watchlist-on:hover .icon { -fx-fill: -at-favourite; -fx-stroke: -at-favourite; }
+.icon-button.watchlist-partly .icon, .icon-button.watchlist-partly:hover .icon { -fx-stroke: -at-favourite; -fx-stroke-width: 1.9; -fx-fill: -at-favourite-partly; }
+/* In a table row, no higher than the text beside it. */
+.icon-button.row-button { -fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; }
+/* The menu below a star: a tick for each list. The small star beside a name marks the standard list. */
+.watch-ticks .check-box, .watch-ticks .menu-item:focused .check-box { -fx-text-fill: -at-text; -fx-graphic-text-gap: 6; -fx-content-display: right; }
+.standard-star .icon { -fx-stroke: -at-favourite; -fx-fill: -at-favourite; }
 .toolbar { -fx-padding: 0 6; -fx-spacing: 6; -fx-alignment: center-left; -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30; }
 .toolbar .combo-box-base, .toolbar .text-field, .toolbar .date-picker, .toolbar .button, .toolbar .toggle-button, .compact-combo {
     -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-font-size: 11px; }
@@ -177,7 +184,7 @@
     -fx-effect: -at-panel-shadow;
 }
 .panel-header {
-    -fx-padding: 0 3 0 8; -fx-spacing: 4;
+    -fx-padding: 0 3 0 8;
     -fx-background-color: -at-chrome;
     -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0;
 }
@@ -444,6 +451,8 @@
 .world-mode:focused { -fx-border-color: -at-border-strong; }
 .world-mode:disabled { -fx-opacity: 1; -fx-cursor: default; }
 .world-mode:disabled .icon { -fx-opacity: 0.2; }
+/* Turns around the sign of a map mode whose data are being read. */
+.world-mode-reading { -fx-min-width: 18; -fx-min-height: 18; -fx-pref-width: 18; -fx-pref-height: 18; -fx-max-width: 18; -fx-max-height: 18; -fx-progress-color: -at-text-faint; }
 .tool-window.drop-target { -fx-border-color: -at-accent; -fx-border-width: 2; }
 .status-dot { -fx-min-width: 8; -fx-min-height: 8; -fx-max-width: 8; -fx-max-height: 8; -fx-background-radius: 4; -fx-background-color: -at-up; }
 .status-dot.offline { -fx-background-color: -at-text-faint; }
@@ -455,7 +464,6 @@
 .advisor-stack { -fx-border-color: transparent; -fx-border-radius: 13; -fx-border-width: 1; -fx-border-insets: -2; }
 .advisor-stack:focus-visible { -fx-border-color: -at-accent; }
 .header-separator { -fx-background-color: -at-chrome-border; }
-.panel-header .header-separator { -fx-translate-x: 0; }
 .advisor-scroll, .advisor-scroll > .viewport { -fx-background-color: transparent; }
 /* The advisor in person: colours of the scene are the same in every theme, it is a picture. */
 .advisor-veil { -fx-background-color: -at-surface; -fx-opacity: 0.80; }

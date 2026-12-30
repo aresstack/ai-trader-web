@@ -19,8 +19,9 @@ record SettingsTopic(String page, String title, String details, List<String> wor
     static final List<SettingsTopic> ALL = List.of(
             topic("general", "Allgemein", "Breite des Suchfelds, Wartezeit der Tooltips, Einrichtung Schritt für Schritt.",
                     "Tooltip", "Suchfeld", "Verzögerung", "Hinweistexte", "Einrichtung", "Einrichten", "Erste Schritte", "Assistent"),
-            topic("appearance", "Darstellung", "Farben, Fensterraster und Abstand zwischen den Fenstern.",
-                    "Thema", "Dunkel", "Hell", "Nachtmodus", "Design", "Aussehen", "Farbschema", "Raster", "Fensterabstand"),
+            topic("appearance", "Darstellung", "Farben, Schriftgröße, Zeilenabstand und Fensterraster.",
+                    "Thema", "Dunkel", "Hell", "Nachtmodus", "Design", "Aussehen", "Farbschema", "Raster", "Fensterabstand",
+                    "Schrift", "Größe", "Vergrößern", "Verkleinern", "Zoom", "Skalierung", "Dichte", "Zeilenhöhe", "Lesbarkeit"),
             topic("chart", "Chart", "Indikatorprofil für neue Charts, Zeiträume und ihre Farben.",
                     "Indikatorprofil", "Zeiträume", "Zeitebenen", "Multi-Timeframe"),
             topic("patterns", "Muster", "Wie streng Kerzenmuster und Formationen erkannt werden.",

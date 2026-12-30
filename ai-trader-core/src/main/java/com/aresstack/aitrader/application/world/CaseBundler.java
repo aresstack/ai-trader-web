@@ -14,12 +14,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Puts headlines together into the events they are about ("Vorgänge") and reads from them where each is heading. */
 final class CaseBundler {
     /** So many of the newest reports decide the direction; older ones describe an earlier state. */
     private static final int VOTERS = 12;
     private static final double MAJORITY = 0.6;
+    /** So long the same words are the same report sent again; what comes back day after day at its hour is a new one. */
+    private static final Duration REPEATED = Duration.ofHours(20);
+    /** "ROUNDUP 2:", "WDH/KORREKTUR:", "UPDATE 1-". */
+    private static final Pattern MARKS = Pattern.compile("^(?:(?:roundup|wdh|wiederholung|korrektur|berichtigung|aktualisiert|eilmeldung|eil"
+            + "|breaking news|breaking|update|wrapup|corrected|correction|refile|rpt|exclusive|exklusiv)(?:\\s*\\d+)?\\s*[:/\\-–]\\s*)+",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     static final Comparator<CaseReport> NEWEST_FIRST = Comparator.comparing(
             (CaseReport report) -> report.time() == null ? Instant.MIN : report.time()).reversed();
 
@@ -105,18 +112,34 @@ final class CaseBundler {
         return new Reading(topics.match(report.headline(), named, report.countries()), List.copyOf(named.keySet()));
     }
 
-    /** The same words within a day are one report, however many sources and reads brought them. */
+    /** The same words within a day are one report, however many sources and reads brought them, and however often. */
     private static List<CaseReport> distinct(Collection<CaseReport> reports) {
-        Map<String, CaseReport> found = new LinkedHashMap<>();
-        for (CaseReport report : reports) {
+        List<CaseReport> oldestFirst = new ArrayList<>(reports);
+        oldestFirst.sort(NEWEST_FIRST.reversed());
+        List<CaseReport> found = new ArrayList<>();
+        Map<String, Integer> latest = new HashMap<>();
+        for (CaseReport report : oldestFirst) {
             if (report.headline().isEmpty()) continue;
-            String day = report.time() == null ? "" : Long.toString(report.time().getEpochSecond() / 86_400);
-            String key = report.headline().toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip() + "\n" + day;
-            found.merge(key, report, (first, second) -> second.carriers() > first.carriers() ? second : first);
+            String words = words(report.headline());
+            Integer before = latest.get(words);
+            if (before != null && again(found.get(before).time(), report.time())) {
+                found.set(before, found.get(before).joined(report));
+            } else {
+                latest.put(words, found.size());
+                found.add(report);
+            }
         }
-        List<CaseReport> sorted = new ArrayList<>(found.values());
-        sorted.sort(NEWEST_FIRST);
-        return sorted;
+        found.sort(NEWEST_FIRST);
+        return found;
+    }
+
+    private static boolean again(Instant first, Instant then) {
+        return first == null || then == null || Duration.between(first, then).compareTo(REPEATED) < 0;
+    }
+
+    /** The words of a headline without the marks an agency puts in front when it sends it again, for comparing. */
+    static String words(String headline) {
+        return MARKS.matcher(headline.strip()).replaceFirst("").toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
     }
 
     private WorldCase worldCase(WorldTopics.Match match, List<CaseReport> reports, Map<String, Integer> named) {

@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
@@ -23,18 +24,23 @@ public final class OrderTicketNote {
     }
 
     /**
-     * @param volume estimated order value in the listing's currency; {@code null} when not yet known
+     * @param volume       estimated order value in the listing's currency; {@code null} when not yet known
+     * @param accountValue the same value in the currency of the account; {@code null} when that is the listing's or
+     *                     there is no exchange rate
      */
     public static String describe(TradingDesk desk, Instrument instrument, Listing listing, OrderDraft.Side side,
-                                  OrderDraft.Type type, BigDecimal quantity, BigDecimal volume) {
+                                  OrderDraft.Type type, BigDecimal quantity, BigDecimal volume, Money accountValue) {
         if (desk == null || listing == null || side == null) return "";
         List<String> lines = new ArrayList<>();
         if (volume != null && quantity != null) {
             try {
                 String currency = listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
-                FeeQuote fee = desk.costs().fee(new FeeRequest("", "", listing.exchangeId(), instrument == null ? "" : instrument.issuer(),
-                        instrument == null ? "" : ProductGroups.of(null, instrument), side, type, quantity,
-                        new Money(volume, currency), desk.environment().clock().instant(), 1));
+                FeeQuote fee = fee(desk, instrument, listing, side, type, quantity, new Money(volume, currency));
+                if (accountValue != null && converted(fee)) {
+                    // The tariff names no amount in the currency of the order: say what is charged, not its conversion.
+                    FeeQuote charged = fee(desk, instrument, listing, side, type, quantity, accountValue);
+                    if (charged.total().isPresent() && !converted(charged)) fee = charged;
+                }
                 String reason = fee.total().isEmpty() && !fee.notes().isEmpty() ? " – " + TradingText.findings(fee.notes()) : "";
                 lines.add("Gebühr laut Tarif: " + TradingText.fee(fee) + reason);
             } catch (RuntimeException unavailable) {
@@ -56,5 +62,16 @@ public final class OrderTicketNote {
             }
         }
         return String.join("\n", lines);
+    }
+
+    private static FeeQuote fee(TradingDesk desk, Instrument instrument, Listing listing, OrderDraft.Side side,
+                                OrderDraft.Type type, BigDecimal quantity, Money volume) {
+        return desk.costs().fee(new FeeRequest("", "", listing.exchangeId(), instrument == null ? "" : instrument.issuer(),
+                instrument == null ? "" : ProductGroups.of(null, instrument), side, type, quantity, volume,
+                desk.environment().clock().instant(), 1));
+    }
+
+    private static boolean converted(FeeQuote fee) {
+        return fee.notes().stream().anyMatch(note -> CurrencyNotes.CONVERTED.equals(note.code()));
     }
 }

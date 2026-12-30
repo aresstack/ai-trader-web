@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.product.ProductSuccessors.Successor;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.ProductRules;
+import com.aresstack.aitrader.domain.product.ProductFigures;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSituation.Level;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
@@ -15,6 +16,7 @@ import com.aresstack.aitrader.domain.product.SwitchText;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.finder.FinderDesk;
+import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.ui.Ui;
@@ -48,7 +50,7 @@ import java.util.stream.Collectors;
  */
 final class ProductSuccession extends VBox {
     private static final String FOLDED = "M9 6 L15 12 L9 18";
-    private static final double ROW = 24, HEADER = 26;
+    private static final double HEADER = 26;
     /** A price of the old product is waited for this long; at night there may be none. */
     private static final Duration PATIENCE = Duration.seconds(3);
 
@@ -64,7 +66,7 @@ final class ProductSuccession extends VBox {
     private final TableColumn<Successor, String> decay = column("Je Tag", ProductSuccession::decay);
     private final TableColumn<Successor, String> distance = column("Abstand", ProductSuccession::distance);
     private final TableColumn<Successor, String> cost = column("Kosten", one -> one.change().map(change -> ProductText.about(change.cost())).orElse("–"));
-    private final TableColumn<Successor, String> price = column("Preis", one -> ProductPicture.piece(one.situation().prices().ask(), one.situation()));
+    private final TableColumn<Successor, String> price = column("Preis", one -> ProductFigures.quoted(one.situation().prices().ask(), one.situation()));
     private final TableColumns columns;
     private final Label comparison = new Label();
     private final Button sell = new Button("Verkaufen");
@@ -114,7 +116,8 @@ final class ProductSuccession extends VBox {
                 .explain(cost, "Was der Wechsel kostet: Gebühren für Verkauf und Kauf und die Spanne des neuen Papiers.")
                 .explain(price, "So viel kostet ein Stück jetzt.");
         columns.install();
-        table.setFixedCellSize(ROW);
+        table.fixedCellSizeProperty().bind(ThemeManager.get().row(24));
+        table.fixedCellSizeProperty().addListener((observable, before, height) -> measure());
         table.setMinWidth(0);
         table.setRowFactory(view -> new TableRow<>() {
             @Override protected void updateItem(Successor one, boolean empty) {
@@ -238,15 +241,19 @@ final class ProductSuccession extends VBox {
             columns.show(distance, barrier);
             columns.show(cost, held);
             columns.show(price, !held);
-            double height = HEADER + ROW * found.size() + 2;
-            table.setMinHeight(height);
-            table.setPrefHeight(height);
-            table.setMaxHeight(height);
+            measure();
         }
         // Also where nothing fits: with other limits there may be something.
         visible(orders, answer != null && (answer.finished() || !found.isEmpty()));
         visible(more, services.find(FinderDesk.class).isPresent());
         compare(chosen().orElse(null));
+    }
+
+    private void measure() {
+        double height = HEADER + table.getFixedCellSize() * table.getItems().size() + 2;
+        table.setMinHeight(height);
+        table.setPrefHeight(height);
+        table.setMaxHeight(height);
     }
 
     /** The sentence about the chosen one, and its half of the change. */

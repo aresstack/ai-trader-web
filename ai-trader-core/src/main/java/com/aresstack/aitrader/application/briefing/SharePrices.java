@@ -2,12 +2,12 @@ package com.aresstack.aitrader.application.briefing;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
+import com.aresstack.aitrader.application.fundamentals.DepositaryReceipt;
 import com.aresstack.aitrader.domain.currency.CurrencyUnit;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,9 +17,8 @@ import java.util.Optional;
  * target can only be set against a price of the same currency. In Germany the shares of Zurich, London and Tokyo are
  * quoted in euros, while their companies report in francs, pounds and yen.
  *
- * <p>A foreign company with an American ISIN is the exception. It trades as a depositary receipt, which may stand for
- * several shares or for a part of one (one receipt of TSMC for five shares); what the company states per share in its
- * own currency says nothing about the price of the receipt.
+ * <p>The exception is a {@linkplain DepositaryReceipt depositary receipt}: what the company states per share says nothing
+ * about its price.
  */
 final class SharePrices {
     /**
@@ -41,7 +40,7 @@ final class SharePrices {
     private final BigDecimal price;
     private final String currency;
     private final Map<Integer, Close> yearEnds;
-    private final boolean american;
+    private final String isin;
     private final CurrencyRates rates;
 
     /**
@@ -54,7 +53,7 @@ final class SharePrices {
         this.price = price;
         this.currency = currency == null ? "" : currency.strip();
         this.yearEnds = Map.copyOf(yearEnds);
-        this.american = isin != null && isin.strip().toUpperCase(Locale.ROOT).startsWith("US");
+        this.isin = isin;
         this.rates = Objects.requireNonNull(rates, "rates");
     }
 
@@ -75,19 +74,13 @@ final class SharePrices {
         String stated = currency(unit);
         // A provider that names no currency states figures in the one the share is quoted in.
         if (stated.isEmpty() || currency.isEmpty() || stated.equalsIgnoreCase(currency) || CurrencyUnit.same(stated, currency)) return Optional.of(new Told(amount, ""));
-        if (american && !stated.equals("USD") || past != null && past.day() == null) return Optional.empty();
+        if (DepositaryReceipt.of(isin, stated) || past != null && past.day() == null) return Optional.empty();
         Optional<ExchangeRate> rate = past == null ? rates.rate(currency, stated) : rates.rateOn(currency, stated, past.day());
         return rate.map(found -> new Told(found.convert(amount), found.same() ? "" : ", Kurs umgerechnet mit " + found.text()));
     }
 
     /** The currency of a figure; pence stay pence, which a code in capital letters would turn into pounds. */
     private static String currency(String unit) {
-        if (unit == null) return "";
-        if (unit.toLowerCase(Locale.ROOT).contains("pence")) return "GBX";
-        for (String word : unit.split("[^\\p{L}]+")) {
-            Optional<CurrencyUnit> written = CurrencyUnit.of(word).filter(found -> found.perUnit() > 1);
-            if (written.isPresent()) return written.get().code();
-        }
-        return CompanyFigures.currency(unit);
+        return CurrencyUnit.within(unit).map(CurrencyUnit::code).orElseGet(() -> CompanyFigures.currency(unit));
     }
 }

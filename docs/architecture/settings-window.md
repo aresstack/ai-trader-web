@@ -51,7 +51,7 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 - Keine Erklärtexte auf der Fläche, nur hinter dem i. Was nicht möglich ist, ist grau.
 - „Speichern“ prüft zuerst alle Seiten. Meldet eine ein Problem, kommt sie nach vorn, die Meldung steht unten, und
   nichts wird gespeichert. „Abbrechen“ lässt die gespeicherten Werte, wie sie sind. Ausnahmen gelten sofort, weil man
-  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät, Zugänge, Sterne der Modelle, Sicherung.
+  sie nur so beurteilen kann: Thema, Zeilenabstand, Tooltip-Wartezeit, Ausgabegerät, Zugänge, Sterne der Modelle, Sicherung.
 - Tasten: Pfeile in der Reiterliste, Strg+Tab und Strg+Bild↑/Bild↓ von überall, Esc bricht ab.
 
 ## Was wo steht
@@ -59,14 +59,14 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 | Reiter | Inhalt | gespeichert in |
 |---|---|---|
 | Allgemein | Suchfeld beim Reinklicken verbreitern, Wartezeit der Tooltips; öffnet die [Einrichtung](../einrichtung.md) noch einmal | Preferences |
-| Darstellung | Thema, Fensterraster | Preferences, `snap-layout.json` |
+| Darstellung | Thema, [Schriftgröße und Zeilenabstand](#schriftgröße-und-zeilenabstand), Fensterraster | Preferences, `snap-layout.json` |
 | Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
 | Muster | Strenge der Mustererkennung, was davon abweicht; eigene Reiter: jede Toleranz der Kerzenmuster und der Formationen | `patterns.json` |
 | Handelsplatz | bevorzugter Platz (sonst „Automatisch“ nach Art), Handelsplatz des Charts | `defaults.json` |
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
-| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
+| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Frage nach Stopp und Ziel, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
 | Berater | drei Reiter. Modelle: Sprachmodelle, Dienst, Forschung durch Claude. Stimmen: wer vorliest, mit welcher Stimme (der Lautsprecher spielt sie vor), Telefon, weitere Stimmen laden. Rechte und Kosten: was ein Berater löschen darf, [Tagesgrenze und Kosten](ki-im-hintergrund.md) | `assistant/models.json`, `assistant/voices.json`, Preferences |
 | Tagesberichte | ob Berichte von selbst kommen und wer sie schreibt (vorgegeben: aus), jeder Bericht mit Haken und Uhrzeit, höchster Preis je Bericht, Fenster beim Vorlesen ([mehr](../research/tagesberichte.md)) | `research/daily/settings.json` |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
@@ -85,6 +85,28 @@ Die Zeiträume und Farben bearbeitet auch der Dialog am Zahnrad des Multi-Timefr
 
 Die Strenge der Mustererkennung steht auch als Auswahl in anderen Fenstern bereit (`StrictnessChoice.live()`). Dort gilt sie
 sofort, auf der Seite „Muster“ erst beim Speichern.
+
+## Schriftgröße und Zeilenabstand
+
+**Schriftgröße** (`ProgramSize`) vergrößert das ganze Programm: Schrift, Symbole und Diagramme zusammen, zusätzlich zur
+Vergrößerung in Windows. JavaFX liest diese Größe nur einmal, bevor sein Toolkit startet. Darum gilt eine neue Größe erst
+ab dem nächsten Start (der Link „Neu starten“ steht daneben) und dann auf allen Bildschirmen. Bei 100 % bestimmt Windows
+die Größe, für jeden Bildschirm einzeln. Bleibt auf dem Bildschirm weniger Platz als 1000 × 500 Punkte, passt eine
+Perspektive mit zwei Seitenspalten nicht mehr hinein; dann ist die Größe in der Liste grau. Passt die gewählte später auf
+keinen Bildschirm mehr, nimmt der nächste Start die größte, die noch passt.
+
+**Zeilenabstand** (`RowHeight`) ändert sofort die Höhe der Zeilen in allen Tabellen und Listen. Die Stylesheets nennen
+nur die normale Höhe (`-fx-cell-size`), die anderen leitet `ThemeManager` daraus ab. Eine neue Tabelle folgt also von
+selbst. Steht ihre Höhe im Code, dann so:
+
+```java
+table.fixedCellSizeProperty().bind(ThemeManager.get().row(24));
+```
+
+Zahlen richtet die Stilklasse `number` nach rechts aus, nicht `setAlignment`: In weiten Zeilen gewinnt das Stylesheet.
+
+So sieht man auf jedem Rechner, wie ein Fenster auf einem hochauflösenden Bildschirm aussieht: das Programm mit
+`-Dglass.win.uiScale=1.5` starten, unter Linux mit `-Dglass.gtk.uiScale=1.5`.
 
 ## Tests
 

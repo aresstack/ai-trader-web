@@ -51,7 +51,8 @@ public final class SourceCatalog {
     public static final DataSource FINVIZ_CALENDAR = new DataSource("finviz-kalender", "Finviz-Kalender", Group.CALENDAR,
             "Quartalszahlen und Dividendentage der US-Werte, US-Konjunkturdaten", "öffentliche Kalenderseiten, sparsam gelesen");
     public static final DataSource COMDIRECT_CALENDAR = new DataSource("comdirect-kalender", "comdirect-Kalender", Group.CALENDAR,
-            "Quartalszahlen und Hauptversammlungen deutscher Werte, Konjunkturdaten aller Länder", "öffentliche Kalenderseiten, sparsam gelesen");
+            "Quartalszahlen, Hauptversammlungen, Splits und Börsengänge, dazu alle Termine deiner eigenen Werte, Konjunkturdaten und Börsenfeiertage",
+            "öffentliche Kalenderseiten, sparsam gelesen");
     public static final DataSource DESTATIS = new DataSource("destatis", "Statistisches Bundesamt", Group.CALENDAR,
             "Veröffentlichungstermine der amtlichen deutschen Statistik", "öffentlich, kostenlos");
 

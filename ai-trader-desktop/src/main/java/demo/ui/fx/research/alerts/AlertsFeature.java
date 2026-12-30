@@ -6,34 +6,49 @@ import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
 import com.aresstack.aitrader.application.alerts.AlertReason;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.chart.PriceLines;
+import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
+import com.aresstack.aitrader.application.tools.data.NamedSecurities;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.TradeTick;
+import com.aresstack.aitrader.domain.alerts.Spot;
 import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.notify.NoticeHistory;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.events.EventViews;
+import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -47,7 +62,7 @@ import java.util.concurrent.TimeoutException;
  * {@link AlertDesk}, where any part sets alarms. See docs/architecture/kursalarme.md.</p>
  */
 public final class AlertsFeature {
-    /** The last trades of a venue come within a moment or not at all; seconds. */
+    /** The last trades of a venue, or an answer of the windows, come within a moment or not at all; seconds. */
     private static final int PATIENCE = 5;
 
     private AlertsFeature() {
@@ -67,18 +82,17 @@ public final class AlertsFeature {
         AlertSupplies supplies = new AlertSupplies(context, setup.services(), clock);
         setup.services().provide(AlertSupplies.class, supplies);
         AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
-                () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class));
+                () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class), () -> setup.services().find(PracticeDesk.class));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
         Path file = folder.resolve("alerts.json");
-        AlertDesk desk = new AlertDesk(supplies.kinds(), new JsonAlertStore(file),
-                AlertMarket.of(context.overview(), context.listingPreference(), listing -> lastTrade(context.timeAndSales(), listing)),
-                clock, setup.environment().worker());
+        AlertMarket market = AlertMarket.of(context.overview(), context.listingPreference(), listing -> lastTrade(context.timeAndSales(), listing));
+        AlertDesk desk = new AlertDesk(supplies.kinds(), new JsonAlertStore(file), market, clock, setup.environment().worker());
         supplies.feed(desk);
         // An executed order is worth knowing without having to ask for it; it stands in the list like any other alarm.
         boolean first = !Files.exists(file);
         if (first) desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
-        DemoAlerts demo = setup.services().find(DemoMarket.class).map(market -> new DemoAlerts(desk, market, clock)).orElse(null);
+        DemoAlerts demo = setup.services().find(DemoMarket.class).map(prices -> new DemoAlerts(desk, prices, clock)).orElse(null);
         if (first && demo != null) demo.fill(context.connection());
         setup.services().provide(AlertDesk.class, desk);
         center.history().openWith(notice -> place(notice, desk, places));
@@ -99,7 +113,41 @@ public final class AlertsFeature {
             column.look();
         }, context.connection());
         setup.services().provide(AlertWatch.class, watch);
+        new AlertTools(desk, new AlertUndo(desk, center::mention, clock), world(context, setup.services(), supplies), context.overview(),
+                context.listingPreference(), setup.environment().worker(), clock).register(setup.tools());
+        PositionAlarms positions = new PositionAlarms(desk, market, supplies::links, listing -> Spot.of(context.overview().marketData(listing)).map(Spot::price),
+                () -> setup.services().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard).horizon().tradingDays(), clock);
+        setup.services().provide(PositionOffers.class, offers(context, new PositionOffers(positions, desk, center::mention, places::chart, setup.environment().worker(), clock)));
         watch.start();
+    }
+
+    private static PositionOffers offers(DesktopContext context, PositionOffers offers) {
+        if (context.accountOverview() != null) context.accountOverview().practice().ifPresent(offers::follow);
+        if (context.orders() != null) offers.follow(context.orders().feed(), context.trading().data(), context.overview());
+        return offers;
+    }
+
+    /** What the advisors' tools ask the rest of the program. */
+    private static AlertTools.World world(DesktopContext context, ResearchServices services, AlertSupplies supplies) {
+        return new AlertTools.World() {
+            @Override public NamedSecurities.Found find(String words) {
+                return new NamedSecurities(context.overview(), services.findOr(SecurityLookup.class, new SecurityLookup(List.of(), null))).find(words);
+            }
+
+            @Override public Optional<Selection> front() {
+                CompletableFuture<Optional<Selection>> front = new CompletableFuture<>();
+                Platform.runLater(() -> front.complete(services.find(ActiveDesk.class).map(ActiveDesk::get).flatMap(FxWorkspace::focusSelection)));
+                return now(front).orElse(Optional.empty());
+            }
+
+            @Override public Instrument subject(Instrument instrument) {
+                return supplies.subject(instrument);
+            }
+
+            @Override public Optional<LocalDate> lastDay(Instrument instrument) {
+                return supplies.links().find(instrument).lastDay();
+            }
+        };
     }
 
     /** Where a notice of an earlier run leads: to the place of its alarm while there is one, else to its security. */
@@ -114,8 +162,15 @@ public final class AlertsFeature {
         if (trades == null) return Optional.empty();
         CompletableFuture<TickHistorySnapshot> first = new CompletableFuture<>();
         try (Subscription following = trades.follow(listing, TimeAndSalesWindow.TEN_MINUTES, first::complete, first::completeExceptionally)) {
-            return first.get(PATIENCE, TimeUnit.SECONDS).ticks().stream().max(Comparator.comparing(TradeTick::time))
+            return now(first).flatMap(found -> found.ticks().stream().max(Comparator.comparing(TradeTick::time)))
                     .map(trade -> new MarketDataSnapshot.Quote(trade.price(), trade.size(), trade.time()));
+        }
+    }
+
+    /** What is there within a moment. */
+    private static <T> Optional<T> now(CompletableFuture<T> coming) {
+        try {
+            return Optional.ofNullable(coming.get(PATIENCE, TimeUnit.SECONDS));
         } catch (ExecutionException | TimeoutException none) {
             return Optional.empty();
         } catch (InterruptedException ending) {

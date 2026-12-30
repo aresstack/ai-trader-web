@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,6 +44,17 @@ public interface PullbackRadar {
      */
     Subscription follow(PullbackUniverse universe, PullbackSpan span, int limit, Consumer<PullbackList> listener);
 
+    /**
+     * Rows somebody is looking at: their reasons are looked for as well. Without a wish the radar only asks about
+     * the largest falls, so that a list nobody scrolls through costs the sources little.
+     */
+    default void wish(PullbackUniverse universe, PullbackSpan span, Collection<String> isins) {
+    }
+
+    /** Look for the reasons once more: the user has set up a source, or one that was silent answers again. */
+    default void askAgain() {
+    }
+
     /** One stock with everything there is to know; empty when it has no price history. Blocking. */
     Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span);
 
@@ -59,6 +71,10 @@ public interface PullbackRadar {
 
     /** Remember what the user did with this fall; null forgets it. */
     void mark(Pullback pullback, PullbackMark.Kind kind);
+
+    /** Forget what the user did with a fall, also with one of weeks ago that no list shows any more. */
+    default void forget(PullbackMark mark) {
+    }
 
     /** What became of the falls the user marked, the newest first. Blocking. */
     List<PullbackReview> reviews();

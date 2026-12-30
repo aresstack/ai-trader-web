@@ -25,15 +25,23 @@ import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.ExecutionBookingStatus;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderActionState;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.OrderExecution;
+import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -54,6 +62,9 @@ import java.util.concurrent.TimeUnit;
  * need; with a running clock {@link #start(Duration)} moves the quotes along.
  */
 public final class DemoBroker implements BrokerSessionPort {
+    /** The numbers of the orders before the first start count up to here, far from those of the orders to come. */
+    private static final int FORMER_ORDERS = 9000;
+
     private final TradingEnvironment environment;
     private final DemoDataSupply supply;
     private final DemoAppMarket market;
@@ -91,18 +102,31 @@ public final class DemoBroker implements BrokerSessionPort {
 
     /**
      * Next to the reference product: a knock-out, a warrant that ends soon and two shares, bought on some of the last
-     * days, so there is something to win, to lose and to be reminded of.
+     * days, so there is something to win, to lose and to be reminded of. A part of the first share is sold again.
      */
     private void fillDepot(DemoPast past) {
+        Instrument first = DemoCompanies.byInstrumentId("DEMO-G").orElseThrow().instrument();
+        traded(past, first, OrderDraft.Side.BUY, 50, 26);
         hold(past, DemoMarket.TURBO, 500, 16);
+        traded(past, first, OrderDraft.Side.SELL, 20, 12);
         hold(past, DemoDerivatives.LAST_WEEKS, 400, 9);
-        hold(past, DemoCompanies.byInstrumentId("DEMO-G").orElseThrow().instrument(), 30, 26);
         hold(past, DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument(), 25, 4);
+        supply.account().position(TradingFixtures.ACCOUNT, first.id(), "30", past.close(first, 26).toPlainString());
     }
 
     private void hold(DemoPast past, Instrument instrument, int pieces, int tradingDaysAgo) {
+        traded(past, instrument, OrderDraft.Side.BUY, pieces, tradingDaysAgo);
         supply.account().position(TradingFixtures.ACCOUNT, instrument.id(), Integer.toString(pieces),
                 past.close(instrument, tradingDaysAgo).toPlainString());
+    }
+
+    /** The order of a former purchase or sale, filled at the price the chart shows for the end of that day. */
+    private void traded(DemoPast past, Instrument instrument, OrderDraft.Side side, int pieces, int tradingDaysAgo) {
+        BigDecimal quantity = BigDecimal.valueOf(pieces);
+        Instant time = past.time(instrument, tradingDaysAgo);
+        OrderExecution fill = new OrderExecution(quantity, past.close(instrument, tradingDaysAgo), time, ExecutionBookingStatus.BOOKED);
+        supply.account().store(TradingFixtures.ACCOUNT, new BrokerOrder("DEMO-" + (FORMER_ORDERS - tradingDaysAgo), instrument.id(), past.listing(instrument).exchangeId(),
+                side, "Market", quantity, null, null, "tagesgültig", OrderLifecycleStatus.FILLED, OrderActionState.NONE, quantity, List.of(fill), time, time));
     }
 
     /** The demo broker, not yet connected. The environment's clock decides what "now" is. */
