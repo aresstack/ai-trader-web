@@ -61,7 +61,7 @@ public final class DemoDataSupply implements AutoCloseable {
     private DemoDataSupply(TradingEnvironment environment) {
         market = new DemoMarket(environment.clock());
         account = new DemoAccount(environment.clock());
-        costs = new DemoOrderCosts(environment.clock(), this::bidAsk);
+        costs = new DemoOrderCosts(environment.clock(), this::bidAsk, this::perEuro);
         orderBroker = new DemoOrderBroker(account, environment.clock(), this::bidAsk, this::perEuro);
         account.valuedBy(this::bidInEuros);
         // The order feed needs its work one after another, whatever the shared worker is.
