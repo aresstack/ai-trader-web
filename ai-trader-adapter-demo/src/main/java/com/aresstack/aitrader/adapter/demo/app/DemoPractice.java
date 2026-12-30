@@ -201,9 +201,8 @@ public final class DemoPractice {
         }
 
         // The products of these weeks neither end nor pay; the running account looks their terms up itself.
-        @Override public Optional<DerivativeTerms> terms(Instrument instrument) { return Optional.empty(); }
-        @Override public Optional<Listing> underlying(DerivativeTerms terms) { return Optional.empty(); }
-        @Override public Optional<BigDecimal> payout(DerivativeTerms terms, BigDecimal underlyingPrice) { return Optional.empty(); }
+        @Override public Optional<Product> product(Instrument instrument) { return Optional.empty(); }
+        @Override public Optional<BigDecimal> payout(DerivativeTerms terms, BigDecimal underlyingPrice, LocalDate day) { return Optional.empty(); }
         @Override public List<Dividend> dividends(Instrument instrument, String currency, LocalDate after, LocalDate until) { return List.of(); }
     }
 }

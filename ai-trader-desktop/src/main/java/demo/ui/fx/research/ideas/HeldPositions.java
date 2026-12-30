@@ -25,6 +25,7 @@ import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -131,7 +132,13 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
         Listing venue = venue(instrument, stop != null ? stop : target);
         boolean known = venue != null;
         return held(new Paper(instrument, venue), position.quantity(), gain == null ? null : gain.doubleValue(), known && stop != null ? stop.stop() : null,
-                known && target != null ? target.limit() : null, null, false, "");
+                known && target != null ? target.limit() : null, piece(position), currency, null, false, "");
+    }
+
+    /** What the bank values one share at, in the currency of the depot; {@code null} when it does not say. */
+    private static BigDecimal piece(AccountPosition position) {
+        return position.netValue() == null || position.netValue().signum() <= 0 || position.quantity().signum() <= 0 ? null
+                : position.netValue().divide(position.quantity(), MathContext.DECIMAL64);
     }
 
     /** The newest sale of a kind that waits in the bank's depot; {@code null} for none. */
@@ -155,14 +162,16 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
         BigDecimal gain = position.resultPercent();
         LocalDate since = position.since() == null ? null : LocalDate.ofInstant(position.since(), IdeasView.ZONE);
         return held(new Paper(position.instrument(), position.listing()), position.quantity(), gain == null ? null : gain.doubleValue(), position.stop(),
-                position.target(), since, true, position.accountName());
+                position.target(), position.bid(), position.listing().currency(), since, true, position.accountName());
     }
 
     /**
      * @param stop   the stop in the currency of what is held; {@code null} for none
      * @param target the target in the currency of what is held; {@code null} for none
+     * @param price  what one piece is worth now, in {@code paid}; {@code null} when unknown
      */
-    private HeldPosition held(Paper paper, BigDecimal quantity, Double gain, BigDecimal stop, BigDecimal target, LocalDate since, boolean practice, String depot) {
+    private HeldPosition held(Paper paper, BigDecimal quantity, Double gain, BigDecimal stop, BigDecimal target, BigDecimal price, String paid, LocalDate since,
+                              boolean practice, String depot) {
         Instrument instrument = paper.instrument();
         ProductLink link = context.research().findOr(ProductLinks.class, ProductLinks.none()).await(instrument, PATIENCE);
         // A product nobody could look up is shown without a judgement: its own price follows other rules than a share's.
@@ -172,13 +181,14 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
         if (!link.product()) {
             String currency = paper.listing() == null ? instrument.currency() : paper.listing().currency();
             position = new HeldPosition(security, "", quantity, gain, converted(stop, currency, security.currency()), converted(target, currency, security.currency()),
-                    since, practice, depot);
+                    since, practice, depot, null, converted(price, paid, security.currency()));
         } else {
             Optional<ProductSituation> situation = situation(instrument);
             // The quote of the issuer knows more than the depot, which may still show the value of yesterday.
             Double now = practice && gain != null ? gain : situation.flatMap(ProductSituation::profitShare).map(share -> share.doubleValue() * 100).orElse(gain);
             position = new HeldPosition(security, instrument.name(), quantity, now, behind(situation, stop), behind(situation, target), since, practice, depot,
-                    situation.map(one -> needs(link, one)).orElse(null));
+                    situation.map(one -> needs(link, one)).orElse(null),
+                    situation.flatMap(one -> one.underlying().map(share -> converted(share, one.underlyingCurrency(), security.currency()))).orElse(null));
         }
         papers.put(key(position), paper);
         return position;

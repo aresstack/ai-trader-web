@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
+import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
@@ -21,10 +22,11 @@ import demo.ui.fx.window.SnapSettings;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The pages of AiTrader's settings in the order of their tabs, and what they read and change. A new page is a
- * class derived from {@link SettingsPage} and one line in {@link #create()}.
+ * class derived from {@link SettingsPage}, one line in {@link #create()} and one in {@link SettingsTopic}.
  */
 public final class SettingsPages {
     private final BrokerLoginSettings login;
@@ -119,5 +121,20 @@ public final class SettingsPages {
         pages.add(new LoginPage(login, accesses, locators));
         if (backups != null) pages.add(new BackupPage(backups));
         return pages;
+    }
+
+    /**
+     * The same pages for the search in the title bar, without building them.
+     *
+     * @param open brings the page with this id on screen
+     */
+    public List<ProgramEntry> entries(Consumer<String> open) {
+        return SettingsTopic.ALL.stream().filter(topic -> switch (topic.page()) {
+            case "trader" -> trader != null;
+            case "notices" -> notices != null;
+            case "shortcuts" -> shortcuts != null;
+            case "backup" -> backups != null;
+            default -> true;
+        }).map(topic -> topic.entry(open)).toList();
     }
 }
