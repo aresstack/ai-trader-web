@@ -4,17 +4,25 @@ import com.aresstack.aitrader.adapter.warehouse.H2EvidenceStore;
 import com.aresstack.aitrader.analysis.evidence.EvidenceLab;
 import com.aresstack.aitrader.analysis.evidence.SignalCatalog;
 import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceSearch;
 import com.aresstack.aitrader.application.evidence.EvidenceStore;
 import com.aresstack.aitrader.application.evidence.EvidenceTools;
 import com.aresstack.aitrader.application.evidence.InMemoryEvidenceStore;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
+import com.aresstack.aitrader.application.tools.DeskTool;
+import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.research.ResearchSetup;
+import javafx.application.Platform;
 
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -39,8 +47,33 @@ public final class EvidenceFeature {
         // Closed with the other research services when the application ends.
         setup.services().provide(Evidence.class, lab);
         EvidenceTools.register(setup.tools(), lab, new ShareReader(lab, prices, setup.services(), setup.context() == null ? null : setup.context().overview()));
+        setup.tools().register(show(setup, lab));
         setup.services().find(HistoryKeeper.class).ifPresent(keeper -> follow(keeper, setup, prices, lab));
         lab.start();
+    }
+
+    /** For an advisor who explains a track record: the user sees the same figures and the graphic. */
+    private static DeskTool show(ResearchSetup setup, Evidence evidence) {
+        return new DeskTool("evidence_show", "Shows the user the card with the measured track record of one signal, figures and a small graphic, in the "
+                + "middle of the program. Use it when you explain how often a signal was right.",
+                List.of(new DeskTool.Parameter("signal", "Name or id of the signal, as in evidence_ask.", DeskTool.Kind.TEXT, true),
+                        new DeskTool.Parameter("isin", "ISIN of a share: the card starts with the situation this share is in.", DeskTool.Kind.TEXT, false)),
+                arguments -> {
+                    String wanted = String.valueOf(arguments.get("signal"));
+                    List<EvidenceSubject> found = EvidenceSearch.find(evidence.subjects(), wanted);
+                    if (found.isEmpty()) throw new IllegalArgumentException("Kein gemessenes Signal heißt „" + wanted + "“. evidence_ask nennt ähnliche.");
+                    Object isin = arguments.get("isin");
+                    CompletableFuture<String> shown = new CompletableFuture<>();
+                    Platform.runLater(() -> {
+                        try {
+                            shown.complete(EvidenceCard.present(setup.services(), found.get(0).id(), isin == null ? "" : isin.toString().strip())
+                                    .map(EvidenceCard::read).orElse("Gerade ist kein Fenster offen, in dem die Karte erscheinen könnte."));
+                        } catch (RuntimeException failure) {
+                            shown.completeExceptionally(failure);
+                        }
+                    });
+                    return DeskToolResult.text(shown.get(15, TimeUnit.SECONDS));
+                });
     }
 
     private static EvidenceStore store(ResearchSetup setup) {

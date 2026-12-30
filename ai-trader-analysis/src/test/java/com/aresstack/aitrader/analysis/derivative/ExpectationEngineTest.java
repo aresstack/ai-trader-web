@@ -201,9 +201,12 @@ class ExpectationEngineTest {
         ProductAnswer answer = partner.answer(call, bid(value), ask(value), inputs(), RISE, new ArrayList<>()).orElseThrow();
         assertTrue(answer.fees().isPresent(), "the tariff names one venue for this issuer; a finder row has none");
         List<Finding> findings = new ArrayList<>();
-        DerivativeTerms bonus = terms(ProductType.BONUS_CERTIFICATE);
+        DerivativeTerms known = terms(ProductType.BONUS_CERTIFICATE);
+        DerivativeTerms bonus = new DerivativeTerms(known.product(), known.type(), known.underlying(), known.underlyingCurrency(), known.settlementCurrency(),
+                known.strike(), known.cap(), known.barrier(), known.ratio(), known.valuationDate(), known.maturity(), null, false, false,
+                "Unbekannte Bank", Set.of(), known.source(), known.collectedAt(), known.certificate());
         ProductAnswer unknown = partner.answer(bonus, bid(value(bonus)), ask(value(bonus)), inputs(), RISE, findings).orElseThrow();
-        assertTrue(unknown.fees().isEmpty(), "no rule for certificates in this tariff");
+        assertTrue(unknown.fees().isEmpty(), "no rule for this issuer in the tariff");
         assertTrue(Finding.contains(unknown.findings(), DerivativeCodes.GROSS_ONLY));
     }
 
