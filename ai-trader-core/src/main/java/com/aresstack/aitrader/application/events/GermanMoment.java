@@ -1,10 +1,14 @@
 package com.aresstack.aitrader.application.events;
 
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.events.MarketSession;
+import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -28,6 +32,8 @@ import java.util.Optional;
 public record GermanMoment(LocalDate day, LocalTime time, LocalTime from, LocalTime until, DaySlot slot, EventTiming timing) {
     public static final ZoneId ZONE = MarketSession.BERLIN;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("H:mm");
+    /** Between these times German venues and the issuers of warrants make prices. */
+    private static final LocalTime FIRST_TRADES = LocalTime.of(8, 0), LAST_TRADES = LocalTime.of(22, 0);
 
     public GermanMoment {
         Objects.requireNonNull(day, "day");
@@ -74,6 +80,32 @@ public record GermanMoment(LocalDate day, LocalTime time, LocalTime from, LocalT
 
     public boolean exact() {
         return time != null;
+    }
+
+    /** Whether it can still come at this moment. A date without a time can until its day is over, one before the open until New York or Xetra opens. */
+    public boolean ahead(Instant now) {
+        LocalDateTime there = LocalDateTime.ofInstant(now, ZONE);
+        LocalTime latest = time != null ? time : until;
+        return latest == null ? !day.isBefore(there.toLocalDate()) : there.isBefore(day.atTime(latest));
+    }
+
+    /**
+     * The first day on which a price has answered: the day itself while shares are traded after it, otherwise the next
+     * trading day. The later one also counts for a date without a time, because most companies report after the close.
+     */
+    public LocalDate answered() {
+        LocalDate first = slot == DaySlot.BEFORE_OPEN || slot == DaySlot.SESSION ? day : day.plusDays(1);
+        TradingCalendar exchange = MarketSession.NEW_YORK.equals(timing.marketZone()) ? VenueCalendars.newYork() : VenueCalendars.of("ETR");
+        return exchange.plusTradingDays(first, 0);
+    }
+
+    /**
+     * Whether it comes while nobody here can trade: from 22:00 on, before 8:00, or before Xetra opens. Whoever holds a
+     * security then finds the new price in the morning, and no stop order sells on the way.
+     */
+    public boolean overnight() {
+        if (time != null) return time.isBefore(FIRST_TRADES) || !time.isBefore(LAST_TRADES);
+        return from != null && until == null && !from.isBefore(LAST_TRADES) || from == null && until != null && !until.isAfter(MarketSession.XETRA.open());
     }
 
     /** For a narrow place: "14:30", "vor 15:30", "ab 22:00", "15:30–22:00"; empty without a time. */

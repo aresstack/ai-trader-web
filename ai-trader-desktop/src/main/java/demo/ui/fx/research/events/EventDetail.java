@@ -47,9 +47,10 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 
 /**
- * One date in full. Before it: when it is, how sure that is, what is expected and how far the price usually jumps.
- * After it: what came out and what the price made of it. An economic figure says what it measures, why it counts and
- * what Dow, Dax and the dollar did the last time. The last day of an own warrant says what the warrant still needs.
+ * One date in full. Before it: when it is, how sure that is, what is expected, how far the price usually jumps and what
+ * that means for the shares and warrants of the user. After it: what came out and what the price made of it. An economic
+ * figure says what it measures, why it counts and what Dow, Dax and the dollar did the last time. The last day of an own
+ * warrant says what the warrant still needs.
  */
 final class EventDetail extends VBox implements AutoCloseable {
     private final EventDesk desk;
@@ -67,6 +68,8 @@ final class EventDetail extends VBox implements AutoCloseable {
     private final ScrollPane scroll = new ScrollPane(body);
     /** How an own product stands, beside its last day. */
     private final ProductView product;
+    /** What a report ahead means for what the user has of the company. */
+    private final ReportStakes stakes;
     private CalendarItem item;
     private EventFacts facts;
     /** Counts what was asked for: an answer about a date shown before is dropped. */
@@ -77,6 +80,7 @@ final class EventDetail extends VBox implements AutoCloseable {
         this.actions = actions;
         this.clicks = clicks;
         product = ProductView.of(desk.context().research(), ProductView.Size.SMALL);
+        stakes = new ReportStakes(desk);
         setId("events-detail");
         getStyleClass().add("event-detail");
         title.getStyleClass().addAll("title-large", "event-detail-title");
@@ -162,6 +166,7 @@ final class EventDetail extends VBox implements AutoCloseable {
 
     @Override public void close() {
         product.close();
+        stakes.close();
     }
 
     // --- Painting ------------------------------------------------------------------------------
@@ -233,6 +238,7 @@ final class EventDetail extends VBox implements AutoCloseable {
         if (!happened.isEmpty()) parts.add(strong(happened));
         String usual = record == null ? "" : record.sentence();
         if (!usual.isEmpty()) parts.add(happened.isEmpty() ? strong(usual) : text(usual));
+        if (stakes.show(facts.stakes(), item.moment(), record)) parts.add(section("Was das für dich heißt", stakes));
         figures(CalendarText.earnings(item)).ifPresent(parts::add);
         long moves = record == null ? 0 : record.reports().stream().filter(past -> past.reaction().isPresent()).count();
         // The bar of this very report alone says no more than the sentence above.
