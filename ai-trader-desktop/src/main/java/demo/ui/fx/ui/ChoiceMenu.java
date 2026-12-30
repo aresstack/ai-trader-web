@@ -25,7 +25,6 @@ import java.util.function.Consumer;
  * another list.
  */
 public final class ChoiceMenu<T> extends MenuButton {
-    /** So many characters of a name the user gave are shown on the closed drop-down. */
     private static final int LONGEST = 28;
     private static final double WIDEST_TIP = 420;
 
@@ -53,6 +52,7 @@ public final class ChoiceMenu<T> extends MenuButton {
     private final List<MenuItem> fixed = new ArrayList<>();
     private final ToggleGroup group = new ToggleGroup();
     private final String purpose;
+    private int longest = LONGEST;
     private Map<T, Entry<T>> entries = Map.of();
     private List<MenuItem> commands = List.of();
     /** What was told while the list was open; it waits until the list is closed. */
@@ -148,6 +148,13 @@ public final class ChoiceMenu<T> extends MenuButton {
         getItems().setAll(all);
     }
 
+    /** So many characters of the name of an {@link Entry} are shown on the closed drop-down, e.g. fewer in a narrow window. */
+    public void setLongest(int characters) {
+        if (longest == characters) return;
+        longest = characters;
+        refresh();
+    }
+
     /** Called when the user chooses an entry, with the value then in effect. */
     public void setOnChosen(Consumer<T> handler) {
         onChosen = handler;
@@ -193,8 +200,8 @@ public final class ChoiceMenu<T> extends MenuButton {
         item.setSelected(true);
         Entry<T> entry = entries.get(value);
         String name = entry == null ? item.getText() : entry.name();
-        boolean cut = entry != null && name.length() > LONGEST;
-        setText(cut ? name.substring(0, LONGEST - 1).stripTrailing() + "…" : name);
+        boolean cut = entry != null && name.length() > longest;
+        setText(cut ? name.substring(0, longest - 1).stripTrailing() + "…" : name);
         StringBuilder tip = new StringBuilder(purpose);
         if (cut) tip.append('\n').append(name);
         if (entry != null && !entry.tip().isEmpty()) tip.append('\n').append(entry.tip());

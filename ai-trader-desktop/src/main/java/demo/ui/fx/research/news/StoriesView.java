@@ -117,6 +117,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     /** Whoever has not touched the program for so long is not looking at it. */
     private static final long PRESENT_NANOS = Duration.ofMinutes(3).toNanos();
     private static final double WIDEST_TIP = 520;
+    /** Below this width, that of a window at the edge of the screen, the names in the drop-down are shorter. */
+    private static final double NARROW = 420;
     private static final int OLDER_DAYS = 14, VALUES_IN_A_ROW = 2, VALUES_IN_THE_READER = 8, PUBLISHERS = 30;
     private static final System.Logger LOG = System.getLogger(StoriesView.class.getName());
 
@@ -805,6 +807,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     /** All filters in one row, or in a narrow window behind a button, which shows whether one of them is on. */
     private void arrangeFilters() {
+        // A long name of a topic leaves room to type in the search field.
+        scopes.menu().setLongest(getWidth() < NARROW ? 16 : 28);
         double fixed = 4 * Ui.GAP + 2 * Ui.PADDING + (follow.isManaged() ? Ui.CONTROL_HEIGHT + Ui.GAP : 0);
         for (Region control : List.of(scopes.menu(), themes, regions, periods)) fixed += control.prefWidth(-1);
         boolean wide = getWidth() >= fixed + SEARCH_ROOM;

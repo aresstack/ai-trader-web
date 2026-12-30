@@ -88,6 +88,8 @@ class ChoiceMenuTest {
             choose(menu, name);
             assertEquals("Halbleiter und Zölle zwisch…", menu.getText());
             assertEquals("Welche Nachrichten\n" + name, menu.getTooltip().getText());
+            menu.setLongest(16);
+            assertEquals("Halbleiter und…", menu.getText());
             return null;
         });
     }

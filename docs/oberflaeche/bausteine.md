@@ -252,7 +252,8 @@ menu.setOnChosen(this::choose);
 - `entries`: Einträge, die kommen und gehen, etwa eigene Listen des Nutzers. Sie stehen unter den festen. Eine offene Liste
   ändert sich nicht unter der Maus. Verschwindet der gewählte Eintrag, gilt der erste mögliche.
 - `commands`: was man hier sonst noch tun kann, am Ende der Liste.
-- Zugeklappt steht nur der Name da, ohne die Anzahl, und nach 28 Zeichen gekürzt; der Tooltip nennt ihn ganz.
+- Zugeklappt steht nur der Name da, ohne die Anzahl, und nach 28 Zeichen gekürzt (`setLongest`); der Tooltip nennt ihn
+  ganz.
 
 ## Mehreres auswählen: `MultiChoiceMenu`
 
