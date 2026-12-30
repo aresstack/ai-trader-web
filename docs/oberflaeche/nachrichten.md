@@ -11,8 +11,8 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
 | „Welche Nachrichten“ | Wichtiges, Alles, Meine Werte, Dieser Wert; darunter „Alle Abos“ und jedes Thema, das du oder ein Berater verfolgt, mit der Zahl der neuen Meldungen |
 | Themen, Regionen, Zeitraum | kein Haken heißt „alles“; im schmalen Fenster hinter dem Trichter, der leuchtet, solange etwas gefiltert ist |
 | Suchfeld | sucht beim Tippen in Überschrift (deutsch und original), Quelle und Wert |
-| Liste | Überschrift, Uhrzeit, Quelle oder „3 Quellen“, die betroffenen Werte mit ihrer Veränderung heute; ein blauer Punkt steht vor allem, was seit dem letzten Hinsehen dazukam; „Ad hoc“ kennzeichnet Pflichtmitteilungen |
-| Artikel | Text und Bild, wenn die Quelle beides hergibt, alle Quellen untereinander mit ihrem Weg ins Netz, „Original“ bei übersetzten Überschriften und der Grund, warum etwas wichtig ist |
+| Liste | Überschrift, Uhrzeit, Quelle oder „3 Quellen“, die betroffenen Werte und wie weit ihr Kurs nach der Meldung gelaufen ist; ein blauer Punkt steht vor allem, was seit dem letzten Hinsehen dazukam; „Ad hoc“ kennzeichnet Pflichtmitteilungen |
+| Artikel | was der Kurs daraus gemacht hat, Text und Bild, wenn die Quelle beides hergibt, alle Quellen untereinander mit ihrem Weg ins Netz, „Original“ bei übersetzten Überschriften und der Grund, warum etwas wichtig ist |
 | Fußzeile | Anzahl, bei einem Wert auch seit wann, Stand der Daten, fehlende Quellen; der Tooltip nennt jede Quelle einzeln |
 
 - **Dieser Wert:** Das Fenster folgt dem Wertpapier im Fokus. Zuerst kommt, was direkt von ihm handelt, darunter unter
@@ -30,6 +30,34 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
   `Eingabe` öffnet.
 - Auswahl und Filter gehören zum Fenster und werden mit der Perspektive gespeichert (`PanelSettings.NewsSettings`);
   Lesebereich und Schriftgröße gelten für alle (`NewsWindowMemory`).
+
+## Was der Kurs daraus gemacht hat
+
+An jeder Meldung steht, ob der Markt sie ernst genommen hat. Die Zeile nennt eine Zahl: die Veränderung am ersten Handelstag
+nach der Meldung, bei einer Meldung von heute die Veränderung seitdem. Der Artikel zeigt „1. Stunde“, „1. Tag“ und „Seitdem“
+und eine kleine Kurslinie, in der ein feiner Strich den Zeitpunkt der Meldung markiert. Der Tooltip nennt Börsenplatz und
+Uhrzeit des letzten Kurses. Hat seitdem niemand gehandelt, steht dort „Handel ab 15:30“.
+
+- **Vergleichskurs** ist der letzte Kurs vor der Meldung. Kommt sie nach Börsenschluss, beginnen Stunde und Tag mit dem
+  nächsten Handelstag.
+- **Börsenplatz:** eine Aktie an ihrer Heimatbörse (Xetra oder New York). Ist die noch zu, antwortet ein deutscher Platz, der
+  schon handelt, etwa Tradegate für eine US-Aktie am Morgen. Für einen Schein gilt der Platz, der auch sonst für ihn gewählt ist.
+- **Optionsschein:** Der Schein hat eine eigene Zeile „Dieser Schein“, darunter steht sein Basiswert.
+- **Meldung ohne Unternehmen** (Zinsen, Zölle, Politik): Es antwortet der Leitindex des Landes, das sie betrifft
+  (`StoryMarkets`), bei mehreren Ländern der wichtigste Markt. In der Liste steht er nur bei wichtigen Meldungen. Außerhalb der
+  Handelszeit helfen die Indikationen der Société Générale auf DAX, S&P 500 und Dow Jones.
+- **Gewicht:** Hat eine Meldung ihre Aktie um mehr als zwei Prozent bewegt, zählt sie mehr, ab zwölf Prozent vier Punkte. Der
+  Grund steht im Artikel („Kurs −7,4 % danach“). So kommt auch eine unscheinbare Überschrift unter „Wichtiges“.
+
+`NewsReactions` misst das im Hintergrund: eine Frage nach der anderen, zuerst für das, was gerade auf dem Bildschirm steht,
+und eine Antwort gilt für alle Meldungen zu einem Wert aus denselben Tagen. Ein Fenster sagt nur, was es zeigt:
+
+```java
+NewsReactions reactions = context.research().findOr(NewsReactions.class, NewsReactions.none());
+reactions.show(this, List.of(Question.of(story, isin)));   // eine leere Liste beendet das Nachfragen
+reactions.answer(Question.of(story, isin));                // sofort, was bekannt ist
+reactions.onChange(() -> Platform.runLater(this::render));
+```
 
 ## Woher die Meldungen kommen
 
@@ -56,7 +84,7 @@ und Link, dazu Rubrik und Werte, keine Artikeltexte.
 
 `StoryWeight` rechnet nach festen Regeln, ohne Sprachmodell: worum es geht (Zahlen, Übernahme, Zinsen …), wie viele Quellen
 es melden, ob der Wert im Depot oder auf einer Watchlist steht, ob es eine Pflichtmitteilung ist, ob comdirect es unter „Top
-News“ führt. Überblicke, Werbung und Gerüchte verlieren. Der Artikel nennt die Gründe unter „Wichtig:“. „Wichtiges“ zeigt
+News“ führt, wie stark der Kurs danach lief. Überblicke, Werbung und Gerüchte verlieren. Der Artikel nennt die Gründe unter „Wichtig:“. „Wichtiges“ zeigt
 alles ab `StoryWeight.IMPORTANT`.
 
 ## Für andere Fenster: `NewsDesk`
@@ -81,9 +109,10 @@ Deutsch über `NewsInGerman`, siehe [Nachrichten auf Deutsch](../architecture/na
 | Ort | Inhalt |
 | --- | --- |
 | core `application/news/story` | `NewsDesk` (sammeln), `StoryBundler` (bündeln), `StoryFilter`, `StoryWeight`, `StoryPage` (was ein Fenster zeigt) |
+| core `application/news/reaction` | `NewsReactions` (Kurse zu Meldungen, mit Zwischenspeicher), `PriceCourse` (Rechnung), `StoryMarkets` (Leitindex), `ReactionText` |
 | core `application/news/PublicNews` | Anschluss für Listen, die jeder lesen kann |
 | `ai-trader-adapter-comdirect` `news/ComdirectNews` | die Nachrichtenseiten der comdirect |
-| desktop `research/news` | `StoriesView` (Fenster), `StoryScopes` (Auswahl oben links), `FollowInput` und `FollowActions` (Thema verfolgen), `StoryList`, `StoryRow`, `StoryReader`, `NewsDeskSetup`, `NewsArchiveFiles` |
+| desktop `research/news` | `StoriesView` (Fenster), `StoryScopes` (Auswahl oben links), `FollowInput` und `FollowActions` (Thema verfolgen), `StoryList`, `StoryRow`, `StoryReader`, `ValueTag` und `ReactionTable` (Kurs nach der Meldung), `ReactionPrices` (Börsenplatz), `NewsDeskSetup`, `NewsArchiveFiles` |
 | `research-news.css` | Aussehen |
 
 ## Offen bis zur ersten echten Anmeldung
@@ -92,3 +121,6 @@ Deutsch über `NewsInGerman`, siehe [Nachrichten auf Deutsch](../architecture/na
   Ergebnis ins Protokoll („Meldungen zu einem einzelnen Wert: …“).
 - Ob die öffentlichen Seiten dem Programm antworten und wie sie genau aufgebaut sind („comdirect-Nachrichtenseiten: …“).
   Antworten sie nicht, steht in der Fußzeile, welche Quelle fehlt, und alles andere läuft weiter.
+- Ob die Kerzen von 5, 15 und 60 Minuten so weit zurückreichen, wie das Programm annimmt, und ob die aus New York auch den
+  Handel vor 15:30 und nach 22:00 enthalten. Sonst fehlt an älteren Meldungen „1. Stunde“, die übrigen Zahlen stimmen trotzdem.
+- Ob die Indikationen der Société Générale Kerzen liefern. Sonst steht bei einer Meldung vom Abend „Handel ab …“.

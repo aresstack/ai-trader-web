@@ -68,7 +68,6 @@ final class AnalysisPanel implements WorkspacePanel {
             return;
         }
         tabs.setId("analysis-tabs");
-        tabs.getStyleClass().add("analysis-tabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getTabs().addAll(daily, checked);
         if (!wanted() && last().equals(HYPOTHESES)) tabs.getSelectionModel().select(checked);

@@ -17,16 +17,19 @@ class FinderDefaultsTest {
         defaults.install(file);
         try {
             assertTrue(defaults.defaults(FinderKind.WARRANTS, "").isEmpty());
-            defaults.save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "54283", "GEARING_VALUE", " 10 ", "EMPTY", ""));
-            defaults.save(FinderKind.CERTIFICATES, "HEBEL", Map.of("PRESELECTION", "BULL"));
+            defaults.save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "54283", "GEARING_VALUE", " 10 ", "EMPTY", ""), "Musterbank · Hebel ab 10");
+            defaults.save(FinderKind.CERTIFICATES, "HEBEL", Map.of("PRESELECTION", "BULL"), "");
             assertEquals("54283", defaults.defaults(FinderKind.WARRANTS, "").get("ID_GROUP_ISSUER"));
             assertEquals("10", defaults.defaults(FinderKind.WARRANTS, "").get("GEARING_VALUE"), "values are trimmed");
             assertFalse(defaults.defaults(FinderKind.WARRANTS, "").containsKey("EMPTY"), "blank values are not stored");
             assertTrue(defaults.defaults(FinderKind.CERTIFICATES, "DISCOUNT").isEmpty(), "defaults are per product type");
-            assertEquals("Zertifikate · HEBEL", FinderDefaults.describe("CERTIFICATES/HEBEL"));
+            assertEquals("Zertifikate · Hebel", FinderDefaults.describe("CERTIFICATES/HEBEL"));
             assertEquals("Optionsscheine", FinderDefaults.describe("WARRANTS/"));
             assertTrue(Files.readString(file).contains("\"WARRANTS/\""));
             assertEquals(defaults.all(), FinderDefaults.load(file), "round trip");
+            defaults.install(file);
+            assertEquals("Optionsscheine: Musterbank · Hebel ab 10", defaults.line("WARRANTS/"), "in words, also after a restart");
+            assertEquals("Zertifikate · Hebel: 1 Kriterium", defaults.line("CERTIFICATES/HEBEL"), "kept by an earlier version, without words");
             defaults.clear(FinderKind.WARRANTS, "");
             assertTrue(defaults.defaults(FinderKind.WARRANTS, "").isEmpty());
             assertEquals(1, FinderDefaults.load(file).size());

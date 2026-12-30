@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.daily;
 
+import com.aresstack.aitrader.application.events.CompanyNames;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -20,9 +22,6 @@ final class DailyNames {
             + "|corp\\.?|corporation|co\\.?|company|ltd\\.?|limited|holdings?|group|vz\\.?|st\\.?|adr|adrs|class [a-c]|cl\\.? ?[a-c]|reg\\.?|registered shares.*"
             + "|(inhaber|namens|stamm|vorzugs)[- ]?aktien.*|(sponsored|unsponsored).*|o\\.? ?n\\.?|dl ?-?[,.\\d]+|eo ?-?[,.\\d]+)$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    /** Words that name half the list, not one company. */
-    private static final Set<String> COMMON = Set.of("deutsche", "american", "united", "general", "first", "the", "demo", "bank",
-            "international", "global", "royal", "national", "european", "new", "swiss", "west", "north", "south");
 
     private DailyNames() {
     }
@@ -47,8 +46,8 @@ final class DailyNames {
         String brief = brief(full);
         names.add(full);
         names.add(brief);
-        String first = brief.split(" ")[0].replaceAll("[,.]+$", "");
-        if (first.length() >= 4 && !first.equals(brief) && !COMMON.contains(first.toLowerCase(Locale.ROOT))) names.add(first);
+        String first = CompanyNames.firstWord(brief);
+        if (!first.isEmpty()) names.add(first);
         return List.copyOf(names);
     }
 

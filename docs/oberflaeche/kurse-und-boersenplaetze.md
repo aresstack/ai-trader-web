@@ -10,6 +10,7 @@ Ein Wert auf einer Karte, von oben nach unten so wichtig, wie es für die nächs
 > Geld **2,17** · Spanne **2 Cent** (0,92 %) · Brief **2,19**
 > Der Emittent stellt gerade Kurse.
 > Demo Industrie 101,95 € ▼ 0,28 %
+> Die Aktie darf bis 19. Juni noch 3,7 % fallen, ohne dass du Verlust machst.
 > Heute 2,17 ▬|▬▬▬▬▬ 2,20 · 52 Wochen 1,47 ▬▬▬▬▬|▬ 2,21
 > Echtzeit · Kurs von 12:34:00
 
@@ -19,15 +20,16 @@ Ein Wert auf einer Karte, von oben nach unten so wichtig, wie es für die nächs
   Kauf, mit diesem Kurs als Limit. Gesendet wird nichts. Der Rechtsklick bietet Kauf, Verkauf und das übliche Menü.
 - **Optionsscheine:** Darunter steht, ob der Emittent Kurse stellt, und die Aktie oder der Index dahinter mit eigenem Kurs.
   Ein Klick öffnet deren Chart. Hat die Heimatbörse geschlossen, steht dabei, dass die Spanne dann größer ist, mit der sonst
-  üblichen, sobald sie bekannt ist.
+  üblichen, sobald sie bekannt ist. Darunter in höchstens drei Zeilen, wie viel Zeit und Bewegung der Schein noch braucht
+  (`ProductView`, siehe [Schein und Basiswert](../architecture/schein-und-basiswert.md#die-kleine-ansicht)).
 - **Tag und Jahr** als Leiste: Wo zwischen dem tiefsten und dem höchsten Kurs steht er jetzt? Wann das war, sagt der Tooltip.
   Ein Wert, den es noch kein Jahr gibt, zeigt „Seit 03.11.25“.
 - **Volumen gegen üblich:** Verglichen wird mit den letzten 20 Handelstagen bis zur selben Uhrzeit. Um zehn Uhr ist die Hälfte
   eines üblichen Tages viel, am Abend wenig.
 - **Fremde Währung:** Eine Zeile nennt den Kurs in Euro.
 - **Die letzte Zeile** sagt, wie alt der Kurs ist, und führt zu den Kursquellen.
-- **Wird das Fenster niedrig,** gehen ganze Zeilen, die unwichtigste zuerst: Vortag, Euro, Jahr, Volumen, Tag. Kurs, Geld und
-  Brief bleiben immer.
+- **Wird das Fenster niedrig,** gehen ganze Zeilen, die unwichtigste zuerst: Vortag, Euro, Jahr, Lage des Scheins, Volumen, Tag.
+  Kurs, Geld und Brief bleiben immer.
 
 Bricht die Verbindung ab, bleibt der letzte Kurs grau stehen.
 
@@ -42,6 +44,24 @@ aufleuchtet: bei jedem Kurs, nur bei Änderung oder nie. Beides gilt für alle F
 | `application/exchanges/VenueHistories`, `UsualVolume` | tiefster und höchster Kurs des Jahres und das übliche Volumen je Uhrzeit, einmal am Tag gelesen |
 | `panel/QuotePanel`, `QuoteCard`, `UnderlyingRow` | das Fenster, die Karte und die Zeile zur Aktie dahinter |
 | `theme/PriceMovement`, `ui/PriceGlow` | Farben und Aufleuchten für das ganze Programm |
+
+## Den Handelsplatz wählen
+
+Kurse, Markttiefe, Time & Sales und der Aktienüberblick haben oben dieselbe Auswahl (`panel/VenueChoice`). In der offenen Liste
+steht neben jedem Platz, was bei der Wahl hilft:
+
+- **Aktien:** wie viele Stück dort heute gehandelt wurden („49.567 Stück“). Wo niemand zählt, wie im Direkthandel, die Spanne.
+- **Optionsscheine und Zertifikate:** die Spanne („Spanne 2 Cent“), denn ihr Preis kommt vom Emittenten, nicht vom Handel.
+- **Kein guter Kurs:** „geschlossen“, „lange kein Handel“, „stellt keine Kurse“, „kommt verzögert“, „kein Kurs“, „nicht
+  erreichbar“. Diese Plätze stehen blasser da, wählen kann man sie trotzdem.
+
+Gefragt werden die Plätze nur, solange die Liste offen ist. Was sie zuletzt gesagt haben, steht beim nächsten Öffnen sofort da.
+Hat die Auswahl in einem schmalen Fenster keinen Platz, steht dasselbe im Menü „⋯“.
+
+| Baustein | Aufgabe |
+|---|---|
+| `application/exchanges/VenueMark` | was neben einem Platz steht |
+| `ui/NotedComboBox` | eine Auswahl, deren offene Liste neben jedem Eintrag etwas sagt, siehe `bausteine.md` |
 
 ## Kursquellen: Stimmt der Kurs?
 
