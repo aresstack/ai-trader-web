@@ -29,7 +29,9 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
 
     /** Whose stories are shown. */
     public enum Scope {
-        IMPORTANT("Wichtiges"), ALL("Alles"), MINE("Meine Werte"), THIS("Dieser Wert");
+        IMPORTANT("Wichtiges"), ALL("Alles"), MINE("Meine Werte"), THIS("Dieser Wert"),
+        /** What the user's subscriptions brought, one of them or all. */
+        FOLLOWED("Abos");
 
         private final String label;
 
@@ -43,7 +45,7 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
     }
 
     /**
-     * What "Dieser Wert" and "Meine Werte" stand for right now.
+     * What "Dieser Wert", "Meine Werte" and "Abos" stand for right now.
      *
      * @param instrumentId id of the security in the window; empty when there is none
      * @param isin         ISIN of the share the news are about, for a warrant that of its underlying; may be empty
@@ -51,8 +53,13 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
      * @param country      home country of an index, whose news are those of its market; empty otherwise
      * @param own          ISINs of the shares in the depot and on the watchlists
      * @param label        what the user calls the security, e.g. "SAP"; empty when there is none
+     * @param followed     the subscriptions whose news are wanted, each as {@code NewsSubscription.origin} writes it
      */
-    public record Focus(String instrumentId, String isin, String name, String country, Set<String> own, String label) {
+    public record Focus(String instrumentId, String isin, String name, String country, Set<String> own, String label, Set<String> followed) {
+        public Focus(String instrumentId, String isin, String name, String country, Set<String> own, String label) {
+            this(instrumentId, isin, name, country, own, label, Set.of());
+        }
+
         public Focus {
             instrumentId = instrumentId == null ? "" : instrumentId;
             isin = isin == null ? "" : isin;
@@ -60,6 +67,12 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
             country = country == null ? "" : country;
             own = own == null ? Set.of() : Set.copyOf(own);
             label = label == null ? "" : label.strip();
+            followed = followed == null ? Set.of() : Set.copyOf(followed);
+        }
+
+        /** The same with these subscriptions. */
+        public Focus following(Set<String> origins) {
+            return new Focus(instrumentId, isin, name, country, own, label, origins);
         }
 
         public static Focus none() {
@@ -186,6 +199,7 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
             case MINE -> story.concernsAny(focus.own());
             // Without a security there is nothing to narrow to; an empty window would only look broken.
             case THIS -> !focus.set() || focus.holds(story);
+            case FOLLOWED -> story.orders().stream().anyMatch(focus.followed()::contains);
         };
     }
 

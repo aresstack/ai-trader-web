@@ -253,23 +253,36 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
     /**
      * What a news window shows.
      *
-     * @param scope   whose news: what matters, everything, the user's own securities, or the one in the window
-     * @param sources publishers to show; empty for all
-     * @param themes  themes to show, as {@code NewsStory} names them; empty for all
-     * @param regions parts of the world to show; empty for all
+     * @param scope    whose news: what matters, everything, the user's own securities, the one in the window, or what the
+     *                 subscriptions brought
+     * @param followed with the subscriptions: the one that was chosen, as {@code NewsSubscription.origin} writes it; empty
+     *                 for all of them
+     * @param sources  publishers to show; empty for all
+     * @param themes   themes to show, as {@code NewsStory} names them; empty for all
+     * @param regions  parts of the world to show; empty for all
      */
-    record NewsSettings(StoryFilter.Scope scope, NewsPeriod period, Set<String> sources, Set<String> themes,
+    record NewsSettings(StoryFilter.Scope scope, String followed, NewsPeriod period, Set<String> sources, Set<String> themes,
                         Set<StoryRegion> regions) implements PanelSettings {
         public NewsSettings {
             scope = scope == null ? StoryFilter.Scope.THIS : scope;
+            followed = followed == null || scope != StoryFilter.Scope.FOLLOWED ? "" : followed.strip();
             period = period == null ? NewsPeriod.ALL : period;
             sources = sources == null ? Set.of() : Set.copyOf(sources);
             themes = themes == null ? Set.of() : Set.copyOf(themes);
             regions = regions == null ? Set.of() : Set.copyOf(regions);
         }
 
+        public NewsSettings(StoryFilter.Scope scope, NewsPeriod period, Set<String> sources, Set<String> themes, Set<StoryRegion> regions) {
+            this(scope, "", period, sources, themes, regions);
+        }
+
         public NewsSettings(StoryFilter.Scope scope) {
             this(scope, NewsPeriod.ALL, Set.of(), Set.of(), Set.of());
+        }
+
+        /** What one subscription brought; empty for all of them. */
+        public static NewsSettings following(String origin) {
+            return new NewsSettings(StoryFilter.Scope.FOLLOWED, origin, NewsPeriod.ALL, Set.of(), Set.of(), Set.of());
         }
     }
 
