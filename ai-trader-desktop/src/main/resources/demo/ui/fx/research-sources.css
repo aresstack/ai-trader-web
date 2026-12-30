@@ -1,0 +1,12 @@
+/* Styles of the package demo.ui.fx.research.sources only; every rule starts below .sources. */
+.sources .table-row-cell { -fx-cell-size: 28; }
+.sources .table-cell { -fx-alignment: center-left; }
+.sources .table-cell.source-quiet { -fx-text-fill: -at-text-muted; }
+.sources .source-sign .icon, .sources .source-sign.icon { -fx-stroke: -at-text-faint; }
+.sources .source-delivers .icon { -fx-stroke: -at-up; }
+.sources .source-partly .icon, .sources .source-waits .icon { -fx-stroke: -at-warn; }
+.sources .source-failed .icon { -fx-stroke: -at-down; }
+.sources .progress-indicator.source-sign { -fx-progress-color: -at-accent; }
+.sources .hyperlink.source-step { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-accent; }
+/* Switched off is a choice, no fault: the row steps back. */
+.sources .table-row-cell.source-out .table-cell { -fx-text-fill: -at-text-faint; }

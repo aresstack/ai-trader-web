@@ -36,6 +36,7 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case SEARCH, INDICES -> column(240, 200, 400, 420, 640);
             case NEWS -> column(260, 180, 460, 420, 760);
             case NEWS_SUBSCRIPTIONS -> open(400, 220, 760, 420);
+            case DATA_SOURCES -> open(420, 220, 820, 500);
             case COMPANY, ANALYSTS -> column(280, 240, 500, 520, 960);
             case INSIDER_TRADES -> open(360, 200, 720, 360);
             case ORDER -> new PanelSize(280, 380, 340, 560, 440, 760);

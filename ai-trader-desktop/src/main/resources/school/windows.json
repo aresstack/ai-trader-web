@@ -175,6 +175,13 @@
     "terms": ["Nachrichten-Abo", "Berater"]
   },
   {
+    "window": "data_sources",
+    "purpose": "Zeigt, welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
+    "howto": ["daten-fehlen", "schluessel-eintragen"],
+    "lesson": "programm/erste-schritte",
+    "terms": ["Datenquelle", "KeePass", "Datenstand"]
+  },
+  {
     "window": "lab",
     "purpose": "Hier rechnet der Forschungsberater eine Vermutung mit echten Kursen nach.",
     "howto": ["idee-nachrechnen", "ergebnis-beurteilen", "rechnung-aendern"],

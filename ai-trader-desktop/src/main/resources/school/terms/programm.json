@@ -49,7 +49,8 @@
     "also": ["Datenquellen", "Anbieter", "Datenanbieter"],
     "short": "Woher das Programm seine Zahlen holt. Für Kurse, Termine, Nachrichten und Firmendaten gibt es mehrere.",
     "example": "Ein Anbieter antwortet gerade nicht: Die Kurse kommen weiter, nur die Termine sind von gestern.",
-    "watch": "Fehlt irgendwo etwas, schau zuerst in den Einstellungen unter „Datenquellen“. Dort steht, wer liefert und wer warum nicht.",
+    "watch": "Fehlt irgendwo etwas, öffne zuerst das Fenster „Datenquellen“. Dort steht, wer liefert, wer nicht und was dann hilft.",
+    "show": {"window": "data_sources", "target": "Stand"},
     "related": ["Datenstand", "Quelle", "Kursqualität"]
   },
   {
