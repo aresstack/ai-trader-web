@@ -560,8 +560,8 @@ keinen Marker.
 Zeiträume und Farben sind einstellbar (`TimeframePreferences` im Analysemodul: aktive
 Zeiträume und Farbe je Zeitraum, Standard = eingebaute Leiter; `TimeframeSettings` im Desktop
 hält den aktuellen Wert wie der `ThemeManager` einmal für alle Panels und schreibt
-`timeframes.json`). Der Dialog „Zeiträume und Farben“ (Zahnrad im Panel oder Einstellungen →
-Multi-Timeframe) zeigt je Zeitraum Schalter und Farbwähler, längster zuerst, plus „Standard
+`timeframes.json`). Der Dialog „Zeiträume und Farben“ (Zahnrad im Panel) und
+Einstellungen → Chart zeigen je Zeitraum Schalter und Farbwähler, längster zuerst, plus „Standard
 wiederherstellen“; abgeschaltete Zeiträume werden nicht geladen und fehlen in Chart und
 Legende, der Chart zeichnet über `setPalette`. Ein Klick auf einen Legendeneintrag blendet
 die Linie aus und dimmt den Eintrag, der nächste Klick holt beides zurück. Rechts neben der
@@ -624,7 +624,7 @@ die Linkshändereinstellung des Systems gilt also. Modell UI-unabhängig im
 Core: `SnapZone` (relative Position und Größe, `bounds(area, gap)`), `SnapLayout` (Vorlagen
 2 × 2, 2 Spalten, 3 Spalten, 2 × 3, 1 + 2, 3 × 3, 2 Zeilen; `custom(rows, columns)`,
 `zoneAt`). `SnapSettings` (Desktop, `snap-layout.json`) hält Standardraster, eigenes
-Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Fensterraster und
+Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Darstellung und
 ☰ → Panel öffnen → Fensterraster. Die Zonen beziehen sich nur auf die zentrale Fläche;
 Seitenleisten und Statusleiste bleiben unberührt. `DockPane`/`DockWidget` bleiben bestehen;
 der Widget bekommt dafür den Hook `SnapZones` neben `DragDock`.
@@ -844,9 +844,9 @@ erreicht den aktiven Reiter. Neben dem Basiswertfeld stehen der aktuelle Kurs de
 ein Übernehmen-Knopf (Basiswert im Chart anzeigen oder zur Watchlist). Standardkriterien je
 Finder und Zertifikatetyp (`FinderDefaults`, `finder-defaults.json`) werden im Reiter über ⋯
 gespeichert („Aktuelle Kriterien als Standard speichern“, „Standard entfernen“, „Kriterien
-zurücksetzen“), jede neue Suche startet damit; Einstellungen → Derivate-Finder listet sie
+zurücksetzen“), jede neue Suche startet damit; Einstellungen → Informer und Finder listet sie
 und entfernt sie. Vorlage „Derivate“ (Chart, beide Finder, Unternehmen offen). Einstellungen
-→ Informer: automatische Aktualisierung ab n Tagen (0 = manuell).
+→ Informer und Finder: automatische Aktualisierung ab n Tagen (0 = manuell).
 
 **Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,

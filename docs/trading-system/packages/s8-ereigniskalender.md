@@ -1,6 +1,6 @@
 # S8 · Gemeinsamer Ereigniskalender
 
-Stand: 2026-12-22.
+Stand: 2026-12-30.
 
 ## Was es gibt
 
@@ -34,6 +34,19 @@ und andere Pakete es bereits benutzen.
 - **Verschiebung.** Nennt dieselbe Quelle für einen noch ausstehenden Bericht einen anderen Tag,
   ist das eine Verschiebung (Status „verschoben“, vorheriger Termin bleibt sichtbar). Nennt sie
   nach dem Bericht einen neuen Tag, ist es der nächste Bericht.
+- **Termine mit Titel.** Wirtschaftsdaten, Notenbanksitzungen, Politik und Verfallstage gehören zu
+  einem Land; dort sind zwei Termine nur derselbe, wenn auch ihr Titel gleich ist
+  (`EventKind.titled()`, `EventDetails.Economic.title()`).
+- **Gestrichene Termine.** Liest eine Quelle einen Zeitraum vollständig und nennt einen künftigen
+  Termin mit Titel dort nicht mehr, verschwindet er aus dem Kalender (Status „nicht mehr genannt“,
+  `EventStatus.WITHDRAWN`). Nennt ihn eine andere Quelle weiter oder dieselbe später wieder, steht er
+  wieder da. Ohne diese Regel bliebe eine verlegte Rede an ihrem alten und an ihrem neuen Tag stehen.
+- **Was sich täglich ändert,** vor allem der Börsenwert eines Unternehmens, wird an Ort und Stelle
+  erneuert und zählt nicht als neue Beobachtung. So wächst die Datei nicht mit jedem Tag.
+- **Aufbewahrung.** Berichte bleiben 400 Tage im Kalender, alles andere 130 Tage. Das reicht für den
+  letzten Bericht des Vorjahres und die letzte Veröffentlichung jeder Kennzahl.
+- **Hinweise an Leser.** `onChange` meldet Terminänderungen; mit leerer Liste heißt der Aufruf „kein
+  Termin hat sich verschoben, aber es ist etwas Neues bekannt“, zum Beispiel ein Ergebnis.
 - **Nächster Bericht.** `EventCalendar.earnings(symbolOderIsin)` liefert einen vergangenen Termin
   nie als nächsten Bericht.
 - **Ex-Tag und Zahltag** sind zwei Ereignisse. `ExDividendEffect` stellt Dividende und

@@ -1,0 +1,625 @@
+package demo.ui.fx.present;
+
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.workspace.CommandResult;
+import com.aresstack.aitrader.application.workspace.PanelBounds;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.SelectionDefaults;
+import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.shell.PanelHost;
+import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.window.DockWidget;
+import demo.ui.fx.workspace.FxPerspectives;
+import javafx.application.Platform;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.control.MenuItem;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * Does with the windows what the user would do: opens one, reads and sets what it shows, points at something in it.
+ * An advisor works through it with its tools ({@link ViewTools}), a lesson or any other code calls it directly.
+ *
+ * <p>A window is meant by its id or, while only one of its kind is open, by the kind, e.g. {@code chart}. The main
+ * window itself is {@link #PROGRAM}. Settings, buttons and targets are called as the user reads them, see
+ * {@link PanelReader}. What does not work is said in an {@link IllegalArgumentException} in words for the user.</p>
+ *
+ * <p>Whatever opens, changes or frames something waits until it can be seen. Call it from a thread of your own, never
+ * from the JavaFX thread. Looking something up ({@link #value}, {@link #selected}, {@link #missing}, {@link #window})
+ * works from any thread.</p>
+ *
+ * <p>The only buttons pressed here are the ones a window handed over as harmless ({@link AdvisorMay}), and the order
+ * window can be opened and read but neither filled in nor pressed. So nothing here can place, change or cancel an
+ * order.</p>
+ */
+public final class Stagehand {
+    /** The name under which the main window itself is read and pointed at: menu, search, perspectives, side bars. */
+    public static final String PROGRAM = "programm";
+    /** Windows that are shown and read but not operated. */
+    private static final Set<PanelKind> SHOWN_ONLY = Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
+    /** So long a button is framed before it is pressed, in milliseconds. */
+    private static final long PRESS_AFTER = 500;
+    private static volatile Stagehand current;
+
+    private final FxPerspectives perspectives;
+    private final PerspectiveHost host;
+    private final MarketOverview overview;
+
+    private Stagehand(FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
+        this.perspectives = perspectives;
+        this.host = host;
+        this.overview = overview;
+    }
+
+    /** Called once when the application's windows are up. */
+    static Stagehand install(FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
+        Stagehand created = new Stagehand(perspectives, host, overview);
+        current = created;
+        return created;
+    }
+
+    /** The one of the running application. */
+    public static Stagehand get() {
+        Stagehand running = current;
+        if (running == null) throw new IllegalStateException("Das Programm hat noch keine Fenster.");
+        return running;
+    }
+
+    /** Whether controls may be set, rows selected and buttons pressed in windows of this kind. */
+    public static boolean operable(PanelKind kind) {
+        return !SHOWN_ONLY.contains(kind);
+    }
+
+    // ── Windows ────────────────────────────────────────────────
+
+    /**
+     * Opens a window or brings it to the front; one that already shows the security is not opened twice.
+     *
+     * @param kind       id or name of the kind, e.g. {@code chart}
+     * @param instrument name, WKN or ISIN of the security it shall show; null or empty for whatever it shows by itself
+     * @return the window's id
+     */
+    public String open(String kind, String instrument) {
+        PanelKind known = kind(kind).filter(host::offers).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kind + "“."));
+        Instrument wanted = null;
+        if (instrument != null && !instrument.isBlank() && known.instrumentBound()) {
+            List<Instrument> found = overview.findInstruments(instrument).instruments();
+            wanted = SelectionDefaults.instrument(found, instrument).orElseThrow(() ->
+                    new IllegalArgumentException("Zu „" + instrument + "“ finde ich kein Wertpapier."));
+        }
+        return open(known, wanted);
+    }
+
+    /** As {@link #open(String, String)} with a security that is already known; null for whatever the window shows by itself. */
+    public String open(PanelKind kind, Instrument instrument) {
+        off();
+        // A window that already shows this security is brought to the front; nobody wants the same chart twice.
+        Optional<String> shows = instrument == null ? Optional.empty() : onFx(() -> {
+            WorkspaceState state = perspectives.active().state();
+            return state.panels().stream().filter(panel -> panel.kind() == kind && state.selectionOf(panel.panelId())
+                    .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false)).map(PanelState::panelId).findFirst();
+        });
+        String id;
+        if (shows.isPresent()) id = shows.get();
+        else if (instrument != null && kind.multiInstance()) {
+            id = done(WorkspaceCommand.OpenInstrumentPanel.of(kind, instrument, null)).reference();
+        } else {
+            id = done(WorkspaceCommand.OpenPanel.of(kind)).reference();
+            if (instrument != null && id != null) done(WorkspaceCommand.AssignInstrument.of(id, instrument, null));
+        }
+        if (id == null) throw new IllegalStateException("Das Fenster ließ sich nicht öffnen.");
+        toFront(id);
+        settle(id);
+        return id;
+    }
+
+    /** The perspectives by name, in the order of their tabs. */
+    public List<String> perspectives() {
+        return onFx(() -> perspectives.tabs().stream().map(FxPerspectives.Tab::name).toList());
+    }
+
+    /** Switches to the perspective with this name. */
+    public void perspective(String name) {
+        off();
+        String id = onFx(() -> perspectives.tabs().stream().filter(tab -> tab.name().equalsIgnoreCase(name.strip())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Keine Perspektive heißt „" + name + "“."))).id();
+        done(new WorkspaceCommand.ActivatePerspective(id));
+    }
+
+    public void close(String window) {
+        off();
+        done(new WorkspaceCommand.ClosePanel(panelId(window)));
+    }
+
+    /** Lets a window of the middle fill it, or gives it its size back. */
+    public void maximise(String window, boolean on) {
+        off();
+        String id = panelId(window);
+        if (!onFx(() -> perspectives.active().state().inCenter(id))) {
+            if (on) throw new IllegalArgumentException("„" + title(id) + "“ steht in einer Seitenleiste und lässt sich dort nicht maximieren.");
+            done(new WorkspaceCommand.ShowTool(id, true));
+            return;
+        }
+        toFront(id);
+        done(new WorkspaceCommand.MaximizePanel(id, on));
+    }
+
+    /** Puts a window away without closing it: to the status bar, or back into its side bar. */
+    public void minimise(String window) {
+        off();
+        String id = panelId(window);
+        done(onFx(() -> perspectives.active().state().inCenter(id)) ? new WorkspaceCommand.MinimizePanel(id, true) : new WorkspaceCommand.ShowTool(id, false));
+    }
+
+    /**
+     * The window of this kind the user sees, the one in front when there are several; empty when none is on screen.
+     * An id is answered with itself while its window is on screen.
+     */
+    public Optional<String> window(String kind) {
+        String wanted = kind == null ? "" : kind.strip();
+        return onFx(() -> {
+            WorkspaceState state = perspectives.active().state();
+            Optional<PanelKind> known = kind(wanted);
+            return state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.kind() == known.get())
+                    .filter(panel -> onScreen(state, panel)).map(PanelState::panelId)
+                    .max(java.util.Comparator.comparingInt(this::height));
+        });
+    }
+
+    /** What the user calls a window, e.g. "Optionsscheine". */
+    public String title(String window) {
+        if (program(window)) return "AiTrader";
+        String id = panelId(window);
+        return onFx(() -> perspectives.active().state().panel(id).orElseThrow().kind().label());
+    }
+
+    // ── What a window shows ────────────────────────────────────
+
+    /**
+     * Everything a window shows, in words.
+     *
+     * @param rows       rows per table
+     * @param from       first row to list, counted from 1
+     * @param containing only rows and painted items with these words; empty for all
+     */
+    public String read(String window, int rows, int from, String containing) {
+        if (program(window)) return "Das Hauptfenster von AiTrader\n" + onFx(() -> lookAtProgram().describe(rows, from, containing)).stripTrailing();
+        String id = panelId(window);
+        settle(id);
+        return onFx(() -> {
+            WorkspaceState state = perspectives.active().state();
+            PanelState panelState = state.panel(id).orElseThrow();
+            WorkspacePanel panel = panel(id);
+            StringBuilder text = new StringBuilder("Fenster ").append(id).append(" · ").append(panelState.kind().label());
+            String title = panel.title().getValue();
+            if (title != null && !title.isBlank() && !title.equals(panelState.kind().label())) text.append(" · „").append(title).append('“');
+            state.selectionOf(id).ifPresent(selection -> text.append(" · ").append(selection.instrument().name()));
+            if (!onScreen(state, panelState)) text.append(" · gerade nicht zu sehen (view_open oder view_point holt es nach vorn)");
+            return text.append('\n').append(look(id).describe(rows, from, containing)).toString().stripTrailing();
+        });
+    }
+
+    /** What a setting stands on; empty when the window is not open or has no such setting. */
+    public Optional<String> value(String window, String setting) {
+        return quietly(() -> Optional.ofNullable(lookAt(window).valueOf(setting)));
+    }
+
+    /**
+     * Sets a setting as the user would and says what it is now.
+     *
+     * @param value a choice, a text, a day, {@code an}/{@code aus}; {@code leer} empties a field
+     */
+    public String set(String window, String setting, String value) {
+        if (program(window)) return onFx(() -> lookAtProgram().set(setting, value));
+        String id = panelId(window);
+        return onFx(() -> {
+            requireOperable(id);
+            return look(id).set(setting, value);
+        });
+    }
+
+    /** The selected row of a table, its columns apart by " | "; empty when none is selected or the window is not open. */
+    public Optional<String> selected(String window, String table) {
+        return quietly(() -> lookAt(window).selected(text(table)));
+    }
+
+    /** Selects a row by its number or by words in it, as a click on it would, and says what is in it. */
+    public String select(String window, String row, String table) {
+        off();
+        String id = panelId(window);
+        toFront(id);
+        settle(id);
+        return onFx(() -> {
+            requireOperable(id);
+            return look(id).select(row, text(table));
+        });
+    }
+
+    /** Frames a button the window handed over and presses it, so the user sees what is being done. */
+    public String press(String window, String button) {
+        off();
+        if (program(window)) throw new IllegalArgumentException("Im Hauptfenster drückt nur der Nutzer selbst; zeig ihm den Knopf mit view_point.");
+        String id = panelId(window);
+        onFx(() -> {
+            requireOperable(id);
+            return null;
+        });
+        toFront(id);
+        String name = onFx(() -> {
+            Optional<Press> own = look(id).reader().press(button);
+            // The frame's own "Aktualisieren" is there in every window and only fetches anew.
+            if (own.isEmpty() && button.strip().equalsIgnoreCase(REFRESH)) {
+                panel(id).refresh();
+                return null;
+            }
+            Press press = allowed(id, button);
+            Node node = press.node();
+            Spotlight.get().show(node, node::getLayoutBounds, null);
+            return press.name();
+        });
+        if (name == null) {
+            settle(id);
+            return "Aktualisiert. view_read zeigt den neuen Stand.";
+        }
+        // Long enough to see what is about to be pressed.
+        pause(PRESS_AFTER);
+        onFx(() -> {
+            look(id).reader().press(button).orElseThrow(() -> new IllegalArgumentException("Der Knopf ist inzwischen weg.")).press();
+            return null;
+        });
+        pause(200);
+        settle(id);
+        return "„" + name + "“ ist gedrückt. view_read zeigt, was daraus geworden ist.";
+    }
+
+    private static final String REFRESH = "Aktualisieren";
+
+    private Press allowed(String id, String button) {
+        Press press = look(id).reader().press(button).orElseThrow(() -> new IllegalArgumentException("Einen Knopf „" + button
+                + "“ gibt es in diesem Fenster nicht. Drücken darfst du: " + pressable(id) + "."));
+        if (!press.allowed()) throw new IllegalArgumentException("„" + press.name() + "“ drückt nur der Nutzer selbst; zeig ihm den Knopf "
+                + "mit view_point. Drücken darfst du hier: " + pressable(id) + ".");
+        return press;
+    }
+
+    private String pressable(String id) {
+        List<String> names = look(id).reader().presses().stream().filter(Press::allowed).map(Press::name).toList();
+        return names.isEmpty() ? "keinen außer Aktualisieren" : String.join(", ", names);
+    }
+
+    // ── Pointing ───────────────────────────────────────────────
+
+    /**
+     * Brings the window to the front, frames something in it and says what it is. The frame goes when something else is
+     * framed, when the user clicks, or with {@link #unpoint}.
+     *
+     * @param target a row by number or words, the name of a setting, button, tab or column, the id of a painted item,
+     *               a word in the window, one cell as {@code Zeile 2 > Kurs}, or the way into a menu
+     * @param table  the table meant when there are several; null or empty for all
+     */
+    public String point(String window, String target, String table) {
+        return point(window, target, table, false);
+    }
+
+    String point(String window, String target, String table, boolean select) {
+        if (target == null || target.isBlank()) throw new IllegalArgumentException("Worauf soll ich zeigen? target fehlt.");
+        if (program(window)) return onFx(() -> lookAtProgram().point(target, text(table)));
+        off();
+        String id = panelId(window);
+        toFront(id);
+        settle(id);
+        // One frame for the window to lay out what just came to the front.
+        pause(150);
+        String said = onFx(() -> select ? look(id).selectAndPoint(target, text(table)) : look(id).point(target, text(table)));
+        bringIn(id);
+        return said;
+    }
+
+    /** Takes the frame away. */
+    public void unpoint() {
+        onFx(() -> {
+            Spotlight.get().clear();
+            return null;
+        });
+    }
+
+    /**
+     * Why something cannot be pointed at right now, in words; empty when it is there. Nothing is framed and nothing in
+     * the window changes, so a tour can be checked before anybody sees it.
+     */
+    public Optional<String> missing(String window, String target) {
+        return missing(window, target, "");
+    }
+
+    public Optional<String> missing(String window, String target, String table) {
+        return reason(() -> lookAt(window).find(target, text(table)));
+    }
+
+    /** Why a setting cannot be set to a value right now, in words; empty when it can. A null value asks for the setting alone. */
+    public Optional<String> missingSetting(String window, String setting, String value) {
+        return reason(() -> {
+            if (!program(window)) requireOperable(panelId(window));
+            lookAt(window).check(setting, value);
+            return null;
+        });
+    }
+
+    /** Why a button cannot be pressed here right now, in words; empty when it can. */
+    public Optional<String> missingButton(String window, String button) {
+        return reason(() -> {
+            String id = panelId(window);
+            requireOperable(id);
+            if (!button.strip().equalsIgnoreCase(REFRESH)) allowed(id, button);
+            return null;
+        });
+    }
+
+    private Optional<String> reason(Callable<?> looking) {
+        try {
+            onFx(looking);
+            return Optional.empty();
+        } catch (IllegalArgumentException missing) {
+            return Optional.of(missing.getMessage());
+        }
+    }
+
+    /** What is simply not there while the window is closed. */
+    private static <T> Optional<T> quietly(Callable<Optional<T>> looking) {
+        try {
+            return onFx(looking);
+        } catch (IllegalArgumentException notOpen) {
+            return Optional.empty();
+        }
+    }
+
+    // ── For the tools beside it ────────────────────────────────
+
+    private void requireOperable(String id) {
+        PanelState state = perspectives.active().state().panel(id).orElseThrow();
+        if (operable(state.kind())) return;
+        throw new IllegalArgumentException("Das Fenster „" + state.kind().label() + "“ zeigt ein Berater nur. "
+                + "Ausfüllen oder bedienen kann er es nicht.");
+    }
+
+    static Optional<PanelKind> kind(String text) {
+        String wanted = text == null ? "" : text.strip();
+        for (PanelKind kind : PanelKind.values()) {
+            if (kind.id().equalsIgnoreCase(wanted) || kind.label().equalsIgnoreCase(wanted)) return Optional.of(kind);
+        }
+        return Optional.empty();
+    }
+
+    /** The id of the window meant: its id, or its kind while only one window of that kind is open. */
+    String panelId(String text) {
+        return onFx(() -> {
+            WorkspaceState state = perspectives.active().state();
+            String wanted = text == null ? "" : text.strip();
+            if (state.panel(wanted).isPresent()) return wanted;
+            Optional<PanelKind> kind = kind(wanted);
+            List<PanelState> ofKind = kind.isEmpty() ? List.of() : state.panels().stream().filter(panel -> panel.kind() == kind.get()).toList();
+            if (ofKind.size() == 1) return ofKind.get(0).panelId();
+            String open = String.join(", ", state.panels().stream().map(panel -> panel.panelId() + " (" + panel.kind().label() + ")").toList());
+            if (ofKind.size() > 1) throw new IllegalArgumentException("Es sind mehrere Fenster „" + kind.get().label() + "“ offen. Nimm die Id: " + open + ".");
+            throw new IllegalArgumentException("Kein offenes Fenster heißt „" + wanted + "“. Offen sind: " + (open.isEmpty() ? "keine" : open)
+                    + ". view_open öffnet eines.");
+        });
+    }
+
+    WorkspacePanel panel(String id) {
+        var registry = host.active().registry();
+        return registry.existing(id).orElseGet(() -> registry.panel(registry.state(id)));
+    }
+
+    /** The window or the main window, by whatever name. On the JavaFX thread. */
+    private Look lookAt(String window) {
+        return program(window) ? lookAtProgram() : look(panelId(window));
+    }
+
+    /** What a window shows right now. On the JavaFX thread. */
+    Look look(String id) {
+        PanelState state = perspectives.active().state().panel(id).orElseThrow();
+        WorkspacePanel panel = panel(id);
+        List<Node> roots = new ArrayList<>();
+        roots.add(panel.node());
+        // Header controls are listed only where they stand in a window; asking for them must not build new ones into nothing.
+        for (Node control : panel.headerControls()) {
+            if (control.getScene() != null) roots.add(control);
+        }
+        for (Node control : panel.titleControls()) {
+            if (control.getScene() != null) roots.add(control);
+        }
+        Node centre = panel.headerCentre();
+        if (centre != null && centre.getScene() != null) roots.add(centre);
+        Node bar = titleBar(panel.node());
+        PanelReader frame = bar == null ? null : new PanelReader(List.of(bar), roots::contains);
+        DockWidget window = host.active().panels().widget(id);
+        List<MenuItem> menu = window == null ? panel.options() : window.getOptionsMenu().getItems();
+        return new Look(state.kind().label(), operable(state.kind()), new PanelReader(roots), frame, panel.presentable(), menu);
+    }
+
+    /** The bar with title and buttons of the window around a panel, or null while the panel is not on screen. */
+    private static Node titleBar(Node content) {
+        for (Node at = content.getParent(); at != null; at = at.getParent()) {
+            if (at instanceof DockWidget) return at.lookup(".panel-header");
+            if (at.getStyleClass().contains("tool-window")) return at.lookup(".tool-header");
+        }
+        return null;
+    }
+
+    /** The main window without the windows in it: title bar with menu and search, side bars, status bar. */
+    Look lookAtProgram() {
+        Node root = host.getScene() == null ? host : host.getScene().getRoot();
+        PanelReader reader = new PanelReader(List.of(root), node -> node instanceof DockWidget || node.getStyleClass().contains("tool-window")
+                || AdvisorMark.is(node));
+        Look look = new Look("Hauptfenster", true, reader, null, null, List.of());
+        String active = perspectives.tabs().stream().filter(tab -> tab.id().equals(perspectives.activeId())).map(FxPerspectives.Tab::name)
+                .findFirst().orElse("");
+        look.offer(new Presentable.Choice("Perspektive", active, perspectives.tabs().stream().map(FxPerspectives.Tab::name).toList(),
+                name -> perspectives.tabs().stream().filter(tab -> tab.name().equals(name)).findFirst()
+                        .ifPresent(tab -> perspectives.execute(new WorkspaceCommand.ActivatePerspective(tab.id()))), active));
+        return look;
+    }
+
+    static boolean program(String window) {
+        String wanted = window == null ? "" : window.strip().toLowerCase(Locale.ROOT);
+        return wanted.equals(PROGRAM) || wanted.equals("program") || wanted.equals("main") || wanted.equals("hauptfenster") || wanted.equals("aitrader");
+    }
+
+    static boolean onScreen(WorkspaceState state, PanelState panel) {
+        return state.inCenter(panel.panelId()) ? !panel.minimized() : state.tools().isOpen(panel.panelId());
+    }
+
+    /** How far in front a window of the middle lies; the side bars lie behind them all. */
+    private int height(String id) {
+        DockWidget window = host.active().panels().widget(id);
+        return window == null || window.getParent() == null ? -1 : window.getParent().getChildrenUnmodifiable().indexOf(window);
+    }
+
+    void toFront(String id) {
+        WorkspaceState state = onFx(() -> perspectives.active().state());
+        PanelState panel = state.panel(id).orElseThrow();
+        if (state.inCenter(id)) {
+            if (panel.minimized()) done(new WorkspaceCommand.MinimizePanel(id, false));
+            done(new WorkspaceCommand.FocusPanel(id));
+        } else if (!state.tools().isOpen(id)) {
+            done(new WorkspaceCommand.ShowTool(id, true));
+        }
+    }
+
+    /** Waits a moment for a window that is still fetching what it shows, e.g. a chart just opened. */
+    void settle(String id) {
+        if (Platform.isFxApplicationThread()) return;
+        long deadline = System.currentTimeMillis() + 6000;
+        boolean waited = false;
+        while (System.currentTimeMillis() < deadline) {
+            Boolean loading = onFx(() -> {
+                if (perspectives.active().state().panel(id).isEmpty()) return null;
+                WorkspacePanel panel = panel(id);
+                Presentable presentable = panel.presentable();
+                return presentable != null && presentable.loading() || new PanelReader(List.of(panel.node())).loading();
+            });
+            if (loading == null || !loading) break;
+            waited = true;
+            pause(150);
+        }
+        // What is computed from the fetched data, e.g. the patterns, follows a moment later.
+        if (waited) pause(700);
+    }
+
+    /**
+     * A window in the middle may hang over the edge of the desk. What is pointed at must be seen, so the
+     * window moves in by as much as it takes; its size stays.
+     */
+    private void bringIn(String id) {
+        // The mark just set is laid out first, e.g. a card that opened.
+        pause(120);
+        PanelBounds moved = onFx(() -> {
+            Node target = Spotlight.get().target();
+            if (target == null) return null;
+            target.getScene().getRoot().applyCss();
+            target.getScene().getRoot().layout();
+            Bounds wanted = Spotlight.get().wanted();
+            PanelState state = perspectives.active().state().panel(id).orElse(null);
+            if (wanted == null || state == null || state.maximized()) return null;
+            Node window = null;
+            Node desk = null;
+            for (Node at = target; at != null; at = at.getParent()) {
+                if (at instanceof PanelHost) {
+                    desk = at;
+                    break;
+                }
+                window = at;
+            }
+            if (desk == null || window == null) return null;
+            Bounds box = desk.localToScene(desk.getLayoutBounds());
+            double margin = 8;
+            double dx = shift(wanted.getMinX(), wanted.getMaxX(), box.getMinX() + margin, box.getMaxX() - margin);
+            double dy = shift(wanted.getMinY(), wanted.getMaxY(), box.getMinY() + margin, box.getMaxY() - margin);
+            if (dx == 0 && dy == 0) return null;
+            Bounds now = window.getBoundsInParent();
+            PanelBounds from = state.bounds() != null ? state.bounds()
+                    : new PanelBounds(now.getMinX(), now.getMinY(), now.getWidth(), now.getHeight());
+            return new PanelBounds(from.x() + dx, from.y() + dy, from.width(), from.height());
+        });
+        if (moved != null) done(new WorkspaceCommand.MovePanel(id, moved));
+    }
+
+    /** How far a span must move to lie inside the limits; its start wins where it is longer than they are. */
+    private static double shift(double from, double to, double low, double high) {
+        double by = 0;
+        if (to > high) by = high - to;
+        if (from + by < low) by = low - from;
+        return Math.abs(by) < 1 ? 0 : by;
+    }
+
+    // ── Threads ────────────────────────────────────────────────
+
+    /** What waits for the windows must not be called by the thread that draws them. */
+    private static void off() {
+        if (Platform.isFxApplicationThread()) throw new IllegalStateException("Nicht auf dem JavaFX-Thread aufrufen.");
+    }
+
+    private CommandResult done(WorkspaceCommand command) {
+        CommandResult result = wait(perspectives.execute(command), 20);
+        if (!result.ok()) throw new IllegalStateException(result.message().isBlank() ? "Das hat das Programm abgelehnt." : result.message());
+        return result;
+    }
+
+    /** Runs on the JavaFX thread and waits for the result; tools are called from server threads. */
+    static <T> T onFx(Callable<T> task) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Runnable run = () -> {
+            try {
+                result.complete(task.call());
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        };
+        if (Platform.isFxApplicationThread()) run.run();
+        else Platform.runLater(run);
+        return wait(result, 15);
+    }
+
+    private static <T> T wait(CompletableFuture<T> result, int seconds) {
+        try {
+            return result.get(seconds, TimeUnit.SECONDS);
+        } catch (ExecutionException failure) {
+            if (failure.getCause() instanceof RuntimeException said) throw said;
+            if (failure.getCause() instanceof Error broken) throw broken;
+            throw new IllegalStateException(failure.getCause());
+        } catch (TimeoutException slow) {
+            throw new IllegalStateException("Die Oberfläche antwortet gerade nicht.");
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("abgebrochen");
+        }
+    }
+
+    static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("abgebrochen");
+        }
+    }
+
+    private static String text(String maybe) {
+        return maybe == null ? "" : maybe;
+    }
+}

@@ -8,11 +8,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * The invented companies of the application-wide demo: the two underlyings of the trading
  * fixtures plus ten more shares, so that search, watchlists, index lists and the information
- * windows have something to show. Names, identifiers and numbers are made up; the ISINs use
+ * windows have something to show. The American market beside them is {@link DemoUsCompanies};
+ * looking up a company finds those of both. Names, identifiers and numbers are made up; the ISINs use
  * the unassigned country code {@code XX} with a correct check digit, so they pass the same
  * checks as real ones without ever meaning a real security.
  */
@@ -34,18 +36,37 @@ public final class DemoCompanies {
     private DemoCompanies() {
     }
 
+    /** The twelve companies at home at Demo Xetra. */
     public static List<Company> all() {
         return ALL;
+    }
+
+    /** The companies of every demo market. */
+    public static List<Company> everywhere() {
+        List<Company> companies = new ArrayList<>(ALL);
+        companies.addAll(DemoUsCompanies.all());
+        return companies;
     }
 
     public static Optional<Company> byIsin(String isin) {
         if (isin == null) return Optional.empty();
         String wanted = isin.strip().toUpperCase(Locale.ROOT);
-        return ALL.stream().filter(company -> company.isin().equals(wanted)).findFirst();
+        return find(company -> company.isin().equals(wanted));
     }
 
     public static Optional<Company> byInstrumentId(String instrumentId) {
-        return ALL.stream().filter(company -> company.instrument().id().equals(instrumentId)).findFirst();
+        return find(company -> company.instrument().id().equals(instrumentId));
+    }
+
+    public static Optional<Company> bySymbol(String symbol) {
+        if (symbol == null || symbol.isBlank()) return Optional.empty();
+        String wanted = symbol.strip().toUpperCase(Locale.ROOT);
+        return find(company -> company.instrument().symbol().equals(wanted));
+    }
+
+    private static Optional<Company> find(Predicate<Company> wanted) {
+        return ALL.stream().filter(wanted).findFirst()
+                .or(() -> DemoUsCompanies.shares().stream().map(DemoUsCompanies.Share::company).filter(wanted).findFirst());
     }
 
     /** The instrument with the demo ISIN when it is one of the companies; unchanged otherwise. */

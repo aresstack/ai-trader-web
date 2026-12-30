@@ -19,12 +19,14 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Bausteine der Oberfläche: lesbare Tabellen (`TableColumns`) und leere Fenster (`EmptyState`)](oberflaeche/bausteine.md)
 - [Ein neues Fenster einhängen: Steckplätze, Rechtsklick-Menü, Meldungen, Preislinien, Begriffe](architecture/neue-fenster.md)
 - [Kursalarme: setzen, eigene Arten, Regeln der Überwachung](architecture/kursalarme.md)
+- [Einstellungsfenster: eine Einstellung oder Seite ergänzen, was wo steht](architecture/settings-window.md)
 - [Trading-Schule: Aufbau, Dateiformat der Lektionen, des Lexikons und der Anleitungen](architecture/trading-schule.md)
 - [Tageskurse ganzer Märkte: ein Bestand, ein Abruf im Hintergrund](architecture/tageskurse.md)
 - [Demo-Modus für die ganze Anwendung: Start ohne Anmeldung, Demo-Daten, Einschränkungen](demo-modus.md)
 - [Internationale Nachrichten und Insidergeschäfte](research/nachrichten-insider.md)
 - [Nachrichten-Abos](research/nachrichten-abos.md)
 - [US-Marktdaten für die Berater](research/us-marktdaten.md): Anbieter, Kosten, Werkzeuge `data_*`, Artikel lesen über Argos, Anbieter tauschen
+- [Unternehmensdaten](research/unternehmensdaten.md): Geschäftszahlen und Analystenbewertungen jeder Aktie, Quellen, Zusammenführung, Werkzeuge `data_company` und `data_analysts`
 - [Investmentanalyse: Hypothesen, Teilberichte, Synthese, Berichtsspeicher (Issue 50)](research/investmentanalyse.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
@@ -53,6 +55,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Historische Daten und Charts](domain/historical-data.md)
 - [Echtzeitkurse und Marktdaten](domain/market-data.md)
 - [Handelsplatzvergleich (Alle Börsenplätze)](domain/exchange-comparison.md)
+- [Wechselkurse: woher sie kommen, Regeln, Kursgewinn und Währungsbewegung](domain/waehrungen.md)
 - [Watchlist als Kurstabelle](architecture/watchlist-quote-table.md)
 - [Markttiefe und Marktorderbuch](domain/order-book.md)
 - [Ordermanagement: Aufgeben, Ändern, Stornieren](domain/order-management.md)

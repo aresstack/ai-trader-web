@@ -1,0 +1,61 @@
+package com.aresstack.aitrader.application.pullback;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.pullback.Pullback;
+import com.aresstack.aitrader.domain.pullback.PullbackCase;
+import com.aresstack.aitrader.domain.pullback.PullbackMark;
+import com.aresstack.aitrader.domain.pullback.PullbackReview;
+import com.aresstack.aitrader.domain.pullback.PullbackSpan;
+import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+/**
+ * Finds stocks that have fallen and says why, and what usually became of such falls. Shared by the
+ * window "Rücksetzer", the morning overview, the trade ideas and the advisors; found through
+ * {@code ResearchServices.find(PullbackRadar.class)}.
+ *
+ * <p>Whoever only wants to show something follows it: the list stands at once and gets its reasons
+ * by and by.
+ *
+ * <pre>{@code
+ * Subscription running = radar.follow(PullbackUniverse.byClock(clock.instant()), PullbackSpan.TODAY, 40,
+ *         list -> Platform.runLater(() -> show(list.interesting(5))));   // row.finding().brief() is the reason
+ * …
+ * running.close();
+ * }</pre>
+ */
+public interface PullbackRadar {
+    /** The falls as far as they are known; returns at once and goes on working in the background. */
+    PullbackList list(PullbackUniverse universe, PullbackSpan span, int limit);
+
+    /** The same, but waits until nothing more is on its way, at most for the given time. Blocking. */
+    PullbackList await(PullbackUniverse universe, PullbackSpan span, int limit, Duration patience);
+
+    /**
+     * Tells the list now and whenever it has changed, on any thread. The falls first, then parts and
+     * cases, then the reasons; running prices keep it up to date.
+     */
+    Subscription follow(PullbackUniverse universe, PullbackSpan span, int limit, Consumer<PullbackList> listener);
+
+    /** One stock with everything there is to know; empty when it has no price history. Blocking. */
+    Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span);
+
+    /**
+     * Tells everything about one stock as soon as it is known, on any thread: prices first, the
+     * reasons later. The last telling is complete.
+     *
+     * @param nothing called when the stock has no price history, with a sentence for the user
+     */
+    Subscription examine(Instrument instrument, PullbackSpan span, Consumer<PullbackCase> listener, Consumer<String> nothing);
+
+    /** Remember what the user did with this fall; null forgets it. */
+    void mark(Pullback pullback, PullbackMark.Kind kind);
+
+    /** What became of the falls the user marked, the newest first. Blocking. */
+    List<PullbackReview> reviews();
+}
