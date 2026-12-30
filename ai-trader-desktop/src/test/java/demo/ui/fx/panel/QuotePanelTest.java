@@ -23,7 +23,9 @@ import demo.ui.fx.settings.MemoryPreferences;
 import demo.ui.fx.theme.PriceMovement;
 import demo.ui.fx.ui.FitColumn;
 import demo.ui.fx.ui.PriceGlow;
+import demo.ui.fx.ui.RangeBar;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -93,7 +95,9 @@ class QuotePanelTest {
         select(SHARE, XETRA);
         assertTrue(onFx(() -> bench.empty().text()).startsWith("Die Kurse") || onFx(() -> bench.empty().text()).startsWith("Kurse"), () -> bench.empty().text());
         assertTrue(bench.feeds.isEmpty(), "nobody is asked without a connection");
-        bench.connect();
+        // The way out stands right there.
+        onFx(() -> { ((Button) bench.empty().lookup(".empty-action")).fire(); return null; });
+        await("connected", () -> bench.feeds.containsKey("ETR"));
         assertEquals("Kurse werden geladen …", onFx(() -> bench.empty().text()));
         bench.quote(XETRA, "101.90", "101.95");
         await("the price", () -> bench.text("#quote-price").equals("101,95 €"));
@@ -106,6 +110,7 @@ class QuotePanelTest {
         assertEquals("", onFx(() -> bench.text("#quote-words")), "that an exchange is open goes without saying");
         assertEquals("99,00", onFx(() -> bench.text("#quote-day-low")));
         assertEquals("103,00", onFx(() -> bench.text("#quote-day-high")));
+        assertEquals(0.7375, onFx(() -> ((RangeBar) bench.find("#quote-day", Node.class).lookup(".range-bar")).share()), 0.0001);
         await("what is usual here", () -> bench.text("#quote-year-low").equals("80,00"));
         assertEquals("120,00", onFx(() -> bench.text("#quote-year-high")));
         assertEquals("123.456 Stück", onFx(() -> bench.text("#quote-pieces")));
@@ -159,6 +164,11 @@ class QuotePanelTest {
         bench.quote(XETRA, "101.90", "101.95");
         await("the price", () -> bench.text("#quote-price").equals("101,95 €"));
         assertFalse(onFx(bench::greyed));
+        onFx(() -> { bench.panel.refresh(); return null; });
+        assertTrue(onFx(bench::greyed), "asked again: the old price stays until there is a new one");
+        assertEquals("101,95 €", onFx(() -> bench.text("#quote-price")));
+        bench.quote(XETRA, "101.90", "101.95");
+        await("the same price anew", () -> !bench.greyed());
         onFx(() -> { bench.connection.disconnect(); return null; });
         await("greyed", bench::greyed);
         assertEquals("101,95 €", onFx(() -> bench.text("#quote-price")), "what was there last is still there");
@@ -167,7 +177,10 @@ class QuotePanelTest {
         bench.quote(XETRA, "102.00", "102.05");
         await("back again", () -> bench.text("#quote-price").equals("102,05 €") && !bench.greyed());
 
+        VenueChoice venues = onFx(() -> (VenueChoice) bench.panel.headerControls().getFirst());
+        assertEquals(List.of(XETRA, LOCAL, ABROAD), onFx(() -> List.copyOf(venues.getItems())));
         select(SHARE, LOCAL);
+        assertEquals(LOCAL, onFx(venues::getValue));
         assertEquals("Kurse werden geladen …", onFx(() -> bench.empty().text()), "nothing of the other venue may stand there");
         assertEquals("", onFx(() -> bench.text("#quote-price")));
         bench.feeds.get("STU").accept(new MarketDataSnapshot(LOCAL, "realtime", Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
