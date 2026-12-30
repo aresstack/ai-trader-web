@@ -11,6 +11,8 @@ import javafx.scene.Scene;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
 import java.util.function.Supplier;
@@ -29,10 +31,13 @@ public final class Spotlight {
     /** After every layout of the window: the target is where it will be drawn, so the frame never trails it. */
     private final Runnable follow = this::place;
     private final EventHandler<MouseEvent> userClicked = event -> dismiss();
+    /** A window that is gone lays out nothing any more, so it says itself that there is nothing left to point at. */
+    private final EventHandler<WindowEvent> windowGone = event -> clear();
     private Node target;
     private Supplier<Bounds> area;
     private Pane layer;
     private Scene scene;
+    private Window window;
     private Runnable onEnd;
     private boolean held;
 
@@ -85,6 +90,8 @@ public final class Spotlight {
         layer.getChildren().add(frame);
         scene.addEventFilter(MouseEvent.MOUSE_PRESSED, userClicked);
         scene.addPostLayoutPulseListener(follow);
+        window = scene.getWindow();
+        if (window != null) window.addEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
         place();
         pulse.playFromStart();
     }
@@ -127,6 +134,8 @@ public final class Spotlight {
         frame.setOpacity(1);
         layer.getChildren().remove(frame);
         scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, userClicked);
+        if (window != null) window.removeEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
+        window = null;
         Runnable end = onEnd;
         target = null;
         area = null;

@@ -22,7 +22,7 @@ final class StepScript {
     static final List<DeskTool.Parameter> FIELDS = List.of(
             field("say", "What you say to this step: one or two short sentences in German, for the ear.", true),
             field("window", "The window it is about, kind or id, e.g. chart; opened if it is not. Default: that of the step before. "
-                    + "programm is the main window.", false),
+                    + "programm is the main window, einstellungen the settings, where only the user enters something.", false),
             field("instrument", "Security the window shall show, name, WKN or ISIN.", false),
             field("set", "Name of a setting; it is framed and then set to value.", false),
             field("value", "The choice, text or an / aus for set.", false),
