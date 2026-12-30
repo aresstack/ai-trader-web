@@ -9,6 +9,7 @@ import com.aresstack.aitrader.analysis.research.etf.ImportedEtfSource;
 import com.aresstack.aitrader.analysis.research.etf.EtfMasterData;
 import com.aresstack.aitrader.analysis.research.etf.EtfOrderCostPreview;
 import com.aresstack.aitrader.analysis.research.etf.SearchedEtfSource;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
@@ -63,16 +64,17 @@ final class EtfWorkbench {
                  Function<Listing, MarketDataSnapshot> quotes, OrderCapabilitiesPort capabilities, CostPlanning costs,
                  EtfTableReader reader, Clock clock, Supplier<OrderCostPort> brokerCosts) {
         this(files, search, listings, quotes, capabilities, costs, reader, clock, brokerCosts,
-                EtfWebSources.offline(files.folder(), "Öffentliche comdirect-Seiten sind hier nicht angebunden."));
+                EtfWebSources.offline(files.folder(), "Öffentliche comdirect-Seiten sind hier nicht angebunden."), CurrencyRates.none());
     }
 
     /**
      * @param brokerCosts the broker's non-binding cost preview; asked for at every request
      * @param web         readers of the broker's public fund pages: master data by ISIN and the ETF search
+     * @param rates       exchange rates for venues and fund volumes in another currency
      */
     EtfWorkbench(EtfFiles files, InstrumentSearchPort search, Function<Instrument, List<Listing>> listings,
                  Function<Listing, MarketDataSnapshot> quotes, OrderCapabilitiesPort capabilities, CostPlanning costs,
-                 EtfTableReader reader, Clock clock, Supplier<OrderCostPort> brokerCosts, EtfWebSources web) {
+                 EtfTableReader reader, Clock clock, Supplier<OrderCostPort> brokerCosts, EtfWebSources web, CurrencyRates rates) {
         preview = new EtfOrderCostPreview(brokerCosts, Duration.ofSeconds(8), clock);
         // Profiles live in the stock screener's profile management, in a file of their own next to the screener's data.
         shelf = new EtfProfileShelf(new demo.ui.fx.research.screener.JsonScreenerStore(files.folder()), files::load, reader.link(), clock);
@@ -85,8 +87,8 @@ final class EtfWorkbench {
         if (stored != null && stored.at() != null) imported.replace(stored.rows(), stored.at());
         master = new EtfMasterData(web.masterData(), names, clock, Duration.ofDays(7), web.kept(), web::keep);
         screener = new EtfScreener(List.of(new BrokerEtfSource(BROKER_SOURCE, search, names, clock),
-                new SearchedEtfSource(web.search(), names, clock), imported), search, clock, master);
-        variants = new EtfVariants(listings, quotes, capabilities, new EtfTradeCosts(costs, files::specials), clock);
+                new SearchedEtfSource(web.search(), names, clock), imported), search, clock, master, rates);
+        variants = new EtfVariants(listings, quotes, capabilities, new EtfTradeCosts(costs, files::specials, rates), clock);
     }
 
     EtfFiles files() {

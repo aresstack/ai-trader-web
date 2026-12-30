@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.research.etf;
 
+import com.aresstack.aitrader.analysis.TestRates;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.research.etf.EtfFilter;
@@ -8,6 +9,7 @@ import com.aresstack.aitrader.domain.research.etf.EtfMatch;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct;
 import com.aresstack.aitrader.domain.research.etf.EtfProfile;
 import com.aresstack.aitrader.domain.research.etf.EtfScreening;
+import com.aresstack.aitrader.domain.trading.Money;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -90,6 +92,24 @@ class EtfIndexMatchTest {
         EtfProfile cheap = profile.withFilter(profile.filter().withMaxOngoingCharges(new java.math.BigDecimal("0.20")));
         assertEquals(EtfMatch.Grade.UNVERIFIED, EtfMatcher.match(product(WORLD_ACC, "Demo Core MSCI World UCITS ETF USD (Acc)"), cheap).grade(),
                 "ongoing charges no source states stay open");
+    }
+
+    @Test void aFundVolumeInDollarsIsComparedWithAMinimumInEuros() {
+        EtfProfile large = EtfProfile.msciWorld().withFilter(EtfProfile.msciWorld().filter().withMinFundVolume(Money.eur("500000000")));
+        var rates = TestRates.constant(clock, "USD", 1.25);
+        EtfProduct small = sized("600000000");
+        EtfProduct big = sized("700000000");
+
+        assertEquals(EtfMatch.Grade.ALTERNATIVE, EtfMatcher.match(small, large, rates).grade(), "600 million dollars are 480 million euros");
+        assertEquals(EtfMatch.Grade.DIRECT, EtfMatcher.match(big, large, rates).grade());
+        assertEquals(List.of("Fondsvolumen in USD"), EtfMatcher.match(big, large).reasons(), "without a rate the volume stays open");
+    }
+
+    private static EtfProduct sized(String dollars) {
+        EtfProduct p = product(WORLD_ACC, "Demo Core MSCI World UCITS ETF USD (Acc)");
+        return new EtfProduct(p.isin(), p.wkn(), p.ticker(), p.name(), p.provider(), p.index(), p.ucits(), p.distribution(), p.hedging(), p.hedgeCurrency(),
+                p.replication(), p.leverage(), p.fundCurrency(), p.ongoingCharges(), Money.of(dollars, "USD"), p.averageVolume(), p.instrument(),
+                p.sources(), p.provenance());
     }
 
     @Test void aUcitsEtfFoundOnlyAtTheBrokerStaysSelectable() {

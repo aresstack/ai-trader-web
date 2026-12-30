@@ -2,9 +2,7 @@ package com.aresstack.aitrader.adapter.comdirect.informer;
 
 import com.aresstack.aitrader.adapter.comdirect.CustomerWebSession;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
-import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
-import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
@@ -166,6 +164,8 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
                                 section.columns(), section.rows()));
                     }
                     forecast = estimates.isEmpty() && sections.isEmpty() ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE;
+                    log(isin, List.of(InformerAnalysis.describe(InformerPage.of(browser.currentUrl(), browser.content(), List.of()),
+                            estimates.size() + " Schätzungen erkannt")));
                 }
             }
             return new SecurityFundamentals(isin, summary.master.getOrDefault("WKN", ""), summary.name, started, SOURCE, overviewUrl,
@@ -378,135 +378,45 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
 
     @Override public AnalystOpinions collectAnalysts(String isin) {
         CustomerWebSession session = sessions.get().filter(candidate -> !candidate.isEmpty()).orElse(null);
-        String url = BASE + "/inf/aktien/detail/analyse/analystenbewertung.html?ISIN=" + isin;
+        String url = BASE + InformerAnalysis.KNOWN + "?ISIN=" + isin;
         if (session == null) {
             return new AnalystOpinions(isin, "", Instant.now(), SOURCE, url, DataAvailability.LOGIN_REQUIRED, false, null,
                     List.of(), List.of(), null);
         }
-        List<String> trail = new ArrayList<>();
-        boolean[] wall = new boolean[1];
+        // Stamped with the start: a login that happens while this runs must still count as later than the snapshot.
+        Instant started = Instant.now();
+        InformerAnalysis analysis = null;
         try (BrowserBridge browser = browsers.apply(session)) {
-            Document document = open(browser, url, trail, wall);
-            if (wall[0]) {
-                String note = "Der Informer hat die Kundensitzung nicht angenommen. " + diagnosis(session, trail);
+            analysis = new InformerAnalysis(browser, isin);
+            analysis.walk();
+            log(isin, analysis.report());
+            if (!analysis.accepted()) {
+                String note = "Der Informer hat die Kundensitzung nicht angenommen. " + diagnosis(session, analysis.trail());
                 LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
-                return new AnalystOpinions(isin, "", Instant.now(), SOURCE, url, DataAvailability.LOGIN_REQUIRED, true, null,
+                return new AnalystOpinions(isin, analysis.name(), started, SOURCE, url, DataAvailability.LOGIN_REQUIRED, true, null,
                         List.of(), List.of(), note);
             }
-            AnalystOpinions opinions = analysts(isin, document, browser.currentUrl(), true);
-            if (opinions.ratings().isEmpty() && opinions.provider().isEmpty()) {
-                // The page opened but nothing on it reads as a rating: say what was there, for the next fix.
-                String note = "Seite geöffnet, aber keine Bewertungen erkannt (" + opinions.sections().size() + " Tabellen, Überschrift „"
-                        + opinions.name() + "“). " + diagnosis(session, trail);
-                LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
-                return new AnalystOpinions(isin, opinions.name(), opinions.collectedAt(), SOURCE, opinions.sourceUrl(),
-                        opinions.availability(), true, null, List.of(), opinions.sections(), note);
+            String note = null;
+            if (analysis.ratings().isEmpty() && analysis.consensus() == null) {
+                note = analysis.sections().isEmpty() ? "comdirect zeigt zu dieser Aktie keine Analystenbewertungen."
+                        : "Die Seite wurde gelesen, aber keine Bewertung darin erkannt; die Texte und Tabellen stehen wörtlich darunter.";
+                LOG.log(System.Logger.Level.WARNING, "{0}: {1} {2}", isin, note, diagnosis(session, analysis.trail()));
             }
-            return opinions;
+            return new AnalystOpinions(isin, analysis.name(), started, SOURCE, analysis.url(),
+                    analysis.sections().isEmpty() ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE, true,
+                    analysis.consensus(), analysis.ratings(), analysis.sections(), note);
         } catch (RuntimeException failure) {
-            return new AnalystOpinions(isin, "", Instant.now(), SOURCE, url, DataAvailability.ERROR, true, null, List.of(), List.of(),
-                    message(failure) + " · " + diagnosis(session, trail));
+            List<String> trail = analysis == null ? List.of() : analysis.trail();
+            if (analysis != null) log(isin, analysis.report());
+            String note = message(failure) + " · " + diagnosis(session, trail);
+            LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
+            return new AnalystOpinions(isin, "", started, SOURCE, url, DataAvailability.ERROR, true, null, List.of(), List.of(), note);
         }
     }
 
-    /**
-     * Interpret the customer page generically: a table with a date, a house and a rating column
-     * yields single ratings; a table with buy/hold/sell counts yields the provider's consensus.
-     * Every table is kept verbatim as well.
-     */
-    static AnalystOpinions analysts(String isin, Document document, String url, boolean authenticated) {
-        Element heading = document.selectFirst("h1");
-        String name = heading == null ? "" : InformerHtml.text(heading).replaceAll("\\s+Aktie$", "");
-        List<InfoSection> sections = InformerHtml.sections(document);
-        List<AnalystRating> ratings = new ArrayList<>();
-        AnalystConsensus consensus = null;
-        for (InfoSection section : sections) {
-            List<String> lower = section.columns().stream().map(column -> column.toLowerCase(Locale.ROOT)).toList();
-            int dateColumn = indexOf(lower, "datum");
-            int houseColumn = firstIndex(lower, "analyst", "institut", "haus", "bank", "quelle");
-            int ratingColumn = firstIndex(lower, "bewertung", "empfehlung", "einstufung", "rating", "votum");
-            int targetColumn = firstIndex(lower, "kursziel", "ziel");
-            int previousColumn = firstIndex(lower, "vorher", "bisher", "alt");
-            if (ratingColumn >= 0 && (houseColumn >= 0 || dateColumn >= 0)) {
-                for (List<String> row : section.rows()) {
-                    String house = cell(row, houseColumn);
-                    String rating = cell(row, ratingColumn);
-                    if (house.isEmpty() && rating.isEmpty()) continue;
-                    Optional<InformerHtml.Figure> target = InformerHtml.figure(cell(row, targetColumn));
-                    String previousText = cell(row, previousColumn);
-                    ratings.add(new AnalystRating(house, date(cell(row, dateColumn)), null, rating,
-                            previousText.isEmpty() ? null : AnalystRating.Recommendation.parse(previousText),
-                            target.map(InformerHtml.Figure::value).orElse(null), target.map(InformerHtml.Figure::unit).orElse(""), ""));
-                }
-            }
-            if (consensus == null) consensus = consensus(section);
-        }
-        DataAvailability availability = ratings.isEmpty() && consensus == null && sections.isEmpty()
-                ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE;
-        return new AnalystOpinions(isin, name, Instant.now(), SOURCE, url, availability, authenticated, consensus, ratings, sections, null);
-    }
-
-    /** A provider summary: counts next to "Kaufen", "Halten", "Verkaufen", targets next to "Kursziel". */
-    private static AnalystConsensus consensus(InfoSection section) {
-        Map<String, String> pairs = new LinkedHashMap<>();
-        for (List<String> row : section.rows()) {
-            if (row.size() >= 2) pairs.put(row.get(0).toLowerCase(Locale.ROOT).replaceAll(":$", ""), row.get(1));
-        }
-        for (int i = 0; i < section.columns().size(); i++) {
-            if (!section.rows().isEmpty() && section.rows().get(0).size() > i) {
-                pairs.putIfAbsent(section.columns().get(i).toLowerCase(Locale.ROOT), section.rows().get(0).get(i));
-            }
-        }
-        Integer buy = count(pairs, "kaufen", "buy");
-        Integer hold = count(pairs, "halten", "hold");
-        Integer sell = count(pairs, "verkaufen", "sell");
-        if (buy == null && hold == null && sell == null) return null;
-        Optional<InformerHtml.Figure> average = figureOf(pairs, "durchschnitt", "ø", "mittel");
-        Optional<InformerHtml.Figure> high = figureOf(pairs, "höchst", "hoch", "max");
-        Optional<InformerHtml.Figure> low = figureOf(pairs, "niedrig", "tief", "min");
-        Integer analysts = count(pairs, "anzahl", "analysten");
-        String currency = average.map(InformerHtml.Figure::unit).filter(unit -> !unit.isEmpty()).orElse("");
-        return new AnalystConsensus(buy == null ? 0 : buy, hold == null ? 0 : hold, sell == null ? 0 : sell, analysts,
-                average.map(InformerHtml.Figure::value).orElse(null), high.map(InformerHtml.Figure::value).orElse(null),
-                low.map(InformerHtml.Figure::value).orElse(null), currency, null, false);
-    }
-
-    private static Integer count(Map<String, String> pairs, String... keys) {
-        for (Map.Entry<String, String> entry : pairs.entrySet()) {
-            for (String key : keys) {
-                if (entry.getKey().contains(key)) {
-                    Optional<InformerHtml.Figure> figure = InformerHtml.figure(entry.getValue());
-                    if (figure.isPresent() && figure.get().unit().isEmpty()) return figure.get().value().intValue();
-                }
-            }
-        }
-        return null;
-    }
-
-    private static Optional<InformerHtml.Figure> figureOf(Map<String, String> pairs, String... keys) {
-        for (Map.Entry<String, String> entry : pairs.entrySet()) {
-            for (String key : keys) {
-                if (entry.getKey().contains(key) && entry.getKey().contains("ziel")) return InformerHtml.figure(entry.getValue());
-            }
-        }
-        for (Map.Entry<String, String> entry : pairs.entrySet()) {
-            for (String key : keys) {
-                if (entry.getKey().contains(key)) return InformerHtml.figure(entry.getValue());
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static int firstIndex(List<String> columns, String... keys) {
-        for (String key : keys) {
-            int index = indexOf(columns, key);
-            if (index >= 0) return index;
-        }
-        return -1;
-    }
-
-    private static String cell(List<String> row, int index) {
-        return index >= 0 && index < row.size() ? row.get(index) : "";
+    /** What the customer pages looked like, a line each, so that the next version can read them better. */
+    private static void log(String isin, List<String> report) {
+        for (String line : report) LOG.log(System.Logger.Level.INFO, "comdirect-Kundenseiten {0}: {1}", isin, line);
     }
 
     private static String message(RuntimeException failure) {

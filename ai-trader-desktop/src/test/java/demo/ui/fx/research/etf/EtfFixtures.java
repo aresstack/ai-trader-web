@@ -137,7 +137,8 @@ final class EtfFixtures {
         return new EtfWorkbench(new EtfFiles(folder), search(),
                 instrument -> List.of(listing(instrument, "TGT", "Tradegate"), listing(instrument, "ETR", "Xetra")),
                 EtfFixtures::quote, OrderCapabilitiesPort.unknown("nicht angebunden"), costs, new FinvizEtfTable(), Clock.fixed(NOW, ZoneOffset.UTC),
-                () -> com.aresstack.aitrader.application.port.OrderCostPort.unavailable("nicht angebunden"), web);
+                () -> com.aresstack.aitrader.application.port.OrderCostPort.unavailable("nicht angebunden"), web,
+                com.aresstack.aitrader.application.currency.CurrencyRates.none());
     }
 
     static OrderDraft.Side unused() {
