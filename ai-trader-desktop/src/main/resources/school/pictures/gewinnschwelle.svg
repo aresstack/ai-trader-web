@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="24" y1="222" x2="464" y2="222" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="16" y="26" font-size="15" font-weight="bold">500 € Einsatz</text>
+  <rect x="24" y="173.9" width="46" height="47.1" rx="3" fill-opacity="0.5" stroke="none"/>
+  <text x="80" y="202.5" font-size="15">Gebühr beim Kauf: 2 %</text>
+  <rect x="24" y="124.8" width="46" height="47.1" rx="3" fill-opacity="0.36" stroke="none"/>
+  <text x="80" y="153.4" font-size="15">Gebühr beim Verkauf: 2 %</text>
+  <rect x="24" y="100.3" width="46" height="22.5" rx="3" fill-opacity="0.24" stroke="none"/>
+  <text x="80" y="116.5" font-size="15">Spanne: 1 %</text>
+  <line x1="24" y1="97.3" x2="464" y2="97.3" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="24" y="87.3" font-size="15" font-weight="bold">Gewinnschwelle: gut 5 %</text>
+  <polyline points="296.8,222 303.1,217.2 309.4,207.9 315.7,207.2 321.9,198.9 328.2,195.5 334.5,192.1 340.8,180.3 347.4,184.7 354,189.8 360.6,192 367.2,192.5 373.1,179.5 378.9,164 384.8,154.7 390.7,142.9 396.5,131.5 402.4,123.6 408.3,116.3 414.1,109.5 420,97.3 426.3,92.9 432.6,89 438.9,83.7 445.1,83.8 451.4,79 457.7,73 464,64.9" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="420" cy="97.3" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <text x="464" y="30" font-size="15" text-anchor="end">erst ab hier verdienst du</text>
+  <line x1="420" y1="38" x2="420" y2="88.3" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="296.8" y="246" font-size="15" text-anchor="middle">Kauf</text>
+  <text x="464" y="246" font-size="15" text-anchor="end">der Kurs danach</text>
+</svg>

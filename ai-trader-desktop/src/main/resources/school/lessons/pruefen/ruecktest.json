@@ -8,7 +8,7 @@
     {"say": "Ein Rücktest spielt eine Regel an alten Kursen durch. Er beantwortet die Frage: Was wäre gewesen, wenn ich das immer so gemacht hätte?"},
     {"say": "Vor allem zum Aussortieren ist das großartig. Was schon früher nichts gebracht hat, musst du mit echtem Geld nicht mehr ausprobieren."},
     {"say": "Eine Vorhersage ist er aber nicht. Und es gibt vier Fehler, mit denen fast jeder Rücktest zu schön aussieht."},
-    {"say": "Der erste heißt Überanpassung. Wer lange genug an den Einstellungen dreht, findet immer eine Regel, die im letzten Jahr perfekt gewesen wäre."},
+    {"say": "Der erste heißt Überanpassung. Wer lange genug an den Einstellungen dreht, findet immer eine Regel, die im letzten Jahr perfekt gewesen wäre.", "picture": "ueberanpassung.svg"},
     {"ask": "Jemand zeigt dir eine Regel mit sieben Einstellungen, die in zwei Jahren aus tausend Euro zehntausend gemacht hätte. Was fragst du zuerst?", "choices": ["Wie lief sie in Jahren, mit denen sie nicht gebaut wurde?", "Wo kann ich sie kaufen?", "Geht das auch mit Hebel?"], "right": 0, "because": ["Genau. Nur dort zeigt sich, ob sie etwas kann oder bloß auswendig gelernt hat.", "Genau darauf hofft er.", "Erst prüfen, dann vergrößern. Sonst vergrößerst du nur den Fehler."]},
     {"say": "Der zweite Fehler sind die Überlebenden. Wer nur Aktien testet, die es heute noch gibt, übersieht alle, die unterwegs verschwunden sind."},
     {"say": "Das schmeichelt besonders den Regeln, die gefallene Aktien kaufen. Die schlimmsten Fälle fehlen dann nämlich."},

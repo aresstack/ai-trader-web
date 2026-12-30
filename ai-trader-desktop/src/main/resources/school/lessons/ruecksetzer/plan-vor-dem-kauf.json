@@ -10,7 +10,7 @@
     {"say": "Der zweite Satz sagt, wo du dich geirrt hast. Das ist der Stopp, und er liegt dort, wo dein Grund widerlegt ist, nicht dort, wo es gerade noch wehtut."},
     {"say": "Der dritte Satz sagt, wohin die Reise geht. Ein Ziel, das du begründen kannst, ist zum Beispiel der letzte Widerstand."},
     {"say": "Und der vierte Satz sagt, wie viel. Aus dem Abstand zum Stopp ergibt sich die Stückzahl, nicht aus deiner guten Laune."},
-    {"say": "Unser Beispiel: Einstieg bei achtundvierzig Euro, Stopp bei vierundvierzig, Ziel bei sechsundfünfzig. Du riskierst vier Euro, um acht zu gewinnen."},
+    {"say": "Unser Beispiel: Einstieg bei achtundvierzig Euro, Stopp bei vierundvierzig, Ziel bei sechsundfünfzig. Du riskierst vier Euro, um acht zu gewinnen.", "picture": "chance-risiko.svg"},
     {"ask": "Du willst höchstens zweihundert Euro verlieren. Wie viele Aktien passen zu diesem Plan?", "choices": ["50 Stück", "200 Stück", "25 Stück"], "right": 0, "because": ["Genau, 200 Euro geteilt durch 4 Euro Abstand. Eingesetzt sind das 2.400 Euro.", "Dann würdest du am Stopp 800 Euro verlieren.", "Das wäre die Hälfte des Verlusts, den du dir erlaubt hast."]},
     {"say": "Einen fünften Satz darfst du dazulegen, den mit der Zeit. Passiert in drei Wochen nichts, bin ich draußen, auch ohne Stopp."},
     {"ask": "Die Aktie fällt durch deinen Stopp, und du findest sie jetzt erst richtig günstig. Was machst du?", "choices": ["Verkaufen, der Stopp steht ja im Plan", "Den Stopp ein Stück tiefer setzen", "Nachkaufen, sie ist ja billiger"], "right": 0, "because": ["Richtig. Die Entscheidung hast du getroffen, als dein Kopf noch kühl war.", "Damit fangen die großen Verluste an, und zwar immer.", "Dein Grund ist gerade widerlegt worden, nicht dein Kaufkurs."]},

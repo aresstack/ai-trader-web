@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <text x="16" y="26" font-size="15" font-weight="bold">Die Aktie steigt um einen Euro</text>
+  <text x="16" y="59" font-size="15">Aktie</text>
+  <rect x="16" y="66" width="340" height="20" rx="4" fill="#3f8fd2" stroke="none"/>
+  <text x="366" y="82" font-size="17" font-weight="bold">+1,00 €</text>
+  <text x="16" y="135" font-size="15">Recht auf eine Aktie</text>
+  <rect x="16" y="142" width="170" height="20" rx="4" fill="#d98a2b" stroke="none"/>
+  <text x="196" y="158" font-size="17" font-weight="bold">+0,50 €</text>
+  <text x="464" y="120" font-size="14" text-anchor="end" fill-opacity="0.85">Delta ein halb: Die Hälfte kommt an</text>
+  <text x="16" y="211" font-size="15">ein Schein</text>
+  <rect x="16" y="218" width="17" height="20" rx="4" fill="#d98a2b" stroke="none"/>
+  <text x="43" y="234" font-size="17" font-weight="bold">+0,05 €</text>
+  <text x="464" y="196" font-size="14" text-anchor="end" fill-opacity="0.85">Zehn Scheine teilen sich das Recht auf eine Aktie</text>
+</svg>

@@ -173,6 +173,10 @@ class SchoolWindowTest {
                 @Override public void term(com.aresstack.aitrader.domain.school.GlossaryTerm term) {
                     played.add(term.term());
                 }
+
+                @Override public com.aresstack.aitrader.application.school.SchoolStage forAdvisors() {
+                    throw new IllegalStateException("No advisor asked.");
+                }
             });
             ((Button) panel.node().lookup("#school-start")).fire();
             school.showHowTo("optionsschein-finden");

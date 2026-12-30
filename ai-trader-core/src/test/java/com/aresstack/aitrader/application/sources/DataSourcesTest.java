@@ -12,6 +12,8 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.sources.SourceStatus.State;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.Listing;
@@ -403,6 +405,38 @@ class DataSourcesTest {
         pages.collectFundamentals("DE0000000001");
         assertEquals(State.PARTLY, sources.of("kunde").orElseThrow().state(), "the forecast page refused the login");
         assertEquals(SourceNeed.Kind.LOGIN, sources.of("kunde").orElseThrow().help());
+    }
+
+    @Test void whatStandsBehindARatingBelongsToTheCustomerPages() {
+        sources.add(source("offen", DataSource.Group.COMPANY), null, null);
+        sources.add(source("kunde", DataSource.Group.COMPANY), null, null);
+        RuntimeException[] failure = {SourceTrouble.waiting(SourceNeed.Kind.LOGIN, "Dafür musst du bei comdirect angemeldet sein.")};
+        AnalystRating rating = new AnalystRating("Demo Bank", null, null, "Kaufen", null, null, "", "");
+        SecurityInfoPort pages = Watched.pages(sources, "offen", "kunde", new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override public AnalystReport collectReport(String isin, AnalystRating rating) {
+                if (failure[0] != null) throw failure[0];
+                return new AnalystReport("Titel", "Text", "", "Demo Bank AG", null, null, null, NOW);
+            }
+        });
+        assertThrows(SourceTrouble.class, () -> pages.collectReport("DE0000000001", rating));
+        assertEquals(State.UNTRIED, sources.of("kunde").orElseThrow().state(), "without a login nothing was asked");
+        failure[0] = new NotCovered("Zu dieser Bewertung gibt es keinen Bericht.");
+        assertThrows(NotCovered.class, () -> pages.collectReport("DE0000000001", rating));
+        assertEquals(State.UNTRIED, sources.of("kunde").orElseThrow().state(), "a call without a page says nothing about the source");
+        failure[0] = null;
+        pages.collectReport("DE0000000001", rating);
+        assertEquals(State.DELIVERS, sources.of("kunde").orElseThrow().state());
+        pages.compareHouses("DE0000000001", rating);
+        assertEquals(State.PARTLY, sources.of("kunde").orElseThrow().state(), "the comparison was not recognised");
+        assertTrue(sources.of("kunde").orElseThrow().text().contains(Watched.HOUSES), sources.of("kunde").orElseThrow().text());
     }
 
     @Test void aCalendarWithoutEventsAnswersAndARefusalIsOne() {

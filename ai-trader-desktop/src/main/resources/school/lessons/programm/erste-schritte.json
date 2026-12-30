@@ -6,7 +6,7 @@
   "opening": "Ich zeige dir in vier Minuten, wo du was findest. Anfassen ist erlaubt, kaputt geht dabei nichts.",
   "steps": [
     {"say": "Das hier ist ein Chart, das Herzstück des Programms. Er zeigt dir, wie sich ein Kurs bewegt hat.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}]},
-    {"say": "Jede Kerze steht für einen Zeitraum, zum Beispiel für einen Tag oder eine Minute. Die Kerze ganz rechts ist die, die gerade entsteht.", "do": [{"draw": {"window": "chart", "what": "letzte-kerze", "text": "jetzt"}}]},
+    {"say": "Jede Kerze steht für einen Zeitraum, zum Beispiel für einen Tag oder eine Minute. Die Kerze ganz rechts ist die, die gerade entsteht.", "do": [{"draw": {"window": "chart", "what": "letzte-kerze", "text": "jetzt"}}], "picture": "kerze.svg"},
     {"say": "Werte, die dich interessieren, sammelst du in der Watchlist. Ein Klick auf eine Zeile, und die Fenster an der Seite ziehen mit.", "do": [{"open": {"window": "watchlist"}}]},
     {"task": "Jetzt du: Klick in der Watchlist auf irgendeinen Wert.", "until": {"selected": {"window": "watchlist"}}, "hint": "Die Watchlist ist die Liste mit den Namen und Kursen. Ein einfacher Klick auf eine Zeile genügt."},
     {"say": "Was am Markt insgesamt los ist, steht in der Marktübersicht. Dort siehst du auf einen Blick, ob der Wind von vorn oder von hinten kommt.", "do": [{"open": {"window": "indices"}}]},
