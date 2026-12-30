@@ -34,7 +34,7 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `items()` | dieselben Einträge für einen eigenen Knopf „Spalten“ |
 | `choose(ja/nein, spalten)` | der Nutzer hat Spalten über einen Befehl des Fensters gewählt; wird gemerkt wie ein Haken im Menü |
 | `show(spalte, ja/nein)` | die Anwendung schaltet eine Spalte selbst, z. B. je nach Art der Treffer |
-| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein |
+| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein; mit `scrolls()` rollt die Tabelle zu ihr |
 | `wanted()` | alle gewünschten Spalten, auch die, für die gerade kein Platz ist (für die Berater) |
 | `refresh()` | nach Änderungen, die die Tabelle nicht selbst meldet |
 | `reload()` | die Einstellungen des Fensters kamen von außen (ein Berater, eine andere Ansicht) |
@@ -259,15 +259,18 @@ gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
 
 Jeder `Tooltip` ist ein eigenes kleines Fenster, dessen Stil beim Anlegen nachgeschlagen wird. `setTooltip(new Tooltip(…))` in
 `updateItem` kostet darum mehr als der ganze Rest der Tabelle, bei jedem Öffnen und bei jedem Scrollen. Mit `CellTip` teilen
-sich alle Zellen einen einzigen, und gefragt wird erst, wenn die Maus auf der Zelle steht:
+sich alle Zeilen und Zellen einen einzigen, und gefragt wird erst, wenn die Maus darauf steht:
 
 ```java
 private final CellTip tips = new CellTip();                                  // einer je Tabelle
 
-tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle
+tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle oder der Zeile
 ```
 
-Ein leerer Text heißt: kein Tooltip. Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst.
+- Ein leerer Text heißt: kein Tooltip.
+- Zeile, Zelle und ein Knopf darin dürfen jeweils etwas sagen; es spricht immer, was am weitesten innen liegt. Das gilt im
+  ganzen Programm, auch für gewöhnliche Tooltips (`TooltipDelay`); JavaFX selbst zeigt immer nur den äußeren.
+- Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst, `CellTip` stellt ihn vor die eigenen Worte.
 
 ## Karte eines Wertpapiers: `InstrumentCard`
 

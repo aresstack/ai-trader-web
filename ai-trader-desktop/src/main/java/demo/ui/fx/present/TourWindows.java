@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 
 /** The windows as one tour knows them: a window meant by its kind stays the same one through all its steps. */
 final class TourWindows {
@@ -13,6 +14,8 @@ final class TourWindows {
     private static final long SEEN = 900;
     /** So long something may take to appear, in milliseconds: rows and columns come with the data. */
     private static final long COMING = 3000;
+    /** So long a window that is only looked at may fill itself before the sentence begins, and what is there already may move before it is framed, in milliseconds. */
+    private static final long BEGUN = 1200, STILL = 600;
 
     private final Stagehand hands;
     private final Map<PanelKind, String> opened = new EnumMap<>(PanelKind.class);
@@ -25,6 +28,10 @@ final class TourWindows {
 
     /** The id of the window meant; one that is not there is opened. */
     String window(String name) {
+        return window(name, Stagehand.FETCHED);
+    }
+
+    private String window(String name, long most) {
         String wanted = name == null ? "" : name.strip();
         if (Stagehand.program(wanted)) return Stagehand.PROGRAM;
         // Pointing into it opens it at the right page by itself.
@@ -37,7 +44,7 @@ final class TourWindows {
             hands.turn(known, kind);
             return known;
         }
-        String id = hands.window(wanted).orElseGet(() -> hands.open(wanted, ""));
+        String id = hands.window(wanted).orElseGet(() -> hands.open(wanted, "", most));
         opened.put(kind, id);
         return id;
     }
@@ -64,20 +71,59 @@ final class TourWindows {
         return hands.guided(name).isPresent() && !onScreen(name);
     }
 
-    /**
-     * Frames what a move is going to be made with, when that is there already. {@link #make} does the rest, waits for what
-     * is still coming and says what is missing.
-     */
-    void frame(Move move) {
-        Move about = switch (move) {
+    /** What a move frames; null when it frames nothing. */
+    static Move frames(Move move) {
+        return switch (move) {
+            case Move.Point point -> point;
             case Move.Set set -> Move.point(set.window(), set.setting());
             case Move.Press press -> Move.point(press.window(), press.button());
             case Move.Select select -> Move.point(select.window(), select.row(), select.table());
             default -> null;
         };
-        if (about == null || missing(move).isPresent() || missing(about).isPresent()) return;
-        make(about, true);
+    }
+
+    /**
+     * Frames what a move is about when that is there already. What else belongs to the move is left to {@link #make}, which
+     * also waits for what is still coming and says what is missing.
+     *
+     * @return whether it is framed
+     */
+    boolean frame(Move move) {
+        Move about = frames(move);
+        if (about == null || missing(move).isPresent() || missing(about).isPresent()) return false;
+        try {
+            make(about, true);
+        } catch (CancellationException ended) {
+            throw ended;
+        } catch (IllegalArgumentException | IllegalStateException gone) {
+            return false;
+        }
         framed = move;
+        return true;
+    }
+
+    /**
+     * Opens a window or brings it to the front.
+     *
+     * @param worked whether something is done in it next. One that is only looked at need not have fetched everything: on
+     *               a page with many parts that takes long, and nobody shall wait in silence for the last of them
+     */
+    void open(Move.Open open, boolean worked) {
+        if (Stagehand.program(open.window())) return;
+        if (hands.guided(open.window()).isPresent()) {
+            hands.open(open.window(), "");
+            return;
+        }
+        PanelKind kind = Stagehand.kind(open.window()).orElse(null);
+        if (kind == null) {
+            hands.toFront(hands.panelId(open.window()));
+            return;
+        }
+        // Without a security the window that is there already will do.
+        String id = open.instrument().isEmpty() ? window(open.window(), 0) : hands.open(open.window(), open.instrument(), 0);
+        opened.put(kind, id);
+        hands.toFront(id);
+        hands.settle(id, worked ? Stagehand.FETCHED : BEGUN);
     }
 
     /**
@@ -87,23 +133,7 @@ final class TourWindows {
      */
     void make(Move move, boolean seen) {
         switch (move) {
-            case Move.Open open -> {
-                if (Stagehand.program(open.window())) return;
-                if (hands.guided(open.window()).isPresent()) {
-                    hands.open(open.window(), "");
-                    return;
-                }
-                PanelKind kind = Stagehand.kind(open.window()).orElse(null);
-                if (kind == null) {
-                    hands.toFront(hands.panelId(open.window()));
-                    return;
-                }
-                // Without a security the window that is there already will do.
-                String id = open.instrument().isEmpty() ? window(open.window()) : hands.open(open.window(), open.instrument());
-                opened.put(kind, id);
-                hands.toFront(id);
-                hands.settle(id);
-            }
+            case Move.Open open -> open(open, true);
             case Move.Close close -> {
                 if (onScreen(close.window())) hands.close(window(close.window()));
             }
@@ -117,8 +147,8 @@ final class TourWindows {
                 hands.point(window(select.window()), select.row(), select.table(), true);
             }
             case Move.Point point -> {
-                await(point);
-                hands.point(window(point.window()), point.target(), point.table());
+                boolean there = await(point);
+                hands.point(window(point.window()), point.target(), point.table(), false, there ? STILL : Stagehand.FETCHED);
             }
             case Move.Tool tool -> hands.tool(tool.name(), tool.arguments());
             case Move.Run run -> {
@@ -133,9 +163,17 @@ final class TourWindows {
         }
     }
 
-    /** Lets a window finish what it is just building up; a moment later the move says itself what is missing. */
-    private void await(Move move) {
-        for (long waited = 0; waited < COMING && missing(move).isPresent(); waited += 200) Stagehand.pause(200);
+    /**
+     * Lets a window finish what it is just building up; a moment later the move says itself what is missing.
+     *
+     * @return whether everything is there
+     */
+    private boolean await(Move move) {
+        for (long waited = 0; missing(move).isPresent(); waited += 200) {
+            if (waited >= COMING) return false;
+            Stagehand.pause(200);
+        }
+        return true;
     }
 
     private void set(Move.Set set, boolean seen) {

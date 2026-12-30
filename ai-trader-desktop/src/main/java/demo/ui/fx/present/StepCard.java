@@ -402,10 +402,21 @@ public final class StepCard {
         return keys;
     }
 
-    /** Where the windows end: the bars at the lower edge of the main window stay free. */
-    private double floor() {
+    /** Where the windows are: between the title bar and the bars at the lower edge of the main window. */
+    private Bounds desk() {
         Node desk = scene.getRoot().lookup(".perspective-host");
-        return desk == null ? scene.getHeight() : desk.localToScene(desk.getLayoutBounds()).getMaxY();
+        return desk == null ? new BoundingBox(0, 0, scene.getWidth(), scene.getHeight()) : desk.localToScene(desk.getLayoutBounds());
+    }
+
+    private double floor() {
+        return desk().getMaxY();
+    }
+
+    /** The window the frame is in when it is hardly wider than the card, which would hide all of it; null for one with room for both. */
+    private Bounds narrow() {
+        Node target = Spotlight.get().target(), window = target == null ? null : Stagehand.frame(target);
+        Bounds place = window == null || window.getScene() != scene ? null : window.localToScene(window.getLayoutBounds());
+        return place != null && place.getWidth() < 1.7 * WIDTH ? place : null;
     }
 
     /** The window the user has to do something in, so that it stays free; null while they have nothing to do. */
@@ -417,8 +428,9 @@ public final class StepCard {
 
     /** The place beside the frame that hides the least of what matters. */
     private double[] best(double width, double height) {
-        Bounds frame = Spotlight.get().bounds(), work = work();
-        double sceneWidth = scene.getWidth(), sceneHeight = floor();
+        Bounds frame = Spotlight.get().bounds(), work = work(), narrow = narrow(), desk = desk();
+        double sceneWidth = scene.getWidth(), sceneHeight = desk.getMaxY();
+        Bounds bar = new BoundingBox(0, 0, sceneWidth, desk.getMinY());
         List<double[]> places = new ArrayList<>();
         if (stood != null) places.add(stood);
         if (frame != null) {
@@ -427,6 +439,10 @@ public final class StepCard {
             places.add(new double[] {frame.getMaxX() + GAP, centreY});
             places.add(new double[] {frame.getMinX() - width - GAP, centreY});
             places.add(new double[] {centreX, frame.getMinY() - height - GAP});
+            if (narrow != null) {
+                places.add(new double[] {narrow.getMaxX() + GAP, centreY});
+                places.add(new double[] {narrow.getMinX() - width - GAP, centreY});
+            }
         }
         double bottom = sceneHeight - height - 16, right = sceneWidth - width - 24;
         places.add(new double[] {(sceneWidth - width) / 2, bottom});
@@ -454,10 +470,11 @@ public final class StepCard {
         double least = Double.MAX_VALUE;
         for (int i = 0; i < places.size(); i++) {
             Bounds here = standing(places.get(i), width, height);
-            double hides = 10 * common(here, frame) + 2 * common(here, advisor) + 0.4 * common(here, work);
+            double hides = 10 * common(here, frame) + 2 * common(here, advisor) + 2 * common(here, bar) + 0.4 * common(here, work) + common(here, narrow);
             for (Bounds other : above) hides += 10 * common(here, other);
             // Near the frame it is read without searching for it.
             if (frame != null) hides += 25 * Math.hypot(here.getCenterX() - frame.getCenterX(), here.getCenterY() - frame.getCenterY());
+            else if (work != null) hides += 8 * apart(here, work);
             if (i == place) hides -= 6_000;
             if (hides < least) {
                 least = hides;
@@ -512,6 +529,12 @@ public final class StepCard {
         double width = Math.min(one.getMaxX(), other.getMaxX()) - Math.max(one.getMinX(), other.getMinX());
         double height = Math.min(one.getMaxY(), other.getMaxY()) - Math.max(one.getMinY(), other.getMinY());
         return width <= 0 || height <= 0 ? 0 : width * height;
+    }
+
+    /** How much room is between two places. */
+    private static double apart(Bounds one, Bounds other) {
+        return Math.hypot(Math.max(0, Math.max(one.getMinX() - other.getMaxX(), other.getMinX() - one.getMaxX())),
+                Math.max(0, Math.max(one.getMinY() - other.getMaxY(), other.getMinY() - one.getMaxY())));
     }
 
     private static double clamp(double value, double low, double high) {

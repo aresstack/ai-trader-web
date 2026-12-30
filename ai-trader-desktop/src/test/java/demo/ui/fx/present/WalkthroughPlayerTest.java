@@ -5,6 +5,8 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
@@ -24,6 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -263,6 +266,69 @@ class WalkthroughPlayerTest {
         assertTrue(onFx(() -> Spotlight.get().wanted().getMinX()) < before.getMinX() + 8, "the row begins at the window's own edge");
         Thread.sleep(300);
         assertEquals(before, onFx(() -> hands.place(window, hands.scene())));
+    }
+
+    /** The last part of a page may take seconds to arrive. A sentence about the page does not wait for it, work in it does. */
+    @Test void onlyAWindowOneWorksInIsWaitedFor() throws Exception {
+        String window = Stagehand.get().open("alerts", "");
+        ProgressIndicator fetching = onFx(ProgressIndicator::new);
+        onFx(() -> {
+            ((BorderPane) Stagehand.get().panel(window).node()).setTop(fetching);
+            return null;
+        });
+        Said said = new Said();
+        WalkthroughPlayer look = new WalkthroughPlayer(new Walkthrough("", List.of(Step.of("Hier stehen deine Alarme.", Move.open("alerts", "")).until(Until.click()))), said);
+        long begun = System.nanoTime();
+        look.start();
+        await("it speaks", () -> !said.texts.isEmpty());
+        assertTrue(Duration.ofNanos(System.nanoTime() - begun).toMillis() < 4500, "nobody listens to silence until everything is there");
+
+        AtomicBoolean fetched = new AtomicBoolean();
+        AtomicReference<Boolean> worked = new AtomicReference<>();
+        WalkthroughPlayer work = new WalkthroughPlayer(new Walkthrough("", List.of(Step.of("Hier trage ich etwas ein.", Move.open("alerts", ""), Move.run("Eintragen", () -> {
+            worked.set(fetched.get());
+            return null;
+        })).until(Until.click()))), said);
+        work.start();
+        Thread.sleep(2000);
+        onFx(() -> {
+            fetched.set(true);
+            fetching.setProgress(1);
+            return null;
+        });
+        await("it works in the window", () -> worked.get() != null);
+        assertTrue(worked.get(), "not before everything is there");
+        work.end();
+        work.await(() -> false);
+    }
+
+    /** A window at the side is hardly wider than the card, which would hide the very list it speaks about. */
+    @Test void theCardStandsBesideANarrowWindow() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String list = hands.open("watchlist", "");
+        await("its rows are there", () -> hands.missing(list, "Zeile 2").isEmpty());
+        WalkthroughPlayer player = new WalkthroughPlayer(new Walkthrough("", List.of(
+                Step.of("Hier stehen deine Werte.", Move.open("watchlist", ""), Move.point("watchlist", "Zeile 2")).until(Until.click()),
+                Step.of("Klick irgendeinen davon an.").until(Until.selected("watchlist", "Diesen gibt es nicht")))), new Said());
+        StepCard.show(player);
+        player.start();
+        await("the row is framed", () -> player.now().step() == 1 && player.now().state() == WalkthroughPlayer.State.WAITING && onFx(() -> Spotlight.get().bounds() != null));
+        Thread.sleep(300);
+        desk.shot("card-beside-narrow-window.png");
+        assertEquals(List.of(), onFx(() -> covered(hands, list)));
+        player.next();
+        await("it is the user's turn", () -> player.now().step() == 2 && player.now().state() == WalkthroughPlayer.State.WAITING);
+        Thread.sleep(300);
+        assertEquals(List.of(), onFx(() -> covered(hands, list)), "nor while the user has something to do in it");
+        player.end();
+        player.await(() -> false);
+    }
+
+    /** Where the card hides something of this window; on the JavaFX thread. */
+    private static List<Bounds> covered(Stagehand hands, String window) {
+        Node card = hands.scene().getRoot().lookup("#step-card");
+        Bounds words = card.localToScene(card.getLayoutBounds()), place = hands.place(window, hands.scene());
+        return words.intersects(place) ? List.of(words, place) : List.of();
     }
 
     @Test void whatIsNotThereIsFoundBeforeAnythingIsSaid() throws Exception {

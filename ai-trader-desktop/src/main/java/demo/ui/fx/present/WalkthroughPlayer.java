@@ -283,9 +283,12 @@ public final class WalkthroughPlayer {
             if (begun) Stagehand.pause(DRAWN);
         }
         begun = true;
-        // The windows come first: what follows is looked for in them.
-        while (!moves.isEmpty() && moves.get(0) instanceof Move.Open) {
-            if (!make(windows, at, moves.remove(0), true) && stopAtProblem) return Left.PROBLEM;
+        // The windows come first: what follows is looked for in them. A tour that ends where something is missing has to
+        // know what is there before it says a word.
+        boolean worked = stopAtProblem || moves.stream().anyMatch(move -> !(move instanceof Move.Open || move instanceof Move.Point));
+        while (!moves.isEmpty() && moves.get(0) instanceof Move.Open open) {
+            moves.remove(0);
+            if (!attempt(at, open, () -> windows.open(open, worked)) && stopAtProblem) return Left.PROBLEM;
         }
         // Better no sentence than one about something that is not there. Later moves may need the ones before them.
         if (stopAtProblem && !moves.isEmpty()) {
@@ -299,11 +302,12 @@ public final class WalkthroughPlayer {
         }
         try (Awaited awaited = new Awaited(windows, step.until())) {
             // The frame comes with the words. Beside the thing of the step before they would be about something else.
-            if (!moves.isEmpty()) {
-                if (!(moves.get(0) instanceof Move.Point)) windows.frame(moves.get(0));
-                else if (!make(windows, at, moves.remove(0), true) && stopAtProblem) return Left.PROBLEM;
+            boolean framed = !moves.isEmpty() && windows.frame(moves.get(0));
+            if (framed && moves.get(0) instanceof Move.Point) moves.remove(0);
+            if (!told) {
+                if (!framed && moves.stream().anyMatch(move -> TourWindows.frames(move) != null)) Stagehand.get().unpoint();
+                tell(at, State.SHOWING, 0);
             }
-            if (!told) tell(at, State.SHOWING, 0);
             Telling telling = new Telling(at, step);
             boolean hurry = false;
             for (Move move : moves) {
@@ -331,9 +335,14 @@ public final class WalkthroughPlayer {
     private boolean make(TourWindows windows, int at, Move move, boolean seen) {
         boolean once = move instanceof Move.Tool || move instanceof Move.Run;
         if (once && done.contains(move)) return true;
+        if (!attempt(at, move, () -> windows.make(move, seen))) return false;
+        if (once) done.add(move);
+        return true;
+    }
+
+    private boolean attempt(int at, Move move, Runnable what) {
         try {
-            windows.make(move, seen);
-            if (once) done.add(move);
+            what.run();
             return true;
         } catch (CancellationException ended) {
             throw ended;

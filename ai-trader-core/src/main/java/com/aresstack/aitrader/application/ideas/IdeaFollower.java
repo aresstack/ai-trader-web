@@ -143,9 +143,16 @@ public final class IdeaFollower {
      * and the price has not come so close to the stop that the idea is as good as wrong.
      */
     static boolean followable(TradeIdea idea, IdeaOutcome outcome, double ratio) {
-        if (outcome.closed() || outcome.sessions() > idea.horizon().freshSessions()) return false;
+        return missed(idea, outcome, ratio).isEmpty();
+    }
+
+    /** Why it is too late to follow the idea, in words the user reads; empty while one still can. */
+    static String missed(TradeIdea idea, IdeaOutcome outcome, double ratio) {
+        if (outcome.closed()) return "Sie ist beendet";
+        if (outcome.sessions() > idea.horizon().freshSessions()) return "Der Einstieg liegt schon " + IdeaText.count(outcome.sessions(), "Handelstag", "Handelstage") + " zurück";
         double stop = idea.levels().stop().doubleValue(), room = Math.abs(idea.levels().entry().doubleValue() - stop);
-        if (Math.abs(outcome.price().doubleValue() - stop) < room / 2) return false;
-        return idea.levels().from(outcome.price()).filter(levels -> levels.ratio() >= ratio).isPresent();
+        if (Math.abs(outcome.price().doubleValue() - stop) < room / 2) return "Der Kurs ist dem Stopp schon zu nah";
+        return idea.levels().from(outcome.price()).filter(levels -> levels.ratio() >= ratio).isPresent() ? ""
+                : "Der Kurs ist schon ein Stück zum Ziel gelaufen, was bleibt, ist für das Risiko zu wenig";
     }
 }

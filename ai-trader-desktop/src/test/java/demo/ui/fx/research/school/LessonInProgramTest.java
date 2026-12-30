@@ -6,6 +6,7 @@ import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.school.Act;
 import com.aresstack.aitrader.domain.school.Goal;
@@ -20,6 +21,8 @@ import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.present.Narrator;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.shell.PerspectiveView;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
@@ -293,6 +296,33 @@ class LessonInProgramTest {
         Thread.sleep(300);
         assertEquals(beside.getMinX(), onFx(() -> words().getMinX()), 1, "the card stays where the eyes are");
         assertEquals(beside.getMinY(), onFx(() -> words().getMinY()), 1);
+    }
+
+    /**
+     * What a lesson does not set is nobody's concern: no closed window is built only to look how it is set, which took seconds
+     * at the beginning and at the end. And no frame of one step stays while the next one still opens its window.
+     */
+    @Test void aLessonLeavesAloneWhatItDoesNotSet() throws Exception {
+        HELD.addAll(List.of("Hier stellst du", "Und das ist"));
+        start(say("Hier stellst du den Zeitraum ein.", new Act.Open("chart", Act.Example.SHARE), new Act.Put("chart", "Zeitraum", "5 Tage"), new Act.Point("chart", "Zeitraum", "")),
+                say("Und das ist der Newsroom.", new Act.Open("news", null), new Act.Point("news", "Aktualisieren", "")),
+                say("Mehr nicht."));
+        await("the place in the chart is framed", () -> card().startsWith("Hier") && onFx(() -> Spotlight.get().bounds() != null));
+        assertEquals(List.of(), onFx(LessonInProgramTest::builtForNothing));
+        Node framed = onFx(() -> Spotlight.get().target());
+
+        HELD.remove("Hier stellst du");
+        await("the frame goes before the next window is there", () -> onFx(() -> Spotlight.get().target() == null));
+        await("the next place is framed", () -> card().startsWith("Und") && onFx(() -> Spotlight.get().bounds() != null));
+        assertNotSame(framed, onFx(() -> Spotlight.get().target()));
+    }
+
+    /** The windows that exist although nobody has ever seen them; on the JavaFX thread. */
+    private static List<String> builtForNothing() {
+        PerspectiveView shown = ((PerspectiveHost) desk.stage().getScene().getRoot().lookup(".perspective-host")).active();
+        WorkspaceState state = player().perspectives().active().state();
+        return state.panels().stream().filter(panel -> !state.inCenter(panel.panelId()) && !state.tools().isOpen(panel.panelId())
+                && shown.registry().existing(panel.panelId()).isPresent()).map(panel -> panel.kind().label()).toList();
     }
 
     /** The advisor on the empty desk, or null. */

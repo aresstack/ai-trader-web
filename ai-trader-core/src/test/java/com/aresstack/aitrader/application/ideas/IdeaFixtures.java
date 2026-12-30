@@ -94,7 +94,16 @@ public final class IdeaFixtures {
 
     /** A source that proposes what it was told to. */
     static IdeaSource source(String id, IdeaSource.Stage stage, List<Candidate> found) {
+        return source(id, stage, found, 0);
+    }
+
+    /** @param cases how many its figures rest on */
+    static IdeaSource source(String id, IdeaSource.Stage stage, List<Candidate> found, long cases) {
         return new IdeaSource() {
+            @Override public long basis() {
+                return cases;
+            }
+
             @Override public String id() {
                 return id;
             }
