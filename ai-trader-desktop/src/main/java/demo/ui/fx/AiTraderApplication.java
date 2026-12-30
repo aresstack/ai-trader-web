@@ -217,7 +217,7 @@ public final class AiTraderApplication extends Application {
         // Exchange rates for every window and calculation: the pairs of the connection, else the reference rates of the ECB.
         var tradingHome = home.resolve("trading");
         var tradingEnvironment = demoMode ? sources.demo().environment() : TradingDeskAssembly.environment(worker);
-        var rates = com.aresstack.aitrader.adapter.local.currency.CurrencyStorage.rates(tradingHome, tradingEnvironment);
+        var rates = demo.ui.fx.research.sources.RateReaders.exchange(tradingHome, tradingEnvironment);
         if (demoMode) {
             trading = TradingDeskAssembly.create(tradingEnvironment, tradingHome,
                     TradingDeskAssembly.quoting(rates, sources.demo().tradingData()), rates);

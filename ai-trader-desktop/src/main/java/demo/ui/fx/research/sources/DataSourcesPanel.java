@@ -184,6 +184,10 @@ final class DataSourcesPanel implements WorkspacePanel {
             DataSourcesPanel.this.ask(List.of(id));
         }
 
+        @Override public boolean asks(String id) {
+            return sources.canCheck(id);
+        }
+
         @Override public void keePass() {
             if (accesses != null) work(accesses.keePass()::check);
             DataSourcesPanel.this.ask(rows.stream().filter(row -> SourceSteps.waitsForKeePass(row.seen().status())).map(Row::id).toList());
@@ -379,6 +383,9 @@ final class DataSourcesPanel implements WorkspacePanel {
         } else if (row.seen().state() == State.ASKING) {
             ask.setDisable(true);
             MenuTips.tip(ask, "Die Antwort ist schon unterwegs.");
+        } else if (!sources.canCheck(row.id)) {
+            ask.setDisable(true);
+            MenuTips.tip(ask, "Diese Quelle wird von selbst gefragt, sobald ein Fenster sie braucht.");
         }
         items.add(ask);
         if (steps.optional(row.id)) {

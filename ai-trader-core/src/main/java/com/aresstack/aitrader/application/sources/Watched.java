@@ -75,10 +75,26 @@ public final class Watched {
     public static final String INSIDERS = "Insidergeschäfte";
     public static final String PRODUCTS = "Optionsscheine und Zertifikate";
     public static final String INDEXES = "Indizes";
+    public static final String EXCHANGE = "Wechselkurse";
+    public static final String CURVES = "Zinskurve";
+    public static final String UNDERLYINGS = "Kurs des Basiswerts";
     private static final Duration TELL_AGAIN = Duration.ofSeconds(30);
     private static final Duration STILL_GOOD = Duration.ofMinutes(10);
 
     private Watched() {
+    }
+
+    /** For a reader that asks on its own schedule. It may begin before its provider is made known. */
+    public static RequestReport requests(DataSources sources, String id, String part) {
+        return new RequestReport() {
+            @Override public void answered(int items, Duration took) {
+                sources.answered(id, part, items, took);
+            }
+
+            @Override public void failed(String reason, Duration took) {
+                sources.failed(id, part, reason, null, took);
+            }
+        };
     }
 
     public static ExternalNewsPort news(DataSources sources, String id, String part, ExternalNewsPort port) {

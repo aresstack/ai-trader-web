@@ -358,6 +358,10 @@ class DataSourcesTest {
         assertEquals("die sichere Verbindung kam nicht zustande", Unreached.cause(new javax.net.ssl.SSLHandshakeException("PKIX")));
     }
 
+    @Test void aRefusedRequestNamesTheAnswersStatus() {
+        assertEquals("Die Bank hat den Abruf abgelehnt (HTTP 503).", Unreached.describe("Die Bank", new Unreached.Refused(503)));
+    }
+
     @Test void theLastDeliveryIsKnownAfterARestart() {
         Map<String, Instant> file = new HashMap<>();
         DataSources.History history = new DataSources.History() {
@@ -477,6 +481,34 @@ class DataSourcesTest {
         feed[0] = nothingDue;
         calendar.load(days);
         assertEquals(State.DELIVERS, sources.of("termine").orElseThrow().state());
+    }
+
+    /** The exchange rates are read while the program is still being put together, before anybody knows the bank. */
+    @Test void aReaderMayBeginBeforeItsProviderIsKnown() {
+        RequestReport rates = Watched.requests(sources, "bank", Watched.EXCHANGE);
+        rates.answered(30, Duration.ofSeconds(1));
+        rates.failed("Die Bank ist nicht erreichbar.", Duration.ofSeconds(2));
+        assertTrue(sources.all().isEmpty() && log.isEmpty());
+
+        List<String> asked = new ArrayList<>();
+        sources.add(source("bank", DataSource.Group.RATES), null, () -> asked.add("Zinssätze"));
+        assertEquals("liefert nicht: Die Bank ist nicht erreichbar.", sources.of("bank").orElseThrow().text());
+        assertEquals(List.of("WARNING Datenquelle Anbieter bank: liefert nicht: Die Bank ist nicht erreichbar."), log);
+
+        // Whoever checks the bank means everything that is read there.
+        sources.alsoCheck("bank", () -> {
+            asked.add("Wechselkurse");
+            rates.answered(30, Duration.ofSeconds(1));
+        });
+        sources.alsoCheck("bank", () -> {
+            throw new IllegalStateException("eine Frage scheitert, die anderen nicht");
+        });
+        assertEquals(State.DELIVERS, sources.check("bank").orElseThrow().state());
+        assertEquals(List.of("Zinssätze", "Wechselkurse"), asked);
+
+        sources.add(source("emittent", DataSource.Group.PRICES), null, null);
+        assertTrue(sources.canCheck("bank"));
+        assertFalse(sources.canCheck("emittent") || sources.canCheck("unbekannt"));
     }
 
     @Test void checksRunSideBySideAndNeverTwiceAtOnce() throws Exception {
