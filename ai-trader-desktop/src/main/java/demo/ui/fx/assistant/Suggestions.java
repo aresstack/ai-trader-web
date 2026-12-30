@@ -56,10 +56,13 @@ public final class Suggestions {
             view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
             view(PanelKind.ORDERS, "Orders durchgehen", "Geh mit mir meine offenen Orders durch: Passen Limit, Stopp und Laufzeit noch zum Kurs?"),
             view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
-            view(PanelKind.TODAY, "Tag zusammenfassen", "Fass mir zusammen, was heute für mich wichtig ist."),
+            view(PanelKind.TODAY, "Was ist heute wichtig?", "Was ist heute wichtig für mich?",
+                    "Warum bewegt sich der Markt?", "Warum steigt oder fällt der Markt heute?"),
             view(PanelKind.ALERTS, "Alarme durchgehen", "Geh mit mir meine Alarme durch: Welche sind nah dran, und welche fehlen?"),
             view(PanelKind.PULLBACKS, "Warum gefallen?", "Erklär mir, warum diese Werte gefallen sind und bei welchem sich ein genauer Blick lohnt."),
-            view(PanelKind.IDEAS, "Idee erklären", "Erklär mir die Handelsideen in diesem Fenster und was dagegen spricht."),
+            view(PanelKind.IDEAS, "Was heute kaufen?", "Was könnte ich heute kaufen?",
+                    "Position halten?", "Soll ich meine Position halten?",
+                    "Was spricht dagegen?", "Was spricht gegen diese Idee?"),
             view(PanelKind.JOURNAL, "Aus Trades lernen", "Schau dir mein Handelstagebuch an: Was mache ich gut, und was kostet mich Geld?"),
             view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster.",
                     "Wie sicher ist das?", "Wie sicher ist das Ergebnis in diesem Fenster, und was spricht dagegen?",
@@ -80,6 +83,7 @@ public final class Suggestions {
             view(PanelKind.DEPTH, "Markttiefe erklären", "Erklär mir, was die Markttiefe in diesem Fenster gerade zeigt."),
             view(PanelKind.TIME_AND_SALES, "Umsätze erklären", "Erklär mir, was die Umsätze in diesem Fenster gerade zeigen."),
             view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
+            view(PanelKind.DATA_SOURCES, "Was fehlt mir?", "Welche Datenquellen liefern gerade nicht, was entgeht mir dadurch, und was richte ich am besten zuerst ein?"),
             view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
             view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
 

@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.HeldProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice.Action;
 import org.junit.jupiter.api.Test;
 
@@ -150,6 +151,13 @@ class HoldingRulesTest {
         assertTrue(advice.sentence().contains("läuft nur noch 38 Tage und verliert täglich 0,8 %"), advice.sentence());
         assertTrue(advice.reasons().stream().anyMatch(one -> one.text().equals("Die Aktie darf bis zum letzten Tag noch 5,0 % fallen, bevor du Verlust machst.")));
         assertEquals(Action.LET_RUN, advise(warrant(98.4, needs(true, 200, 0.2, -5.0, -12.0, null)), rising()).action());
+    }
+
+    @Test void aCushionThatOneDayUsesUpSpeaksAgainstThePaper() {
+        PositionAdvice advice = advise(warrant(98.4, needs(true, 200, 0.2, -0.4, -12.0, null)), rising());
+        assertTrue(advice.objections().stream().anyMatch(one -> one.origin() == ReasonOrigin.PRODUCT
+                && one.text().equals("Schon 0,4 % Rückgang der Aktie, weniger als an einem üblichen Tag, bringt dich ins Minus.")), advice.objections().toString());
+        assertTrue(advice.reasons().stream().noneMatch(one -> one.text().contains("darf bis zum letzten Tag")), advice.reasons().toString());
     }
 
     @Test void theStopOfAWarrantIsNamedByThePriceOfTheShare() {

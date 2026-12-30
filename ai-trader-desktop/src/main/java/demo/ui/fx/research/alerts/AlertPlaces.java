@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ScreenerCondition;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.events.EventViews;
 
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -28,22 +29,34 @@ final class AlertPlaces implements AlertNotices.Places {
     private final Predicate<PanelKind> offered;
     private final UnaryOperator<Instrument> subject;
     private final Supplier<Optional<AlertSearches>> searches;
+    private final Supplier<Optional<EventViews>> events;
 
     /**
      * @param offered  whether the program has a window of this kind
      * @param subject  the security that moves another one: the underlying of a warrant, else the very one
      * @param searches brings a saved search on screen
+     * @param events   shows a certain date in the calendar
      */
-    AlertPlaces(Executor worker, Predicate<PanelKind> offered, UnaryOperator<Instrument> subject, Supplier<Optional<AlertSearches>> searches) {
+    AlertPlaces(Executor worker, Predicate<PanelKind> offered, UnaryOperator<Instrument> subject, Supplier<Optional<AlertSearches>> searches,
+                Supplier<Optional<EventViews>> events) {
         this.worker = worker;
         this.offered = offered;
         this.subject = subject;
         this.searches = searches;
+        this.events = events;
     }
 
     @Override public Runnable of(Alert alert) {
         if (alert.condition() instanceof ScreenerCondition search && searches.get().isPresent()) {
             return () -> worker.execute(() -> searches.get().ifPresent(found -> found.open(search.profile())));
+        }
+        if (alert.key().startsWith(EVENT) && offered.test(PanelKind.EVENT_CALENDAR)) {
+            Runnable calendar = open(PanelKind.EVENT_CALENDAR, null);
+            // The window learns which date is wanted whether it is open already or not.
+            return () -> {
+                events.get().ifPresent(views -> views.open(null, alert.key().substring(EVENT.length())));
+                calendar.run();
+            };
         }
         PanelKind kind = kind(alert);
         // News, figures and the barrier are about what moves the product, not about the product.
@@ -64,7 +77,6 @@ final class AlertPlaces implements AlertNotices.Places {
 
     /** Null for the chart. */
     private static PanelKind kind(Alert alert) {
-        if (alert.key().startsWith(EVENT)) return PanelKind.EVENT_CALENDAR;
         return switch (alert.condition().kind()) {
             case NewsCondition.KIND -> PanelKind.NEWS;
             case InsiderCondition.KIND -> PanelKind.INSIDER_TRADES;
