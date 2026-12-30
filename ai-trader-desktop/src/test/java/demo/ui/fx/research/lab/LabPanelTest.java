@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -98,7 +99,10 @@ class LabPanelTest {
             workspace = lab.workspace();
             panel = panel();
             stage = new Stage();
-            stage.setScene(new Scene(new BorderPane(panel.node()), 700, 500));
+            Scene scene = new Scene(new BorderPane(panel.node()), 700, 500);
+            // How high a line or a scroll bar is comes from the style sheets.
+            ThemeManager.get().style(scene);
+            stage.setScene(scene);
             stage.show();
             return null;
         });

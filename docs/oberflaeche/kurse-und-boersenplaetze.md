@@ -45,6 +45,24 @@ aufleuchtet: bei jedem Kurs, nur bei Änderung oder nie. Beides gilt für alle F
 | `panel/QuotePanel`, `QuoteCard`, `UnderlyingRow` | das Fenster, die Karte und die Zeile zur Aktie dahinter |
 | `theme/PriceMovement`, `ui/PriceGlow` | Farben und Aufleuchten für das ganze Programm |
 
+## Den Handelsplatz wählen
+
+Kurse, Markttiefe, Time & Sales und der Aktienüberblick haben oben dieselbe Auswahl (`panel/VenueChoice`). In der offenen Liste
+steht neben jedem Platz, was bei der Wahl hilft:
+
+- **Aktien:** wie viele Stück dort heute gehandelt wurden („49.567 Stück“). Wo niemand zählt, wie im Direkthandel, die Spanne.
+- **Optionsscheine und Zertifikate:** die Spanne („Spanne 2 Cent“), denn ihr Preis kommt vom Emittenten, nicht vom Handel.
+- **Kein guter Kurs:** „geschlossen“, „lange kein Handel“, „stellt keine Kurse“, „kommt verzögert“, „kein Kurs“, „nicht
+  erreichbar“. Diese Plätze stehen blasser da, wählen kann man sie trotzdem.
+
+Gefragt werden die Plätze nur, solange die Liste offen ist. Was sie zuletzt gesagt haben, steht beim nächsten Öffnen sofort da.
+Hat die Auswahl in einem schmalen Fenster keinen Platz, steht dasselbe im Menü „⋯“.
+
+| Baustein | Aufgabe |
+|---|---|
+| `application/exchanges/VenueMark` | was neben einem Platz steht |
+| `ui/NotedComboBox` | eine Auswahl, deren offene Liste neben jedem Eintrag etwas sagt, siehe `bausteine.md` |
+
 ## Kursquellen: Stimmt der Kurs?
 
 Die zweite Ebene hinter dem Fenster „Kurse“, für die Frage, ob man dem Kurs trauen kann. Sie steht nicht im Menü, hinein führt

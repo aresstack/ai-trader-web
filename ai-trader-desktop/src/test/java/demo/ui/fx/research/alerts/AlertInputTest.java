@@ -4,22 +4,27 @@ import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.alerts.AlertView;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.conditions.InsiderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.workspace.ActiveDesk;
 import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -118,8 +123,9 @@ class AlertInputTest {
 
     private static void choose(String start) throws Exception {
         onFx(() -> {
+            ContextMenu shown = menu();
             item(start).fire();
-            menu().hide();
+            shown.hide();
             return null;
         });
     }
@@ -308,6 +314,73 @@ class AlertInputTest {
             Thread.sleep(30);
         }
         Thread.sleep(120);
+    }
+
+    /** Looked up in the title bar, a security gets its alarm at once; no window opens for it. */
+    @Test void aHitOfTheSearchGetsAnAlarmWithoutBeingOpened() throws Exception {
+        open();
+        TextField search = onFx(() -> DemoDesk.control("global-search", TextField.class).orElseThrow());
+        onFx(() -> {
+            search.requestFocus();
+            search.setText("Demo Chemie");
+            return null;
+        });
+        await("the search has found it", () -> onFx(() -> hit("Demo Chemie AG").isPresent()));
+        int windows = windows();
+        rightClick(onFx(() -> hit("Demo Chemie AG").orElseThrow()), 60, 12);
+        picture("alert-search-menu.png");
+        choose("Alarm …");
+        AlertInput strip = strip();
+        assertEquals("Demo Chemie AG", onFx(() -> ((MenuButton) strip.lookup("#alert-subject")).getText()));
+        assertEquals("", onFx(search::getText), "the search is over");
+        assertTrue(onFx(() -> hit("Demo Chemie AG").isEmpty()));
+        await("a price is proposed", () -> onFx(() -> !field(strip, "price").getText().isBlank()));
+        picture("alert-search-strip.png");
+        onFx(() -> { robot.keyPress(KeyCode.ENTER); robot.keyRelease(KeyCode.ENTER); return null; });
+        await("it is set", () -> desk().alerts(program.instrument("DEMO-C")).size() == 1);
+        assertEquals(windows, windows());
+    }
+
+    private int windows() throws Exception {
+        return onFx(() -> program.services().find(ActiveDesk.class).orElseThrow().get().state().panels().size());
+    }
+
+    private static Optional<Node> hit(String name) {
+        return Window.getWindows().stream().filter(window -> window.isShowing() && window.getScene() != null)
+                .flatMap(window -> window.getScene().getRoot().lookupAll(".search-hit").stream())
+                .filter(cell -> cell.lookupAll(".label").stream().anyMatch(label -> name.equals(((Labeled) label).getText()))).findFirst();
+    }
+
+    /** Where a window is all about one thing, an alarm for just this takes one click, and another one takes it away. */
+    @Test void aWindowOffersTheAlarmForWhatItIsAbout() throws Exception {
+        open();
+        Instrument share = program.instrument("DEMO-A");
+        assertEquals(List.of("Alarm …"), alarms(share, PanelKind.WATCHLIST));
+        assertEquals(List.of("Alarm …", "Alarm bei Insiderkauf"), alarms(share, PanelKind.INSIDER_TRADES));
+        assertEquals(List.of("Alarm …", "Alarm bei neuer Analystenbewertung"), alarms(share, PanelKind.ANALYSTS));
+        assertEquals(List.of("Alarm …", "[Alarm bei neuer Analystenbewertung (ohne ISIN nicht möglich)]"), alarms(program.instrument("DEMO-T1"), PanelKind.ANALYSTS));
+
+        onFx(() -> { actions().on(share, AlertOccasion.INSIDER_PURCHASE).fire(); return null; });
+        assertEquals("Insiderkauf", desk().alerts(share).getFirst().text());
+        assertTrue(desk().alerts(share).getFirst().repeating(), "every purchase is news");
+        assertTrue(onFx(() -> ((CheckMenuItem) actions().on(share, AlertOccasion.INSIDER_PURCHASE)).isSelected()));
+        assertFalse(onFx(() -> ((CheckMenuItem) actions().on(share, AlertOccasion.ANALYST_RATING)).isSelected()));
+        onFx(() -> { actions().on(share, AlertOccasion.INSIDER_PURCHASE).fire(); return null; });
+        assertTrue(desk().alerts(share).isEmpty());
+
+        // What an advisor has proposed is agreed to, not set a second time.
+        desk().propose(AlertRequest.of(share, null, new InsiderCondition(InsiderCondition.Trade.BUY)).by("Berater"));
+        assertFalse(onFx(() -> ((CheckMenuItem) actions().on(share, AlertOccasion.INSIDER_PURCHASE)).isSelected()));
+        onFx(() -> { actions().on(share, AlertOccasion.INSIDER_PURCHASE).fire(); return null; });
+        assertEquals(1, desk().alerts(share).size());
+        assertFalse(desk().alerts(share).getFirst().proposed());
+    }
+
+    /** The entries about alarms in the common menu of a window of this kind; what cannot be chosen in brackets. */
+    private List<String> alarms(Instrument instrument, PanelKind window) throws Exception {
+        InstrumentActions menus = program.services().find(InstrumentActions.class).orElseThrow();
+        return onFx(() -> menus.items(new InstrumentActions.Target(instrument, null, null, window, program.stage().getScene().getRoot())).stream()
+                .filter(item -> item.getText() != null && item.getText().startsWith("Alarm")).map(item -> item.isDisable() ? "[" + item.getText() + "]" : item.getText()).toList());
     }
 
     @Test void anotherKindAsksForItsOwnSettingsAndAnAlarmIsChangedInTheSameStrip() throws Exception {
