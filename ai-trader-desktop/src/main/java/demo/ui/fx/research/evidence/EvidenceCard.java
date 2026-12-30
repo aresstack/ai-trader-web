@@ -254,6 +254,15 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         return report == null ? Optional.empty() : report.after(days);
     }
 
+    /** A popup asks for the height without naming a width; for the sentences that wrap it has to be the one the card has. */
+    @Override protected double computePrefHeight(double width) {
+        return super.computePrefHeight(width > 0 ? width : prefWidth(-1));
+    }
+
+    @Override protected double computeMinHeight(double width) {
+        return computePrefHeight(width);
+    }
+
     @Override public void close() {
         following.close();
     }
@@ -315,10 +324,12 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         Outcome outcome = report.after(days).orElseThrow();
         verdict.setText(conclusion(report, outcome));
         verdict.pseudoClassStateChanged(PseudoClass.getPseudoClass("measurable"), measurable(outcome));
-        sentence.setText(EvidenceText.figures(report, outcome));
+        sentence.setText(Ui.unitsKept(EvidenceText.figures(report, outcome)));
         sentence.setTooltip(outcome.enough() ? wide(EvidenceText.certainty(outcome) + " Im späteren Prüfzeitraum waren es "
                 + EvidenceText.percent(outcome.checkAdvantage()).replace(" %", "") + " Punkte in " + EvidenceText.number(outcome.checkCases()) + " Fällen.") : null);
         rows(subject.expectation());
+        // A table full of dashes says no more than the sentence above it.
+        show(table, report.outcomes().stream().anyMatch(Outcome::enough));
         basis.setText(EvidenceText.number(report.securities()) + (report.securities() == 1 ? " Aktie, " : " Aktien, ") + MONTH.format(report.from()) + " bis " + MONTH.format(report.to()));
         EvidenceStatus status = evidence.status();
         basis.setTooltip(status.hasResults() ? new Tooltip("Gemessen am " + DAY.format(status.measuredAt().atZone(ZoneId.systemDefault()))
@@ -333,7 +344,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
             case BETTER -> after + (outcome.advantage() > report.costs() ? "messbar besser als sonst" : "messbar besser als sonst, aber weniger als die Kosten");
             case WORSE -> after + "messbar schlechter als sonst";
             case NO_DIFFERENCE -> after + (report.subject().expectation() == Expectation.HIGHER ? "kein messbarer Vorteil" : "kein messbarer Unterschied");
-            case TOO_FEW -> "Zu wenige Fälle für eine Aussage";
+            case TOO_FEW -> "Noch keine Aussage möglich";
         };
     }
 
