@@ -132,6 +132,12 @@ public final class PerspectiveTemplates {
         return all().stream().filter(template -> template.id().equals(id)).findFirst();
     }
 
+    /** The template a perspective was opened from; none for one the user built or copied. */
+    public static Optional<WorkspaceConfiguration> origin(String perspectiveId) {
+        // A second one of the same template is called "trading-2".
+        return byId(perspectiveId.replaceFirst("-\\d+$", ""));
+    }
+
     /** A bare perspective: the side panels with only the watchlist open, and an empty middle. */
     public static WorkspaceConfiguration blank(String id, String name) {
         return new WorkspaceConfiguration(id, name, defaultTools(), panels(Set.of(PanelKind.WATCHLIST),

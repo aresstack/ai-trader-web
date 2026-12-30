@@ -1,0 +1,57 @@
+# Kurse und Börsenplätze
+
+Was die Fenster rund um den Kurs zeigen, wie sie rechnen und wo sie im Code stehen.
+
+## Börsenplätze: Wo kostet der Kauf am wenigsten?
+
+Oben steht die Antwort, darunter die Rangliste:
+
+> Kaufen 2.000 € · Am günstigsten bei **Musterbank** (direkt) · **1.999,16 €**
+> 943 Stück zu 2,12 €, gebührenfrei · 3,90 € günstiger als bei Demo Stuttgart · Spanne 5 Cent (2,39 %)
+> Xetra hat geschlossen. Solange ist die Spanne größer: 5 Cent statt sonst 2 Cent.
+
+- **Die Frage:** Kaufen oder Verkaufen, ein Betrag in Euro oder eine Stückzahl. Sie gilt in jedem Fenster dieser Art und
+  bleibt gespeichert. Am Anfang steht der übliche Einsatz aus „Mein Handel“, beim Verkaufen der Bestand im gewählten Depot.
+- **Ein Klick auf einen Platz** stellt Chart und Order um. Der Knopf „Order“ füllt die Ordermaske aus: Platz, Stückzahl und
+  der Kurs als Limit. Gesendet wird nichts.
+- **Doppelklick** öffnet einen eigenen Chart mit diesem Platz, der Rechtsklick bietet beides und das übliche Menü.
+- **Spalten** lassen sich im Menü der Kopfzeile ein- und ausschalten. Gebühr, letzter Kurs, Stückzahlen und Währung sind am
+  Anfang ausgeblendet.
+
+### Regeln
+
+- Verglichen wird, was die Order insgesamt kostet oder bringt: Kurs mal Stück plus oder minus Gebühr, alles in Euro. Der
+  Wechselkurs steht unten im Fenster (`CurrencyRates`).
+- Ein Kauf rechnet mit dem Briefkurs, ein Verkauf mit dem Geldkurs. Nie mit dem letzten Kurs.
+- Zuerst kommt, was man jetzt haben kann. Danach Plätze, deren Kurs nur für einen Teil der Stücke gilt, dann verzögerte
+  Kurse, dann geschlossene Plätze und alte Kurse. Ein alter Kurs steht deshalb nie oben, auch wenn er besser aussieht.
+- Ein Kurs von 0 ist keiner. So kommt es nach Handelsschluss, wenn auf einer Seite nur noch eine Order ohne Limit liegt.
+- Fehlt der bestätigte Gebührentarif, vergleicht das Fenster die Kurse, sagt „Gebühr noch offen“ und führt mit einem Klick
+  zu den Gebühren.
+- Bei Optionsscheinen und Zertifikaten zählt der Emittent als eigener Platz („direkt“). Stellt er gerade keine Kurse oder
+  kauft er nur zurück, steht das da.
+- **Heimatbörse:** Hat die Börse geschlossen, an der die Aktie zu Hause ist (bei einem Schein die der Aktie dahinter, über
+  `ProductLinks`), sagt das Fenster es und nennt den Unterschied der Spanne. Den kennt es erst, wenn es die Spanne auch bei
+  geöffneter Heimatbörse gesehen hat; es merkt sie sich je Handelsplatz.
+- Solange der Mauszeiger über der Tabelle ist, bleiben die Zeilen an ihrem Platz. Sonst klickt man auf den Platz, der gerade
+  dorthin gerutscht ist.
+
+### Wo es steht
+
+| Baustein | Aufgabe |
+|---|---|
+| `application/exchanges/VenueOffers` | Rangliste für eine Order: Kurs, Wert, Gebühr, was gerade gilt |
+| `application/exchanges/VenueAnswer` | die Antwort in Worten, dieselbe für Fenster und Berater |
+| `application/exchanges/HomeExchange`, `SpreadMemory` | Heimatbörse und die sonst übliche Spanne |
+| `application/exchanges/QuoteChoices` | was der Nutzer gewählt hat; ändert es ein Fenster, folgen die anderen |
+| `application/trading/cost/VenueComparison` | Wert einer Order mit Gebühr, für Kauf und Verkauf |
+| `panel/ExchangesPanel`, `VenueAnswerCard`, `VenueTable` | das Fenster |
+| `panel/OrderHandOver` | füllt die Ordermaske aus, ohne zu senden |
+
+Gespeichert wird in `quotes/choices.json` und `quotes/spreads.json` im Datenverzeichnis.
+
+## Nur mit echtem Zugang zu prüfen
+
+- Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
+- Ob der Emittent abends und vor 8 Uhr Kurse stellt und mit welcher Stückzahl.
+- Die Gebühren: Der mitgelieferte Tarif ist eine Vorlage, bis er bestätigt ist.

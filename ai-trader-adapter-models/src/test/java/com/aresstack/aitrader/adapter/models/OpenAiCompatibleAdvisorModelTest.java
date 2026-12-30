@@ -168,7 +168,7 @@ class OpenAiCompatibleAdvisorModelTest {
                 () -> model.reply(new AdvisorModel.Request("handel", "Brief", List.of(new AdvisorModel.Turn(true, "Hallo"))),
                         piece -> { }, () -> false));
 
-        assertEquals("Der Dienst lehnt den Schlüssel ab. Prüfe den Eintrag in KeePass.", failure.getMessage());
+        assertEquals("Der Dienst lehnt den Schlüssel ab. Einen neuen fügst du in den Einstellungen unter „Zugänge“ ein.", failure.getMessage());
     }
 
     @Test

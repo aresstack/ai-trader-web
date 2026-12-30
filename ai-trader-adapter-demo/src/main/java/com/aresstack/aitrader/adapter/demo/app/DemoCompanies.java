@@ -30,7 +30,7 @@ public final class DemoCompanies {
         }
     }
 
-    private static final List<String> VENUES = List.of("XETRA", DemoMarket.DELAYED_VENUE);
+    private static final List<String> VENUES = List.of("XETRA", DemoMarket.DELAYED_VENUE, DemoMarket.EVENING_VENUE, DemoMarket.DIRECT_VENUE);
     private static final List<Company> ALL = build();
 
     private DemoCompanies() {

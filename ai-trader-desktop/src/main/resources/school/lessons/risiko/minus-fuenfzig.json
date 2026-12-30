@@ -5,8 +5,8 @@
   "advisor": "handel",
   "opening": "Verluste und Gewinne sind nicht gleich schwer. Eine einfache Rechnung zeigt, warum der Stopp so wichtig ist.",
   "steps": [
-    {"say": "Fällt eine Aktie von hundert auf fünfzig, hast du fünfzig Prozent verloren. Zurück nach oben musst du sie verdoppeln."},
-    {"say": "Nach minus zehn Prozent brauchst du elf, nach minus zwanzig fünfundzwanzig. Und nach minus achtzig sind es vierhundert Prozent."},
+    {"say": "Fällt eine Aktie von hundert auf fünfzig, hast du fünfzig Prozent verloren. Zurück nach oben musst du sie verdoppeln.", "picture": "minus-fuenfzig.svg"},
+    {"say": "Nach minus zehn Prozent brauchst du elf, nach minus zwanzig fünfundzwanzig. Und nach minus achtzig sind es vierhundert Prozent.", "picture": "minus-fuenfzig.svg"},
     {"ask": "Deine Aktie ist um dreißig Prozent gefallen. Wie viel muss sie steigen, damit du wieder bei null bist?", "choices": ["Rund 43 Prozent", "30 Prozent", "60 Prozent"], "right": 0, "because": ["Ja, von 70 auf 100 sind es 43 Prozent.", "Das bringt dich nur auf 91.", "So schlimm ist es noch nicht."]},
     {"say": "Der Grund ist einfach. Du musst den Verlust mit dem kleineren Betrag wieder hereinholen, der noch übrig ist."},
     {"say": "Deshalb ist ein früher Stopp keine Feigheit. Minus zehn holt man in einem guten Monat auf, minus fünfzig manchmal nie."},

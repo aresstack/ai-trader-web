@@ -1,11 +1,20 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.exchanges.ExchangeBoard;
 import com.aresstack.aitrader.application.exchanges.ExchangeComparison;
-import com.aresstack.aitrader.application.exchanges.ExchangeFilter;
-import com.aresstack.aitrader.application.exchanges.ExchangeSort;
 import com.aresstack.aitrader.application.exchanges.Freshness;
+import com.aresstack.aitrader.application.exchanges.HomeExchange;
+import com.aresstack.aitrader.application.exchanges.OrderAmount;
+import com.aresstack.aitrader.application.exchanges.QuoteChoices;
+import com.aresstack.aitrader.application.exchanges.SpreadMemory;
+import com.aresstack.aitrader.application.exchanges.VenueAnswer;
+import com.aresstack.aitrader.application.exchanges.VenueOffer;
+import com.aresstack.aitrader.application.exchanges.VenueOffers;
 import com.aresstack.aitrader.application.exchanges.VenueQuote;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -15,119 +24,152 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
+import com.aresstack.aitrader.domain.OrderDraft.Side;
+import com.aresstack.aitrader.domain.AccountPortfolio;
+import com.aresstack.aitrader.domain.AccountPosition;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.cost.OrderValue;
 import demo.ui.fx.InstrumentText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
 import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.CompactComboBox;
+import demo.ui.fx.trading.TariffView;
+import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
-import demo.ui.fx.ui.SearchField;
-import demo.ui.fx.ui.TableColumns;
-import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
-import javafx.scene.control.TableView;
-import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
 
 /**
- * All venues of the group's instrument side by side ("Alle Börsenplätze" of the former ProTrader):
- * bid/ask with sizes, spread, last price, currency, quote time and quality per listing. Prices are
- * sorted and marked as best only within one currency. The window has its own instrument (chosen in
- * it or dropped onto it), so several venue windows for different instruments can stay open side
- * by side. Selecting a row moves an explicitly linked group to that listing; a double-click opens a
- * new chart window on that venue.
+ * Where does this order cost the least now, or bring the most? The answer stands above, the venues in that order below it,
+ * each with what the order comes to there, fee included and in euros. A click on a venue takes it over into chart and order.
+ *
+ * <p>Side and amount are the same in every window of this kind and stay as the user left them. A sale starts with what is
+ * held. The prices are the venues' own, fetched by themselves and kept, greyed, while new ones are on their way.
  */
 final class ExchangesPanel implements WorkspacePanel {
-    private static final String ALL_CURRENCIES = "";
-    private static final ZoneId ZONE = ZoneId.systemDefault();
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZONE);
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm").withZone(ZONE);
+    /** Prices may arrive many times a second; what is read has to stand still a moment. */
+    private static final Duration CALM = Duration.millis(250);
+    private static final Duration AGES = Duration.seconds(5);
+
+    /** Everything one comparison needs, taken together so that the background never reads the window. */
+    private record Question(long version, ExchangeBoard board, Side side, OrderAmount amount, BigDecimal before, ProductLink link, ListingId chosen) {
+    }
+
+    private record Result(VenueOffers.Answer answer, VenueAnswer words) {
+    }
 
     private final DesktopContext context;
     private final FxWorkspace workspace;
+    private final Clock clock;
+    private final ZoneId zone = ZoneId.systemDefault();
     private final ExchangeComparison comparison;
+    private final CurrencyRates rates;
+    private final VenueOffers offers;
+    private final ProductLinks links;
+    private final QuoteChoices choices;
+    private final SpreadMemory spreads;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.EXCHANGES.label());
     private final BorderPane root = new BorderPane();
-    private final TableView<VenueQuote> table = new TableView<>();
-    private final SearchField venueFilter = new SearchField("Börse filtern");
-    private final CompactComboBox<String> currencyFilter =
-            new CompactComboBox<>(value -> value.isEmpty() ? "Alle Währungen" : value);
-    private final CheckMenuItem onlyCurrent = new CheckMenuItem("Nur aktuelle Kurse");
+    private final ChoiceMenu<Side> side = new ChoiceMenu<Side>("Kaufen oder verkaufen").add(Side.BUY, "Kaufen").add(Side.SELL, "Verkaufen");
+    private final AmountField amount = new AmountField("Für wie viel die Handelsplätze verglichen werden", 72);
+    private final ChoiceMenu<OrderAmount.Unit> unit = new ChoiceMenu<OrderAmount.Unit>("Betrag in Euro oder Stückzahl")
+            .add(OrderAmount.Unit.MONEY, "€").add(OrderAmount.Unit.PIECES, "Stück");
+    private final CheckMenuItem onlyCurrent = new CheckMenuItem("Nur Plätze mit aktuellem Kurs");
     private final EmptyState empty = new EmptyState(Icons.EXCHANGE, "Noch kein Wert gewählt.");
+    private final VenueAnswerCard card = new VenueAnswerCard(this::takeBest, this::orderBest, this::confirmFees, side, amount, unit);
+    private final VenueTable table;
     private final Label status = new Label();
-    private final Tooltip details = new Tooltip();
-    private final Timeline freshnessTimer;
-    private final ChangeListener<ConnectionController.State> connectionListener =
-            (observable, oldValue, value) -> connectionChanged(value);
+    private final Timeline ages = new Timeline(new KeyFrame(AGES, event -> lookAgain()));
+    private final PauseTransition calm = new PauseTransition(CALM);
+    private final List<Subscription> watching = new ArrayList<>();
+    private final ChangeListener<ConnectionController.State> connectionListener = (observable, before, value) -> connectionChanged(value);
+    private final ChangeListener<AccountPortfolio> depotListener = (observable, before, value) -> amountChanged();
     private PanelState state;
     private Instrument instrument;
     /** The instrument whose prices are in the table. */
     private String shown;
+    private ProductLink link;
     private ListingId groupListing;
+    /** What the user typed for selling this very security; the pieces held are only the suggestion. */
+    private OrderAmount own;
     private ExchangeComparison.Session session;
     private ExchangeBoard board;
     /** What was there before loading again; its prices fill in, as outdated, until an exchange has delivered new ones. */
     private ExchangeBoard before;
+    private Result result;
     private long version;
-    private boolean updatingRows;
-    private boolean closed;
+    private boolean asked, answering, closed;
 
     ExchangesPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
         this.context = context;
         this.workspace = workspace;
-        this.comparison = new ExchangeComparison(context.overview()::listings, context.overview()::subscribeMarketData);
-        configureTable();
-        venueFilter.textProperty().addListener((observable, oldValue, value) -> render());
-        venueFilter.setPrefWidth(130);
-        offerCurrencies(List.of());
-        currencyFilter.valueProperty().addListener((observable, oldValue, value) -> render());
-        onlyCurrent.setOnAction(event -> render());
+        clock = context.trading().environment().clock();
+        comparison = new ExchangeComparison(context.overview()::listings, context.overview()::subscribeMarketData, clock, ExchangeComparison.DEFAULT_STALE_AFTER);
+        rates = context.research().findOr(CurrencyRates.class, CurrencyRates.none());
+        offers = new VenueOffers(context.trading().costs(), rates);
+        links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+        choices = context.research().find(QuoteChoices.class).orElseGet(QuoteChoices::fresh);
+        spreads = context.research().find(SpreadMemory.class).orElseGet(SpreadMemory::fresh);
+        table = new VenueTable(empty, rowMenu(), zone);
+        table.setOnTaken(offer -> take(offer.listing()));
+        table.setOnOpened(this::openChart);
+        side.setId("venue-side");
+        side.setOnChosen(chosen -> {
+            own = null;
+            choices.change(values -> values.withSide(chosen));
+        });
+        amount.setId("venue-amount");
+        amount.setOnNumber(number -> choose(new OrderAmount(number, amount().unit())));
+        unit.setId("venue-unit");
+        unit.setOnChosen(this::changeUnit);
+        onlyCurrent.setOnAction(event -> choices.change(values -> values.withCurrentOnly(onlyCurrent.isSelected())));
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
-        root.setTop(new Toolbar(venueFilter, currencyFilter).grow(venueFilter));
-        root.setCenter(table);
+        status.managedProperty().bind(status.visibleProperty());
+        root.setTop(card);
+        root.setCenter(table.node());
         root.setBottom(status);
+        calm.setOnFinished(event -> { if (asked) answer(); });
+        watching.add(choices.onChange(values -> Platform.runLater(() -> { if (!closed) followChoices(); })));
+        watching.add(rates.onChange(() -> Platform.runLater(this::ask)));
+        watching.add(links.onChange(found -> Platform.runLater(() -> linked(found))));
+        context.research().find(TraderProfiles.class).ifPresent(profiles -> watching.add(profiles.onChange(profile -> Platform.runLater(this::amountChanged))));
         context.connection().stateProperty().addListener(connectionListener);
-        freshnessTimer = new Timeline(new KeyFrame(Duration.seconds(5), event -> {
-            ExchangeComparison.Session current = session;
-            if (current != null) context.worker().execute(current::reevaluate);
-        }));
-        freshnessTimer.setCycleCount(Timeline.INDEFINITE);
-        freshnessTimer.play();
+        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener(depotListener);
+        ages.setCycleCount(Timeline.INDEFINITE);
+        ages.play();
+        followChoices();
         restart();
     }
 
@@ -150,25 +192,92 @@ final class ExchangesPanel implements WorkspacePanel {
     @Override public void selectionChanged(Selection selection) {
         Instrument next = selection == null ? null : selection.instrument();
         groupListing = selection == null || selection.listing() == null ? null : selection.listing().id();
-        title.set(next == null ? PanelKind.EXCHANGES.label() : PanelKind.EXCHANGES.label() + " – " + next.name());
-        if (next == null || instrument == null || !next.id().equals(instrument.id())) {
-            instrument = next;
-            restart();
-        } else {
-            highlight(groupListing);
+        if (next != null && instrument != null && next.id().equals(instrument.id())) {
+            table.select(groupListing);
+            ask();
+            return;
         }
+        instrument = next;
+        own = null;
+        link = next == null ? null : links.focus(next);
+        amountChanged();
+        restart();
     }
 
     @Override public void refresh() {
         restart();
     }
 
-    // ── Subscription lifecycle ─────────────────────────────────
+    // ── What is asked for ──────────────────────────────────────
+
+    /** The user's side and amount have changed, here or in another window of this kind. */
+    private void followChoices() {
+        QuoteChoices.Values values = choices.current();
+        side.setWanted(values.side());
+        onlyCurrent.setSelected(values.currentOnly());
+        table.setFilter(values.currentOnly() ? offer -> offer.quote().freshness().usable() : offer -> true);
+        amountChanged();
+        showStatus();
+    }
+
+    /** What the order is about: what was typed for this sale, the pieces held, the user's amount or the usual stake. */
+    private OrderAmount amount() {
+        if (own != null) return own;
+        QuoteChoices.Values values = choices.current();
+        Optional<OrderAmount> held = values.side() == Side.SELL ? held().map(OrderAmount::pieces) : Optional.empty();
+        return held.or(values::amount).orElseGet(() -> OrderAmount.money(context.research().find(TraderProfiles.class)
+                .map(profiles -> profiles.current().stakePerTrade()).orElse(TraderProfile.standard().stakePerTrade()).amount()));
+    }
+
+    private Optional<BigDecimal> held() {
+        AccountPortfolio depot = context.accountOverview() == null ? null : context.accountOverview().portfolioProperty().get();
+        if (depot == null || instrument == null) return Optional.empty();
+        return depot.positions().stream().filter(position -> instrument.id().equals(position.instrumentId())).map(AccountPosition::quantity)
+                .filter(quantity -> quantity != null && quantity.signum() > 0).reduce(BigDecimal::add);
+    }
+
+    /** An amount for selling what is held is meant for this security alone; every other one stays for the next security too. */
+    private void choose(OrderAmount chosen) {
+        if (choices.current().side() == Side.SELL && held().isPresent()) {
+            own = chosen;
+            amountChanged();
+        } else {
+            choices.change(values -> values.withAmount(chosen));
+        }
+    }
+
+    /** The order stays the same: 2.000 € become the pieces they pay for, and the other way round. */
+    private void changeUnit(OrderAmount.Unit chosen) {
+        OrderAmount now = amount();
+        if (now.unit() == chosen) return;
+        Optional<Money> piece = board == null ? Optional.empty() : offers.piece(board, choices.current().side());
+        BigDecimal quantity = result == null ? null : result.answer().order().quantity();
+        if (chosen == OrderAmount.Unit.PIECES) choose(OrderAmount.pieces(quantity != null ? quantity : now.at(piece.map(Money::amount).orElse(null), null)));
+        else choose(OrderAmount.money(piece.map(price -> price.amount().multiply(now.value()).setScale(0, java.math.RoundingMode.CEILING))
+                .filter(value -> value.signum() > 0).orElse(now.value())));
+    }
+
+    private void amountChanged() {
+        if (closed) return;
+        OrderAmount now = amount();
+        amount.show(now.value());
+        unit.setWanted(now.unit());
+        calm.stop();
+        ask();
+    }
+
+    private void linked(ProductLink found) {
+        if (closed || instrument == null || !found.instrument().id().equals(instrument.id())) return;
+        link = found;
+        ask();
+    }
+
+    // ── Prices ─────────────────────────────────────────────────
 
     private void connectionChanged(ConnectionController.State value) {
         if (value == ConnectionController.State.RECONNECTING && board != null) {
-            StaleData.mark(table, true);
-            status.setText(StaleData.NOTICE);
+            StaleData.mark(root.getCenter(), true);
+            say(StaleData.NOTICE);
         } else {
             restart();
         }
@@ -182,10 +291,11 @@ final class ExchangesPanel implements WorkspacePanel {
         before = kept ? board : null;
         if (!kept) {
             board = null;
-            table.getItems().clear();
-            offerCurrencies(List.of());
+            result = null;
+            card.clear();
+            table.show(null, null);
         }
-        StaleData.mark(table, kept);
+        StaleData.mark(table.node(), kept);
         empty.action(null, null);
         showStatus();
         if (instrument == null) {
@@ -194,7 +304,7 @@ final class ExchangesPanel implements WorkspacePanel {
         }
         if (Offline.is(context.connection())) {
             Offline.show(empty, context.connection(), "Kurse aller Handelsplätze");
-            if (kept) status.setText("Nicht verbunden · die Kurse sind veraltet");
+            if (kept) say("Nicht verbunden · die Kurse sind veraltet");
             return;
         }
         empty.loading("Handelsplätze werden geladen …");
@@ -204,7 +314,7 @@ final class ExchangesPanel implements WorkspacePanel {
         context.worker().execute(() -> {
             try {
                 ExchangeComparison.Session created = comparison.open(target, value -> {
-                    // Coalesce bursts of ticks into one table update per pulse.
+                    // Coalesce bursts of ticks into one update per pulse.
                     if (pending.getAndSet(value) == null) {
                         Platform.runLater(() -> {
                             ExchangeBoard latest = pending.getAndSet(null);
@@ -225,7 +335,7 @@ final class ExchangesPanel implements WorkspacePanel {
     private void failed(Throwable failure) {
         String reason = InstrumentText.failure(failure);
         empty.show(Icons.ALERT, "Die Handelsplätze konnten nicht geladen werden.").reason(reason).action("Erneut versuchen", this::restart);
-        if (board != null) status.setText("Die Anzeige ist veraltet: " + reason);
+        if (board != null) say("Die Anzeige ist veraltet: " + reason);
     }
 
     private void retire() {
@@ -234,14 +344,12 @@ final class ExchangesPanel implements WorkspacePanel {
         if (previous != null) context.worker().execute(previous::close);
     }
 
-    // ── Rendering ──────────────────────────────────────────────
-
     private void show(ExchangeBoard value) {
         board = before == null ? value : over(before, value);
         if (value.rows().stream().noneMatch(row -> row.freshness() == Freshness.WAITING)) before = null;
-        StaleData.mark(table, false);
-        offerCurrencies(value.currencies());
-        render();
+        StaleData.mark(table.node(), false);
+        if (value.rows().isEmpty()) empty.show(Icons.EXCHANGE, "Für diesen Wert kennt der Broker keinen Handelsplatz.").action(null, null);
+        ask();
     }
 
     private static ExchangeBoard over(ExchangeBoard before, ExchangeBoard now) {
@@ -251,202 +359,171 @@ final class ExchangesPanel implements WorkspacePanel {
         return new ExchangeBoard(now.instrument(), rows, now.asOf());
     }
 
-    /** With one currency there is nothing to choose: the choice is grey and says why. */
-    private void offerCurrencies(java.util.Collection<String> found) {
-        List<String> currencies = new ArrayList<>();
-        currencies.add(ALL_CURRENCIES);
-        currencies.addAll(found);
-        if (!currencies.equals(currencyFilter.getItems())) {
-            String chosen = currencyFilter.getValue();
-            currencyFilter.getItems().setAll(currencies);
-            currencyFilter.setValue(chosen != null && currencies.contains(chosen) ? chosen : ALL_CURRENCIES);
-        }
-        currencyFilter.setDisable(found.size() < 2);
-        currencyFilter.setTooltip(new Tooltip(found.size() == 1 ? "Alle Handelsplätze dieses Werts rechnen in " + found.iterator().next() + "."
-                : "Nur Handelsplätze mit dieser Währung zeigen"));
+    /** Prices grow old and venues close without a word from anybody. */
+    private void lookAgain() {
+        ExchangeComparison.Session current = session;
+        long request = version;
+        if (current == null) return;
+        context.worker().execute(() -> {
+            ExchangeBoard now = current.board();
+            Platform.runLater(() -> { if (!closed && version == request) show(now); });
+        });
     }
 
-    private void render() {
-        if (board == null) return;
-        VenueQuote selected = table.getSelectionModel().getSelectedItem();
-        ListingId keep = selected == null ? groupListing : selected.listing().id();
-        ExchangeFilter filter = new ExchangeFilter(venueFilter.getText(), currencyFilter.getValue(), onlyCurrent.isSelected());
-        List<VenueQuote> rows = board.view(filter, sortKey(), sortDescending());
-        updatingRows = true;
-        try {
-            table.getItems().setAll(rows);
-            highlight(keep);
-        } finally {
-            updatingRows = false;
-        }
-        table.refresh();
-        if (rows.isEmpty()) {
-            if (board.rows().isEmpty()) empty.show(Icons.EXCHANGE, "Für diesen Wert kennt der Broker keinen Handelsplatz.").action(null, null);
-            else empty.show(Icons.FILTER, "Kein Handelsplatz passt zum Filter.").action("Alle zeigen", () -> {
-                onlyCurrent.setSelected(false);
-                currencyFilter.setValue(ALL_CURRENCIES);
-                venueFilter.setText("");
-                render();
+    // ── The answer ─────────────────────────────────────────────
+
+    /** Compare again, now or as soon as the last answer has stood a moment. */
+    private void ask() {
+        asked = true;
+        if (!closed && !answering && calm.getStatus() != Animation.Status.RUNNING) answer();
+    }
+
+    private void answer() {
+        asked = false;
+        if (closed || board == null) return;
+        answering = true;
+        QuoteChoices.Values values = choices.current();
+        OrderAmount wanted = amount();
+        // The number of pieces stays while it still fits the sum, so that the figures can be read.
+        BigDecimal same = result != null && result.answer().instrument().id().equals(board.instrument().id()) && result.answer().order().side() == values.side()
+                ? result.answer().order().quantity() : null;
+        Question question = new Question(version, board, values.side(), wanted, same, link == null ? ProductLink.itself(board.instrument()) : link, groupListing);
+        context.worker().execute(() -> {
+            Result found = null;
+            try {
+                found = compare(question);
+            } catch (RuntimeException failure) {
+                System.getLogger(ExchangesPanel.class.getName()).log(System.Logger.Level.WARNING, "Handelsplätze nicht verglichen", failure);
+            }
+            Result latest = found;
+            Platform.runLater(() -> {
+                answering = false;
+                if (closed) return;
+                if (latest != null && question.version() == version) show(latest);
+                calm.playFromStart();
             });
+        });
+    }
+
+    private Result compare(Question question) {
+        ExchangeBoard rows = question.board();
+        Instant now = rows.asOf();
+        BigDecimal price = offers.piece(rows, question.side()).map(Money::amount).orElse(null);
+        VenueOffers.Answer answer = offers.compare(rows, VenueOffers.Order.of(question.link(), question.side(), question.amount().at(price, question.before())));
+        ProductLink about = question.link();
+        // What moves a product decides when it is quoted closely; while that is unknown nothing can be said.
+        Optional<HomeExchange> home = about.product() && !about.known() ? Optional.empty()
+                : HomeExchange.of(about.subject(), about.product() ? about.listing().stream().toList() : rows.rows().stream().map(VenueQuote::listing).toList(), now);
+        home.ifPresent(exchange -> answer.rows().stream().filter(offer -> offer.standing() == VenueOffer.Standing.NOW || offer.standing() == VenueOffer.Standing.PARTLY)
+                .forEach(offer -> remember(offer, !exchange.closed(), now)));
+        return new Result(answer, VenueAnswer.of(answer, question.chosen(), about, home, spreads, zone));
+    }
+
+    private void remember(VenueOffer offer, boolean homeOpen, Instant now) {
+        Optional<Quote> bid = offer.quote().bid(), ask = offer.quote().ask();
+        if (bid.isPresent() && ask.isPresent()) spreads.observe(offer.listing(), homeOpen, bid.get(), ask.get(), now);
+    }
+
+    private void show(Result found) {
+        result = found;
+        ListingId best = found.words().offer().map(offer -> offer.listing().id()).orElse(null);
+        card.show(found.words(), best != null && best.equals(groupListing), found.answer().feesMissing());
+        table.show(found.answer(), table.clicked().isPresent() ? null : groupListing);
+        if (table.node().getItems().isEmpty() && !found.answer().rows().isEmpty()) {
+            empty.show(Icons.FILTER, "Gerade hat kein Handelsplatz einen aktuellen Kurs.").action("Alle zeigen", () -> choices.change(values -> values.withCurrentOnly(false)));
         }
         showStatus();
     }
 
-    private void highlight(ListingId id) {
-        if (id == null) return;
-        boolean previous = updatingRows;
-        updatingRows = true;
-        try {
-            table.getItems().stream().filter(row -> row.listing().id().equals(id)).findFirst()
-                    .ifPresent(row -> table.getSelectionModel().select(row));
-        } finally {
-            updatingRows = previous;
-        }
-    }
-
+    /** Below the table stands only what the user would miss: which rate was used, what is hidden, what is wrong. */
     private void showStatus() {
-        long quoted = board == null ? 0 : board.rows().stream().filter(row -> row.freshness().usable()).count();
-        int all = board == null ? 0 : board.rows().size();
-        status.setText(all == 0 ? "" : (all == 1 ? "1 Handelsplatz" : all + " Handelsplätze") + " · " + quoted + " mit aktuellen Kursen");
-        details.setText("Fett: der beste Geld- und der beste Briefkurs." + (board != null && board.currencies().size() > 1
-                ? " Verglichen wird nur innerhalb einer Währung." : "") + "\nGrau: kein aktueller Kurs.");
-        status.setTooltip(all == 0 ? null : details);
+        if (result == null || Offline.is(context.connection())) {
+            say("");
+            return;
+        }
+        Set<String> notes = new LinkedHashSet<>();
+        for (VenueOffer offer : result.answer().rows()) {
+            offer.value().ifPresent(value -> {
+                if (value.rate().isEmpty()) notes.add(rates.missing(value.volume().currency(), result.answer().currency()));
+                else value.rate().filter(rate -> !rate.same()).map(ExchangeRate::describe).ifPresent(notes::add);
+            });
+        }
+        notes.remove("");
+        long hidden = result.answer().rows().size() - table.node().getItems().size();
+        if (hidden > 0) notes.add(hidden == 1 ? "1 Platz ohne aktuellen Kurs ausgeblendet" : hidden + " Plätze ohne aktuellen Kurs ausgeblendet");
+        say(String.join(" · ", notes));
     }
 
-    // ── Table ──────────────────────────────────────────────────
-
-    private void configureTable() {
-        table.setId("exchange-comparison");
-        table.getStyleClass().add("exchange-table");
-        table.setPlaceholder(empty);
-        TableColumn<VenueQuote, String> venue = text("Börse", row -> row.listing().venue(), ExchangeSort.VENUE);
-        TableColumn<VenueQuote, String> currency = text("Währung", VenueQuote::currency, ExchangeSort.CURRENCY);
-        TableColumn<VenueQuote, String> bid = price("Geld", row -> row.bid().map(Quote::price), ExchangeSort.BID, true);
-        TableColumn<VenueQuote, String> bidSize = text("Stück", row -> size(row.bid()), null);
-        bidSize.setId("bid-size");
-        TableColumn<VenueQuote, String> ask = price("Brief", row -> row.ask().map(Quote::price), ExchangeSort.ASK, false);
-        TableColumn<VenueQuote, String> askSize = text("Stück", row -> size(row.ask()), null);
-        askSize.setId("ask-size");
-        TableColumn<VenueQuote, String> spread = text("Spread", row -> row.spread().map(ExchangesPanel::number).orElse("–"), ExchangeSort.SPREAD);
-        TableColumn<VenueQuote, String> spreadPercent = text("Spread %", row -> row.spreadPercent()
-                .map(value -> new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value))
-                .orElse("–"), ExchangeSort.SPREAD_PERCENT);
-        TableColumn<VenueQuote, String> last = text("Letzter", row -> row.last().map(quote -> number(quote.price())).orElse("–"), ExchangeSort.LAST);
-        TableColumn<VenueQuote, String> time = text("Zeit", row -> row.quoteTime().map(ExchangesPanel::time).orElse("–"), ExchangeSort.FRESHNESS);
-        TableColumn<VenueQuote, String> quality = text("Aktualität", ExchangesPanel::qualityText, null);
-        table.getColumns().addAll(List.of(venue, currency, bid, bidSize, ask, askSize, spread, spreadPercent, last, time, quality));
-        TableColumns.of(table, "exchanges").fills(venue, 150).always(bid, ask, last)
-                .optional(time, spreadPercent).together(bidSize, askSize).optional(currency, quality, spread)
-                .numbers(bid, bidSize, ask, askSize, spread, spreadPercent, last, time)
-                .explain(bid, "Zu diesem Kurs kannst du verkaufen").explain(ask, "Zu diesem Kurs kannst du kaufen")
-                .explain(bidSize, "Stückzahl zum Geldkurs").explain(askSize, "Stückzahl zum Briefkurs")
-                .explain(spread, "Abstand zwischen Geld und Brief").explain(spreadPercent, "Abstand zwischen Geld und Brief in Prozent")
-                .explain(last, "Kurs des letzten Umsatzes").explain(time, "Zeitpunkt des jüngsten Kurses")
-                .install();
-        table.setSortPolicy(ignored -> {
-            render();
-            return true;
-        });
-        table.setRowFactory(ignored -> new TableRow<>() {
-            @Override protected void updateItem(VenueQuote item, boolean empty) {
-                super.updateItem(item, empty);
-                getStyleClass().remove("venue-inactive");
-                if (!empty && item != null && !item.freshness().usable()) getStyleClass().add("venue-inactive");
-                setTooltip(!empty && item != null && item.error().isPresent() ? new Tooltip(item.error().get()) : null);
-            }
-        });
-        table.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) openChart();
-        });
-        table.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) openChart();
-        });
-        table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, row) -> {
-            if (!updatingRows && row != null && table.isFocused()) followSelection(row.listing());
-        });
+    private void say(String text) {
+        status.setText(text);
+        status.setVisible(!text.isEmpty());
     }
 
-    /** A user-picked venue moves the linked group, so charts and quotes of that group follow. */
-    private void followSelection(Listing listing) {
-        if (!state.linked() || instrument == null) return;
-        if (listing.id().equals(groupListing)) return;
-        // The workspace does not echo a selection back to its source panel; remember it here.
-        groupListing = listing.id();
-        workspace.execute(new WorkspaceCommand.SelectListing(state.group(), listing, null, state.panelId()));
+    // ── What a click does ──────────────────────────────────────
+
+    /** Chart and order go to this venue; they follow the window's group, and the common one when it shows the same security. */
+    private void take(Listing listing) {
+        if (workspace == null || instrument == null) return;
+        String group = state.selectionGroup();
+        if (!listing.id().equals(groupListing)) {
+            // The workspace does not echo a selection back to its source panel; remember it here.
+            groupListing = listing.id();
+            workspace.execute(new WorkspaceCommand.SelectListing(group, listing, null, state.panelId()));
+            table.select(groupListing);
+            ask();
+        }
+        if (group.equals(WorkspaceState.DEFAULT_GROUP)) return;
+        boolean same = workspace.selection(WorkspaceState.DEFAULT_GROUP).filter(selection -> selection.instrument() != null
+                && selection.instrument().id().equals(instrument.id()) && !listing.equals(selection.listing())).isPresent();
+        if (same) workspace.execute(new WorkspaceCommand.SelectListing(WorkspaceState.DEFAULT_GROUP, listing, null, state.panelId()));
+    }
+
+    private void takeBest() {
+        if (result != null) result.words().offer().ifPresent(offer -> take(offer.listing()));
+    }
+
+    private void orderBest() {
+        if (result != null) result.words().offer().ifPresent(this::prepare);
+    }
+
+    private void prepare(VenueOffer offer) {
+        if (instrument == null || result == null) return;
+        take(offer.listing());
+        OrderHandOver.prepare(workspace, instrument, offer.listing(), result.answer().order().side(), result.answer().order().quantity(),
+                offer.price().map(Quote::price).orElse(null));
     }
 
     /** A new, independent chart window of this instrument on the chosen venue; no other window changes. */
-    private void openChart() {
-        VenueQuote row = table.getSelectionModel().getSelectedItem();
-        if (row == null || instrument == null) return;
-        workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, row.listing()));
+    private void openChart(VenueOffer offer) {
+        if (instrument != null && workspace != null) {
+            workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, offer.listing()));
+        }
     }
 
-    private ExchangeSort sortKey() {
-        if (table.getSortOrder().isEmpty()) return ExchangeSort.VENUE;
-        Object key = table.getSortOrder().get(0).getUserData();
-        return key instanceof ExchangeSort sort ? sort : ExchangeSort.VENUE;
+    private void confirmFees() {
+        TariffView.open(root.getScene() == null ? null : root.getScene().getWindow(), context.trading().mode(), clock, () -> Platform.runLater(this::ask));
     }
 
-    private boolean sortDescending() {
-        return !table.getSortOrder().isEmpty()
-                && table.getSortOrder().get(0).getSortType() == TableColumn.SortType.DESCENDING;
-    }
-
-    private TableColumn<VenueQuote, String> text(String name, Function<VenueQuote, String> value, ExchangeSort sort) {
-        TableColumn<VenueQuote, String> column = new TableColumn<>(name);
-        column.setCellValueFactory(cell -> new SimpleObjectProperty<>(value.apply(cell.getValue())));
-        column.setUserData(sort);
-        column.setSortable(sort != null);
-        return column;
-    }
-
-    /** Price column; the best bid or ask of a currency is emphasised. */
-    private TableColumn<VenueQuote, String> price(String name, Function<VenueQuote, Optional<BigDecimal>> value,
-                                                 ExchangeSort sort, boolean bidSide) {
-        TableColumn<VenueQuote, String> column = text(name, row -> value.apply(row).map(ExchangesPanel::number).orElse("–"), sort);
-        column.setCellFactory(ignored -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty ? null : item);
-                getStyleClass().remove("best-price");
-                VenueQuote row = empty || getTableRow() == null ? null : getTableRow().getItem();
-                if (row != null && board != null && (bidSide ? board.isBestBid(row) : board.isBestAsk(row))) {
-                    getStyleClass().add("best-price");
-                }
-            }
-        });
-        return column;
-    }
-
-    private static String qualityText(VenueQuote row) {
-        return switch (row.freshness()) {
-            case CURRENT -> row.quality().map(InstrumentText::priceAge).filter(text -> !text.isEmpty()).orElse("aktuell");
-            case DELAYED -> "verzögert";
-            case STALE -> "veraltet";
-            case WAITING -> "noch kein Kurs";
-            case FAILED -> "nicht verfügbar";
-        };
-    }
-
-    private static String size(Optional<Quote> quote) {
-        return quote.map(Quote::size).map(value -> new DecimalFormat("#,##0",
-                DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value)).orElse("–");
-    }
-
-    static String number(BigDecimal value) {
-        return new DecimalFormat("#,##0.00##", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
-    }
-
-    static String time(Instant instant) {
-        return LocalDate.ofInstant(instant, ZONE).equals(LocalDate.now(ZONE)) ? TIME.format(instant) : DATE_TIME.format(instant);
+    private ContextMenu rowMenu() {
+        ContextMenu menu = new ContextMenu();
+        MenuItem order = new MenuItem(), chart = new MenuItem("Chart mit diesem Platz öffnen");
+        order.setOnAction(event -> table.clicked().ifPresent(this::prepare));
+        chart.setOnAction(event -> table.clicked().ifPresent(this::openChart));
+        menu.getItems().addAll(order, chart);
+        menu.setOnShowing(event -> order.setText(choices.current().side() == Side.BUY ? "Kauf hier vorbereiten" : "Verkauf hier vorbereiten"));
+        InstrumentActions.attach(context.research(), menu, () -> table.clicked().filter(offer -> instrument != null)
+                .map(offer -> new InstrumentActions.Target(instrument, offer.listing(), offer.price().map(Quote::price).orElse(null), PanelKind.EXCHANGES, root)));
+        return menu;
     }
 
     @Override public void close() {
         closed = true;
         version++;
-        freshnessTimer.stop();
+        ages.stop();
+        calm.stop();
+        watching.forEach(Subscription::close);
         context.connection().stateProperty().removeListener(connectionListener);
+        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().removeListener(depotListener);
         retire();
     }
 }
