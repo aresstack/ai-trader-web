@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
@@ -287,15 +288,12 @@ public final class TradeIdeas {
             if (decision.watch() != null) watch.add(decision.watch());
         }
         List<IdeaEntry> buy = new ArrayList<>();
-        for (IdeaSelection.Contender chosen : IdeaSelection.choose(contenders)) {
-            if (!chosen.fresh()) {
-                buy.add(chosen.entry());
-                continue;
-            }
-            IdeaStock stock = stocks.get(chosen.entry().idea().security().key());
-            step("Passende Produkte suchen", buy.size(), IdeaSelection.MOST);
-            IdeaEntry entry = IdeaEntry.open(withProduct(chosen.entry().idea(), stock, preferences));
-            if (book.write(entry.idea())) buy.add(entry);
+        List<IdeaSelection.Contender> best = IdeaSelection.choose(contenders);
+        Map<String, TradeIdea> complete = withProducts(best.stream().filter(IdeaSelection.Contender::fresh).map(chosen -> chosen.entry().idea()).toList(),
+                stocks, preferences);
+        for (IdeaSelection.Contender chosen : best) {
+            IdeaEntry entry = chosen.fresh() ? IdeaEntry.open(complete.get(chosen.entry().idea().id())) : chosen.entry();
+            if (!chosen.fresh() || book.write(entry.idea())) buy.add(entry);
         }
         Set<String> shown = new HashSet<>(buy.stream().map(entry -> entry.idea().security().key()).toList());
         watch.removeIf(one -> shown.contains(one.security().key()));
@@ -316,17 +314,31 @@ public final class TradeIdeas {
         tell();
     }
 
-    /** With the product the user would really buy, when one is found; the calculated ones are there in any case. */
-    private TradeIdea withProduct(TradeIdea idea, IdeaStock stock, IdeaPreferences preferences) {
-        if (!preferences.product().derivative()) return idea;
-        LocalDate today = MarketDays.today(idea.security().market(), parts.clock().instant());
-        try {
-            return TypicalProducts.Need.of(stock, idea.levels(), idea.horizon(), today, parts.facts())
-                    .flatMap(need -> parts.products().find(preferences.product(), idea.security(), need)).map(idea::with).orElse(idea);
-        } catch (RuntimeException failure) {
-            System.getLogger(TradeIdeas.class.getName()).log(System.Logger.Level.WARNING, "Zu einer Idee wurde kein Produkt gesucht.", failure);
-            return idea;
+    /** The ideas by id, each with the product the user would really buy, when one is found; the calculated ones are there in any case. */
+    private Map<String, TradeIdea> withProducts(List<TradeIdea> ideas, Map<String, IdeaStock> stocks, IdeaPreferences preferences) {
+        Map<String, TradeIdea> complete = new LinkedHashMap<>();
+        for (TradeIdea idea : ideas) complete.put(idea.id(), idea);
+        if (ideas.isEmpty() || !preferences.product().derivative()) return complete;
+        step("Passende " + preferences.product().label() + " suchen", 0, 0);
+        List<TradeIdea> asked = new ArrayList<>();
+        List<IdeaProducts.Wanted> wanted = new ArrayList<>();
+        for (TradeIdea idea : ideas) {
+            LocalDate today = MarketDays.today(idea.security().market(), parts.clock().instant());
+            TypicalProducts.Need.of(stocks.get(idea.security().key()), idea.levels(), idea.horizon(), today, parts.facts()).ifPresent(need -> {
+                asked.add(idea);
+                wanted.add(new IdeaProducts.Wanted(idea.security(), need));
+            });
         }
+        try {
+            List<Optional<IdeaProduct>> found = parts.products().find(preferences.product(), wanted);
+            for (int i = 0; i < asked.size(); i++) {
+                TradeIdea idea = asked.get(i);
+                found.get(i).ifPresent(product -> complete.put(idea.id(), idea.with(product)));
+            }
+        } catch (RuntimeException failure) {
+            System.getLogger(TradeIdeas.class.getName()).log(System.Logger.Level.WARNING, "Zu den Ideen wurden keine Produkte gesucht.", failure);
+        }
+        return complete;
     }
 
     private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {
@@ -471,7 +483,8 @@ public final class TradeIdeas {
         }
         IdeaSelection.Decision decision = IdeaSelection.decide(IdeaSelection.drafts(all).get(0), stock.get(), context);
         if (decision.idea() == null) return new Verdict(null, decision.refused().rule() + ": " + decision.refused().reason() + ".");
-        TradeIdea idea = withProduct(decision.idea().by(proposal.author()), stock.get(), preferences);
+        TradeIdea written = decision.idea().by(proposal.author());
+        TradeIdea idea = withProducts(List.of(written), Map.of(security.key(), stock.get()), preferences).get(written.id());
         if (!book.write(idea)) return new Verdict(null, "Zu " + security.name() + " läuft schon eine Idee.");
         IdeaEntry entry = book.entry(idea.id()).orElseThrow();
         List<IdeaSelection.Contender> contenders = new ArrayList<>(board.buy().stream().map(IdeaSelection.Contender::standing).toList());

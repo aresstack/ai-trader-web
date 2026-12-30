@@ -73,16 +73,16 @@ class TradeIdeasTest {
 
     @Test void everyNewIdeaCarriesTheProductsItCanBeFollowedWith() {
         List<String> asked = new ArrayList<>();
-        IdeaProducts search = (kind, security, need) -> {
-            asked.add(kind + " " + security.name());
-            var typical = TypicalProducts.of(kind, need).orElseThrow();
+        IdeaProducts search = (kind, wanted) -> wanted.stream().map(one -> {
+            asked.add(kind + " " + one.security().name());
+            var typical = TypicalProducts.of(kind, one.need()).orElseThrow();
             var ref = new com.aresstack.aitrader.domain.trading.InstrumentRef("", "DEMO01", "XX00000DEMO1", "Demo-Call");
             var terms = typical.terms();
             return java.util.Optional.of(new IdeaProduct(kind, new DerivativeTerms(ref, terms.type(), terms.underlying(), terms.underlyingCurrency(),
                     terms.settlementCurrency(), terms.strike(), terms.cap(), terms.barrier(), terms.ratio(), terms.valuationDate(), terms.maturity(), null,
                     false, false, "Demobank", java.util.Set.of(), "", null), typical.euros(), typical.volatility(), typical.rate(), typical.day(),
                     typical.share(), typical.price(), typical.spread(), typical.until(), typical.atTarget(), typical.atStop()));
-        };
+        }).toList();
         TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT,
                 sources(), search, () -> IdeaPreferences.of(List.of("demo")), List::of, id -> id));
 

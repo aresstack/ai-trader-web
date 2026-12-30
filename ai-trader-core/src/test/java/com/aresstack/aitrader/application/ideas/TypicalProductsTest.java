@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.trader.PositionSize;
+import com.aresstack.aitrader.domain.finder.ProductRules;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
@@ -46,7 +47,7 @@ class TypicalProductsTest {
         IdeaProduct warrant = product(Product.WARRANT);
 
         assertEquals(ProductType.CLASSIC_CALL, warrant.type());
-        assertEquals(new BigDecimal("105"), warrant.terms().strike(), "a round price next to 103");
+        assertEquals(new BigDecimal("102"), warrant.terms().strike(), "a round price just below 103");
         assertEquals(LocalDate.of(2026, 9, 18), warrant.terms().maturity(), "three months left after the last day, then the next usual one");
         assertEquals("EUR", warrant.currency());
         assertTrue(warrant.typical());
@@ -62,19 +63,23 @@ class TypicalProductsTest {
 
         assertEquals(middle - warrant.spread() / 2, warrant.sale(103, TODAY, null), 1e-9, "sold at once: only the gap is lost");
         assertTrue(warrant.sale(103, UNTIL, null) < warrant.sale(103, TODAY, null));
-        assertEquals(Math.max(0, 110 - 105) * 0.1 * 0.9, warrant.sale(110, LocalDate.of(2026, 9, 18), null), 1e-9, "the payout on the last day");
+        assertEquals((110 - 102) * 0.1 * 0.9, warrant.sale(110, LocalDate.of(2026, 9, 18), null), 1e-9, "the payout on the last day");
         assertEquals(warrant.sale(110, UNTIL, null) * 2 + warrant.spread() / 2, warrant.sale(110, UNTIL, 1.8), 0.02, "a dearer dollar carries over");
     }
 
-    @Test void theKnockOutEndsAsFarBelowTheStopAsTheStopIsBelowTheEntry() {
+    @Test void theKnockOutEndsWellBelowTheStopAndTheUsualFluctuation() {
         IdeaProduct turbo = product(Product.KNOCK_OUT);
 
         assertEquals(ProductType.TURBO_LONG, turbo.type());
-        assertEquals(0, new BigDecimal("93").compareTo(turbo.terms().barrier()));
+        assertEquals(0, new BigDecimal("90.5").compareTo(turbo.terms().barrier()), "12 % below the price, as much as the share usually moves in six weeks");
         assertTrue(turbo.atStop() > 0, "still alive at the stop");
-        assertEquals(0, turbo.sale(92.9, UNTIL, null));
+        assertEquals(0, turbo.sale(90.4, UNTIL, null));
         assertTrue(turbo.leverage() > product(Product.WARRANT).leverage());
-        assertEquals((115 - 93) * 0.1 * 0.9 - turbo.spread() / 2, turbo.atTarget(), 1e-9);
+        assertEquals((115 - 90.5) * 0.1 * 0.9 - turbo.spread() / 2, turbo.atTarget(), 1e-9);
+
+        TypicalProducts.Need calm = new TypicalProducts.Need(LEVELS, "USD", TODAY, UNTIL, 0.12, 0.9, 0.04);
+        assertEquals(0, new BigDecimal("93").compareTo(TypicalProducts.of(Product.KNOCK_OUT, calm).orElseThrow().terms().barrier()),
+                "in a calm share as far below the stop as the stop is below the entry");
     }
 
     @Test void theCertificateGainsLittleAndLosesLittle() {
@@ -115,7 +120,7 @@ class TypicalProductsTest {
                 .aimedAt(LEVELS);
 
         assertEquals(typical.atTarget() + 0.2, real.atTarget(), 1e-9);
-        assertEquals(0, real.sale(93, UNTIL, null), "nothing is left beyond the barrier");
+        assertEquals(0, real.sale(90.5, UNTIL, null), "nothing is left beyond the barrier");
     }
 
     @Test void theNumberOfPiecesFollowsTheLossAtTheStop() {
@@ -129,6 +134,22 @@ class TypicalProductsTest {
         assertEquals(PositionSize.Limit.STAKE, shares.limit(), "2000 € buy fewer shares than the loss allows");
         assertEquals(21, shares.quantity().intValue());
         assertTrue(TradeSize.share(TraderProfile.standard(), LEVELS, null, null).isEmpty());
+    }
+
+    @Test void theTypicalProductsKeepTheRulesOfThumb() {
+        for (double volatility : new double[] {0.12, 0.2, 0.35, 0.6, 1.1}) {
+            for (double price : new double[] {8.4, 23, 103, 415, 2900}) {
+                PriceLevels levels = PriceLevels.of(price, price * 0.95, price * 1.12);
+                TypicalProducts.Need need = new TypicalProducts.Need(levels, "EUR", TODAY, UNTIL, volatility, 1.0, 0.02);
+                IdeaProduct warrant = TypicalProducts.of(Product.WARRANT, need).orElseThrow(), turbo = TypicalProducts.of(Product.KNOCK_OUT, need).orElseThrow();
+                String about = price + " at " + volatility;
+                double delta = warrant.leverage() * (warrant.price() - warrant.spread() / 2) / price / warrant.terms().ratio().doubleValue();
+                assertTrue(delta > ProductRules.LOWEST_DELTA && delta < 0.75, "delta " + delta + " for " + about);
+                assertTrue(!warrant.terms().maturity().isBefore(ProductRules.earliestEnd(TODAY, 42)), about);
+                assertTrue(warrant.spread() / warrant.price() <= ProductRules.WIDEST_SPREAD, about);
+                assertTrue(1 - turbo.terms().barrier().doubleValue() / price >= ProductRules.barrierDistance(volatility, 42), about);
+            }
+        }
     }
 
     @Test void pricesAreRoundedTheWayIssuersDo() {
@@ -198,8 +219,8 @@ class TypicalProductsTest {
     }
 
     @Test void productsAreNamedInPlainWords() {
-        assertEquals("Call 105 $ bis 18. September 2026", IdeaText.product(product(Product.WARRANT)));
-        assertEquals("Turbo Long, Knock-out bei 93 $", IdeaText.product(product(Product.KNOCK_OUT)));
+        assertEquals("Call 102 $ bis 18. September 2026", IdeaText.product(product(Product.WARRANT)));
+        assertEquals("Turbo Long, Knock-out bei 90,50 $", IdeaText.product(product(Product.KNOCK_OUT)));
         assertEquals("Discount-Zertifikat, Cap 116 $, bis 19. Juni 2026", IdeaText.product(product(Product.CERTIFICATE)));
         assertEquals("52,50 $", IdeaText.level(new BigDecimal("52.50"), "USD"));
         assertTrue(IdeaText.odds(product(Product.WARRANT)).startsWith("am Ziel +"));

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.domain.finder.ProductRules;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
@@ -33,9 +34,11 @@ import java.util.Set;
  *   <li>Warrant: strike at the price of the share, and a last day well behind the end of the idea, so that the
  *       loss of time value while waiting stays small.</li>
  *   <li>Knock-out: ends as far below the stop as the stop lies below the entry, so that a jump over the stop
- *       does not end it at once.</li>
+ *       does not end it at once, and never within the usual fluctuation.</li>
  *   <li>Certificate: a discount certificate with its cap at the target.</li>
  * </ul>
+ *
+ * It keeps the {@link ProductRules} the search and the trading school go by.
  */
 public final class TypicalProducts {
     /** Trading days the fluctuation is measured over. */
@@ -97,15 +100,19 @@ public final class TypicalProducts {
     private static IdeaProduct warrant(Need need) {
         double entry = need.levels().entry().doubleValue();
         long held = ChronoUnit.DAYS.between(need.today(), need.until());
-        LocalDate last = expiry(need.today().plusDays(Math.max(3 * held, held + WARRANT_LEFT)));
-        BigDecimal strike = rounded(entry, 0.05, RoundingMode.HALF_UP);
+        LocalDate enough = ProductRules.earliestEnd(need.today(), (int) held), left = need.until().plusDays(WARRANT_LEFT);
+        LocalDate last = expiry(enough.isAfter(left) ? enough : left);
+        // A little in the money: it follows more than half of the move, whatever the fluctuation.
+        BigDecimal strike = rounded(entry, 0.025, need.rising() ? RoundingMode.FLOOR : RoundingMode.CEILING);
         return product(TraderProfile.Product.WARRANT, need, need.rising() ? ProductType.CLASSIC_CALL : ProductType.CLASSIC_PUT, strike, null, null, last,
                 need.volatility(), WARRANT_SPREAD);
     }
 
     private static Optional<IdeaProduct> knockOut(Need need) {
         double entry = need.levels().entry().doubleValue(), stop = need.levels().stop().doubleValue();
-        BigDecimal barrier = rounded(2 * stop - entry, 0.01, need.rising() ? RoundingMode.FLOOR : RoundingMode.CEILING);
+        double usual = entry * ProductRules.barrierDistance(need.volatility(), (int) ChronoUnit.DAYS.between(need.today(), need.until()));
+        double mark = need.rising() ? Math.min(2 * stop - entry, entry - usual) : Math.max(2 * stop - entry, entry + usual);
+        BigDecimal barrier = rounded(mark, 0.01, need.rising() ? RoundingMode.FLOOR : RoundingMode.CEILING);
         if (barrier.signum() <= 0) return Optional.empty();
         return Optional.of(product(TraderProfile.Product.KNOCK_OUT, need, need.rising() ? ProductType.TURBO_LONG : ProductType.TURBO_SHORT, barrier, null,
                 barrier, null, 0, KNOCK_OUT_SPREAD));
@@ -120,13 +127,19 @@ public final class TypicalProducts {
     private static IdeaProduct product(TraderProfile.Product kind, Need need, ProductType type, BigDecimal strike, BigDecimal cap, BigDecimal barrier,
                                        LocalDate last, double volatility, double spreadShare) {
         double entry = need.levels().entry().doubleValue();
-        // Shares are split into tenths; only what costs a few units is taken whole, and what costs thousands into hundredths.
-        BigDecimal ratio = BigDecimal.valueOf(type == ProductType.DISCOUNT_CERTIFICATE || entry < 10 ? 1 : entry < 2000 ? 0.1 : 0.01);
-        DerivativeTerms terms = new DerivativeTerms(new InstrumentRef("typisch", "", "", type.label()), type, Optional.empty(), need.currency(),
-                need.euros() == null ? need.currency() : "EUR", strike, cap, barrier, ratio, last, last, null, false, false, "", Set.of(), "", null);
         double years = last == null ? 0 : ChronoUnit.DAYS.between(need.today(), last) / 365.0;
-        double middle = ProductPricing.value(terms, new PricingPoint(entry, 0, volatility, need.rate(), years, false, need.today()), years).orElseThrow()
-                * (need.euros() == null ? 1 : need.euros());
+        // As many pieces per share as issuers make of it: one, ten or a hundred, so that a piece does not cost mere cents.
+        BigDecimal ratio = type == ProductType.DISCOUNT_CERTIFICATE ? BigDecimal.ONE : new BigDecimal("0.01");
+        DerivativeTerms terms;
+        double middle;
+        while (true) {
+            terms = new DerivativeTerms(new InstrumentRef("typisch", "", "", type.label()), type, Optional.empty(), need.currency(),
+                    need.euros() == null ? need.currency() : "EUR", strike, cap, barrier, ratio, last, last, null, false, false, "", Set.of(), "", null);
+            middle = ProductPricing.value(terms, new PricingPoint(entry, 0, volatility, need.rate(), years, false, need.today()), years).orElseThrow()
+                    * (need.euros() == null ? 1 : need.euros());
+            if (middle >= ProductRules.LOWEST_PRICE.doubleValue() || ratio.compareTo(BigDecimal.ONE) >= 0) break;
+            ratio = ratio.movePointRight(1);
+        }
         double spread = Math.max(0.01, middle * spreadShare);
         return new IdeaProduct(kind, terms, need.euros(), volatility, need.rate(), need.today(), entry, middle + spread / 2, spread, need.until(), 0, 0)
                 .aimedAt(need.levels());
