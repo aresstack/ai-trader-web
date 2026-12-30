@@ -326,7 +326,7 @@
     "window": "watchlist",
     "answer": "Kopier die Liste, klick in die Watchlist und drück Strg+V. Es genügen Namen, WKN oder ISIN, auch aus einer Tabelle.\nEin Fenster zeigt dir, was gefunden wurde. Nimm den Haken weg, wo du etwas nicht willst, und klick auf „Hinzufügen“.\nEine CSV-Datei ziehst du einfach auf die Watchlist.",
     "steps": [
-      {"say": "Im Menü mit den drei Punkten steht „Werte einfügen …“. Schneller geht es mit Strg+V in der Liste.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
+      {"say": "Im Menü mit den drei Punkten steht „Werte einfügen“. Schneller geht es mit Strg+V in der Liste.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
     ],
     "lesson": "programm/watchlist"
   },
