@@ -67,6 +67,19 @@ class ModelSettingsTest {
     }
 
     @Test
+    void theResearchAdvisorCalculatesItselfUntilItsWorkIsHandedOverAnew() throws Exception {
+        Path file = directory.resolve("models.json");
+        Files.writeString(file, "{\"model\": \"fast/one\", \"outsideResearch\": true}");
+        ModelSettings settings = new ModelSettings(file, new Vault());
+        assertFalse(settings.get().outsideResearch(), "chosen before the advisor could calculate");
+        assertEquals("fast/one", settings.get().model());
+
+        settings.save("", "", "fast/one", "", true, "");
+        assertTrue(settings.get().outsideResearch());
+        assertFalse(Files.readString(file).contains("outsideResearch"));
+    }
+
+    @Test
     void onlyRecommendedModelsTheServiceOffersAreProposedInTheOrderOfTheRecommendation() {
         List<String> offered = List.of("zeta/other", "anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6");
 

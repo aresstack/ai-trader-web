@@ -129,7 +129,7 @@ class SettingsWindowTest {
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
         expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
-                "login-automatic", "login-headless", "keep-alive", "keep-alive-minutes",
+                "login-automatic", "browser-choice", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));
         expected.put("backup", List.of("backup-daily", "backup-folder", "backup-change", "backup-last", "backup-now",
                 "backup-states", "backup-look", "backup-file", "backup-take"));
