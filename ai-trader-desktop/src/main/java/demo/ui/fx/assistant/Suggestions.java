@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
-            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier";
+            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -31,6 +31,10 @@ public final class Suggestions {
     private static final Map<String, List<Suggestion>> BY_ATTACHMENT = Map.of(
             CHART_PATTERN, PATTERN,
             CANDLE_PATTERN, PATTERN,
+            SIGNAL, List.of(
+                    new Suggestion("Lohnt sich ein Kauf?", "Lohnt sich ein Kauf nach diesem Signal? Antworte mit den gemessenen Zahlen."),
+                    new Suggestion("Zahlen erklären", "Erklär mir diese Trefferquote: Was sagen die Zahlen, und wie sicher sind sie?"),
+                    new Suggestion("Was ist besser?", "Welche Signale hatten in dieser Lage einen messbaren Vorteil?")),
             NEWS_ITEM, List.of(
                     new Suggestion("Zusammenfassen", "Fass mir diese Nachricht kurz zusammen."),
                     new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?")),
