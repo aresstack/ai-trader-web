@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.demo.trading.strategy.StrategyFixtures;
 import com.aresstack.aitrader.analysis.derivative.DerivativeModule;
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
 import com.aresstack.aitrader.analysis.strategy.StrategyModule;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostModule;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
@@ -59,6 +60,7 @@ class ProductExecutionTest {
     private static final int ENTRY_BAR = 22;
 
     private final TestMarket market = new TestMarket();
+    private CurrencyRates rates = CurrencyRates.none();
     private final TradingEnvironment environment = TradingEnvironment.forTest(TradingMode.DEMO,
             Clock.fixed(StrategyFixtures.START.plus(Duration.ofDays(2)), TradingFixtures.ZONE));
     private final CostPlanning costs = CostModule.create(environment, TradingFixtures::tariff);
@@ -86,7 +88,7 @@ class ProductExecutionTest {
 
     private Evaluation evaluation(TradingEnvironment at) {
         return new ReplayEvaluation(at, RunStore.inMemory(), market, costs, DerivativeModule.create(at, costs),
-                strategies, TradePlans.unavailable("test"), TradeHistory.unavailable("test"));
+                strategies, TradePlans.unavailable("test"), TradeHistory.unavailable("test"), rates);
     }
 
     /** The data supply confirms the demo share as the product's underlying and has its daily closes from 2 March on. */

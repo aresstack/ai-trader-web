@@ -1,0 +1,272 @@
+package demo.ui.fx.present;
+
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
+import javafx.application.Platform;
+import javafx.event.EventHandler;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * The small card beside the frame while a {@link Walkthrough} runs: what is being said, so it can be read where the eyes
+ * are, how far it is, and the buttons to go back, pause, go on and stop. It keeps clear of the frame, of an open menu
+ * and of the advisors' window, and the user can push it out of the way. Whoever plays the tour can add something of
+ * their own to a step, such as a picture, a question or a button.
+ */
+public final class StepCard {
+    private static final double WIDTH = 320, WIDEST = 520, GAP = 12, EDGE = 10;
+    private static final String BACK = "M14.5 6 L8.5 12 L14.5 18", NEXT = "M9.5 6 L15.5 12 L9.5 18";
+
+    private final WalkthroughPlayer player;
+    private final Function<WalkthroughPlayer.Now, Node> more;
+    private final Label text = new Label();
+    private final Label count = new Label();
+    private final Label turn = new Label("Du bist dran");
+    private final IconButton back = new IconButton(BACK, "Schritt zurück");
+    private final IconButton pause = new IconButton(Icons.PAUSE, "Anhalten");
+    private final IconButton next = new IconButton(NEXT, "Weiter");
+    private final IconButton end = new IconButton(Icons.CLOSE, "Beenden", "Esc");
+    private final VBox card = new VBox(8);
+    private final Runnable follow = this::place;
+    private final EventHandler<KeyEvent> escape = event -> {
+        if (event.getCode() != KeyCode.ESCAPE) return;
+        player().end();
+        event.consume();
+    };
+    private Pane layer;
+    private Scene scene;
+    /** Which of the places it stands at; a place is kept while it is good enough, so the card does not jump about. */
+    private int place = -1;
+    /** Where the user has put it; null while it finds its place itself. */
+    private double[] put;
+    private double grabX, grabY;
+    /** What stands under the sentence of this step, or null. */
+    private Node added;
+
+    private StepCard(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
+        this.player = player;
+        this.more = more;
+        text.setWrapText(true);
+        text.getStyleClass().add("step-text");
+        count.getStyleClass().add("step-count");
+        turn.getStyleClass().add("step-turn");
+        back.setOnAction(event -> player.back());
+        next.setOnAction(event -> player.next());
+        end.setOnAction(event -> player.end());
+        pause.setOnAction(event -> {
+            if (player.now().state() == WalkthroughPlayer.State.PAUSED) player.resume();
+            else player.pause();
+        });
+        back.setId("step-back");
+        next.setId("step-next");
+        pause.setId("step-pause");
+        end.setId("step-end");
+        Region between = new Region();
+        HBox.setHgrow(between, Priority.ALWAYS);
+        HBox foot = new HBox(4, count, turn, between, back, pause, next, end);
+        foot.setAlignment(Pos.CENTER_LEFT);
+        card.getChildren().addAll(text, foot);
+        card.setId("step-card");
+        card.getStyleClass().add("step-card");
+        card.getStylesheets().add(StepCard.class.getResource("/demo/ui/fx/present.css").toExternalForm());
+        card.setManaged(false);
+        AdvisorMark.of(card);
+        card.setOnMousePressed(event -> {
+            grabX = event.getSceneX() - card.getLayoutX();
+            grabY = event.getSceneY() - card.getLayoutY();
+        });
+        card.setOnMouseDragged(event -> {
+            put = new double[] {event.getSceneX() - grabX, event.getSceneY() - grabY};
+            place();
+        });
+    }
+
+    /** Shows a card for a tour from its first step to its end. Call it before the tour starts, from any thread. */
+    public static void show(WalkthroughPlayer player) {
+        show(player, now -> null);
+    }
+
+    /**
+     * @param more what else stands on the card in this state of the tour, between the sentence and the buttons; null for
+     *             nothing. Asked on the JavaFX thread with every change, in a step that waits every second, so a hint can
+     *             appear after a while; the same node returned again stays as it is.
+     */
+    public static void show(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
+        StepCard card = Stagehand.onFx(() -> new StepCard(player, more));
+        player.onChange(now -> Platform.runLater(() -> card.changed(now)));
+    }
+
+    private WalkthroughPlayer player() {
+        return player;
+    }
+
+    private void changed(WalkthroughPlayer.Now now) {
+        if (now.state() == WalkthroughPlayer.State.DONE) {
+            leave();
+            return;
+        }
+        boolean silent = now.what().say().isEmpty();
+        text.setText(now.what().say());
+        text.setVisible(!silent);
+        text.setManaged(!silent);
+        add(more.apply(now));
+        count.setText(now.step() + " von " + now.steps());
+        boolean paused = now.state() == WalkthroughPlayer.State.PAUSED;
+        pause.setIcon(paused ? Icons.PLAY : Icons.PAUSE);
+        pause.setTooltipText(paused ? "Fortsetzen" : "Anhalten");
+        back.setDisable(now.step() == 1);
+        boolean waits = now.state() == WalkthroughPlayer.State.WAITING;
+        boolean task = now.what().until().task();
+        show(turn, waits && task);
+        // The way on is marked when nothing but the user's click is missing.
+        next.getStyleClass().remove("step-ready");
+        if (waits && !task) next.getStyleClass().add("step-ready");
+        card.getStyleClass().remove("step-met");
+        if (now.state() == WalkthroughPlayer.State.MET) card.getStyleClass().add("step-met");
+        place();
+    }
+
+    private void add(Node node) {
+        if (node == added) return;
+        if (added != null) card.getChildren().remove(added);
+        added = node;
+        if (node != null) card.getChildren().add(1, node);
+    }
+
+    private static void show(Node node, boolean on) {
+        node.setVisible(on);
+        node.setManaged(on);
+    }
+
+    // ── Its place ──────────────────────────────────────────────
+
+    /** Stands in the window the frame is in, else in the main window. */
+    private void place() {
+        if (player.now().state() == WalkthroughPlayer.State.DONE) return;
+        Node target = Spotlight.get().target();
+        Scene wanted = target != null && target.getScene() != null ? target.getScene() : Stagehand.get().scene();
+        if (wanted == null) return;
+        if (wanted != scene) {
+            leave();
+            enter(wanted);
+            if (layer == null) return;
+        }
+        // Above the frame and above every window that came to the front meanwhile.
+        var children = layer.getChildren();
+        if (children.get(children.size() - 1) != card) card.toFront();
+        card.applyCss();
+        double wide = added == null ? WIDTH : Math.max(WIDTH, Math.min(WIDEST, card.snappedLeftInset() + added.prefWidth(-1) + card.snappedRightInset()));
+        double width = Math.min(wide, scene.getWidth() - 2 * EDGE), height = card.prefHeight(width);
+        double[] at = put != null ? put : best(width, height);
+        double x = clamp(at[0], EDGE, scene.getWidth() - width - EDGE), y = clamp(at[1], EDGE, scene.getHeight() - height - EDGE);
+        var here = layer.sceneToLocal(x, y);
+        if (Math.abs(card.getLayoutX() - here.getX()) < 0.5 && Math.abs(card.getLayoutY() - here.getY()) < 0.5
+                && Math.abs(card.getWidth() - width) < 0.5 && Math.abs(card.getHeight() - height) < 0.5) return;
+        card.resizeRelocate(here.getX(), here.getY(), width, height);
+        card.layout();
+    }
+
+    private void enter(Scene wanted) {
+        if (!(wanted.getRoot() instanceof Pane root)) return;
+        scene = wanted;
+        layer = root;
+        root.getChildren().add(card);
+        scene.addPostLayoutPulseListener(follow);
+        scene.addEventHandler(KeyEvent.KEY_PRESSED, escape);
+    }
+
+    private void leave() {
+        if (scene == null) return;
+        scene.removePostLayoutPulseListener(follow);
+        scene.removeEventHandler(KeyEvent.KEY_PRESSED, escape);
+        layer.getChildren().remove(card);
+        scene = null;
+        layer = null;
+    }
+
+    /** The place beside the frame that hides the least of what matters. */
+    private double[] best(double width, double height) {
+        Bounds frame = Spotlight.get().bounds();
+        double sceneWidth = scene.getWidth(), sceneHeight = scene.getHeight();
+        List<double[]> places = new ArrayList<>();
+        if (frame != null) {
+            double centreX = frame.getCenterX() - width / 2, centreY = frame.getCenterY() - height / 2;
+            places.add(new double[] {centreX, frame.getMaxY() + GAP});
+            places.add(new double[] {frame.getMaxX() + GAP, centreY});
+            places.add(new double[] {frame.getMinX() - width - GAP, centreY});
+            places.add(new double[] {centreX, frame.getMinY() - height - GAP});
+        }
+        double bottom = sceneHeight - height - 40, right = sceneWidth - width - 24;
+        places.add(new double[] {(sceneWidth - width) / 2, bottom});
+        places.add(new double[] {24, bottom});
+        places.add(new double[] {right, bottom});
+        places.add(new double[] {24, 60});
+        places.add(new double[] {right, 60});
+
+        List<Bounds> menus = menus();
+        Node advisors = scene.getRoot().lookup(".advisors");
+        Bounds advisor = advisors == null || !seen(advisors) ? null : advisors.localToScene(advisors.getLayoutBounds());
+        int best = 0;
+        double least = Double.MAX_VALUE;
+        for (int i = 0; i < places.size(); i++) {
+            double x = clamp(places.get(i)[0], EDGE, sceneWidth - width - EDGE), y = clamp(places.get(i)[1], EDGE, sceneHeight - height - EDGE);
+            Bounds here = new BoundingBox(x, y, width, height);
+            double hides = 10 * common(here, frame) + 2 * common(here, advisor);
+            for (Bounds menu : menus) hides += 10 * common(here, menu);
+            // Near the frame it is read without searching for it.
+            if (frame != null) hides += 25 * Math.hypot(x + width / 2 - frame.getCenterX(), y + height / 2 - frame.getCenterY());
+            if (i == place) hides -= 6_000;
+            if (hides < least) {
+                least = hides;
+                best = i;
+            }
+        }
+        place = best;
+        return places.get(best);
+    }
+
+    private List<Bounds> menus() {
+        List<Bounds> menus = new ArrayList<>();
+        for (Window window : Window.getWindows()) {
+            if (!(window instanceof ContextMenu) || !window.isShowing() || scene.getWindow() == null) continue;
+            menus.add(new BoundingBox(window.getX() - scene.getWindow().getX() - scene.getX(), window.getY() - scene.getWindow().getY() - scene.getY(),
+                    window.getWidth(), window.getHeight()));
+        }
+        return menus;
+    }
+
+    private static boolean seen(Node node) {
+        for (Node at = node; at != null; at = at.getParent()) {
+            if (!at.isVisible()) return false;
+        }
+        return true;
+    }
+
+    private static double common(Bounds one, Bounds other) {
+        if (other == null) return 0;
+        double width = Math.min(one.getMaxX(), other.getMaxX()) - Math.max(one.getMinX(), other.getMinX());
+        double height = Math.min(one.getMaxY(), other.getMaxY()) - Math.max(one.getMinY(), other.getMinY());
+        return width <= 0 || height <= 0 ? 0 : width * height;
+    }
+
+    private static double clamp(double value, double low, double high) {
+        return Math.max(low, Math.min(value, Math.max(low, high)));
+    }
+}
