@@ -133,3 +133,10 @@ var markets = new MultiChoiceMenu<Market>("Wo gesucht wird", "Alle Märkte").add
 markets.setChosen(profile.markets());
 markets.setOnChosen(chosen -> …);
 ```
+
+Für einen Filter mit vielen Einträgen gibt es `narrowing()`: Kein Haken heißt dann „alles“, und der Nutzer hakt an, was er
+sehen will, statt alles andere abzuwählen. Der erste Eintrag nimmt alle Haken weg, `divide()` setzt eine Trennlinie.
+
+```java
+var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowing().add("Zinsen", "Zinsen").add("Chips", "Chips");
+```

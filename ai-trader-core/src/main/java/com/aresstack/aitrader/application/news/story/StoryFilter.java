@@ -47,18 +47,25 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
      * @param name         everyday name of a security that is no company, e.g. "DAX" or "Gold"; empty for a share
      * @param country      home country of an index, whose news are those of its market; empty otherwise
      * @param own          ISINs of the shares in the depot and on the watchlists
+     * @param label        what the user calls the security, e.g. "SAP"; empty when there is none
      */
-    public record Focus(String instrumentId, String isin, String name, String country, Set<String> own) {
+    public record Focus(String instrumentId, String isin, String name, String country, Set<String> own, String label) {
         public Focus {
             instrumentId = instrumentId == null ? "" : instrumentId;
             isin = isin == null ? "" : isin;
             name = name == null ? "" : name.strip();
             country = country == null ? "" : country;
             own = own == null ? Set.of() : Set.copyOf(own);
+            label = label == null ? "" : label.strip();
         }
 
         public static Focus none() {
-            return new Focus("", "", "", "", Set.of());
+            return none(Set.of());
+        }
+
+        /** No security, but the user's own shares. */
+        public static Focus none(Set<String> own) {
+            return new Focus("", "", "", "", own, "");
         }
 
         /** Whether there is a security to narrow the news to. */

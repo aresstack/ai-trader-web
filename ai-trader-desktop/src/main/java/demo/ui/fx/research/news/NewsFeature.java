@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -58,6 +59,8 @@ public final class NewsFeature {
         setup.services().provide(NewsInGerman.class, new NewsInGerman(() -> setup.services().find(BackgroundModel.class).orElse(null),
                 demo.ui.fx.DemoMode.active() ? new DemoTranslations(setup.environment().clock().instant()) : new GermanNewsFiles(setup.folder("news")),
                 setup.environment().clock().withZone(java.time.ZoneId.systemDefault())));
+        // All news in one place, for the window and for whoever else wants to know what matters.
+        setup.services().provide(NewsDesk.class, NewsDeskSetup.start(setup));
         setup.views().panel(PanelKind.NEWS_SUBSCRIPTIONS, (state, context, workspace) ->
                 new SubscriptionsPanel(new SubscriptionsView(MarketIntel.get().subscriptions())));
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));

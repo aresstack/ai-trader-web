@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
-import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
@@ -809,20 +808,8 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private CommandResult configureNews(Workspace workspace, ConfigureNews command) {
         return updatePanel(workspace, command.panelId(), panel -> panel.kind() == PanelKind.NEWS
-                        ? panel.withSettings(configured(panel.settings(), command)) : panel,
+                        ? panel.withSettings(command.settings()) : panel,
                 (version, panel) -> new PanelConfigured(version, panel));
-    }
-
-    private static NewsSettings configured(PanelSettings current, ConfigureNews command) {
-        NewsSettings updated = current instanceof NewsSettings news ? news
-                : (NewsSettings) PanelSettings.defaultsFor(PanelKind.NEWS);
-        if (command.onlySelectedInstrument() != null) {
-            updated = updated.withOnlySelectedInstrument(command.onlySelectedInstrument());
-        }
-        if (command.period() != null) updated = updated.withPeriod(command.period());
-        if (command.sources() != null) updated = updated.withSources(command.sources());
-        if (command.countries() != null) updated = updated.withCountries(command.countries());
-        return updated;
     }
 
     private CommandResult configureTimeAndSales(Workspace workspace, ConfigureTimeAndSales command) {

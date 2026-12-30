@@ -210,7 +210,7 @@ class NewsDeskTest {
         headline("n2", "EZB senkt Leitzins um 25 Basispunkte", Duration.ofHours(3));
         headline("n3", "Stadtfest in Musterhausen gut besucht", Duration.ofHours(30));
         List<NewsStory> all = desk(look()).board().stories();
-        Focus focus = new Focus(MOTOREN, "", "", "", Set.of(MOTOREN));
+        Focus focus = new Focus(MOTOREN, "", "", "", Set.of(MOTOREN), "Muster Motoren");
         assertEquals(List.of("n1", "n2", "n3"), ids(StoryFilter.of(Scope.ALL), all, focus));
         assertEquals(List.of("n1", "n2"), ids(StoryFilter.of(Scope.IMPORTANT), all, focus));
         assertEquals(List.of("n1"), ids(StoryFilter.of(Scope.MINE), all, focus));
@@ -220,7 +220,7 @@ class NewsDeskTest {
         assertEquals(List.of("n1", "n2"), ids(StoryFilter.of(Scope.ALL).withPeriod(NewsPeriod.TODAY), all, focus));
         assertEquals(List.of("n3"), ids(StoryFilter.of(Scope.ALL).withText("musterhausen BESUCHT"), all, focus));
         assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.ALL).withRegions(Set.of(StoryRegion.EUROPE)).withText("leitzins"), all, focus));
-        assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.THIS), all, new Focus("X", "", "Leitzins", "", Set.of())));
+        assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.THIS), all, new Focus("X", "", "Leitzins", "", Set.of(), "Leitzins")));
     }
 
     private List<String> ids(StoryFilter filter, List<NewsStory> stories, Focus focus) {

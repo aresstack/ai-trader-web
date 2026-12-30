@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.news.story;
 
 import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.NewsSourceState;
@@ -93,6 +94,7 @@ public final class NewsDesk implements AutoCloseable {
     private final Supplier<LiveNews> broker;
     private final Supplier<CombinedNews> more;
     private final StoryMaker maker;
+    private final List<String> themes;
     private final NewsArchive archive;
     private final NewsLook look;
     private final Supplier<Map<String, StoryWeight.Stake>> stakes;
@@ -140,6 +142,7 @@ public final class NewsDesk implements AutoCloseable {
         this.broker = broker;
         this.more = more;
         this.maker = new StoryMaker(reader, isins);
+        this.themes = List.copyOf(reader.themes());
         this.archive = archive;
         this.look = look;
         this.stakes = stakes;
@@ -172,6 +175,16 @@ public final class NewsDesk implements AutoCloseable {
 
     public Clock clock() {
         return clock;
+    }
+
+    /** Every theme a story can be filtered by. */
+    public List<String> themes() {
+        return themes;
+    }
+
+    /** What is known about the companies the stories name. */
+    public Companies companies() {
+        return maker.companies();
     }
 
     /** Told on the background thread whenever there is a new picture. */

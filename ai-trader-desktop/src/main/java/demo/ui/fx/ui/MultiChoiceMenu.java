@@ -3,6 +3,8 @@ package demo.ui.fx.ui;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
 
@@ -18,12 +20,16 @@ import java.util.function.Consumer;
 /**
  * Several choices out of a few, as a drop-down that names what is chosen. It stays open while the user ticks,
  * and at least one entry always stays chosen: the last tick cannot be taken away.
+ *
+ * <p>With {@link #narrowing()} it is a filter instead: nothing ticked means everything, and the user ticks what they
+ * want to see rather than taking away all the rest.
  */
 public final class MultiChoiceMenu<T> extends MenuButton {
     private final Map<T, CheckBox> boxes = new LinkedHashMap<>();
     private final String all;
     private Consumer<Set<T>> onChosen = chosen -> { };
     private boolean setting;
+    private boolean narrowing;
 
     /**
      * @param purpose what is chosen here, for the tooltip
@@ -38,6 +44,26 @@ public final class MultiChoiceMenu<T> extends MenuButton {
         setMaxHeight(Ui.CONTROL_HEIGHT);
         setMinWidth(Region.USE_PREF_SIZE);
         setTooltip(new Tooltip(purpose));
+    }
+
+    /** Makes it a filter in which nothing ticked means everything; a first entry takes every tick away. Call it before {@link #add}. */
+    public MultiChoiceMenu<T> narrowing() {
+        narrowing = true;
+        MenuItem everything = new MenuItem(all);
+        everything.setOnAction(event -> {
+            if (chosen().isEmpty()) return;
+            setChosen(List.of());
+            onChosen.accept(Set.of());
+        });
+        getItems().addAll(everything, new SeparatorMenuItem());
+        refresh();
+        return this;
+    }
+
+    /** A line between two kinds of entries. */
+    public MultiChoiceMenu<T> divide() {
+        getItems().add(new SeparatorMenuItem());
+        return this;
     }
 
     public MultiChoiceMenu<T> add(T value, String label) {
@@ -74,7 +100,7 @@ public final class MultiChoiceMenu<T> extends MenuButton {
 
     private void ticked(CheckBox box, boolean ticked) {
         if (setting) return;
-        if (!ticked && chosen().isEmpty()) {
+        if (!ticked && !narrowing && chosen().isEmpty()) {
             setting = true;
             box.setSelected(true);
             setting = false;
@@ -87,6 +113,7 @@ public final class MultiChoiceMenu<T> extends MenuButton {
     private void refresh() {
         List<String> names = new ArrayList<>();
         for (CheckBox box : boxes.values()) if (box.isSelected()) names.add(box.getText());
-        setText(names.size() == boxes.size() ? all : String.join(", ", names));
+        if (narrowing) setText(names.isEmpty() ? all : names.size() <= 2 ? String.join(", ", names) : names.getFirst() + " +" + (names.size() - 1));
+        else setText(names.size() == boxes.size() ? all : String.join(", ", names));
     }
 }
