@@ -8,7 +8,7 @@
   "steps": [
     {"say": "Beide sehen auf dem Papier gleich aus. Der eine kauft nach, weil es so im Plan steht, der andere, weil er nicht verlieren will."},
     {"say": "Rechnen wir es einmal durch. Du hast hundert Aktien zu fünfzig Euro, der Kurs fällt auf fünfundzwanzig, und du kaufst hundert nach."},
-    {"say": "Dein Durchschnitt liegt jetzt bei siebenunddreißig Euro fünfzig. Statt hundert Prozent muss die Aktie nur noch fünfzig steigen, und das fühlt sich gut an."},
+    {"say": "Dein Durchschnitt liegt jetzt bei siebenunddreißig Euro fünfzig. Statt hundert Prozent muss die Aktie nur noch fünfzig steigen, und das fühlt sich gut an.", "picture": "nachkaufen.svg"},
     {"ask": "Was hat sich durch den Nachkauf außerdem verändert?", "choices": ["Jeder weitere Euro nach unten kostet jetzt das Doppelte", "Mein bisheriger Verlust ist halbiert", "Nichts, es war ja derselbe Kurs"], "right": 0, "because": ["Genau. Dein Verlust wächst doppelt so schnell, auch wenn der Durchschnitt schöner aussieht.", "Der bleibt gleich. Es sieht nur so aus, weil jetzt mehr Aktien darauf verteilt sind.", "Du hast jetzt doppelt so viele Aktien im Feuer."]},
     {"say": "Drei Fragen vor jedem Nachkauf. Die erste: Stimmt der Grund noch, aus dem ich gekauft habe?"},
     {"say": "Die zweite ist die ehrlichste. Würde ich die Aktie heute kaufen, wenn ich noch keine hätte?"},

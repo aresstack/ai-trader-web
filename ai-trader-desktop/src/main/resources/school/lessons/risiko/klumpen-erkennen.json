@@ -6,7 +6,7 @@
   "needs": ["risiko/wie-viel-darf-es-kosten"],
   "opening": "Fünf Aktien sind keine Streuung, wenn sie alle am selben Faden hängen. Wir suchen den Faden.",
   "steps": [
-    {"say": "Beispiel: ein Chiphersteller, ein Maschinenbauer für Chips, ein Cloudanbieter, ein Smartphonebauer und ein Fonds auf Technik. Das sind fünf Namen und eine einzige Wette."},
+    {"say": "Beispiel: ein Chiphersteller, ein Maschinenbauer für Chips, ein Cloudanbieter, ein Smartphonebauer und ein Fonds auf Technik. Das sind fünf Namen und eine einzige Wette.", "picture": "klumpen.svg"},
     {"ask": "Eine schlechte Nachricht über Chips kommt. Was passiert mit diesen fünf Werten?", "choices": ["Sie fallen fast alle zusammen", "Einer fällt, vier gleichen es aus", "Nichts, es sind ja verschiedene Firmen"], "right": 0, "because": ["Genau. Streuung hilft nur, wenn die Werte nicht aus demselben Grund fallen.", "Das wäre schön, sie hängen aber am selben Thema.", "Verschiedene Firmen, aber dieselbe Nachricht."]},
     {"say": "Schau deshalb auf die Branchen in deinem Depot und nicht auf die Zahl der Werte. Fünf Branchen sind mehr wert als fünfzehn Namen.", "do": [{"open": {"window": "sectors"}}]},
     {"say": "Der zweite Faden ist die Währung. Wer nur US-Aktien hat, ist auch auf den Dollar gewettet, ob er will oder nicht."},
