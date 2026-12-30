@@ -134,7 +134,12 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    record ClosePanel(String panelId) implements WorkspaceCommand { }
+    /** @param forgotten no step the user could take back, for a window that only stood there to show something, as in a lesson */
+    record ClosePanel(String panelId, boolean forgotten) implements WorkspaceCommand {
+        public ClosePanel(String panelId) {
+            this(panelId, false);
+        }
+    }
 
     record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }
 
