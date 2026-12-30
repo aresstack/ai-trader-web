@@ -35,7 +35,7 @@
     "short": "Wie viel du von einem Wert kaufst. Sie ergibt sich aus dem erlaubten Verlust und dem Abstand bis zum Stopp.",
     "example": "100 € erlaubt, Kauf bei 40 €, Stopp bei 38 €: 100 geteilt durch 2 sind 50 Stück.",
     "watch": "Ein weiterer Stopp heißt weniger Stück und nicht mehr Verlust. Runde immer ab.",
-    "show": {"window": "school", "target": "Wie viele Stücke?"},
+    "show": {"window": "school", "target": "Nachschlagen"},
     "related": ["Risikobudget", "Stopp", "Stückzahl", "Einsatz"],
     "lesson": "risiko/stueckzahl-berechnen"
   },
@@ -167,7 +167,6 @@
     "short": "Bei Papieren in fremder Währung zählt für dich auch, wie sich diese Währung entwickelt.",
     "example": "Eine US-Aktie steigt von 100 auf 110 $, der Euro von 1,00 auf 1,10 $: Du hast vorher und nachher 100 €.",
     "watch": "Es arbeitet in beide Richtungen. Steigt der Dollar, gewinnst du sogar, wenn die Aktie stillsteht.",
-    "show": {"window": "main", "target": "EUR/USD"},
     "related": ["Wechselkurs", "US-Dollar", "Währungsgesichert"],
     "lesson": "usa/dollar-und-euro"
   },
@@ -177,7 +176,6 @@
     "short": "Wie viel eine Währung in einer anderen kostet. EUR/USD 1,10 heißt: Ein Euro kostet einen Dollar zehn.",
     "example": "1.000 $ sind bei 1,10 rund 909 € wert, bei 1,00 genau 1.000 €.",
     "watch": "Steigt EUR/USD, wird der Dollar schwächer. Für deine US-Aktien ist das schlecht.",
-    "show": {"window": "main", "target": "EUR/USD"},
     "related": ["Währungsrisiko", "US-Dollar", "Notenbank"],
     "lesson": "usa/dollar-und-euro"
   },
@@ -187,7 +185,6 @@
     "short": "Die Währung, in der US-Aktien gehandelt werden, dazu die meisten Rohstoffe wie Öl und Gold.",
     "example": "Die Aktie kostet 110 $, EUR/USD steht bei 1,10: Du bezahlst umgerechnet 100 €.",
     "watch": "Auch wenn du an einer deutschen Börse in Euro kaufst, steckt der Dollar im Kurs mit drin.",
-    "show": {"window": "main", "target": "EUR/USD"},
     "related": ["Wechselkurs", "Währungsrisiko", "Fed"],
     "lesson": "usa/dollar-und-euro"
   },
@@ -247,7 +244,7 @@
     "short": "Der geplante Verkauf, und zwar für jeden Fall: Ziel erreicht, falschgelegen, Zeit abgelaufen oder Grund weggefallen.",
     "example": "Verkauf bei 46 €, bei 38 € oder spätestens am 30. Tag, je nachdem, was zuerst kommt.",
     "watch": "Der Zeitausstieg wird am häufigsten vergessen. Geld, das wochenlang seitwärts liegt, fehlt für bessere Ideen.",
-    "show": {"window": "trade_plan", "target": "Geplanter Verkauf"},
+    "show": {"window": "trade_plan", "target": "Geplanter Verkauf: Grund"},
     "related": ["Stopp", "Kursziel", "Haltedauer", "Teilverkauf"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -371,7 +368,7 @@
     "short": "Eine feste Regel, wann du kaufst und wann du verkaufst. Sie muss so klar sein, dass ein Fremder sie befolgen könnte.",
     "example": "„Kaufen, wenn der Kurs nach einem Rückgang von 10 % über dem Hoch des Vortags schließt. Verkaufen nach 20 Tagen.“",
     "watch": "Eine Regel, die du nur befolgst, wenn sie dir passt, ist keine.",
-    "show": {"window": "strategies", "target": "Signalintervall"},
+    "show": {"window": "strategies", "target": "Strategie"},
     "related": ["Signal", "Rücktest", "Handelsplan"],
     "lesson": "pruefen/ruecktest"
   },

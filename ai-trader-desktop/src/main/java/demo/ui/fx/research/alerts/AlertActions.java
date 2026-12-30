@@ -1,0 +1,148 @@
+package demo.ui.fx.research.alerts;
+
+import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.alerts.AlertView;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
+import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.workspace.DesktopContext;
+import javafx.application.Platform;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.stage.Popup;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * Setting an alarm from anywhere in the program: the entries in the right-click menu of every security, and the small
+ * strip in which an alarm is entered or changed. Any window that wants to offer an alarm calls {@link #open}.
+ */
+public final class AlertActions {
+    /** Place in the common menu, see {@link InstrumentActions#register}. */
+    private static final int ORDER = 200;
+
+    private final AlertDesk desk;
+    private final AlertSupplies supplies;
+    private final DesktopContext context;
+    private final AlertLines lines;
+    private final Clock clock;
+    private Popup popup;
+    private AlertInput input;
+
+    AlertActions(AlertDesk desk, AlertSupplies supplies, DesktopContext context, AlertLines lines, Clock clock) {
+        this.desk = desk;
+        this.supplies = supplies;
+        this.context = context;
+        this.lines = lines;
+        this.clock = clock;
+    }
+
+    void install(InstrumentActions menus) {
+        menus.register("alarm", ORDER, this::items);
+    }
+
+    private List<MenuItem> items(InstrumentActions.Target target) {
+        List<MenuItem> items = new ArrayList<>();
+        if (target.price() != null) {
+            List<Alert> there = at(target);
+            for (Alert alert : there) {
+                items.add(item("Alarm " + alert.text() + " ändern …", target, (x, y) -> change(target.owner(), x, y, alert)));
+                items.add(item("Alarm " + alert.text() + " löschen", target, (x, y) -> desk.remove(alert.id())));
+            }
+            if (!there.isEmpty()) return items;
+            // Two clicks and it is set. From which side the price comes does not matter to whoever points at one.
+            items.add(item("Alarm bei " + AlertText.price(target.price(), currency(target)), target, (x, y) -> desk.add(AlertRequest.of(target.instrument(),
+                    target.listing(), new PriceCondition(PriceCondition.Side.REACHED, target.price(), false)))));
+        }
+        items.add(item("Alarm …", target, (x, y) -> open(target.owner(), x, y, target.instrument(), target.listing(), target.price())));
+        return items;
+    }
+
+    /** The alarms whose line was clicked on; the chart then names the very price of the line. */
+    private List<Alert> at(InstrumentActions.Target target) {
+        return desk.views().stream().filter(view -> view.alert().on() && view.mark() != null && view.mark().compareTo(target.price()) == 0
+                && view.follows() != null && view.follows().instrumentId().equals(target.instrument().id())
+                && view.state() != AlertView.State.PROPOSED).map(AlertView::alert).toList();
+    }
+
+    private static String currency(InstrumentActions.Target target) {
+        return target.listing() != null && !target.listing().currency().isBlank() ? target.listing().currency() : target.instrument().currency();
+    }
+
+    private interface At {
+        void run(double screenX, double screenY);
+    }
+
+    /** An entry that knows where its menu stood, so that the strip opens at the same place. */
+    private static MenuItem item(String text, InstrumentActions.Target target, At action) {
+        MenuItem item = new MenuItem(text);
+        item.setOnAction(event -> {
+            ContextMenu menu = item.getParentPopup();
+            Point2D at = menu == null || Double.isNaN(menu.getAnchorX()) ? null : new Point2D(menu.getAnchorX(), menu.getAnchorY());
+            if (at == null) at = middle(target.owner());
+            action.run(at.getX(), at.getY());
+        });
+        return item;
+    }
+
+    private static Point2D middle(Node owner) {
+        Bounds bounds = owner == null || owner.getScene() == null ? null : owner.localToScreen(owner.getBoundsInLocal());
+        return bounds == null ? new Point2D(200, 200) : new Point2D(bounds.getCenterX(), bounds.getCenterY());
+    }
+
+    /**
+     * Opens the strip for a new alarm. On the JavaFX thread.
+     *
+     * @param owner      the node it belongs to; it goes when the user clicks elsewhere
+     * @param instrument the security, or null when the user is to choose one
+     * @param listing    the venue whose price counts, or null for the usual one
+     * @param price      a price the user has pointed at, or null for a sensible one
+     */
+    public void open(Node owner, double screenX, double screenY, Instrument instrument, Listing listing, BigDecimal price) {
+        open(owner, screenX, screenY, strip -> strip.create(instrument, listing, price));
+    }
+
+    /** Opens the strip with an alarm that is there, to change it. On the JavaFX thread. */
+    public void change(Node owner, double screenX, double screenY, Alert alert) {
+        open(owner, screenX, screenY, strip -> strip.change(alert));
+    }
+
+    private void open(Node owner, double x, double y, Consumer<AlertInput> fill) {
+        close();
+        AlertInput strip = new AlertInput(desk, supplies, context, lines, clock);
+        Popup window = new Popup();
+        window.setAutoHide(true);
+        window.setAutoFix(true);
+        window.getContent().add(strip);
+        window.setOnHidden(event -> strip.closed());
+        strip.onClose(window::hide);
+        fill.accept(strip);
+        popup = window;
+        input = strip;
+        window.show(owner, x, y);
+        // Only now is there a window that can have the keyboard.
+        Platform.runLater(strip::focus);
+    }
+
+    void close() {
+        if (popup != null) popup.hide();
+        popup = null;
+        input = null;
+    }
+
+    /** The strip on screen, or null. */
+    AlertInput showing() {
+        return popup != null && popup.isShowing() ? input : null;
+    }
+}

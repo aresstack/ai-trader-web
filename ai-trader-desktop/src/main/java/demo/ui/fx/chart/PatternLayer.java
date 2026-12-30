@@ -821,8 +821,10 @@ public final class PatternLayer {
      * A small box next to the mouse. On a formation's symbol it names that formation and what would
      * confirm it; anywhere else it names what {@link #describe} finds at the candle, each with its
      * symbol. It draws no lines: those belong to the picture and come with the symbol.
+     *
+     * @param legend height of the legend at the top, which the box leaves free
      */
-    public void drawHover(GraphicsContext graphics, View view, int index, int newest, double mouseX, double mouseY) {
+    public void drawHover(GraphicsContext graphics, View view, int index, int newest, double mouseX, double mouseY, double legend) {
         if (matches.isEmpty()) return;
         List<PatternMatch> here;
         List<String> extra = List.of();
@@ -879,7 +881,7 @@ public final class PatternLayer {
         } else {
             // The list that is there almost all the time stands in the top corner away from the mouse.
             x = mouseX > (view.left() + view.right()) / 2 ? view.left() + 8 : view.right() - width - 8;
-            y = view.top() + 8;
+            y = view.top() + 8 + legend;
         }
         tipBox = new double[] {x, y, width, height};
         graphics.setLineDashes((double[]) null);
