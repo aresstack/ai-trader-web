@@ -1,5 +1,6 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -49,7 +50,8 @@ final class ChartPanel implements WorkspacePanel {
         presentation = new demo.ui.fx.present.ChartPresentation(view, this::choices);
         // Instrument search and drop come from the shared panel frame; the chart keeps its venue choice.
         view.setLinked(true);
-        if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty());
+        if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty(),
+                context.research().findOr(CurrencyRates.class, CurrencyRates.none()));
         view.setIndicatorProfiles(context.indicatorProfiles());
         view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.KeepChart(this.state.panelId(), settings)));
         // A venue picked in the chart belongs to the window's instrument: its own, or its linked group's.

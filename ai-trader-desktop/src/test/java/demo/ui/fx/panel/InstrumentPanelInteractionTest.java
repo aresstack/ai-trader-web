@@ -211,7 +211,7 @@ class InstrumentPanelInteractionTest {
                 @SuppressWarnings("unchecked")
                 TableView<Object> table = (TableView<Object>) firstTable;
                 Object tradegate = table.getItems().stream()
-                        .filter(row -> ((com.aresstack.aitrader.application.exchanges.VenueQuote) row).listing().equals(sapTgt))
+                        .filter(row -> ((com.aresstack.aitrader.application.exchanges.VenueOffer) row).listing().equals(sapTgt))
                         .findFirst().orElseThrow();
                 table.getSelectionModel().select(tradegate);
                 table.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));

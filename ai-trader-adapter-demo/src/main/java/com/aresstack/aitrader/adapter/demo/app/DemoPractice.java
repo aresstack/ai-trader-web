@@ -102,6 +102,7 @@ public final class DemoPractice {
         private final DemoAppMarket market;
         private final DemoPast past;
         private Instant now;
+        private int daysAgo;
 
         Past(Clock clock) {
             // A market of its own: the one of the demo broker answers only while it is connected.
@@ -112,6 +113,7 @@ public final class DemoPractice {
         void go(int tradingDaysAgo) {
             List<Candle> days = past.days(DemoMarket.UNDERLYING);
             now = day(days.get(Math.max(0, days.size() - tradingDaysAgo))).atTime(HOUR).atZone(ZONE).toInstant();
+            daysAgo = tradingDaysAgo;
         }
 
         Listing listing(String instrumentId) {
@@ -178,8 +180,11 @@ public final class DemoPractice {
             return HOURS;
         }
 
+        /** The dollar gained a little every day until yesterday, so the depot shows what an exchange rate does to a US share. */
         @Override public Optional<BigDecimal> perEuro(String currency) {
-            return currency.equals("USD") ? Optional.of(new BigDecimal(TradingFixtures.USD_PER_EUR)) : Optional.empty();
+            if (!currency.equals("USD")) return Optional.empty();
+            BigDecimal cheaper = BigDecimal.ONE.add(new BigDecimal("0.003").multiply(BigDecimal.valueOf(daysAgo - 1)));
+            return Optional.of(new BigDecimal(TradingFixtures.USD_PER_EUR).multiply(cheaper).setScale(4, RoundingMode.HALF_UP));
         }
 
         /** The same figures as the demo's tariff, see {@link TradingFixtures}. */

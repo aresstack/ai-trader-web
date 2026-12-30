@@ -115,7 +115,15 @@ final class ReplayEvaluation implements Evaluation {
         return text.toString();
     }
 
-    @Override public SimulationRun start(RunSpec spec) {
+    /** The run as it is stored: what its rules take from the settings of the application is written into it. */
+    private RunSpec fixed(RunSpec spec) {
+        return new RunSpec(spec.kind(), spec.question(), spec.variant(), spec.listingId(), spec.entry() == null ? null : strategies.fixed(spec.entry()),
+                spec.exits().stream().map(strategies::fixed).toList(), spec.trainFrom(), spec.trainTo(), spec.testFrom(), spec.testTo(),
+                spec.initialCapital(), spec.benchmark(), spec.slippagePercent(), spec.feeProfile(), spec.modelVersion(), spec.sizeRule());
+    }
+
+    @Override public SimulationRun start(RunSpec wanted) {
+        RunSpec spec = fixed(wanted);
         RunId id = idOf(spec);
         Optional<SimulationRun> stored = run(id);
         boolean continues = stored.isPresent() && spec.kind() == RunSpec.Kind.LIVE_SHADOW && stored.get().state() != SimulationRun.State.CANCELLED

@@ -72,6 +72,8 @@ public final class Icons {
     public static final String PAUSE = "M9 6.5 V17.5 M15 6.5 V17.5";
     /** Ending what is running: a square. */
     public static final String STOP = "M7 7 H17 V17 H7 Z";
+    /** Deleting something for good: a bin. */
+    public static final String TRASH = "M5 7 H19 M10 7 V4.5 H14 V7 M7 7 L8 20 H16 L17 7 M10.5 10.5 V16.5 M13.5 10.5 V16.5";
     /** Information on demand: a circle with an i. */
     public static final String INFO = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 11 V16.5 M12 7.5 H12.01";
     /** Settings: three sliders with their knobs at different positions. */

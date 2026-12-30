@@ -4,12 +4,41 @@ import java.util.Arrays;
 
 /**
  * Plain-array calculations for the indicators Ta4j 0.18 either lacks (Momentum, historical
- * volatility, the A/D oscillator, the weighted close) or computes with a division by zero on
- * bars without range (Stochastik, Williams %R, the A/D line). Every result is aligned with the
- * input; {@code NaN} marks warm-up bars.
+ * volatility, the A/D oscillator, the weighted close), computes with a division by zero on
+ * bars without range (Stochastik, Williams %R, the A/D line) or takes far too long for on many
+ * bars (Parabolic SAR). Every result is aligned with the input; {@code NaN} marks warm-up bars.
  */
 final class IndicatorMath {
     private IndicatorMath() {
+    }
+
+    /**
+     * Parabolic SAR: the stop that follows the price bar by bar. It speeds up with every new extreme and
+     * changes sides when it is touched. The values are those of Ta4j, which needs a third of a second for
+     * ten years of daily bars.
+     */
+    static double[] parabolicSar(double[] high, double[] low, double[] close, double step, double maximum) {
+        double[] sar = nan(close.length);
+        if (sar.length < 2) return sar;
+        boolean rising = close[0] < close[1];
+        double speed = step;
+        double extreme = rising ? high[0] : low[0];
+        sar[1] = rising ? low[0] : high[0];
+        for (int i = 2; i < sar.length; i++) {
+            double next = sar[i - 1] + speed * (extreme - sar[i - 1]);
+            if (rising ? low[i] < next : high[i] >= next) {
+                next = extreme;
+                extreme = rising ? low[i] : high[i];
+                speed = step;
+                rising = !rising;
+            } else if (rising ? high[i] > extreme : low[i] < extreme) {
+                extreme = rising ? high[i] : low[i];
+                speed = Math.min(speed + step, maximum);
+            }
+            // The stop never lies inside the two bars before.
+            sar[i] = rising ? Math.min(next, Math.min(low[i - 1], low[i - 2])) : Math.max(next, Math.max(high[i - 1], high[i - 2]));
+        }
+        return sar;
     }
 
     /**

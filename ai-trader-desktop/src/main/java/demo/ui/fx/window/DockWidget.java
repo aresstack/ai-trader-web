@@ -148,7 +148,7 @@ public class DockWidget extends Region {
         maximizeLabel = icon(demo.ui.fx.toolwindow.Icons.EXPAND, "Maximieren");
         maximizeLabel.setOnAction(e -> toggleMaximized());
         optionsLabel.setOnAction(e -> {
-            if (onOptions != null) onOptions.run();
+            options();
             optionsMenu.show(optionsLabel, Side.BOTTOM, 0, 0);
         });
         minimizeLabel = icon(demo.ui.fx.toolwindow.Icons.MINIMIZE, "Minimieren (in die Statusleiste)");
@@ -414,9 +414,15 @@ public class DockWidget extends Region {
         return optionsMenu;
     }
 
-    /** Called before the options menu opens, so that its entries match what the window shows by then. */
-    public void setOnOptions(Runnable handler) {
-        onOptions = handler;
+    /** @param onOptions fills the options menu; asked every time, because what a window offers depends on what it shows */
+    public void setOnOptions(Runnable onOptions) {
+        this.onOptions = onOptions;
+    }
+
+    /** What the options menu offers right now. */
+    public java.util.List<javafx.scene.control.MenuItem> options() {
+        if (onOptions != null) onOptions.run();
+        return optionsMenu.getItems();
     }
 
     public void setOnClose(Runnable onClose) {

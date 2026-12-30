@@ -4,6 +4,7 @@ import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Control;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 
 import java.util.List;
@@ -19,7 +20,8 @@ import java.util.function.Supplier;
  * window nothing can be pressed whatever is marked there ({@link Stagehand#operable}).</p>
  *
  * <p>With {@link #open} a window names the menu behind a button, so that an advisor can say what is in it and
- * open it to show an entry. With {@link #choose} the menu holds one choice, which an advisor also reads and sets.</p>
+ * open it to show an entry. With {@link #choose} the menu holds one choice, which an advisor also reads and sets.
+ * With {@link #read} a label that has room for a short form only tells the whole of it.</p>
  *
  * <p>With {@link #pick} a list says what one click on a row does besides selecting it.</p>
  */
@@ -28,6 +30,7 @@ public final class AdvisorMay {
     private static final String MENU = "aitrader.advisor.opens-menu";
     private static final String CHOICE = "aitrader.advisor.chooses";
     private static final String PICK = "aitrader.advisor.picks";
+    private static final String WORDS = "aitrader.advisor.words";
 
     private AdvisorMay() {
     }
@@ -47,6 +50,16 @@ public final class AdvisorMay {
     public static <B extends ButtonBase> B open(B button, Supplier<List<MenuItem>> entries) {
         button.getProperties().put(MENU, entries);
         return button;
+    }
+
+    /** The label shows a shortened text, e.g. a name in a narrow list; an advisor reads and finds this one instead. Null for its own. */
+    public static void read(Labeled label, String whole) {
+        if (whole != null) label.getProperties().put(WORDS, whole);
+        else if (label.hasProperties()) label.getProperties().remove(WORDS);
+    }
+
+    static String words(Labeled label) {
+        return label.hasProperties() && label.getProperties().get(WORDS) instanceof String whole ? whole : label.getText();
     }
 
     /**

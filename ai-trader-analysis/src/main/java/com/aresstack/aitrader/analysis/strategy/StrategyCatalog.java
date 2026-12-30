@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition.Kind;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyParameter;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyParameter.Choice;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,6 +23,10 @@ final class StrategyCatalog {
 
     private static StrategyParameter p(String key, String label, String min, String max, String step, String value, String unit) {
         return new StrategyParameter(key, label, new BigDecimal(min), new BigDecimal(max), new BigDecimal(step), new BigDecimal(value), unit);
+    }
+
+    private static StrategyParameter offOrOn(String key, String label) {
+        return StrategyParameter.choice(key, label, List.of(Choice.of(0, "aus"), Choice.of(1, "an")));
     }
 
     private static final StrategyParameter VALID_BARS = p("validBars", "Signal gültig für", "1", "20", "1", "1", "Kerzen");
@@ -56,7 +61,7 @@ final class StrategyCatalog {
                         "Schluss unter dem unteren Band, danach der erste Schluss zurück im Band. Ziel ist das beim Signal fixierte Mittelband.",
                         "", List.of(p("period", "Bollinger-Periode", "5", "200", "1", "20", "Kerzen"),
                         p("deviations", "Standardabweichungen", "0.5", "5", "0.5", "2", ""),
-                        p("useRsi", "RSI-Filter (0 aus, 1 an)", "0", "1", "1", "0", ""),
+                        offOrOn("useRsi", "RSI-Filter"),
                         p("rsiPeriod", "RSI-Periode", "2", "100", "1", "14", "Kerzen"),
                         p("rsiMax", "RSI höchstens", "1", "99", "1", "30", ""), VALID_BARS),
                         List.of("20 abgeschlossene Kerzen", "mit RSI-Filter 15 abgeschlossene Kerzen"), List.of(37, 57)),
@@ -71,7 +76,8 @@ final class StrategyCatalog {
                 new StrategyDefinition(StrategyIds.S5_ENTRY_COMPARISON, "S5 Einstiegsvergleich", Kind.COMPARISON, RULE_VERSION,
                         "Drei getrennte Läufe für dieselbe zeitlich fixierte These. Ausgebliebene Signale und entgangene Bewegungen werden mitgezählt.",
                         "Einstieg zum ersten ausführbaren Kurs nach der These, nach Chartbestätigung (Einstiegsstrategie des Plans, sonst „Erholung nach einer Nachricht“ oder „Rücksetzer im Aufwärtstrend“) oder nach Rücktest („Ausbruch mit zweitem Anlauf“).",
-                        "", List.of(p("confirmation", "Bestätigung durch (1 Erholung nach Nachricht, 2 Rücksetzer)", "1", "2", "1", "1", "")),
+                        "", List.of(StrategyParameter.choice("confirmation", "Bestätigung durch",
+                                List.of(Choice.of(1, "Erholung nach einer Nachricht"), Choice.of(2, "Rücksetzer im Aufwärtstrend")))),
                         List.of("Handelsplan mit These", "Daten der verglichenen Strategien"), List.of(37)),
                 new StrategyDefinition(StrategyIds.E1_PARTIAL_PROFIT, "E1 Teilgewinn", Kind.EXIT, RULE_VERSION,
                         "Teilgewinnmitnahme am ersten Ziel. Stückzahl, Volumen und Gebühren beider Verkäufe prüft die Kostenplanung; die Restplanung beginnt erst nach tatsächlicher Teilausführung.",
@@ -122,7 +128,7 @@ final class StrategyCatalog {
                 new StrategyDefinition(StrategyIds.E5_THESIS_AND_DEADLINE, "E5 These und Frist", Kind.EXIT, RULE_VERSION,
                         "Widerlegung der These, Frist, geplante Haltedauer, geplanter Intraday-Schluss und Bewertungstag als getrennte Ereignisse.", "",
                         "Je Ereignis ein eigenes Signal: manuelle Widerlegung, Ablauf der Frist, Ende der geplanten Haltedauer in Handelstagen, geplanter Schluss vor Sitzungsende, Nähe des Bewertungstags. Eine Verlängerung braucht eine neue Planversion mit Begründung.",
-                        List.of(p("intradayClose", "Geplanter Intraday-Schluss (0 aus, 1 an)", "0", "1", "1", "0", ""),
+                        List.of(offOrOn("intradayClose", "Geplanter Intraday-Schluss"),
                                 p("closeMinutes", "Schluss vor Sitzungsende", "0", "240", "1", "15", "Minuten"),
                                 p("noticeDays", "Hinweis vor dem Bewertungstag", "0", "365", "1", "5", "Tage")),
                         List.of("Handelsplan", "für Haltedauer und Intraday-Schluss die offene Position"), List.of(37, 50)),

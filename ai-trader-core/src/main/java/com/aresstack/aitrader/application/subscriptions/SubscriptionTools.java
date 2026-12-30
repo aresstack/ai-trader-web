@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.subscriptions;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 
 import java.time.Instant;
@@ -25,6 +26,13 @@ public final class SubscriptionTools {
     }
 
     public static void register(DeskToolbox toolbox, NewsSubscriptions subscriptions) {
+        toolbox.topic(ToolTopic.of("news", "standing news subscriptions: order, read or cancel feeds and searches that are read all day",
+                "Brauchst du für den Nutzer laufend Nachrichten zu einem Thema, auch zum Weltgeschehen ohne Finanzbezug, "
+                        + "abonnierst du sie mit news_subscribe (ein Feed oder eine Suche; news_feed_suggestions nennt Adressen) "
+                        + "und gibst an, wofür. Sag ihm in einem Satz, was du abonniert hast und warum, und dass er es im Fenster "
+                        + "Nachrichten-Abos wieder abbestellt. news_subscriptions zeigt, was läuft, news_subscription_read liest "
+                        + "ein Abo; bestell ab, was du nicht mehr brauchst.",
+                "abo", "abos", "abonn", "feed", "rss", "auf dem laufenden", "laufend", "halt mich", "beobachte die nachrichten"));
         toolbox.register(DeskTool.of("news_subscriptions",
                 "The standing news subscriptions of the desk: feeds and searches that are read again and again. For "
                         + "each its id, what it reads, what it is for, who ordered it, when it was last read and how "

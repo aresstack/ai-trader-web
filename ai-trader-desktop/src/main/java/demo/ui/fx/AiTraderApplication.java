@@ -45,7 +45,7 @@ public final class AiTraderApplication extends Application {
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
     private com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker;
-    private AutoCloseable toolServer;
+    private java.util.concurrent.CompletableFuture<AutoCloseable> toolServer;
     private demo.ui.fx.setup.BackupDesk backups;
     private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
 
@@ -72,9 +72,10 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.setup.access.Accesses.use(null);
         // The engine behind the advisors' figures runs a thread of its own that would keep the program alive.
         demo.ui.fx.assistant.AdvisorFigure.shutdown();
-        if (toolServer != null) {
-            try { toolServer.close(); } catch (Exception ignored) { }
-        }
+        // Still starting, it is closed as soon as it runs.
+        if (toolServer != null) toolServer.thenAccept(server -> {
+            if (server != null) try { server.close(); } catch (Exception ignored) { }
+        });
         if (indexWatchlists != null) {
             try { indexWatchlists.close(); } catch (Exception ignored) { }
         }
@@ -125,6 +126,7 @@ public final class AiTraderApplication extends Application {
         Path home = dataDirectory();
         // Opened by the entry point already, which brings back a state that was put ready; a test starts here.
         backups = demo.ui.fx.setup.BackupDesk.open(home, demoMode);
+        EarlyStart.begin(home, worker);
         // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
         demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
@@ -246,6 +248,7 @@ public final class AiTraderApplication extends Application {
                         "Orderaufgabe gesperrt")).withPractice(practice, practiceClock);
         research.provide(OrderDesk.class, orderDesk);
         if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
+        if (demoMode) research.provide(com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket.class, demoBroker.supply().market());
         // The tools of the advisors, before the features: each one registers its own (ResearchSetup.tools).
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
@@ -287,6 +290,7 @@ public final class AiTraderApplication extends Application {
             notices.settings(() -> settingsWindow.show(stage, "notices"));
         });
         research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
+        research.find(com.aresstack.aitrader.application.product.ProductMemory.class).ifPresent(settingsPages::products);
         research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
                 notices.settings(() -> settingsWindow.show(stage, "advisors")));
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
@@ -324,7 +328,8 @@ public final class AiTraderApplication extends Application {
                 () -> show(com.aresstack.aitrader.application.workspace.PanelKind.SCHOOL));
         this.toolbox = toolbox;
         demo.ui.fx.assistant.Staff.tools(toolbox);
-        toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
+        // Nobody at the windows waits for it: the server is only there for assistants outside the program.
+        toolServer = java.util.concurrent.CompletableFuture.supplyAsync(() -> demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox), worker);
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo());
         handleArguments(stage, arguments, overview, sources.comdirect());
