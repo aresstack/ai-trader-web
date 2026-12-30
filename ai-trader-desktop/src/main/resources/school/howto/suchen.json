@@ -327,8 +327,8 @@
     "answer": "Öffne das Fenster „Rücksetzer“. Es zeigt, was gefallen ist, warum, und was aus ähnlichen Fällen früher geworden ist.\nOhne Grund im Text und ohne ein Zeichen der Wende heißt die richtige Antwort meistens: warten.",
     "steps": [
       {"say": "Hier stehen die gefallenen Werte mit ihrem Grund.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
-      {"say": "Klickst du einen an, siehst du daneben, wie viel vom Rückgang der Markt war und wie viel die Firma selbst.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
-      {"say": "Darunter steht, wie oft es nach ähnlichen Rückgängen wieder nach oben ging, und daneben, was sonst üblich ist.", "do": [{"point": {"window": "pullbacks", "target": "Danach meist"}}]},
+      {"say": "Klickst du einen an, siehst du daneben, wie viel vom Rückgang der Markt war und wie viel die Firma selbst.", "do": [{"select": {"window": "pullbacks", "row": "1"}}, {"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+      {"say": "Darunter steht, wie oft es nach ähnlichen Rückgängen wieder nach oben ging, und klein dabei, was sonst üblich ist.", "do": [{"point": {"window": "pullbacks", "target": "Danach meist"}}]},
       {"say": "Und hier steht, wo ein Einstieg läge, wo Schluss wäre und worauf du noch warten könntest.", "do": [{"point": {"window": "pullbacks", "target": "Einstieg"}}]}
     ],
     "lesson": "ruecksetzer/worauf-warten"
