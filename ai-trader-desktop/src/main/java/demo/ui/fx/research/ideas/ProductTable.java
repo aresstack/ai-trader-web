@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.statistics.VolatilityComparison;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.scene.control.TableColumn;
@@ -76,6 +77,7 @@ final class ProductTable extends ShortTable<ProductTable.Way> {
                 .explain(pieces, "So viele Stück, dass am Stopp nicht mehr verloren geht, als du in „Mein Handel“ für einen Handel erlaubst.")
                 .explain(loss, "Was am Stopp verloren geht, wenn du so viele Stück kaufst.")
                 .install();
+        for (TableColumn<Way, String> own : List.of(pieces, stake, loss)) Confidential.stake(own);
         getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> {
             if (!filling) meant = now != null;
         });

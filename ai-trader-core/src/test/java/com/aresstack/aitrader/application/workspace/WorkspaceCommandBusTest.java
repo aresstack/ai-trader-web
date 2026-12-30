@@ -287,7 +287,7 @@ class WorkspaceCommandBusTest {
         saved.set(new PerspectiveSet(List.of(new WorkspaceConfiguration(left.id(), left.name(), left.tools(), left.panels().stream()
                 .map(panel -> new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
                         panel.bounds(), panel.maximized(), panel.placement(), panel.open(), panel.minimized(), panel.selection())).toList(),
-                left.selections())), left.id()));
+                left.selections())), left.id(), PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::id).toList()));
         assertEquals(PanelKind.DEPTH, bus(Runnable::run).workspace().state().fromBackToFront().getLast().kind());
     }
 
@@ -449,10 +449,10 @@ class WorkspaceCommandBusTest {
 
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
-        assertTrue(bus.execute(new ActivatePerspective("market")).get().ok());
+        assertTrue(bus.execute(new ActivatePerspective("analysis")).get().ok());
         perspectives.active().observe(events::add);
         WorkspaceState state = bus.workspace().state();
-        assertTrue(state.isToolOpen(PanelKind.WATCHLIST), "market template opens the watchlist");
+        assertTrue(state.isToolOpen(PanelKind.WATCHLIST), "the template opens the watchlist");
         assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.SEARCH, true)).get().ok());
         state = bus.workspace().state();
         assertTrue(state.isToolOpen(PanelKind.SEARCH));
@@ -505,7 +505,7 @@ class WorkspaceCommandBusTest {
         assertEquals(id, perspectives.activeId(), "new perspective becomes active");
         assertEquals("Scalping", bus.workspace().state().name());
         WorkspaceState trading = bus.workspace().state();
-        assertEquals(List.of(PanelKind.QUOTE, PanelKind.DEPTH), trading.panels().stream().filter(panel -> trading.inCenter(panel.panelId()))
+        assertEquals(List.of(PanelKind.EXCHANGES, PanelKind.DEPTH), trading.panels().stream().filter(panel -> trading.inCenter(panel.panelId()))
                 .map(PanelState::kind).toList(), "the template's chart has no instrument yet and is not opened");
         assertTrue(trading.isToolOpen(PanelKind.ORDER), "and the order ticket at the side");
         assertTrue(bus.execute(new RenamePerspective(id, "Daytrading")).get().ok());
@@ -538,8 +538,8 @@ class WorkspaceCommandBusTest {
         bus.restoreAllSelections();
         assertTrue(bus.workspace().state().selection("A").isEmpty(), "nothing can be looked up before the login");
         assertEquals("SAP", perspectives.pendingSelection("analysis", "A").orElseThrow().instrumentId(), "the reference waits");
-        assertEquals(2, bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).count(),
-                "charts waiting for their instrument are open");
+        assertEquals(1, bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).count(),
+                "a chart waiting for its instrument is open");
         bus.connectionChanged(ConnectionState.CONNECTED);
         assertEquals(sapFra, bus.workspace().state().selection("A").orElseThrow().listing());
         assertTrue(perspectives.pendingSelection("analysis", "A").isEmpty());

@@ -48,6 +48,7 @@ public final class PanelRegistry implements AutoCloseable {
         if (panel == null) {
             panel = factory.create(state, workspace);
             panels.put(state.panelId(), panel);
+            panel.node().getProperties().put(com.aresstack.aitrader.application.workspace.PanelKind.class, state.kind());
             // The advisor's suggestions follow the window the user works in; a press anywhere in it counts.
             String id = state.panelId();
             var kind = state.kind();

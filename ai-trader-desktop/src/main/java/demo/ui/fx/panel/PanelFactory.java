@@ -74,8 +74,8 @@ public final class PanelFactory {
             case TIME_AND_SALES -> new TimeAndSalesPanel(state, context, workspace);
             case DEPTH -> new MarketDepthPanel(state, context, workspace);
             case WHITEBOARD -> new demo.ui.fx.whiteboard.WhiteboardPanel();
-            case WARRANTS -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, context, workspace);
-            case CERTIFICATES -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, context, workspace);
+            case WARRANTS -> finder(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, workspace);
+            case CERTIFICATES -> finder(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, workspace);
             // The trading system's panels are built by its own factory.
             case TRADE_PLAN, PRODUCT_COMPARISON, POSITIONS, STRATEGIES, EVALUATION ->
                     demo.ui.fx.trading.TradingPanels.create(state, context, workspace);
@@ -85,6 +85,11 @@ public final class PanelFactory {
                  VOLATILITY ->
                     demo.ui.fx.research.ResearchPanels.create(state, context, workspace);
         };
+    }
+
+    private WorkspacePanel finder(PanelState state, com.aresstack.aitrader.domain.finder.FinderKind kind, FxWorkspace workspace) {
+        return context.research().find(demo.ui.fx.research.finder.FinderDesk.class).<WorkspacePanel>map(desk -> new DerivativeFinderPanel(state, kind, desk, context, workspace))
+                .orElseGet(() -> placeholder(kind.label(), "Die Produktsuche ist in dieser Umgebung nicht verfügbar."));
     }
 
     /** Views that manage their own subscriptions and ignore group selection and settings. */

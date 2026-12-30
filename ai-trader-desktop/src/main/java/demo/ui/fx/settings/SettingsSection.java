@@ -1,5 +1,6 @@
 package demo.ui.fx.settings;
 
+import demo.ui.fx.ui.InfoSign;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;

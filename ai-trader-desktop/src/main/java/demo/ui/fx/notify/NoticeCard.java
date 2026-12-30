@@ -1,6 +1,7 @@
 package demo.ui.fx.notify;
 
 import com.aresstack.aitrader.application.notify.Notice;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Ui;
@@ -52,6 +53,7 @@ final class NoticeCard extends HBox {
         title.setMinHeight(Region.USE_PREF_SIZE);
         title.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(title, Priority.ALWAYS);
+        keep(notice, title);
         Label clock = new Label(time);
         clock.getStyleClass().add("notice-time");
         clock.setMinWidth(Region.USE_PREF_SIZE);
@@ -62,6 +64,7 @@ final class NoticeCard extends HBox {
         head.setAlignment(Pos.TOP_LEFT);
 
         text = new NoticeText(notice.text());
+        keep(notice, text);
         VBox words = new VBox(2, head, text);
         HBox.setHgrow(words, Priority.ALWAYS);
         if (!notice.actions().isEmpty()) {
@@ -85,6 +88,11 @@ final class NoticeCard extends HBox {
 
     Notice notice() {
         return notice;
+    }
+
+    /** What becomes of the user's orders, alarms and values is not shown in a problem report; what does not work is. */
+    static void keep(Notice notice, Label words) {
+        if (notice.kind() != Notice.Kind.PROBLEM) Confidential.mark(words);
     }
 
     /** More is known by now. Only the words change, so that whoever is about to press one of its buttons still does. */

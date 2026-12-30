@@ -60,7 +60,8 @@ public final class ResearchPanels {
 
     public static String icon(PanelKind kind) {
         return switch (kind) {
-            case SCREENER, ETF_SCREENER -> Icons.SEARCH;
+            // Not the magnifier: that one is the search, and both can stand in the same rail.
+            case SCREENER, ETF_SCREENER -> Icons.FILTER;
             case SECTORS -> Icons.LAYERS;
             case MARKET_MAP -> Icons.INDEX;
             case EVENT_CALENDAR -> Icons.CLOCK;
