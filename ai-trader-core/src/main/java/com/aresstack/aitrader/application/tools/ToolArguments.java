@@ -9,6 +9,7 @@ import java.time.format.TextStyle;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,6 +52,23 @@ public final class ToolArguments {
         for (Object entry : given) {
             String one = entry == null ? "" : entry.toString().strip();
             if (!one.isEmpty() && !entries.contains(one)) entries.add(one);
+        }
+        return entries;
+    }
+
+    /**
+     * The entries of a list, each read like the arguments of a call; empty when none was given.
+     *
+     * @throws IllegalArgumentException when something else stands there
+     */
+    public List<ToolArguments> entries(String name) {
+        if (!has(name)) return List.of();
+        List<ToolArguments> entries = new ArrayList<>();
+        for (Object entry : values.get(name) instanceof Collection<?> list ? list : List.of(values.get(name))) {
+            if (!(entry instanceof Map<?, ?> fields)) throw new IllegalArgumentException(name + " ist eine Liste, und jeder Eintrag nennt seine Felder beim Namen.");
+            Map<String, Object> read = new LinkedHashMap<>();
+            fields.forEach((field, value) -> read.put(String.valueOf(field), value));
+            entries.add(new ToolArguments(read));
         }
         return entries;
     }

@@ -15,6 +15,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.workspace.DesktopContext;
@@ -88,6 +89,7 @@ public final class IdeasDesk implements AutoCloseable {
     /** Prices or measurements arrived since the last run looked at them. */
     private volatile boolean stale;
     private volatile ResearchServices services;
+    private volatile String viewed = "";
     private BooleanSupplier before = () -> true;
 
     IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, Clock clock,
@@ -125,16 +127,30 @@ public final class IdeasDesk implements AutoCloseable {
         return held.paper(position);
     }
 
+    /** What that is worth with the share at the suggested stop, as a sentence; empty for a share and when nobody knows. */
+    String atStop(PositionAdvice advice) {
+        return held.atStop(advice);
+    }
+
     /** What the window remembers, kept next to the ideas. */
     IdeaStore store() {
         return store;
     }
 
-    /** Opens the window with one idea, security or condition chosen; an id of the idea or an ISIN. JavaFX thread. */
+    /** Opens the window with one idea, position, security or condition chosen; an id of the idea, the name of what is held, or an ISIN. JavaFX thread. */
     public void show(FxWorkspace workspace, String idea) {
         wanted.set("");
         wanted.set(idea == null ? "" : idea);
         if (workspace != null) workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.IDEAS));
+    }
+
+    /** What the window has in front: the id of an idea, the name of a position, else the ISIN of the share it is about; empty for nothing. */
+    String viewed() {
+        return viewed;
+    }
+
+    void viewed(String name) {
+        viewed = name == null ? "" : name;
     }
 
     /** What {@link #show} asked for last. */
@@ -190,7 +206,9 @@ public final class IdeasDesk implements AutoCloseable {
         try {
             positions = worker.schedule(() -> {
                 try {
-                    ideas.refreshPositions();
+                    int before = ideas.board().buy().size();
+                    // The place of an idea the user has bought goes to the next best one.
+                    if (ideas.refreshPositions().buy().size() < before) run(0);
                 } catch (RuntimeException failure) {
                     LOG.log(Level.WARNING, "Die Positionen konnten nicht beurteilt werden.", failure);
                 }

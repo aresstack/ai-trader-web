@@ -81,6 +81,14 @@ class IdeaSelectionTest {
         assertEquals(10, score.stream().filter(line -> line.text().contains("Quelle b")).findFirst().orElseThrow().points());
     }
 
+    @Test void manySignsInOneChartNeverCountForTwice() {
+        List<ScoreLine> score = decide(at(100), lead("a", SHARE, 30, GOOD), support("b", SHARE, ReasonOrigin.CHART, 30), support("d", SHARE, ReasonOrigin.CHART, 30),
+                support("e", SHARE, ReasonOrigin.CHART, 30), support("c", SHARE, ReasonOrigin.COMPANY, 10)).idea().score();
+
+        assertEquals(List.of(30, 15, 8, 4), score.stream().filter(line -> line.text().startsWith("Chart: ")).map(ScoreLine::points).toList(), score.toString());
+        assertTrue(score.toString().contains("(weiterer Grund gleicher Art, zählt ein Viertel)"), score.toString());
+    }
+
     @Test void aSingleReasonNeedsAMeasuredAdvantage() {
         refused("Nur ein Grund", decide(at(100), lead("a", SHARE, 40, GOOD)));
 

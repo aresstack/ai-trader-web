@@ -115,6 +115,8 @@ final class IdeaList extends ListView<BoardLine> {
         int index = wanted.map(test -> first(lines, test)).orElse(-1);
         if (index >= 0) meant = true;
         if (index < 0 && kept != null) index = first(lines, line -> line.key().equals(kept.key()));
+        // An idea that was bought is a position now, and one that was watched may have become an idea.
+        if (index < 0 && kept != null && kept.security() != null) index = first(lines, line -> line.security() != null && line.security().same(kept.security()));
         if (index < 0) {
             meant = false;
             index = first(lines, line -> true);
