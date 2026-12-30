@@ -1,0 +1,23 @@
+{
+  "id": "risiko/handelstagebuch",
+  "title": "Das Tagebuch, das wirklich hilft",
+  "minutes": 4,
+  "advisor": "handel",
+  "opening": "Ein Handelstagebuch klingt nach Schule. Es ist aber das einzige Fenster in diesem Programm, das dir etwas über dich verrät.",
+  "steps": [
+    {"say": "Vor dem Kauf schreibst du drei Dinge auf: den Grund, den Stopp und das Ziel. Zwei Minuten, mehr nicht."},
+    {"say": "Nach dem Verkauf kommen zwei dazu: was passiert ist und ob du dich an den Plan gehalten hast. Der Gewinn allein sagt nämlich gar nichts."},
+    {"ask": "Du hast gegen deinen Plan nachgekauft und trotzdem gewonnen. Wie benotest du diesen Handel?", "choices": ["Schlecht, trotz des Gewinns", "Gut, Gewinn ist Gewinn", "Neutral"], "right": 0, "because": ["Richtig. Das war Glück, und mit Glück gewinnt man nicht zehnmal.", "So trainierst du dir genau den Fehler an, der dich später Geld kostet.", "Etwas strenger darfst du sein. Der Plan war ja da, und du hast ihn ignoriert."]},
+    {"say": "Nach zwanzig Einträgen wird es interessant. Dann siehst du Muster, zum Beispiel, dass fast alle Verluste an Tagen mit wenig Schlaf entstanden sind."},
+    {"say": "Schau auf Gründe und nicht auf Aktien. Nicht die Aktie war schlecht, sondern vielleicht der Einstieg direkt nach der Nachricht."},
+    {"say": "Und trenn echte Trades von geübten. Zwei Listen sind gut, eine gemischte ist wertlos."},
+    {"ask": "Nach dreißig Einträgen siehst du: Käufe am ersten Tag nach schlechten Zahlen gingen fast immer schief. Was folgt daraus?", "choices": ["Ich kaufe erst, wenn sich der Kurs beruhigt hat", "Ich muss mir andere Aktien suchen", "Ich höre auf zu handeln"], "right": 0, "because": ["Genau. Eine einfache Regel, und sie kommt aus deinen eigenen Zahlen.", "Die Aktien waren nicht das Problem, der Zeitpunkt war es.", "So streng musst du nicht sein. Du hast gerade etwas Brauchbares gelernt."]},
+    {"say": "Sei ehrlich und kurz. Ein Satz, den du gern liest, ist mehr wert als eine halbe Seite, die du nie wieder aufschlägst."},
+    {"say": "Einmal im Monat liest du alles am Stück. Das dauert zehn Minuten und ist die beste Weiterbildung, die es gibt."},
+    {"task": "Jetzt du: Schreib zu deinem letzten Handel fünf Sätze auf. Grund, Stopp, Ziel, was passiert ist, und ob du dich daran gehalten hast."}
+  ],
+  "remember": "Schreib den Grund vor dem Kauf auf und das Ergebnis danach. Benote den Plan, nicht den Gewinn.",
+  "next": ["risiko/kopf-und-bauch", "pruefen/ruecktest"],
+  "terms": ["Handelstagebuch", "Handelsplan", "Trefferquote"],
+  "asOf": "2026-12-30"
+}

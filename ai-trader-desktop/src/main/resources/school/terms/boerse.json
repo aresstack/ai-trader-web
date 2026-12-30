@@ -1,0 +1,863 @@
+[
+  {
+    "term": "Aktie",
+    "also": ["Aktien", "Share", "Stock"],
+    "short": "Ein Anteil an einer Firma. Wer sie hält, ist Miteigentümer, bekommt vielleicht eine Dividende und darf auf der Hauptversammlung abstimmen.",
+    "example": "Eine Firma hat 10 Millionen Aktien. Mit 100 Stück gehört dir ein Hunderttausendstel davon.",
+    "watch": "Der Preis einer einzelnen Aktie sagt nichts darüber, ob sie teuer ist. Eine Aktie für 300 € kann billiger bewertet sein als eine für 3 €.",
+    "related": ["Stammaktie", "Vorzugsaktie", "Marktkapitalisierung", "KGV"],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
+    "term": "Stammaktie",
+    "also": ["Stammaktien"],
+    "short": "Die gewöhnliche Aktie einer Firma, mit Stimmrecht auf der Hauptversammlung.",
+    "example": "Eine Firma zahlt je Stammaktie 2,00 € Dividende und je Vorzugsaktie 2,06 €. Dafür darf nur die Stammaktie mitstimmen.",
+    "watch": "Gibt es beide Sorten, nimm für den Handel meistens die mit dem größeren Umsatz. Dort ist die Spanne kleiner.",
+    "related": ["Vorzugsaktie", "Aktie", "Hauptversammlung"],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "term": "Vorzugsaktie",
+    "also": ["Vorzugsaktien", "Vz"],
+    "short": "Eine Aktie meistens ohne Stimmrecht, dafür mit etwas mehr Dividende als die Stammaktie derselben Firma.",
+    "example": "2,06 € Dividende statt 2,00 €: Bei 100 Stück sind das 6 € mehr im Jahr.",
+    "watch": "Kurs und Umsatz der beiden Sorten können deutlich auseinanderlaufen. Achte beim Kauf auf die richtige Kennnummer.",
+    "related": ["Stammaktie", "Dividende"],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "term": "ADR",
+    "also": ["ADRs", "American Depositary Receipt"],
+    "short": "Ein US-Papier, das für eine ausländische Aktie steht. So lässt sich zum Beispiel eine asiatische Firma in New York in Dollar handeln.",
+    "example": "Ein ADR kann für mehrere Aktien stehen, zum Beispiel 1 ADR für 5 Aktien. Kostet die Aktie umgerechnet 4 $, kostet das ADR ungefähr 20 $.",
+    "watch": "Für die Verwahrung wird oft eine kleine Gebühr je Stück und Jahr abgezogen. Und der Kurs hängt an zwei Währungen.",
+    "related": ["Aktie", "Währungsrisiko", "Heimatbörse"],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "term": "WKN",
+    "also": ["Wertpapierkennnummer"],
+    "short": "Die sechsstellige deutsche Kennnummer eines Wertpapiers. Sie ist eindeutig und kürzer als die ISIN.",
+    "example": "Eine WKN hat immer sechs Zeichen, Buchstaben und Ziffern gemischt, zum Beispiel DEMO01.",
+    "watch": "Im Ausland kennt sie niemand. Für US-Aktien ist das Symbol üblicher.",
+    "show": {"window": "watchlist", "target": "WKN"},
+    "related": ["ISIN", "Symbol"],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "term": "ISIN",
+    "short": "Die weltweit eindeutige Kennnummer eines Wertpapiers mit zwölf Zeichen. Die ersten zwei Buchstaben nennen das Land.",
+    "example": "DE steht für Deutschland, US für die USA. Danach folgen neun Zeichen und eine Prüfziffer, zusammen zwölf.",
+    "watch": "Bei Fonds und Zertifikaten sagt das Land nur, wo sie aufgelegt wurden, und nicht, worin sie investieren.",
+    "show": {"window": "watchlist", "target": "ISIN"},
+    "related": ["WKN", "Symbol"],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "term": "Symbol",
+    "also": ["Ticker", "Kürzel", "Tickersymbol"],
+    "short": "Das Kürzel, unter dem eine Aktie an ihrer Börse gehandelt wird. In den USA hat es ein bis fünf Buchstaben.",
+    "example": "Statt „Demo US Corp“ tippst du nur DEMO ins Suchfeld.",
+    "watch": "Dasselbe Kürzel kann an verschiedenen Börsen verschiedene Firmen meinen. Prüf kurz den Namen dahinter.",
+    "show": {"window": "screener", "target": "Ticker"},
+    "related": ["WKN", "ISIN"],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "term": "Index",
+    "also": ["Indizes", "Aktienindex"],
+    "short": "Ein Korb aus vielen Aktien, der zu einer einzigen Zahl verrechnet wird. Er zeigt, wie es einem ganzen Markt geht.",
+    "example": "Steigt ein Index von 5.000 auf 5.050 Punkte, ist der Markt um 1 % gestiegen.",
+    "watch": "Meistens zählen große Firmen mehr als kleine. Der Index kann also steigen, obwohl die meisten Aktien fallen.",
+    "show": {"window": "indices", "target": "Index"},
+    "related": ["Kursindex", "Performanceindex", "Marktbreite", "Gewichtung"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Kursindex",
+    "short": "Ein Index, der nur die Kurse zählt. Ausgeschüttete Dividenden fallen heraus.",
+    "example": "Fallen alle Aktien am Dividendentag um 3 % Dividende, fällt auch der Kursindex um 3 %.",
+    "watch": "Vergleich deine Aktie nicht mit einem Performanceindex, wenn du ihre Dividenden nicht mitrechnest. Der Index hat dann einen Vorsprung.",
+    "related": ["Performanceindex", "Dividende", "Index"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Performanceindex",
+    "short": "Ein Index, der so tut, als würden alle Dividenden sofort wieder angelegt. Dadurch steht er mit den Jahren höher als ein reiner Kursindex.",
+    "example": "2 % Dividende im Jahr machen über zehn Jahre rund 22 % Unterschied.",
+    "watch": "Der bekannteste deutsche Index ist ein Performanceindex, die großen US-Indizes werden meistens als Kursindex gezeigt. Ein direkter Vergleich hinkt.",
+    "related": ["Kursindex", "Dividende", "Index"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Gewichtung",
+    "also": ["Indexgewicht", "Gewicht"],
+    "short": "Der Anteil, mit dem ein Wert in einem Index oder Korb zählt.",
+    "example": "Eine Aktie mit 7 % Gewicht steigt um 10 %. Der Index steigt dadurch allein um 0,7 %.",
+    "watch": "In manchen Indizes machen wenige Firmen ein Drittel aus. Wer so einen Index kauft, kauft vor allem diese Firmen.",
+    "related": ["Index", "Klumpenrisiko", "Marktkapitalisierung"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "S&P 500",
+    "short": "Der bekannteste US-Index mit rund 500 großen Firmen, gewichtet nach ihrer Größe.",
+    "example": "Die Technologiebranche allein machte Ende November 2026 rund 35 % davon aus, Grundstoffe nur 1,8 %.",
+    "watch": "Wenige sehr große Firmen bestimmen seinen Kurs. Der Index kann steigen, während die meisten Aktien fallen.",
+    "show": {"window": "indices", "target": "Index"},
+    "related": ["Index", "Nasdaq-100", "Dow Jones", "Gewichtung"],
+    "lesson": "usa/us-werte-finden",
+    "sources": [
+      {"title": "Zusammensetzung des S&P 500", "url": "https://aktiencheck.de/en/artikel/sp-500-zusammensetzung"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Nasdaq-100",
+    "also": ["Nasdaq 100"],
+    "short": "Ein US-Index mit rund 100 großen Firmen der Börse Nasdaq, vor allem aus der Technologie. Banken sind nicht dabei.",
+    "example": "An einem Tag mit fallenden Technologiewerten verliert er oft mehr als der S&P 500, zum Beispiel 2 % statt 1 %.",
+    "watch": "Er ist kein Abbild der US-Wirtschaft. Wer ihn kauft, setzt stark auf eine Branche.",
+    "related": ["S&P 500", "Index", "Klumpenrisiko"],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "term": "Dow Jones",
+    "also": ["Dow Jones Industrial Average", "Dow"],
+    "short": "Der älteste große US-Index, mit nur 30 Firmen. Gewichtet wird nach dem Preis der Aktie und nicht nach der Größe der Firma.",
+    "example": "Steigt eine Aktie von 500 auf 510 $, bewegt sie den Dow zehnmal so stark wie eine, die von 50 auf 51 $ steigt.",
+    "watch": "Wegen dieser Rechnung ist er als Bild des Marktes weniger genau als der S&P 500, obwohl ihn alle kennen.",
+    "related": ["S&P 500", "Index", "Gewichtung"],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "term": "ETF",
+    "also": ["ETFs", "Indexfonds", "Exchange Traded Fund"],
+    "short": "Ein Fonds, der einen Index nachbildet und wie eine Aktie an der Börse gehandelt wird. Mit einem Kauf hast du viele Werte auf einmal.",
+    "example": "Kostet ein ETF auf 1.500 Firmen 80 €, gehört dir für 80 € ein winziges Stück von allen.",
+    "watch": "Das Geld im Fonds ist getrennt vom Anbieter und bei dessen Pleite geschützt. Beim Index-Zertifikat ist das anders.",
+    "show": {"window": "etf_screener", "target": "Name"},
+    "related": ["Index", "Index-Zertifikat", "Fondsvolumen", "Laufende Kosten", "Sondervermögen"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Fonds",
+    "also": ["Investmentfonds"],
+    "short": "Ein gemeinsamer Topf, in den viele Anleger einzahlen. Ein Manager oder ein Index bestimmt, was damit gekauft wird.",
+    "example": "1.000 Anleger zahlen je 1.000 € ein, zusammen 1 Million. Damit kauft der Fonds 80 Aktien, was allein kaum jemand könnte.",
+    "watch": "Achte auf die laufenden Kosten. 1,5 % im Jahr sind in zehn Jahren rund 14 % weniger Geld.",
+    "related": ["ETF", "Laufende Kosten", "Sondervermögen"]
+  },
+  {
+    "term": "Fondsvolumen",
+    "also": ["Fondsgröße", "min. Fondsvol. Mio."],
+    "short": "Wie viel Geld insgesamt in einem Fonds liegt.",
+    "example": "Ein ETF mit 500 Millionen Euro ist groß genug, einer mit 15 Millionen wird vielleicht bald geschlossen.",
+    "watch": "Sehr kleine Fonds werden gern aufgelöst oder zusammengelegt. Dein Geld ist dann nicht weg, aber du musst dich kümmern.",
+    "show": {"window": "etf_screener", "target": "Fondsvolumen"},
+    "related": ["ETF", "Laufende Kosten"]
+  },
+  {
+    "term": "Laufende Kosten",
+    "also": ["Lfd. Kosten", "TER", "Gesamtkostenquote", "max. Kosten"],
+    "short": "Was ein Fonds im Jahr kostet, in Prozent. Der Betrag wird nicht abgebucht, sondern jeden Tag ein kleines Stück vom Kurs abgezogen.",
+    "example": "0,2 % auf 10.000 € sind 20 € im Jahr, 1,5 % sind 150 €.",
+    "watch": "Kaufgebühr und Spanne stecken hier nicht drin. Bei kurzer Haltedauer sind die wichtiger.",
+    "show": {"window": "etf_screener", "target": "Lfd. Kosten"},
+    "related": ["ETF", "Gebühren", "Spread"]
+  },
+  {
+    "term": "Replikation",
+    "also": ["physisch", "synthetisch", "Physische Replikation", "Synthetische Replikation"],
+    "short": "Die Art, wie ein ETF seinen Index nachbildet: Er kauft die Aktien wirklich, oder er tauscht die Wertentwicklung mit einer Bank.",
+    "example": "Physisch: Der ETF hält 1.500 Aktien. Synthetisch: Er hält andere Werte, und eine Bank zahlt ihm genau das, was der Index macht.",
+    "watch": "Beim Tausch mit der Bank bleibt ein kleines Restrisiko, wenn die Bank ausfällt. Bei europäischen Fonds ist es eng begrenzt.",
+    "show": {"window": "etf_screener", "target": "Replikation"},
+    "related": ["ETF", "Emittentenrisiko"]
+  },
+  {
+    "term": "Ausschüttung",
+    "also": ["Ausschüttend", "Thesaurierend"],
+    "short": "Was ein Fonds mit seinen Dividenden macht: Er zahlt sie dir aus, oder er legt sie gleich wieder an. Das zweite heißt thesaurierend.",
+    "example": "2 % Dividende auf 5.000 €: Entweder kommen 100 € auf dein Konto, oder der Fondsanteil ist um 100 € mehr wert.",
+    "watch": "Auch wieder angelegte Erträge werden besteuert, über die Vorabpauschale im Januar.",
+    "show": {"window": "etf_screener", "target": "Ausschüttung"},
+    "related": ["ETF", "Dividende", "Vorabpauschale"]
+  },
+  {
+    "term": "Anteilsklasse",
+    "short": "Eine von mehreren Varianten desselben Fonds, zum Beispiel ausschüttend oder wieder anlegend, in Euro oder in Dollar.",
+    "example": "Derselbe ETF kann es dreimal geben: Kurs 80 €, 95 € und 105 $. Der Inhalt ist gleich.",
+    "watch": "Vergleich nicht den Kurs der Varianten, sondern Kosten, Ausschüttung und Währung.",
+    "show": {"window": "etf_screener", "target": "Anteilsklasse"},
+    "related": ["ETF", "Ausschüttung", "Währungsgesichert"]
+  },
+  {
+    "term": "UCITS",
+    "short": "Das europäische Siegel für Fonds mit festen Regeln zu Streuung und Verwahrung. Nur solche Fonds darf man hier Privatanlegern einfach verkaufen.",
+    "example": "Eine der Regeln: Eine einzelne Firma darf in der Regel höchstens 10 % eines Fonds ausmachen, bei Indexfonds bis zu 20 %.",
+    "watch": "US-Fonds ohne dieses Siegel kannst du bei den meisten deutschen Banken nicht kaufen. Das ist kein Fehler des Programms.",
+    "show": {"window": "etf_screener", "target": "UCITS"},
+    "related": ["ETF", "Fonds", "Streuung"]
+  },
+  {
+    "term": "Anleihe",
+    "also": ["Anleihen", "Schuldverschreibung"],
+    "short": "Ein Kredit, den viele Anleger einer Firma oder einem Staat geben. Dafür gibt es Zinsen und am Ende den Nennwert zurück.",
+    "example": "1.000 € zu 3 %: Jedes Jahr 30 € Zinsen, nach fünf Jahren kommen die 1.000 € zurück.",
+    "watch": "Steigen die Zinsen am Markt, fällt der Kurs deiner Anleihe. Und auch Zertifikate sind rechtlich nur ein Kredit an die Bank.",
+    "related": ["Staatsanleihe", "Kupon", "Nennwert", "Emittentenrisiko"]
+  },
+  {
+    "term": "Staatsanleihe",
+    "also": ["Staatsanleihen", "Bundesanleihe", "Treasury"],
+    "short": "Ein Kredit an einen Staat. Ihre Rendite gilt als Maßstab dafür, was Geld ohne großes Risiko gerade bringt.",
+    "example": "Bringen zehnjährige Staatsanleihen 4 %, muss eine Aktie mehr versprechen als 4 %, sonst lohnt sich das Risiko nicht.",
+    "watch": "Steigt diese Rendite schnell, geraten vor allem Aktien mit hoher Bewertung unter Druck.",
+    "related": ["Anleihe", "Leitzins", "Renditekurve"],
+    "lesson": "nachrichten/notenbanken"
+  },
+  {
+    "term": "Geldkurs",
+    "also": ["Geld", "Bid"],
+    "short": "Der höchste Preis, den gerade jemand zu zahlen bereit ist. Zu diesem Kurs kannst du sofort verkaufen.",
+    "example": "Steht dort Geld 49,95 €, bekommst du beim Verkauf von 100 Stück 4.995 €.",
+    "watch": "Der Wert deiner Position rechnet sich mit dem Geldkurs und nicht mit dem letzten Kurs. Das Programm macht es auch so, wo es geht.",
+    "show": {"window": "quote", "target": "Geld"},
+    "related": ["Briefkurs", "Spread", "Letzter Kurs"],
+    "lesson": "derivate/spanne-und-emittent"
+  },
+  {
+    "term": "Briefkurs",
+    "also": ["Brief", "Ask"],
+    "short": "Der niedrigste Preis, zu dem gerade jemand verkaufen will. Zu diesem Kurs kannst du sofort kaufen.",
+    "example": "Steht dort Brief 50,05 €, zahlst du für 100 Stück 5.005 €.",
+    "watch": "Die angebotene Menge kann kleiner sein als deine. Dann wird der Rest zu einem schlechteren Preis ausgeführt.",
+    "show": {"window": "quote", "target": "Brief"},
+    "related": ["Geldkurs", "Spread", "Orderbuch"],
+    "lesson": "derivate/spanne-und-emittent"
+  },
+  {
+    "term": "Spread",
+    "also": ["Spanne", "Geld-Brief-Spanne", "Spr. %", "Spread %"],
+    "short": "Der Abstand zwischen Geldkurs und Briefkurs. Ihn verlierst du in dem Moment, in dem du kaufst.",
+    "example": "Kauf zu 1,00 €, Verkauf zu 0,98 €: 2 % sind weg, ohne dass sich etwas bewegt hat.",
+    "watch": "Bei Aktien aus großen Indizes sind 0,1 % üblich, bei Optionsscheinen oft 1 % und mehr. Früh, spät und nachts wird sie breiter.",
+    "show": {"window": "exchanges", "target": "Spread %"},
+    "related": ["Geldkurs", "Briefkurs", "Gebühren", "Liquidität"],
+    "lesson": "derivate/spanne-und-emittent"
+  },
+  {
+    "term": "Letzter Kurs",
+    "also": ["Letzter", "Kurs", "Last", "Price", "Kurs (comdirect)"],
+    "short": "Der Preis, zu dem zuletzt wirklich gehandelt wurde.",
+    "example": "Letzter Kurs 50,00 €, vor zwei Stunden. Inzwischen steht Geld bei 48,00 €. Dann zählen die 48 und nicht die 50.",
+    "watch": "Schau immer auf die Uhrzeit daneben. Bei selten gehandelten Papieren kann er Stunden oder Tage alt sein.",
+    "show": {"window": "watchlist", "target": "Letzter"},
+    "related": ["Kurszeit", "Geldkurs", "Schlusskurs"]
+  },
+  {
+    "term": "Kurszeit",
+    "also": ["Kursalter", "Aktualität"],
+    "short": "Der Zeitpunkt, zu dem ein Kurs entstanden ist.",
+    "example": "Es ist 16:00 Uhr, und neben dem Kurs steht 11:42. Dann ist er über vier Stunden alt.",
+    "watch": "Ein alter Kurs ist kein Preis, zu dem du noch handeln kannst. Schau auf Geld und Brief.",
+    "show": {"window": "quote", "target": "Kurszeit"},
+    "related": ["Letzter Kurs", "Echtzeitkurs", "Handelszeiten"]
+  },
+  {
+    "term": "Echtzeitkurs",
+    "also": ["Echtzeit", "Realtime", "Realtimekurs"],
+    "short": "Ein Kurs, der ohne Verzögerung ankommt. Verzögerte Kurse sind oft 15 Minuten alt.",
+    "example": "Eine Aktie fällt um 16:00 Uhr um 5 %. Im verzögerten Kurs siehst du das erst um 16:15.",
+    "watch": "Für eine Order brauchst du Echtzeit. Zum Lesen und Lernen reicht ein verzögerter Kurs.",
+    "show": {"window": "quote", "target": "Echtzeit"},
+    "related": ["Kurszeit", "Kursquelle"]
+  },
+  {
+    "term": "Eröffnung",
+    "also": ["Eröffnungskurs", "Open"],
+    "short": "Der erste Kurs eines Handelstages.",
+    "example": "Gestern Schluss bei 50 €, heute Eröffnung bei 53 €: Über Nacht ist etwas passiert, das 6 % wert war.",
+    "watch": "In der ersten Viertelstunde springen Kurse am meisten. Ein Limit schützt dich dabei.",
+    "show": {"window": "quote", "target": "Eröffnung"},
+    "related": ["Schlusskurs", "Kurslücke", "Vorbörse"],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "term": "Schlusskurs",
+    "also": ["Vortag", "Vortagesschluss", "Schluss", "Close"],
+    "short": "Der letzte Kurs eines Handelstages. Auf ihn beziehen sich die Veränderung in Prozent, fast alle Indikatoren und die meisten Regeln.",
+    "example": "Gestern Schluss 40,00 €, jetzt 41,00 €: Das Programm zeigt plus 2,5 %.",
+    "watch": "Ein Ausbruch zählt erst, wenn auch der Schlusskurs darüber liegt. Mittags wirkt vieles überzeugend, was abends weg ist.",
+    "show": {"window": "quote", "target": "Vortag"},
+    "related": ["Eröffnung", "Veränderung", "Ausbruch"],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "term": "Hoch",
+    "also": ["Tageshoch", "High"],
+    "short": "Der höchste Kurs in einem Zeitraum, meistens an einem Tag.",
+    "example": "Tageshoch 52,40 €, Schluss 50,10 €: Oben wurde also kräftig verkauft.",
+    "watch": "Ein Hoch in einer Minute mit wenig Umsatz sagt kaum etwas. Achte darauf, wie viel dort gehandelt wurde.",
+    "show": {"window": "watchlist", "target": "Hoch"},
+    "related": ["Tief", "Docht", "52-Wochen-Hoch"],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "term": "Tief",
+    "also": ["Tagestief", "Low"],
+    "short": "Der niedrigste Kurs in einem Zeitraum, meistens an einem Tag.",
+    "example": "Tief bei 47,20 €, Schluss bei 49,80 €: Unten haben Käufer zugegriffen.",
+    "watch": "Knapp unter ein altes Tief setzen viele ihren Stopp. Deshalb zuckt der Kurs dort gern noch einmal darunter.",
+    "show": {"window": "watchlist", "target": "Tief"},
+    "related": ["Hoch", "Stopp", "Unterstützung"],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "term": "Veränderung",
+    "also": ["+/-", "Diff.", "Diff. %", "%", "Change", "Änderung"],
+    "short": "Wie weit sich der Kurs vom letzten Schlusskurs entfernt hat, in Prozent oder in Euro.",
+    "example": "Von 80 auf 78 €: minus 2 € oder minus 2,5 %.",
+    "watch": "Am Dividendentag und nach einem Aktiensplit sieht das nach Verlust aus, ist aber keiner.",
+    "show": {"window": "watchlist", "target": "%"},
+    "related": ["Schlusskurs", "Performance", "Dividendenabschlag"],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "term": "Volumen",
+    "also": ["Handelsvolumen", "Vol", "Volume", "Volumen (Umsatz je Kerze)", "min. Umsatz Stück"],
+    "short": "Wie viele Stücke in einem Zeitraum gehandelt wurden. Im Chart sind es die Balken ganz unten.",
+    "example": "Sonst wechseln 1 Million Stücke am Tag den Besitzer, heute sind es 4 Millionen. Da ist etwas los.",
+    "watch": "Eine Bewegung mit viel Volumen zählt mehr als eine mit wenig. Bei Indizes fehlt es oft ganz.",
+    "show": {"window": "chart", "target": "Volumen anzeigen"},
+    "related": ["Relatives Volumen", "Liquidität", "Umsatz in Geld"],
+    "lesson": "chart/volumen"
+  },
+  {
+    "term": "Umsatz in Geld",
+    "also": ["Tagesumsatz"],
+    "short": "Volumen mal Kurs, also wie viel Geld an einem Tag umgesetzt wurde. Damit lassen sich teure und billige Aktien vergleichen.",
+    "example": "20.000 Stück zu 0,80 $ sind 16.000 $. 20.000 Stück zu 300 $ sind 6 Millionen.",
+    "watch": "Unter ein paar Millionen am Tag wird es eng, sobald du schnell verkaufen willst.",
+    "related": ["Volumen", "Liquidität", "Pennystock"],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "term": "Stückzahl",
+    "also": ["Stück", "Menge", "St."],
+    "short": "Wie viele Papiere gemeint sind: in deiner Order, in einem Angebot oder in einem einzelnen Umsatz.",
+    "example": "100 Stück zu 20 € sind 2.000 €.",
+    "watch": "Bei Aktien rechnest du die Zahl aus dem Stopp aus und nicht aus dem Bauch. Bei Scheinen kommt noch das Bezugsverhältnis dazu.",
+    "show": {"window": "order", "target": "Menge"},
+    "related": ["Positionsgröße", "Bezugsverhältnis", "Teilausführung"],
+    "lesson": "risiko/stueckzahl-berechnen"
+  },
+  {
+    "term": "Handelsplatz",
+    "also": ["Handelsplätze", "Börsenplatz", "Börse", "Handelsplatz wechseln"],
+    "short": "Der Ort, an dem gekauft und verkauft wird. Dieselbe Aktie hat an jedem Platz einen eigenen Kurs und eine eigene Spanne.",
+    "example": "Platz A: Geld 49,90, Brief 50,10. Platz B: Geld 49,98, Brief 50,02. Bei 100 Stück spart B dir beim Kaufen 8 €.",
+    "watch": "Vergleich die Spanne und nicht den letzten Kurs. Der kann an einem ruhigen Platz sehr alt sein.",
+    "show": {"window": "order", "target": "Handelsplatz"},
+    "related": ["Spread", "Heimatbörse", "Direkthandel", "Xetra"],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "term": "Xetra",
+    "short": "Der größte deutsche Handelsplatz für Aktien, vollständig elektronisch. Der Haupthandel läuft von 9 bis 17:30 Uhr.",
+    "example": "Um 11 Uhr beträgt die Spanne bei einer großen deutschen Aktie dort oft nur ein bis zwei Cent.",
+    "watch": "Um 17:30 Uhr ist der Haupthandel vorbei. Abends handelst du deutsche Aktien woanders und meistens mit etwas breiterer Spanne.",
+    "related": ["Handelsplatz", "Handelszeiten", "Auktion"],
+    "lesson": "order/handelsplatz",
+    "sources": [
+      {"title": "Deutsche Börse: Handelszeiten", "url": "https://live.deutsche-boerse.com/handelszeiten"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Tradegate",
+    "short": "Ein deutscher Handelsplatz für Privatanleger, der von 7:30 bis 22 Uhr geöffnet ist.",
+    "example": "Um 21 Uhr kannst du dort deutsche und US-Aktien in Euro handeln, wenn Xetra längst ruht.",
+    "watch": "Vor 9 und nach 17:30 Uhr sind die Spannen bei deutschen Aktien breiter. Setz immer ein Limit.",
+    "related": ["Handelsplatz", "gettex", "Lang & Schwarz"],
+    "lesson": "order/handelsplatz",
+    "sources": [
+      {"title": "Übersicht der Handelszeiten", "url": "https://www.deltavalue.de/handelszeiten/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "gettex",
+    "short": "Ein Handelsplatz der Börse München für Privatanleger, geöffnet von 7:30 bis 23 Uhr, Zertifikate von 8 bis 22 Uhr.",
+    "example": "Manche Banken verlangen dort keine Börsengebühr. Bei einer kleinen Order über 500 € macht das viel aus.",
+    "watch": "Ohne Gebühr heißt nicht ohne Kosten. Schau auf die Spanne.",
+    "related": ["Handelsplatz", "Tradegate", "Spread"],
+    "lesson": "order/handelsplatz",
+    "sources": [
+      {"title": "Übersicht der Handelszeiten", "url": "https://www.deltavalue.de/handelszeiten/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Lang & Schwarz",
+    "also": ["L&S", "LS Exchange"],
+    "short": "Ein deutscher Händler mit eigenem Handelsplatz, der Aktien von 7:30 bis 23 Uhr stellt.",
+    "example": "Um 22:30 Uhr meldet eine US-Firma ihre Zahlen. Dort siehst du sofort einen neuen Preis in Euro.",
+    "watch": "Außerhalb der Zeiten der Heimatbörse ist das der Preis eines einzelnen Händlers. Er lässt sich das Risiko mit der Spanne bezahlen.",
+    "related": ["Handelsplatz", "Direkthandel", "Nachbörse"],
+    "lesson": "order/handelsplatz",
+    "sources": [
+      {"title": "Übersicht der Handelszeiten", "url": "https://www.deltavalue.de/handelszeiten/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Börse Stuttgart",
+    "also": ["Stuttgart", "EUWAX"],
+    "short": "Die deutsche Börse mit Schwerpunkt auf Optionsscheinen und Zertifikaten. Derivate werden dort von 8 bis 22 Uhr gehandelt.",
+    "example": "Du kannst dort für einen Knock-out eine Stop-Order hinterlegen, was im Direkthandel mit dem Emittenten nicht immer geht.",
+    "watch": "Es fällt eine Börsengebühr an. Bei kleinen Beträgen ist der Direkthandel oft günstiger.",
+    "related": ["Handelsplatz", "Direkthandel", "Optionsschein"],
+    "lesson": "derivate/spanne-und-emittent",
+    "sources": [
+      {"title": "Übersicht der Handelszeiten", "url": "https://www.deltavalue.de/handelszeiten/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Direkthandel",
+    "also": ["Außerbörslich", "Außerbörslicher Handel", "LiveTrading", "LiveTrading (Preisanfrage)"],
+    "short": "Handel ohne Börse, direkt mit einem Händler oder dem Emittenten. Du fragst einen Preis an und nimmst ihn innerhalb weniger Sekunden an oder nicht.",
+    "example": "Du fragst 1.000 Scheine an und bekommst 1,02 €. Nimmst du an, kosten sie genau 1.020 €.",
+    "watch": "Vergleich vorher mit dem Börsenkurs. Und bei hektischen Kursen lehnen Händler Anfragen auch einmal ab.",
+    "show": {"window": "order", "target": "LiveTrading (Preisanfrage)"},
+    "related": ["Handelsplatz", "Emittent", "Spread"],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "term": "Heimatbörse",
+    "short": "Die Börse, an der eine Aktie zu Hause ist und am meisten gehandelt wird. Für US-Aktien ist das New York oder die Nasdaq.",
+    "example": "Eine US-Aktie wird in New York 5 Millionen Mal am Tag gehandelt und in Deutschland 3.000 Mal.",
+    "watch": "Die beste Spanne gibt es, solange die Heimatbörse offen ist. Für US-Aktien heißt das bei uns ab 15:30 Uhr.",
+    "related": ["Handelsplatz", "Handelszeiten", "ADR"],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "term": "Handelszeiten",
+    "also": ["Börsenzeiten", "Öffnungszeiten"],
+    "short": "Die Stunden, in denen eine Börse geöffnet ist. New York handelt von 15:30 bis 22 Uhr deutscher Zeit, Xetra von 9 bis 17:30 Uhr.",
+    "example": "Um 10 Uhr morgens bewegt sich eine US-Aktie kaum. Um 15:30 Uhr geht es los.",
+    "watch": "Zweimal im Jahr verschiebt sich New York wegen der Zeitumstellung um eine Stunde. Und an US-Feiertagen steht alles.",
+    "related": ["Vorbörse", "Nachbörse", "Zeitumstellung", "Feiertag"],
+    "lesson": "usa/wann-ist-was-offen",
+    "sources": [
+      {"title": "NYSE: Handelszeiten und Feiertage", "url": "https://www.nyse.com/trade/hours-calendars"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Vorbörse",
+    "also": ["Pre-Market", "Vorbörslich"],
+    "short": "Der Handel vor der offiziellen Eröffnung. In den USA läuft er bei uns von 10 bis 15:30 Uhr.",
+    "example": "Eine Firma meldet um 13 Uhr deutscher Zeit schlechte Zahlen. Vorbörslich steht die Aktie sofort 8 % tiefer.",
+    "watch": "Es sind wenige Käufer da, und die Kurse springen. Handle dort nur mit Limit.",
+    "related": ["Nachbörse", "Handelszeiten", "Kurslücke"],
+    "lesson": "usa/wann-ist-was-offen",
+    "sources": [
+      {"title": "NYSE: Vor- und nachbörslicher Handel", "url": "https://www.nyse.com/trade/equities/extended-hours-trading"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Nachbörse",
+    "also": ["After-Hours", "Nachbörslich"],
+    "short": "Der Handel nach dem offiziellen Schluss. In den USA läuft er bei uns von 22 bis 2 Uhr.",
+    "example": "Um 22:05 Uhr kommen Quartalszahlen, um 22:10 Uhr steht die Aktie 12 % höher.",
+    "watch": "Der erste Sprung ist oft übertrieben. Am nächsten Nachmittag sieht der Kurs häufig anders aus.",
+    "related": ["Vorbörse", "Handelszeiten", "Quartalszahlen"],
+    "lesson": "usa/wann-ist-was-offen",
+    "sources": [
+      {"title": "NYSE: Vor- und nachbörslicher Handel", "url": "https://www.nyse.com/trade/equities/extended-hours-trading"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Nachtsitzung",
+    "also": ["Übernachthandel", "Overnight"],
+    "short": "Der nächtliche Handel an der Nasdaq und an der NYSE Arca, seit Dezember 2026, bei uns von 3 bis 10 Uhr.",
+    "example": "In der Nacht wird weniger als ein Prozent des üblichen Umsatzes gehandelt, und die Spannen sind etwa dreimal so breit.",
+    "watch": "Nur Limit-Orders sind erlaubt. Ob deine Bank den Handel überhaupt anbietet, steht bei ihr.",
+    "related": ["Vorbörse", "Nachbörse", "Limit-Order"],
+    "lesson": "usa/wann-ist-was-offen",
+    "sources": [
+      {"title": "Stock Analysis: Start des 23-Stunden-Handels", "url": "https://stockanalysis.com/news/nasdaq-nyse-arca-start-23-hour-trading/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Zeitumstellung",
+    "also": ["Sommerzeit"],
+    "short": "Die USA und Europa stellen ihre Uhren an verschiedenen Tagen um. In den Wochen dazwischen öffnet New York bei uns schon um 14:30 Uhr.",
+    "example": "2027 gilt das vom 14. bis zum 27. März und vom 31. Oktober bis zum 6. November.",
+    "watch": "Auch US-Zahlen und Zinsentscheidungen kommen in diesen Wochen eine Stunde früher.",
+    "related": ["Handelszeiten", "Vorbörse"],
+    "lesson": "usa/wann-ist-was-offen",
+    "sources": [
+      {"title": "Zeitumstellungen 2027", "url": "https://www.timeanddate.com/time/dst/2027a.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Feiertag",
+    "also": ["Börsenfeiertag", "US-Feiertag"],
+    "short": "Ein Tag, an dem die Börse geschlossen bleibt. In den USA sind das andere Tage als bei uns.",
+    "example": "2027 schließt New York zum Beispiel am 18. Januar, am 5. Juli und am 25. November, während hier gearbeitet wird.",
+    "watch": "Auch am Tag davor und danach ist oft wenig los. Kurse springen dann leichter.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Handelszeiten", "Liquidität"],
+    "lesson": "usa/wann-ist-was-offen",
+    "sources": [
+      {"title": "NYSE: Feiertage", "url": "https://www.nyse.com/trade/hours-calendars"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Auktion",
+    "also": ["Eröffnungsauktion", "Schlussauktion"],
+    "short": "Ein kurzer Moment, in dem alle Orders gesammelt und zu einem einzigen Kurs ausgeführt werden, zum Beispiel am Beginn und am Ende des Tages.",
+    "example": "Um 17:30 Uhr beginnt auf Xetra die Schlussauktion. In diesen Minuten wird oft so viel gehandelt wie vorher in einer Stunde.",
+    "watch": "Der Auktionskurs kann ein Stück vom letzten Kurs abweichen. Ohne Limit nimmst du ihn, wie er kommt.",
+    "related": ["Eröffnung", "Schlusskurs", "Xetra"]
+  },
+  {
+    "term": "Handelsaussetzung",
+    "also": ["Volatilitätsunterbrechung", "Handelsstopp", "Circuit Breaker"],
+    "short": "Eine erzwungene Pause, wenn ein Kurs zu schnell fällt oder steigt. Danach geht es mit einem neuen Kurs weiter.",
+    "example": "Fällt der S&P 500 um 7 %, ruht der ganze US-Handel für 15 Minuten, ebenso bei 13 %. Bei 20 % ist Schluss für den Tag.",
+    "watch": "In dieser Zeit wird auch dein Stopp nicht ausgeführt. Der erste Kurs danach kann weit weg liegen.",
+    "related": ["Kurslücke", "Stop-Order", "Volatilität"],
+    "lesson": "order/stop-und-stop-limit",
+    "sources": [
+      {"title": "US-Börsenaufsicht: Handelsunterbrechungen", "url": "https://www.investor.gov/introduction-investing/investing-basics/glossary/stock-market-circuit-breakers"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Orderbuch",
+    "also": ["Markttiefe", "Level 2"],
+    "short": "Die Liste aller wartenden Kauf- und Verkaufsaufträge mit Preis und Menge. Sie zeigt, wer beim nächsten Schritt nach oben oder unten wartet.",
+    "example": "Zum Verkauf stehen 100 Stück zu 20,00, 200 zu 20,10 und 500 zu 20,30 €. Wer sofort 500 kauft, zahlt im Schnitt 20,16 €.",
+    "watch": "Große Orders können jederzeit wieder verschwinden. Verlass dich nicht auf eine dicke Zahl.",
+    "show": {"window": "depth", "target": "Menge"},
+    "related": ["Geldkurs", "Briefkurs", "Liquidität", "Time & Sales"],
+    "lesson": "order/market-oder-limit"
+  },
+  {
+    "term": "Time & Sales",
+    "also": ["Zeit und Umsatz", "Umsatzliste"],
+    "short": "Die Liste aller einzelnen Geschäfte mit Uhrzeit, Kurs und Stückzahl.",
+    "example": "Drei Geschäfte hintereinander über je 10.000 Stück zum Briefkurs: Da kauft jemand Großes und hat es eilig.",
+    "watch": "Ein einzelner großer Umsatz kann auch ein vereinbarter Tausch sein. Such nach einer Häufung.",
+    "show": {"window": "time_and_sales", "target": "Kurs"},
+    "related": ["Volumen", "Orderbuch", "VWAP"],
+    "lesson": "chart/volumen"
+  },
+  {
+    "term": "Market Maker",
+    "also": ["Marktpflege", "Spezialist"],
+    "short": "Ein Händler, der dauernd Kauf- und Verkaufspreise stellt, damit du immer jemanden findest. Er lebt von der Spanne.",
+    "example": "Er kauft zu 0,98 € und verkauft zu 1,00 €. Bei 100.000 Stück am Tag sind das 2.000 €.",
+    "watch": "Bei Zertifikaten ist es meistens der Emittent selbst. In hektischen Minuten darf er die Spanne verbreitern oder pausieren.",
+    "related": ["Spread", "Emittent", "Direkthandel"]
+  },
+  {
+    "term": "Liquidität",
+    "also": ["Liquide"],
+    "short": "Wie leicht du ein Papier kaufen und wieder verkaufen kannst, ohne den Kurs zu bewegen. Bei einer Firma heißt so das Geld, das sofort verfügbar ist.",
+    "example": "Aktie A: Spanne 0,02 %, Millionen Stücke am Tag. Aktie B: Spanne 3 %, ein paar Hundert. A ist liquide, B nicht.",
+    "watch": "In einem Absturz verschwindet sie zuerst. Was an ruhigen Tagen gut handelbar war, ist es dann nicht mehr.",
+    "related": ["Spread", "Volumen", "Umsatz in Geld", "Pennystock"],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "term": "Erfüllung",
+    "also": ["Settlement", "Valuta"],
+    "short": "Der Tag, an dem Geld und Papiere wirklich getauscht werden. In den USA ist das ein Geschäftstag nach dem Handel, in Europa noch zwei.",
+    "example": "Du verkaufst am Montag in Deutschland. Das Geld ist am Mittwoch endgültig gebucht.",
+    "watch": "In der EU soll es ab dem 11. Oktober 2027 ebenfalls nur noch ein Tag sein. Für Dividenden zählt der Ex-Tag und nicht dieser Tag.",
+    "related": ["Ex-Tag", "Buchungstag", "Geschäftstag"]
+  },
+  {
+    "term": "Börsengang",
+    "also": ["IPO", "Neuemission"],
+    "short": "Der erste Verkauf von Aktien einer Firma an der Börse.",
+    "example": "Ausgabepreis 20 €, erster Kurs 28 €. Wer erst an der Börse kauft, zahlt also schon 40 % mehr.",
+    "watch": "In den ersten Wochen schwankt so eine Aktie stark, und es gibt noch keine Vergangenheit, an der man sich festhalten kann.",
+    "related": ["Aktie", "Volatilität", "Kapitalerhöhung"]
+  },
+  {
+    "term": "Großer Verfallstag",
+    "also": ["Hexensabbat", "Dreifacher Verfallstag", "Verfallstag"],
+    "short": "Viermal im Jahr laufen am selben Freitag Optionen und Terminkontrakte aus. An diesem Tag wird viel gehandelt, und Kurse zucken ohne Nachricht.",
+    "example": "2027 sind das der 19. März, der 18. Juni, der 17. September und der 17. Dezember. Im Juni sind die USA schon einen Tag früher dran.",
+    "watch": "Ein großes Volumen an diesem Tag heißt nichts. Vergleich es nicht mit normalen Tagen.",
+    "show": {"window": "event_calendar", "target": "Datum"},
+    "related": ["Volumen", "Option", "Termingeschäft"],
+    "lesson": "chart/volumen",
+    "sources": [
+      {"title": "Deutsche Börse: Dreifacher Verfallstermin", "url": "https://live.deutsche-boerse.com/wissen/handeln/dreifacher-verfallstermin"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Marktkapitalisierung",
+    "also": ["Marktkap.", "Market Cap", "Börsenwert"],
+    "short": "Was eine Firma an der Börse insgesamt wert ist: Kurs mal Zahl aller Aktien.",
+    "example": "100 Millionen Aktien zu 50 € sind 5 Milliarden Euro.",
+    "watch": "Vergleich Firmen damit und nie mit dem Kurs einer einzelnen Aktie.",
+    "show": {"window": "event_calendar", "target": "Marktkap."},
+    "related": ["Aktie", "Streubesitz", "Nebenwert"],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "term": "Streubesitz",
+    "also": ["Free Float", "Freefloat"],
+    "short": "Der Anteil der Aktien, der wirklich an der Börse gehandelt werden kann. Der Rest liegt fest bei Großaktionären.",
+    "example": "Eine Familie hält 60 %, also sind 40 % Streubesitz.",
+    "watch": "Bei wenig Streubesitz genügen kleine Orders für große Sprünge, nach oben und nach unten.",
+    "show": {"window": "company", "target": "Streubesitz"},
+    "related": ["Marktkapitalisierung", "Liquidität"]
+  },
+  {
+    "term": "Nebenwert",
+    "also": ["Nebenwerte", "Small Cap", "Mid Cap"],
+    "short": "Eine kleinere Firma an der Börse. Ihre Aktie schwankt mehr und wird weniger gehandelt als die eines großen Konzerns.",
+    "example": "Fällt der Markt um 3 %, verliert so eine Aktie leicht 6 %.",
+    "watch": "Die Spanne ist breiter und Nachrichten sind seltener. Nimm kleinere Beträge und immer ein Limit.",
+    "related": ["Marktkapitalisierung", "Liquidität", "Standardwert"]
+  },
+  {
+    "term": "Standardwert",
+    "also": ["Blue Chip", "Blue Chips", "Standardwerte"],
+    "short": "Die Aktie einer großen, bekannten Firma mit viel Handel und kleiner Spanne.",
+    "example": "Bei so einer Aktie kannst du 10.000 € auf einmal kaufen, ohne dass sich der Kurs bewegt.",
+    "watch": "Groß heißt nicht sicher. Auch große Firmen haben schon achtzig Prozent verloren.",
+    "related": ["Nebenwert", "Index", "Liquidität"]
+  },
+  {
+    "term": "Pennystock",
+    "also": ["Pennystocks", "Penny Stock"],
+    "short": "Eine Aktie, die weniger als einen Euro oder einen Dollar kostet, meistens von einer sehr kleinen oder angeschlagenen Firma.",
+    "example": "Von 0,10 auf 0,11 € sind schon 10 %. Kostet sie 0,10 im Verkauf und 0,11 im Kauf, ist die Spanne genauso groß.",
+    "watch": "Beliebt bei Betrügern: Sie kaufen zuerst, empfehlen die Aktie in Chatgruppen und verkaufen in den Anstieg hinein.",
+    "related": ["Liquidität", "Spread", "Gerücht"],
+    "lesson": "nachrichten/geruecht-oder-meldung",
+    "sources": [
+      {"title": "Verbraucherzentrale: Betrug über WhatsApp-Gruppen", "url": "https://www.verbraucherzentrale.nrw/warnungen/anlagebetrug-ueber-whatsappgruppen-vorsicht-vor-diesen-maschen-110487"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Volatilität",
+    "also": ["Vola", "Schwankung", "Schwankungsbreite"],
+    "short": "Wie stark ein Kurs hin und her schwankt, meistens als Prozentzahl für ein Jahr. Sie sagt nichts über die Richtung.",
+    "example": "Bei 32 % im Jahr sind an einem normalen Tag etwa 2 % üblich, denn man teilt durch 16.",
+    "watch": "Hohe Schwankung heißt weiterer Stopp und deshalb weniger Stücke. Sie macht außerdem jeden Optionsschein teurer.",
+    "related": ["Historische Volatilität", "Implizite Volatilität", "ATR", "VIX"],
+    "lesson": "derivate/erwartete-schwankung"
+  },
+  {
+    "term": "VIX",
+    "also": ["Volatilitätsindex", "Angstbarometer"],
+    "short": "Eine Zahl für die Schwankung, die Händler in den nächsten 30 Tagen für den S&P 500 erwarten.",
+    "example": "Bei einem Stand von 16 rechnen sie mit etwa 1 % Bewegung am Tag, bei 32 mit etwa 2 %.",
+    "watch": "Er steigt, wenn die Kurse fallen, und ist oben oft ein Zeichen für Angst. Kaufen allein deswegen ist trotzdem verfrüht.",
+    "related": ["Volatilität", "Implizite Volatilität", "S&P 500"]
+  },
+  {
+    "term": "Marktbreite",
+    "also": ["Breite des Marktes"],
+    "short": "Wie viele Aktien an einer Bewegung teilnehmen. Steigen fast alle, ist der Anstieg breit, steigen nur wenige große, ist er schmal.",
+    "example": "Der Index steigt um 0,5 %, aber 350 von 500 Aktien fallen. Das ist ein schmaler Anstieg.",
+    "watch": "Ein schmaler Anstieg kann lange weitergehen. Er ist nur anfälliger, wenn die wenigen großen schwächeln.",
+    "show": {"window": "market_map", "target": "Karte"},
+    "related": ["Index", "Gewichtung", "Marktkarte"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Bullenmarkt",
+    "also": ["Hausse", "Bullisch"],
+    "short": "Eine lange Zeit steigender Kurse. Bullisch heißt: rechnet mit steigenden Kursen.",
+    "example": "Üblich ist die Faustregel: mindestens 20 % über dem letzten großen Tief.",
+    "watch": "Auch darin gibt es kräftige Rückschläge. Und im Bullenmarkt halten sich alle für begabt.",
+    "related": ["Bärenmarkt", "Korrektur", "Trend"]
+  },
+  {
+    "term": "Bärenmarkt",
+    "also": ["Baisse", "Bärisch"],
+    "short": "Eine lange Zeit fallender Kurse. Bärisch heißt: rechnet mit fallenden Kursen.",
+    "example": "Nach der üblichen Faustregel beginnt er bei minus 20 % vom letzten großen Hoch: aus 5.000 Punkten werden 4.000.",
+    "watch": "Die stärksten Anstiege an einzelnen Tagen gibt es oft mitten darin. Ein guter Tag beendet keinen Bärenmarkt.",
+    "related": ["Bullenmarkt", "Korrektur", "Rücksetzer"]
+  },
+  {
+    "term": "Korrektur",
+    "also": ["Kurskorrektur"],
+    "short": "Ein Rückgang um ungefähr zehn Prozent nach einem Anstieg. Darunter spricht man eher von einem Rücksetzer, ab zwanzig vom Bärenmarkt.",
+    "example": "Von 5.000 auf 4.500 Punkte sind genau 10 %.",
+    "watch": "Ob es eine Korrektur war oder der Anfang von mehr, weiß man erst hinterher.",
+    "related": ["Rücksetzer", "Bärenmarkt"]
+  },
+  {
+    "term": "Rally",
+    "also": ["Rallye", "Erholungsrally"],
+    "short": "Ein schneller, kräftiger Anstieg in wenigen Tagen oder Wochen.",
+    "example": "Ein Index gewinnt in zehn Tagen 8 %, nachdem er vorher 15 % verloren hatte.",
+    "watch": "Nach −15 % und +8 % fehlen immer noch gut 8 % bis zum alten Stand.",
+    "related": ["Rücksetzer", "Bärenmarkt", "Trend"]
+  },
+  {
+    "term": "Branche",
+    "also": ["Branchen", "Abstand zur Branche"],
+    "short": "Die Gruppe von Firmen, die ähnliche Geschäfte machen, zum Beispiel Banken oder Autohersteller. Oft steigen und fallen sie gemeinsam.",
+    "example": "Deine Aktie verliert 4 %, ihre Branche 3,5 %. Dann liegt es an der Branche und nicht an der Firma.",
+    "watch": "Fünf Aktien aus derselben Branche sind keine Streuung. Sie sind fast eine einzige Wette.",
+    "show": {"window": "sectors", "target": "Tabelle"},
+    "related": ["Sektor", "Zyklische Branchen", "Defensive Branchen", "Klumpenrisiko"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Sektor",
+    "also": ["Sektoren", "GICS"],
+    "short": "Die gröbste Einteilung der Firmen. Der US-Markt hat elf davon, von Technologie bis zu den Versorgern, und jeder teilt sich in Branchen auf.",
+    "example": "Die elf: Technologie, Gesundheit, Finanzen, Basiskonsum, Zyklischer Konsum, Industrie, Kommunikation, Immobilien, Energie, Grundstoffe, Versorger.",
+    "watch": "Manche bekannte Firma steht woanders, als man denkt. Schau im Programm nach, statt zu raten.",
+    "show": {"window": "sectors", "target": "Tabelle"},
+    "related": ["Branche", "Defensive Branchen", "Zyklische Branchen"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Zyklische Branchen",
+    "also": ["Zykliker", "Zyklisch"],
+    "short": "Branchen, die mit der Wirtschaft schwanken: Industrie, Grundstoffe, Autos, Banken und vieles aus der Technologie.",
+    "example": "Im Aufschwung verdient ein Maschinenbauer 10 € je Aktie, in der Flaute 2 €. Der Kurs schwankt ähnlich.",
+    "watch": "Ihr KGV sieht am Höhepunkt am billigsten aus. Genau dann ist Vorsicht richtig.",
+    "show": {"window": "sectors", "target": "Tabelle"},
+    "related": ["Defensive Branchen", "KGV", "Rezession"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Defensive Branchen",
+    "also": ["Defensive Aktien", "Defensiv"],
+    "short": "Branchen, deren Geschäft auch in schlechten Zeiten läuft: Lebensmittel, Medikamente, Strom und Wasser.",
+    "example": "Fällt der Markt um 10 %, verlieren solche Aktien oft nur 5 %. Dafür steigen sie im Aufschwung langsamer.",
+    "watch": "Steigen nur noch diese Branchen, wird der Markt vorsichtig. Das ist ein Hinweis und kein Verkaufssignal.",
+    "show": {"window": "sectors", "target": "Tabelle"},
+    "related": ["Zyklische Branchen", "Versorger", "Basiskonsum"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Technologie",
+    "also": ["Informationstechnologie", "Technology"],
+    "short": "Der Sektor für Software, Chips und Geräte. Er ist der größte im US-Markt und schwankt mehr als die meisten anderen.",
+    "example": "Ende November 2026 machte er rund 35 % des S&P 500 aus. Fällt er um 3 %, zieht er den Index allein um gut 1 % nach unten.",
+    "watch": "Viele Kurse hängen an Gewinnen, die erst in Jahren kommen sollen. Steigende Zinsen treffen sie deshalb besonders.",
+    "related": ["Sektor", "S&P 500", "Leitzins"],
+    "lesson": "usa/elf-branchen",
+    "sources": [
+      {"title": "Zusammensetzung des S&P 500", "url": "https://aktiencheck.de/en/artikel/sp-500-zusammensetzung"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Gesundheit",
+    "also": ["Gesundheitswesen", "Healthcare"],
+    "short": "Der Sektor für Medikamente, Medizintechnik, Krankenhäuser und Versicherer. Er gilt als eher ruhig.",
+    "example": "Eine Studie zu einem neuen Mittel scheitert, und die Aktie einer kleinen Firma verliert an einem Tag 60 %. Große Hersteller verlieren vielleicht 4 %.",
+    "watch": "Der Sektor ist ruhig, einzelne Firmen sind es nicht. Zulassungen und Preisregeln der Politik machen große Sprünge.",
+    "related": ["Sektor", "Defensive Branchen"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Finanzen",
+    "also": ["Finanzwerte", "Financial", "Financials", "Financial Services"],
+    "short": "Der Sektor für Banken, Versicherer, Börsen und Zahlungsdienste.",
+    "example": "Eine Bank leiht sich Geld zu 2 % und verleiht es zu 5 %. Von den 3 Punkten dazwischen lebt sie.",
+    "watch": "Höhere Zinsen helfen Banken zuerst. Wenn danach Kunden ihre Kredite nicht mehr zahlen, dreht sich das um.",
+    "related": ["Sektor", "Leitzins", "Zyklische Branchen"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Basiskonsum",
+    "also": ["Consumer Defensive", "Consumer Staples", "Nicht-zyklischer Konsum"],
+    "short": "Der Sektor für alles, was man immer braucht: Lebensmittel, Getränke, Waschmittel, Supermärkte.",
+    "example": "In einer Flaute verkauft ein Hersteller von Zahnpasta vielleicht 1 % weniger, ein Autohersteller 20 %.",
+    "watch": "Sicher ist das Geschäft und nicht der Preis der Aktie. Auch hier kann man zu teuer kaufen.",
+    "related": ["Sektor", "Defensive Branchen", "Zyklischer Konsum"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Zyklischer Konsum",
+    "also": ["Consumer Cyclical", "Consumer Discretionary", "Nicht-Basiskonsum"],
+    "short": "Der Sektor für Dinge, die man sich gönnt, wenn das Geld reicht: Autos, Mode, Reisen, Möbel, Onlinehandel.",
+    "example": "Sparen Haushalte 100 € im Monat, fällt zuerst der neue Fernseher weg und nicht das Brot.",
+    "watch": "Achte auf Zahlen zum Einzelhandel und zum Arbeitsmarkt. Dort merkt man es zuerst.",
+    "related": ["Sektor", "Zyklische Branchen", "Basiskonsum", "Einzelhandelsumsätze"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Industrie",
+    "also": ["Industriewerte", "Industrials"],
+    "short": "Der Sektor für Maschinen, Flugzeuge, Bau, Transport und Rüstung.",
+    "example": "Ein Hersteller mit Aufträgen für zwei Jahre kann seinen Umsatz gut vorhersagen, einer mit Aufträgen für zwei Monate nicht.",
+    "watch": "Zölle und Rohstoffpreise schlagen hier direkt auf den Gewinn durch.",
+    "related": ["Sektor", "Zyklische Branchen", "Zoll"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Kommunikation",
+    "also": ["Kommunikationsdienste", "Communication Services"],
+    "short": "Der Sektor für Telefonnetze, Medien, Suchmaschinen und soziale Netzwerke.",
+    "example": "Zwei Welten in einem Sektor: ein Netzbetreiber mit 6 % Dividende und ein Netzwerk, das um 20 % im Jahr wächst.",
+    "watch": "Viele dieser Firmen leben von Werbung. In einer Flaute wird sie als Erstes gestrichen.",
+    "related": ["Sektor", "Branche"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Immobilien",
+    "also": ["Real Estate", "REIT"],
+    "short": "Der Sektor für Firmen, die Gebäude vermieten: Wohnungen, Büros, Lager, Rechenzentren.",
+    "example": "Kredit über 100 Millionen: Bei 2 % Zins kostet er 2 Millionen im Jahr, bei 5 % sind es 5 Millionen.",
+    "watch": "Diese Firmen haben immer viele Schulden. Steigende Zinsen treffen sie deshalb doppelt.",
+    "related": ["Sektor", "Leitzins", "Nettoverschuldung"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Energie",
+    "also": ["Energiewerte", "Energy"],
+    "short": "Der Sektor für Öl, Gas und alles, was damit zu tun hat. Der Kurs hängt vor allem am Ölpreis.",
+    "example": "Förderkosten 50 $ je Fass: Bei 60 $ bleiben 10 $, bei 80 $ bleiben 30 $. Der Preis steigt um ein Drittel, der Gewinn auf das Dreifache.",
+    "watch": "Der Hebel wirkt auch nach unten. Politik und Konflikte bewegen den Ölpreis über Nacht.",
+    "related": ["Sektor", "Zyklische Branchen"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Grundstoffe",
+    "also": ["Rohstoffe", "Basic Materials", "Materials"],
+    "short": "Der Sektor für Chemie, Metalle, Papier und Baustoffe. Er ist einer der kleinsten im US-Index.",
+    "example": "Ein Kupferförderer hat feste Kosten. Steigt der Kupferpreis um 10 %, steigt sein Gewinn leicht um 30 %.",
+    "watch": "Preise für Rohstoffe schwanken stark, und die Firmen können sie nicht selbst bestimmen.",
+    "related": ["Sektor", "Zyklische Branchen", "Energie"],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "term": "Versorger",
+    "also": ["Utilities", "Versorgerwerte"],
+    "short": "Der Sektor für Strom, Gas und Wasser. Der Gewinn ist gut vorhersehbar, das Wachstum klein.",
+    "example": "Eine typische Aktie zahlt 4 % Dividende und schwankt halb so viel wie der Markt.",
+    "watch": "Sie werden gern wie Anleihen gekauft. Steigen die Zinsen, verlieren sie ihren Reiz.",
+    "related": ["Sektor", "Defensive Branchen", "Dividendenrendite", "Leitzins"],
+    "lesson": "usa/elf-branchen"
+  }
+]

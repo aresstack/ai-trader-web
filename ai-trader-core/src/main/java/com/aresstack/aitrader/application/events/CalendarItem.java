@@ -1,0 +1,96 @@
+package com.aresstack.aitrader.application.events;
+
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
+/**
+ * One thing the calendar shows: a company's report, a dividend, an economic release with all its figures, a
+ * central bank meeting, an expiry day. What the sources list as many rows is one item here.
+ *
+ * @param id      identifier of the first entry; stays the same while the program runs, also when the date moves
+ * @param moment  when it happens in German time
+ * @param title   short name, e.g. "NVIDIA" or "US-Inflation"
+ * @param size    how much room it deserves
+ * @param score   finer order inside a size; higher counts more
+ * @param own     the own value it concerns; null when none
+ * @param entries the calendar's entries behind it, the telling one first
+ * @param topic   what the economic date means; null for companies and for titles nobody knows
+ * @param country country of an economic date in German; empty for companies
+ */
+public record CalendarItem(String id, Group group, GermanMoment moment, String title, Size size, double score, OwnValue own,
+                           List<CalendarEntry> entries, EconomicTopics.Topic topic, String country) {
+    /** What kind of date it is, as the user tells them apart. */
+    public enum Group {
+        REPORT("Quartalszahlen"), EX_DIVIDEND("Ex-Tag"), DIVIDEND_PAYMENT("Dividende wird gezahlt"), MEETING("Hauptversammlung"),
+        CENTRAL_BANK("Notenbank"), ECONOMY("Konjunktur"), POLITICS("Politik"), EXPIRY("Verfallstag"), HOLIDAY("Feiertag");
+
+        private final String label;
+
+        Group(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public boolean company() {
+            return this == REPORT || this == EX_DIVIDEND || this == DIVIDEND_PAYMENT || this == MEETING;
+        }
+    }
+
+    public enum Size {
+        LARGE, MEDIUM, SMALL
+    }
+
+    public CalendarItem {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(group, "group");
+        Objects.requireNonNull(moment, "moment");
+        Objects.requireNonNull(size, "size");
+        title = title == null ? "" : title;
+        country = country == null ? "" : country;
+        entries = List.copyOf(entries);
+        if (entries.isEmpty()) throw new IllegalArgumentException("an item needs an entry");
+    }
+
+    /** The entry that tells most: the report itself, the key figure of a release. */
+    public CalendarEntry entry() {
+        return entries.get(0);
+    }
+
+    public LocalDate day() {
+        return moment.day();
+    }
+
+    public boolean mine() {
+        return own != null;
+    }
+
+    /** Names the date over restarts and also after it moved, for files, reminders and whatever else is kept about it. */
+    public String key() {
+        EventSubject subject = entry().subject();
+        LocalDate first = entry().firstKnown().dated() ? entry().firstKnown().date() : day();
+        String who = subject.company() ? subject.display() : country + "-" + (topic == null ? title : topic.id());
+        return (group.name() + "-" + who + "-" + first).toLowerCase(Locale.ROOT).replaceAll("[^\\p{Alnum}-]+", "-");
+    }
+
+    /** The source derives the day from earlier years; the company has not announced it. */
+    public boolean estimated() {
+        return entry().status() == EventStatus.ESTIMATED;
+    }
+
+    /** The day was another one when the calendar first heard of it. */
+    public boolean moved() {
+        return entries.stream().anyMatch(CalendarEntry::rescheduled);
+    }
+
+    public boolean conflicting() {
+        return entries.stream().anyMatch(CalendarEntry::conflicting);
+    }
+}
