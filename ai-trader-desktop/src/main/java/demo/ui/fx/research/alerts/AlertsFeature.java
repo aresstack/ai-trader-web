@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.alerts.sources.OwnLists;
 import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.company.SecurityLookup;
@@ -18,8 +19,13 @@ import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.tools.data.NamedSecurities;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.plan.PlanAlarms;
+import com.aresstack.aitrader.application.trading.position.PositionSource;
+import com.aresstack.aitrader.application.trading.position.PracticePositions;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
@@ -47,6 +53,7 @@ import javafx.application.Platform;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
@@ -66,6 +73,8 @@ import java.util.concurrent.TimeoutException;
 public final class AlertsFeature {
     /** The last trades of a venue, or an answer of the windows, come within a moment or not at all; seconds. */
     private static final int PATIENCE = 5;
+    /** The depot tells of every new price; what lies in it changes far less often. */
+    private static final Duration LISTS = Duration.ofSeconds(1);
 
     private AlertsFeature() {
     }
@@ -85,13 +94,17 @@ public final class AlertsFeature {
         setup.services().provide(AlertSupplies.class, supplies);
         AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
                 () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class), () -> setup.services().find(PracticeDesk.class),
-                alert -> setup.services().find(PlanAlarms.class).flatMap(plans -> plans.plan(alert)).map(plan -> TradingActions.opening(context, plan.id())).orElse(null));
+                alert -> setup.services().find(PlanAlarms.class).flatMap(plans -> plans.plan(alert)).map(plan -> TradingActions.opening(context, plan.id())).orElse(null),
+                (window, list) -> Platform.runLater(() -> setup.services().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(desk -> show(desk, window, list))));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
         Path file = folder.resolve("alerts.json");
         AlertMarket market = AlertMarket.of(context.overview(), context.listingPreference(), listing -> lastTrade(context.timeAndSales(), listing));
         AlertDesk desk = new AlertDesk(supplies.kinds(), new JsonAlertStore(file), market, clock, setup.environment().worker());
         supplies.feed(desk);
+        OwnLists lists = lists(setup, supplies);
+        setup.services().provide(OwnLists.class, lists);
+        desk.lists(lists);
         // An executed order is worth knowing without having to ask for it; it stands in the list like any other alarm.
         boolean first = !Files.exists(file);
         if (first) desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
@@ -124,6 +137,20 @@ public final class AlertsFeature {
         setup.services().provide(PositionAlarms.class, positions);
         setup.services().provide(PositionOffers.class, offers(context, new PositionOffers(positions, desk, center::mention, places::chart, setup.environment().worker(), clock)));
         watch.start(() -> supplies.followOrders(desk));
+    }
+
+    /** The watchlist window shows this list from now on, as if the user had chosen it there. */
+    private static void show(FxWorkspace desk, String window, String list) {
+        desk.state().panel(window).map(PanelState::settings).filter(PanelSettings.WatchlistSettings.class::isInstance).map(PanelSettings.WatchlistSettings.class::cast)
+                .ifPresent(settings -> desk.execute(new WorkspaceCommand.ConfigureWatchlist(window, settings.withWatchlist(list))));
+    }
+
+    /** What an alarm can be for as a whole. */
+    private static OwnLists lists(ResearchSetup setup, AlertSupplies supplies) {
+        DesktopContext context = setup.context();
+        List<PositionSource> practice = supplies.practice().<PositionSource>map(PracticePositions::new).map(List::of).orElse(List.of());
+        return new OwnLists(context.watchlists(), Holdings.of(context.trading().data()), context.trading().data()::instrument, practice, supplies::links,
+                setup.environment().worker(), LISTS).start();
     }
 
     /** What stands behind an alarm that has gone off, asked from the features of the program that know. */

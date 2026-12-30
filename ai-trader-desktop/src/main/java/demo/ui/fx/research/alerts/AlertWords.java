@@ -16,6 +16,8 @@ import java.util.Objects;
 /** How an alarm stands, in the words the list, the watchlist and the advisors share. */
 final class AlertWords {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    /** So many securities of a list are named with how far they are. */
+    private static final int NEAREST = 5;
 
     private AlertWords() {
     }
@@ -73,12 +75,24 @@ final class AlertWords {
             if (over && !hit.detail().isEmpty()) lines.add(hit.detail());
         }
         if (view.state() == AlertView.State.WAITING) lines.add("Wartet: " + view.waiting());
+        if (!view.parts().isEmpty()) lines.addAll(nearest(view));
         if (view.state() == AlertView.State.PROPOSED) lines.add("Zählt erst, wenn du zustimmst");
         if (alert.repeating()) lines.add("Meldet jedes Mal");
         if (alert.until() != null) lines.add((view.state() == AlertView.State.EXPIRED ? "Galt bis " : "Gilt bis ") + until(alert, zone));
         if (!alert.note().isEmpty()) lines.add("Notiz: " + alert.note());
         lines.add(set(alert, now, zone));
         return String.join("\n", lines);
+    }
+
+    /** Of a whole list the securities that are nearest, and which ones are not being watched. */
+    private static List<String> nearest(AlertView view) {
+        List<String> lines = new ArrayList<>();
+        List<AlertView> near = view.parts().stream().filter(part -> part.distance() != null).limit(NEAREST).toList();
+        near.forEach(part -> lines.add(part.alert().name() + " " + part.distance().text()));
+        int rest = view.parts().size() - near.size();
+        if (!near.isEmpty() && rest > 0) lines.add("und " + rest + (rest == 1 ? " weiterer Wert" : " weitere Werte"));
+        if (view.state() == AlertView.State.ARMED && !view.waiting().isEmpty()) lines.add("Nicht alle werden beobachtet, " + view.waiting());
+        return lines;
     }
 
     /** The same in one line, for an advisor who speaks about the user instead of to them, with the price it follows. */

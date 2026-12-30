@@ -1,5 +1,6 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.application.alerts.sources.OwnLists;
 import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -11,6 +12,7 @@ import com.aresstack.aitrader.domain.alerts.conditions.AnalystCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.DateCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.InsiderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.KnockOutCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.ListCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ScreenerCondition;
@@ -22,6 +24,8 @@ import javafx.application.Platform;
 
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -40,6 +44,7 @@ final class AlertPlaces implements AlertNotices.Places {
     private final Supplier<Optional<EventViews>> events;
     private final Supplier<Optional<PracticeDesk>> practice;
     private final Function<Alert, Runnable> plans;
+    private final BiConsumer<String, String> watchlists;
 
     /**
      * @param offered  whether the program has a window of this kind
@@ -48,9 +53,11 @@ final class AlertPlaces implements AlertNotices.Places {
      * @param events   shows a certain date in the calendar
      * @param practice the practice accounts, where a position can be sold
      * @param plans    brings the trade plan on screen an alarm belongs to; null for one that belongs to none
+     * @param watchlists shows in a window, named first, the watchlist with this id
      */
     AlertPlaces(Executor worker, Predicate<PanelKind> offered, UnaryOperator<Instrument> subject, Supplier<Optional<AlertSearches>> searches,
-                Supplier<Optional<EventViews>> events, Supplier<Optional<PracticeDesk>> practice, Function<Alert, Runnable> plans) {
+                Supplier<Optional<EventViews>> events, Supplier<Optional<PracticeDesk>> practice, Function<Alert, Runnable> plans,
+                BiConsumer<String, String> watchlists) {
         this.worker = worker;
         this.offered = offered;
         this.subject = subject;
@@ -58,6 +65,7 @@ final class AlertPlaces implements AlertNotices.Places {
         this.events = events;
         this.practice = practice;
         this.plans = plans;
+        this.watchlists = watchlists;
     }
 
     @Override public Runnable of(Alert alert) {
@@ -70,6 +78,7 @@ final class AlertPlaces implements AlertNotices.Places {
 
     /** The window that shows what the alarm waited for; null where that is a chart. */
     Runnable window(Alert alert) {
+        if (alert.condition() instanceof ListCondition whole) return list(whole.list());
         if (alert.condition() instanceof ScreenerCondition search && searches.get().isPresent()) {
             return () -> worker.execute(() -> searches.get().ifPresent(found -> found.open(search.profile())));
         }
@@ -110,6 +119,13 @@ final class AlertPlaces implements AlertNotices.Places {
                 })));
     }
 
+    /** A list an alarm is for as a whole: the depot, or a watchlist; null while there is no window for it. */
+    private Runnable list(String list) {
+        boolean depot = list.equals(OwnLists.DEPOT) || list.equals(OwnLists.UNDERLYINGS);
+        if (depot) return offered.test(PanelKind.PORTFOLIO) ? open(PanelKind.PORTFOLIO, null) : null;
+        return offered.test(PanelKind.WATCHLIST) ? open(PanelKind.WATCHLIST, null, window -> watchlists.accept(window, list)) : null;
+    }
+
     /** The chart of a security; null without one. */
     Runnable chart(Instrument instrument) {
         return instrument == null ? null : open(PanelKind.CHART, instrument);
@@ -130,9 +146,14 @@ final class AlertPlaces implements AlertNotices.Places {
 
     /** Opening waits for the window, so it never happens on the thread that draws it. */
     private Runnable open(PanelKind kind, Instrument instrument) {
+        return open(kind, instrument, window -> { });
+    }
+
+    /** @param opened is told which window it is */
+    private Runnable open(PanelKind kind, Instrument instrument, Consumer<String> opened) {
         return () -> worker.execute(() -> {
             try {
-                Stagehand.get().open(kind, instrument);
+                opened.accept(Stagehand.get().open(kind, instrument));
             } catch (RuntimeException unopened) {
                 LOG.log(System.Logger.Level.WARNING, "Fenster „" + kind.label() + "“ nicht geöffnet", unopened);
             }

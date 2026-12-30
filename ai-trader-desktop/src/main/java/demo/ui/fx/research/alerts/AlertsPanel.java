@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrum
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.conditions.ListCondition;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.notify.NoticeCenter;
@@ -251,7 +252,7 @@ final class AlertsPanel implements WorkspacePanel {
         // Several alarms can wait for the same security, and one about all shares or a date has none at all.
         ListPick.in(table, workspace, row -> transfer(row.alert()).orElse(null)).by(row -> row.id).everyRow().does(this::pick);
         table.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.DELETE) undo.remove(ids(selected()));
+            if (event.getCode() == KeyCode.DELETE) remove(selected());
             else if (event.getCode() == KeyCode.SPACE) selected().forEach(this::toggle);
             else return;
             event.consume();
@@ -305,7 +306,7 @@ final class AlertsPanel implements WorkspacePanel {
     }
 
     private static String name(AlertView view) {
-        return view.alert().instrument() == null ? "Alle Werte" : view.alert().name();
+        return view.alert().name().isEmpty() ? "Alle Werte" : view.alert().name();
     }
 
     /** What it waits for and why it was set. */
@@ -525,9 +526,13 @@ final class AlertsPanel implements WorkspacePanel {
             case WATCHED -> view.state() == AlertView.State.ARMED || view.state() == AlertView.State.WAITING;
             case GONE_OFF -> view.state() == AlertView.State.FRESH || view.state() == AlertView.State.DONE
                     || view.alert().repeating() && view.alert().last() != null;
-            // An alarm on a warrant is one on its share as well.
-            case FOCUS -> view.alert().instrument() != null && subject(view.alert().instrument()).equals(subject(focus.instrument()));
+            // An alarm on a warrant is one on its share as well, and one for a whole list is one on each of its securities.
+            case FOCUS -> aboutFocus(view.alert()) || view.parts().stream().map(AlertView::alert).anyMatch(this::aboutFocus);
         };
+    }
+
+    private boolean aboutFocus(Alert alert) {
+        return alert.instrument() != null && subject(alert.instrument()).equals(subject(focus.instrument()));
     }
 
     private String subject(Instrument instrument) {
@@ -595,7 +600,7 @@ final class AlertsPanel implements WorkspacePanel {
 
     @Override public List<MenuItem> options() {
         MenuItem seen = item("Alle gesehen", desk::allSeen);
-        seen.setDisable(desk.all().stream().noneMatch(Alert::unseen));
+        seen.setDisable(desk.unseen().isEmpty());
         List<String> done = desk.views().stream().filter(view -> view.state() == AlertView.State.DONE || view.state() == AlertView.State.EXPIRED)
                 .map(view -> view.alert().id()).toList();
         MenuItem clear = item("Erledigte löschen", () -> undo.remove(done));
@@ -639,8 +644,14 @@ final class AlertsPanel implements WorkspacePanel {
         }
         if (chosen.size() == 1) {
             Row row = chosen.getFirst();
+            Alert whole = desk.find(row.alert().partOf()).orElse(null);
             if (places.of(row.alert()) != null) items.add(item("Zeigen", () -> open(row)));
-            items.add(item("Ändern …", () -> actions.change(table, menu.getAnchorX(), menu.getAnchorY(), row.alert())));
+            items.add(item(whole == null ? "Ändern …" : "Alarm für „" + list(whole) + "“ ändern …",
+                    () -> actions.change(table, menu.getAnchorX(), menu.getAnchorY(), row.alert())));
+            if (whole != null) {
+                items.add(item("Alarm für „" + list(whole) + "“ löschen", () -> undo.remove(List.of(whole.id()))));
+                return items;
+            }
         }
         boolean watched = states.contains(AlertView.State.ARMED) || states.contains(AlertView.State.WAITING);
         if (watched) items.add(item("Ausschalten", () -> {
@@ -649,8 +660,18 @@ final class AlertsPanel implements WorkspacePanel {
         }));
         else if (!states.contains(AlertView.State.PROPOSED)) items.add(item("Einschalten", () -> chosen.forEach(row -> desk.arm(row.id))));
         if (chosen.size() == 1) trigger.apply(chosen.getFirst().view()).ifPresent(run -> items.add(item("Jetzt auslösen (Demo)", run)));
-        items.add(item(chosen.size() == 1 ? "Löschen" : chosen.size() + " Alarme löschen", () -> undo.remove(ids(chosen))));
+        items.add(item(chosen.size() == 1 ? "Löschen" : chosen.size() + " Alarme löschen", () -> remove(chosen)));
         return items;
+    }
+
+    private static String list(Alert whole) {
+        return ((ListCondition) whole.condition()).name();
+    }
+
+    /** What one security of a list has reported goes with being seen; the alarm for the list stays. */
+    private void remove(List<Row> chosen) {
+        undo.remove(ids(chosen.stream().filter(row -> row.alert().partOf().isEmpty()).toList()));
+        chosen.stream().filter(row -> !row.alert().partOf().isEmpty()).forEach(row -> desk.seen(row.id));
     }
 
     private static void each(List<Row> rows, AlertView.State state, Consumer<String> change) {
