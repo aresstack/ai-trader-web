@@ -34,8 +34,12 @@ final class ReplayRemarks {
         this.moment = given.moment();
     }
 
-    /** @param factor turns the course's prices into the ones shown */
-    static List<String> of(ReplayCase given, CourseFigures figures, ReplayCosts costs, ReplayResult result, double factor) {
+    /**
+     * @param factor turns the course's prices into the ones shown
+     * @param offers what became of the warrants to choose from; empty in all other exercises
+     * @param chosen id of the user's answer
+     */
+    static List<String> of(ReplayCase given, CourseFigures figures, ReplayCosts costs, ReplayResult result, double factor, List<OfferCourse> offers, String chosen) {
         ReplayRemarks remarks = new ReplayRemarks(given, figures, costs, result, factor);
         return switch (given.exercise()) {
             case FALLING_KNIFE -> List.of(remarks.knife(), remarks.trade());
@@ -43,11 +47,12 @@ final class ReplayRemarks {
             case STOP -> List.of(remarks.whereTheStopLay(), remarks.whatTheStopDid());
             case SELLING -> List.of(remarks.trade(), remarks.followingStop());
             case TREND, PATTERN -> List.of(given.hint(), remarks.whatCame());
+            case WARRANT -> OfferRemarks.of(given, figures, offers, chosen);
         };
     }
 
     /** Whether the decision was right, in the words one would say it. */
-    static String verdict(ReplayCase given, ReplayResult result) {
+    static String verdict(ReplayCase given, CourseFigures figures, ReplayResult result, List<OfferCourse> offers, String chosen) {
         boolean right = result.right();
         return switch (given.exercise().play()) {
             case TRADE -> result.bought() ? right ? "Gut gekauft" : "Der Kauf ging schief" : right ? "Richtig ausgelassen" : "Chance verpasst";
@@ -59,6 +64,7 @@ final class ReplayRemarks {
             };
             case NAME -> given.choices().stream().filter(choice -> choice.id().equals(given.answer())).map(ReplayChoice::label).findFirst()
                     .map(label -> (right ? "Richtig: " : "Richtig wäre: ") + label).orElse(right ? "Richtig" : "Nicht richtig");
+            case PICK -> OfferRemarks.verdict(given, figures, offers, chosen);
         };
     }
 

@@ -8,6 +8,10 @@ import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.port.AccessKeyVault;
 import demo.ui.fx.assistant.ModelSettings;
+import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.CreditAccess;
+import demo.ui.fx.setup.access.KeePassAccess;
+import demo.ui.fx.setup.access.TestVault;
 import demo.ui.fx.tool.AssistantTool;
 import demo.ui.fx.ui.KeyPage;
 import javafx.application.Platform;
@@ -15,20 +19,15 @@ import javafx.css.PseudoClass;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
-import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -50,11 +49,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The credit at OpenRouter stands where the settings button was: a dash until the key for it is set up, then the
- * amount, which opens the page to buy more; gone when another service is chosen. The settings are an entry of
+ * The credit at OpenRouter stands where the settings button was: a dash until the key for it is set up, which a
+ * click leads to, then the amount, which opens the page to buy more; gone when another service is chosen. The settings are an entry of
  * the options menu, whose entries carry their signs. The keys are synthetic and nothing leaves the machine.
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
@@ -86,6 +86,12 @@ class AdvisorCreditTest {
         settings.creditsFrom((address, key) -> key.isEmpty() ? Reading.of(State.NO_KEY)
                 : key.equals(MANAGEMENT) ? new Reading(State.KNOWN, 100.5, 25.75) : Reading.of(State.NOT_ALLOWED));
         KeyPage.openWith(opened::set);
+        CreditAccess access = new CreditAccess(settings);
+        Accesses accesses = new Accesses(new KeePassAccess(new TestVault().coupling()),
+                List.of(new Accesses.Group(Accesses.ADVISORS, "Berater", List.of(access))), Runnable::run);
+        AtomicReference<String> setUp = new AtomicReference<>();
+        accesses.openWith((owner, id) -> setUp.set(id));
+        Accesses.use(accesses);
         try {
             onFx(() -> {
                 AdvisorDesk desk = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
@@ -126,28 +132,18 @@ class AdvisorCreditTest {
                 // Without the key a click leads to where it is set up, not to the shop.
                 click(credit);
                 assertNull(opened.get());
-                DialogPane dialog = dialog();
-                Button ok = (Button) dialog.lookupButton(ButtonType.OK);
-                assertTrue(ok.isDisabled(), "nothing to store yet");
-                Event.fireEvent(dialog.lookup("#credit-key-page"), new javafx.event.ActionEvent());
-                assertEquals(OpenRouterCredits.KEY_PAGE, opened.getAndSet(null));
-
-                // The key the models are asked with is noticed and not kept.
-                ((TextField) dialog.lookup("#credit-key")).setText("synthetic-model-key");
-                ok.fire();
+                assertEquals(CreditAccess.ID, setUp.getAndSet(null));
+                assertEquals(OpenRouterCredits.KEY_PAGE, access.offer().pages().getFirst().address());
                 return null;
             });
-            await(() -> ((Label) dialog().lookup("#credit-key-status")).getText().contains("Billing: Read Only"));
+            // The key the models are asked with is noticed and not kept.
+            assertTrue(assertThrows(IllegalStateException.class, () -> access.enter("synthetic-model-key", () -> { }))
+                    .getMessage().contains("Billing: Read Only"));
             assertFalse(entries.containsKey(ModelSettings.CREDIT_ENTRY));
-            onFx(() -> {
-                ((TextField) dialog().lookup("#credit-key")).setText(" " + MANAGEMENT + " ");
-                ((Button) dialog().lookupButton(ButtonType.OK)).fire();
-                return null;
-            });
+            access.enter(" " + MANAGEMENT + " ", () -> { });
             awaitText("74,75 $");
             assertEquals(MANAGEMENT, entries.get(ModelSettings.CREDIT_ENTRY), "the key lives in KeePass");
             onFx(() -> {
-                assertNull(dialog(), "the dialog closes once the key is kept");
                 size();
                 Label credit = credit();
                 assertFalse(credit.getStyleClass().contains("missing"));
@@ -185,18 +181,12 @@ class AdvisorCreditTest {
             });
         } finally {
             KeyPage.openWith(null);
+            Accesses.use(null);
         }
     }
 
     private Label credit() {
         return (Label) root.lookup("#advisor-credit");
-    }
-
-    /** The pane of the dialog that is open besides the test's window, or null. */
-    private DialogPane dialog() {
-        return Window.getWindows().stream().filter(window -> window != stage && window.isShowing())
-                .map(window -> window.getScene().getRoot()).filter(DialogPane.class::isInstance)
-                .map(DialogPane.class::cast).findFirst().orElse(null);
     }
 
     private void awaitText(String text) throws Exception {

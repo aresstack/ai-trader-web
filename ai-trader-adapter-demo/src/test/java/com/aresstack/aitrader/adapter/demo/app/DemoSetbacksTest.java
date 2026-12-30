@@ -76,7 +76,8 @@ class DemoSetbacksTest {
         assertEquals(LocalDate.of(2026, 3, 16), stories.getFirst().day());
         assertNotEquals(CauseKind.REPORT, kind(stories.getFirst()));
         DemoSetbacks early = new DemoSetbacks(Clock.fixed(Instant.parse("2026-03-16T05:00:00Z"), ZoneId.of("UTC")));
-        assertTrue(early.about(company.isin(), NOW.minusSeconds(5 * 86_400), NOW).isEmpty(), "nothing is known before it was reported");
+        assertEquals(List.of(LocalDate.of(2026, 3, 13)), early.about(company.isin(), NOW.minusSeconds(5 * 86_400), NOW).stream().map(DemoSetbacks.Story::day).toList(),
+                "nothing is known before it was reported: until the opening the last trading day is the one of the fall");
     }
 
     @Test void aStoryIsFoundAgainByItsId() {

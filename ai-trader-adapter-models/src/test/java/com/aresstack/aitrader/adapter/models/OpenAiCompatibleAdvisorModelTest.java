@@ -136,6 +136,36 @@ class OpenAiCompatibleAdvisorModelTest {
     }
 
     @Test
+    void aTopicTheModelOpensBringsItsToolsAlongAndCostsNoneOfItsRounds() {
+        // Ten times looking up is the most; opening the topic before does not count.
+        answers.add(calls("tools_open", "{\\\"topics\\\":\\\"chart\\\"}"));
+        for (int i = 0; i < 10; i++) answers.add(calls("chart_draw", "{}"));
+        answers.add("data: {\"choices\":[{\"delta\":{\"content\":\"Gezeichnet.\"}}]}\n\ndata: [DONE]\n\n");
+        var toolbox = new com.aresstack.aitrader.application.tools.DeskToolbox()
+                .topic(com.aresstack.aitrader.application.tools.ToolTopic.of("chart", "draw into a chart", "Im Chart erklärst du am Bild."))
+                .register(DeskTool.of("view_read", "Reads a window.", arguments -> DeskToolResult.text("")))
+                .register(DeskTool.of("chart_draw", "Draws.", arguments -> DeskToolResult.text("Die Linie steht.")));
+        var choice = new com.aresstack.aitrader.application.advisors.AdvisorTools(() -> toolbox, tool -> true);
+        AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> new Access(base, "alpha/fast", KEY), choice::offer, null);
+
+        String text = model.reply(new AdvisorModel.Request("test", "Lies mit view_read.", List.of(new AdvisorModel.Turn(true, "Hallo"))), piece -> { }, () -> false);
+
+        assertEquals("Gezeichnet.", text);
+        assertEquals(12, bodies.size());
+        assertFalse(bodies.get(0).contains("\"name\":\"chart_draw\""), bodies.get(0));
+        assertTrue(bodies.get(0).contains("chart: draw into a chart") && bodies.get(0).contains("tools_open öffnet weitere"), bodies.get(0));
+        assertTrue(bodies.get(1).contains("\"name\":\"chart_draw\"") && bodies.get(1).contains("Im Chart erklärst du am Bild."), bodies.get(1));
+        assertTrue(bodies.get(2).contains("Die Linie steht."), bodies.get(2));
+        assertTrue(bodies.get(10).contains("\"name\":\"tools_open\",\"description\""), bodies.get(10));
+        assertFalse(bodies.get(11).contains("\"description\""), "after ten rounds the model has to speak: " + bodies.get(11));
+    }
+
+    private static String calls(String tool, String arguments) {
+        return "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_" + System.nanoTime() + "\",\"type\":\"function\",\"function\":{\"name\":\""
+                + tool + "\",\"arguments\":\"" + arguments + "\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n";
+    }
+
+    @Test
     void aListOfStepsReachesTheToolAsItsEntries() {
         answers.add("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\","
                 + "\"function\":{\"name\":\"view_steps\",\"arguments\":\"{\\\"steps\\\":[{\\\"say\\\":\\\"Hier.\\\",\\\"user\\\":true,"
@@ -168,7 +198,7 @@ class OpenAiCompatibleAdvisorModelTest {
                 () -> model.reply(new AdvisorModel.Request("handel", "Brief", List.of(new AdvisorModel.Turn(true, "Hallo"))),
                         piece -> { }, () -> false));
 
-        assertEquals("Der Dienst lehnt den Schlüssel ab. Prüfe den Eintrag in KeePass.", failure.getMessage());
+        assertEquals("Der Dienst lehnt den Schlüssel ab. Einen neuen fügst du in den Einstellungen unter „Zugänge“ ein.", failure.getMessage());
     }
 
     @Test

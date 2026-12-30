@@ -31,6 +31,9 @@ setup.views().panel(PanelKind.TODAY, (state, context, workspace) -> new TodayPan
 Erst damit erscheint es im Menü, in den Tastenkombinationen und bei den Beratern (`ResearchPanels.offered`). Vorher
 gibt es keinen Weg zu einem leeren Fenster. Wirft `install`, bleibt nur dieses Feature aus.
 
+`install` läuft vor dem ersten Bild auf dem JavaFX-Thread. Lange Arbeit (viele Dateien lesen, eine Datenbank öffnen, etwas
+aus dem Netz holen) gehört auf `setup.environment().worker()`; was jeder Start braucht, beginnt schon `EarlyStart`.
+
 Daten liegen unter `setup.folder("<name>")` und werden mit `VersionedJsonFile` geschrieben. Sie sind damit von selbst Teil
 der [täglichen Sicherung](sicherung.md); was das Programm jederzeit wieder laden kann, kommt in den Unterordner `cache` und
 bleibt draußen. Eine Datenbank, die offen bleibt, meldet sich bei `LiveFiles` an. Die Uhrzeit kommt aus
@@ -86,10 +89,16 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.news.NewsInGerman`**: fremde Überschriften auf Deutsch. `shown(headline)` zeigt die gespeicherte
   Übersetzung oder das Original, `wish(…)` bittet um die sichtbaren, `onChange(…)` meldet sie
   ([Nachrichten auf Deutsch](nachrichten-auf-deutsch.md)). Kein Fenster übersetzt selbst.
+- **`application.watchlist.WatchHints`**: der eine Grund, warum ein Wert der Watchlist heute einen Blick verdient. Wer
+  etwas weiß (Alarm, Termin, Idee, Verfall), meldet eine `Source` an; die Liste zeigt je Wert den dringendsten Hinweis,
+  und ein Klick darauf führt in das Fenster dazu ([Watchlist](../oberflaeche/watchlist.md)).
 - **`application.evidence.Evidence`**: wie oft ein Muster, ein Signal oder ein Rücksetzer in der Vergangenheit recht hatte, mit
   Fallzahl und Vergleich. Kein Fenster nennt eine eigene Quote oder gibt die Lesart aus dem Lehrbuch als Tatsache aus. Die
   fertige Karte öffnet `EvidenceCard.menuItem(context.research(), owner, subjectId, isin)`, alles Weitere steht unter
   [Trefferquoten](../domain/trefferquoten.md).
+- **`demo.ui.fx.setup.access.AccessHint`**: der eine Satz, wenn dem Fenster ein Zugang fehlt, mit dem Klick, der hilft:
+  `AccessHint.of("comdirect", "Der Screener sucht bei comdirect.").then(this::refresh)`
+  ([Zugänge](../zugangsdaten.md)). Kein Fenster baut einen eigenen Anmeldeknopf oder Schlüsseldialog.
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon der [Trading-Schule](trading-schule.md); ruht die Maus auf dem Feld, zeigt eine kleine Karte
   sie, und „Mehr“ darin öffnet den ganzen Eintrag. Spaltentitel (`TableColumns`), die das Lexikon kennt, tun das von selbst.

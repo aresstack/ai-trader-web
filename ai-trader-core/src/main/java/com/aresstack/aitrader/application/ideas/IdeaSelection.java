@@ -30,14 +30,15 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Decides which candidates become ideas, in stages, the same way for every source and every author:
  *
  * <ol>
  *   <li>everything found about one security in one direction is put together;</li>
- *   <li>hard exclusions: too little traded, a penny stock, a quarterly report within two trading days, too wide a
- *       gap between bid and ask, a chance below twice the risk;</li>
+ *   <li>hard exclusions: a rule that has clearly lost money so far, too little traded, a penny stock, a quarterly
+ *       report within two trading days, too wide a gap between bid and ask, a chance below twice the risk;</li>
  *   <li>points: reasons of different origin count fully, further ones of the same origin half; a measured
  *       advantage adds, objections subtract;</li>
  *   <li>at most {@value #MOST} ideas, at most {@value #PER_SECTOR} of one branch.</li>
@@ -113,9 +114,27 @@ public final class IdeaSelection {
         }
 
         private Optional<Candidate> strongest(Context context, Candidate.Role role) {
-            return parts.stream().filter(part -> part.role() == role && !context.weights().apply(part.source()).off()
-                            && context.preferences().horizons().contains(part.horizon()))
+            return able(context, role).filter(part -> !loses(part, context))
                     .max(Comparator.comparingDouble(part -> part.points() * context.weights().apply(part.source()).factor()));
+        }
+
+        boolean able(Context context) {
+            return lead(context).isPresent() || watched(context).isPresent();
+        }
+
+        private Stream<Candidate> able(Context context, Candidate.Role role) {
+            return parts.stream().filter(part -> part.role() == role && !context.weights().apply(part.source()).off()
+                    && context.preferences().horizons().contains(part.horizon()));
+        }
+
+        /** A rule that has clearly lost money carries nothing, unless the user insists on its source. */
+        private static boolean loses(Candidate part, Context context) {
+            return part.record() != null && part.record().losing() && !context.weights().apply(part.source()).insisted();
+        }
+
+        /** The rule that would have carried an idea if it had not lost money so far. */
+        Optional<Candidate> losing(Context context) {
+            return able(context, Candidate.Role.LEAD).filter(part -> loses(part, context)).max(Comparator.comparingInt(Candidate::points));
         }
 
         /** A first impression, for the choice of the few that are looked at closely. */
@@ -150,9 +169,10 @@ public final class IdeaSelection {
 
     /** The drafts worth a closer look, best first: those with a lead, and those that wait for a price. */
     public static List<Draft> shortlist(Collection<Draft> drafts, Context context, int most) {
-        return drafts.stream().filter(draft -> draft.lead(context).isPresent() || draft.watched(context).isPresent())
-                .sorted(Comparator.comparingInt((Draft draft) -> draft.impression(context)).reversed().thenComparing(draft -> draft.security().name()))
-                .limit(most).toList();
+        Comparator<Draft> best = Comparator.comparingInt((Draft draft) -> draft.impression(context)).reversed().thenComparing(draft -> draft.security().name());
+        // Those of a losing rule come last; they are looked at only to say why they are not proposed.
+        return drafts.stream().filter(draft -> draft.able(context) || draft.losing(context).isPresent())
+                .sorted(Comparator.comparing((Draft draft) -> !draft.able(context)).thenComparing(best)).limit(most).toList();
     }
 
     /** Stages two and three for one security. */
@@ -163,7 +183,15 @@ public final class IdeaSelection {
         List<String> checks = new ArrayList<>();
         Optional<RefusedIdea> refusal = basics(security, stock, context, checks, sources);
         if (refusal.isPresent()) return Decision.no(refusal.get(), null);
-        if (lead.isEmpty()) return Decision.no(new RefusedIdea(security, "Noch nicht so weit", "", sources), waiting(draft, stock, context));
+        if (lead.isEmpty()) {
+            Optional<Candidate> losing = draft.watched(context).isPresent() ? Optional.empty() : draft.losing(context);
+            if (losing.isPresent()) {
+                TrackRecord record = losing.get().record();
+                return refuse(security, "Hat bisher Geld gekostet", context.sourceName().apply(losing.get().source()) + ": in " + IdeaText.number(record.cases(), 0)
+                        + " früheren Fällen im Mittel " + IdeaText.percent(record.mean()) + " nach Kosten", sources);
+            }
+            return Decision.no(new RefusedIdea(security, "Noch nicht so weit", "", sources), waiting(draft, stock, context));
+        }
 
         BigDecimal price = stock.price().orElseThrow();
         Candidate carrier = lead.get();
@@ -208,7 +236,7 @@ public final class IdeaSelection {
         checks.add(spread.isPresent() ? "Geld und Brief liegen " + IdeaText.number(spread.getAsDouble(), 2) + " % auseinander"
                 : "Geld- und Briefkurs gerade nicht bekannt");
 
-        List<IdeaReason> objections = objections(draft, dates, today, levels);
+        List<IdeaReason> objections = objections(draft, dates, today, levels, carrier.record());
         List<ScoreLine> score = score(draft, carrier.record(), levels, objections, context);
         int points = score.stream().mapToInt(ScoreLine::points).sum();
         if (points < ENOUGH_POINTS) {
@@ -307,7 +335,8 @@ public final class IdeaSelection {
         return List.copyOf(ids);
     }
 
-    private static List<IdeaReason> objections(Draft draft, IdeaFacts.Dates dates, LocalDate today, PriceLevels levels) {
+    /** @param record the measurement of the rule that carries the idea; its points are counted on their own */
+    private static List<IdeaReason> objections(Draft draft, IdeaFacts.Dates dates, LocalDate today, PriceLevels levels, TrackRecord record) {
         List<IdeaReason> all = new ArrayList<>();
         for (Candidate part : draft.parts) {
             for (IdeaReason objection : part.objections()) {
@@ -324,6 +353,8 @@ public final class IdeaSelection {
                     + " entfernt, der Kurs schwankt stark.", "Stopp und Einstieg dieser Idee", 4));
         }
         all.sort(Comparator.comparingInt(IdeaReason::points).reversed());
+        boolean weighty = record != null && record.enough() && record.mean() <= 0;
+        all.add(weighty ? 0 : all.size(), new IdeaReason("messung", ReasonOrigin.CHART, IdeaText.doubt(record), IdeaText.sentence(record), 0));
         return all;
     }
 

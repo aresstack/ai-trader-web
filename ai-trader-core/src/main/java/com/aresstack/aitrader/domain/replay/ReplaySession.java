@@ -24,6 +24,7 @@ import java.util.Objects;
  *       made money, or lost with the stop no further away than three usual daily ranges</li>
  *   <li>selling: the price ended no higher than the user sold, or, held to the end, no lower than it began</li>
  *   <li>a question: the right answer</li>
+ *   <li>a warrant: the one that keeps the rules of thumb, whatever became of it</li>
  * </ul>
  */
 public final class ReplaySession {
@@ -38,6 +39,8 @@ public final class ReplaySession {
 
     /** A stop further away than this many usual daily ranges protects nothing. */
     static final double WIDE_STOP = 3;
+    /** Trading days until a price is thought to be reached, when it is told what a warrant would be worth there. */
+    private static final int AHEAD = 10;
     /** The proposals: two usual daily ranges below, twice that above. */
     private static final double PROPOSED_RANGES = 2, PROPOSED_REWARD = 2;
 
@@ -50,6 +53,7 @@ public final class ReplaySession {
     private final CourseFigures figures;
     private final double factor;
     private final double usualVolume;
+    private final List<SeenWarrant> offers;
     private int now;
     private Phase phase = Phase.ASKING;
     private double stop = Double.NaN;
@@ -79,6 +83,7 @@ public final class ReplaySession {
         this.figures = CourseFigures.of(given.course().bars());
         this.now = given.moment();
         this.factor = 100 / figures.close(now);
+        this.offers = given.offers().stream().map(offer -> offer.seen(figures, now)).toList();
         double sum = 0;
         for (int i = given.from(); i <= now; i++) sum += figures.volume(i);
         this.usualVolume = sum / (now - given.from() + 1);
@@ -93,7 +98,7 @@ public final class ReplaySession {
                 stopToday = stop;
                 for (int i = given.bought() + 1; i <= now; i++) best = Math.max(best, price(figures.high(i)));
             }
-            case NAME -> { }
+            case NAME, PICK -> { }
         }
     }
 
@@ -113,7 +118,7 @@ public final class ReplaySession {
 
     /** Buys at the close that can be seen. In the exercise on stops the days then run by themselves. */
     public void buy() {
-        if (phase != Phase.ASKING || given.exercise().play() == Play.NAME) return;
+        if (phase != Phase.ASKING || given.exercise().play() == Play.NAME || given.exercise().play() == Play.PICK) return;
         enter(now, price(figures.close(now)), stop);
         if (given.exercise().play() == Play.STOP) while (!over()) next();
     }
@@ -123,11 +128,17 @@ public final class ReplaySession {
         if (phase == Phase.ASKING && given.exercise().play() == Play.TRADE) end(Ending.LEFT, Double.NaN);
     }
 
-    /** Gives one of the offered answers; the case is over. */
+    /** Gives one of the offered answers; the case is over. A warrant is bought at once and sold on the last day. */
     public void answer(String choiceId) {
         if (phase != Phase.ASKING || given.choices().stream().noneMatch(choice -> choice.id().equals(choiceId))) return;
         chosen = choiceId;
-        end(Ending.ANSWERED, Double.NaN);
+        if (given.exercise().play() == Play.PICK) {
+            enter(now, price(figures.close(now)), Double.NaN);
+            now = given.end();
+            end(Ending.LAST_DAY, price(figures.close(now)));
+        } else {
+            end(Ending.ANSWERED, Double.NaN);
+        }
     }
 
     public void sell() {
@@ -137,14 +148,14 @@ public final class ReplaySession {
     /** Puts the stop at this price, but always below the last one. */
     public void moveStop(double price) {
         if (over() || Double.isNaN(stop) || !(price > 0)) return;
-        stop = Math.min(price, price(figures.close(now)) * 0.997);
+        stop = Math.min(price, price(figures.close(now)) * ReplaySnapshot.BELOW);
         moved = true;
     }
 
     /** Puts the target at this price, but always above the last one. */
     public void moveTarget(double price) {
         if (over() || Double.isNaN(target) || !(price > 0)) return;
-        target = Math.max(price, price(figures.close(now)) * 1.003);
+        target = Math.max(price, price(figures.close(now)) * ReplaySnapshot.ABOVE);
         moved = true;
     }
 
@@ -208,21 +219,27 @@ public final class ReplaySession {
         phase = Phase.OVER;
         double last = price(figures.close(given.end()));
         boolean bought = boughtAt >= 0;
-        double percent = bought ? costs.result(entry, exit) : 0;
+        List<OfferCourse> courses = OfferCourse.of(given, figures, costs);
+        OfferCourse own = courses.stream().filter(course -> course.id().equals(chosen)).findFirst().orElse(null);
+        double percent = own != null ? own.percent() : bought ? costs.result(entry, exit) : 0;
         double risked = bought ? (entry - firstStop) / entry * 100 : Double.NaN;
-        double held = given.exercise().trades() ? costs.result(bought && given.exercise().play() == Play.HOLD ? entry : 100, last) : Double.NaN;
+        double held = given.exercise().trades() ? costs.result(bought && given.exercise().play() == Play.HOLD ? entry : 100, last)
+                : courses.stream().filter(course -> course.id().equals(given.answer())).mapToDouble(OfferCourse::percent).findFirst().orElse(Double.NaN);
         double range = bought ? price(figures.usualRange(boughtAt)) : Double.NaN;
         double stopRange = bought ? (entry - firstStop) / range : Double.NaN;
         boolean right = switch (given.exercise().play()) {
             case TRADE -> bought ? percent > 0 : held <= 0;
             case STOP -> stopRight(ending == Ending.STOPPED, exit, last, percent, stopRange);
             case HOLD -> sellingRight(now, exit, last);
-            case NAME -> chosen.equals(given.answer());
+            case NAME, PICK -> chosen.equals(given.answer());
         };
-        double[] chance = chance(last, range);
+        double[] chance = own == null ? chance(last, range)
+                : new double[] {courses.stream().mapToDouble(OfferCourse::percent).average().orElse(0), 1.0 / courses.size()};
+        double most = own != null ? own.percents().stream().mapToDouble(Double::doubleValue).max().orElse(0) : (best / entry - 1) * 100;
         ReplayResult result = new ReplayResult(ending, percent, bought ? percent / risked : Double.NaN, bought ? boughtAt - given.moment() : 0,
-                entry, now - given.moment(), exit, held, chance[0], right, chance[1], bought ? (best / entry - 1) * 100 : 0,
-                (last / (bought ? exit : price(figures.close(now))) - 1) * 100, stopRange, lowered);
+                entry, now - given.moment(), exit, held, chance[0], right, chance[1], bought ? Math.max(0, most) : 0,
+                (last / (bought ? exit : price(figures.close(now))) - 1) * 100, stopRange, lowered,
+                own == null || own.broken().isEmpty() ? null : own.broken().get(0));
         List<LocalDate> days = new ArrayList<>();
         for (int i = given.from(); i <= given.end(); i++) days.add(given.course().bar(i).day());
         LocalDate earliest = given.day().minusDays(14), latest = given.course().bar(given.end()).day();
@@ -232,8 +249,14 @@ public final class ReplaySession {
         reveal = new ReplayReveal(result, given.course().id(), given.course().name(), given.course().market(), given.course().invented(), days,
                 figures.close(given.moment()), market, happenings,
                 given.choices().stream().filter(choice -> choice.id().equals(given.answer())).findFirst().orElse(null),
-                bought ? ReplayWarrant.of(figures, boughtAt, now, entry, exit, given.exercise().days(), costs) : null,
-                ReplayRemarks.verdict(given, result), ReplayRemarks.of(given, figures, costs, result, factor));
+                bought && own == null ? warrant(now, exit) : null, courses,
+                ReplayRemarks.verdict(given, figures, result, courses, chosen), ReplayRemarks.of(given, figures, costs, result, factor, courses, chosen));
+    }
+
+    /** The user's trade made with a warrant, as it stands on a day with the share at this price. */
+    private ReplayWarrant warrant(int day, double share) {
+        boolean bought = boughtAt >= 0;
+        return ReplayWarrant.of(figures, bought ? boughtAt : day, day, bought ? entry : share, share, given.exercise().days(), costs);
     }
 
     static boolean stopRight(boolean stopped, double exit, double last, double percent, double stopRange) {
@@ -250,7 +273,7 @@ public final class ReplaySession {
         double sum = 0;
         int right = 0, tries = 0;
         switch (given.exercise().play()) {
-            case NAME -> {
+            case NAME, PICK -> {
                 return new double[] {Double.NaN, 1.0 / given.choices().size()};
             }
             // A coin decides whether to buy, and the day of the sale is drawn.
@@ -306,13 +329,13 @@ public final class ReplaySession {
             position = new ReplaySnapshot.Position(boughtAt - given.moment(), entry, firstStop, percent, percent / ((entry - firstStop) / entry * 100));
         }
         ReplaySnapshot.Stake stake = null;
-        if (given.exercise().trades()) {
-            double base = position == null ? price(figures.close(now)) : entry;
-            stake = new ReplaySnapshot.Stake(costs.amount(), Double.isNaN(stop) ? Double.NaN : costs.result(base, stop),
-                    Double.isNaN(target) ? Double.NaN : costs.result(base, target));
+        if (given.exercise().play() != Play.NAME) {
+            double today = price(figures.close(now));
+            stake = new ReplaySnapshot.Stake(costs, position == null ? today : entry, stop, target,
+                    over() || !given.exercise().trades() ? null : warrant(now, today), Math.min(AHEAD, given.end() - now));
         }
         return new ReplaySnapshot(given.exercise(), phase, bars, now - given.moment(), given.end() - given.moment(), given.span(),
-                given.level() * factor, given.choices(), chosen, position, stop, target, stake, event, reveal);
+                given.level() * factor, given.choices(), chosen, position, stop, target, stake, offers, event, reveal);
     }
 
     /** What a case hid; null until it is over. */
