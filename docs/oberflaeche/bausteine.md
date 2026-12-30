@@ -267,6 +267,19 @@ menu.setOnChosen(this::choose);
 - Zugeklappt steht nur der Name da, ohne die Anzahl, und nach 28 Zeichen gekürzt (`setLongest`); der Tooltip nennt ihn
   ganz.
 
+## Neben jedem Eintrag etwas sagen: `NotedComboBox`
+
+Eine `CompactComboBox`, deren offene Liste rechts neben jedem Eintrag ein paar Worte zeigt, etwa wie viel an einem Handelsplatz
+gehandelt wird. Zugeklappt steht nur der Name da, und die Auswahl wird davon nicht breiter. Findet sie in einer Titelzeile
+keinen Platz, zeigt das Menü „⋯“ dasselbe.
+
+```java
+venues.lookedAtProperty().addListener((o, before, looking) -> listen());      // nur dann nachsehen, wenn jemand hinsieht
+venues.notesProperty().set(Map.of(xetra, new Note("49.567 Stück", false), hamburg, new Note("geschlossen", true)));
+```
+
+`faded` macht einen Eintrag blasser, wählen kann man ihn trotzdem.
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei

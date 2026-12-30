@@ -20,7 +20,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -78,7 +77,7 @@ final class SourceTable {
             });
             setOnContextMenuRequested(event -> pointed = getItem());
             setContextMenu(menu);
-            more.setOnShowing(event -> more.setText(details(getItem())));
+            more.setOnShowing(event -> more.setText(getItem() == null ? "" : getItem().more(now, zone)));
         }
 
         @Override protected void updateItem(KnownPrice item, boolean empty) {
@@ -118,14 +117,5 @@ final class SourceTable {
     private String away(KnownPrice row) {
         if (row.listing().filter(venue -> venue.id().equals(shown)).isPresent()) return "";
         return row.away().map(gap -> gap.setScale(2, java.math.RoundingMode.HALF_UP).compareTo(BigDecimal.ZERO) == 0 ? "gleich" : QuoteText.signedPercent(gap)).orElse(QuoteText.MISSING);
-    }
-
-    private String details(KnownPrice price) {
-        if (price == null) return "";
-        List<String> lines = new ArrayList<>();
-        lines.add(price.said(now, zone));
-        if (price.direct()) lines.add("Handel direkt mit dem Emittenten oder einem Partner deiner Bank");
-        lines.addAll(price.details());
-        return String.join("\n", lines);
     }
 }
