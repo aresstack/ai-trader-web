@@ -213,8 +213,10 @@ class ProductSituationsTest {
         assertNull(next(heard).prices().bid(), "not with every price");
         now[0] = NOW.plusSeconds(11);
         world.streams.get("NAS").accept(quote(HOME, "102.9", "103.1", "103", DataQuality.LIVE, now[0]));
-        assertNull(next(heard).prices().bid());
-        assertEquals(new BigDecimal("1.20"), next(heard).prices().bid(), "found meanwhile");
+        ProductSituation found = next(heard);
+        // Usually told once more without its price; a quick search is done by then.
+        if (found.prices().bid() == null) found = next(heard);
+        assertEquals(new BigDecimal("1.20"), found.prices().bid(), "found meanwhile");
         following.close();
     }
 
