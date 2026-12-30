@@ -19,6 +19,7 @@ import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
@@ -112,6 +113,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     private Mode mode = Mode.INDEXES;
 
     private final ObservableList<MarketMap.IndexEntry> indexRows = FXCollections.observableArrayList();
+    private final CellTip tips = new CellTip();
     private final TableView<MarketMap.IndexEntry> indexTable = new TableView<>();
     private final TableView<IndexMember> memberTable = new TableView<>();
     private final EmptyState noMembers = new EmptyState(Icons.SEARCH, "Oben einen Index wählen.");
@@ -313,9 +315,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                 .explain(count, "So viele Werte des Index nennt Comdirect.").explain(stamp, "Von diesem Tag ist die Liste der Werte. Sie erneuert sich jede Woche von selbst.")
                 .install();
         indexTable.setRowFactory(table -> new TableRow<>() {
-            @Override protected void updateItem(MarketMap.IndexEntry item, boolean empty) {
-                super.updateItem(item, empty);
-                setTooltip(empty || item == null ? null : new Tooltip(indexTooltip(item)));
+            {
+                tips.on(this, () -> getItem() == null ? "" : indexTooltip(getItem()));
             }
         });
         // An index is an instrument to a chart and its companies to a list.
@@ -365,12 +366,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         TableColumns.of(companyTable, "market-companies").fills(name, 200).optional(country, sector, indexes, isin).numbers(indexes)
                 .explain(indexes, "In so vielen Indizes ist das Unternehmen.").install();
         companyTable.setRowFactory(table -> new TableRow<>() {
-            @Override protected void updateItem(MarketMap.Company item, boolean empty) {
-                super.updateItem(item, empty);
-                setTooltip(empty || item == null ? null : new Tooltip(item.name() + "\n" + item.isin() + " · Sitzland laut ISIN: "
-                        + item.countryName() + "\nBranche: " + (item.sectors().isEmpty() ? "in keinem Branchenindex" : String.join(", ", item.sectors()))
-                        + "\nIn: " + String.join(", ", item.indexes().stream().map(entry -> entry.index().name()).limit(8).toList())
-                        + (item.indexes().size() > 8 ? " …" : "")));
+            {
+                tips.on(this, () -> getItem() == null ? "" : companyTooltip(getItem()));
             }
         });
         companyTable.setPlaceholder(new EmptyState(Icons.SEARCH, "Kein Unternehmen passt zu dieser Auswahl."));
@@ -397,11 +394,9 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         tree.widthProperty().addListener((observable, oldValue, width) -> indexes.setVisible(width.doubleValue() >= 300));
         tree.setPlaceholder(new Label("Keine Einträge für diese Auswahl"));
         tree.setRowFactory(table -> new TreeTableRow<>() {
-            @Override protected void updateItem(TreeRow item, boolean empty) {
-                super.updateItem(item, empty);
-                setTooltip(empty || item == null ? null : new Tooltip(item.index() != null
-                        ? indexTooltip(item.index()) + "\nDoppelklick: Mitglieder zeigen"
-                        : "Doppelklick: Unternehmen dieser Auswahl zeigen"));
+            {
+                tips.on(this, () -> getItem() == null ? "" : getItem().index() != null ? indexTooltip(getItem().index()) + "\nDoppelklick: Mitglieder zeigen"
+                        : "Doppelklick: Unternehmen dieser Auswahl zeigen");
             }
         });
         ListPick.in(tree, workspace, row -> row.index() == null ? null : transfer(row.index().index().isin(), row.name()))
@@ -470,6 +465,12 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         if (list.fragment()) return "Comdirect nennt nur " + known + " der " + list.expectedCount() + " Werte, " + day + ".";
         if (list.expectedCount() != null && known < list.expectedCount()) return known + " Werte, " + day + ". Comdirect zählt " + list.expectedCount() + ".";
         return known + " Werte, " + day + ".";
+    }
+
+    private static String companyTooltip(MarketMap.Company company) {
+        return company.name() + "\n" + company.isin() + " · Sitzland laut ISIN: " + company.countryName()
+                + "\nBranche: " + (company.sectors().isEmpty() ? "in keinem Branchenindex" : String.join(", ", company.sectors()))
+                + "\nIn: " + String.join(", ", company.indexes().stream().map(entry -> entry.index().name()).limit(8).toList()) + (company.indexes().size() > 8 ? " …" : "");
     }
 
     private static String indexTooltip(MarketMap.IndexEntry entry) {

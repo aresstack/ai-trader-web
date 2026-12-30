@@ -159,7 +159,7 @@ public enum PanelKind {
     public boolean lists() {
         return switch (this) {
             case WATCHLIST, PORTFOLIO, ORDERS, SEARCH, INDICES, POSITIONS, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
-                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL -> true;
+                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, HIT_RATES -> true;
             default -> false;
         };
     }
