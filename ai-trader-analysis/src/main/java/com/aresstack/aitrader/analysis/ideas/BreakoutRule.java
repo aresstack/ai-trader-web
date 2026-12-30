@@ -67,7 +67,8 @@ final class BreakoutRule implements ChartRule {
         double height = (1 - bottom / top) * 100;
         if (height < LEAST_HEIGHT || height > MOST_HEIGHT) return null;
         int tests = 0;
-        boolean away = true;
+        // The days right after the high still belong to it; a new attempt comes from below.
+        boolean away = false;
         for (int i = high + 1; i <= until; i++) {
             boolean near = course.high[i] >= top * 0.985;
             if (near && away) tests++;
