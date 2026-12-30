@@ -99,6 +99,36 @@ class CombinedNewsTest {
                 .apply(news.combine(List.of(), NewsSourceState.ok(START), germanIndex).entries()).isEmpty());
     }
 
+    @Test void whatOneSourceBringsAnewIsThereWithoutAskingTheOthers() {
+        Source other = new Source();
+        other.market.add(item("Synthetic market item", "https://alpha.example.test/m", NewsLink.market()));
+        List<ExternalNewsItem> orders = new ArrayList<>();
+        ExternalNewsPort subscriptions = new ExternalNewsPort() {
+            @Override public String provider() { return "abo"; }
+            @Override public String label() { return "Abos"; }
+            @Override public List<ExternalNewsItem> marketNews(Instant at) {
+                if (orders.isEmpty()) throw new SwitchedOff("Kein Abo eingerichtet.");
+                return List.copyOf(orders);
+            }
+            @Override public List<ExternalNewsItem> companyNews(String symbol, Instant at) { return List.of(); }
+        };
+        CombinedNews news = new CombinedNews(other, List.of(subscriptions), null, null, clock, Duration.ofMinutes(10));
+        assertEquals(1, news.combine(List.of(), NewsSourceState.ok(START), null).entries().size());
+        orders.add(item("Synthetic order item", "https://alpha.example.test/order", NewsLink.market()).withProvider("abo/abo-1/1767"));
+        assertEquals(1, news.combine(List.of(), NewsSourceState.ok(START), null).entries().size(), "each source is read again after its time only");
+
+        now.set(START.plus(Duration.ofHours(3)));
+        CombinedNews.Result again = news.combineAgain("abo", List.of(), NewsSourceState.ok(START));
+        assertEquals(2, again.entries().size());
+        assertEquals(1, other.calls, "due since long, and still not asked: nobody waits for it now");
+        assertEquals(NewsSourceState.Status.OK, again.sources().get(0).state().status());
+        assertEquals(START, again.sources().get(0).state().asOf());
+        assertEquals("Abos", news.labelOf("abo/abo-1/1767"), "an order is named like all of them");
+        assertEquals("about", news.labelOf("about"), "and not everything that begins alike");
+        assertEquals(2, news.combine(List.of(), NewsSourceState.ok(START), null).entries().size(), "whoever asks next gets it as well");
+        assertEquals(2, other.calls);
+    }
+
     @Test void emptyPageKeepsTheLastValidListAndWarns() {
         Source source = new Source();
         source.market.add(item("Synthetic market item", "https://alpha.example.test/m", NewsLink.market()));

@@ -124,6 +124,36 @@ public final class ProductText {
                 + ": " + capital(product(situation.link())) + " ist dann etwa " + piece(price, situation) + " wert.");
     }
 
+    /**
+     * What the price in an order for the product means for its underlying, e.g. "Der Schein kostet etwa 1,20 €, wenn die
+     * Aktie heute bei 97,60 € steht. Am 20. März müsste sie dafür bei 99,10 € stehen."
+     *
+     * @param purchase whether the product is bought for this price; otherwise it is sold for it
+     * @param until    last day of the order; null when it counts today only
+     */
+    public static String order(ProductSituation situation, boolean purchase, BigDecimal price, LocalDate until) {
+        String share = underlying(situation.link().subject());
+        String product = capital(product(situation.link())) + (purchase ? " kostet" : " bringt");
+        LocalDate today = situation.today();
+        Optional<BigDecimal> level = level(situation, purchase, price, today);
+        if (level.isEmpty()) {
+            boolean always = situation.underlying().flatMap(now -> purchase ? situation.costAt(now, today) : situation.priceAt(now, today))
+                    .filter(now -> now.compareTo(price) >= 0).isPresent();
+            return product + " heute bei " + (always ? "jedem Kurs " + possessive(share) + " mehr." : "keinem Kurs " + possessive(share) + " so viel.");
+        }
+        String text = product + " etwa " + piece(price, situation) + ", wenn " + share + " heute bei " + AlertText.price(level.get(), situation.underlyingCurrency()) + " steht.";
+        // On its last day a product is paid out and no longer for sale.
+        LocalDate later = until == null ? today : situation.lastDay().map(last -> purchase ? last.minusDays(1) : last).filter(until::isAfter).orElse(until);
+        if (!later.isAfter(today)) return text;
+        return text + level(situation, purchase, price, later).filter(then -> Math.abs(then.doubleValue() / level.get().doubleValue() - 1) >= NOTHING)
+                .map(then -> " Am " + day(later, today) + " müsste " + (share.startsWith("die ") ? "sie" : "er") + " dafür bei "
+                        + AlertText.price(then, situation.underlyingCurrency()) + " stehen.").orElse("");
+    }
+
+    private static Optional<BigDecimal> level(ProductSituation situation, boolean purchase, BigDecimal price, LocalDate day) {
+        return purchase ? situation.underlyingForCost(price, day) : situation.underlyingAt(price, day);
+    }
+
     /** What the underlying has to do until the last day, or now for a product without end. */
     private static Optional<String> movement(ProductSituation situation, String share, String product) {
         boolean rising = situation.link().type().gainsWhenUnderlyingRises();

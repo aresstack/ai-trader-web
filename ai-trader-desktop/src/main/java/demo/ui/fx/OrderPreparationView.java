@@ -28,6 +28,7 @@ import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.practice.TicketPractice;
+import demo.ui.fx.research.product.UnderlyingPrices;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
@@ -60,6 +61,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -141,10 +143,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     /** The depot the order is for, on top of the ticket; empty where the ticket stands alone. */
     private final HBox accountRow = new HBox(6);
     private final HBox quantityRow = new HBox(6, quantity);
+    private final HBox limitRow = new HBox(6, limit);
+    private final HBox stopRow = new HBox(6, stop);
+    /** Below target and stop of a product: where the share behind it stands then. */
+    private final HBox followUpUnderlying = new HBox(6);
     private demo.ui.fx.account.AccountOverviewController accounts;
     private demo.ui.fx.account.AccountChooser accountChooser;
     private TicketPractice practice;
     private demo.ui.fx.research.events.DatesAhead dates;
+    /** Prices of the share behind a product; null until attached. */
+    private UnderlyingPrices underlying;
     private static final PracticeOrderForms PRACTICE_FORMS = new PracticeOrderForms();
     private final ChangeListener<com.aresstack.aitrader.domain.AccountId> accountListener = (observable, before, now) -> accountChanged();
     /** Where a prefilled order came from. */
@@ -484,6 +492,28 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         showDates();
     }
 
+    /** Beside every price of a product the price of the share behind it; either of them may be typed. */
+    public void attachUnderlying(UnderlyingPrices prices) {
+        if (underlying != null || prices == null) return;
+        underlying = prices;
+        limitRow.getChildren().add(prices.beside(limit, () -> side() == OrderDraft.Side.BUY));
+        stopRow.getChildren().add(prices.beside(stop, () -> side() == OrderDraft.Side.BUY));
+        for (TextField price : List.of(followUpLimit, followUpStop)) {
+            // What follows goes the other way round: a purchase is sold again.
+            TextField level = prices.field(price, () -> side() == OrderDraft.Side.SELL);
+            level.visibleProperty().bind(price.visibleProperty());
+            level.managedProperty().bind(price.managedProperty());
+            HBox.setHgrow(level, Priority.ALWAYS);
+            followUpUnderlying.getChildren().add(level);
+        }
+        ((Label) rowLabels.get(followUpUnderlying)).textProperty().bind(prices.nameProperty().concat(" bei"));
+        prices.presentProperty().addListener((observable, before, now) -> updateFields());
+        sides.selectedToggleProperty().addListener((observable, before, now) -> prices.refresh());
+        prices.until(lastDay());
+        prices.show(picker.instrument());
+        updateFields();
+    }
+
     /** What to show in place of the form for an index. */
     public void attachIndexOffer(IndexOffer offer) {
         if (indexOffer != null || offer == null) return;
@@ -545,13 +575,14 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         boolean sale = ticket.side() == OrderDraft.Side.SELL;
         (sale ? sell : buy).setSelected(true);
         // A sale has its stop itself; for a purchase it says where the pieces are sold again.
-        boolean stopped = sale && ticket.stop() != null;
-        type.setValue(ticket.limit() == null ? stopped ? OrderDraft.Type.STOP : OrderDraft.Type.MARKET
+        boolean stopped = sale && ticket.stop() != null, waits = !sale && ticket.from() != null;
+        type.setValue(waits ? OrderDraft.Type.STOP : ticket.limit() == null ? stopped ? OrderDraft.Type.STOP : OrderDraft.Type.MARKET
                 : stopped ? OrderDraft.Type.OCO : OrderDraft.Type.LIMIT);
-        validity.setValue(stopped ? OrderDraft.Validity.GOOD_TILL_CANCELLED : OrderDraft.Validity.GOOD_FOR_DAY);
+        validity.setValue(ticket.until() != null ? OrderDraft.Validity.GOOD_TILL_DATE : stopped ? OrderDraft.Validity.GOOD_TILL_CANCELLED : OrderDraft.Validity.GOOD_FOR_DAY);
+        validUntil.setValue(ticket.until());
         quantity.setText(ticket.quantity() == null ? "" : plain(ticket.quantity()));
-        limit.setText(Numbers.price(ticket.limit()));
-        stop.setText(stopped ? Numbers.price(ticket.stop()) : "");
+        limit.setText(waits ? "" : Numbers.price(ticket.limit()));
+        stop.setText(waits ? Numbers.price(ticket.from()) : stopped ? Numbers.price(ticket.stop()) : "");
         restriction.setValue(OrderDraft.Restriction.NONE);
         boolean exit = !sale && (ticket.stop() != null || ticket.target() != null);
         followUp.setSelected(exit);
@@ -821,20 +852,26 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         limit.setPromptText("Limit");
         stop.setPromptText("Stop");
         validUntil.setPromptText("Datum");
+        for (TextField price : List.of(limit, stop)) {
+            // They fill their row; beside a product's price stands that of the share, and both have to be read.
+            price.setPrefColumnCount(5);
+            HBox.setHgrow(price, Priority.ALWAYS);
+        }
         HBox trailingRow = new HBox(6, trailing, trailingUnit);
         HBox followUpPrices = new HBox(6, followUpLimit, followUpStop);
         Node[][] rows = {
                 {new Label("Menge"), quantityRow},
                 {new Label("Ordertyp"), type},
-                {new Label("Limit"), limit},
-                {new Label("Stop"), stop},
+                {new Label("Limit"), limitRow},
+                {new Label("Stop"), stopRow},
                 {new Label("Trailing-Abstand"), trailingRow},
                 {new Label("Gültigkeit"), validity},
                 {new Label("Gültig bis"), validUntil},
                 {new Label("Ausführung"), restriction},
                 {new Label(""), followUp},
                 {new Label("Folgeorder"), new HBox(6, followUpType, followUpSide)},
-                {new Label("Folge-Preis"), followUpPrices}};
+                {new Label("Folge-Preis"), followUpPrices},
+                {new Label(), followUpUnderlying}};
         followUp.setWrapText(true);
         for (int row = 0; row < rows.length; row++) {
             fields.addRow(row, rows[row]);
@@ -879,7 +916,18 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         review.setVisible(false);
         costs.draftChanged();
         if (liveTrading != null) liveTrading.draftChanged();
+        if (underlying != null) underlying.until(lastDay());
         updateEstimate();
+    }
+
+    /** The last day of the order; null when it counts today only. */
+    private LocalDate lastDay() {
+        return switch (validity.getValue()) {
+            case GOOD_TILL_DATE -> validUntil.getValue();
+            case END_OF_MONTH -> LocalDate.now().with(TemporalAdjusters.lastDayOfMonth());
+            case GOOD_TILL_CANCELLED -> UnderlyingPrices.OPEN;
+            case null, default -> null;
+        };
     }
 
     /**
@@ -940,8 +988,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (fields.getChildren().isEmpty()) return;
         OrderDraft.Type selected = type.getValue();
         boolean hasType = selected != null;
-        showRow(limit, hasType && selected.requiresLimit());
-        showRow(stop, hasType && selected.requiresStop());
+        showRow(limitRow, hasType && selected.requiresLimit());
+        showRow(stopRow, hasType && selected.requiresStop());
         showRow(row(trailing), hasType && selected.requiresTrailingOffset());
         showRow(validity, validity.getItems().size() > 1);
         showRow(validUntil, validity.getValue() == OrderDraft.Validity.GOOD_TILL_DATE);
@@ -958,7 +1006,11 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         followUp.setText(ending ? "Gleich Ziel und Stopp festlegen" : "Folgeorder nach Ausführung");
         ((Label) rowLabels.get(row(followUpType))).setText(ending ? "Verkauf" : "Folgeorder");
         ((Label) rowLabels.get(row(followUpLimit))).setText(ending ? "Preis" : "Folge-Preis");
-        followUpSide.setText(ending ? "gleiche Menge" : side() == OrderDraft.Side.BUY ? "Verkauf, gleiche Menge" : "Kauf, gleiche Menge");
+        followUpSide.setText(side() == OrderDraft.Side.BUY ? "Verkauf, gleiche Menge" : "Kauf, gleiche Menge");
+        // The row is called "Verkauf" then, and a narrow ticket needs the room to name what ends it.
+        followUpSide.setVisible(!ending);
+        followUpSide.setManaged(!ending);
+        followUpType.setTooltip(ending ? new Tooltip("Verkauft wird die gleiche Menge") : null);
         followUpLimit.setVisible(next != null && next.requiresLimit());
         followUpLimit.setManaged(followUpLimit.isVisible());
         followUpStop.setVisible(next != null && next.requiresStop());
@@ -966,7 +1018,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         boolean exit = practising() && side() == OrderDraft.Side.BUY && next != OrderDraft.Type.STOP_LIMIT;
         followUpLimit.setPromptText(exit ? "Ziel" : "Limit");
         followUpStop.setPromptText(exit ? "Stopp" : "Stop");
-        showRow(row(followUpLimit), followUpShown && (followUpLimit.isVisible() || followUpStop.isVisible()));
+        boolean followUpPriced = followUpShown && (followUpLimit.isVisible() || followUpStop.isVisible());
+        showRow(row(followUpLimit), followUpPriced);
+        showRow(followUpUnderlying, followUpPriced && underlying != null && underlying.presentProperty().get());
     }
 
     private void connectionChanged(ConnectionController.State state) {
@@ -995,6 +1049,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         // Remember the form before the temporary unknown state, so a reload (e.g. after a
         // reconnect) restores what the returned capabilities still allow.
         FormSelection pending = instrument == null ? form() : turnTo(instrument);
+        if (underlying != null) underlying.show(instrument);
         if (listing != null) enteredAt = listing;
         if (practising()) {
             // The practice account takes every form at every venue; there is nothing to load.
@@ -1342,6 +1397,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (accountChooser != null) accountChooser.close();
         if (practice != null) practice.close();
         if (dates != null) dates.close();
+        if (underlying != null) underlying.close();
         quoteVersion++;
         retireQuote();
         costs.close();

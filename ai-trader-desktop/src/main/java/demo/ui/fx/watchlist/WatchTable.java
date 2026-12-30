@@ -14,6 +14,7 @@ import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.ColumnMemory;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.ui.TextWidths;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -352,9 +353,8 @@ public final class WatchTable implements WatchView {
             @Override protected void updateItem(WatchRow item, boolean empty) {
                 super.updateItem(item, empty);
                 boolean head = !empty && item != null && item.isHead();
-                getStyleClass().removeAll("quote-group", "urgent-group");
-                if (head) getStyleClass().add("quote-group");
-                if (head && WatchSection.isUrgent(item)) getStyleClass().add("urgent-group");
+                StyleSwitch.set(this, "quote-group", head);
+                StyleSwitch.set(this, "urgent-group", head && WatchSection.isUrgent(item));
                 if (!empty && item != null) actions.onScreen(item);
             }
         };
@@ -469,8 +469,8 @@ public final class WatchTable implements WatchView {
 
         @Override protected void updateItem(WatchRow.Cell item, boolean empty) {
             super.updateItem(item, empty);
-            getStyleClass().removeAll("quote-missing", "price-up", "price-down", "tick-up", "tick-down");
             WatchRow row = rowOf(this);
+            StyleSwitch.choose(this, empty || row == null || row.isHead() ? List.of() : marks(item), "quote-missing", "price-up", "price-down", "tick-up", "tick-down");
             if (quote == QuoteColumn.HINT) {
                 HintLook.put(this, !empty && row != null && item != null && item.raw() instanceof WatchHint hint ? hint : null);
                 return;
@@ -496,14 +496,18 @@ public final class WatchTable implements WatchView {
                 return;
             }
             setText(QuoteFormat.format(quote, raw, zone, row.value().now().toLocalDate()));
-            if (raw == null) getStyleClass().add("quote-missing");
-            if (quote.kind() == QuoteColumn.Kind.CHANGE) {
-                int direction = QuoteFormat.direction(raw);
-                if (direction > 0) getStyleClass().add("price-up");
-                if (direction < 0) getStyleClass().add("price-down");
-            }
-            if (item != null && item.tick() > 0) getStyleClass().add("tick-up");
-            if (item != null && item.tick() < 0) getStyleClass().add("tick-down");
+        }
+
+        /** What stands out about a value; hints, dates and what a supplier shows have their own look. */
+        private List<String> marks(WatchRow.Cell item) {
+            if (quote == QuoteColumn.HINT || quote.kind() == QuoteColumn.Kind.DATE || supplied.get(quote) != null) return List.of();
+            List<String> marks = new ArrayList<>();
+            Object raw = item == null ? null : item.raw();
+            if (raw == null) marks.add("quote-missing");
+            int direction = quote.kind() == QuoteColumn.Kind.CHANGE ? QuoteFormat.direction(raw) : 0;
+            if (direction != 0) marks.add(direction > 0 ? "price-up" : "price-down");
+            if (item != null && item.tick() != 0) marks.add(item.tick() > 0 ? "tick-up" : "tick-down");
+            return marks;
         }
     }
 

@@ -111,6 +111,33 @@ class StoryPageTest {
         assertEquals(List.of("fresh-own", "seen-own"), page(Scope.MINE, SHARE, look()).stories().stream().map(NewsStory::id).toList());
     }
 
+    @Test void whatTheSubscriptionsBroughtGoesByDayForOneOfThemOrAll() {
+        List<NewsStory> many = new java.util.ArrayList<>(stories);
+        many.add(ordered("tariffs", Duration.ofHours(3), "abo/abo-1/1767"));
+        many.add(ordered("both", Duration.ofHours(30), "abo/abo-1/1767", "abo/abo-2/1768"));
+        many.add(ordered("chips", Duration.ofHours(4), "abo/abo-2/1768"));
+        many.add(ordered("cancelled", Duration.ofHours(5), "abo/abo-3/1769"));
+        assertEquals(List.of("tariffs", "chips", "both"), followed(many, "abo/abo-1/1767", "abo/abo-2/1768"));
+        assertEquals(List.of("chips", "both"), followed(many, "abo/abo-2/1768"));
+        assertEquals(List.of(), followed(many), "without any there is nothing, not everything");
+        StoryPage page = StoryPage.of(many, StoryFilter.of(Scope.FOLLOWED), SHARE.following(Set.of("abo/abo-1/1767")), look(), NewsInGerman.none(), NOW, BERLIN);
+        assertEquals(List.of("Heute", "Gestern"), captions(page));
+    }
+
+    private static List<String> followed(List<NewsStory> stories, String... origins) {
+        return StoryPage.of(stories, StoryFilter.of(Scope.FOLLOWED), SHARE.following(Set.of(origins)), look(), NewsInGerman.none(), NOW, BERLIN).stories().stream()
+                .map(NewsStory::id).toList();
+    }
+
+    /** A story these subscriptions brought. */
+    private static NewsStory ordered(String id, Duration ago, String... origins) {
+        Instant time = NOW.minus(ago);
+        NewsReport report = new NewsReport(id, "Meldung " + id, "", "de", time, NewsTimePrecision.EXACT, time, NewsKind.NEWS,
+                java.util.Arrays.stream(origins).map(origin -> new NewsReport.Carrier(origin, "https://demo.invalid/" + id, "Verlag", "https://demo.invalid/" + id)).toList(),
+                List.of(), List.of(), List.of());
+        return new NewsStory(id, List.of(report), report, time, "", false, Set.of(), Set.of(), List.of(), Set.of(), Set.of(), 1, List.of());
+    }
+
     @Test void timesReadLikeAPersonSaysThem() {
         Instant evening = Instant.parse("2026-12-29T16:30:00Z");
         assertEquals("Di 17:30", StoryTimes.brief(evening, NewsTimePrecision.EXACT, NOW, BERLIN));
