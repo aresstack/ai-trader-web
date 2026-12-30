@@ -182,7 +182,7 @@ class InstrumentPanelInteractionTest {
                 CompactInstrumentSearch box = secondFrame.lead().search();
                 assertSame(box.field(), host[0].widget(second).lookup("#instrument-search-" + second));
                 box.field().setText("E.ON");
-                box.search(true);
+                box.finder().search();
                 return null;
             });
             awaitTrue(() -> workspace[0].state().selectionOf(second).map(shown -> shown.instrument().id().equals("EOAN")).orElse(false));

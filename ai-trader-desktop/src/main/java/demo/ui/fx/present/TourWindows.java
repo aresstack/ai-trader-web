@@ -1,0 +1,141 @@
+package demo.ui.fx.present;
+
+import com.aresstack.aitrader.application.workspace.PanelKind;
+
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
+
+/** The windows as one tour knows them: a window meant by its kind stays the same one through all its steps. */
+final class TourWindows {
+    /** So long a setting is framed before it changes, in milliseconds: first where it is, then what it does. */
+    private static final long SEEN = 900;
+
+    private final Stagehand hands;
+    private final Map<PanelKind, String> opened = new EnumMap<>(PanelKind.class);
+
+    TourWindows(Stagehand hands) {
+        this.hands = hands;
+    }
+
+    /** The id of the window meant; one that is not there is opened. */
+    String window(String name) {
+        String wanted = name == null ? "" : name.strip();
+        if (Stagehand.program(wanted)) return Stagehand.PROGRAM;
+        PanelKind kind = Stagehand.kind(wanted).orElse(null);
+        if (kind == null) return hands.panelId(wanted);
+        String known = opened.get(kind);
+        if (known != null && hands.isOpen(known)) return known;
+        String id = hands.window(wanted).orElseGet(() -> hands.open(wanted, ""));
+        opened.put(kind, id);
+        return id;
+    }
+
+    /** Whether the window meant is on screen, without opening it. */
+    boolean onScreen(String name) {
+        return Stagehand.program(name) || hands.window(name).isPresent();
+    }
+
+    /**
+     * Does what a move says; what it frames stays framed.
+     *
+     * @param seen whether somebody watches: then a setting is framed before it changes
+     */
+    void make(Move move, boolean seen) {
+        switch (move) {
+            case Move.Open open -> {
+                if (Stagehand.program(open.window())) return;
+                PanelKind kind = Stagehand.kind(open.window()).orElse(null);
+                if (kind == null) {
+                    hands.toFront(hands.panelId(open.window()));
+                    return;
+                }
+                // Without a security the window that is there already will do.
+                String id = open.instrument().isEmpty() ? window(open.window()) : hands.open(open.window(), open.instrument());
+                opened.put(kind, id);
+                hands.toFront(id);
+                hands.settle(id);
+            }
+            case Move.Close close -> {
+                if (onScreen(close.window())) hands.close(window(close.window()));
+            }
+            case Move.Set set -> set(set, seen);
+            case Move.Press press -> hands.press(window(press.window()), press.button());
+            case Move.Select select -> hands.point(window(select.window()), select.row(), select.table(), true);
+            case Move.Point point -> hands.point(window(point.window()), point.target(), point.table());
+            case Move.Tool tool -> hands.tool(tool.name(), tool.arguments());
+            case Move.Run run -> {
+                try {
+                    run.does().call();
+                } catch (RuntimeException failure) {
+                    throw failure;
+                } catch (Exception failure) {
+                    throw new IllegalStateException(run.what() + ": " + failure.getMessage(), failure);
+                }
+            }
+        }
+    }
+
+    private void set(Move.Set set, boolean seen) {
+        String id = window(set.window());
+        boolean menu = false;
+        if (seen && hands.missing(id, set.setting()).isEmpty()) {
+            hands.point(id, set.setting(), "");
+            menu = Stagehand.menuOpen();
+            Stagehand.pause(SEEN);
+        }
+        hands.set(id, set.setting(), set.value());
+        // An open menu would cover what has just changed.
+        if (menu) hands.unpoint();
+        if (!id.equals(Stagehand.PROGRAM)) hands.settle(id);
+    }
+
+    /** Why a move cannot be made right now, in words; empty when it can. Opens the window it is about. */
+    Optional<String> missing(Move move) {
+        try {
+            return switch (move) {
+                case Move.Open open -> Stagehand.program(open.window()) || Stagehand.kind(open.window()).isPresent() || hands.isOpen(open.window())
+                        ? Optional.empty() : Optional.of("Kein Fenster heißt „" + open.window() + "“.");
+                case Move.Close close -> Optional.empty();
+                case Move.Set set -> hands.missingSetting(window(set.window()), set.setting(), set.value());
+                case Move.Press press -> hands.missingButton(window(press.window()), press.button());
+                case Move.Select select -> hands.missingRow(window(select.window()), select.row(), select.table());
+                case Move.Point point -> hands.missing(window(point.window()), point.target(), point.table());
+                case Move.Tool tool -> hands.hasTool(tool.name()) ? Optional.empty() : Optional.of("Das Werkzeug " + tool.name() + " gibt es nicht.");
+                case Move.Run run -> Optional.empty();
+            };
+        } catch (IllegalArgumentException | IllegalStateException missing) {
+            return Optional.of(missing.getMessage());
+        }
+    }
+
+    Optional<String> missingSetting(String window, String setting) {
+        try {
+            return hands.missingSetting(window(window), setting, null);
+        } catch (IllegalArgumentException | IllegalStateException missing) {
+            return Optional.of(missing.getMessage());
+        }
+    }
+
+    /** What a setting stands on; empty while its window is not there. */
+    Optional<String> value(String window, String setting) {
+        return id(window).flatMap(id -> hands.value(id, setting));
+    }
+
+    /** The selected row of the window's table; empty while nothing is selected. */
+    Optional<String> selected(String window) {
+        return id(window).flatMap(id -> hands.selected(id, ""));
+    }
+
+    AutoCloseable onPressed(String window, String button, Runnable then) {
+        String id = id(window).orElseThrow(() -> new IllegalArgumentException("Das Fenster ist nicht offen."));
+        return hands.onPressed(id, button, then);
+    }
+
+    /** The window meant, without opening one. */
+    private Optional<String> id(String name) {
+        if (Stagehand.program(name)) return Optional.of(Stagehand.PROGRAM);
+        String known = Stagehand.kind(name).map(opened::get).orElse(null);
+        return known != null && hands.isOpen(known) ? Optional.of(known) : hands.window(name);
+    }
+}

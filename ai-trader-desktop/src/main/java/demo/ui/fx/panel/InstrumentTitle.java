@@ -93,11 +93,7 @@ final class InstrumentTitle extends HBox {
             leave();
             onChosen.accept(instrument);
         });
-        search.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() != KeyCode.ESCAPE) return;
-            leave();
-            event.consume();
-        });
+        search.finder().setOnCancelled(this::leave);
         // Two quick clicks in here are not a double click on the bar, which would maximize the window.
         addEventHandler(MouseEvent.MOUSE_CLICKED, Event::consume);
         sceneProperty().addListener((observable, before, scene) -> leave());
