@@ -34,8 +34,7 @@ class OtherSideTest {
         if (other == null) other = new OtherSide(world.service, world.situations(), Holdings.of(world.data), euros(), changed::release);
         changed.drainPermits();
         other.show(instrument);
-        // Told once with what is known at once and once with the prices.
-        assertTrue(changed.tryAcquire(2 * products, 5, TimeUnit.SECONDS));
+        assertTrue(changed.tryAcquire(products, 5, TimeUnit.SECONDS), "told once for each product, with its prices");
     }
 
     private static CurrencyRates euros() {

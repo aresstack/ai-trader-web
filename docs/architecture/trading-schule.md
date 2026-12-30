@@ -265,6 +265,11 @@ gibt, steht in `SignalCatalog`; der Test meldet eine falsche.
     [{"id":"stopp-setzen","question":"Wie setze ich einen Stopp?","also":["Stop-Loss","Verlust begrenzen"],"window":"order",
       "answer":"Zwei, drei Sätze oder kurze Schritte mit Zeilenumbruch.","steps":[…],"lesson":"order/stop-und-stop-limit"}]
 
+Gefunden wird eine Anleitung über ihre Frage, die Liste `also` und ihre Id. Die Suche (`SchoolSearch`, `Words`) kennt Endungen,
+zweiteilige Verben („Wie gebe ich … auf?“ ist „aufgeben“) und gängige Synonyme („einrichten“ für „setzen“, „stornieren“ für
+„streichen“). Gleichlautende Umformulierungen müssen also nicht in `also`, andere Worte für die Sache schon. Welche Anleitung zu
+einer Alltagsfrage zuerst kommen muss, prüft `SchoolQuestionsTest`.
+
 `steps` wie in einer Lektion (nur `say` mit `do`); fehlt es, gibt es kein „Zeig es mir“. `window` und `lesson` freiwillig.
 
 ### windows.json

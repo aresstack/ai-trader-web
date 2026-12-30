@@ -101,9 +101,27 @@ class JournalTest {
         List<BrokerOrder> orders = new ArrayList<>();
         orders.add(order("o1", OrderDraft.Side.BUY, null, "2026-01-05T09:12", "10"));
         orders.add(order("o2", OrderDraft.Side.SELL, "9", "2026-01-06T09:12", "8.95"));
-        List<JournalExecution> lines = JournalSources.bank("9990001", orders, id -> Optional.of(share), order -> "EUR", (order, instrument, execution, number) -> Optional.empty());
+        List<JournalExecution> lines = JournalSources.bank("9990001", orders, id -> Optional.of(share), order -> "EUR", (order, instrument, executed) -> Optional.empty());
         assertEquals(List.of(Kind.BUY, Kind.STOP), lines.stream().map(JournalExecution::kind).toList());
         assertEquals(new BigDecimal("9"), lines.getFirst().stop());
+    }
+
+    @Test void theBankChargesThePartsOfADayTogether() {
+        Instrument share = new Instrument("i1", "Demo Industrie AG", "", "EUR", "", "DEMO01", BigDecimal.ONE, List.of("E1"), "", "Aktie");
+        List<OrderExecution> parts = List.of(part("40", "10", "2026-01-05T09:12"), part("60", "11", "2026-01-05T15:00"), part("20", "12", "2026-01-06T10:00"));
+        BrokerOrder order = new BrokerOrder("o1", "i1", "E1", OrderDraft.Side.BUY, "", new BigDecimal("120"), null, null, "", OrderLifecycleStatus.FILLED,
+                OrderActionState.values()[0], null, parts, Ledger.at("2026-01-05T09:00"), Ledger.at("2026-01-06T10:00"));
+        List<String> asked = new ArrayList<>();
+        List<JournalExecution> lines = JournalSources.bank("9990001", List.of(order), id -> Optional.of(share), any -> "EUR", (one, instrument, executed) -> {
+            asked.add(executed.quantity().toPlainString() + " x " + executed.price().stripTrailingZeros().toPlainString());
+            return Optional.of(new BigDecimal("9.90"));
+        });
+        assertEquals(List.of("100 x 10.6", "20 x 12"), asked, "the pieces of a day at their average price");
+        assertEquals(List.of("9.90", "0", "9.90"), lines.stream().map(line -> line.fee().toPlainString()).toList());
+    }
+
+    private static OrderExecution part(String pieces, String price, String time) {
+        return new OrderExecution(new BigDecimal(pieces), new BigDecimal(price), Ledger.at(time), ExecutionBookingStatus.BOOKED);
     }
 
     private static BrokerOrder order(String id, OrderDraft.Side side, String stop, String time, String price) {

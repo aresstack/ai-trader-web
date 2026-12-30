@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.school;
 
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
+import com.aresstack.aitrader.application.search.Words;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
@@ -54,8 +55,8 @@ public final class SchoolTools {
                         + "school_start. Fragt er mitten in einer Lektion etwas, antworte kurz zu dem Schritt, bei dem sie steht, frag, ob es "
                         + "weitergehen soll, und setz sie dann mit school_control fort.",
                 "was ist ein", "was ist der", "was ist die", "was ist das", "was sind", "was heißt", "was bedeutet", "was versteht man", "erklär", "wie geht",
-                "wie mache ich", "wie wähle", "funktionier", "worauf achte", "worauf muss ich", "lektion", "lerne", "beibringen", "schule", "begriff",
-                "anfänger", "grundlagen", "lexikon"));
+                "wie ich", "wie * ich", "wie man", "wie * man", "funktionier", "worauf achte", "worauf muss", "lektion", "lerne", "beibring", "bring mir",
+                "schule", "begriff", "anfänger", "grundlagen", "lexikon", "rundgang", "programm zeigen"));
         toolbox.register(new DeskTool("school_list",
                         "What the trading school offers. In a lesson of three to six minutes the program explains aloud, shows it in its real "
                                 + "windows and lets the user do it themselves. With a question or a topic you get the lessons, instructions and terms "
@@ -222,14 +223,22 @@ public final class SchoolTools {
 
     private String howTo(String question, boolean show) {
         Schooling schooling = school.get();
-        List<HowTo> found = schooling.library().howTo(question).map(List::of).orElseGet(() -> schooling.search().howTos(question));
-        if (found.isEmpty()) return "Dazu gibt es keine Anleitung. Vielleicht passt eine Lektion: school_list mit der Frage als about.";
-        HowTo howTo = found.get(0);
+        Optional<HowTo> known = schooling.library().howTo(question);
+        List<HowTo> found = known.map(List::of).orElseGet(() -> schooling.search().howTos(question));
+        List<String> missing = known.isPresent() || found.isEmpty() ? List.of() : schooling.search().missing(found.getFirst(), question);
+        if (found.isEmpty() || missing.containsAll(Words.telling(question))) {
+            return "Dazu gibt es keine Anleitung. Vielleicht passt eine Lektion: school_list mit der Frage als about. Einen Begriff erklärt school_term.";
+        }
+        HowTo howTo = found.getFirst();
         StringBuilder text = new StringBuilder(howTo.question()).append('\n').append(howTo.answer());
         schooling.library().lesson(howTo.lesson()).ifPresent(lesson -> text.append("\nLektion dazu: ").append(line(schooling, lesson)));
+        if (!missing.isEmpty()) {
+            text.append("\nDas ist die nächstliegende Anleitung; davon steht nichts darin: ").append(String.join(", ", missing))
+                    .append(". Geht es um etwas anderes, sag das, oder nimm eine der anderen.");
+        }
         if (found.size() > 1) {
-            text.append("\nÄhnlich: ").append(best(found.subList(1, found.size()), HOW_TOS).stream().map(other -> other.id() + " (" + other.question() + ")")
-                    .collect(Collectors.joining(", ")));
+            text.append("\nÄhnlich, mit der Id aufzurufen: ").append(best(found.subList(1, found.size()), HOW_TOS).stream()
+                    .map(other -> other.id() + " (" + other.question() + ")").collect(Collectors.joining(", ")));
         }
         if (show && !howTo.steps().isEmpty()) {
             stage().howTo(howTo);

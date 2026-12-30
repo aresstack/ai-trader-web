@@ -67,10 +67,11 @@ public record TrailingCondition(BigDecimal percent) implements AlertCondition {
         if (price.compareTo(high) >= 0) return Finding.nothing(memory.with(HIGH, price.toPlainString()));
         memory = memory.with(HIGH, high.toPlainString());
         if (price.compareTo(below(high)) > 0) return Finding.nothing(memory);
-        // An alarm for every time begins anew from here.
+        // An alarm for every time begins anew from here; one that is done goes on naming the high it fell from.
+        AlertMemory after = now.alert().repeating() ? memory.with(HIGH, price.toPlainString()) : memory;
         return Finding.hit(new Finding.Hit(price, AlertText.number(percent) + " % unter dem Hoch",
                 "ist " + AlertText.percent(price.doubleValue() / high.doubleValue() * 100 - 100) + " unter sein Hoch von "
-                        + AlertText.price(high, now.alert().currency()) + " gefallen"), memory.with(HIGH, price.toPlainString()));
+                        + AlertText.price(high, now.alert().currency()) + " gefallen"), after);
     }
 
     /** "Nachgezogen vom Hoch" in the list of kinds. */

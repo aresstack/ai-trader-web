@@ -4,6 +4,7 @@ import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
 import com.aresstack.aitrader.domain.trading.cost.FeeTariff;
+import com.aresstack.aitrader.domain.trading.cost.OwnConditions;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -40,7 +41,7 @@ final class FeeTariffJson {
     static FeeTariff read(JsonNode data) {
         if (data == null || !data.isObject()) throw new InvalidTariffException("Tarifdokument ohne Inhalt.");
         String version = text(data, "version");
-        if (version.isEmpty()) throw new InvalidTariffException("Der Tarif braucht eine Version.");
+        if (version.isEmpty()) throw new InvalidTariffException("Ihnen fehlt die Version.");
         ZoneId zone;
         try {
             zone = ZoneId.of(text(data, "zone").isEmpty() ? "Europe/Berlin" : text(data, "zone"));
@@ -48,7 +49,7 @@ final class FeeTariffJson {
             throw new InvalidTariffException("Unbekannte Zeitzone: " + text(data, "zone"));
         }
         JsonNode rules = data.get("rules");
-        if (rules == null || !rules.isArray()) throw new InvalidTariffException("Der Tarif braucht eine Liste rules.");
+        if (rules == null || !rules.isArray()) throw new InvalidTariffException("Ihnen fehlt die Liste rules.");
         List<FeeRule> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (JsonNode node : rules) {
@@ -114,6 +115,18 @@ final class FeeTariffJson {
             put(node, "source", rule.source());
             if (rule.checkedAt() != null) node.put("checkedAt", rule.checkedAt().toString());
         }
+        return data;
+    }
+
+    static OwnConditions conditions(JsonNode data) {
+        return data == null ? OwnConditions.NONE : new OwnConditions(number(data, "discount"), number(data, "flat"), day(data, "flatUntil"));
+    }
+
+    static ObjectNode write(OwnConditions conditions) {
+        ObjectNode data = JsonNodeFactory.instance.objectNode();
+        if (conditions.discount() != null) data.put("discount", conditions.discount().toPlainString());
+        if (conditions.flat() != null) data.put("flat", conditions.flat().toPlainString());
+        if (conditions.flatUntil() != null) data.put("flatUntil", conditions.flatUntil().toString());
         return data;
     }
 
