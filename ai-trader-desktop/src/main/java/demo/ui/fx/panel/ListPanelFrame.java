@@ -94,6 +94,10 @@ final class ListPanelFrame implements WorkspacePanel {
         return panel.titleControls();
     }
 
+    @Override public Node titleCard() {
+        return panel.titleCard();
+    }
+
     @Override public void refresh() {
         panel.refresh();
     }

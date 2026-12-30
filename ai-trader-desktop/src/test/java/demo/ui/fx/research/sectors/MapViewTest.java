@@ -194,10 +194,11 @@ class MapViewTest {
         });
         await("the preview to go", () -> !view.preview().showing());
         fx(() -> {
+            mouse(view, MouseEvent.MOUSE_MOVED, tile.bounds());
             mouse(view, MouseEvent.MOUSE_CLICKED, tile.bounds());
+            assertTrue(view.preview().showing(), "one click brings the card at once");
             return null;
         });
-        await("one click brings the card back", () -> view.preview().showing());
         Thread.sleep(400);
         assertEquals("", fx(() -> DemoMarkets.picked(workspace)), "and marks the tile only");
         fx(() -> {

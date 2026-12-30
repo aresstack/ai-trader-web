@@ -207,6 +207,18 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         return controls;
     }
 
+    @Override public Node headerCentre() {
+        return panel.headerCentre();
+    }
+
+    @Override public List<Node> titleControls() {
+        return panel.titleControls();
+    }
+
+    @Override public Node titleCard() {
+        return panel.titleCard();
+    }
+
     @Override public void refresh() {
         panel.refresh();
     }
