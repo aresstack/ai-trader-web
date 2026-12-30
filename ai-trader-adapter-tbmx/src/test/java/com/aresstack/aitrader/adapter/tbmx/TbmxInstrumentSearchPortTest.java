@@ -96,7 +96,7 @@ class TbmxInstrumentSearchPortTest {
         CountDownLatch started = new CountDownLatch(1);
         Map<String, Integer> asked = new java.util.concurrent.ConcurrentHashMap<>();
         ObjectMapper json = new ObjectMapper();
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) {}
             @Override public void onClose(WebSocket ws, int code, String reason, boolean remote) {}
@@ -161,7 +161,7 @@ class TbmxInstrumentSearchPortTest {
         CountDownLatch slowAsked = new CountDownLatch(1);
         List<Runnable> late = new java.util.concurrent.CopyOnWriteArrayList<>();
         ObjectMapper json = new ObjectMapper();
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) {}
             @Override public void onClose(WebSocket ws, int code, String reason, boolean remote) {}
