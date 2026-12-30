@@ -1,0 +1,339 @@
+package com.aresstack.aitrader.application.sources;
+
+import com.aresstack.aitrader.application.context.CompanyFactsPort;
+import com.aresstack.aitrader.application.events.EventCalendarSource;
+import com.aresstack.aitrader.application.events.EventFeed;
+import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.sources.SourceStatus.State;
+import com.aresstack.aitrader.domain.AnalystConsensus;
+import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.CompanyProfile;
+import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.news.ExternalNewsItem;
+import com.aresstack.aitrader.domain.news.NewsKind;
+import com.aresstack.aitrader.domain.news.NewsLink;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** What the program says about its providers has to be what really happened with them. */
+class DataSourcesTest {
+    private static final Instant NOW = Instant.parse("2026-12-30T04:00:00Z");
+
+    private Instant now = NOW;
+    private final Clock clock = new Clock() {
+        @Override public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override public Instant instant() {
+            return now;
+        }
+    };
+    private final DataSources sources = new DataSources(clock);
+    private final Logger logger = Logger.getLogger("com.aresstack.aitrader.sources");
+    private final List<String> log = new ArrayList<>();
+    private final Handler listener = new Handler() {
+        @Override public void publish(LogRecord record) {
+            log.add(record.getLevel() + " " + record.getMessage());
+        }
+
+        @Override public void flush() {
+        }
+
+        @Override public void close() {
+        }
+    };
+
+    @BeforeEach void listen() {
+        logger.addHandler(listener);
+    }
+
+    @AfterEach void stop() {
+        logger.removeHandler(listener);
+    }
+
+    private static DataSource source(String id, DataSource.Group group) {
+        return new DataSource(id, "Anbieter " + id, group, "etwas", "frei");
+    }
+
+    private static ExternalNewsItem item(String title) {
+        return new ExternalNewsItem("eins", NewsKind.NEWS, title, "Verlag", "en", "https://a.example.com/" + title.hashCode(),
+                NOW, null, NOW, List.of(NewsLink.market("US")), "");
+    }
+
+    /** A provider whose answers the test decides. */
+    private static final class Provider implements ExternalNewsPort {
+        private List<ExternalNewsItem> answer = List.of();
+        private RuntimeException failure;
+
+        @Override public String provider() {
+            return "eins";
+        }
+
+        @Override public String label() {
+            return "Eins";
+        }
+
+        @Override public String accessNote() {
+            return "Hinweis";
+        }
+
+        @Override public List<ExternalNewsItem> marketNews(Instant now) {
+            if (failure != null) throw failure;
+            return answer;
+        }
+
+        @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
+            return marketNews(now);
+        }
+    }
+
+    @Test void theStateFollowsWhatTheRequestsReallyBrought() {
+        Provider provider = new Provider();
+        ExternalNewsPort watched = Watched.news(sources, "eins", Watched.NEWS, provider);
+        sources.add(source("eins", DataSource.Group.NEWS), null, () -> watched.marketNews(NOW));
+        assertEquals(State.UNTRIED, sources.of("eins").orElseThrow().state());
+        assertEquals(List.of("eins"), sources.untried());
+        assertEquals("Hinweis", watched.accessNote(), "everything else of the port is untouched");
+
+        assertEquals(State.EMPTY, sources.check("eins").orElseThrow().state(), "an empty list is no delivery");
+        provider.answer = List.of(item("a"), item("b"));
+        SourceStatus delivers = sources.check("eins").orElseThrow();
+        assertEquals(State.DELIVERS, delivers.state());
+        assertEquals(2, delivers.parts().get(0).items());
+        assertEquals(NOW, delivers.delivered());
+        assertTrue(sources.untried().isEmpty());
+
+        now = NOW.plusSeconds(600);
+        provider.answer = List.of();
+        assertEquals(State.DELIVERS, sources.check("eins").orElseThrow().state(), "a quiet hour is no outage");
+        assertEquals(NOW, sources.of("eins").orElseThrow().delivered(), "and no new delivery either");
+
+        provider.failure = new IllegalStateException("Eins ist nicht erreichbar");
+        SourceStatus failed = sources.check("eins").orElseThrow();
+        assertEquals(State.FAILED, failed.state());
+        assertEquals("liefert nicht: Eins ist nicht erreichbar", failed.text());
+        assertEquals(NOW, failed.delivered(), "when it last worked stays known");
+        assertTrue(failed.troubled());
+    }
+
+    @Test void whatWaitsForTheUserIsNotAskedAndSaysWhatHelps() {
+        AtomicInteger asked = new AtomicInteger();
+        SourceNeed[] need = {new SourceNeed(SourceNeed.Kind.KEY, "in KeePass fehlt der Eintrag „Eins“")};
+        sources.add(source("eins", DataSource.Group.NEWS), () -> need[0], asked::incrementAndGet);
+        SourceStatus waits = sources.check("eins").orElseThrow();
+        assertEquals(State.WAITS, waits.state());
+        assertEquals("wartet: in KeePass fehlt der Eintrag „Eins“", waits.text());
+        assertEquals(SourceNeed.Kind.KEY, waits.help());
+        assertEquals(0, asked.get(), "without a key there is nothing to ask");
+        assertTrue(sources.untried().isEmpty(), "and a check would not change that");
+
+        need[0] = SourceNeed.NOTHING;
+        sources.look();
+        assertEquals(State.UNTRIED, sources.of("eins").orElseThrow().state());
+        sources.check("eins");
+        assertEquals(1, asked.get());
+
+        need[0] = new SourceNeed(SourceNeed.Kind.SWITCHED_OFF, "ausgeschaltet");
+        sources.look();
+        SourceStatus off = sources.of("eins").orElseThrow();
+        assertEquals(State.OFF, off.state());
+        assertEquals("ausgeschaltet", off.text());
+        assertFalse(off.troubled(), "the user's choice is no trouble");
+    }
+
+    @Test void aRefusalNamesTheStepThatHelpsAndAnUnknownCompanySaysNothingAboutTheSource() {
+        Provider provider = new Provider();
+        ExternalNewsPort watched = Watched.news(sources, "eins", Watched.NEWS, provider);
+        sources.add(source("eins", DataSource.Group.NEWS), null, () -> watched.marketNews(NOW));
+        provider.answer = List.of(item("a"));
+        watched.marketNews(NOW);
+
+        provider.failure = new NotCovered("zu XYZ ist kein Firmenname bekannt");
+        assertThrows(NotCovered.class, () -> watched.companyNews("XYZ", NOW));
+        assertEquals(State.DELIVERS, sources.of("eins").orElseThrow().state(), "the question was the problem");
+
+        provider.failure = SourceTrouble.refused(SourceNeed.Kind.KEY, "Eins lehnt den Schlüssel ab");
+        assertThrows(SourceTrouble.class, () -> watched.marketNews(NOW));
+        SourceStatus refused = sources.of("eins").orElseThrow();
+        assertEquals(State.FAILED, refused.state());
+        assertEquals(SourceNeed.Kind.KEY, refused.help());
+
+        provider.failure = SourceTrouble.waiting(SourceNeed.Kind.KEEPASS, "KeePass ist nicht geöffnet");
+        assertThrows(SourceTrouble.class, () -> watched.marketNews(NOW));
+        assertEquals("wartet: KeePass ist nicht geöffnet", sources.of("eins").orElseThrow().text());
+
+        provider.failure = new ExternalNewsPort.SwitchedOff("ausgeschaltet");
+        assertThrows(ExternalNewsPort.SwitchedOff.class, () -> watched.marketNews(NOW));
+        assertEquals("wartet: KeePass ist nicht geöffnet", sources.of("eins").orElseThrow().text(), "nothing was asked, nothing changed");
+    }
+
+    @Test void onePartAWithheldOneMeansPartly() {
+        sources.add(source("fakten", DataSource.Group.COMPANY), null, null);
+        CompanyFactsPort facts = Watched.facts(sources, new CompanyFactsPort() {
+            @Override public String provider() {
+                return "fakten";
+            }
+
+            @Override public String label() {
+                return "Fakten";
+            }
+
+            @Override public List<Part> facts(String symbol) {
+                return List.of(new Part("Zahlen", List.of("a", "b"), ""), new Part("Kursziele", List.of(), "gehört nicht zum Tarif"));
+            }
+        });
+        facts.facts("DEMO");
+        SourceStatus status = sources.of("fakten").orElseThrow();
+        assertEquals(State.PARTLY, status.state());
+        assertEquals("liefert teilweise: Kursziele: gehört nicht zum Tarif", status.text());
+    }
+
+    @Test void theLogSaysEveryChangeOnceAndNoAddress() {
+        Provider provider = new Provider();
+        ExternalNewsPort watched = Watched.news(sources, "eins", Watched.NEWS, provider);
+        sources.add(source("eins", DataSource.Group.NEWS), null, () -> watched.marketNews(NOW));
+        provider.answer = List.of(item("a"));
+        for (int i = 0; i < 5; i++) watched.marketNews(NOW);
+        provider.failure = new IllegalStateException("Eins antwortet mit Status 500");
+        for (int i = 0; i < 5; i++) assertThrows(IllegalStateException.class, () -> watched.marketNews(NOW));
+        provider.failure = null;
+        watched.marketNews(NOW);
+        assertEquals(3, log.size(), log.toString());
+        assertTrue(log.get(0).startsWith("INFO Datenquelle Anbieter eins: liefert (Nachrichten 1 in "), log.get(0));
+        assertEquals("WARNING Datenquelle Anbieter eins: liefert nicht: Eins antwortet mit Status 500", log.get(1));
+        assertTrue(log.get(2).startsWith("INFO Datenquelle Anbieter eins: liefert"), log.get(2));
+    }
+
+    @Test void theLastDeliveryIsKnownAfterARestart() {
+        Map<String, Instant> file = new HashMap<>();
+        DataSources.History history = new DataSources.History() {
+            @Override public Map<String, Instant> load() {
+                return Map.copyOf(file);
+            }
+
+            @Override public void save(Map<String, Instant> delivered) {
+                file.putAll(delivered);
+            }
+        };
+        sources.remember(history);
+        sources.add(source("eins", DataSource.Group.NEWS), null, null);
+        sources.answered("eins", Watched.NEWS, 3, Duration.ofMillis(10));
+        assertEquals(NOW, file.get("eins"));
+
+        DataSources later = new DataSources(clock);
+        later.remember(history);
+        later.add(source("eins", DataSource.Group.NEWS), null, null);
+        assertEquals(NOW, later.of("eins").orElseThrow().delivered());
+        assertEquals(State.UNTRIED, later.of("eins").orElseThrow().state());
+        later.answered("eins", Watched.NEWS, 0, Duration.ZERO);
+        assertEquals(State.DELIVERS, later.of("eins").orElseThrow().state(), "nothing new since yesterday is an answer");
+        later.failed("eins", Watched.NEWS, "nicht erreichbar", null, Duration.ZERO);
+        assertEquals(State.FAILED, later.of("eins").orElseThrow().state());
+    }
+
+    @Test void publicAndCustomerPagesOfTheBrokerAreTwoSources() {
+        sources.add(source("offen", DataSource.Group.COMPANY), null, null);
+        sources.add(source("kunde", DataSource.Group.COMPANY), null, null);
+        boolean[] login = {false};
+        SecurityInfoPort pages = Watched.pages(sources, "offen", "kunde", new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                return new SecurityFundamentals(isin, "", "Demo", NOW, "Seiten", "", DataAvailability.AVAILABLE, login[0], CompanyProfile.empty(),
+                        List.of(), List.of(), DataAvailability.LOGIN_REQUIRED, List.of(), null);
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                if (!login[0]) return new AnalystOpinions(isin, "", NOW, "Seiten", "", DataAvailability.LOGIN_REQUIRED, false, null, List.of(), null);
+                return new AnalystOpinions(isin, "Demo", NOW, "Seiten", "", DataAvailability.AVAILABLE, true,
+                        new AnalystConsensus(3, 2, 1, null, null, null, null, "", LocalDate.of(2026, 12, 29), false), List.of(), null);
+            }
+        });
+        pages.collectFundamentals("DE0000000001");
+        pages.collectAnalysts("DE0000000001");
+        assertEquals(State.EMPTY, sources.of("offen").orElseThrow().state(), "the page was read but held no figure");
+        assertEquals(State.UNTRIED, sources.of("kunde").orElseThrow().state(), "without a login nothing was asked there");
+        login[0] = true;
+        pages.collectAnalysts("DE0000000001");
+        assertEquals(State.DELIVERS, sources.of("kunde").orElseThrow().state());
+        pages.collectFundamentals("DE0000000001");
+        assertEquals(State.PARTLY, sources.of("kunde").orElseThrow().state(), "the forecast page refused the login");
+        assertEquals(SourceNeed.Kind.LOGIN, sources.of("kunde").orElseThrow().help());
+    }
+
+    @Test void aCalendarWithoutEventsAnswersAndARefusalIsOne() {
+        sources.add(source("termine", DataSource.Group.CALENDAR), null, null);
+        EventFeed[] feed = {new EventFeed(List.of(), List.of(), List.of(), true, false)};
+        EventCalendarSource calendar = Watched.calendar(sources, "termine", new EventCalendarSource() {
+            @Override public String name() {
+                return "Termine";
+            }
+
+            @Override public EventFeed load(EventQuery query) {
+                if (feed[0] == null) throw new IllegalStateException("HTTP 403");
+                return feed[0];
+            }
+        });
+        calendar.load(EventQuery.between(LocalDate.of(2026, 12, 30), LocalDate.of(2026, 12, 31)));
+        assertEquals(State.EMPTY, sources.of("termine").orElseThrow().state());
+        feed[0] = null;
+        assertThrows(IllegalStateException.class, () -> calendar.load(EventQuery.between(LocalDate.of(2026, 12, 30), LocalDate.of(2026, 12, 31))));
+        assertEquals("liefert nicht: HTTP 403", sources.of("termine").orElseThrow().text());
+    }
+
+    @Test void checksRunSideBySideAndNeverTwiceAtOnce() throws Exception {
+        CountDownLatch both = new CountDownLatch(2);
+        AtomicInteger runs = new AtomicInteger();
+        for (String id : List.of("a", "b")) {
+            sources.add(source(id, DataSource.Group.NEWS), null, () -> {
+                runs.incrementAndGet();
+                both.countDown();
+                try {
+                    assertTrue(both.await(10, java.util.concurrent.TimeUnit.SECONDS), "both have to run at the same time");
+                } catch (InterruptedException interrupted) {
+                    throw new IllegalStateException(interrupted);
+                }
+                sources.answered(id, Watched.NEWS, 1, Duration.ZERO);
+            });
+        }
+        sources.check(List.of("a", "b", "unbekannt"), Duration.ofSeconds(20));
+        assertEquals(2, runs.get());
+        assertEquals("2 von 2 Datenquellen liefern.", sources.summary());
+    }
+
+    @Test void theListIsOrderedByWhatASourceIsFor() {
+        sources.add(source("termine", DataSource.Group.CALENDAR), null, null);
+        sources.add(source("kurse", DataSource.Group.PRICES), null, null);
+        sources.add(source("meldungen", DataSource.Group.NEWS), () -> new SourceNeed(SourceNeed.Kind.LOGIN, "nicht angemeldet"), null);
+        sources.look();
+        assertEquals(List.of("kurse", "meldungen", "termine"), sources.ids());
+        String text = SourceTools.describe(sources.all(), ZoneOffset.UTC);
+        assertTrue(text.startsWith("0 von 3 Datenquellen liefern."), text);
+        assertTrue(text.contains("- Anbieter meldungen [meldungen]: wartet: nicht angemeldet | Schritt für den Nutzer: bei comdirect anmelden"), text);
+    }
+}
