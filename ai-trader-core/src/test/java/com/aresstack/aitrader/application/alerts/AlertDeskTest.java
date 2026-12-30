@@ -274,7 +274,8 @@ class AlertDeskTest {
         assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told(), "the second mark was reached only after the end");
         assertEquals(Set.of(AlertView.State.FRESH, AlertView.State.EXPIRED),
                 Set.copyOf(bench.desk.views().stream().map(AlertView::state).toList()));
-        assertTrue(bench.market.open.isEmpty());
+        bench.desk.allSeen();
+        assertTrue(bench.market.open.isEmpty(), "both are over and seen");
     }
 
     @Test
@@ -334,6 +335,29 @@ class AlertDeskTest {
         assertTrue(desk.find("event:1").isPresent());
         desk.remove("event:1");
         assertTrue(desk.all().isEmpty());
+    }
+
+    @Test
+    void theOneThatWentOffShowsThePriceUntilItIsConfirmed() {
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.below(Bench.DEMO, Bench.VENUE, Bench.of(98.5)));
+        bench.price(99.8);
+        bench.price(98.2);
+        bench.pass(Duration.ofMinutes(1));
+        bench.price(97.4);
+        assertEquals(Bench.of(97.4), desk.view(alert.id()).orElseThrow().spot().price());
+        desk.seen(alert.id());
+        assertTrue(bench.market.open.isEmpty(), "nobody looks at it any more");
+    }
+
+    @Test
+    void anAlarmSetAgainWithItsKeyIsNoNews() {
+        AlertDesk desk = bench.start();
+        AlertRequest reminder = AlertRequest.at(bench.clock.instant().plus(Duration.ofHours(1))).title("Zahlen").key("event:1");
+        desk.add(reminder);
+        desk.add(reminder.note("verschoben"));
+        assertEquals(1, bench.added.size());
+        assertEquals("verschoben", desk.find("event:1").orElseThrow().note());
     }
 
     @Test

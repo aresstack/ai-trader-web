@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.adapter.context;
 
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsLink;
@@ -68,15 +70,15 @@ public final class FinnhubNews implements ExternalNewsPort {
         ContextHttp.Response response = ContextHttp.ask(transport,
                 ContextHttp.Request.get(URI.create(address), Map.of("X-Finnhub-Token", token.strip())), label());
         if (response.status() == 200) return response.body();
-        throw new IllegalStateException(refusal(response.status()));
+        throw refused(response.status());
     }
 
-    static String refusal(int status) {
+    static IllegalStateException refused(int status) {
         return switch (status) {
-            case 401 -> "Finnhub lehnt den Schlüssel ab";
-            case 403 -> "Finnhub: dieser Abruf gehört nicht zum gebuchten Tarif";
-            case 429 -> "Finnhub meldet zu viele Abfragen";
-            default -> "Finnhub antwortet mit Status " + status;
+            case 401 -> SourceTrouble.refused(SourceNeed.Kind.KEY, "Finnhub lehnt den Schlüssel ab");
+            case 403 -> new IllegalStateException("Finnhub: dieser Abruf gehört nicht zum gebuchten Tarif");
+            case 429 -> new IllegalStateException("Finnhub meldet zu viele Abfragen");
+            default -> new IllegalStateException("Finnhub antwortet mit Status " + status);
         };
     }
 

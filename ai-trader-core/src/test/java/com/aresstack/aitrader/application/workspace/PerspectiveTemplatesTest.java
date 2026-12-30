@@ -27,10 +27,41 @@ class PerspectiveTemplatesTest {
         }
     }
 
-    @Test void marketOverviewShowsIndexWatchlistsCatalogAndQuote() {
+    @Test void theWindowsOfEachTemplateFillTheAreaWithoutLyingOverEachOther() {
+        // From a small notebook to a large screen, with the side columns open.
+        for (double[] area : new double[][] {{740, 640}, {1130, 950}, {1750, 1310}}) {
+            for (WorkspaceConfiguration template : PerspectiveTemplates.all()) {
+                List<PanelBounds> places = template.panels().stream().filter(PanelConfiguration::inCenter)
+                        .map(panel -> panel.bounds().in(area[0], area[1])).toList();
+                double covered = 0;
+                for (PanelBounds place : places) {
+                    covered += place.width() * place.height();
+                    assertTrue(place.x() >= 0 && place.y() >= 0 && place.right() <= area[0] + 0.5 && place.bottom() <= area[1] + 0.5,
+                            template.id() + " over the edge: " + place);
+                    for (PanelBounds other : places) if (other != place) assertFalse(place.overlaps(other), template.id() + ": " + place + " / " + other);
+                }
+                assertEquals(area[0] * area[1], covered, area[0] + area[1], template.id() + " leaves no gap");
+            }
+        }
+    }
+
+    @Test void everyWindowOfATemplateIsLargeEnoughToReadOnASmallNotebook() {
+        for (WorkspaceConfiguration template : PerspectiveTemplates.all()) {
+            boolean left = openSlot(template, "LEFT"), right = openSlot(template, "RIGHT");
+            double width = 1298 - (left ? 247 : 0) - (right ? 305 : 0), height = 690;
+            for (PanelConfiguration panel : template.panels()) {
+                if (!panel.inCenter()) continue;
+                PanelBounds place = panel.bounds().in(width, height);
+                assertTrue(PanelSize.of(panel.kind()).fits(place.width(), place.height()),
+                        template.id() + ": " + panel.kind() + " gets only " + place.width() + "x" + place.height());
+            }
+        }
+    }
+
+    @Test void marketOverviewShowsWatchlistIndexesNewsChartAndWhatIsDue() {
         WorkspaceConfiguration market = PerspectiveTemplates.byId("market").orElseThrow();
         assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS), openSide(market));
-        assertEquals(List.of(PanelKind.CHART, PanelKind.QUOTE), central(market));
+        assertEquals(List.of(PanelKind.CHART, PanelKind.QUOTE, PanelKind.EVENT_CALENDAR), central(market));
     }
 
     @Test void worldPerspectiveGivesTheGlobeTheWholeCentre() {
@@ -39,26 +70,142 @@ class PerspectiveTemplatesTest {
         assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), openSide(world));
         assertEquals(List.of(PanelKind.WORLD), central(world));
         PanelConfiguration globe = world.panels().stream().filter(PanelConfiguration::inCenter).findFirst().orElseThrow();
-        assertTrue(globe.maximized(), "the globe is the stage, not one window among others");
+        assertEquals(PanelBounds.share(0, 0, 1, 1), globe.bounds(), "all of it, but not maximized: a second window shares the room");
         assertNull(globe.group(), "the globe follows no instrument selection");
         assertFalse(PanelKind.WORLD.instrumentBound());
     }
 
-    @Test void venueComparisonStartsWithSearchQuoteOrderAndChart() {
-        WorkspaceConfiguration venues = PerspectiveTemplates.byId(PerspectiveTemplates.VENUES_ID).orElseThrow();
-        assertEquals("Handelsplatzvergleich", venues.name());
-        assertEquals(Set.of(PanelKind.SEARCH, PanelKind.ORDER, PanelKind.NEWS), openSide(venues));
-        assertEquals(List.of(PanelKind.QUOTE, PanelKind.CHART), central(venues));
-        assertTrue(venues.panels().stream().filter(panel -> panel.kind() == PanelKind.QUOTE || panel.kind() == PanelKind.CHART)
-                .allMatch(panel -> WorkspaceState.DEFAULT_GROUP.equals(panel.group())), "quote and chart follow one selection");
+    @Test void oneSecurityComesWithItsVenuesItsTradesAndItsNews() {
+        WorkspaceConfiguration single = PerspectiveTemplates.byId(PerspectiveTemplates.VENUES_ID).orElseThrow();
+        assertEquals("Einzelwert", single.name());
+        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), openSide(single));
+        assertEquals(List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.TIME_AND_SALES), central(single));
+        assertTrue(single.panels().stream().filter(PanelConfiguration::inCenter)
+                .allMatch(panel -> WorkspaceState.DEFAULT_GROUP.equals(panel.group())), "all of them show the same security");
+    }
+
+    @Test void theFindersLookForProductsOnWhatTheChartShows() {
+        WorkspaceConfiguration derivatives = PerspectiveTemplates.byId("derivatives").orElseThrow();
+        assertEquals(List.of(PanelKind.CHART, PanelKind.WARRANTS, PanelKind.CERTIFICATES), central(derivatives));
+        assertTrue(derivatives.panels().stream().filter(PanelConfiguration::inCenter)
+                .allMatch(panel -> WorkspaceState.DEFAULT_GROUP.equals(panel.group())));
+    }
+
+    @Test void aFirstStartShowsTheGivenInstrumentInEveryPerspective() {
+        var share = new WorkspaceConfiguration.SelectionReference("DEMO1", "Demo AG", "DEMO1.X");
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>(PerspectiveSet.empty());
+        try (Perspectives perspectives = new Perspectives(store(saved))) {
+            perspectives.load(share);
+            for (WorkspaceConfiguration opened : perspectives.perspectives()) {
+                WorkspaceConfiguration template = PerspectiveTemplates.byId(opened.id()).orElseThrow();
+                assertEquals(central(template), central(opened), opened.id() + ": no window is left out for want of an instrument");
+                assertEquals(share, opened.selections().get(WorkspaceState.DEFAULT_GROUP), opened.id());
+            }
+            // A new perspective opens with it as well.
+            String id = perspectives.create("Zweite Analyse", "analysis");
+            assertEquals(List.of(PanelKind.CHART, PanelKind.CHART), central(WorkspaceConfiguration.capture(perspectives.workspace(id).orElseThrow().state())));
+        }
+    }
+
+    @Test void aPerspectiveWithoutInstrumentGetsTheOneLookedAtLast() {
+        var seen = new WorkspaceConfiguration.SelectionReference("DEMO2", "Demo Zwei", null);
+        WorkspaceConfiguration active = new WorkspaceConfiguration("mine", "Meine", PerspectiveTemplates.defaultTools(),
+                PerspectiveTemplates.panels(Set.of(PanelKind.WATCHLIST), List.of()), Map.of(WorkspaceState.FOCUS_GROUP, seen));
+        WorkspaceConfiguration trading = PerspectiveTemplates.byId("trading").orElseThrow();
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>(new PerspectiveSet(List.of(trading, active), "mine"));
+        try (Perspectives perspectives = new Perspectives(store(saved))) {
+            perspectives.load(StartInstrument.DAX);
+            WorkspaceConfiguration opened = perspectives.perspectives().getFirst();
+            assertEquals(seen, opened.selections().get(WorkspaceState.DEFAULT_GROUP), "not the first of the watchlist");
+            assertEquals(central(trading), central(opened));
+        }
+    }
+
+    @Test void aLayoutTheUserNeverTouchedIsRenewedOnceAndAChangedOneStays() {
+        WorkspaceConfiguration venues = former("venues", "Handelsplatzvergleich", Set.of(PanelKind.SEARCH, PanelKind.ORDER, PanelKind.NEWS),
+                at(PanelKind.QUOTE, 12, 12, 360, 220));
+        WorkspaceConfiguration market = former("market", "Mein Markt", Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
+                at(PanelKind.QUOTE, 300, 40, 360, 220));
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>(new PerspectiveSet(List.of(market, venues), "market"));
+        try (Perspectives perspectives = new Perspectives(store(saved))) {
+            perspectives.load(StartInstrument.DAX);
+            WorkspaceConfiguration renewed = perspectives.perspectives().get(1);
+            assertEquals("Einzelwert", renewed.name());
+            assertEquals(List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.TIME_AND_SALES), central(renewed));
+            WorkspaceConfiguration kept = perspectives.perspectives().get(0);
+            assertEquals("Mein Markt", kept.name());
+            assertEquals(List.of(PanelKind.QUOTE), central(kept), "its window was moved by the user");
+            perspectives.close("market");
+            perspectives.saveNow();
+        }
+        // From now on the old layout is the user's own choice, should it ever come back.
+        saved.set(new PerspectiveSet(List.of(venues), "venues", saved.get().introduced()));
+        try (Perspectives again = new Perspectives(store(saved))) {
+            again.load(StartInstrument.DAX);
+            assertEquals(List.of(PanelKind.QUOTE), central(again.perspectives().getFirst()));
+        }
+    }
+
+    /** The perspectives exactly as the program delivered them until December 2026. */
+    @Test void allFormerPerspectivesAreRecognized() {
+        PanelConfiguration chart = new PanelConfiguration(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, 0, 0);
+        for (WorkspaceConfiguration former : List.of(
+                former("market", "Marktüberblick", Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
+                        at(PanelKind.CHART, 12, 12, 760, 440), at(PanelKind.QUOTE, 12, 464, 360, 220)),
+                former("analysis", "Analyse", Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS), chart,
+                        new PanelConfiguration(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, PanelSettings.ChartSettings.defaults().withAnalysis(true), 1, 0)),
+                former("trading", "Trading", Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER, PanelKind.NEWS), chart,
+                        new PanelConfiguration(PanelKind.QUOTE, WorkspaceState.DEFAULT_GROUP, null, 1, 0)),
+                former("portfolio", "Depot", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
+                        new PanelConfiguration(PanelKind.PORTFOLIO, null, null, 0, 0), new PanelConfiguration(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, 1, 0)),
+                former("venues", "Handelsplatzvergleich", Set.of(PanelKind.SEARCH, PanelKind.ORDER, PanelKind.NEWS),
+                        at(PanelKind.QUOTE, 12, 12, 360, 220), at(PanelKind.CHART, 12, 244, 760, 440)),
+                former("derivatives", "Derivate", Set.of(PanelKind.WATCHLIST, PanelKind.COMPANY),
+                        at(PanelKind.CHART, 12, 12, 760, 280), at(PanelKind.WARRANTS, 12, 304, 760, 330),
+                        new PanelConfiguration(PanelKind.CERTIFICATES, WorkspaceState.DEFAULT_GROUP, null, 2, 0)))) {
+            assertTrue(FormerLayouts.untouched(former), former.id());
+            WorkspaceConfiguration renewed = FormerLayouts.renewed(former);
+            assertEquals(central(PerspectiveTemplates.byId(former.id()).orElseThrow()), central(renewed), former.id());
+        }
+    }
+
+    @Test void whatCountsAsTouched() {
+        Set<PanelKind> open = Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER, PanelKind.NEWS);
+        PanelConfiguration quote = new PanelConfiguration(PanelKind.QUOTE, WorkspaceState.DEFAULT_GROUP, null, 1, 0);
+        assertTrue(FormerLayouts.untouched(former("trading", "Trading", open, quote)));
+        assertTrue(FormerLayouts.untouched(former("trading", "Trading", open,
+                new PanelConfiguration(PanelKind.QUOTE, WorkspaceState.DEFAULT_GROUP, null, 1, 0, PanelBounds.share(0, 0, 0.5, 0.5), false))),
+                "a place the program found itself");
+        assertFalse(FormerLayouts.untouched(former("trading", "Trading", open)), "the quote window was closed");
+        assertFalse(FormerLayouts.untouched(former("trading", "Trading", open, quote, at(PanelKind.DEPTH, 0, 0, 300, 200))), "one was opened");
+        assertFalse(FormerLayouts.untouched(former("trading", "Trading", Set.of(PanelKind.WATCHLIST), quote)), "side windows were closed");
+        assertFalse(FormerLayouts.untouched(former("trading", "Trading", open, quote, new PanelConfiguration(PanelKind.CHART,
+                WorkspaceState.DEFAULT_GROUP, PanelSettings.ChartSettings.defaults().withAnalysis(true), 0, 0))), "the chart was set up");
+        assertFalse(FormerLayouts.untouched(former("eigene", "Eigene", open, quote)), "not one of ours");
+    }
+
+    private static WorkspaceConfiguration former(String id, String name, Set<PanelKind> open, PanelConfiguration... central) {
+        return new WorkspaceConfiguration(id, name, PerspectiveTemplates.defaultTools(), PerspectiveTemplates.panels(open, List.of(central)), Map.of());
+    }
+
+    private static PanelConfiguration at(PanelKind kind, double x, double y, double width, double height) {
+        return new PanelConfiguration(kind, WorkspaceState.DEFAULT_GROUP, null, 0, 0, new PanelBounds(x, y, width, height), false);
+    }
+
+    private static boolean openSlot(WorkspaceConfiguration configuration, String side) {
+        return configuration.panels().stream().anyMatch(panel -> !panel.inCenter() && panel.open() && panel.placement().startsWith(side));
+    }
+
+    private static WorkspaceStore store(AtomicReference<PerspectiveSet> saved) {
+        return new WorkspaceStore() {
+            @Override public PerspectiveSet load() { return saved.get(); }
+            @Override public void save(PerspectiveSet set) { saved.set(set); }
+        };
     }
 
     @Test void freshProfileGetsTheTemplatesButStoredPerspectivesStayAsTheyAre() {
         AtomicReference<PerspectiveSet> saved = new AtomicReference<>(PerspectiveSet.empty());
-        WorkspaceStore store = new WorkspaceStore() {
-            @Override public PerspectiveSet load() { return saved.get(); }
-            @Override public void save(PerspectiveSet set) { saved.set(set); }
-        };
+        WorkspaceStore store = store(saved);
         try (Perspectives fresh = new Perspectives(store)) {
             fresh.load();
             assertEquals(List.of("market", "analysis", "trading", "portfolio", "venues", "derivatives", "world"), fresh.ids());
@@ -82,10 +229,7 @@ class PerspectiveTemplatesTest {
 
     @Test void aTemplateTheUserHasNotMetIsOpenedOnceAtItsPlace() {
         AtomicReference<PerspectiveSet> saved = new AtomicReference<>();
-        WorkspaceStore store = new WorkspaceStore() {
-            @Override public PerspectiveSet load() { return saved.get(); }
-            @Override public void save(PerspectiveSet set) { saved.set(set); }
-        };
+        WorkspaceStore store = store(saved);
         WorkspaceConfiguration market = PerspectiveTemplates.byId("market").orElseThrow();
         WorkspaceConfiguration own = PerspectiveTemplates.blank("mine", "Meine");
         WorkspaceConfiguration portfolio = PerspectiveTemplates.byId("portfolio").orElseThrow();
