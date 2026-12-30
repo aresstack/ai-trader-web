@@ -101,7 +101,22 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private final Map<String, String[]> listedBase = new ConcurrentHashMap<>();
     private final Map<String, DayShape> shapes = new ConcurrentHashMap<>();
     private final java.util.Set<String> lively = ConcurrentHashMap.newKeySet();
+    /** The walks up to a day; they are the same however often they are asked for. */
+    private final Map<String, Walk> walks = new ConcurrentHashMap<>();
+    /** Finished days of the products looked at last, which never change until the next day. */
+    private final Map<String, FinishedDays> finished = java.util.Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, FinishedDays> eldest) {
+            return size() > 60;
+        }
+    });
+    private volatile DemoProducts products = DemoProducts.NONE;
     private volatile boolean down;
+
+    private record Walk(LocalDate until, Map<LocalDate, BigDecimal[]> days) {
+    }
+
+    private record FinishedDays(LocalDate today, Map<LocalDate, Candle> candles) {
+    }
 
     /**
      * A course laid over an instrument's seeded walk, e.g. a long rise with a setback at the end,
@@ -141,6 +156,14 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     /** Lay a course over the walk of an instrument; see {@link DayShape}. */
     public void shape(String instrumentId, DayShape shape) {
         shapes.put(instrumentId, shape);
+        walks.clear();
+        finished.clear();
+    }
+
+    /** Add products whose prices follow from the listed instruments; they are found by their exact key only. */
+    public void products(DemoProducts source) {
+        products = source == null ? DemoProducts.NONE : source;
+        finished.clear();
     }
 
     private List<Instrument> instruments() {
@@ -160,13 +183,22 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         check();
         String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         if (term.isEmpty()) return List.of();
-        return instruments().stream().filter(instrument -> (instrument.name() + " " + instrument.id() + " " + instrument.wkn() + " "
-                + instrument.symbol()).toLowerCase(Locale.ROOT).contains(term)).toList();
+        List<Instrument> hits = new ArrayList<>(instruments().stream().filter(instrument -> (instrument.name() + " " + instrument.id() + " "
+                + instrument.wkn() + " " + instrument.symbol()).toLowerCase(Locale.ROOT).contains(term)).toList());
+        products.find(term).map(DemoProducts.Product::instrument)
+                .filter(product -> hits.stream().noneMatch(hit -> hit.id().equals(product.id()))).ifPresent(hits::add);
+        return List.copyOf(hits);
     }
 
     @Override public Optional<Instrument> resolve(String instrumentId) {
         check();
-        return instruments().stream().filter(instrument -> instrument.id().equals(instrumentId)).findFirst();
+        Optional<Instrument> known = instruments().stream().filter(instrument -> instrument.id().equals(instrumentId)).findFirst();
+        return known.isPresent() ? known : product(instrumentId).map(DemoProducts.Product::instrument);
+    }
+
+    /** The product with exactly this id; a key that merely names its WKN or ISIN is none. */
+    private Optional<DemoProducts.Product> product(String instrumentId) {
+        return products.find(instrumentId).filter(product -> product.instrument().id().equals(instrumentId));
     }
 
     @Override public List<Listing> findListings(Instrument instrument) {
@@ -234,6 +266,8 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private MarketDataSnapshot generated(Listing listing) {
         Instant now = clock.instant();
+        Optional<DemoProducts.Product> product = product(listing.instrumentId());
+        if (product.isPresent()) return followed(product.get(), listing, now);
         BigDecimal middle = priceAt(listing.instrumentId(), now);
         BigDecimal half = new BigDecimal(base(listing.instrumentId())[1]);
         boolean quiet = listing.exchangeId().equals(QUIET_VENUE);
@@ -245,6 +279,138 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 Optional.of(new MarketDataSnapshot.Quote(middle.subtract(half), size, time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.add(half), size, time)),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now);
+    }
+
+    // ── Products that follow the listed instruments ─────────────
+
+    private MarketDataSnapshot followed(DemoProducts.Product product, Listing listing, Instant now) {
+        LocalDate day = tradingDay(now);
+        double middle = product.prices(new double[] {level(product.parts(), now)}, day)[0];
+        double half = product.halfSpread(middle);
+        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), now));
+        Optional<MarketDataSnapshot.Quote> bid = Optional.empty();
+        Optional<MarketDataSnapshot.Quote> ask = Optional.empty();
+        if (half >= 0) {
+            BigDecimal[] both = bidAsk(middle, half);
+            BigDecimal size = BigDecimal.valueOf(5000);
+            bid = Optional.of(new MarketDataSnapshot.Quote(both[0], size, now));
+            ask = Optional.of(new MarketDataSnapshot.Quote(both[1], size, now));
+        }
+        return new MarketDataSnapshot(listing, "realtime", last, bid, ask, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), now);
+    }
+
+    /** The price of a sum of listed instruments, e.g. a share or an index, at an instant. */
+    public double level(Map<String, Double> parts, Instant at) {
+        check();
+        double sum = 0;
+        for (Map.Entry<String, Double> part : parts.entrySet()) sum += part.getValue() * priceAt(part.getKey(), at).doubleValue();
+        return sum;
+    }
+
+    /**
+     * Open, high, low and close per trading day of a sum of listed instruments, from the first day
+     * of the demo market to today. The highs of several members do not fall on the same moment, so
+     * the sum of more than one shows the range between its open and its close.
+     */
+    public Map<LocalDate, double[]> course(Map<String, Double> parts) {
+        check();
+        LocalDate today = clock.instant().atZone(ZONE).toLocalDate();
+        Map<LocalDate, double[]> course = new LinkedHashMap<>();
+        for (Map.Entry<String, Double> part : parts.entrySet()) {
+            for (Map.Entry<LocalDate, BigDecimal[]> day : days(part.getKey(), today).entrySet()) {
+                double[] sum = course.computeIfAbsent(day.getKey(), ignored -> new double[4]);
+                for (int i = 0; i < 4; i++) sum[i] += part.getValue() * day.getValue()[i].doubleValue();
+            }
+        }
+        if (parts.size() > 1) course.values().forEach(DemoMarket::betweenOpenAndClose);
+        return course;
+    }
+
+    private static void betweenOpenAndClose(double[] ohlc) {
+        ohlc[1] = Math.max(ohlc[0], ohlc[3]);
+        ohlc[2] = Math.min(ohlc[0], ohlc[3]);
+    }
+
+    /** The day whose prices are current at an instant: today, or the last weekday before it. */
+    public LocalDate tradingDay(Instant at) {
+        LocalDate day = at.atZone(ZONE).toLocalDate();
+        while (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) day = day.minusDays(1);
+        return day;
+    }
+
+    /** A price on the grid of the demo venues: tenths of a cent below 1 EUR, cents below 100 EUR, five cents above. */
+    public static BigDecimal onGrid(double price) {
+        return rounded(Math.max(price, 0.001), RoundingMode.HALF_EVEN);
+    }
+
+    /** Bid and ask around a middle price, on the price grid and never equal. */
+    public static BigDecimal[] bidAsk(double middle, double half) {
+        BigDecimal bid = rounded(Math.max(middle - half, 0.001), RoundingMode.FLOOR);
+        BigDecimal ask = rounded(Math.max(middle + half, 0.002), RoundingMode.CEILING);
+        if (bid.signum() <= 0) bid = new BigDecimal("0.001");
+        return new BigDecimal[] {bid, ask.compareTo(bid) > 0 ? ask : ask.add(step(ask.doubleValue()))};
+    }
+
+    private static BigDecimal rounded(double price, RoundingMode mode) {
+        BigDecimal step = step(price);
+        // Twelve digits first, so 0.3 stays 0.3 and is not rounded to the next step by its last binary digits.
+        BigDecimal steps = BigDecimal.valueOf(price).round(new java.math.MathContext(12)).divide(step, 0, mode);
+        return steps.multiply(step).setScale(step.scale(), RoundingMode.UNNECESSARY);
+    }
+
+    private static BigDecimal step(double price) {
+        return new BigDecimal(price < 1 ? "0.001" : price < 100 ? "0.01" : "0.05");
+    }
+
+    /** The candles of a product: its price at the open, high, low and close of what it depends on. */
+    private List<Candle> followed(DemoProducts.Product product, HistoryRequest request) {
+        Instant now = clock.instant();
+        LocalDate today = now.atZone(ZONE).toLocalDate();
+        LocalDate first = request.startDate().isBefore(product.since()) ? product.since() : request.startDate();
+        List<Candle> candles = new ArrayList<>();
+        Duration step = BarSeries.nominal(request.period());
+        FinishedDays known = finished.get(product.instrument().id());
+        if (known == null || !known.today().equals(today)) {
+            known = new FinishedDays(today, new ConcurrentHashMap<>());
+            finished.put(product.instrument().id(), known);
+        }
+        for (Map.Entry<LocalDate, double[]> entry : course(product.parts()).entrySet()) {
+            LocalDate day = entry.getKey();
+            if (day.isBefore(first)) continue;
+            Instant open = day.atTime(LocalTime.of(9, 0)).atZone(ZONE).toInstant();
+            Instant close = day.atTime(LocalTime.of(17, 30)).atZone(ZONE).toInstant();
+            if (open.isAfter(now)) break;
+            if (request.period() == AggregationPeriod.ONE_DAY) {
+                if (close.isAfter(now)) {
+                    // The running day shows what has happened so far.
+                    double[] far = entry.getValue().clone();
+                    far[3] = level(product.parts(), now);
+                    if (product.parts().size() > 1) betweenOpenAndClose(far);
+                    candles.add(candle(product, day, open, far, 1_000L));
+                } else {
+                    candles.add(known.candles().computeIfAbsent(day, ignored -> candle(product, day, open, entry.getValue(), 2_500L)));
+                }
+                continue;
+            }
+            if (day.isBefore(today.minusDays(14))) continue;
+            for (Instant start = open; start.isBefore(close) && !start.isAfter(now); start = start.plus(step)) {
+                Instant end = start.plus(step).isAfter(now) ? now : start.plus(step);
+                double from = level(product.parts(), start);
+                double to = level(product.parts(), end.isAfter(close) ? close : end);
+                candles.add(candle(product, day, start, new double[] {from, Math.max(from, to), Math.min(from, to), to}, 20L));
+            }
+        }
+        return candles;
+    }
+
+    private static Candle candle(DemoProducts.Product product, LocalDate day, Instant start, double[] underlying, long volume) {
+        double[] prices = product.prices(underlying, day);
+        BigDecimal open = onGrid(prices[0]);
+        BigDecimal close = onGrid(prices[3]);
+        BigDecimal one = onGrid(prices[1]);
+        BigDecimal other = onGrid(prices[2]);
+        return new Candle(start, open, one.max(other).max(open).max(close), one.min(other).min(open).min(close), close, volume);
     }
 
     // ── History ─────────────────────────────────────────────────
@@ -276,6 +442,8 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     }
 
     private List<Candle> generated(Listing listing, HistoryRequest request) {
+        Optional<DemoProducts.Product> product = product(listing.instrumentId());
+        if (product.isPresent()) return followed(product.get(), request);
         Instant now = clock.instant();
         LocalDate today = now.atZone(ZONE).toLocalDate();
         LocalDate first = request.startDate().isBefore(ANCHOR) ? ANCHOR : request.startDate();
@@ -310,6 +478,14 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     /** Open, high, low, close per trading day from the anchor up to {@code until}: a seeded walk per instrument. */
     private Map<LocalDate, BigDecimal[]> days(String instrumentId, LocalDate until) {
+        Walk known = walks.get(instrumentId);
+        if (known != null && known.until().equals(until)) return known.days();
+        Map<LocalDate, BigDecimal[]> days = walk(instrumentId, until);
+        walks.put(instrumentId, new Walk(until, days));
+        return days;
+    }
+
+    private Map<LocalDate, BigDecimal[]> walk(String instrumentId, LocalDate until) {
         Map<LocalDate, BigDecimal[]> days = new LinkedHashMap<>();
         String[] base = base(instrumentId);
         boolean derivative = base[1].equals("0.01") && new BigDecimal(base[0]).compareTo(BigDecimal.TEN) < 0;
@@ -364,13 +540,10 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private BigDecimal priceAt(String instrumentId, Instant at) {
         LocalDate today = at.atZone(ZONE).toLocalDate();
-        Map<LocalDate, BigDecimal[]> days = days(instrumentId, today);
-        BigDecimal[] latest = null;
-        LocalDate latestDay = null;
-        for (Map.Entry<LocalDate, BigDecimal[]> day : days.entrySet()) {
-            latest = day.getValue();
-            latestDay = day.getKey();
-        }
+        LocalDate latestDay = tradingDay(at);
+        // Asked for a moment of an earlier day, the walk up to today knows it too.
+        LocalDate until = clock.instant().atZone(ZONE).toLocalDate();
+        BigDecimal[] latest = days(instrumentId, today.isAfter(until) ? today : until).get(latestDay);
         if (latest == null) return new BigDecimal(base(instrumentId)[0]);
         Instant open = latestDay.atTime(LocalTime.of(9, 0)).atZone(ZONE).toInstant();
         Instant close = latestDay.atTime(LocalTime.of(17, 30)).atZone(ZONE).toInstant();
