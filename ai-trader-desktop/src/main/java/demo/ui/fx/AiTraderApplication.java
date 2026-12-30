@@ -236,6 +236,8 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
         // Business figures and analysts' ratings of every share, joined from the companies' own reports and the broker's pages.
         demo.ui.fx.informer.CompanyDesk.register(toolbox, context, !demoMode);
+        // Prices without any window, by name, WKN, ISIN or symbol.
+        demo.ui.fx.assistant.DataTools.register(toolbox, context, demoMode ? DemoMode.clock() : java.time.Clock.systemUTC());
         // The world situation without its window: the headlines, releases and lead indexes the globe shows, by
         // country, region, topic and period. What the application already holds is asked before any outside source.
         var places = com.aresstack.aitrader.application.world.HeadlinePlaces.bundled();
