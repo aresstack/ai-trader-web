@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.evidence.Situation;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.StyleSwitch;
@@ -85,6 +86,7 @@ final class SignalShares extends VBox {
     private final Label title = new Label();
     private final Label note = new Label();
     private final TableView<Line> table = new TableView<>();
+    private final CellTip tips = new CellTip();
     private final EmptyState empty = new EmptyState(Icons.TARGET, "");
     private Consumer<Situation.Phase> onPhase = phase -> { };
     private final Map<String, SignalCourse.Prices> known = new LinkedHashMap<>() {
@@ -122,9 +124,9 @@ final class SignalShares extends VBox {
         table.setMinHeight(LEAST);
         VBox.setVgrow(table, Priority.ALWAYS);
         TableColumn<Line, Line> name = column("Aktie", Comparator.comparing((Line line) -> line.signal().name(), Collator.getInstance(Locale.GERMAN)),
-                () -> new TextCell(line -> line.signal().name(), line -> ""));
+                () -> new TextCell(line -> line.signal().name()));
         TableColumn<Line, Line> day = column("Signal am", Comparator.comparing((Line line) -> line.signal().day()).reversed(),
-                () -> new TextCell(line -> HitRateLine.day(line.signal().day()), line -> ""));
+                () -> new TextCell(line -> HitRateLine.day(line.signal().day())));
         TableColumn<Line, Line> course = column("Verlauf", null, CourseCell::new);
         TableColumn<Line, Line> since = column("Seitdem", Comparator.comparing((Line line) -> line.course() == null ? null : line.course().since(),
                 Comparator.nullsLast(Comparator.reverseOrder())), SinceCell::new);
@@ -296,27 +298,23 @@ final class SignalShares extends VBox {
     }
 
     private static class TextCell extends TableCell<Line, Line> {
-        private final Function<Line, String> text, tip;
+        private final Function<Line, String> text;
 
-        TextCell(Function<Line, String> text, Function<Line, String> tip) {
+        TextCell(Function<Line, String> text) {
             this.text = text;
-            this.tip = tip;
         }
 
         @Override protected void updateItem(Line line, boolean empty) {
             super.updateItem(line, empty);
-            boolean none = empty || line == null;
-            setText(none ? null : text.apply(line));
-            String told = none ? "" : tip.apply(line);
-            setTooltip(told.isEmpty() ? null : MeasureState.tip(told));
+            setText(empty || line == null ? null : text.apply(line));
         }
     }
 
-    private static final class SinceCell extends TextCell {
+    private final class SinceCell extends TextCell {
         SinceCell() {
-            super(line -> line.course() == null || line.course().since() == null ? "–" : EvidenceText.percent(line.course().since()),
-                    line -> line.course() == null ? "" : line.course().since() == null ? "Das Signal ist vom neuesten Handelstag."
-                            : "Schlusskurs vom " + HitRateLine.day(line.course().newest()) + " gegen den vom " + HitRateLine.day(line.signal().day()));
+            super(line -> line.course() == null || line.course().since() == null ? "–" : EvidenceText.percent(line.course().since()));
+            tips.on(this, () -> getItem() == null || getItem().course() == null ? "" : getItem().course().since() == null ? "Das Signal ist vom neuesten Handelstag."
+                    : "Schlusskurs vom " + HitRateLine.day(getItem().course().newest()) + " gegen den vom " + HitRateLine.day(getItem().signal().day()));
         }
 
         @Override protected void updateItem(Line line, boolean empty) {

@@ -3,10 +3,9 @@ package demo.ui.fx.research.evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.TableColumns;
-import demo.ui.fx.ui.Ui;
 import javafx.application.Platform;
-import javafx.beans.InvalidationListener;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ObservableList;
 import javafx.css.PseudoClass;
@@ -16,7 +15,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.control.Tooltip;
 
 import java.text.Collator;
 import java.util.Comparator;
@@ -41,6 +39,7 @@ final class HitRateTable {
     private static final double NAME = 275;
 
     private final TableView<HitRateLine> table = new TableView<>();
+    private final CellTip tips = new CellTip();
     private final TableColumns columns;
     private final TableColumn<HitRateLine, HitRateLine> warrant, shares;
     private Consumer<HitRateLine> picked = line -> { };
@@ -75,7 +74,6 @@ final class HitRateTable {
                 .explain(warrant, "Was mit einem Optionsschein statt der Aktie im Mittel herausgekommen wäre. Darunter: Scheine auf vergleichbare Aktien.\n" + EvidenceText.WARRANT)
                 .explain(cases, "Wie oft das Signal in den gemessenen Kursen vorkam. Unter " + Outcome.FEWEST_CASES + " Fällen gibt es keine Trefferquote.")
                 .install();
-        measureAgain();
         table.setRowFactory(view -> new Row());
         table.getSelectionModel().selectedItemProperty().addListener((observable, before, line) -> {
             if (filling || line == null) return;
@@ -202,19 +200,6 @@ final class HitRateTable {
         return column;
     }
 
-    /** Rows of a fixed height are measured before they know which columns have left; without a second look the table could be scrolled sideways to what is gone. */
-    private void measureAgain() {
-        boolean[] soon = {false};
-        table.getVisibleLeafColumns().addListener((InvalidationListener) shown -> {
-            if (soon[0]) return;
-            soon[0] = true;
-            Platform.runLater(() -> {
-                soon[0] = false;
-                table.refresh();
-            });
-        });
-    }
-
     private final class Row extends TableRow<HitRateLine> {
         private ContextMenu open;
 
@@ -229,7 +214,7 @@ final class HitRateTable {
         }
     }
 
-    private static final class Cell extends TableCell<HitRateLine, HitRateLine> {
+    private final class Cell extends TableCell<HitRateLine, HitRateLine> {
         private final TwoTexts node;
         private final Function<HitRateLine, HitRateLine.Texts> texts;
 
@@ -237,27 +222,19 @@ final class HitRateTable {
             this.texts = texts;
             node = new TwoTexts(figure);
             setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            tips.on(this, () -> getItem() == null ? "" : texts.apply(getItem()).tip());
         }
 
         @Override protected void updateItem(HitRateLine line, boolean empty) {
             super.updateItem(line, empty);
             if (empty || line == null) {
                 setGraphic(null);
-                setTooltip(null);
                 return;
             }
             HitRateLine.Texts told = texts.apply(line);
             node.show(told.above(), told.below());
             node.pseudoClassStateChanged(QUIET, told.quiet());
             setGraphic(node);
-            setTooltip(told.tip().isEmpty() ? null : tooltip(told.tip()));
-        }
-
-        private Tooltip tooltip(String text) {
-            Tooltip there = getTooltip();
-            if (there == null) return MeasureState.tip(text);
-            there.setText(Ui.unitsKept(text));
-            return there;
         }
 
         /** The texts take the whole cell, so that figures stand at its right edge. */

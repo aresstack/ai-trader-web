@@ -445,6 +445,35 @@ class HitRateViewTest {
         pictures("hoch");
     }
 
+    /** Whether a table could be scrolled sideways, although its columns take no more room than it has. */
+    private static boolean sideways(TableView<?> table) {
+        return table.lookupAll(".scroll-bar").stream().map(node -> (javafx.scene.control.ScrollBar) node)
+                .anyMatch(bar -> bar.getOrientation() == javafx.geometry.Orientation.HORIZONTAL && bar.isVisible());
+    }
+
+    @Test void columnsThatHaveNoRoomLeaveNothingBehind() throws Exception {
+        // As many as there are in the program, so that the table has an upright bar that takes room from its columns.
+        for (int i = 0; i < 180; i++) records.subject("candle/more-" + i, EvidenceFamily.CANDLE_PATTERN, "Kerze " + i, Expectation.HIGHER);
+        for (double width : new double[] {1700, 1160, 900, 760, 640, 580}) {
+            HitRateView view = window("opened at " + width, width, 600);
+            for (double then : new double[] {width, 760, 1160}) {
+                fx(() -> {
+                    stage.setWidth(then);
+                    return null;
+                });
+                Thread.sleep(200);
+                fx(() -> {
+                    String where = " can be scrolled sideways in a window " + then + " wide that was opened " + width + " wide";
+                    assertFalse(sideways(table(view)), "the signals" + where);
+                    assertFalse(sideways(shares(view)), "the shares" + where);
+                    double taken = table(view).getVisibleLeafColumns().stream().mapToDouble(column -> column.getWidth()).sum();
+                    assertTrue(taken <= table(view).getWidth(), "the columns take " + taken + " of " + table(view).getWidth());
+                    return null;
+                });
+            }
+        }
+    }
+
     @Test void inANarrowWindowEveryChoiceStaysInReach() throws Exception {
         HitRateView view = window("one", 580, 760);
         fx(() -> {
