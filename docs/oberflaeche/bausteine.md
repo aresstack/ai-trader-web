@@ -100,20 +100,29 @@ Alle Fenster haben dieselbe Leiste: in der Mitte, in den Seitenspalten und abged
 hinein soll (`WorkspacePanel`): `titleLead()` vor dem Namen, `headerControls()` für eigene Bedienelemente,
 `headerCentre()` und `titleControls()` für ein Fenster mit etwas in der Mitte, `options()` für das Menü „⋯“.
 
-Nie ragt etwas über den Rand. Reicht die Breite nicht, weicht immer in dieser Reihenfolge:
+Ganz rechts steht in jedem Fenster das Schließen, direkt links daneben das Minimieren. Davor stehen von links nach rechts
+„⋯“, Aktualisieren, Abdocken und Maximieren.
 
-1. die Fensterknöpfe, die man am wenigsten braucht: Aktualisieren, Minimieren, Abdocken
-2. Auswahlfelder werden schmaler (bis 90 px), dann geht Maximieren
+Nie ragt etwas über den Rand, und die Leiste wirkt nicht gequetscht: Solange noch ein Knopf weichen kann, bleiben 24 px
+Luft davor. Wird es eng, weicht immer in dieser Reihenfolge:
+
+1. Aktualisieren, dann Abdocken, dann Maximieren (im Seitenfenster: „Als Fenster in die Mitte“)
+2. Auswahlfelder werden schmaler (bis 90 px)
 3. was hinter dem Namen steht („Kurse: Demo Chemie AG“) wird gekürzt
 4. die eigenen Bedienelemente des Fensters, das letzte zuerst
 5. der Name wird gekürzt und fällt mit seinem Strich weg, wenn keine drei Buchstaben mehr passen
-6. Zahlen, die kein Menü ersetzen kann, etwa der Kurs im Chart
+6. Zahlen, die kein Menü ersetzen kann, etwa Kurs und Prozent im Chart. Sie stehen dann in der Karte unter dem Kürzel
 
-Kette, Kürzel, „⋯“ und Schließen bleiben immer. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
+Kette, Kürzel, „⋯“, Minimieren und Schließen bleiben immer. Schmaler als sie zusammen (`PanelHeader.leastWidth`, mindestens
+200 px, ein Chart 240 px) lässt sich ein Fenster nicht ziehen. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
 
 - **Was weicht, steht im Menü „⋯“**, ohne dass das Fenster etwas dafür tut (`ControlMenu`): ein Knopf als Befehl, ein
-  Schalter mit Haken, eine Auswahl als Untermenü mit ihrem Wert. Die Einträge bedienen das Bedienelement selbst. Sein Name
-  kommt aus `setAccessibleText`, der Beschriftung oder der ersten Zeile des Tooltips.
+  Schalter mit Haken, eine Auswahl als Untermenü mit ihrem Wert. Es steht dort ganz oben, vor den Einträgen des Fensters.
+  Die Einträge bedienen das Bedienelement selbst. Sein Name kommt aus `setAccessibleText`, der Beschriftung oder der ersten
+  Zeile des Tooltips.
+- **Eine Zahl kann in keinem Menü stehen.** Wer eine in die Leiste setzt, gibt sie mit
+  `PanelHeader.orInCard(anzeige, () -> dieselbeNochEinmal)` hinein. Solange sie keinen Platz hat, zeigt die Karte unter dem
+  Kürzel (`InstrumentCard`) sie direkt unter dem Namen, und sie läuft dort weiter mit.
 - Bietet `options()` dasselbe schon an, bekommt das Bedienelement `PanelHeader.alsoInMenu(...)`, sonst stünde es doppelt da.
 - Rechtsklick auf die Leiste öffnet dasselbe Menü. Gibt es nichts anzubieten, fehlt der Knopf „⋯“.
 - Die Leiste blendet nichts am Bedienelement selbst aus. Ob es überhaupt da ist, sagt weiter das Fenster mit
