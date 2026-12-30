@@ -16,35 +16,48 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A chart in a perspective in the background paints nothing, however many prices arrive, and is up to date when it is seen again. */
+/**
+ * A chart that nobody sees paints nothing, however many prices arrive, and is up to date when it is seen again: in a tab that is
+ * not chosen it is hidden, and with its perspective in the background it is not in the window at all.
+ */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class HiddenChartTest {
-    @Test void paintsOnlyWhileItCanBeSeen() throws Exception {
+    @Test void paintsNothingWhileItIsHidden() throws Exception {
+        paintsOnlyWhileItCanBeSeen((place, around) -> place.setVisible(false), (place, around) -> place.setVisible(true));
+    }
+
+    @Test void paintsNothingWhileItIsOutOfTheWindow() throws Exception {
+        paintsOnlyWhileItCanBeSeen((place, around) -> around.getChildren().remove(place), (place, around) -> around.getChildren().add(place));
+    }
+
+    private static void paintsOnlyWhileItCanBeSeen(BiConsumer<StackPane, StackPane> away, BiConsumer<StackPane, StackPane> back) throws Exception {
         try {
             Platform.startup(() -> Platform.setImplicitExit(false));
         } catch (IllegalStateException alreadyRunning) {
             // Another FX test started the toolkit.
         }
-        StackPane perspective = onFx(StackPane::new);
+        StackPane place = onFx(StackPane::new), around = onFx(StackPane::new);
         CandleChart chart = onFx(() -> {
             CandleChart created = new CandleChart();
             created.setPeriod(AggregationPeriod.ONE_MINUTE);
             created.setCandles(candles(200));
-            perspective.getChildren().add(created);
+            place.getChildren().add(created);
+            around.getChildren().add(place);
             Stage stage = new Stage();
-            stage.setScene(new Scene(new StackPane(perspective), 900, 500));
+            stage.setScene(new Scene(around, 900, 500));
             stage.show();
             return created;
         });
         await(() -> chart.paintPasses()[0] > 0 && !chart.paintWaiting());
 
         long before = onFx(() -> {
-            perspective.setVisible(false);
+            away.accept(place, around);
             return chart.paintPasses()[0];
         });
         for (int update = 1; update <= 5; update++) {
@@ -55,11 +68,11 @@ class HiddenChartTest {
             });
             Thread.sleep(60);
         }
-        assertEquals(before, onFx(() -> chart.paintPasses()[0]), "nothing is painted in the background");
+        assertEquals(before, onFx(() -> chart.paintPasses()[0]), "nothing is painted while nobody looks");
         assertTrue(onFx(chart::paintWaiting), "but it knows that its picture is old");
 
         onFx(() -> {
-            perspective.setVisible(true);
+            back.accept(place, around);
             return null;
         });
         await(() -> !chart.paintWaiting());

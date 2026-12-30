@@ -195,9 +195,10 @@ var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowi
 
 ## Ruhe, wenn niemand hinsieht: `OnScreen`
 
-Ansichten im Hintergrund, nicht gewählte Reiter und zugeklappte Teile bleiben bestehen, damit das Umschalten sofort geht. Was
-dort von selbst zeichnet oder sich bewegt, kostet trotzdem mit jedem Bild Zeit, und die fehlt dem Fenster, das der Nutzer gerade
-bedient. Deshalb gilt: Wer selbst zeichnet, blinkt oder regelmäßig nachfragt, tut das nur, solange er zu sehen ist.
+Eine Ansicht im Hintergrund gehört nicht zum Fenster: `PerspectiveHost` hebt sie auf und setzt sie beim Umschalten unverändert
+wieder ein, so lange ist `getScene()` dort null. Nicht gewählte Reiter und zugeklappte Teile bleiben im Fenster und sind nur
+verdeckt. Was dort von selbst zeichnet oder sich bewegt, kostet mit jedem Bild Zeit, und die fehlt dem Fenster, das der Nutzer
+gerade bedient. Deshalb gilt: Wer selbst zeichnet, blinkt oder regelmäßig nachfragt, tut das nur, solange er zu sehen ist.
 
 ```java
 OnScreen.follow(this, seen -> { if (seen) pulse.play(); else pulse.stop(); });   // meldet Kommen und Gehen

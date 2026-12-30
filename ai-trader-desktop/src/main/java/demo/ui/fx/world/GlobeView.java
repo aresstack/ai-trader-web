@@ -332,7 +332,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         pulse = new Timeline(new KeyFrame(Duration.millis(PULSE_STEP_MILLIS), event -> beat()));
         pulse.setCycleCount(Animation.INDEFINITE);
         sceneProperty().addListener(observable -> placeOverlay());
-        // The rings beat twelve times a second. In a perspective in the background they would keep the whole window busy.
+        // The rings beat twelve times a second. While nobody sees them they would keep the whole window busy.
         OnScreen.follow(this, seen -> updatePulse());
         refresh();
     }

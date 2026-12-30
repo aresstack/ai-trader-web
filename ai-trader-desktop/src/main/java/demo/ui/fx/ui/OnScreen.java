@@ -9,9 +9,10 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Whether anybody can see a node. A perspective in the background, a tab that is not chosen and a folded part stay in the
- * window, so that switching takes no time, but they are hidden. Whatever draws or moves there by itself costs time with
- * every frame, although nobody sees it: a chart that is hidden draws when it is seen again, and an animation stands still.
+ * Whether anybody can see a node. A perspective in the background is not in the window at all; a tab that is not chosen and
+ * a folded part stay in it, so that switching takes no time, but they are hidden. Whatever draws or moves there by itself
+ * costs time with every frame, although nobody sees it: a chart that is hidden draws when it is seen again, and an animation
+ * stands still.
  */
 public final class OnScreen implements Subscription {
     private final Node node;

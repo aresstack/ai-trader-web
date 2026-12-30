@@ -436,11 +436,16 @@ class PerspectiveShellTest {
                 Theme.METAL.apply(stage[0].getScene());
                 return null;
             });
-            // The bar follows the active perspective.
+            // The bar follows the active perspective; the one in the background leaves the window and comes back as it was.
+            demo.ui.fx.shell.PerspectiveView left = onFx(() -> host[0].active());
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").isEmpty());
+            assertNull(onFx(left::getScene), "a perspective nobody sees costs nothing");
+            assertSame(stage[0].getScene(), onFx(() -> host[0].active().getScene()));
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size() == 2);
+            assertSame(left, onFx(() -> host[0].active()), "nothing is built a second time");
+            assertSame(stage[0].getScene(), onFx(left::getScene));
             perspectives.saveNow();
             assertTrue(Files.readString(home.resolve("perspectives.json")).contains("\"minimized\" : true"),
                     "the minimized state is stored per perspective");

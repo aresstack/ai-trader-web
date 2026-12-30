@@ -12,8 +12,8 @@ import javafx.scene.Parent;
  * frame without making the panes around the canvas lay themselves out again. A snapshot or an
  * explicit {@code layout()} of any ancestor runs a pending pass as well.
  *
- * <p>While the canvas is hidden, for example because its perspective is in the background, nothing is painted,
- * however many prices arrive. The pass that is due then runs in the frame in which the canvas is seen again.
+ * <p>While nobody can see the canvas, in a tab that is not chosen or in a perspective in the background, nothing is
+ * painted, however many prices arrive. The pass that is due then runs in the frame in which the canvas is seen again.
  */
 final class FramePaint extends Parent {
     private final Runnable paint;
