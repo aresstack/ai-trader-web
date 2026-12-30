@@ -205,7 +205,8 @@ public final class IdeaTools {
     }
 
     private String full(IdeaEntry entry) {
-        return report.full(entry) + debates.told(IdeaDebates.key(entry));
+        String absence = ideas.absence(entry);
+        return report.full(ideas.today(entry)) + (absence.isEmpty() ? "" : "\nSteht gerade nicht unter „Kaufen“: " + absence + ".") + debates.told(IdeaDebates.key(entry));
     }
 
     /** The securities the ideas speak of that go by these words. */

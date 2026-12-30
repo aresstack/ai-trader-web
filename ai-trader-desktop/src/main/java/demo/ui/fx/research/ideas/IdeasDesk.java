@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.ideas.IdeaSchedule;
 import com.aresstack.aitrader.application.ideas.IdeaStore;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
+import com.aresstack.aitrader.application.ideas.sources.SignalSource;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
@@ -44,6 +45,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -276,21 +278,24 @@ public final class IdeasDesk implements AutoCloseable {
 
     /** When the measurement of past prices has something new to say, the ideas change. */
     private void follow(Evidence evidence) {
-        measured.news(evidence.status());
+        Supplier<SignalSource.Reading> reading = () -> SignalSource.Reading.of(evidence);
+        measured.news(evidence.status(), reading);
         subscriptions.add(evidence.observe(() -> {
             watchers.forEach(Runnable::run);
-            if (!measured.news(evidence.status())) return;
+            if (!measured.news(evidence.status(), reading)) return;
             stale = true;
             arrived();
         }));
     }
 
     /**
-     * Whether the measurement of past prices has something to say that the ideas do not know. Another share or a new day counts at
-     * once. Further years of a few shares only move a rate a little and wait for the next run; they count when half of all have got some.
+     * Whether the measurement of past prices has something to say that the ideas do not know. Results decide by what is in them. While they are still
+     * in the making, only the prices that go into them tell whether they will be news: another share or a new day will, further years once half of
+     * all shares have got some.
      */
     static final class Measured {
         private EvidenceStatus known;
+        private SignalSource.Reading read;
         private boolean fresh;
         private final Set<String> deeper = new HashSet<>();
 
@@ -302,21 +307,25 @@ public final class IdeasDesk implements AutoCloseable {
 
         /** Whether what is being measured now will be news. */
         synchronized boolean expected(EvidenceStatus now) {
-            return now.state() == EvidenceStatus.State.MEASURING && matters(now);
+            return now.state() == EvidenceStatus.State.MEASURING && (fresh || known == null || known.securities() != now.securities()
+                    || !Objects.equals(known.newestDay(), now.newestDay()) || !deeper.isEmpty() && deeper.size() * 2 >= now.securities());
         }
 
-        /** Whether these results are news; they are only once. */
-        synchronized boolean news(EvidenceStatus now) {
-            if (now.state() != EvidenceStatus.State.READY || !matters(now)) return false;
+        /**
+         * Whether these results are news; they are only once.
+         *
+         * @param reading what is in them
+         */
+        synchronized boolean news(EvidenceStatus now, Supplier<SignalSource.Reading> reading) {
+            if (now.state() != EvidenceStatus.State.READY) return false;
+            SignalSource.Reading next = reading.get();
+            boolean news = read == null || read.outdatedBy(next);
             known = now;
             fresh = false;
+            if (!news) return false;
+            read = next;
             deeper.clear();
             return true;
-        }
-
-        private boolean matters(EvidenceStatus now) {
-            return fresh || known == null || known.securities() != now.securities() || !Objects.equals(known.newestDay(), now.newestDay())
-                    || !deeper.isEmpty() && deeper.size() * 2 >= now.securities();
         }
     }
 

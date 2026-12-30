@@ -297,6 +297,18 @@ class IdeaToolsTest {
         assertFalse(call(toolbox, "ideas_today", Map.of()).contains("1. Demo A AG"));
     }
 
+    /** An idea of yesterday that is not among the proposals of today has a reason, and the advisor knows it. */
+    @Test void whyARunningIdeaIsNotProposedIsSaid() throws Exception {
+        DeskToolbox toolbox = toolbox();
+        assertFalse(call(toolbox, "ideas_explain", Map.of("idea", "DEMA")).contains("Steht gerade nicht"));
+
+        held.add(new HeldPosition(A, "", d(10), 3.0, null, null, TODAY, true, "Übungskonto"));
+        ideas.refreshPositions();
+
+        says(call(toolbox, "ideas_explain", Map.of("idea", "DEMA")), "Demo A AG (ISIN XX000000000A, DEMA, Maschinenbau): Idee der Regeln",
+                "Steht gerade nicht unter „Kaufen“: Du hältst die Aktie, siehe „Halten oder Verkaufen“.", "Position Demo A AG");
+    }
+
     @Test void theAdvisorsKnowWhoLeadsAndWhatEachOfThemBought() throws Exception {
         IdeaEntry won = IdeaEntry.open(idea("old", A, EVENING.minus(Duration.ofDays(60)), TODAY.minusDays(60), Horizon.WEEKS));
         store.add(won.with(new IdeaOutcome(IdeaOutcome.State.TARGET, TODAY.minusDays(40), d(112), 12, 11.5, 1.0, 12)));

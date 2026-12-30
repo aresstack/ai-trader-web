@@ -65,6 +65,9 @@ public final class IdeaSelection {
     static final double WIDEST_SPREAD = 0.6;
     static final int REPORT_SESSIONS = 2;
     static final int LEAST_BARS = 60;
+    /** What the selection says itself, worked out anew each time. */
+    private static final String DATES = "termine", PLAN = "plan", MEASURED = "messung";
+    static final Set<String> OWN_WORDS = Set.of(DATES, PLAN, MEASURED);
     /** Ideas on show give way only to clearly better ones, so that the list does not turn over with every new price. */
     private static final int STANDING = 10;
     /** How far below the price a better entry may lie to be worth waiting for, in percent. */
@@ -84,6 +87,12 @@ public final class IdeaSelection {
                           Function<TradeIdea.Key, String> newId) {
         LocalDate today(IdeaSecurity security) {
             return MarketDays.today(security.market(), now);
+        }
+
+        /** The same for one idea with a holding time of its own, whatever the user wants new ones for. */
+        Context over(Horizon horizon) {
+            return new Context(now, new IdeaPreferences(preferences.markets(), preferences.ownLists(), Set.of(horizon), preferences.product(), preferences.falling()),
+                    facts, planner, sourceName, weights, aside, held, newId);
         }
     }
 
@@ -183,6 +192,19 @@ public final class IdeaSelection {
 
     /** Stages two and three for one security. */
     public static Decision decide(Draft draft, IdeaStock stock, Context context) {
+        return decide(draft, stock, context, true);
+    }
+
+    /**
+     * The same stages for an idea that was written down before, made of its own marks. Between the bell and the next morning bid and ask lie far
+     * apart everywhere; that ends no idea.
+     */
+    static Decision stands(Draft draft, IdeaStock stock, Context context) {
+        return decide(draft, stock, context, false);
+    }
+
+    /** @param entering whether the gap between bid and ask counts, as for somebody who buys at this moment */
+    private static Decision decide(Draft draft, IdeaStock stock, Context context, boolean entering) {
         IdeaSecurity security = draft.security();
         List<String> sources = sources(draft, null);
         Optional<Candidate> lead = draft.lead(context);
@@ -243,7 +265,7 @@ public final class IdeaSelection {
         }
         checks.add("Chance " + IdeaText.ratio(levels));
         OptionalDouble spread = quote.map(IdeaFacts.Quote::spreadPercent).orElse(OptionalDouble.empty());
-        if (spread.isPresent() && spread.getAsDouble() > WIDEST_SPREAD) {
+        if (entering && spread.isPresent() && spread.getAsDouble() > WIDEST_SPREAD) {
             return refuse(security, "Spanne zu groß", "Zwischen Geld- und Briefkurs liegen " + IdeaText.share(spread.getAsDouble()), sources);
         }
         checks.add(spread.isPresent() ? "Geld und Brief liegen " + IdeaText.number(spread.getAsDouble(), 2) + " % auseinander"
@@ -361,18 +383,18 @@ public final class IdeaSelection {
         }
         for (IdeaDate date : dates.dates()) {
             if (!date.critical()) continue;
-            all.add(new IdeaReason("termine", ReasonOrigin.COMPANY, date.title() + " " + IdeaText.ahead(date.day(), today)
+            all.add(new IdeaReason(DATES, ReasonOrigin.COMPANY, date.title() + " " + IdeaText.ahead(date.day(), today)
                     + ": Der Kurs kann danach über Stopp und Ziel springen.", "Ereigniskalender", 5));
         }
         if (levels.riskPercent() >= 8) {
-            all.add(new IdeaReason("plan", ReasonOrigin.CHART, "Der Stopp liegt " + IdeaText.share(levels.riskPercent())
+            all.add(new IdeaReason(PLAN, ReasonOrigin.CHART, "Der Stopp liegt " + IdeaText.share(levels.riskPercent())
                     + " entfernt, der Kurs schwankt stark.", "Stopp und Einstieg dieser Idee", 4));
         }
         all.sort(Comparator.comparingInt(IdeaReason::points).reversed());
         boolean weighty = record != null && record.enough() && record.mean() <= 0;
-        all.add(weighty ? 0 : all.size(), new IdeaReason("messung", ReasonOrigin.CHART, IdeaText.doubt(record), IdeaText.sentence(record), 0));
+        all.add(weighty ? 0 : all.size(), new IdeaReason(MEASURED, ReasonOrigin.CHART, IdeaText.doubt(record), IdeaText.sentence(record), 0));
         if (!weighty && product == TraderProfile.Product.WARRANT && record != null) {
-            record.withWarrant().filter(warrant -> Math.round(warrant.mean()) <= 0).ifPresent(warrant -> all.add(0, new IdeaReason("messung", ReasonOrigin.CHART,
+            record.withWarrant().filter(warrant -> Math.round(warrant.mean()) <= 0).ifPresent(warrant -> all.add(0, new IdeaReason(MEASURED, ReasonOrigin.CHART,
                     "Für einen Optionsschein reichte die Regel bisher nicht: im Mittel " + IdeaText.whole(warrant.mean()) + " je Fall. Zeitwert und Spanne kosteten mehr, als die Aktie brachte.",
                     IdeaText.warrant(record), 0)));
         }
@@ -464,9 +486,9 @@ public final class IdeaSelection {
             return new Contender(IdeaEntry.open(idea), idea.points(), true);
         }
 
-        /** @param early it came up when the rules were measured on far less than by now; then it has no lead */
-        static Contender standing(IdeaEntry entry, boolean early) {
-            return new Contender(entry, entry.idea().points() + (early ? 0 : STANDING) - 2 * entry.outcome().sessions(), false);
+        /** @param shown whether the user has it in front of them */
+        static Contender standing(IdeaEntry entry, boolean shown) {
+            return new Contender(entry, entry.idea().points() + (shown ? STANDING : 0) - 2 * entry.outcome().sessions(), false);
         }
     }
 

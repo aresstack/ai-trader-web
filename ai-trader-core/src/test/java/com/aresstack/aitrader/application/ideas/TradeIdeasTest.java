@@ -26,6 +26,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -100,23 +101,146 @@ class TradeIdeasTest {
         assertEquals(4, idea.products().size());
     }
 
+    /** One run after the other on the same book, each with what the two sources say by then. */
+    private TradeIdeas run(long cases, List<Candidate> chart, Candidate... others) {
+        IdeaFixtures.Markets known = new IdeaFixtures.Markets();
+        for (String letter : List.of("P", "Q", "R", "S")) known.with(share(letter, "Software"), flat(TODAY, 80, 100));
+        TradeIdeas ideas = ideas(at(EVENING), store, known, IdeaFacts.none(), List.of(source("kurs", IdeaSource.Stage.WIDE, chart, cases),
+                source("branche", IdeaSource.Stage.NARROW, List.of(others))));
+        ideas.refresh();
+        return ideas;
+    }
+
+    private static Candidate chart(String letter, int points) {
+        return lead("kurs", share(letter, "Software"), points, GOOD);
+    }
+
+    private static Candidate branch(String letter) {
+        return support("branche", share(letter, "Software"), ReasonOrigin.SECTOR, 12);
+    }
+
     /** The program begins with a year of prices and reads the others in the background; what came up on that year must not block better ideas for days. */
     @Test void whatWasMeasuredOnLittleGivesWayAsSoonAsMoreIsKnown() {
-        IdeaSecurity p = share("P", "Software"), q = share("Q", "Software"), r = share("R", "Software");
-        List<IdeaSource> first = List.of(source("kurs", IdeaSource.Stage.WIDE, List.of(lead("kurs", p, 34, GOOD), lead("kurs", q, 30, GOOD))),
-                source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", p, ReasonOrigin.SECTOR, 12), support("branche", q, ReasonOrigin.SECTOR, 12))));
-        List<IdeaSource> later = List.of(source("kurs", IdeaSource.Stage.WIDE, List.of(lead("kurs", p, 34, GOOD), lead("kurs", q, 30, GOOD), lead("kurs", r, 36, GOOD))),
-                source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", p, ReasonOrigin.SECTOR, 12), support("branche", q, ReasonOrigin.SECTOR, 12),
-                        support("branche", r, ReasonOrigin.SECTOR, 12))));
-        IdeaFixtures.Markets year = new IdeaFixtures.Markets().with(p, flat(TODAY, 80, 100)).with(q, flat(TODAY, 80, 100));
-        IdeaFixtures.Markets more = new IdeaFixtures.Markets().with(p, flat(TODAY, 90, 100)).with(q, flat(TODAY, 90, 100)).with(r, flat(TODAY, 90, 100));
-        IdeaFixtures.Markets all = new IdeaFixtures.Markets().with(p, flat(TODAY, 300, 100)).with(q, flat(TODAY, 300, 100)).with(r, flat(TODAY, 300, 100));
+        Candidate[] branch = {branch("P"), branch("Q"), branch("R")};
 
-        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(ideas(at(EVENING), store, year, IdeaFacts.none(), first).refresh()));
-        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(ideas(at(EVENING), store, more, IdeaFacts.none(), later).refresh()), "two per branch, and those on show are ahead");
-        assertEquals(List.of("Demo R AG", "Demo P AG"), names(ideas(at(EVENING), store, all, IdeaFacts.none(), later).refresh()));
-        assertEquals(List.of("Demo R AG", "Demo P AG"), names(ideas(at(EVENING), store, all, IdeaFacts.none(), later).refresh()), "and that is how it stays");
+        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(run(127, List.of(chart("P", 34), chart("Q", 30)), branch)));
+        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(run(200, List.of(chart("P", 34), chart("Q", 30), chart("R", 36)), branch)), "two per branch, and those on show are ahead");
+        assertEquals(List.of("Demo R AG", "Demo P AG"), names(run(1859, List.of(chart("P", 34), chart("Q", 30), chart("R", 36)), branch)));
+        assertEquals(List.of("Demo R AG", "Demo P AG"), names(run(1859, List.of(chart("P", 34), chart("Q", 41), chart("R", 36)), branch)), "and then those are ahead");
         assertEquals(3, store.entries().size(), "what was shown once stays in the book");
+    }
+
+    /** The same share, measured on far more, is worth fewer points; what stood there before does not lift it. */
+    @Test void whatWasFoundOnLittleCountsWhatItCountsToday() {
+        run(127, List.of(chart("P", 60)), branch("P"));
+        TradeIdeas ideas = run(1859, List.of(chart("P", 31), chart("Q", 38), chart("R", 35)), branch("P"), branch("Q"), branch("R"));
+        assertEquals(List.of("Demo Q AG", "Demo R AG"), names(ideas));
+        IdeaEntry first = ideas.book().open(share("P", "Software")).orElseThrow();
+        assertEquals("Für andere spricht im Moment mehr", ideas.absence(first));
+    }
+
+    @Test void whatWasFoundOnLittleAndIsNotFoundAgainLeavesTheList() {
+        run(127, List.of(chart("P", 34)), branch("P"));
+        TradeIdeas ideas = run(1859, List.of(chart("Q", 30)), branch("P"), branch("Q"));
+
+        assertEquals(List.of("Demo Q AG"), names(ideas));
+        IdeaEntry first = ideas.book().open(share("P", "Software")).orElseThrow();
+        assertEquals("An mehr Kursen gemessen findet die Regel die Aktie nicht mehr", ideas.absence(first));
+        assertEquals(List.of("Demo Q AG", "Demo P AG"), names(run(1859, List.of(chart("P", 28), chart("Q", 30)), branch("P"), branch("Q"))), "found again the next time");
+    }
+
+    // ---- the ideas of the last days
+
+    /** News, figures and prices of today decide about the ideas of the last days as they do about new ones. */
+    @Test void anIdeaOnShowIsReadWithTheNewsOfToday() {
+        String id = run(500, List.of(chart("P", 34)), branch("P")).board().buy().getFirst().idea().id();
+        Candidate warning = Candidate.support("branche", share("P", "Software"), IdeaDirection.RISING).because(reason("branche", ReasonOrigin.SECTOR, "Stütze aus branche", 12))
+                .but(reason("branche", ReasonOrigin.SECTOR, "Die Branche fällt zurück", 6)).build();
+
+        // The price has moved on since, its rule does not strike any more.
+        TradeIdeas ideas = run(500, List.of(), warning);
+        IdeaEntry shown = ideas.board().buy().getFirst();
+        assertEquals(id, shown.idea().id());
+        assertEquals("Die Branche fällt zurück", shown.idea().objections().getFirst().text());
+        assertEquals("Grund aus kurs", shown.idea().summary());
+        IdeaEntry written = ideas.book().entry(id).orElseThrow();
+        assertTrue(written.idea().objections().stream().noneMatch(one -> one.text().contains("Branche")), "the book keeps what was proposed");
+        assertEquals(shown, ideas.today(written));
+        assertEquals("", ideas.absence(written));
+
+        assertEquals(shown.idea(), run(500, List.of()).board().buy().getFirst().idea(), "nothing new, and nothing is forgotten");
+    }
+
+    @Test void quarterlyFiguresTakeAnIdeaOffTheListUntilTheyAreOut() {
+        TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources());
+        IdeaEntry entry = ideas.refresh().buy().getFirst();
+        IdeaFacts due = new IdeaFacts() {
+            @Override public Dates dates(IdeaSecurity security, LocalDate from, LocalDate to) {
+                return new Dates(List.of(), TODAY.plusDays(1));
+            }
+        };
+
+        ideas = ideas(at(EVENING), store, markets, due, sources());
+        assertTrue(ideas.refresh().buy().isEmpty());
+        assertEquals("Quartalszahlen morgen, der Kurs kann über Stopp und Ziel springen", ideas.absence(entry));
+        assertTrue(ideas.book().entry(entry.idea().id()).orElseThrow().open(), "the book follows it all the same");
+
+        assertEquals(entry.idea(), ideas(at(EVENING), store, markets, IdeaFacts.none(), sources()).refresh().buy().getFirst().idea());
+    }
+
+    private TradeIdeas wanting(IdeaPreferences preferences, IdeaMarkets markets, List<HeldPosition> depot) {
+        TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT, sources(), IdeaProducts.none(),
+                () -> preferences, () -> depot, id -> id));
+        ideas.refresh();
+        return ideas;
+    }
+
+    /** Another choice in "Mein Handel" counts for the ideas of the last days too. */
+    @Test void whatTheUserNoLongerWantsLeavesTheList() {
+        IdeaPreferences all = IdeaPreferences.of(List.of("demo"));
+        IdeaEntry entry = wanting(all, markets, List.of()).board().buy().getFirst();
+
+        TradeIdeas longer = wanting(new IdeaPreferences(List.of("demo"), true, Set.of(Horizon.MONTHS), null, false), markets, List.of());
+        assertTrue(longer.board().buy().isEmpty());
+        assertEquals("In „Mein Handel“ ist eine andere Haltedauer gewählt", longer.absence(entry));
+
+        IdeaFixtures.Markets american = new IdeaFixtures.Markets() {
+            @Override public List<Market> choices() {
+                return List.of(new Market("demo", "Demo-Index", "de"), new Market("demo-us", "Demo-US-Index", "us"));
+            }
+        };
+        TradeIdeas elsewhere = wanting(IdeaPreferences.of(List.of("demo-us")), american, List.of());
+        assertTrue(elsewhere.board().buy().isEmpty());
+        assertEquals("In „Mein Handel“ ist ihr Markt nicht gewählt", elsewhere.absence(entry));
+
+        TradeIdeas held = wanting(all, markets, List.of(new HeldPosition(A, "", d(10), 3.0, null, null, TODAY, true, "Übungskonto")));
+        assertEquals("Du hältst die Aktie, siehe „Halten oder Verkaufen“", held.absence(entry));
+
+        assertEquals(entry.idea().id(), wanting(all, markets, List.of()).board().buy().getFirst().idea().id(), "chosen again, it is there again");
+    }
+
+    @Test void anAdvisorsIdeaStaysWhateverHoldingTimeIsUsual() {
+        IdeaPreferences days = new IdeaPreferences(List.of("demo"), true, Set.of(Horizon.DAYS), null, false);
+        TradeIdeas ideas = wanting(days, markets, List.of());
+        IdeaProposal sound = new IdeaProposal("handel", B, IdeaDirection.RISING, Horizon.MONTHS, d(95), d(112), List.of(reason(IdeaProposal.SOURCE, ReasonOrigin.CHART,
+                "Hält die Unterstützung", 20), reason(IdeaProposal.SOURCE, ReasonOrigin.COMPANY, "Auftragsbestand gestiegen", 15)), List.of(), "Schluss unter 95 €");
+        assertTrue(ideas.propose(sound).accepted());
+
+        assertEquals(List.of("Demo B AG"), names(ideas));
+        ideas.refresh();
+        assertEquals(List.of("Demo B AG"), names(ideas), "the next run finds it as sound as before");
+        assertEquals("handel", ideas.board().buy().getFirst().idea().author());
+
+        ideas.choose(IdeaProposal.SOURCE, SourceChoice.OFF);
+        ideas.refresh();
+        assertEquals(List.of(), names(ideas));
+        assertEquals("Vorschlag eines Beraters: Von dir abgeschaltet", ideas.absence(ideas.book().open(B).orElseThrow()));
+        IdeaProposal another = new IdeaProposal("forschung", A, IdeaDirection.RISING, Horizon.WEEKS, d(95), d(112), sound.reasons(), List.of(), "");
+        assertEquals("Vorschläge von Beratern zählen gerade nicht. Von dir abgeschaltet.", ideas.propose(another).refusal());
+    }
+
+    private static List<String> names(TradeIdeas ideas) {
+        return names(ideas.board());
     }
 
     private static List<String> names(IdeaBoard board) {
