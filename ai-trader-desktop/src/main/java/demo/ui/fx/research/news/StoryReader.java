@@ -10,7 +10,7 @@ import com.aresstack.aitrader.domain.news.NewsTimePrecision;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
-import javafx.geometry.Insets;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -35,13 +35,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.DoubleConsumer;
 
 /**
  * The open story: what happened in German and, one click away, as it was written, the securities it concerns, the text as
  * far as it may be read here, and every publisher with the way to its page.
  */
 final class StoryReader extends BorderPane {
-    private static final double SMALLEST = 10, LARGEST = 24;
+    static final double SMALLEST = 10, LARGEST = 24;
 
     private final StoryRow.Voice voice;
     private final ArticleTexts texts;
@@ -68,6 +69,7 @@ final class StoryReader extends BorderPane {
     private boolean original;
     private boolean loading;
     private double size;
+    private DoubleConsumer onSize = value -> { };
 
     /** @param size the text size the user chose last */
     StoryReader(StoryRow.Voice voice, ArticleTexts texts, NewsInGerman german, double size) {
@@ -106,6 +108,7 @@ final class StoryReader extends BorderPane {
         scroll.addEventFilter(ScrollEvent.SCROLL, event -> {
             if (!event.isControlDown() || event.getDeltaY() == 0) return;
             resize(this.size + Math.signum(event.getDeltaY()));
+            onSize.accept(this.size);
             event.consume();
         });
         body.setOnMouseClicked(event -> scroll.requestFocus());
@@ -259,8 +262,8 @@ final class StoryReader extends BorderPane {
             said.setMinWidth(0);
             said.getStyleClass().add("story-said");
             GridPane.setHgrow(said, Priority.ALWAYS);
-            GridPane.setValignment(time, javafx.geometry.VPos.TOP);
-            GridPane.setValignment(who, javafx.geometry.VPos.TOP);
+            GridPane.setValignment(time, VPos.TOP);
+            GridPane.setValignment(who, VPos.TOP);
             sources.addRow(line++, time, who, said);
         }
     }
@@ -301,13 +304,16 @@ final class StoryReader extends BorderPane {
         return true;
     }
 
-    private void resize(double wanted) {
-        size = Math.max(SMALLEST, Math.min(LARGEST, wanted));
+    void resize(double wanted) {
+        double next = Math.max(SMALLEST, Math.min(LARGEST, wanted));
+        if (next == size) return;
+        size = next;
         page.setStyle("-fx-font-size: " + size + "px;");
     }
 
-    double size() {
-        return size;
+    /** Called with the size the user gave the text with the mouse wheel. */
+    void setOnSize(DoubleConsumer handler) {
+        onSize = handler;
     }
 
     /** The open article as it reads: headline, source line and text; empty while there is no text. */
@@ -326,9 +332,5 @@ final class StoryReader extends BorderPane {
         ClipboardContent content = new ClipboardContent();
         content.putString(String.join("\n\n", parts));
         Clipboard.getSystemClipboard().setContent(content);
-    }
-
-    static Insets inset() {
-        return new Insets(12, 16, 16, 16);
     }
 }

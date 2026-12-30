@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -76,12 +77,14 @@ public final class NewsDesk implements AutoCloseable {
      * @param reach   the day the stories go back to
      * @param readAt  when a source last delivered something; null as long as none did
      * @param sources every source with what it delivered, the broker first
+     * @param own     ISINs of the user's shares, in the depot or on a watchlist
      * @param loading true until the first reading is over
      */
-    public record Board(List<NewsStory> stories, LocalDate reach, Instant readAt, List<Source> sources, boolean loading) {
+    public record Board(List<NewsStory> stories, LocalDate reach, Instant readAt, List<Source> sources, Set<String> own, boolean loading) {
         public Board {
             stories = List.copyOf(stories);
             sources = List.copyOf(sources);
+            own = Set.copyOf(own);
         }
 
         /** The story one of whose reports has this id. */
@@ -94,7 +97,7 @@ public final class NewsDesk implements AutoCloseable {
     private final Supplier<LiveNews> broker;
     private final Supplier<CombinedNews> more;
     private final StoryMaker maker;
-    private final List<String> themes;
+    private final HeadlineReader.Themes themes;
     private final NewsArchive archive;
     private final NewsLook look;
     private final Supplier<Map<String, StoryWeight.Stake>> stakes;
@@ -142,7 +145,7 @@ public final class NewsDesk implements AutoCloseable {
         this.broker = broker;
         this.more = more;
         this.maker = new StoryMaker(reader, isins);
-        this.themes = List.copyOf(reader.themes());
+        this.themes = reader.themes();
         this.archive = archive;
         this.look = look;
         this.stakes = stakes;
@@ -150,7 +153,7 @@ public final class NewsDesk implements AutoCloseable {
         this.clock = clock;
         this.zone = zone;
         this.reach = today().minusDays(SHOWN_DAYS - 1);
-        this.board = new Board(List.of(), reach, null, List.of(), true);
+        this.board = new Board(List.of(), reach, null, List.of(), Set.of(), true);
     }
 
     /** Shows what was kept and begins to read. */
@@ -178,7 +181,7 @@ public final class NewsDesk implements AutoCloseable {
     }
 
     /** Every theme a story can be filtered by. */
-    public List<String> themes() {
+    public HeadlineReader.Themes themes() {
         return themes;
     }
 
@@ -362,7 +365,7 @@ public final class NewsDesk implements AutoCloseable {
         }
         List<NewsStory> stories = new ArrayList<>(maker.stories(reports.values().stream().filter(report -> !day(report).isBefore(live)).toList(), translated, own, moves));
         stories.addAll(settled);
-        Board next = new Board(stories, reach, readAt, sources, loading);
+        Board next = new Board(stories, reach, readAt, sources, own.keySet(), loading);
         if (next.equals(board)) return;
         board = next;
         for (Runnable listener : listeners) {

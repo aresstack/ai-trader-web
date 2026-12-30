@@ -52,7 +52,7 @@ public record StoryPage(List<Section> sections) {
         List<NewsStory> others = filter.with(Scope.IMPORTANT).apply(stories, focus, german, now, zone).stream()
                 .filter(story -> !shown.contains(story)).limit(BESIDES).toList();
         String name = focus.label().isEmpty() ? "diesem Wert" : focus.label();
-        return new StoryPage(List.of(new Section(focus.label(), false, false, own),
+        return new StoryPage(List.of(new Section("Meldungen zu " + name, false, false, own),
                 new Section(own.isEmpty() ? "Keine Meldung zu " + name + ". Sonst wichtig" : "Außerdem wichtig", false, false, others)));
     }
 

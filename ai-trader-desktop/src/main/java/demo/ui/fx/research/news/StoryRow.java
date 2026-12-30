@@ -106,6 +106,8 @@ final class StoryRow extends Region {
         label.setTooltip(new Tooltip("Zeigt " + value.name() + " in den verbundenen Fenstern"));
         label.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY) voice.open(value);
+            // The click was for the security, not for the story.
+            event.consume();
         });
         label.setOnContextMenuRequested(event -> {
             voice.menu(value, label, event.getScreenX(), event.getScreenY());

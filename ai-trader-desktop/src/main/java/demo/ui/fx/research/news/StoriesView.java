@@ -1,0 +1,955 @@
+package demo.ui.fx.research.news;
+
+import com.aresstack.aitrader.application.export.CsvTable;
+import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.application.news.story.HeadlineReader;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.news.story.NewsDesk.Board;
+import com.aresstack.aitrader.application.news.story.NewsReport;
+import com.aresstack.aitrader.application.news.story.NewsStory;
+import com.aresstack.aitrader.application.news.story.StoryFilter;
+import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
+import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
+import com.aresstack.aitrader.application.news.story.StoryPage;
+import com.aresstack.aitrader.application.news.story.StoryRegion;
+import com.aresstack.aitrader.application.news.story.StoryTimes;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.search.InstrumentDirectory;
+import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.NewsPeriod;
+import com.aresstack.aitrader.domain.news.NewsTimePrecision;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.export.CsvExportDialog;
+import demo.ui.fx.export.ExportActions;
+import demo.ui.fx.export.PrintPages;
+import demo.ui.fx.export.PrintPreview;
+import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.access.AccessHint;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.ChoiceMenu;
+import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.FitRow;
+import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.MenuTips;
+import demo.ui.fx.ui.MultiChoiceMenu;
+import demo.ui.fx.ui.SearchField;
+import demo.ui.fx.ui.ToggleIconButton;
+import demo.ui.fx.ui.Ui;
+import demo.ui.fx.workspace.DesktopContext;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.event.EventHandler;
+import javafx.geometry.Orientation;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.InputEvent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+/**
+ * The news window: one row per story, and the chosen story beside the list, below it or in its place, as the room allows.
+ * It shows what the {@link NewsDesk} holds, with or without a login, and what it showed stays until there is something
+ * newer to show.
+ */
+public final class StoriesView extends BorderPane implements AutoCloseable {
+    /** Where the article stands. */
+    private enum Place {
+        RIGHT, BELOW, INSTEAD
+    }
+
+    /** From these sizes on the article has a place beside the list without anybody asking for it. */
+    private static final double RIGHT_FROM = 860, BELOW_FROM = 460, BELOW_HIGH = 520;
+    /** The smallest window in which the user's own choice of the place still leaves both parts readable. */
+    private static final double RIGHT_AT_LEAST = 520, BELOW_AT_LEAST = 300;
+    /** Room for the search field below which the filters move to a row of their own. */
+    private static final double SEARCH_ROOM = 120;
+    private static final Duration OUTDATED = Duration.ofMinutes(30);
+    /** Whoever has not touched the program for so long is not looking at it. */
+    private static final long PRESENT_NANOS = Duration.ofMinutes(3).toNanos();
+    private static final int OLDER_DAYS = 14, VALUES_IN_A_ROW = 2, VALUES_IN_THE_READER = 8, PUBLISHERS = 30;
+    private static final System.Logger LOG = System.getLogger(StoriesView.class.getName());
+
+    private final DesktopContext context;
+    private final NewsDesk desk;
+    private final NewsInGerman german;
+    private final NewsWindowMemory memory;
+    private final ProductLinks links;
+    private final ConnectionController connection;
+    private final ArticleTexts texts;
+    private final StoryValues values;
+    private final StoryList list;
+    private final StoryReader reader;
+
+    private final ChoiceMenu<Scope> scopes = new ChoiceMenu<>("Welche Nachrichten");
+    private final MultiChoiceMenu<String> themes = new MultiChoiceMenu<String>("Nur bestimmte Themen", "Alle Themen").narrowing();
+    private final MultiChoiceMenu<StoryRegion> regions = new MultiChoiceMenu<StoryRegion>("Nur bestimmte Regionen", "Alle Regionen").narrowing();
+    private final ChoiceMenu<NewsPeriod> periods = new ChoiceMenu<>("Zeitraum");
+    private final SearchField search = new SearchField("Suchen", Icons.SEARCH);
+    private final ToggleIconButton more = new ToggleIconButton(Icons.FILTER, "Themen, Regionen und Zeitraum");
+    private final FitRow row = new FitRow(Ui.GAP);
+    private final FlowPane second = new FlowPane(Ui.GAP, 4);
+    private final VBox filters = new VBox(row, second);
+    private final SplitPane split = new SplitPane();
+    private final EmptyState empty = new EmptyState(Icons.NEWS, "").loading("Nachrichten werden geladen");
+    private final Label status = new Label();
+    private final IconButton toList = new IconButton(Icons.LIST, "Zurück zur Liste", "Esc");
+    private final IconButton previous = new IconButton(Icons.ARROW_LEFT, "Vorige Meldung", "←");
+    private final IconButton next = new IconButton(Icons.ARROW_RIGHT, "Nächste Meldung", "→");
+    private final IconButton ask = new IconButton(Icons.CHAT, "Berater fragen");
+    private final IconButton thesis = new IconButton(Icons.BULB, "These aus dieser Meldung erstellen");
+    private final IconButton shut = new IconButton(Icons.CLOSE, "Artikel schließen", "Esc");
+
+    private final PauseTransition typed = new PauseTransition(javafx.util.Duration.millis(250));
+    private final Timeline clock = new Timeline(new KeyFrame(javafx.util.Duration.seconds(20), event -> tick()));
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("news-page").factory());
+    private final List<Subscription> subscriptions = new ArrayList<>();
+    private final ChangeListener<ConnectionController.State> session = (observable, before, now) -> sessionChanged(now);
+    private final EventHandler<InputEvent> touch = event -> touched = System.nanoTime();
+    private Subscription watching;
+
+    private Consumer<NewsSettings> onSettings = settings -> { };
+    private Consumer<NewsStory> onAsk = story -> { };
+    private Consumer<NewsStory> onThesis = story -> { };
+
+    private NewsSettings settings = new NewsSettings(Scope.THIS);
+    private Instrument instrument;
+    private Board board;
+    private Focus focus = Focus.none();
+    private StoryPage page = new StoryPage(List.of());
+    private Place place = Place.INSTEAD;
+    /** The user has a story open; without room beside the list it stands in its place. */
+    private boolean open;
+    private boolean busy, again, afresh, closed;
+    private String wanted = "";
+    private String message = "";
+    private Instant messageAt = Instant.MIN;
+    private Instant shownSince;
+    private LocalDate shownDay;
+    private volatile long touched = System.nanoTime();
+
+    public StoriesView(DesktopContext context, NewsDesk desk) {
+        this.context = context;
+        this.desk = desk;
+        this.board = desk.board();
+        german = context.research().findOr(NewsInGerman.class, NewsInGerman.none());
+        memory = context.research().findOr(NewsWindowMemory.class, NewsWindowMemory.none());
+        links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+        connection = context.connection();
+        texts = new ArticleTexts(context.articles(), () -> connection != null && connection.state() == ConnectionController.State.CONNECTED,
+                url -> MarketIntel.get().context().article(url), StoriesView::reachesPublishers);
+        values = new StoryValues(desk.companies(), InstrumentDirectory.bundled(), context.overview(), context.research(), context.worker());
+        Voice voice = new Voice(VALUES_IN_A_ROW);
+        list = new StoryList(voice, german::wish);
+        reader = new StoryReader(new Voice(VALUES_IN_THE_READER), texts, german, memory.state().textSize());
+        getStyleClass().add("stories");
+        setId("news");
+        buildFilters();
+        buildActions();
+        list.setPlaceholder(empty);
+        list.setContextMenu(menu());
+        list.setOnChosen(story -> {
+            if (reading()) read(story);
+        });
+        list.setOnOpen(this::open);
+        list.setOnEnd(this::older);
+        split.getStyleClass().add("story-split");
+        split.setMinSize(0, 0);
+        split.getItems().setAll(List.of(list));
+        split.addEventHandler(MouseEvent.MOUSE_RELEASED, this::rememberDivider);
+        status.getStyleClass().add("panel-status");
+        status.setId("news-status");
+        status.setMaxWidth(Double.MAX_VALUE);
+        status.setMinWidth(0);
+        setTop(filters);
+        setCenter(split);
+        setBottom(new VBox(AccessHint.of("comdirect", "Die Schlagzeilen von comdirect kommen nach der Anmeldung dazu.").then(desk::read), status));
+        setMinSize(0, 0);
+        addEventFilter(KeyEvent.KEY_PRESSED, this::key);
+
+        widthProperty().addListener(observable -> Platform.runLater(this::arrange));
+        heightProperty().addListener(observable -> Platform.runLater(this::arrange));
+        sceneProperty().addListener((observable, before, now) -> {
+            if (before != null) before.removeEventFilter(InputEvent.ANY, touch);
+            if (now != null) now.addEventFilter(InputEvent.ANY, touch);
+            Platform.runLater(this::tick);
+        });
+        typed.setOnFinished(event -> compute(true));
+        clock.setCycleCount(Animation.INDEFINITE);
+        clock.play();
+        subscriptions.add(desk.onChange(() -> Platform.runLater(() -> compute(false))));
+        subscriptions.add(german.onChange(() -> Platform.runLater(this::translated)));
+        subscriptions.add(memory.onChange(() -> {
+            reader.resize(memory.state().textSize());
+            arrange();
+        }));
+        subscriptions.add(links.onChange(link -> Platform.runLater(() -> {
+            if (instrument != null && link.instrument().id().equals(instrument.id())) compute(true);
+        })));
+        if (connection != null) connection.stateProperty().addListener(session);
+        compute(true);
+    }
+
+    /** What is said about a story in the language the user reads. */
+    private final class Voice implements StoryRow.Voice {
+        private final int most;
+
+        Voice(int most) {
+            this.most = most;
+        }
+
+        @Override public String title(NewsStory story) {
+            return shown(story);
+        }
+
+        @Override public String original(NewsStory story) {
+            String original = story.title();
+            return original.equals(shown(story)) ? "" : original;
+        }
+
+        @Override public boolean isNew(NewsStory story) {
+            return desk.look().isNew(story);
+        }
+
+        @Override public List<StoryValues.Value> values(NewsStory story) {
+            // The list of one security does not name it in every row.
+            boolean own = most == VALUES_IN_A_ROW && scopes.value() == Scope.THIS;
+            return values.of(story, most + (own ? 1 : 0)).stream().filter(value -> !own || !value.isin().equals(focus.isin())).limit(most).toList();
+        }
+
+        @Override public void open(StoryValues.Value value) {
+            values.open(value);
+        }
+
+        @Override public void menu(StoryValues.Value value, Region owner, double x, double y) {
+            values.menu(value, owner, x, y);
+        }
+
+        @Override public Instant now() {
+            return desk.clock().instant();
+        }
+
+        @Override public java.time.ZoneId zone() {
+            return desk.zone();
+        }
+    }
+
+    // --- What the window around it says and hears ------------------------------------------------
+
+    /** The security the window is about; null for none. */
+    public void show(Instrument chosen) {
+        if (instrument != null && chosen != null && instrument.id().equals(chosen.id())) return;
+        instrument = chosen;
+        if (chosen != null) {
+            links.focus(chosen);
+            context.worker().execute(() -> desk.about(links.subject(chosen)));
+        }
+        compute(true);
+    }
+
+    /** Shows the news the given settings ask for, without telling {@link #setOnSettings}. */
+    public void set(NewsSettings wanted) {
+        if (wanted.equals(settings)) return;
+        settings = wanted;
+        scopes.setWanted(wanted.scope());
+        themes.setChosen(wanted.themes());
+        regions.setChosen(wanted.regions());
+        periods.setWanted(wanted.period());
+        reachBack();
+        compute(true);
+    }
+
+    /** Called whenever the user chooses other news. */
+    public void setOnSettings(Consumer<NewsSettings> handler) {
+        onSettings = handler;
+    }
+
+    /** Called with the security the user clicked in a story. */
+    public void setOnSecurity(Consumer<Instrument> handler) {
+        values.setOnOpen(handler);
+    }
+
+    /** Called with the story the user wants to ask an advisor about. */
+    public void setOnAsk(Consumer<NewsStory> handler) {
+        onAsk = handler;
+    }
+
+    /** Called with the story the user wants to make a thesis of. */
+    public void setOnThesis(Consumer<NewsStory> handler) {
+        onThesis = handler;
+        thesis.setVisible(true);
+        thesis.setManaged(true);
+    }
+
+    /** The story the user has chosen, or the one that is open. */
+    public Optional<NewsStory> chosen() {
+        return reading() && reader.story().isPresent() ? reader.story() : list.chosen();
+    }
+
+    /** The headline of a story as it is on screen. */
+    public String shown(NewsStory story) {
+        return german.headline(story.lead().title()).map(HeadlineReader::plain).filter(title -> !title.isBlank()).orElse(story.title());
+    }
+
+    /** Opens the story with this report, also when the list does not show it; one that is not there yet as soon as it is. */
+    public void open(String reportId) {
+        wanted = reportId == null ? "" : reportId;
+        openWanted();
+    }
+
+    /** Reads every source again. */
+    public void refresh() {
+        desk.read();
+    }
+
+    // --- Building --------------------------------------------------------------------------------
+
+    private void buildFilters() {
+        scopes.setId("news-scope");
+        for (Scope scope : Scope.values()) scopes.add(scope, scope.label());
+        scopes.setWanted(settings.scope());
+        scopes.setOnChosen(scope -> choose(new NewsSettings(scopes.wanted(), settings.period(), settings.sources(), settings.themes(), settings.regions())));
+        themes.setId("news-themes");
+        desk.themes().company().forEach(theme -> themes.add(theme, theme));
+        themes.divide();
+        desk.themes().world().forEach(theme -> themes.add(theme, theme));
+        themes.setOnChosen(chosen -> choose(new NewsSettings(settings.scope(), settings.period(), settings.sources(), chosen, settings.regions())));
+        regions.setId("news-regions");
+        for (StoryRegion region : StoryRegion.values()) regions.add(region, region.label());
+        regions.setOnChosen(chosen -> choose(new NewsSettings(settings.scope(), settings.period(), settings.sources(), settings.themes(), chosen)));
+        periods.setId("news-period");
+        for (NewsPeriod period : NewsPeriod.values()) periods.add(period, period == NewsPeriod.ALL ? "Alle Tage" : period.label());
+        periods.setWanted(settings.period());
+        periods.setOnChosen(period -> {
+            choose(new NewsSettings(settings.scope(), period, settings.sources(), settings.themes(), settings.regions()));
+            reachBack();
+        });
+        search.setId("news-search");
+        search.textProperty().addListener(observable -> typed.playFromStart());
+        HBox.setHgrow(search, Priority.ALWAYS);
+        more.setId("news-filter");
+        more.selectedProperty().addListener(observable -> arrangeFilters());
+        row.getStyleClass().add("toolbar");
+        row.shrinks(search);
+        row.getChildren().setAll(scopes, search, more);
+        second.getStyleClass().add("story-filters");
+        second.getChildren().setAll(themes, regions, periods);
+        second.setManaged(false);
+        second.setVisible(false);
+    }
+
+    private void buildActions() {
+        toList.setId("news-back");
+        toList.setOnAction(event -> close(true));
+        previous.setId("news-previous");
+        previous.setOnAction(event -> list.step(-1));
+        next.setId("news-next");
+        next.setOnAction(event -> list.step(1));
+        ask.setId("news-ask");
+        ask.setOnAction(event -> reader.story().ifPresent(story -> onAsk.accept(story)));
+        thesis.setId("news-thesis");
+        thesis.setOnAction(event -> reader.story().ifPresent(story -> onThesis.accept(story)));
+        thesis.setVisible(false);
+        thesis.setManaged(false);
+        shut.setId("news-close");
+        shut.setOnAction(event -> close(true));
+        // Paging and closing only change what is looked at.
+        for (IconButton button : List.of(toList, previous, next, shut)) AdvisorMay.press(button);
+        reader.setOnSize(size -> memory.change(state -> state.textSize(size)));
+        reader.setActions(List.of(), List.of(ask, thesis, shut));
+    }
+
+    private ContextMenu menu() {
+        MenuItem read = new MenuItem("Lesen");
+        read.setOnAction(event -> list.chosen().ifPresent(this::open));
+        MenuItem advisor = new MenuItem("Berater fragen");
+        advisor.setId("news-ask-advisor");
+        advisor.setOnAction(event -> list.chosen().ifPresent(story -> onAsk.accept(story)));
+        MenuItem idea = new MenuItem("These erstellen");
+        idea.setOnAction(event -> list.chosen().ifPresent(story -> onThesis.accept(story)));
+        MenuItem page = new MenuItem("Im Browser öffnen");
+        page.setOnAction(event -> list.chosen().map(StoriesView::address).filter(url -> !url.isEmpty()).ifPresent(MarketIntelUi::browse));
+        MenuItem copy = new MenuItem("Kopieren");
+        copy.setOnAction(event -> list.chosen().ifPresent(this::copy));
+        ContextMenu menu = new ContextMenu(advisor, idea, new SeparatorMenuItem(), read, page, copy);
+        menu.setOnShowing(event -> {
+            Optional<NewsStory> chosen = list.chosen();
+            for (MenuItem item : List.of(read, advisor, copy)) item.setDisable(chosen.isEmpty());
+            idea.setDisable(chosen.isEmpty() || !thesis.isManaged());
+            page.setDisable(chosen.map(StoriesView::address).orElse("").isEmpty());
+        });
+        return menu;
+    }
+
+    private static String address(NewsStory story) {
+        return story.lead().url().isEmpty() ? story.reports().stream().map(NewsReport::url).filter(url -> !url.isEmpty()).findFirst().orElse("") : story.lead().url();
+    }
+
+    private void copy(NewsStory story) {
+        javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+        String address = address(story);
+        content.putString(shown(story) + (address.isEmpty() ? "" : "\n" + address));
+        Clipboard.getSystemClipboard().setContent(content);
+    }
+
+    // --- What is shown ---------------------------------------------------------------------------
+
+    private void choose(NewsSettings chosen) {
+        settings = chosen;
+        onSettings.accept(chosen);
+        compute(true);
+    }
+
+    /** What the window showed keeps standing until the new page is ready; asked again meanwhile, only the last wish counts. */
+    private void compute(boolean another) {
+        if (closed) return;
+        afresh |= another;
+        if (busy) {
+            again = true;
+            return;
+        }
+        busy = true;
+        again = false;
+        boolean anew = afresh;
+        afresh = false;
+        StoryFilter filter = new StoryFilter(settings.scope(), settings.themes(), settings.regions(), settings.sources(), settings.period(), search.getText());
+        Instrument about = instrument;
+        worker.execute(() -> {
+            Board now = desk.board();
+            Focus on = focus;
+            StoryPage next = page;
+            try {
+                on = NewsFocus.of(about, links, context.overview(), now.own());
+                next = StoryPage.of(now.stories(), filter, on, desk.look(), german, desk.clock().instant(), desk.zone());
+            } catch (RuntimeException failure) {
+                LOG.log(System.Logger.Level.WARNING, "Nachrichten nicht zusammengestellt", failure);
+            }
+            Focus known = on;
+            StoryPage ready = next;
+            Platform.runLater(() -> arrived(now, known, ready, anew));
+        });
+    }
+
+    private void arrived(Board now, Focus on, StoryPage ready, boolean anew) {
+        busy = false;
+        if (closed) return;
+        board = now;
+        focus = on;
+        page = ready;
+        shownSince = desk.look().since().orElse(null);
+        shownDay = today();
+        scopes.setAvailable(Scope.THIS, focus.set(), Scope.THIS.label(), "kein Wert gewählt");
+        nothing();
+        list.show(page);
+        Optional<NewsStory> reading = reader.story();
+        boolean listed = reading.flatMap(list::indexOf).isPresent();
+        if (reading.isPresent() && (listed || !anew)) {
+            NewsStory newest = board.story(reading.get().id()).orElse(reading.get());
+            if (!newest.equals(reading.get())) reader.show(newest);
+            list.mark(newest);
+        } else {
+            beginAgain();
+        }
+        arrange();
+        tellState();
+        openWanted();
+        if (again || afresh) compute(false);
+    }
+
+    /** Another list than before: the article beside it is the first one of the list, not one of the list before. */
+    private void beginAgain() {
+        open = open && place != Place.INSTEAD;
+        Optional<NewsStory> first = page.stories().stream().findFirst();
+        reader.show(reading() ? first.orElse(null) : null);
+        list.mark(reading() ? first.orElse(null) : null);
+    }
+
+    /** Why the list is empty, and the way out. */
+    private void nothing() {
+        empty.action(null, null).reason(null);
+        boolean narrowed = !settings.themes().isEmpty() || !settings.regions().isEmpty() || !settings.sources().isEmpty()
+                || settings.period() != NewsPeriod.ALL || !search.getText().isBlank();
+        if (board.stories().isEmpty() && board.loading()) {
+            empty.loading("Nachrichten werden geladen");
+        } else if (board.stories().isEmpty()) {
+            empty.show(Icons.NEWS, "Gerade kommt von keiner Quelle eine Nachricht.").reason(sources()).action("Erneut laden", desk::read);
+        } else if (narrowed) {
+            empty.show(Icons.FILTER, "Keine Meldung passt zu deiner Auswahl.").action("Alles zeigen", this::showAll);
+        } else if (settings.scope() == Scope.MINE) {
+            empty.show(Icons.NEWS, board.own().isEmpty() ? "In deinem Depot und auf deinen Watchlists steht noch keine Aktie."
+                    : "Zu deinen Werten gibt es gerade keine Meldung.").action("Wichtiges zeigen", () -> choose(Scope.IMPORTANT));
+        } else {
+            empty.show(Icons.NEWS, "Gerade gibt es nichts Wichtiges.").action("Alles zeigen", () -> choose(Scope.ALL));
+        }
+    }
+
+    private void choose(Scope scope) {
+        scopes.setWanted(scope);
+        choose(new NewsSettings(scope, settings.period(), settings.sources(), settings.themes(), settings.regions()));
+    }
+
+    private void showAll() {
+        search.setText("");
+        typed.stop();
+        themes.setChosen(Set.of());
+        regions.setChosen(Set.of());
+        periods.setWanted(NewsPeriod.ALL);
+        choose(new NewsSettings(settings.scope()));
+    }
+
+    private void translated() {
+        if (closed) return;
+        list.update();
+        list.tellSeen();
+        reader.write();
+    }
+
+    private void sessionChanged(ConnectionController.State now) {
+        if (now == ConnectionController.State.CONNECTED) reader.readAgain();
+        tellState();
+    }
+
+    /** A longer period needs what was put away. */
+    private void reachBack() {
+        if (settings.period() == NewsPeriod.ALL) return;
+        settings.period().start(desk.clock().instant(), desk.zone()).ifPresent(start -> desk.reachBack(start.atZone(desk.zone()).toLocalDate()));
+    }
+
+    /** Whoever reads on to the end of the list gets the days before it. */
+    private void older() {
+        Scope scope = scopes.value();
+        if (board.loading() || settings.period() != NewsPeriod.ALL || scope == Scope.IMPORTANT || scope == Scope.THIS) return;
+        if (!board.reach().isAfter(today().minusDays(NewsDesk.KEPT_DAYS - 1))) return;
+        desk.reachBack(board.reach().minusDays(OLDER_DAYS));
+    }
+
+    private LocalDate today() {
+        return desk.clock().instant().atZone(desk.zone()).toLocalDate();
+    }
+
+    // --- Reading ---------------------------------------------------------------------------------
+
+    private boolean reading() {
+        return place == Place.RIGHT ? !memory.state().closed() : open;
+    }
+
+    private void open(NewsStory story) {
+        open = true;
+        if (place == Place.RIGHT && memory.state().closed()) memory.change(state -> state.closed(false));
+        read(story);
+        arrange();
+    }
+
+    /** Shows a story the user wants to see; it is not new any more. */
+    private void read(NewsStory story) {
+        reader.show(story);
+        Set<String> ids = new LinkedHashSet<>(Set.of(story.id()));
+        story.reports().forEach(report -> ids.add(report.id()));
+        desk.look().opened(ids);
+        list.update();
+    }
+
+    private void openWanted() {
+        if (wanted.isEmpty()) return;
+        board.story(wanted).ifPresent(story -> {
+            wanted = "";
+            list.mark(null);
+            if (list.indexOf(story).isPresent()) list.choose(story);
+            open(story);
+        });
+    }
+
+    /** @param byUser true when the user closed the article, so it stays closed in the next window too */
+    private void close(boolean byUser) {
+        open = false;
+        if (byUser && place == Place.RIGHT) memory.change(state -> state.closed(true));
+        arrange();
+        list.requestFocus();
+    }
+
+    private Place place(double width, double height) {
+        return switch (memory.state().reading()) {
+            case RIGHT -> width >= RIGHT_AT_LEAST ? Place.RIGHT : Place.INSTEAD;
+            case BELOW -> height >= BELOW_AT_LEAST ? Place.BELOW : Place.INSTEAD;
+            case SELF -> width >= RIGHT_FROM ? Place.RIGHT : width >= BELOW_FROM && height >= BELOW_HIGH ? Place.BELOW : Place.INSTEAD;
+        };
+    }
+
+    /** Gives list, article and filters their places for the room there is. */
+    private void arrange() {
+        if (closed || getWidth() <= 0 || getHeight() <= 0) return;
+        Place before = place;
+        place = place(getWidth(), getHeight());
+        boolean reading = reading();
+        if (reading && reader.story().isEmpty()) beginAgain();
+        List<Node> parts = !reading ? List.of(list) : place == Place.INSTEAD ? List.of(reader) : List.of(list, reader);
+        Orientation orientation = place == Place.BELOW ? Orientation.VERTICAL : Orientation.HORIZONTAL;
+        boolean other = split.getOrientation() != orientation || !split.getItems().equals(parts);
+        if (split.getOrientation() != orientation) split.setOrientation(orientation);
+        if (!split.getItems().equals(parts)) {
+            boolean focused = isFocused(list) || isFocused(reader);
+            split.getItems().setAll(parts);
+            if (focused) (parts.contains(list) ? list : reader).requestFocus();
+        }
+        if (other && parts.size() == 2) split.setDividerPositions(place == Place.RIGHT ? memory.state().right() : memory.state().below());
+        if (other || before != place) {
+            reader.setActions(place == Place.INSTEAD ? List.of(toList, previous, next) : List.of(),
+                    place == Place.INSTEAD ? List.of(ask, thesis) : List.of(ask, thesis, shut));
+        }
+        boolean top = place != Place.INSTEAD || !reading;
+        filters.setManaged(top);
+        filters.setVisible(top);
+        arrangeFilters();
+    }
+
+    private static boolean isFocused(Node part) {
+        return part.isFocusWithin();
+    }
+
+    /** All filters in one row, or in a narrow window behind a button, which shows whether one of them is on. */
+    private void arrangeFilters() {
+        double fixed = 4 * Ui.GAP + 2 * Ui.PADDING;
+        for (Region control : List.of(scopes, themes, regions, periods)) fixed += control.prefWidth(-1);
+        boolean wide = getWidth() >= fixed + SEARCH_ROOM;
+        if (wide != (themes.getParent() == row)) {
+            if (wide) {
+                second.getChildren().clear();
+                row.getChildren().setAll(scopes, themes, regions, periods, search);
+            } else {
+                row.getChildren().setAll(scopes, search, more);
+                second.getChildren().setAll(themes, regions, periods);
+            }
+        }
+        boolean unfolded = !wide && more.isSelected();
+        second.setManaged(unfolded);
+        second.setVisible(unfolded);
+        List<String> on = new ArrayList<>();
+        if (!settings.themes().isEmpty()) on.add(themes.getText());
+        if (!settings.regions().isEmpty()) on.add(regions.getText());
+        if (settings.period() != NewsPeriod.ALL) on.add(periods.getText());
+        more.getStyleClass().remove("filter-on");
+        if (!on.isEmpty()) more.getStyleClass().add("filter-on");
+        more.getTooltip().setText(on.isEmpty() ? "Themen, Regionen und Zeitraum" : "Gefiltert: " + String.join(", ", on));
+    }
+
+    private void rememberDivider(MouseEvent event) {
+        if (split.getItems().size() != 2 || !(event.getTarget() instanceof Node node) || !node.getStyleClass().contains("split-pane-divider")) return;
+        double at = split.getDividerPositions()[0];
+        memory.change(state -> place == Place.RIGHT ? state.right(at) : state.below(at));
+    }
+
+    /** Arrows page through the stories, the space bar scrolls the article and goes on to the next one at its end. */
+    private void key(KeyEvent event) {
+        if (event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShortcutDown()) return;
+        KeyCode code = event.getCode();
+        boolean reading = reading();
+        if (event.getTarget() instanceof TextInputControl) {
+            if (code == KeyCode.ESCAPE && !search.getText().isEmpty()) search.setText("");
+            else if (code == KeyCode.ESCAPE) list.requestFocus();
+            else if (code == KeyCode.DOWN || code == KeyCode.ENTER) {
+                list.requestFocus();
+                if (list.chosen().isEmpty()) list.step(1);
+                if (code == KeyCode.ENTER) list.chosen().ifPresent(this::open);
+            } else return;
+        } else if (code == KeyCode.DOWN || code == KeyCode.RIGHT && reading) {
+            list.step(1);
+        } else if (code == KeyCode.UP || code == KeyCode.LEFT && reading) {
+            list.step(-1);
+        } else if (code == KeyCode.SPACE && reading) {
+            if (!reader.scroll(!event.isShiftDown())) list.step(event.isShiftDown() ? -1 : 1);
+        } else if ((code == KeyCode.ENTER || code == KeyCode.SPACE) && !reading) {
+            list.chosen().ifPresent(this::open);
+        } else if (code == KeyCode.ESCAPE && reading && place != Place.RIGHT) {
+            close(true);
+        } else return;
+        event.consume();
+    }
+
+    // --- Looking and being up to date ------------------------------------------------------------
+
+    /** What came in since the user last looked is new; whoever left the program open overnight did not look. */
+    private void tick() {
+        if (closed) return;
+        boolean here = onScreen();
+        if (here && watching == null) watching = desk.watch();
+        if (!here && watching != null) {
+            watching.close();
+            watching = null;
+        }
+        if (here && System.nanoTime() - touched < PRESENT_NANOS) desk.look().look(desk.clock().instant());
+        if (here && (!java.util.Objects.equals(shownSince, desk.look().since().orElse(null)) || !today().equals(shownDay))) compute(true);
+        tellState();
+    }
+
+    private boolean onScreen() {
+        Scene scene = getScene();
+        Window window = scene == null ? null : scene.getWindow();
+        if (window == null || !window.isShowing() || window instanceof Stage stage && stage.isIconified()) return false;
+        for (Node node = this; node != null; node = node.getParent()) if (!node.isVisible()) return false;
+        return getWidth() > 0 && getHeight() > 0;
+    }
+
+    private void say(String text) {
+        message = text == null ? "" : text;
+        messageAt = Instant.now();
+        tellState();
+    }
+
+    private void tellState() {
+        if (!message.isEmpty() && Duration.between(messageAt, Instant.now()).toSeconds() < 15) {
+            status.setText(message);
+            return;
+        }
+        message = "";
+        Instant now = desk.clock().instant();
+        List<String> parts = new ArrayList<>();
+        int count = page.stories().size();
+        if (count > 0) parts.add(count == 1 ? "1 Meldung" : count + " Meldungen");
+        boolean outdated = board.readAt() != null && Duration.between(board.readAt(), now).compareTo(OUTDATED) > 0;
+        if (board.readAt() != null) parts.add("Stand " + StoryTimes.brief(board.readAt(), NewsTimePrecision.EXACT, now, desk.zone()));
+        else if (board.loading()) parts.add("Wird geladen");
+        List<String> missing = missing();
+        if (!missing.isEmpty()) parts.add(missing.size() == 1 ? missing.getFirst() + " fehlt gerade" : missing.size() + " Quellen fehlen gerade");
+        status.setText(String.join(" · ", parts));
+        status.getStyleClass().remove("news-outdated");
+        if (outdated) status.getStyleClass().add("news-outdated");
+        status.setTooltip(new Tooltip(sources()));
+    }
+
+    /** Sources that did not answer; the broker without a login is no failure, the line above says what helps. */
+    private List<String> missing() {
+        boolean signedIn = connection != null && connection.state() == ConnectionController.State.CONNECTED;
+        return board.sources().stream().filter(NewsDesk.Source::failed).filter(source -> signedIn || !source.name().equals("comdirect"))
+                .map(NewsDesk.Source::name).toList();
+    }
+
+    /** Every source with what it delivered, one per line. */
+    private String sources() {
+        Instant now = desk.clock().instant();
+        StringBuilder text = new StringBuilder();
+        for (NewsDesk.Source source : board.sources()) {
+            if (!text.isEmpty()) text.append('\n');
+            text.append(source.name()).append(": ");
+            if (source.off()) text.append(source.trouble().isEmpty() ? "ausgeschaltet" : source.trouble());
+            else {
+                String at = source.asOf() == null ? "" : ", Stand " + StoryTimes.brief(source.asOf(), NewsTimePrecision.EXACT, now, desk.zone());
+                text.append(source.failed() ? source.trouble() + at : source.reports() + (source.reports() == 1 ? " Meldung" : " Meldungen") + at);
+            }
+        }
+        return text.isEmpty() ? "Noch keine Quelle gelesen" : text.toString();
+    }
+
+    // --- The menu of the window ------------------------------------------------------------------
+
+    /** Everything about the news of this window that is not needed every day. */
+    public List<MenuItem> options() {
+        List<MenuItem> items = new ArrayList<>(languageOptions());
+        items.add(readingOptions());
+        items.add(publisherOptions());
+        items.add(new SeparatorMenuItem());
+        items.addAll(exportOptions());
+        MarketIntel intel = MarketIntel.get();
+        if (intel.news() != null) {
+            items.add(new SeparatorMenuItem());
+            items.add(sourceOptions(intel));
+        }
+        return items;
+    }
+
+    /** Shows foreign headlines in German or as they were written; it holds for every window. */
+    private List<MenuItem> languageOptions() {
+        CheckMenuItem item = new CheckMenuItem("Überschriften auf Deutsch");
+        item.setSelected(german.on());
+        item.setOnAction(event -> german.on(item.isSelected()));
+        String hint = german.obstacle().isEmpty() ? german.spentToday().map(cost -> "Heute " + cost).orElse("") : german.obstacle();
+        if (hint.isEmpty()) return List.of(item);
+        MenuItem note = new MenuItem(hint);
+        note.setDisable(true);
+        return List.of(item, note);
+    }
+
+    private Menu readingOptions() {
+        Menu menu = new Menu("Artikel lesen");
+        ToggleGroup group = new ToggleGroup();
+        for (NewsWindowMemory.Reading reading : NewsWindowMemory.Reading.values()) {
+            RadioMenuItem item = new RadioMenuItem(reading.label());
+            item.setToggleGroup(group);
+            item.setSelected(memory.state().reading() == reading);
+            item.setOnAction(event -> memory.change(state -> state.reading(reading)));
+            menu.getItems().add(item);
+        }
+        MenuTips.tip(menu.getItems().getFirst(), "Rechts neben der Liste, wo dafür Platz ist, sonst darunter oder an ihrer Stelle.");
+        return menu;
+    }
+
+    /** The publishers of the stories at hand, the busiest first. */
+    private Menu publisherOptions() {
+        Menu menu = new Menu("Nur bestimmte Quellen");
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        settings.sources().forEach(name -> counts.put(name, 0));
+        board.stories().forEach(story -> story.publishers().forEach(name -> counts.merge(name, 1, Integer::sum)));
+        MenuItem all = new MenuItem("Alle Quellen");
+        all.setDisable(settings.sources().isEmpty());
+        all.setOnAction(event -> choosePublishers(Set.of()));
+        menu.getItems().addAll(all, new SeparatorMenuItem());
+        counts.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey(String.CASE_INSENSITIVE_ORDER)))
+                .filter(entry -> !entry.getKey().isBlank()).limit(PUBLISHERS).forEach(entry -> {
+                    CheckMenuItem item = new CheckMenuItem(entry.getKey());
+                    item.setSelected(settings.sources().contains(entry.getKey()));
+                    item.setOnAction(event -> {
+                        Set<String> chosen = new LinkedHashSet<>(settings.sources());
+                        if (item.isSelected()) chosen.add(entry.getKey());
+                        else chosen.remove(entry.getKey());
+                        choosePublishers(chosen);
+                    });
+                    menu.getItems().add(item);
+                });
+        return menu;
+    }
+
+    private void choosePublishers(Set<String> names) {
+        choose(new NewsSettings(settings.scope(), settings.period(), names, settings.themes(), settings.regions()));
+    }
+
+    /** The text of an article belongs to its publisher: it is printed when the user asks for it and never written to a file. */
+    private List<MenuItem> exportOptions() {
+        MenuItem article = ExportActions.item("Artikel drucken …", () -> reader.printable().ifPresent(values ->
+                PrintPreview.show(ExportActions.window(this), values[0], area -> PrintPages.article(values[0], values[1], values[2], area))));
+        article.setDisable(!reading() || reader.printable().isEmpty());
+        MenuItem print = ExportActions.item("Schlagzeilen drucken …", () -> {
+            CsvTable data = table(false);
+            PrintPreview.show(ExportActions.window(this), "Nachrichten", area -> PrintPages.table("Nachrichten", data, area));
+        });
+        MenuItem csv = ExportActions.item("Schlagzeilen als CSV exportieren …", () -> CsvExportDialog.export(ExportActions.window(this), "Nachrichten", () -> table(true)));
+        for (MenuItem item : List.of(print, csv)) item.setDisable(page.empty());
+        return List.of(article, print, csv);
+    }
+
+    private CsvTable table(boolean addresses) {
+        List<String> headers = new ArrayList<>(List.of("Zeit", "Art", "Überschrift", "Quellen", "Werte"));
+        if (addresses) headers.add("Adresse");
+        List<List<String>> rows = new ArrayList<>();
+        Instant now = desk.clock().instant();
+        for (NewsStory story : page.stories()) {
+            List<String> cells = new ArrayList<>(List.of(StoryTimes.full(story.time(), story.lead().precision(), now, desk.zone()), story.label(), shown(story),
+                    String.join(", ", story.publishers()), String.join(", ", values.of(story, VALUES_IN_THE_READER).stream().map(StoryValues.Value::name).toList())));
+            if (addresses) cells.add(address(story));
+            rows.add(cells);
+        }
+        return new CsvTable(headers, rows);
+    }
+
+    /** Where the news come from: the user's choice of feeds and lists copied from a page that may not be read automatically. */
+    private Menu sourceOptions(MarketIntel intel) {
+        CombinedNews combined = intel.news();
+        SymbolMatch symbol = instrument == null ? SymbolMatch.none("") : context.research().find(SymbolLookup.class).map(lookup -> lookup.symbolOf(instrument)).orElse(SymbolMatch.none(""));
+        String label = combined.importLabel();
+        MenuItem feeds = new MenuItem("Nachrichtenquellen …");
+        feeds.setDisable(intel.feeds() == null);
+        feeds.setOnAction(event -> {
+            if (MarketIntelUi.askFeeds(ExportActions.window(this))) readAgain(combined);
+        });
+        MenuItem contact = new MenuItem("SEC-Kontaktangabe …");
+        contact.setOnAction(event -> demo.ui.fx.setup.access.Accesses.running().ifPresent(accesses -> {
+            accesses.open(ExportActions.window(this), demo.ui.fx.research.sources.SourceCatalog.SEC.id());
+            readAgain(combined);
+        }));
+        MenuItem market = new MenuItem(label + "-Marktnachrichten aus der Zwischenablage einfügen");
+        market.setOnAction(event -> paste(combined, null));
+        MenuItem company = new MenuItem(label + "-Nachrichten zu " + (symbol.known() ? symbol.symbol() : "diesem Wert") + " aus der Zwischenablage einfügen");
+        company.setDisable(!symbol.known());
+        if (!symbol.known()) MenuTips.tip(company, "Dafür braucht das Programm das US-Symbol des Wertes.");
+        company.setOnAction(event -> paste(combined, symbol));
+        MenuItem page = new MenuItem(label + "-Seite im Browser öffnen");
+        page.setOnAction(event -> MarketIntelUi.browse(symbol.known() ? com.aresstack.aitrader.adapter.finviz.news.FinvizNews.COMPANY_PAGE + symbol.symbol()
+                : com.aresstack.aitrader.adapter.finviz.news.FinvizNews.MARKET_PAGE));
+        MenuItem assign = new MenuItem("US-Symbol zuordnen …");
+        assign.setDisable(instrument == null || instrument.isIndex());
+        assign.setOnAction(event -> {
+            if (MarketIntelUi.askSymbol(ExportActions.window(this), instrument, symbol)) readAgain(combined);
+        });
+        return new Menu("Quellen", null, feeds, contact, new SeparatorMenuItem(), market, company, page, assign);
+    }
+
+    private void readAgain(CombinedNews combined) {
+        combined.readAgain();
+        desk.read();
+    }
+
+    /** Takes over a list the user copied in the browser. */
+    private void paste(CombinedNews combined, SymbolMatch symbol) {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        try {
+            var items = com.aresstack.aitrader.adapter.finviz.news.FinvizNewsTable.read(clipboard.hasHtml() ? clipboard.getHtml() : null,
+                    symbol == null ? null : symbol.symbol(), symbol != null && symbol.certain(), desk.clock().instant());
+            combined.importListing(symbol == null ? null : symbol.symbol(), items);
+            desk.read();
+            say(items.size() + " Meldungen übernommen");
+        } catch (RuntimeException failure) {
+            say(failure.getMessage());
+        }
+    }
+
+    /** Whether the user has set up what reads a publisher's page. */
+    private static boolean reachesPublishers() {
+        MarketIntel intel = MarketIntel.get();
+        return intel.context() != null && intel.providers() != null && !intel.providers().argos().isBlank();
+    }
+
+    @Override public void close() {
+        if (closed) return;
+        closed = true;
+        clock.stop();
+        typed.stop();
+        if (watching != null) watching.close();
+        watching = null;
+        subscriptions.forEach(Subscription::close);
+        if (connection != null) connection.stateProperty().removeListener(session);
+        if (getScene() != null) getScene().removeEventFilter(InputEvent.ANY, touch);
+        texts.close();
+        worker.shutdown();
+    }
+}

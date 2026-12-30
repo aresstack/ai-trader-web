@@ -8,7 +8,6 @@ import com.aresstack.aitrader.application.world.WordFinder;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -62,11 +61,21 @@ public final class HeadlineReader {
         return companies;
     }
 
-    /** Every theme a story can be filtered by: what is reported about companies, then the themes of the world situation. */
-    public List<String> themes() {
-        List<String> themes = new ArrayList<>(StoryMaker.COMPANY_THEMES);
-        topics.themes().stream().filter(theme -> !themes.contains(theme)).forEach(themes::add);
-        return themes;
+    /**
+     * Every theme a story can be filtered by.
+     *
+     * @param company what is reported about companies, e.g. "Übernahmen"
+     * @param world   the themes of the world situation, by the same names
+     */
+    public record Themes(List<String> company, List<String> world) {
+        public Themes {
+            company = List.copyOf(company);
+            world = List.copyOf(world);
+        }
+    }
+
+    public Themes themes() {
+        return new Themes(StoryMaker.COMPANY_THEMES, topics.themes().stream().filter(theme -> !StoryMaker.COMPANY_THEMES.contains(theme)).toList());
     }
 
     /** The headline without the label an agency puts in front, e.g. without "ROUNDUP 2:". */

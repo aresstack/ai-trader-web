@@ -2,21 +2,25 @@ package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.application.news.story.NewsStory;
 import com.aresstack.aitrader.application.news.story.StoryPage;
+import javafx.animation.PauseTransition;
 import javafx.geometry.Orientation;
-import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.skin.VirtualFlow;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
+import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -32,26 +36,46 @@ final class StoryList extends ListView<StoryList.Row> {
     record Row(NewsStory story, String caption, boolean fresh, boolean dated) {
     }
 
+    /** So many rows before the end the list wants to know what comes further back. */
+    private static final int AHEAD = 5;
+
     private final StoryRow.Voice voice;
     private final Consumer<Collection<String>> onSeen;
+    private final PauseTransition resting = new PauseTransition(Duration.millis(250));
     private Consumer<NewsStory> onChosen = story -> { };
+    private Consumer<NewsStory> onOpen = story -> { };
+    private Runnable onEnd = () -> { };
+    private final Set<Cell> cells = Collections.newSetFromMap(new WeakHashMap<>());
+    private VirtualFlow<?> watched;
     private boolean arranging;
 
-    /** @param onSeen told the headlines on screen, so that only those are translated */
+    /** @param onSeen told the headlines on screen once the list rests, so that only those are translated */
     StoryList(StoryRow.Voice voice, Consumer<Collection<String>> onSeen) {
         this.voice = voice;
         this.onSeen = onSeen;
         setId("news-list");
         getStyleClass().add("story-list");
+        setMinSize(0, 0);
         setCellFactory(list -> new Cell());
+        resting.setOnFinished(event -> rested());
         getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> {
             if (!arranging && now != null) onChosen.accept(now.story());
         });
     }
 
-    /** Called when the user chooses a story, also with the arrow keys. */
+    /** Called when the user goes to a story, also with the arrow keys. */
     void setOnChosen(Consumer<NewsStory> handler) {
         onChosen = handler;
+    }
+
+    /** Called when the user clicks a story, also the one they are on already. */
+    void setOnOpen(Consumer<NewsStory> handler) {
+        onOpen = handler;
+    }
+
+    /** Called when the user has come near the end of the list. */
+    void setOnEnd(Runnable handler) {
+        onEnd = handler;
     }
 
     Optional<NewsStory> chosen() {
@@ -67,8 +91,20 @@ final class StoryList extends ListView<StoryList.Row> {
                 first = false;
             }
         }
+        resting.playFromStart();
         if (rows.equals(getItems())) {
-            refresh();
+            update();
+            return;
+        }
+        if (sameOrder(rows)) {
+            // Nothing moves when a story only got another source or another weight.
+            arranging = true;
+            try {
+                for (int k = 0; k < rows.size(); k++) if (!rows.get(k).equals(getItems().get(k))) getItems().set(k, rows.get(k));
+            } finally {
+                arranging = false;
+            }
+            update();
             return;
         }
         NewsStory chosen = chosen().orElse(null);
@@ -83,6 +119,17 @@ final class StoryList extends ListView<StoryList.Row> {
             arranging = false;
         }
         scrollTo(anchor == null ? 0 : indexOf(anchor).orElse(0));
+    }
+
+    private boolean sameOrder(List<Row> rows) {
+        if (rows.size() != getItems().size()) return false;
+        for (int k = 0; k < rows.size(); k++) if (!rows.get(k).story().id().equals(getItems().get(k).story().id())) return false;
+        return true;
+    }
+
+    /** Writes the rows on screen again, e.g. because a translation came in or a story is not new any more. */
+    void update() {
+        cells.forEach(Cell::write);
     }
 
     /** Chooses a story as if the user had clicked it. */
@@ -131,7 +178,7 @@ final class StoryList extends ListView<StoryList.Row> {
         }
         // The chosen row and the one after it stay in sight, so the user sees what comes next.
         if (index <= flow.getFirstVisibleCell().getIndex()) flow.scrollTo(Math.max(0, index - 1));
-        else if (index >= flow.getLastVisibleCell().getIndex() - 1) flow.show(Math.min(getItems().size() - 1, index + 1));
+        else if (index >= flow.getLastVisibleCell().getIndex() - 1) flow.scrollTo(Math.max(0, flow.getFirstVisibleCell().getIndex() + index + 1 - flow.getLastVisibleCell().getIndex()));
     }
 
     /** The row at the upper edge; -1 while the list stands at its beginning, where new stories may push it down. */
@@ -145,13 +192,33 @@ final class StoryList extends ListView<StoryList.Row> {
         return lookup(".virtual-flow") instanceof VirtualFlow<?> flow ? flow : null;
     }
 
-    /** The headlines on screen right now are wished for in German; the others were scrolled past or never seen. */
-    void tellSeen() {
+    @Override protected void layoutChildren() {
+        super.layoutChildren();
+        VirtualFlow<?> flow = flow();
+        if (flow == null || flow == watched) return;
+        watched = flow;
+        flow.positionProperty().addListener(observable -> resting.playFromStart());
+        flow.heightProperty().addListener(observable -> resting.playFromStart());
+        resting.playFromStart();
+    }
+
+    /**
+     * The rows on screen are what the user reads now. A cell alone cannot tell: the list also fills cells nobody sees,
+     * to learn how high the rows further down are.
+     */
+    private void rested() {
+        VirtualFlow<?> flow = flow();
+        if (flow == null || getScene() == null || flow.getFirstVisibleCell() == null) return;
+        int first = flow.getFirstVisibleCell().getIndex(), last = Math.min(getItems().size() - 1, flow.getLastVisibleCell().getIndex());
         Set<String> titles = new LinkedHashSet<>();
-        for (Node node : lookupAll(".story-cell")) {
-            if (node instanceof ListCell<?> cell && !cell.isEmpty() && cell.isVisible() && cell.getItem() instanceof Row row) titles.add(row.story().lead().title());
-        }
+        for (int k = Math.max(0, first); k <= last; k++) titles.add(getItems().get(k).story().lead().title());
         if (!titles.isEmpty()) onSeen.accept(titles);
+        if (last >= 0 && last >= getItems().size() - AHEAD) onEnd.run();
+    }
+
+    /** Says again which headlines are on screen, e.g. once translating is possible again. */
+    void tellSeen() {
+        resting.playFromStart();
     }
 
     /** A story and, where it begins a section, the title of that above it. */
@@ -200,8 +267,12 @@ final class StoryList extends ListView<StoryList.Row> {
         private final Entry entry = new Entry();
 
         Cell() {
+            cells.add(this);
             getStyleClass().add("story-cell");
             setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            setOnMouseClicked(event -> {
+                if (event.getButton() == MouseButton.PRIMARY && getItem() != null) onOpen.accept(getItem().story());
+            });
         }
 
         @Override protected void updateItem(Row item, boolean empty) {
@@ -212,7 +283,12 @@ final class StoryList extends ListView<StoryList.Row> {
             }
             entry.show(item);
             setGraphic(entry);
-            onSeen.accept(List.of(item.story().lead().title()));
+        }
+
+        void write() {
+            if (isEmpty() || getItem() == null) return;
+            entry.show(getItem());
+            requestLayout();
         }
 
         @Override protected double computePrefWidth(double height) {
