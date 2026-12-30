@@ -1,0 +1,112 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import demo.ui.fx.present.Spotlight;
+import demo.ui.fx.present.Stagehand;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.onFx;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The hands advisors and lessons work the windows with, against the assembled application in demo mode. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class StagehandTest {
+    @TempDir Path home;
+    private DemoDesk desk;
+
+    @BeforeEach void start() throws Exception {
+        desk = DemoDesk.open(home);
+    }
+
+    @AfterEach void stop() throws Exception {
+        desk.close();
+    }
+
+    /** What a lesson does: open, look up, set, and find out beforehand what would not work. */
+    @Test void aLessonUsesTheSameHandsWithoutATool() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String chart = hands.open("chart", "Demo Bank AG");
+        assertEquals(Optional.of(chart), hands.window(chart));
+        String second = hands.open("chart", "Demo Industrie AG");
+        assertEquals(Optional.of(second), hands.window("chart"), "of several charts the one in front");
+        assertEquals(chart, hands.open("chart", "Demo Bank AG"), "the same chart is not opened twice");
+        assertEquals(Optional.of(chart), hands.window("chart"));
+        IllegalArgumentException which = assertThrows(IllegalArgumentException.class, () -> hands.set("chart", "Zeitraum", "1 Jahr"));
+        assertTrue(which.getMessage().contains("mehrere"), which.getMessage());
+        String before = hands.value(chart, "Zeitraum").orElseThrow();
+        hands.set(chart, "Zeitraum", "6 Monate");
+        await("the chart shows six months", () -> hands.value(chart, "Zeitraum").equals(Optional.of("6 Monate")));
+        hands.set(chart, "Zeitraum", before);
+
+        hands.open("world", "");
+        hands.open("order", "");
+        hands.unpoint();
+        assertEquals(Optional.empty(), hands.missing(chart, "Chart-Einstellungen > Intervall"));
+        assertEquals(Optional.empty(), hands.missing(chart, "Indikatoren"));
+        assertEquals(Optional.empty(), hands.missing("programm", "Perspektive"));
+        assertEquals(Optional.empty(), hands.missing("main", "Watchlist"));
+        assertEquals(Optional.empty(), hands.missingSetting(chart, "Zeitraum", "1 Jahr"));
+        assertEquals(Optional.empty(), hands.missingButton("world", "Jetzt"));
+        assertFalse(onFx(() -> Spotlight.get().showing()), "looking for something frames nothing");
+        for (Optional<String> reason : List.of(hands.missing(chart, "Zeitmaschine"), hands.missing(chart, "Chart-Einstellungen > Zeitmaschine"),
+                hands.missing("lab", "Start"), hands.missingSetting(chart, "Zeitraum", "100 Jahre"), hands.missingSetting(chart, "Farbe", null),
+                hands.missingSetting("order", "Menge", "10"), hands.missingButton("order", "Senden"), hands.missingButton("world", "Schließen"))) {
+            assertTrue(reason.isPresent());
+        }
+
+        assertTrue(hands.select("news", "1", "").startsWith("Ausgewählt: Zeile 1"));
+        assertTrue(hands.selected("news", "").isPresent());
+        assertEquals(Optional.empty(), hands.selected("lab", ""), "nothing is chosen in a window that is closed");
+        assertThrows(IllegalArgumentException.class, () -> hands.select("order", "1", ""));
+        assertThrows(IllegalStateException.class, () -> onFx(() -> hands.open("news", "")), "never on the JavaFX thread");
+    }
+
+    @Test void anAdvisorArrangesWindowsAndPressesWhatItMay() throws Exception {
+        String program = desk.call("view_read", Map.of("panel", "programm"));
+        assertTrue(program.contains("Perspektive = ") && program.contains("Knöpfe, die der Nutzer drückt"), program);
+        assertTrue(desk.call("view_point", Map.of("panel", "programm", "target", "Perspektive")).startsWith("Hervorgehoben: "));
+        assertThrows(IllegalArgumentException.class, () -> desk.call("view_press", Map.of("panel", "programm", "button", "Schließen")));
+
+        // A window is maximised, put back and closed again.
+        String opened = desk.call("view_open", Map.of("kind", "event_calendar"));
+        String calendar = opened.split(" ")[1];
+        desk.call("view_window", Map.of("panel", calendar, "action", "maximieren"));
+        assertTrue(onFx(() -> desk.application().workspaces().active().state().panel(calendar).orElseThrow().maximized()));
+        desk.call("view_window", Map.of("panel", calendar, "action", "wiederherstellen"));
+        assertFalse(onFx(() -> desk.application().workspaces().active().state().panel(calendar).orElseThrow().maximized()));
+
+        // The globe hands its buttons for the day over; "Schließen" of the frame it does not.
+        desk.call("view_open", Map.of("kind", "world"));
+        String day = desk.call("view_press", Map.of("panel", "world", "button", "Einen Tag voraus"));
+        assertTrue(day.contains("ist gedrückt"), day);
+        assertTrue(desk.call("view_read", Map.of("panel", "world")).contains("Zeitpunkt in Tagen ab heute = 1"));
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> desk.call("view_press", Map.of("panel", "world", "button", "Schließen")));
+        assertTrue(refused.getMessage().contains("Drücken darfst du"), refused.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> desk.call("view_point", Map.of("panel", "world", "target", "Schließen > Ja")));
+        assertTrue(onFx(() -> desk.application().workspaces().active().state().panelOfKind(PanelKind.WORLD).isPresent()), "pointing closes no window");
+
+        assertTrue(desk.call("view_window", Map.of("panel", calendar, "action", "schließen")).contains("geschlossen"));
+        assertTrue(onFx(() -> desk.application().workspaces().active().state().panel(calendar).isEmpty()));
+
+        // A perspective is a choice of the program.
+        String before = onFx(() -> desk.application().workspaces().active().state().name());
+        assertTrue(desk.call("view_open", Map.of("kind", "Weltlage")).startsWith("Die Perspektive „Weltlage“")
+                || desk.call("view_open", Map.of("kind", "Depot")).startsWith("Fenster "));
+        desk.call("view_set", Map.of("panel", "programm", "setting", "Perspektive", "value", before));
+        await("back in the first perspective", () -> onFx(() -> desk.application().workspaces().active().state().name().equals(before)));
+    }
+}
