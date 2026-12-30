@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.Trend;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -24,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -153,6 +155,11 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
             if (rating.date() != null) written.put("date", rating.date().toString());
             if (rating.previous() != null) written.put("previous", rating.previous().name());
             if (rating.targetPrice() != null) written.put("targetPrice", rating.targetPrice());
+            if (rating.ratingTrend() != Trend.UNKNOWN) written.put("ratingTrend", rating.ratingTrend().name());
+            if (rating.previousTarget() != null) written.put("previousTarget", rating.previousTarget());
+            if (rating.targetTrend() != Trend.UNKNOWN) written.put("targetTrend", rating.targetTrend().name());
+            if (rating.time() != null) written.put("time", rating.time().toString());
+            if (!rating.link().isEmpty()) written.put("link", rating.link());
         }
         append(root.resolve("analysts").resolve(snapshot.isin().toUpperCase()), snapshot.collectedAt(), node);
     }
@@ -186,7 +193,9 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
                         rating.path("date").isTextual() ? LocalDate.parse(rating.path("date").asText()) : null,
                         recommendation(rating.path("recommendation").asText("")), rating.path("rawRecommendation").asText(""),
                         rating.path("previous").isTextual() ? recommendation(rating.path("previous").asText()) : null,
-                        decimal(rating, "targetPrice"), rating.path("currency").asText(""), rating.path("note").asText("")));
+                        decimal(rating, "targetPrice"), rating.path("currency").asText(""), rating.path("note").asText(""),
+                        trend(rating, "ratingTrend"), decimal(rating, "previousTarget"), trend(rating, "targetTrend"),
+                        rating.path("time").isTextual() ? LocalTime.parse(rating.path("time").asText()) : null, rating.path("link").asText("")));
             }
             return Optional.of(new AnalystOpinions(node.path("isin").asText(), node.path("name").asText(""),
                     Instant.parse(node.path("collectedAt").asText()), node.path("source").asText(""), node.path("sourceUrl").asText(""),
@@ -283,6 +292,14 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
             return AnalystRating.Recommendation.valueOf(name);
         } catch (IllegalArgumentException unknown) {
             return AnalystRating.Recommendation.OTHER;
+        }
+    }
+
+    private static Trend trend(JsonNode node, String field) {
+        try {
+            return Trend.valueOf(node.path(field).asText(""));
+        } catch (IllegalArgumentException missing) {
+            return Trend.UNKNOWN;
         }
     }
 
