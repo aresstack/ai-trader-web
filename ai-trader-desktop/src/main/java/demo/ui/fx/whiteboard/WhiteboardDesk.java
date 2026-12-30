@@ -1,13 +1,13 @@
 package demo.ui.fx.whiteboard;
 
 import com.aresstack.aitrader.application.advisors.AdvisorModelException;
+import com.aresstack.aitrader.application.background.BackgroundRefusal;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.whiteboard.BoardElement;
 import com.aresstack.aitrader.application.whiteboard.SvgReader;
 import com.aresstack.aitrader.application.whiteboard.TableSketch;
 import com.aresstack.aitrader.application.whiteboard.Whiteboard;
 import com.aresstack.aitrader.application.whiteboard.WhiteboardTools;
-import demo.ui.fx.assistant.Staff;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -21,7 +21,7 @@ import java.util.function.BiFunction;
 public final class WhiteboardDesk {
     private static volatile Whiteboard board = new Whiteboard();
     private static volatile Runnable show = () -> { };
-    /** Asks a model for a drawing; given a brief and a task, it answers with SVG. Replaceable in tests. */
+    /** Asks a model for a drawing; given a brief and a task, it answers with SVG. Null where no model can be asked. */
     private static volatile BiFunction<String, String, String> artist;
 
     private WhiteboardDesk() {
@@ -51,7 +51,7 @@ public final class WhiteboardDesk {
         show.run();
     }
 
-    /** Who draws a table; a test puts its own in place of the chosen model. */
+    /** Who draws a table: the model chosen for the advisors, or a test's own. */
     public static void artist(BiFunction<String, String, String> drawing) {
         artist = drawing;
     }
@@ -71,11 +71,10 @@ public final class WhiteboardDesk {
             try {
                 String svg = null;
                 BiFunction<String, String, String> own = artist;
-                if (own != null || Staff.modelChosen()) {
+                if (own != null) {
                     try {
-                        svg = own != null ? own.apply(TableSketch.brief(), TableSketch.request(title, rows))
-                                : Staff.ask(TableSketch.brief(), TableSketch.request(title, rows));
-                    } catch (AdvisorModelException | IllegalStateException noAnswer) {
+                        svg = own.apply(TableSketch.brief(), TableSketch.request(title, rows));
+                    } catch (BackgroundRefusal | AdvisorModelException | IllegalStateException noAnswer) {
                         svg = null;
                     }
                 }

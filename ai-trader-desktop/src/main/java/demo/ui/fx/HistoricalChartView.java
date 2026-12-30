@@ -1476,6 +1476,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.setVenuePreselection(rule);
     }
 
+    /** See {@link InstrumentPicker#setListingPreference}. */
+    public void setListingPreference(com.aresstack.aitrader.application.workspace.ListingPreference preference) {
+        picker.setListingPreference(preference);
+    }
+
     public void setOnSettingsChanged(java.util.function.Consumer<PanelSettings.ChartSettings> handler) {
         onSettingsChanged = handler == null ? settings -> { } : handler;
     }

@@ -1,0 +1,651 @@
+# Die Vorgänge, zu denen Meldungen gebündelt werden. Ein Vorgang ist, was über Tage läuft: eine Zollrunde, die
+# Zinspolitik einer Notenbank, ein Krieg, eine Wahl. Eine Meldung gehört zu jedem Vorgang, dessen Wörter in der
+# Überschrift stehen. Die Datei ist zum Lesen und Ergänzen gedacht, es braucht dafür keinen Code.
+#
+# [kennung]            fester Name des Vorgangs; "[richtung name]" ist eine Wortliste für das Für und Wider
+# thema                Gruppe im Filter
+# titel                Überschrift; "{in Land}" und "{Land}" setzen das Land ein (nur mit "je = land"):
+#                      "in den USA", "im Iran" und "den USA", "Japan"; mit "euroraum = ja" heißt die EU "im Euroraum"
+# hin / her            die beiden Annahmen: wohin sich der Vorgang bewegen kann; "her" fehlt, wenn es nur eine gibt
+# richtung             welche Wortliste entscheidet, wohin er sich gerade bewegt
+# regeln               Regelsatz der Wirkungskette (impact/rules.tsv); mehrere mit Leerzeichen
+# land                 Länder, die immer dazugehören (EU = Euroraum)
+# je = land            je genanntem Land ein eigener Vorgang; "ohne" nennt Länder, die dafür nicht zählen,
+#                      "nur" die einzigen, die zählen; mit "zusammen = EU" gelten die Euroländer als eines
+# wörter               Gruppen mit "+" müssen alle vorkommen, in einer Gruppe genügt eines der mit "|" getrennten
+#                      Wörter; mehrere Zeilen "wörter" sind gleichwertige Möglichkeiten.
+#                      =Wort nur in dieser Schreibweise, wort* mit beliebiger Endung, sonst als ganzes Wort
+# nicht                kommt eines dieser Wörter vor, gehört die Meldung nicht dazu
+# allein = ja          gilt nur für Meldungen, die zu keinem anderen Vorgang desselben Themas gehören
+
+[richtung zins]
+hin = hike* | raise* | raising | higher | increase* | increasing | hawkish | tighten* | erhöh* | anheb* | angehoben | hebt | steig* | gestiegen | höher* | Zinserhöhung* | straffer* | Straffung
+her = cut | cuts | cutting | lower* | reduce* | reducing | ease* | easing | dovish | senk* | gesenkt | Zinssenkung* | sink* | niedriger* | locker* | Lockerung*
+
+[richtung zoll]
+hin = no deal | without a deal | rise | rises | rising | higher | increase* | raise* | hike* | impose* | imposing | threat* | new | additional | double* | triple* | retaliat* | escalat* | slap* | kick in | kicks in | take effect | takes effect | took effect | launch* | probe* | investigation* | expand* | ohne Einigung | erhöh* | steig* | verhäng* | droh* | neue* | zusätzlich* | verschärf* | Vergeltung* | Gegenzölle | in Kraft | verdoppel* | ausgeweitet | weitet
+her = pause* | suspend* | delay* | postpone* | exempt* | lower* | cut | cuts | cutting | roll back | rolls back | rollback | remove* | drop | drops | dropped | scrap* | deal | truce | agreement | strike down | strikes down | struck down | refund* | ease* | easing | extend* truce | senk* | gesenkt | aussetz* | ausgesetzt | aussetzt | verschieb* | verschoben | Ausnahme* | Einigung | Abkommen | aufhebt | aufgehoben | Aufhebung | kippt | gekippt | Erstattung* | locker* | Entspannung
+
+[richtung preis]
+hin = rise | rises | rising | rose | surge* | jump* | climb* | gain | gains | gained | soar* | rally | rallies | rallied | spike* | high | highs | higher | up | record | rebound* | steig* | gestiegen | stieg* | klettert* | verteuer* | teurer | Rekord* | Höchststand | springt | zieht an | Preisanstieg
+her = fall | falls | falling | fell | drop* | slump* | plunge* | tumble* | slide* | slip* | sink* | decline* | declining | low | lows | lower | down | ease* | retreat* | fällt | fallen | gefallen | fiel | verbillig* | billiger | rutsch* | gibt nach | geben nach | Preisverfall | Tiefstand | sackt
+
+[richtung konflikt]
+hin = attack* | strike | strikes | struck | missile* | escalat* | invasion | invade* | offensive | threat* | retaliat* | kill* | bomb* | drone | drones | blockade | drill | drills | seize* | clash* | war | shell* | Angriff* | greift | griff | Rakete* | eskal* | Eskalation | droh* | Drohne* | Vergeltung* | Manöver | verschärf* | Krieg | Blockade | Beschuss | Einmarsch
+her = ceasefire | cease-fire | truce | peace | talks | talk | negotiat* | deal | agreement | withdraw* | de-escalat* | deescalat* | pullout | reopen* | Waffenruhe | Waffenstillstand | Frieden* | Verhandlung* | verhandel* | Gespräch* | Einigung | Abkommen | Abzug | Entspannung | wieder geöffnet
+
+[richtung wirtschaft]
+hin = weak* | slow* | contract | contracts | contracted | contraction | recession | shrink* | shrank | fall | falls | fell | drop* | miss | misses | layoff* | job cuts | stall* | worst | slump* | Rezession | schwach* | schwäch* | schrumpf* | Rückgang | sinkt | sank | Stellenabbau | Einbruch | stagnier* | Flaute | trübt | eingetrübt
+her = strong* | grow* | grew | rebound* | beat | beats | rise* | rose | accelerat* | expand* | upbeat | best | recover* | robust | Wachstum | wächst | wuchs | erhol* | Erholung | steigt | stieg | stark* | Aufschwung | Belebung | hellt | aufgehellt | überraschend gut*
+
+[richtung teuerung]
+hin = rise | rises | rising | rose | accelerat* | hot | hotter | higher | jump* | surge* | climb* | sticky | picks up | up | steigt | steigen* | stieg | gestiegen | höher* | zieht an | klettert | beschleunig* | hartnäckig*
+her = cool* | ease* | easing | slow* | fall | falls | fell | falling | lower | drop* | decline* | subside* | down | sinkt | sinken* | sank | gesunken | fällt | niedriger* | schwächt | lässt nach | verlangsam*
+
+[richtung streng]
+hin = tighten* | tougher | stricter | ban | bans | banned | crackdown | fine | fines | fined | sue | sues | sued | lawsuit* | probe* | investigat* | curb* | restrict* | cap | caps | block* | halt* | break up | breakup | penalt* | verbiet* | Verbot* | verschärf* | streng* | Strafe* | Bußgeld* | klagt | Klage* | Untersuchung* | ermittel* | Ermittlung* | beschränk* | Beschränkung* | deckel* | Auflagen | Kürzung* | kürz*
+her = ease* | easing | relax* | loosen* | roll back | rolls back | rollback | approve* | approval* | allow* | lift | lifts | lifted | exempt* | settle* | dismiss* | drops | dropped | win | wins | won | permit* | resume* | locker* | gelockert | erlaub* | genehmig* | Genehmigung* | aufgehoben | Vergleich | zugelassen | gewinnt | eingestellt | erleichter*
+
+[richtung ausgaben]
+hin = raise* | increase* | increasing | boost* | more | record | higher | plan | plans | invest* | expand* | build* | commit* | bigger | surge* | soar* | approve* | erhöh* | steig* | mehr | Rekord* | Milliarden* | billion* | trillion* | baut | bauen | ausbau* | Ausbau | aufstock* | beschließ* | genehmig*
+her = cut | cuts | cutting | lower* | reduce* | reducing | slash* | delay* | cancel* | scale back | scales back | pause* | freeze* | halt* | trim* | bubble | kürz* | senk* | weniger | streich* | gestrichen | verschieb* | verschoben | stopp* | Blase
+
+[richtung ereignis]
+hin = loom* | stall* | fail* | collapse* | resign* | quits | hit | hits | struck | strike | strikes | kill* | spread* | rise* | rising | warn* | evacuat* | damage* | destroy* | begin* | start* | threat* | declare* | trifft | getroffen | breitet | verletzt | tot* | Tote | warnt | Warnung | steig* | Schäden | droh* | beginn* | scheiter* | zerbr* | zurückgetreten | tritt zurück | Rücktritt
+her = end | ends | ended | over | recover* | contained | eased | easing | deal | agreement | tentative | avert* | suspend* | beendet | endet | Ende | Einigung | klingt ab | Entwarnung | abgewendet | wieder
+
+# ---------------------------------------------------------------- Zinsen
+
+[fed]
+thema = Zinsen
+titel = Zinspolitik der Fed
+hin = Zinsen steigen
+her = Zinsen sinken
+richtung = zins
+regeln = zinsen zinsen-usa
+land = US
+wörter = =Fed | Federal Reserve | =FOMC | US-Notenbank | US-Notenbanker* + rate | rates | hike* | cut | cuts | easing | tightening | policy | inflation | hawkish | dovish | basis points | minutes | meeting | outlook | dot plot | officials | official | chair | governor | Zins* | Leitzins* | Basispunkt* | Geldpolitik* | Sitzung | Protokoll | Notenbanker*
+wörter = US rate cut* | US rate hike* | US-Zinsen | US-Leitzins* | FOMC minutes | rate-cut bets | rate cut bets | rate-hike bets | rate hike bets
+
+[ezb]
+thema = Zinsen
+titel = Zinspolitik der EZB
+hin = Zinsen steigen
+her = Zinsen sinken
+richtung = zins
+regeln = zinsen
+land = EU
+wörter = =EZB | =ECB | Europäische Zentralbank | Europäischen Zentralbank | European Central Bank | EZB-Rat* + rate | rates | hike* | cut | cuts | policy | inflation | hawkish | dovish | basis points | meeting | outlook | president | Zins* | Leitzins* | Einlagensatz | Basispunkt* | Geldpolitik* | Sitzung | Ratssitzung | Präsident* | Notenbanker*
+
+[bank-of-england]
+thema = Zinsen
+titel = Zinspolitik der Bank of England
+hin = Zinsen steigen
+her = Zinsen sinken
+richtung = zins
+regeln = zinsen
+land = GB
+wörter = Bank of England | =BoE | =BOE + rate | rates | hike* | cut | cuts | policy | inflation | meeting | Zins* | Leitzins* | Geldpolitik*
+
+[bank-of-japan]
+thema = Zinsen
+titel = Zinspolitik der Bank of Japan
+hin = Zinsen steigen
+her = Zinsen sinken
+richtung = zins
+regeln = zinsen
+land = JP
+wörter = Bank of Japan | =BoJ | =BOJ + rate | rates | hike* | cut | cuts | policy | inflation | meeting | yen | Zins* | Leitzins* | Geldpolitik*
+
+[snb]
+thema = Zinsen
+titel = Zinspolitik der Schweizer Nationalbank
+hin = Zinsen steigen
+her = Zinsen sinken
+richtung = zins
+regeln = zinsen
+land = CH
+wörter = =SNB | Schweizerische Nationalbank | Schweizer Nationalbank | Swiss National Bank
+
+[pboc]
+thema = Zinsen
+titel = Zinspolitik der chinesischen Notenbank
+hin = Zinsen steigen
+her = Zinsen sinken
+richtung = zins
+regeln = zinsen
+land = CN
+wörter = =PBoC | =PBOC | People's Bank of China | People’s Bank of China | chinesische Notenbank | Chinas Notenbank | Chinas Zentralbank | China loan prime rate
+
+[leitzins]
+thema = Zinsen
+titel = Leitzins {in Land}
+hin = Zinsen steigen
+her = Zinsen sinken
+richtung = zins
+regeln = zinsen
+je = land
+ohne = US EU DE FR IT ES NL BE AT IE PT GR FI LU GB JP CH CN
+wörter = central bank* | interest rate* | rate hike* | rate cut* | key rate | policy rate | Leitzins* | Notenbank* | Zentralbank* | Riksbank | Norges Bank | =RBA | =RBI | Banxico | Copom + rate | rates | hike* | cut | cuts | raise* | hold* | keep* | lower* | Zins* | Leitzins* | erhöh* | senk* | lässt
+
+# ---------------------------------------------------------------- Konjunktur
+
+[inflation]
+thema = Konjunktur
+titel = Inflation {in Land}
+hin = Preise steigen schneller
+her = Preise steigen langsamer
+richtung = teuerung
+regeln = inflation
+je = land
+euroraum = ja
+wörter = inflation | consumer price* | producer price* | =CPI | =PPI | =PCE | Verbraucherpreis* | Erzeugerpreis* | Teuerung* | Inflationsrate | Preisauftrieb
+nicht = inflation-adjusted | Inflation Reduction Act
+
+[us-arbeitsmarkt]
+thema = Konjunktur
+titel = Arbeitsmarkt in den USA
+hin = Arbeitsmarkt wird schwächer
+her = Arbeitsmarkt wird stärker
+richtung = wirtschaft
+regeln = abschwung
+land = US
+wörter = jobs report | payroll* | nonfarm | jobless claims | US unemployment | unemployment rate | US jobs | US hiring | labor market | US-Arbeitsmarkt* | Arbeitsmarktbericht | Erstanträge | =JOLTS
+nicht = Canada | Canadian | UK | British | Germany | German | euro zone | Eurozone | Japan | Australia* | China
+
+[abschwung]
+thema = Konjunktur
+titel = Konjunktur {in Land}
+hin = Wirtschaft schwächt sich ab
+her = Wirtschaft erholt sich
+richtung = wirtschaft
+regeln = abschwung
+je = land
+euroraum = ja
+wörter = recession | =GDP | economic growth | economy grows | economy grew | economy shrinks | economy shrank | economy contracts | economic slowdown | economic activity | factory orders | factory activity | industrial production | manufacturing activity | =PMI | consumer confidence | retail sales | business climate | Rezession | =BIP | Bruttoinlandsprodukt | Wirtschaftswachstum | Konjunktur* | Industrieproduktion | Auftragseingang* | Auftragseingänge | Einkaufsmanager* | Einzelhandelsumsätze | Geschäftsklima | =ifo-Index | =Ifo-Index | =ZEW | Konsumklima
+nicht = stimulus | Konjunkturpaket* | Konjunkturhilfe* | Konjunkturprogramm*
+
+[china-hilfen]
+thema = Konjunktur
+titel = Konjunkturhilfen in China
+hin = Hilfen werden ausgeweitet
+her = Hilfen bleiben aus
+richtung = ausgaben
+regeln = china-hilfen
+land = CN
+wörter = China | China's | Chinese | Beijing | Peking | chinesische* + stimulus | support measures | fiscal support | bond issuance | special bonds | trade-in | property support | Konjunkturpaket* | Konjunkturhilfe* | Konjunkturprogramm* | Stützungsmaßnahme*
+
+[deutsches-infrastrukturpaket]
+thema = Konjunktur
+titel = Deutsches Infrastrukturpaket
+hin = Geld fließt schneller
+her = Geld kommt später oder gekürzt
+richtung = ausgaben
+regeln = infrastruktur-de
+land = DE
+wörter = Sondervermögen* | Infrastrukturpaket | Infrastrukturfonds | Schuldenbremse
+wörter = Germany | German | Berlin | Deutschland | Bund | Bundesregierung + infrastructure fund | infrastructure spending | infrastructure package | debt brake | fiscal package | Infrastruktur
+
+[staatsfinanzen]
+thema = Konjunktur
+titel = Staatsfinanzen {in Land}
+hin = Zweifel an den Staatsfinanzen wachsen
+her = Zweifel an den Staatsfinanzen lassen nach
+richtung = ereignis
+regeln = staatsfinanzen
+je = land
+euroraum = ja
+wörter = credit rating | rating downgrade | downgrade* + sovereign | government debt | public debt | Moody's | Fitch | =S&P | =DBRS | Scope
+wörter = bond yields | government bonds | sovereign debt | budget deficit | public debt | borrowing costs | bond spread | bond spreads | Anleiherendite* | Staatsanleihe* | Staatsverschuldung | Haushaltsdefizit | Schuldenkrise | Bonitätsnote | Kreditwürdigkeit | Risikoaufschlag*
+nicht = corporate bond*
+
+[dollar]
+thema = Konjunktur
+titel = Kurs des US-Dollars
+hin = Dollar steigt
+her = Dollar fällt
+richtung = preis
+regeln = dollar
+land = US
+wörter = dollar | US-Dollar | =USD | greenback | Dollarkurs | Eurokurs + index | euro | yen | strength* | strong* | weak* | rise* | rose | gain* | climb* | fall | falls | fell | slip* | slide* | drop* | slump* | rall* | high | low | steigt | fällt | stark* | schwach* | schwäch* | Kurs* | legt | verliert | gibt
+nicht = million-dollar | billion-dollar | trillion-dollar | Australian dollar | Canadian dollar | Hong Kong dollar | dollar store* | Dollar General | Dollar Tree
+
+# ---------------------------------------------------------------- Zölle
+
+[zoelle-halbleiter]
+thema = Zölle
+titel = US-Zölle auf Halbleiter
+hin = Zölle kommen oder steigen
+her = Zölle werden gelockert
+richtung = zoll
+regeln = zoll-halbleiter
+land = US
+wörter = tariff* | Section 232 | import duties | Zoll* | Zöll* | Einfuhrabgabe* + chip | chips | semiconductor* | Halbleiter*
+wörter = Halbleiterzoll* | Halbleiterzöll* | Chipzoll* | Chipzöll* | Halbleiter-Zöll* | Chip-Zöll*
+
+[zoelle-autos]
+thema = Zölle
+titel = US-Zölle auf Autos
+hin = Zölle kommen oder steigen
+her = Zölle werden gelockert
+richtung = zoll
+regeln = zoll-autos
+land = US
+wörter = tariff* | Section 232 | import duties | Zoll* | Zöll* | Einfuhrabgabe* + car | cars | auto | autos | carmaker* | automaker* | vehicle* | auto parts | truck | trucks | Autozöll* | Autozoll* | Autobauer* | Autohersteller* | Pkw | Fahrzeug* | Lkw
+wörter = Autozoll* | Autozöll*
+
+[zoelle-metalle]
+thema = Zölle
+titel = US-Zölle auf Stahl, Aluminium und Kupfer
+hin = Zölle kommen oder steigen
+her = Zölle werden gelockert
+richtung = zoll
+regeln = zoll-metalle
+land = US
+wörter = tariff* | Section 232 | import duties | Zoll* | Zöll* | Einfuhrabgabe* + steel | aluminum | aluminium | copper | metals | Stahl* | Aluminium* | Kupfer*
+wörter = Stahlzoll* | Stahlzöll*
+
+[zoelle-pharma]
+thema = Zölle
+titel = US-Zölle auf Medikamente
+hin = Zölle kommen oder steigen
+her = Zölle werden gelockert
+richtung = zoll
+regeln = zoll-pharma
+land = US
+wörter = tariff* | Section 232 | import duties | Zoll* | Zöll* | Einfuhrabgabe* + pharma* | drug | drugs | drugmaker* | medicine* | Pharma* | Medikament* | Arzneimittel*
+wörter = Pharmazoll* | Pharmazöll*
+
+[zoelle-holz]
+thema = Zölle
+titel = US-Zölle auf Holz und Möbel
+hin = Zölle kommen oder steigen
+her = Zölle werden gelockert
+richtung = zoll
+regeln = zoll-holz
+land = US CA
+wörter = tariff* | Section 232 | import duties | duties | Zoll* | Zöll* + lumber | timber | wood | furniture | cabinet* | Holz* | Möbel*
+wörter = Holzzoll* | Holzzöll* | Möbelzoll* | Möbelzöll*
+
+[handelsstreit]
+thema = Zölle
+titel = Handelsstreit zwischen den USA und {Land}
+hin = Neue Zölle und Gegenzölle
+her = Zölle werden gelockert
+richtung = zoll
+regeln = zoll-land
+land = US
+je = land
+ohne = US
+zusammen = EU
+wörter = tariff* | trade deal | trade war | trade truce | trade talks | trade agreement | trade tensions | import duties | Section 301 | Section 338 | Zoll | Zölle* | US-Zöll* | US-Zoll* | Strafzoll* | Strafzöll* | Gegenzöll* | Zollstreit | Handelsstreit | Handelskrieg | Handelsabkommen | Handelskonflikt
+
+[usmca]
+thema = Zölle
+titel = Überprüfung des Nordamerika-Abkommens USMCA
+hin = Abkommen wackelt
+her = Abkommen wird verlängert
+richtung = zoll
+regeln = usmca
+land = US MX CA
+wörter = =USMCA | =T-MEC | =CUSMA | North American trade pact | North American trade deal
+
+[us-zollpolitik]
+thema = Zölle
+titel = US-Zollpolitik insgesamt
+hin = Neue Zölle kommen
+her = Zölle werden gelockert
+richtung = zoll
+regeln = zoll-allgemein
+land = US
+allein = ja
+wörter = tariff* | US-Zöll* | US-Zoll* | Trump-Zöll* | Zölle | Zollpolitik | Strafzöll* | Section 301 | Section 122 | Section 232
+nicht = feed-in tariff* | electricity tariff* | power tariff* | energy tariff* | mobile tariff* | roaming
+
+# ---------------------------------------------------------------- Chips und KI
+
+[exportkontrollen]
+thema = Chips und KI
+titel = Exportkontrollen für Chips
+hin = Ausfuhr wird beschränkt
+her = Ausfuhr wird erlaubt
+richtung = streng
+regeln = exportkontrollen
+land = US CN
+wörter = export control* | export curb* | export restriction* | export ban* | export licen* | export rule* | entity list | blacklist* | sales to China | shipments to China | Exportkontroll* | Exportbeschränk* | Exportverbot* | Ausfuhrbeschränk* | Ausfuhrkontroll* + chip | chips | semiconductor* | chipmaker* | chipmaking | =AI | Nvidia | =AMD | =ASML | lithography | tech | technology | Halbleiter* | Chip* | =KI | Technologie*
+
+[taiwan]
+thema = Chips und KI
+titel = Spannungen um Taiwan
+hin = Lage spitzt sich zu
+her = Lage entspannt sich
+richtung = konflikt
+regeln = taiwan
+land = TW CN
+wörter = Taiwan | Taiwan's | Taiwan Strait | Taipei | Taiwanstraße | Taipeh + military | drill* | blockade | invasion | warship* | warplane* | jets | navy | naval | missile* | tension* | reunification | coast guard | arms sale* | independence | defense | defence | threat* | attack* | Militär* | Manöver | Spannung* | Kriegsschiff* | Invasion | Angriff* | Blockade | Waffen* | droh* | Unabhängigkeit
+nicht = tariff* | Zoll* | Zöll* | trade deal | Handelsabkommen
+
+[ki-ausbau]
+thema = Chips und KI
+titel = Ausbau von KI-Rechenzentren
+hin = Ausgaben steigen
+her = Ausgaben werden gekürzt
+richtung = ausgaben
+regeln = ki-ausbau
+land = US
+wörter = data center* | data centre* | datacenter* | AI spending | AI capex | AI infrastructure | AI buildout | AI build-out | AI investment* | AI bubble | hyperscaler* | capex | Rechenzentr* | KI-Ausgaben | KI-Investition* | KI-Infrastruktur | KI-Blase | KI-Rechenzentr*
+
+[ki-regeln]
+thema = Chips und KI
+titel = Gesetze für Künstliche Intelligenz
+hin = Regeln werden strenger
+her = Regeln werden gelockert
+richtung = streng
+regeln = ki-regeln
+land = US EU
+wörter = =AI | artificial intelligence | =KI | Künstliche* Intelligenz | KI-* + regulation* | regulate* | regulator* | AI Act | legislation | executive order | law | bill | lawmaker* | copyright | safety rule* | moratorium | Regulierung | regulier* | Gesetz* | KI-Verordnung | KI-Gesetz | Urheberrecht | Verordnung
+
+[seltene-erden]
+thema = Chips und KI
+titel = Seltene Erden und kritische Rohstoffe
+hin = China beschränkt die Ausfuhr
+her = Ausfuhr wird erleichtert
+richtung = streng
+regeln = seltene-erden
+land = CN
+wörter = rare earth* | rare-earth* | critical mineral* | Seltene Erden | Seltenen Erden | Seltener Erden | Seltenerd* | gallium | germanium | Dauermagnet* | permanent magnet* | kritische Rohstoffe | kritischen Rohstoffen
+
+# ---------------------------------------------------------------- Energie und Rohstoffe
+
+[oelpreis]
+thema = Energie und Rohstoffe
+titel = Ölpreis
+hin = Öl wird teurer
+her = Öl wird billiger
+richtung = preis
+regeln = oelpreis
+wörter = oil price* | crude | Brent | =WTI | =OPEC | =OPEC+ | oil output | oil supply | oil demand | oil market* | oil futures | oil rises | oil falls | oil jumps | oil drops | oil slips | oil gains | oil climbs | oil slides | oil surges | oil steadies | oil settles | Ölpreis* | Rohöl* | Ölmarkt | Ölförder* | Öl-Kartell | Ölsorte
+nicht = palm oil | olive oil | crude steel | Palmöl | Olivenöl
+
+[gaspreis]
+thema = Energie und Rohstoffe
+titel = Erdgaspreis
+hin = Gas wird teurer
+her = Gas wird billiger
+richtung = preis
+regeln = gaspreis
+wörter = natural gas | natgas | =LNG | European gas | gas storage | gas supply | gas supplies | gas imports | Erdgas* | Gaspreis* | Gasspeicher* | Flüssiggas* | Flüssigerdgas
+
+[goldpreis]
+thema = Energie und Rohstoffe
+titel = Goldpreis
+hin = Gold wird teurer
+her = Gold wird billiger
+richtung = preis
+regeln = goldpreis
+wörter = gold price* | gold rises | gold falls | gold slips | gold jumps | gold climbs | gold hits | gold gains | gold drops | gold surges | gold rally | gold retreats | gold steadies | spot gold | bullion | Goldpreis* | Gold steigt | Gold fällt | Unze | precious metals | silver price* | Silberpreis* | Edelmetall*
+
+[kupferpreis]
+thema = Energie und Rohstoffe
+titel = Kupfer und Industriemetalle
+hin = Metalle werden teurer
+her = Metalle werden billiger
+richtung = preis
+regeln = kupferpreis
+wörter = copper | Kupfer* | aluminum price* | aluminium price* | industrial metals | base metals | Industriemetall* | iron ore | Eisenerz* | lithium + price* | rise* | rose | fall | falls | fell | jump* | surge* | drop* | slump* | record | high | low | supply | shortage | mine | mines | demand | Preis* | Kurs* | steigt | fällt | Rekord* | Nachfrage | Mangel | knapp* | Mine* | Eisenerz* | Kupferpreis*
+nicht = tariff* | Zoll* | Zöll*
+
+[agrarpreise]
+thema = Energie und Rohstoffe
+titel = Preise für Getreide und andere Agrarrohstoffe
+hin = Agrarrohstoffe werden teurer
+her = Agrarrohstoffe werden billiger
+richtung = preis
+regeln = agrarpreise
+wörter = wheat | corn | soybean* | grain | grains | cocoa | coffee | sugar | beef | food price* | crop | crops | Weizen* | Mais* | Soja* | Getreide* | Kakao* | Kaffee* | Zucker* | Lebensmittelpreis* | Agrarrohstoff* | Ernte* + price* | futures | rise* | rose | fall | falls | fell | jump* | surge* | drop* | record | high | low | shortage | drought | harvest | exports | index | Preis* | teurer | billiger | steigt | fällt | Rekord* | Dürre | Mangel | knapp* | Weizenpreis* | Kakaopreis* | Kaffeepreis* | Lebensmittelpreis* | schlecht* | gut*
+
+[stromnetze]
+thema = Energie und Rohstoffe
+titel = Strombedarf, Kernkraft und Stromnetze
+hin = Bedarf und Ausbau steigen
+her = Ausbau stockt
+richtung = ausgaben
+regeln = stromnetze
+wörter = power grid* | electricity demand | power demand | electricity price* | power price* | transmission line* | grid operator* | power plant* | nuclear power | nuclear plant* | nuclear reactor* | small modular reactor* | gas turbine* | Stromnetz* | Netzausbau | Strombedarf | Strompreis* | Kernkraft* | Atomkraft* | Gaskraftwerk* | Kraftwerk* | Kraftwerksstrategie
+nicht = drone* | missile* | attack* | Angriff* | Drohne*
+
+[erneuerbare]
+thema = Energie und Rohstoffe
+titel = Förderung erneuerbarer Energien
+hin = Mehr Förderung
+her = Förderung wird gekürzt
+richtung = ausgaben
+regeln = erneuerbare
+wörter = solar | wind power | offshore wind | wind farm* | renewable* | clean energy | green energy | energy transition | Windkraft | Windpark* | Solar* | Photovoltaik | erneuerbare* | Energiewende | Ökostrom* + subsid* | tax credit* | auction* | permit* | policy | target* | funding | law | bill | cut* | cancel* | halt* | block* | approve* | expand* | Förder* | Ausbau* | Ausschreibung* | Gesetz* | Genehmigung* | Kürzung* | kürz* | Ziele | Reform*
+
+# ---------------------------------------------------------------- Krieg und Sicherheit
+
+[ukraine]
+thema = Krieg und Sicherheit
+titel = Krieg in der Ukraine
+hin = Krieg verschärft sich
+her = Waffenruhe oder Frieden
+richtung = konflikt
+regeln = ukraine
+land = UA RU
+wörter = Ukraine | Ukraine's | Ukrainian* | Kyiv | Kiev | Zelenskiy | Zelensky | Zelenskyy | Kiew | ukrainisch* | Selenskyj | Donbas | Donbass | Donezk
+
+[nahost]
+thema = Krieg und Sicherheit
+titel = Konflikt im Nahen Osten
+hin = Konflikt verschärft sich
+her = Waffenruhe oder Einigung
+richtung = konflikt
+regeln = nahost
+land = IL IR
+wörter = Iran | Iran's | Iranian | Tehran | Israel | Israel's | Israeli | Gaza | Hamas | Hezbollah | Hisbollah | Houthi* | Huthi* | Lebanon | Libanon | Syria | Syrien | Middle East | Nahost* | Nahen Osten | Naher Osten | iranisch* | israelisch* | Teheran | Gulf states | Golfstaaten + attack* | strike* | struck | missile* | war | conflict | ceasefire | cease-fire | truce | peace | talks | nuclear | sanction* | drone* | troops | hostage* | military | oil | threat* | retaliat* | bomb* | invasion | offensive | deal | tension* | crisis | Angriff* | greift | Rakete* | Krieg | Konflikt | Waffenruhe | Frieden* | Verhandlung* | Atom* | Sanktion* | Drohne* | Militär* | Spannung* | Krise | Eskalation | droh* | Geisel* | Öl*
+nicht = tech startup | Start-up
+
+[seewege]
+thema = Krieg und Sicherheit
+titel = Gestörte Seewege und Frachtraten
+hin = Seewege gestört, Fracht wird teurer
+her = Schiffe fahren wieder normal
+richtung = konflikt
+regeln = seewege
+wörter = Red Sea | Suez* | Hormuz | Hormus | Bab al-Mandab | Bab el-Mandeb | Panama Canal | Panamakanal | Rotes Meer | Roten Meer | shipping lane* | shipping route* | freight rate* | container rate* | shipping rate* | Frachtrate* | Seeweg* | Schifffahrtsroute* | tanker rates
+
+[russland-sanktionen]
+thema = Krieg und Sicherheit
+titel = Sanktionen gegen Russland
+hin = Sanktionen werden verschärft
+her = Sanktionen werden gelockert
+richtung = streng
+regeln = russland-sanktionen
+land = RU
+wörter = Russia | Russia's | Russian | Moscow | Kremlin | Russland* | russisch* | Moskau* | Lukoil | Rosneft | Gazprom + sanction* | embargo | price cap | frozen asset* | seized asset* | import ban | shadow fleet | Sanktion* | Embargo | Preisdeckel | eingefroren* | Schattenflotte | Importverbot
+
+[ruestungsausgaben]
+thema = Krieg und Sicherheit
+titel = Rüstungsausgaben
+hin = Ausgaben steigen
+her = Ausgaben sinken
+richtung = ausgaben
+regeln = ruestungsausgaben
+wörter = defense spending | defence spending | defense budget* | defence budget* | military spending | military budget* | Pentagon budget | NATO spending | NATO target | NATO summit | rearm* | defense fund | defence fund | defense contract* | defence contract* | defense bill | =NDAA | Verteidigungsausgaben | Rüstungsausgaben | Verteidigungshaushalt | Wehretat | Verteidigungsetat | Aufrüstung | Rüstungsauftrag* | Rüstungsaufträge* | Bundeswehr | Nato-Gipfel | NATO-Gipfel | Nato-Ziel
+
+[konflikt]
+thema = Krieg und Sicherheit
+titel = Konflikt {in Land}
+hin = Lage verschärft sich
+her = Lage entspannt sich
+richtung = konflikt
+regeln = konflikt
+je = land
+ohne = US UA RU IL IR TW GB DE FR IT ES EU CH AT
+wörter = missile* | invasion | airstrike* | air strike* | military strike* | military operation* | coup | civil war | insurgen* | border clash* | troops | warship* | nuclear test* | Raketentest* | Rakete* | Militärschlag* | Luftangriff* | Militäroperation* | Putsch* | Bürgerkrieg* | Grenzkonflikt* | Atomtest* | Truppen
+
+# ---------------------------------------------------------------- Politik
+
+[wahl]
+thema = Politik
+titel = Wahl {in Land}
+hin = Machtwechsel
+her = Regierung bestätigt
+regeln = wahl
+je = land
+wörter = election* | elections | presidential race | presidential vote | presidential runoff | presidential candidate* | parliamentary vote | snap poll | referendum | midterm* | exit poll* | runoff | poll lead | Präsidentschaftswahl* | Präsidentenwahl* | Parlamentswahl* | Bundestagswahl* | Landtagswahl* | Neuwahl* | Stichwahl* | Volksabstimmung* | Referendum* | Zwischenwahl* | Wahlsieg* | Wahlkampf* | Wahlumfrage* | Wahlen | =Wahl
+nicht = board election* | Vorstandswahl* | Betriebsratswahl* | union election* | selection
+
+[regierungskrise]
+thema = Politik
+titel = Regierungskrise {in Land}
+hin = Regierung wackelt
+her = Regierung hält
+richtung = ereignis
+regeln = regierungskrise
+je = land
+wörter = government collapse* | no-confidence | no confidence vote | confidence vote | coalition collapse* | coalition crisis | coalition talks | political crisis | political turmoil | impeach* | prime minister resigns | prime minister quits | president resigns | martial law | Regierungskrise* | Koalitionskrise* | Koalitionsbruch | Koalitionsstreit | Misstrauensvotum* | Vertrauensfrage | Amtsenthebung* | Staatskrise | tritt zurück | Regierungsbildung
+
+[us-haushalt]
+thema = Politik
+titel = Haushaltsstreit in den USA
+hin = Stillstand der Behörden droht
+her = Einigung im Kongress
+richtung = ereignis
+regeln = us-haushalt
+land = US
+wörter = government shutdown | federal shutdown | debt ceiling | debt limit | spending bill | government funding | stopgap bill | stopgap funding | continuing resolution | US-Haushalt* | Haushaltsstreit | Schuldenobergrenze | Shutdown
+nicht = refinery | plant shutdown | reactor
+
+[us-steuern]
+thema = Politik
+titel = Steuerpolitik in den USA
+hin = Steuern steigen
+her = Steuern sinken
+richtung = zins
+regeln = us-steuern
+land = US
+wörter = corporate tax* | tax cut* | tax hike* | tax bill | tax reform | tax increase* | buyback tax | capital gains tax | wealth tax | Trump tax | Steuerreform* | Steuersenkung* | Unternehmenssteuer* | Körperschaftsteuer*
+nicht = UK | British | Britain | Germany | German | France | French | Italy | India | Japan | China | Großbritannien | Deutschland | Bundesregierung | Koalition | Frankreich
+
+[einwanderung]
+thema = Politik
+titel = Einwanderungspolitik der USA
+hin = Regeln werden strenger
+her = Regeln werden gelockert
+richtung = streng
+regeln = einwanderung
+land = US
+wörter = immigration | deportation* | =H-1B | work visa* | migrant workers | border security | US-Einwanderung* | Abschiebung* + =US | =U.S. | America* | Trump | White House | =ICE | Homeland Security | visa* | employer* | labor | farm* | tech | USA | US-Regierung | =H-1B
+nicht = UK | Britain | Germany | Deutschland | Bundesregierung | EU
+
+# ---------------------------------------------------------------- Gesetze und Aufsicht
+
+[medikamentenpreise]
+thema = Gesetze und Aufsicht
+titel = Medikamentenpreise in den USA
+hin = Preise werden gedrückt
+her = Druck auf die Preise lässt nach
+richtung = streng
+regeln = medikamentenpreise
+land = US
+wörter = drug price* | drug pricing | prescription drug* | most favored nation | most-favored-nation | most favoured nation | Medicare negotiation* | Medicare price* | TrumpRx | pharmacy benefit manager* | =PBM | =PBMs | Medikamentenpreis* | Arzneimittelpreis*
+
+[us-krankenversicherung]
+thema = Gesetze und Aufsicht
+titel = US-Krankenversicherung: Medicare und Medicaid
+hin = Es wird gekürzt
+her = Es gibt mehr Geld
+richtung = streng
+regeln = us-krankenversicherung
+land = US
+wörter = Medicare Advantage | Medicaid | Obamacare | Affordable Care Act | =ACA | health insurer* | insurance subsidies + cut* | rate | rates | payment* | subsid* | funding | bill | spending | reform | premium* | rise* | raise* | increase* | probe* | extend* | expire* | enrollment | rule*
+
+[tech-aufsicht]
+thema = Gesetze und Aufsicht
+titel = Kartellverfahren und Regeln für große Tech-Firmen
+hin = Auflagen und Strafen drohen
+her = Verfahren enden glimpflich
+richtung = streng
+regeln = tech-aufsicht
+land = US EU
+wörter = antitrust | monopoly | Digital Markets Act | =DMA | Digital Services Act | =DSA | digital tax* | digital services tax* | Kartell* | Wettbewerbshüter* | Monopol* | Digitalsteuer* | Digitalabgabe* | app store rule* + Google | Alphabet | Apple | Amazon | Meta | Microsoft | Nvidia | =TikTok | Big Tech | tech giant* | tech companies | tech firms | Tech-Konzern* | Tech-Riese* | Internetkonzern* | US-Konzern* | gatekeeper* | Digital*
+
+[bankenregeln]
+thema = Gesetze und Aufsicht
+titel = Kapitalregeln für Banken
+hin = Regeln werden strenger
+her = Regeln werden gelockert
+richtung = streng
+regeln = bankenregeln
+wörter = bank capital | capital rules | capital requirements | Basel III | Basel endgame | leverage ratio | stress test* | bank regulat* | banking rules | banking regulator* | Kapitalregeln | Eigenkapitalregeln | Kapitalvorschrift* | Stresstest* | Bankenregulierung | Bankenaufsicht + bank* | lender* | Basel* | Wall Street | =Fed | =EZB | =ECB | Bank* | Aufsicht* | Stresstest*
+
+[krypto]
+thema = Gesetze und Aufsicht
+titel = Bitcoin und Kryptowährungen
+hin = Krypto steigt
+her = Krypto fällt
+richtung = preis
+regeln = krypto
+wörter = bitcoin | ethereum | stablecoin* | cryptocurrenc* | crypto | Kryptowährung* | Krypto*
+
+# ---------------------------------------------------------------- Katastrophen und Ausfälle
+
+[naturkatastrophe]
+thema = Katastrophen und Ausfälle
+titel = Naturkatastrophe {in Land}
+hin = Schäden nehmen zu
+her = Lage beruhigt sich
+richtung = ereignis
+regeln = naturkatastrophe
+je = land
+wörter = hurricane* | earthquake* | quake | typhoon* | cyclone* | tornado* | flood | floods | flooding | wildfire* | tsunami* | tropical storm* | winter storm* | drought* | volcano* | Erdbeben* | Hurrikan* | Taifun* | Überschwemmung* | Hochwasser* | Waldbrand* | Waldbrände* | Sturmflut* | Wirbelsturm* | Wintersturm* | Dürre* | Vulkan* | Unwetter*
+
+[pandemie]
+thema = Katastrophen und Ausfälle
+titel = Krankheitsausbruch
+hin = Breitet sich aus
+her = Klingt ab
+richtung = ereignis
+regeln = pandemie
+wörter = pandemic* | bird flu | avian flu | Ebola | mpox | measles outbreak | virus outbreak | new virus | coronavirus | =COVID | =Covid | Vogelgrippe | Pandemie* | Epidemie* | Seuche* | Virusausbruch | Corona* + case* | outbreak* | spread* | vaccine* | death* | warn* | human | emergency | lockdown* | WHO | travel | Fälle* | Fall | Ausbruch* | Impfstoff* | Warnung | warnt | Tote* | breitet | Notlage | Reise*
+nicht = post-pandemic | since the pandemic | pre-pandemic | seit der Pandemie | nach der Pandemie | pandemic-era
+
+[cyberangriff]
+thema = Katastrophen und Ausfälle
+titel = Cyberangriffe und große IT-Ausfälle
+hin = Es trifft mehr Firmen
+her = Systeme laufen wieder
+richtung = ereignis
+regeln = cyberangriff
+wörter = cyberattack* | cyber attack* | cyber-attack* | ransomware | hackers | data breach* | cyber incident* | IT outage* | cloud outage* | Cyberangriff* | Cyberattacke* | Hackerangriff* | Hackerattacke* | Datenleck* | IT-Ausfall* | IT-Störung* | Cloud-Ausfall*
+
+[streik-verkehr]
+thema = Katastrophen und Ausfälle
+titel = Streiks in Häfen, Bahnen und Flugverkehr
+hin = Streik weitet sich aus
+her = Einigung
+richtung = ereignis
+regeln = streik-verkehr
+wörter = port strike* | dockworker* | dock workers | longshore* | rail strike* | railroad strike* | pilots strike* | pilot strike* | airport strike* | flight attendants strike* | Hafenstreik* | Bahnstreik* | Pilotenstreik* | Lokführer* | Lufthansa-Streik* | Flughafenstreik*
+wörter = strike | strikes | walkout* | Streik* | Warnstreik* + port | ports | rail | railway* | airline* | airport* | pilots | cabin crew | truckers | =UPS | Hafen | Häfen | Bahn | Lufthansa | Flughafen | Flughäfen | Piloten | Nahverkehr | =GDL | =EVG
+
+[streik-industrie]
+thema = Katastrophen und Ausfälle
+titel = Streiks in der Industrie
+hin = Streik weitet sich aus
+her = Einigung
+richtung = ereignis
+regeln = streik-industrie
+wörter = =UAW | autoworker* | auto workers | machinists | steelworker* | IG Metall | =IG-Metall + strike* | walkout* | contract* | talks | vote* | deal | Streik* | Warnstreik* | Tarif* | Verhandlung* | Urabstimmung
+wörter = Boeing strike | Samsung strike | Volkswagen strike | VW-Streik | workers strike | workers walk out
+
+[bankenkrise]
+thema = Katastrophen und Ausfälle
+titel = Sorgen um Banken und Kredite
+hin = Sorgen wachsen
+her = Sorgen lassen nach
+richtung = ereignis
+regeln = bankenkrise
+wörter = bank failure* | bank collapse* | bank run* | banking crisis | regional bank stress | credit crunch | private credit | credit losses | loan losses | bad loans | leveraged loan* | Bankenkrise* | Bankpleite* | Kreditausfäll* | Kreditausfall* | Kreditkrise | Private Credit | faule Kredite

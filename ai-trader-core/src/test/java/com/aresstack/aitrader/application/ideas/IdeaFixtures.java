@@ -148,6 +148,6 @@ public final class IdeaFixtures {
 
     static TradeIdeas ideas(Clock clock, IdeaStore store, IdeaMarkets markets, IdeaFacts facts, List<IdeaSource> sources) {
         return new TradeIdeas(new TradeIdeas.Parts(clock, store, markets, facts, IdeaPlanner.none(), PATIENT, sources,
-                () -> IdeaPreferences.of(List.of("demo")), List::of, id -> TradeIdea.RULES.equals(id) ? "Programm" : "Berater " + id));
+                IdeaProducts.none(), () -> IdeaPreferences.of(List.of("demo")), List::of, id -> TradeIdea.RULES.equals(id) ? "Programm" : "Berater " + id));
     }
 }

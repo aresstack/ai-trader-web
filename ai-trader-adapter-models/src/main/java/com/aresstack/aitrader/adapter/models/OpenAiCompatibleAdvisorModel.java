@@ -5,9 +5,11 @@ import com.aresstack.aitrader.application.advisors.AdvisorModelException;
 import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.ToolSchema;
 import com.aresstack.askai.agent.model.port.ModelMessage;
 import com.aresstack.askai.agent.model.port.OutputFormat;
 import com.aresstack.askai.agent.model.port.ThinkingMode;
+import com.aresstack.askai.agent.model.port.TokenUsage;
 import com.aresstack.askai.agent.model.port.ToolCall;
 import com.aresstack.askai.agent.model.port.ToolDefinition;
 import com.aresstack.askai.modelport.provider.AbortSignal;
@@ -86,10 +88,20 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     private static final int MOST_ROUNDS = 10;
     private static final int MOST_RESULT = 12_000;
 
+    /** Hears what every single question to the service cost, as far as the service says it. */
+    public interface Meter {
+        /**
+         * @param model   the model that answered
+         * @param dollars US dollars, NaN when the service did not say
+         */
+        void spent(Access access, String model, int questionTokens, int answerTokens, double dollars);
+    }
+
     private final Supplier<Access> access;
     private final Supplier<List<DeskTool>> desk;
     private final AdvisorWorker worker;
     private final OpenAiCompatibleModelProvider.ConnectionOpener connections;
+    private volatile Meter meter = (service, model, questionTokens, answerTokens, dollars) -> { };
 
     /** @param access may block (the key comes from the vault); called on the thread that asks for a reply */
     public OpenAiCompatibleAdvisorModel(Supplier<Access> access) {
@@ -110,6 +122,11 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         this.access = access;
         this.worker = worker;
         this.connections = OpenAiCompatibleModelProvider.PLAIN;
+    }
+
+    /** Who hears from now on what the conversations cost; called on the thread that asks. */
+    public void meter(Meter meter) {
+        this.meter = java.util.Objects.requireNonNull(meter, "meter");
     }
 
     @Override
@@ -138,7 +155,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
             messages.set(0, ModelMessage.system(brief + "\n" + "Du führst das Gespräch und antwortest schnell. "
                     + "Einfache Fragen beantwortest du selbst, und was sich mit deinen Werkzeugen schnell nachsehen lässt, "
                     + "siehst du selbst nach. Braucht eine Frage gründliches Nachdenken, eine "
-                    + "Abwägung oder eine Analyse, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
+                    + "Abwägung, eine Analyse oder eine Auswertung in Python, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
                     + "prüfst, und rufe danach das Werkzeug " + HAND_OVER + " auf."
                     + " Sein Ergebnis gibst du in deinen eigenen, kurzen Worten wieder."));
             ProviderCompletion first = converse(now, now.model(), messages, tools, List.of(HAND_OVER_TOOL), onText, abort, said);
@@ -245,7 +262,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                                         List<ToolDefinition> extra, Consumer<String> onText, AbortSignal abort,
                                         StringBuilder said) throws ProviderException {
         List<ToolDefinition> offered = new ArrayList<>(extra);
-        for (DeskTool tool : tools) offered.add(new ToolDefinition(tool.name(), tool.description(), schema(tool)));
+        for (DeskTool tool : tools) offered.add(new ToolDefinition(tool.name(), tool.description(), ToolSchema.of(tool)));
         for (int round = 0; ; round++) {
             boolean[] spoke = {false};
             boolean later = said.length() > 0;
@@ -275,16 +292,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
             String json = call.getArgumentsJson();
             if (json != null && !json.isBlank()) {
                 var parsed = com.google.gson.JsonParser.parseString(json);
-                if (parsed.isJsonObject()) {
-                    for (var entry : parsed.getAsJsonObject().entrySet()) {
-                        var value = entry.getValue();
-                        if (value.isJsonNull()) continue;
-                        if (!value.isJsonPrimitive()) arguments.put(entry.getKey(), value.toString());
-                        else if (value.getAsJsonPrimitive().isBoolean()) arguments.put(entry.getKey(), value.getAsBoolean());
-                        else if (value.getAsJsonPrimitive().isNumber()) arguments.put(entry.getKey(), value.getAsDouble());
-                        else arguments.put(entry.getKey(), value.getAsString());
-                    }
-                }
+                if (parsed.isJsonObject()) arguments = arguments(parsed.getAsJsonObject(), tool.parameters());
             }
             DeskToolResult result = tool.handler().call(arguments);
             String text = result instanceof DeskToolResult.Text words ? words.text()
@@ -296,33 +304,35 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
     }
 
-    /** The parameters of a desk tool as the JSON schema the protocol wants. */
-    static String schema(DeskTool tool) {
-        com.google.gson.JsonObject properties = new com.google.gson.JsonObject();
-        com.google.gson.JsonArray required = new com.google.gson.JsonArray();
-        for (DeskTool.Parameter parameter : tool.parameters()) {
-            com.google.gson.JsonObject property = new com.google.gson.JsonObject();
-            property.addProperty("type", switch (parameter.kind()) {
-                case TEXT -> "string";
-                case NUMBER -> "number";
-                case FLAG -> "boolean";
-            });
-            property.addProperty("description", parameter.description());
-            properties.add(parameter.name(), property);
-            if (parameter.required()) required.add(parameter.name());
+    /** A value as a tool takes it: a list as its entries, anything else that is not simple as JSON text. */
+    private static Object value(com.google.gson.JsonElement value, DeskTool.Kind kind) {
+        if (value.isJsonArray() && kind == DeskTool.Kind.LIST) {
+            List<Object> entries = new ArrayList<>();
+            for (var entry : value.getAsJsonArray()) entries.add(entry.isJsonObject() ? arguments(entry.getAsJsonObject(), List.of()) : value(entry, null));
+            return entries;
         }
-        com.google.gson.JsonObject schema = new com.google.gson.JsonObject();
-        schema.addProperty("type", "object");
-        schema.add("properties", properties);
-        schema.add("required", required);
-        return schema.toString();
+        if (!value.isJsonPrimitive()) return value.toString();
+        if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
+        if (value.getAsJsonPrimitive().isNumber()) return value.getAsDouble();
+        return value.getAsString();
+    }
+
+    private static java.util.Map<String, Object> arguments(com.google.gson.JsonObject given, List<DeskTool.Parameter> parameters) {
+        java.util.Map<String, Object> arguments = new java.util.LinkedHashMap<>();
+        for (var entry : given.entrySet()) {
+            if (entry.getValue().isJsonNull()) continue;
+            DeskTool.Kind kind = parameters.stream().filter(parameter -> parameter.name().equals(entry.getKey())).map(DeskTool.Parameter::kind)
+                    .findFirst().orElse(null);
+            arguments.put(entry.getKey(), value(entry.getValue(), kind));
+        }
+        return arguments;
     }
 
     private ProviderCompletion chat(Access access, String model, List<ModelMessage> messages, List<ToolDefinition> tools,
                                     Consumer<String> onText, AbortSignal abort) throws ProviderException {
         ProviderCall call = new ProviderCall("advisor", model, messages, tools, OutputFormat.text(),
                 ThinkingMode.DEFAULT, ThinkingMode.DEFAULT, null, 0, 0, null, null, abort);
-        return provider(access, 2, connections).chat(access.baseUrl(), call, new ProviderStream() {
+        ProviderCompletion answer = provider(access, 2, connections).chat(access.baseUrl(), call, new ProviderStream() {
             @Override public void onThinkingDelta(String delta) {
                 // What a model thinks before it answers is neither shown nor spoken.
             }
@@ -331,6 +341,9 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                 if (delta != null && !delta.isEmpty()) onText.accept(delta);
             }
         });
+        TokenUsage usage = answer.getUsage();
+        meter.spent(access, model, usage.getPromptTokens(), usage.getOutputTokens(), usage.getCost());
+        return answer;
     }
 
     /** The task of a hand-over; the arguments as they are when the model did not keep to the schema. */
@@ -358,7 +371,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
     }
 
-    private static OpenAiCompatibleModelProvider provider(Access access, int retries,
+    static OpenAiCompatibleModelProvider provider(Access access, int retries,
                                                           OpenAiCompatibleModelProvider.ConnectionOpener connections) {
         return new OpenAiCompatibleModelProvider(new OpenAiCompatibleModelProvider.Settings() {
             @Override public int defaultCapacity() {
@@ -388,7 +401,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     }
 
     /** The provider asks between chunks; nothing has to be closed from outside. */
-    private static AbortSignal polled(BooleanSupplier cancelled) {
+    static AbortSignal polled(BooleanSupplier cancelled) {
         return new AbortSignal() {
             @Override public boolean isAborted() {
                 return cancelled != null && cancelled.getAsBoolean();
@@ -400,7 +413,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     }
 
     /** The provider's messages are English and written for AskAI's settings; say the common ones in German. */
-    private static String explain(ProviderException failure, Access access) {
+    static String explain(ProviderException failure, Access access) {
         String message = failure.getMessage() == null ? "" : failure.getMessage();
         if (message.contains("no API key is set")) {
             return "Der Dienst verlangt einen Schlüssel, und in KeePass habe ich keinen gefunden. Lege ihn über das "

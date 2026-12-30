@@ -22,11 +22,20 @@ import java.util.Optional;
  * @param productTerms   terms of the product frozen at the time of choice
  * @param entry          entry strategy with its parameters; empty for a discretionary entry
  * @param exits          exit strategies that watch the position
+ * @param levels         where it buys, gives up and takes its gain, and for how much; empty while that is open
  */
 public record PlanVersion(int number, Instant createdAt, String reason, Thesis thesis, ThesisState state,
                           String chartDeviation, Optional<InstrumentRef> product, Optional<DerivativeTerms> productTerms,
                           Optional<ValuationProfile> profile, Optional<StrategySpec> entry, List<StrategySpec> exits,
-                          RiskLimits limits, String contractVersion) {
+                          RiskLimits limits, String contractVersion, Optional<PlanLevels> levels) {
+    /** Without levels. */
+    public PlanVersion(int number, Instant createdAt, String reason, Thesis thesis, ThesisState state, String chartDeviation,
+                       Optional<InstrumentRef> product, Optional<DerivativeTerms> productTerms, Optional<ValuationProfile> profile,
+                       Optional<StrategySpec> entry, List<StrategySpec> exits, RiskLimits limits, String contractVersion) {
+        this(number, createdAt, reason, thesis, state, chartDeviation, product, productTerms, profile, entry, exits, limits, contractVersion,
+                Optional.empty());
+    }
+
     public PlanVersion {
         if (number < 1) throw new IllegalArgumentException("Version numbers start at 1.");
         Objects.requireNonNull(createdAt, "createdAt");
@@ -41,5 +50,6 @@ public record PlanVersion(int number, Instant createdAt, String reason, Thesis t
         exits = exits == null ? List.of() : List.copyOf(exits);
         limits = limits == null ? RiskLimits.none() : limits;
         contractVersion = contractVersion == null ? "" : contractVersion;
+        levels = levels == null ? Optional.empty() : levels;
     }
 }

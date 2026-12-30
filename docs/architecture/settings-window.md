@@ -57,16 +57,21 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Allgemein | Suchfeld beim Reinklicken verbreitern, Wartezeit der Tooltips | Preferences |
 | Darstellung | Thema, Fensterraster | Preferences, `snap-layout.json` |
 | Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
-| Handelsplatz | bevorzugter Platz, Handelsplatz des Charts | Preferences, `defaults.json` |
+| Handelsplatz | bevorzugter Platz (sonst „Automatisch“ nach Art), Handelsplatz des Charts | `defaults.json` |
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
+| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit | `research/alerts/notice-settings.json` |
 | Berater | Rechte im Chart | Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
-| Anmeldung / KeePass | Kopplung, automatische Anmeldung, Browser, Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
+| Anmeldung / KeePass | Kopplung, automatische Anmeldung, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
+| Sicherung | tägliche Kopie der eigenen Daten, Ordner dafür, Stand zurückholen, Umzug ([mehr](sicherung.md)); gilt sofort | `backup.json` |
 
 „Mein Handel“ gibt es auch als kleine Karte am Rand der Fenster (`TraderProfilePane`). Beide zeigen die Felder aus
 `TraderFields`. Die Karte übernimmt sofort, die Seite erst beim Speichern, und nur, was dort geändert wurde.
+
+Ein anderes Fenster öffnet eine Seite mit
+`context.research().find(SettingsWindow.class).ifPresent(settings -> settings.show(owner, "backup"))`.
 
 Die Zeiträume und Farben bearbeitet auch der Dialog am Zahnrad des Multi-Timeframe-Fensters; beide verwenden
 `TimeframeChoice`. Die dort gewählten Bezugslinien bleiben beim Speichern erhalten.

@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -12,6 +13,11 @@ import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Builds the panels of the trading system. The panel factory and the icon lookup of the shell
@@ -27,27 +33,27 @@ public final class TradingPanels {
         return switch (state.kind()) {
             case TRADE_PLAN -> {
                 TradePlanView view = new TradePlanView(context, workspace);
-                yield panel(state, view, view.titleProperty(), view, selection -> {
+                yield panel(view, view.titleProperty(), view, selection -> {
                     if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
                 });
             }
             case POSITIONS -> {
                 PositionsView view = new PositionsView(context, workspace);
-                yield panel(state, view, view.titleProperty(), view, selection -> { });
+                yield panel(view, view.titleProperty(), view, selection -> { });
             }
             case STRATEGIES -> {
                 StrategiesView view = new StrategiesView(context, workspace);
-                yield panel(state, view, view.titleProperty(), view, selection -> {
+                yield panel(view, view.titleProperty(), view, selection -> {
                     if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
-                });
+                }, view::options, view.presentable());
             }
             case PRODUCT_COMPARISON -> {
                 ProductComparisonView view = new ProductComparisonView(context, workspace);
-                yield panel(state, view, view.titleProperty(), view, selection -> { });
+                yield panel(view, view.titleProperty(), view, selection -> { });
             }
             case EVALUATION -> {
                 EvaluationView view = new EvaluationView(context, workspace);
-                yield panel(state, view, view.titleProperty(), view, selection -> {
+                yield panel(view, view.titleProperty(), view, selection -> {
                     if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
                 });
             }
@@ -67,21 +73,25 @@ public final class TradingPanels {
     }
 
     /**
-     * A trading view as a workspace panel. The view starts with the instrument in focus on its own;
-     * the group's selection reaches it only while the panel is explicitly linked to a group.
+     * A trading view as a workspace panel. The view starts with the instrument in focus on its own; the one of
+     * its group, or the one that was put into this window, reaches it from the workspace.
      */
-    private static WorkspacePanel panel(PanelState initial, Node node, ObservableValue<String> title, AutoCloseable closeable,
-                                        java.util.function.Consumer<Selection> onLinkedSelection) {
-        return new WorkspacePanel() {
-            private PanelState current = initial;
+    private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
+                                        Consumer<Selection> onSelection) {
+        return panel(node, title, closeable, onSelection, List::of, null);
+    }
 
+    /** @param painted what the view paints rather than writes, for an advisor; {@code null} when it paints nothing */
+    private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
+                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options, Presentable painted) {
+        return new WorkspacePanel() {
+            @Override public Presentable presentable() { return painted; }
             @Override public Node node() { return node; }
             @Override public ObservableValue<String> title() { return title; }
+            @Override public List<MenuItem> options() { return options.get(); }
             @Override public boolean needsInstrument() { return false; }
-            @Override public void apply(PanelState state) { current = state; }
-            @Override public void selectionChanged(Selection selection) {
-                if (current != null && current.linked()) onLinkedSelection.accept(selection);
-            }
+            @Override public void apply(PanelState state) { }
+            @Override public void selectionChanged(Selection selection) { onSelection.accept(selection); }
             @Override public void close() {
                 try {
                     closeable.close();

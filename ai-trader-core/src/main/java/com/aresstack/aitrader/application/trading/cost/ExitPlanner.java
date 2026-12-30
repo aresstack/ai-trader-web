@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.trading.cost;
 
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -18,6 +20,7 @@ import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -42,11 +45,12 @@ final class ExitPlanner {
         this.fees = fees;
     }
 
-    SalePlan plan(SalePlanRequest request) {
-        String currency = currency(request);
+    SalePlan plan(SalePlanRequest wanted) {
+        String currency = currency(wanted);
+        List<Finding> findings = new ArrayList<>();
+        SalePlanRequest request = targetIn(currency, wanted, findings);
         FifoLots lots = lots(request.lots());
         List<SaleLeg> legs = new ArrayList<>();
-        List<Finding> findings = new ArrayList<>();
 
         for (SalePlanRequest.Leg leg : request.executed()) legs.add(leg(SaleLeg.State.EXECUTED, leg, lots, request, currency));
         List<FifoLots.Lot> openAfterExecuted = lots.openLots();
@@ -113,6 +117,19 @@ final class ExitPlanner {
         }
         return new SalePlan(legs, remaining, atBid, atStress, realised, totalGross, netKnown ? Optional.of(totalNet) : Optional.empty(),
                 targetGap, missing, alternatives, findings, fees.tariff().version());
+    }
+
+    /** The request with its target in the currency of the prices; without an exchange rate it goes unchecked. */
+    private SalePlanRequest targetIn(String currency, SalePlanRequest request, List<Finding> findings) {
+        Money target = request.netTarget();
+        if (target == null || target.currency().equals(currency)) return request;
+        LocalDate day = fees.day(request.at());
+        Optional<ExchangeRate> rate = fees.exchange().rate(target.currency(), currency, day);
+        findings.add(rate.map(CurrencyNotes::converted).orElseGet(() -> CurrencyNotes.missing("Das Ziel von " + Text.money(target)
+                + " ist nicht geprüft. " + fees.exchange().missing(target.currency(), currency, day))));
+        return new SalePlanRequest(request.listing(), request.issuer(), request.productGroup(), request.lots(), request.executed(),
+                request.planned(), request.stressPrice(), request.bid(), request.personalThreshold(), request.personalOperator(),
+                request.safetyBuffer(), rate.map(found -> found.convert(target).toCents()).orElse(null), request.venue(), request.grid(), request.at());
     }
 
     // ── One leg ─────────────────────────────────────────────────
@@ -410,10 +427,10 @@ final class ExitPlanner {
                 new Money(volume, currency), request.at(), 1);
     }
 
+    /** The currency of the prices, which every amount of the plan is in. */
     static String currency(SalePlanRequest request) {
-        if (request.netTarget() != null) return request.netTarget().currency();
         String listed = request.listing().currency();
-        return listed == null || listed.isBlank() ? "EUR" : listed;
+        return request.netTarget() != null && (listed == null || listed.isBlank()) ? request.netTarget().currency() : Exchange.unit(request.listing());
     }
 
     private static FifoLots lots(List<FifoLots.Lot> open) {

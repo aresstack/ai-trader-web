@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.adapter.browser.BrowserChoice;
+import com.aresstack.aitrader.adapter.browser.WebBrowser;
 import com.aresstack.aitrader.adapter.comdirect.CustomerWebSession;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Browser;
@@ -16,6 +18,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Playwright-driven browser for the Comdirect Informer pages. Same infrastructure as the broker
@@ -29,7 +32,7 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     private final boolean headless;
     private final CustomerWebSession session;
-    private final BrowserType.LaunchOptions start;
+    private final Supplier<WebBrowser> chosen;
     private Playwright playwright;
     private Browser browser;
     private BrowserContext context;
@@ -46,15 +49,14 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     /** @param session the broker login's web session, or null for public access only */
     public PlaywrightBrowserBridge(boolean headless, CustomerWebSession session) {
-        // The Edge that every Windows has; nothing is downloaded.
-        this(headless, session, new BrowserType.LaunchOptions().setChannel("msedge"));
+        this(headless, session, () -> BrowserChoice.get().current());
     }
 
-    /** @param start which browser is started; a test names another one than the Edge of Windows */
-    PlaywrightBrowserBridge(boolean headless, CustomerWebSession session, BrowserType.LaunchOptions start) {
+    /** @param chosen the browser to start; a test names another one than the user */
+    PlaywrightBrowserBridge(boolean headless, CustomerWebSession session, Supplier<WebBrowser> chosen) {
         this.headless = headless;
         this.session = session;
-        this.start = start;
+        this.chosen = chosen;
     }
 
     public boolean authenticated() {
@@ -63,9 +65,14 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     private synchronized Page page() {
         if (page != null) return page;
-        playwright = Playwright.create(new Playwright.CreateOptions()
-                .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
-        browser = playwright.chromium().launch(start.setHeadless(headless));
+        WebBrowser wanted = chosen.get();
+        try {
+            playwright = Playwright.create(new Playwright.CreateOptions()
+                    .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
+            browser = wanted.start(playwright, new BrowserType.LaunchOptions().setHeadless(headless));
+        } catch (PlaywrightException failure) {
+            throw BrowserTrouble.start(wanted.label(), failure);
+        }
         Browser.NewContextOptions contextOptions = new Browser.NewContextOptions().setLocale("de-DE");
         // Present the same browser as the login did; a headless user agent may not be accepted for the session.
         if (authenticated() && !session.userAgent().isEmpty()) contextOptions.setUserAgent(session.userAgent());
@@ -87,7 +94,11 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     @Override public synchronized void navigate(String url) {
         Page target = page();
-        target.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        try {
+            target.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        } catch (PlaywrightException failure) {
+            throw BrowserTrouble.open(failure);
+        }
         dismissConsent(target);
     }
 

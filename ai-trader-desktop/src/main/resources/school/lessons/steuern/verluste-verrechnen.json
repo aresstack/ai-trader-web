@@ -1,0 +1,32 @@
+{
+  "id": "steuern/verluste-verrechnen",
+  "title": "Verluste, die dir noch etwas bringen",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["steuern/was-die-bank-einbehaelt"],
+  "opening": "Verluste sind ärgerlich, aber nicht ganz umsonst. Die Bank merkt sie sich und rechnet sie gegen deine Gewinne.",
+  "steps": [
+    {"say": "Dafür führt sie zwei Töpfe. In den einen kommen Verluste aus Aktien, in den anderen kommt alles Übrige."},
+    {"say": "Alles Übrige sind zum Beispiel Optionsscheine, Knock-outs, Zertifikate, Fonds und ETFs. Diese Verluste zählen gegen jeden Gewinn, auch gegen Zinsen und Dividenden."},
+    {"say": "Verluste aus Aktien sind wählerischer. Sie zählen nur gegen Gewinne aus Aktien."},
+    {"ask": "Dein Freibetrag ist aufgebraucht. Du hast fünfhundert Euro mit Aktien verloren und fünfhundert mit einem Optionsschein gewonnen, zahlst du Steuern?", "choices": ["Ja, auf die 500 Euro Gewinn", "Nein, unterm Strich ist es ja null", "Auf die Hälfte"], "right": 0, "because": ["Leider ja. Der Verlust wartet in seinem Topf, bis du mit einer Aktie Gewinn machst.", "Unterm Strich schon, aber die Töpfe sind getrennt.", "Eine Hälfte gibt es hier nicht. Der Aktienverlust zählt nur gegen Aktiengewinne."]},
+    {"ask": "Jetzt umgekehrt: fünfhundert Euro mit dem Optionsschein verloren und fünfhundert mit Aktien gewonnen. Und nun?", "choices": ["Keine Steuer, das gleicht sich aus", "Wieder Steuer auf 500 Euro", "Das entscheidet das Finanzamt"], "right": 0, "because": ["Richtig. Der zweite Topf darf auch gegen Aktiengewinne zählen.", "Diesmal nicht. Diese Richtung ist erlaubt.", "Das macht deine Bank gleich beim Buchen."]},
+    {"say": "Das Bundesverfassungsgericht hat diese Trennung im November zweitausendsechsundzwanzig beanstandet. Sie gilt trotzdem weiter, bis es ein neues Gesetz gibt, längstens bis Ende siebenundzwanzig."},
+    {"say": "Eine andere Hürde ist schon gefallen. Früher zählten Verluste aus Termingeschäften nur bis zwanzigtausend Euro im Jahr, diese Grenze gibt es nicht mehr."},
+    {"say": "Was am Jahresende übrig ist, nimmt die Bank ins nächste Jahr mit. Du musst dafür nichts tun."},
+    {"say": "Bei zwei Banken sehen sich die Töpfe allerdings nicht. Dann bestellst du bis zum fünfzehnten Dezember eine Verlustbescheinigung und rechnest in der Steuererklärung ab."},
+    {"say": "Noch eine Kleinigkeit mit Wirkung: Verkaufst du einen Teil deiner Aktien, gelten die ältesten als verkauft. Das entscheidet darüber, wie hoch der Gewinn auf dem Papier ist."},
+    {"task": "Jetzt du: Such in der Steuerübersicht deiner Bank nach den beiden Töpfen. Liegt dort noch ein Verlust aus dem letzten Jahr?"}
+  ],
+  "remember": "Aktienverluste zählen nur gegen Aktiengewinne, alles andere zählt gegen alles. Was übrig bleibt, wandert von allein ins nächste Jahr.",
+  "next": ["steuern/quellensteuer", "risiko/handelstagebuch"],
+  "terms": ["Verlusttopf", "Verlustbescheinigung", "Termingeschäft", "FIFO", "Abgeltungsteuer"],
+  "sources": [
+    {"title": "Bundesverfassungsgericht: Verluste aus Aktien (Dezember 2026)", "url": "https://www.bundesverfassungsgericht.de/SharedDocs/Pressemitteilungen/DE/2026/bvg26-080.html"},
+    {"title": "Lohnsteuerhilfe VLH: Verluste aus Termingeschäften", "url": "https://www.vlh.de/kaufen-investieren/geldanlage/verluste-aus-termingeschaeften-das-aendert-sich.html"},
+    {"title": "Finanzfluss: Verlusttöpfe", "url": "https://www.finanzfluss.de/geldanlage/verlusttoepfe/"},
+    {"title": "Smartsteuer: Verlustbescheinigung 2026", "url": "https://www.smartsteuer.de/online/blog/verlustbescheinigung-2026-diese-frist-solltest-du-nicht-verpassen/"},
+    {"title": "Deutsche Bank: Steuermerkblatt", "url": "https://www.deutsche-bank.de/content/dam/deutschebank/de/shared/pdf/Steuermerkblatt-Inland.pdf"}
+  ],
+  "asOf": "2026-12-30"
+}

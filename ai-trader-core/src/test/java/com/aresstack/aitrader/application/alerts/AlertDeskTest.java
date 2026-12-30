@@ -274,7 +274,8 @@ class AlertDeskTest {
         assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told(), "the second mark was reached only after the end");
         assertEquals(Set.of(AlertView.State.FRESH, AlertView.State.EXPIRED),
                 Set.copyOf(bench.desk.views().stream().map(AlertView::state).toList()));
-        assertTrue(bench.market.open.isEmpty());
+        bench.desk.allSeen();
+        assertTrue(bench.market.open.isEmpty(), "both are over and seen");
     }
 
     @Test
@@ -337,6 +338,29 @@ class AlertDeskTest {
     }
 
     @Test
+    void theOneThatWentOffShowsThePriceUntilItIsConfirmed() {
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.below(Bench.DEMO, Bench.VENUE, Bench.of(98.5)));
+        bench.price(99.8);
+        bench.price(98.2);
+        bench.pass(Duration.ofMinutes(1));
+        bench.price(97.4);
+        assertEquals(Bench.of(97.4), desk.view(alert.id()).orElseThrow().spot().price());
+        desk.seen(alert.id());
+        assertTrue(bench.market.open.isEmpty(), "nobody looks at it any more");
+    }
+
+    @Test
+    void anAlarmSetAgainWithItsKeyIsNoNews() {
+        AlertDesk desk = bench.start();
+        AlertRequest reminder = AlertRequest.at(bench.clock.instant().plus(Duration.ofHours(1))).title("Zahlen").key("event:1");
+        desk.add(reminder);
+        desk.add(reminder.note("verschoben"));
+        assertEquals(1, bench.added.size());
+        assertEquals("verschoben", desk.find("event:1").orElseThrow().note());
+    }
+
+    @Test
     void aReminderForAPastDateIsNotToldAfterwards() {
         AlertDesk desk = bench.start();
         Instant when = bench.clock.instant().plus(Duration.ofMinutes(30));
@@ -383,6 +407,39 @@ class AlertDeskTest {
         bench.pass(Duration.ofMinutes(6));
         assertEquals(1, bench.hits.size(), "no headline is told twice");
         assertEquals(3, asked.size());
+    }
+
+    @Test
+    void onlyWhatIsOlderThanThisRunWasMissed() {
+        List<Happening> published = new ArrayList<>();
+        AlertSource news = new AlertSource() {
+            @Override public String name() {
+                return Happening.NEWS;
+            }
+
+            @Override public Duration every() {
+                return Duration.ofMinutes(5);
+            }
+
+            @Override public List<Happening> read(List<Alert> waiting) {
+                return List.copyOf(published);
+            }
+        };
+        bench.desk.source(news);
+        bench.start().add(AlertRequest.of(DEMO, null, new NewsCondition(List.of())).repeating());
+        bench.pass(Duration.ofMinutes(1));
+        published.add(headline("1", bench.clock.instant(), "Demo Industrie AG baut ein Werk"));
+        bench.pass(Duration.ofMinutes(6));
+        assertFalse(bench.hits.getFirst().getFirst().last().missed(), "it is only late because nobody asks every second");
+        bench.desk.close();
+        Instant away = bench.clock.instant().plus(Duration.ofHours(1));
+        published.add(headline("2", away, "Demo Industrie AG hebt die Prognose an"));
+        bench.clock.set(away.plus(Duration.ofHours(1)));
+        bench.restart().source(news);
+        bench.start();
+        bench.desk.tick();
+        assertTrue(bench.hits.getLast().getFirst().last().missed());
+        assertEquals(away, bench.hits.getLast().getFirst().last().time());
     }
 
     private static Happening headline(String id, Instant time, String title) {

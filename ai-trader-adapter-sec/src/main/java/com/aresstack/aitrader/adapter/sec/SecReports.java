@@ -1,6 +1,10 @@
 package com.aresstack.aitrader.adapter.sec;
 
 import com.aresstack.aitrader.application.insider.InsiderTradesPort;
+import com.aresstack.aitrader.application.sources.NotCovered;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -98,7 +102,7 @@ public final class SecReports implements InsiderTradesPort {
 
     @Override public List<InsiderTransaction> load(String symbol, Set<String> knownFilingIds) {
         SecDirectory.Company company = directory.byTicker(symbol)
-                .orElseThrow(() -> new IllegalStateException("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
+                .orElseThrow(() -> new NotCovered("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
         JsonNode recent;
         try {
             recent = json.readTree(get(transport, URI.create(String.format(SUBMISSIONS, company.paddedCik()))).body())
@@ -112,6 +116,7 @@ public final class SecReports implements InsiderTradesPort {
         List<InsiderTransaction> result = new ArrayList<>();
         int fetched = 0;
         List<String> unreadable = new ArrayList<>();
+        IllegalStateException first = null;
         for (int index = 0; index < forms.size() && fetched < maxFilings; index++) {
             String form = forms.get(index).asText("");
             if (!FORMS.contains(form)) continue;
@@ -132,11 +137,13 @@ public final class SecReports implements InsiderTradesPort {
                         String.format(ARCHIVE, company.cik(), folder, document)));
             } catch (IllegalStateException problem) {
                 unreadable.add(accession);
+                if (first == null) first = problem;
             }
         }
         // One unreadable report must not hide the others; when nothing at all could be read, say so.
         if (result.isEmpty() && !unreadable.isEmpty()) {
-            throw new IllegalStateException(unreadable.size() + " Meldungen der SEC konnten nicht gelesen werden.");
+            if (first instanceof SourceTrouble refused) throw refused;
+            throw new IllegalStateException(unreadable.size() + " Meldungen der SEC konnten nicht gelesen werden: " + first.getMessage());
         }
         return result;
     }
@@ -154,13 +161,12 @@ public final class SecReports implements InsiderTradesPort {
 
     /** What kept the request from being answered at all, e.g. no connection or no answer in time. */
     static String unreachable(IOException failure) {
-        if (failure instanceof java.net.http.HttpTimeoutException) return "Die SEC antwortet nicht rechtzeitig.";
-        return "Die SEC ist nicht erreichbar.";
+        return Unreached.describe("Die SEC", failure);
     }
 
     static SecHttp.Response checked(SecHttp.Response response) {
         if (response.status() == 403) {
-            throw new IllegalStateException("Die SEC lehnt den Abruf ab. Sie verlangt eine Kontaktangabe im Abruf; bitte unter „SEC-Kontaktangabe“ eintragen.");
+            throw SourceTrouble.refused(SourceNeed.Kind.CONTACT, "Die SEC lehnt den Abruf ab. Sie verlangt eine Kontaktangabe im Abruf; bitte unter „SEC-Kontaktangabe“ eintragen.");
         }
         if (response.status() == 429) throw new IllegalStateException("Die SEC meldet zu viele Anfragen. Bitte später erneut versuchen.");
         if (response.status() == 404) throw new IllegalStateException("Die SEC kennt die angefragte Adresse nicht.");

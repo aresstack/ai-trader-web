@@ -3,11 +3,14 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.setup.BackupDesk;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.sound.SoundDevice;
 import demo.ui.fx.timeframe.TimeframeSettings;
@@ -29,6 +32,10 @@ public final class SettingsPages {
     private IndicatorProfiles profiles;
     private Shortcuts shortcuts;
     private TraderProfiles trader;
+    private BackupDesk backups;
+    private NoticeSettings notices;
+    private String systemNotices = "";
+    private BackgroundModel background;
 
     public SettingsPages(BrokerLoginSettings login, KeePassLoginVault vault, LoginLocatorSettings locators) {
         this.login = login;
@@ -60,6 +67,29 @@ public final class SettingsPages {
         return this;
     }
 
+    /** The backups of the user's data; without them their page is left out. */
+    public SettingsPages backups(BackupDesk value) {
+        backups = value;
+        return this;
+    }
+
+    /**
+     * How alarms and other notices make themselves heard; without them their page is left out.
+     *
+     * @param systemProblem why the operating system shows no notices here; empty when it does
+     */
+    public SettingsPages notices(NoticeSettings value, String systemProblem) {
+        notices = value;
+        systemNotices = systemProblem == null ? "" : systemProblem;
+        return this;
+    }
+
+    /** What the program asks a language model by itself; without it the advisors' page says nothing about costs. */
+    public SettingsPages background(BackgroundModel value) {
+        background = value;
+        return this;
+    }
+
     /** New pages with the values that hold now. */
     public List<SettingsPage> create() {
         List<SettingsPage> pages = new ArrayList<>(List.of(
@@ -70,10 +100,12 @@ public final class SettingsPages {
         if (trader != null) pages.add(new TraderPage(trader));
         pages.addAll(List.of(
                 new ResearchPage(login, FinderDefaults.get()),
-                new SoundPage(SoundDevice.get()),
-                new AdvisorsPage()));
+                new SoundPage(SoundDevice.get())));
+        if (notices != null) pages.add(new NoticesPage(notices, systemNotices));
+        pages.add(new AdvisorsPage(background));
         if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
         pages.add(new LoginPage(login, vault, locators));
+        if (backups != null) pages.add(new BackupPage(backups));
         return pages;
     }
 }

@@ -25,10 +25,17 @@ import java.util.Optional;
 /** JSON file with venue rules, chart defaults and remembered manual choices. */
 public final class JsonSelectionPolicyStore implements SelectionPolicyStore {
     private final Path file;
+    private final String formerPreferredExchange;
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
     public JsonSelectionPolicyStore(Path file) {
+        this(file, "");
+    }
+
+    /** @param formerPreferredExchange the preferred venue set before this file kept it; blank when there was none */
+    public JsonSelectionPolicyStore(Path file, String formerPreferredExchange) {
         this.file = file;
+        this.formerPreferredExchange = formerPreferredExchange;
     }
 
     @Override public synchronized Optional<SelectionPolicy> load() {
@@ -54,7 +61,8 @@ public final class JsonSelectionPolicyStore implements SelectionPolicyStore {
             return Optional.of(new SelectionPolicy(rules, root.path("globalExchange").asText(""), perspectives,
                     root.path("rememberManualChoice").asBoolean(true), remembered, chartRules, global,
                     root.path("preselectChartVenue").asBoolean(true),
-                    chartExchanges.isEmpty() ? SelectionPolicy.DEFAULT_CHART_EXCHANGES : chartExchanges));
+                    chartExchanges.isEmpty() ? SelectionPolicy.DEFAULT_CHART_EXCHANGES : chartExchanges,
+                    root.path("preferredExchange").asText(formerPreferredExchange)));
         } catch (IOException failure) {
             throw new IllegalStateException("Standardregeln konnten nicht geladen werden.", failure);
         }
@@ -62,7 +70,8 @@ public final class JsonSelectionPolicyStore implements SelectionPolicyStore {
 
     @Override public synchronized void save(SelectionPolicy policy) {
         ObjectNode root = json.createObjectNode();
-        root.put("schemaVersion", 1).put("globalExchange", policy.globalExchange())
+        root.put("schemaVersion", 1).put("preferredExchange", policy.preferredExchange())
+                .put("globalExchange", policy.globalExchange())
                 .put("rememberManualChoice", policy.rememberManualChoice())
                 .put("preselectChartVenue", policy.preselectChartVenue());
         ArrayNode chartExchanges = root.putArray("chartExchanges");

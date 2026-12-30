@@ -25,11 +25,20 @@ außen (über MCP) benutzen dieselben Werkzeuge; was nicht als Werkzeug angemeld
 | `desk_screenshot` | `max_width` (optional, Vorgabe 1400) | Bild des Fensters, wie der Nutzer es sieht |
 | `desk_state` | – | Fenster, Perspektiven und die Fenster der aktiven Perspektive mit Platz und Auswahl, als JSON |
 
-Beide sehen nur hin. Es gibt kein Werkzeug, das eine Order berührt.
+Beide sehen nur hin. Es gibt kein Werkzeug, das eine Order berührt. Die übrigen Werkzeuge für die Fenster beschreibt
+[Berater zeigen im Programm](berater-praesentation.md).
+
+## Parameter
+
+Ein Parameter ist Text, Zahl, ja/nein oder eine Liste gleich gebauter Einträge (`DeskTool.Parameter.list`), etwa die Schritte
+von `view_steps`. `ToolSchema.of(tool)` macht daraus das JSON-Schema für beide Wege, für die Modelle im Programm und für den
+MCP-Server; eine Liste kommt beim Werkzeug als `List<Map<String, Object>>` an. Manche Modelle schreiben sie als JSON-Text,
+ein Werkzeug mit Liste nimmt deshalb beides.
 
 ## Server
 
-- Lauscht nur auf `127.0.0.1`, Vorgabe Port 47821 (`-Daitrader.mcp.port=<n>`).
+- Lauscht nur auf `127.0.0.1`, Vorgabe Port 47821 (`-Daitrader.mcp.port=<n>`). Ist der Port belegt, zum Beispiel durch
+  ein zweites Programm, läuft die Anwendung ohne den Server; im Protokoll steht „MCP-Server nicht gestartet“.
 - Die Adresse endet auf ein Token, das einmal erzeugt und im Datenverzeichnis abgelegt wird
   (`~/.ai-trader/mcp-token.txt`). Die vollständige Adresse steht in `~/.ai-trader/mcp-endpoint.txt`
   und bleibt über Neustarts gleich.

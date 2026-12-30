@@ -3,14 +3,17 @@ package com.aresstack.aitrader.adapter.mcp;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolSchema;
 import org.noear.solon.Solon;
 import org.noear.solon.ai.chat.content.ImageBlock;
 import org.noear.solon.ai.chat.tool.FunctionToolDesc;
 import org.noear.solon.ai.chat.tool.ToolResult;
 import org.noear.solon.ai.mcp.server.McpServerEndpointProvider;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Type;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
@@ -52,6 +55,7 @@ public final class McpDeskServer implements AutoCloseable {
         }
         synchronized (LOCK) {
             if (started) throw new IllegalStateException("The MCP server already runs in this JVM");
+            requireFree(port);
             try {
                 Solon.start(McpDeskServer.class, new String[] {"--server.host=127.0.0.1", "--server.port=" + port});
             } catch (Throwable failure) {
@@ -72,26 +76,23 @@ public final class McpDeskServer implements AutoCloseable {
         return new McpDeskServer(endpoint, "http://127.0.0.1:" + port + path);
     }
 
+    /** Solon ends the whole program when it cannot listen, for example at a second start; so that is found out before. */
+    static void requireFree(int port) {
+        try (ServerSocket probe = new ServerSocket()) {
+            probe.bind(new InetSocketAddress("127.0.0.1", port));
+        } catch (IOException taken) {
+            throw new IllegalStateException("The MCP server could not listen on 127.0.0.1:" + port + ": " + taken.getMessage(), taken);
+        }
+    }
+
     /** The address an MCP client connects to; it contains the token. */
     public String url() {
         return url;
     }
 
     private static FunctionToolDesc describe(DeskTool tool) {
-        FunctionToolDesc description = new FunctionToolDesc(tool.name()).description(tool.description());
-        for (DeskTool.Parameter parameter : tool.parameters()) {
-            description.paramAdd(parameter.name(), type(parameter.kind()), parameter.required(), parameter.description());
-        }
-        description.doHandle(arguments -> convert(tool.handler().call(arguments == null ? Map.of() : arguments)));
-        return description;
-    }
-
-    private static Type type(DeskTool.Kind kind) {
-        return switch (kind) {
-            case TEXT -> String.class;
-            case NUMBER -> Double.class;
-            case FLAG -> Boolean.class;
-        };
+        return new FunctionToolDesc(tool.name()).description(tool.description()).inputSchema(ToolSchema.of(tool))
+                .doHandle(arguments -> convert(tool.handler().call(arguments == null ? Map.of() : arguments)));
     }
 
     private static Object convert(DeskToolResult result) {

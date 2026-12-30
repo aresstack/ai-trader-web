@@ -1,0 +1,24 @@
+{
+  "id": "chart/kerzen",
+  "title": "Kerzen lesen",
+  "minutes": 4,
+  "advisor": "handel",
+  "opening": "Eine Kerze erzählt dir in einem Bild, was an einem Tag passiert ist. Ich zeige dir, wie du sie liest.",
+  "steps": [
+    {"say": "Hier ist der Chart einer Aktie. Jede Kerze steht für einen Zeitraum, und welcher das ist, stellst du beim Intervall ein.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Darstellung", "value": "Kerzen"}}, {"point": {"window": "chart", "target": "Intervall"}}]},
+    {"say": "Der dicke Teil ist der Körper, er reicht vom ersten bis zum letzten Kurs. Die dünnen Striche oben und unten sind die Dochte, sie zeigen den höchsten und den tiefsten Kurs."},
+    {"say": "Bei Grün lag der Schluss über dem Anfang, bei Rot darunter. Die Farbe sagt also nur, wer an diesem Tag gewonnen hat, nicht, ob die Aktie gut ist."},
+    {"ask": "Eine Tageskerze ist grün. Kann die Aktie an diesem Tag trotzdem gegenüber gestern gefallen sein?", "choices": ["Ja, wenn sie am Morgen weit unter dem Schluss von gestern anfing", "Nein, grün heißt im Plus", "Nein, dann wäre sie rot"], "right": 0, "because": ["Genau. Die Farbe vergleicht Anfang und Ende desselben Tages, nicht mit gestern.", "Im Plus gegenüber dem eigenen Anfang. Der Vergleich mit gestern steht auf einem anderen Blatt.", "Rot ist sie nur, wenn der Schluss unter dem Anfang desselben Tages liegt."]},
+    {"say": "Die Dochte erzählen von Versuchen, die gescheitert sind. Ein langer Docht nach unten heißt: Hier wollten viele verkaufen, und dann kamen Käufer."},
+    {"say": "Schau dir die größte Kerze in diesem Bild an. An so einem Tag ist fast immer etwas passiert, und es lohnt sich, die Nachricht dazu zu suchen.", "do": [{"draw": {"window": "chart", "what": "groesste-kerze", "text": "Was war hier los?"}}]},
+    {"say": "Eine einzelne Kerze sagt trotzdem wenig. Erst ihre Umgebung macht sie wichtig: der Trend davor, die Kursmarken daneben und das Volumen darunter."},
+    {"ask": "Eine Aktie fällt seit Wochen. Dann kommt eine Kerze mit kleinem Körper und langem Docht nach unten, was ist das?", "choices": ["Ein Hinweis, dass jetzt auch Käufer da sind", "Ein sicheres Kaufsignal", "Ein Zeichen, dass es weiter fällt"], "right": 0, "because": ["Ja, ein Hinweis und kein Beweis. Warte auf die nächsten Tage.", "Sicher ist an der Börse nur die Gebühr.", "Der lange Docht zeigt eher, dass der Fall auf Käufer gestoßen ist."]},
+    {"say": "Stell das Intervall um, und dieselbe Geschichte sieht anders aus. Aus vielen kleinen Kerzen wird eine große.", "do": [{"set": {"window": "chart", "setting": "Zeitraum", "value": "6 Monate"}}]},
+    {"task": "Jetzt du: Stell den Zeitraum im Chart einmal auf ein Jahr.", "until": {"setting": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, "hint": "Unten rechts im Chart öffnet das Zeichen mit den Reglern die Einstellungen. Dort stehen die Zeiträume untereinander."},
+    {"say": "Und nun such dir eine Kerze mit langem Docht heraus und fahr mit der Maus darüber. Dann stehen Anfang, Hoch, Tief und Schluss daneben."}
+  ],
+  "remember": "Der Körper zeigt, wer gewonnen hat, der Docht, wer es versucht hat. Erst die Umgebung macht eine Kerze wichtig.",
+  "next": ["chart/trend", "chart/volumen"],
+  "terms": ["Kerze", "Docht", "Eröffnung", "Schlusskurs", "Hoch", "Tief", "Intervall"],
+  "asOf": "2026-12-30"
+}

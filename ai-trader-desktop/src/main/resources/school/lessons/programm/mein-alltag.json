@@ -1,0 +1,24 @@
+{
+  "id": "programm/mein-alltag",
+  "title": "Ein Abend mit dem Programm",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["programm/seite-heute"],
+  "opening": "Du brauchst keine acht Stunden. Eine halbe Stunde am Abend reicht, wenn sie einen festen Ablauf hat.",
+  "steps": [
+    {"say": "Minute eins bis fünf: die Seite Heute. Was hat der Markt gemacht, und welcher deiner Werte ist aufgefallen?", "do": [{"open": {"window": "today"}}]},
+    {"say": "Danach schaust du auf dein Depot und nur auf eine Frage: Muss ich etwas tun? Meistens steht die Antwort schon in deinem Stopp.", "do": [{"open": {"window": "portfolio"}}]},
+    {"say": "Erst jetzt kommt das Neue, und davon höchstens drei Werte. Mehr schafft man an einem Abend nicht gründlich."},
+    {"say": "Für jeden davon eine feste Reihenfolge: der Chart, die Nachricht, der Grund. Und erst wenn alle drei passen, wird gerechnet."},
+    {"ask": "Es ist zwanzig Uhr, du hast drei interessante Werte und bist müde. Was machst du?", "choices": ["Höchstens einen Alarm setzen und morgen weiter", "Alle drei kaufen, sonst ist die Chance weg", "Einen davon, dann hat sich der Abend gelohnt"], "right": 0, "because": ["Genau. Müde rechnet es sich schlecht.", "Die nächste Chance kommt so sicher wie der nächste Montag.", "Ein Abend lohnt sich auch ohne Kauf."]},
+    {"say": "Dann der Plan in vier Sätzen und erst danach die Order. Am besten mit Ziel und Stop in einem Auftrag."},
+    {"say": "Einmal in der Woche nimmst du dir mehr Zeit, am besten am Wochenende, wenn die Börse zu ist. Dann blätterst du im Tagebuch."},
+    {"ask": "Du hast diese Woche zweimal gegen deinen Plan gehandelt. Was ist der nächste Schritt?", "choices": ["Weniger handeln, bis der Plan wieder sitzt", "Einen besseren Plan suchen", "Nichts, zweimal ist nicht oft"], "right": 0, "because": ["Richtig. Kleiner und seltener ist die einzige Strafe, die hilft.", "Der Plan war da, du hast ihn nur nicht benutzt.", "Beim dritten Mal ist es eine Gewohnheit."]},
+    {"say": "Und eine Regel für die Uhrzeit: In den letzten Minuten vor zweiundzwanzig Uhr wird nichts mehr entschieden. Da wird es noch einmal hektisch, und du bist müde."},
+    {"task": "Jetzt du: Schreib deinen eigenen Ablauf auf, höchstens fünf Zeilen. Morgen Abend probierst du ihn aus."}
+  ],
+  "remember": "Heute, Depot, höchstens drei neue Werte, Plan, dann erst die Order. Und um zehn ist Feierabend.",
+  "next": ["risiko/handelstagebuch", "ruecksetzer/warum-faellt-sie"],
+  "terms": ["Handelsplan", "Handelstagebuch", "Stopp", "Kursalarm"],
+  "asOf": "2026-12-30"
+}

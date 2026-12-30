@@ -43,7 +43,9 @@ public final class AiTraderApplication extends Application {
     private AutoCloseable indexWatchlists;
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
+    private com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker;
     private AutoCloseable toolServer;
+    private demo.ui.fx.setup.BackupDesk backups;
     private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
 
     /** The tools of the desk, as assistants see them; for tests. */
@@ -54,10 +56,18 @@ public final class AiTraderApplication extends Application {
     /** The services of the running application, for tests that drive the assembled program. */
     DesktopContext context() { return context; }
 
+    /** The invented broker of the demo mode, for tests that move its prices; null in a normal start. */
+    com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker() { return demoBroker; }
+
     /** The perspectives of the running application, for tests that drive the assembled program. */
     FxPerspectives workspaces() { return fxPerspectives; }
 
     @Override public void stop() {
+        // An error can no longer be shown from here on: its dialog would keep the program from ending.
+        Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> java.util.logging.Logger.getLogger(AiTraderApplication.class.getName())
+                .log(java.util.logging.Level.WARNING, "While the program was ending, on " + thread.getName(), failure));
+        // Before the stores are closed that a copy may just be made of.
+        if (backups != null) backups.close();
         // The engine behind the advisors' figures runs a thread of its own that would keep the program alive.
         demo.ui.fx.assistant.AdvisorFigure.shutdown();
         if (toolServer != null) {
@@ -106,6 +116,8 @@ public final class AiTraderApplication extends Application {
             return thread;
         });
         Path home = dataDirectory();
+        // Opened by the entry point already, which brings back a state that was put ready; a test starts here.
+        backups = demo.ui.fx.setup.BackupDesk.open(home, demoMode);
         // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
         demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
@@ -121,13 +133,18 @@ public final class AiTraderApplication extends Application {
                                 com.aresstack.aitrader.domain.trading.TradingMode.DEMO, DemoMode.clock(), worker)))
                 : AppSources.live(new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless,
                         () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null), home.resolve("informer"));
+        demoBroker = sources.demo();
         sourceResources = sources.resources();
         connection = new ConnectionController(sources.session());
         accountOverview = new AccountOverviewController(sources.accounts(), connection);
         ownOrders = new demo.ui.fx.account.OwnOrdersController(sources.accounts(), accountOverview, connection);
         // Chart markers read the same own orders as the orders panel; positions come from the depot.
         trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
-        var overview = new MarketOverview(sources.instruments(), sources.listings(),
+        // The broker lists its hits in no order and leaves well-known instruments out; the demo's are all invented.
+        var instruments = new com.aresstack.aitrader.application.search.RankedInstrumentSearch(sources.instruments(), demoMode
+                ? com.aresstack.aitrader.application.search.InstrumentDirectory::empty
+                : com.aresstack.aitrader.application.search.InstrumentDirectory::bundled);
+        var overview = new MarketOverview(instruments, sources.listings(),
                 demoMode ? sources.history() : new com.aresstack.aitrader.application.chart.IntradayHistory(
                         sources.history(), sources.ticks()), sources.quotes(), sources.news());
         DiagnosticLog.install(home);
@@ -139,16 +156,21 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.ui.ColumnMemory.get().install(home.resolve("table-columns.json"));
         demo.ui.fx.chart.ChartMemory.get().install(home.resolve("chart-memory"));
         var watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
-        // Rule-based venue and chart defaults; the former single preferred exchange seeds the global rule.
+        // The venue every window starts with: the one preferred in the settings, else by the rules; and the chart defaults.
+        String formerVenue = SelectionDefaults.formerPreferredExchange();
         var defaults = new com.aresstack.aitrader.application.defaults.Defaults(
-                new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json")),
-                com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults(SelectionDefaults.preferredExchange()));
+                new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json"), formerVenue),
+                com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults("FRA").withPreferredExchange(formerVenue));
         ListingPreference preference = defaults;
         var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
                 new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
         settingsPages.indicatorProfiles(indicatorProfiles).defaults(defaults);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
-        perspectives.load();
+        // An invented watchlist first: its first entry is what the perspectives start with.
+        if (demoMode) DemoMode.fillWatchlist(watchlists, sources.demo());
+        perspectives.load(watchlists.firstEntry().map(entry -> new com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference(
+                entry.listing().instrumentId(), entry.instrumentName(), entry.listing().id().value()))
+                .orElse(com.aresstack.aitrader.application.workspace.StartInstrument.DAX));
         var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())
                 .withDefaults(defaults).withIndicatorProfiles(indicatorProfiles);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
@@ -194,6 +216,7 @@ public final class AiTraderApplication extends Application {
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
+        backups.provide(research);
         research.provide(com.aresstack.aitrader.application.currency.CurrencyRates.class, rates);
         // Orders: the demo sends to its simulated order book; a real connection reads costs and stays locked.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
@@ -206,6 +229,8 @@ public final class AiTraderApplication extends Application {
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
+        // "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
+        demo.ui.fx.trading.TradingActions.install(context, fxPerspectives::active);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
@@ -216,11 +241,22 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
                         kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
-        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null));
+        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null))
+                .backups(backups);
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
+        // A window that needs a setting opens the page it is on.
+        research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
+        research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
+            settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());
+            notices.settings(() -> settingsWindow.show(stage, "notices"));
+        });
+        research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
+        research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
+                notices.settings(() -> settingsWindow.show(stage, "advisors")));
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);
+        backups.start(context, () -> Platform.runLater(() -> settingsWindow.show(stage, "backup")));
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
@@ -229,21 +265,8 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
         // Business figures and analysts' ratings of every share, joined from the companies' own reports and the broker's pages.
         demo.ui.fx.informer.CompanyDesk.register(toolbox, context, !demoMode);
-        // The world situation without its window: the headlines, releases and lead indexes the globe shows, by
-        // country, region, topic and period. What the application already holds is asked before any outside source.
-        var places = com.aresstack.aitrader.application.world.HeadlinePlaces.bundled();
-        var worldClock = demoMode ? DemoMode.clock() : java.time.Clock.systemUTC();
-        com.aresstack.aitrader.application.world.WorldTools.register(toolbox,
-                new com.aresstack.aitrader.application.world.WorldSituation(worldClock,
-                        com.aresstack.aitrader.application.world.LeadIndexes.bundled(), places,
-                        demoMode ? new com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets(worldClock)
-                                : new demo.ui.fx.world.HistoryWorldMarkets(() -> research.find(
-                                        com.aresstack.aitrader.application.research.history.DailyHistory.class)),
-                        since -> context.news() == null ? java.util.List.of() : context.news().load(since),
-                        () -> demo.ui.fx.research.news.MarketIntel.get().news(),
-                        () -> research.find(com.aresstack.aitrader.application.events.EventCalendar.class)),
-                com.aresstack.aitrader.application.world.WorldCountries.bundled(places),
-                com.aresstack.aitrader.application.world.MarketCentres.major(), java.time.ZoneId.systemDefault());
+        // Prices without any window, by name, WKN, ISIN or symbol.
+        demo.ui.fx.assistant.DataTools.register(toolbox, context, demoMode ? DemoMode.clock() : java.time.Clock.systemUTC());
         // Standing news subscriptions: an advisor orders what it needs, with its reason; the user sees and cancels them.
         research.find(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class).ifPresent(subscriptions ->
                 com.aresstack.aitrader.application.subscriptions.SubscriptionTools.register(toolbox, subscriptions));
@@ -267,7 +290,7 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.assistant.Staff.tools(toolbox);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
         bus.restoreAllSelections();
-        if (demoMode) startDemo(stage, sources.demo(), watchlists);
+        if (demoMode) startDemo(stage, sources.demo());
         handleArguments(stage, arguments, overview, sources.comdirect());
     }
 
@@ -306,13 +329,9 @@ public final class AiTraderApplication extends Application {
         }
     }
 
-    /** The demo connects by itself, says what it is, and starts with a filled watchlist and a chart. */
-    private void startDemo(Stage stage, com.aresstack.aitrader.adapter.demo.app.DemoBroker broker, Watchlists watchlists) {
+    /** The demo connects by itself and says what it is. */
+    private void startDemo(Stage stage, com.aresstack.aitrader.adapter.demo.app.DemoBroker broker) {
         stage.setTitle(stage.getTitle() + " · Demo-Modus (erfundene Daten, keine Anmeldung)");
-        DemoMode.fillWatchlist(watchlists, broker);
-        connection.stateProperty().addListener((observable, before, state) -> {
-            if (state == ConnectionController.State.CONNECTED) DemoMode.focusFirstInstrument(fxPerspectives);
-        });
         if (DemoMode.clockRuns()) broker.start(java.time.Duration.ofSeconds(2));
         Platform.runLater(connection::connect);
     }
@@ -439,13 +458,6 @@ public final class AiTraderApplication extends Application {
             fxPerspectives.execute(new WorkspaceCommand.ActivatePerspective("trading"))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.CreatePerspective("Smoke", "analysis")))
-                    // A template opens no chart without an instrument; the two charts are opened by hand.
-                    .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.OpenPanel(
-                            com.aresstack.aitrader.application.workspace.PanelKind.CHART,
-                            com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP, null, false)))
-                    .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.OpenPanel(
-                            com.aresstack.aitrader.application.workspace.PanelKind.CHART,
-                            com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP, null, false)))
                     .whenComplete((result, failure) -> Platform.runLater(() -> {
                         host.applyCss();
                         host.layout();
@@ -457,7 +469,7 @@ public final class AiTraderApplication extends Application {
                         if (stage.getIcons().isEmpty()) failed.add("main window without the program icon");
                         if (!"Smoke".equals(state.name())) failed.add("active perspective is " + state.name());
                         int open = host.active().panels().openPanelCount();
-                        if (open != 2) failed.add("open central panels: " + open + " instead of 2");
+                        if (open != 2) failed.add("open central panels: " + open + " instead of the two charts of the template");
                         if (!state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)) failed.add("watchlist tool not open");
                         if (perspectives.ids().size() != before + 1) failed.add("perspectives: " + perspectives.ids() + " instead of " + before + " + 1");
                         boolean ok = failed.isEmpty();

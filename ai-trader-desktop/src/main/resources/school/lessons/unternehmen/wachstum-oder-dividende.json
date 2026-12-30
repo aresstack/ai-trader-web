@@ -1,0 +1,25 @@
+{
+  "id": "unternehmen/wachstum-oder-dividende",
+  "title": "Wachstum oder Dividende?",
+  "minutes": 4,
+  "advisor": "handel",
+  "opening": "Manche Firmen überweisen dir jedes Jahr Geld, andere behalten alles und versprechen dir die Zukunft. Beides kann sich lohnen.",
+  "steps": [
+    {"say": "Eine junge Firma steckt ihren Gewinn in neue Produkte und Fabriken. Du verdienst nur, wenn der Kurs steigt."},
+    {"say": "Eine reife Firma braucht nicht mehr alles für sich und schüttet einen Teil aus. Das ist die Dividende."},
+    {"say": "Vergleichen kannst du sie mit der Dividendenrendite. Vier Euro Dividende bei hundert Euro Kurs sind vier Prozent."},
+    {"ask": "Bei einer Aktie steht plötzlich eine Dividendenrendite von acht statt vier Prozent. Was ist meistens passiert?", "choices": ["Der Kurs hat sich halbiert", "Die Firma zahlt das Doppelte", "Ein Geschenk, schnell zugreifen"], "right": 0, "because": ["Genau. Vier Euro auf fünfzig Euro Kurs sind acht Prozent, und oft wird die Dividende danach gekürzt.", "Selten. Meistens hat sich nicht die Dividende bewegt, sondern der Kurs.", "Hohe Renditen sind oft die letzte Nachricht vor der Kürzung."]},
+    {"say": "Prüf deshalb die Ausschüttungsquote, also welcher Teil des Gewinns verteilt wird. Verdient die Firma acht Euro und zahlt vier, kann sie sich das leisten."},
+    {"say": "Verdient sie nur drei Euro und zahlt trotzdem vier, lebt die Dividende auf Pump. Das geht ein oder zwei Jahre gut."},
+    {"say": "Und geschenkt ist sie nie. Am Tag des Abschlags fällt der Kurs ungefähr um das, was du bekommst."},
+    {"ask": "Du willst eine Aktie drei Wochen halten. Wie wichtig ist die Dividende?", "choices": ["Fast gar nicht", "Sehr wichtig, ich kaufe extra kurz vorher", "Ohne Dividende kaufe ich nichts"], "right": 0, "because": ["Richtig. In drei Wochen entscheidet der Kurs, Dividenden sind etwas für Jahre.", "Dann bekommst du die Dividende, den Abschlag und dazu noch eine Steuer.", "Dann entgehen dir viele gute Firmen, die lieber wachsen."]},
+    {"say": "Auch Wachstum hat einen Haken. Es ist im Kurs meistens schon bezahlt, und eine einzige Enttäuschung reicht für einen tiefen Sturz."},
+    {"say": "Manche Firmen kaufen statt einer Dividende eigene Aktien zurück. Dann verteilt sich der Gewinn auf weniger Stücke, und jedes ist etwas mehr wert."},
+    {"say": "Hier siehst du die Dividende über die Jahre. Eine Treppe nach oben ist ein gutes Zeichen, ein Zickzack eher nicht.", "do": [{"open": {"window": "fundamental_chart", "instrument": "aktie"}}]},
+    {"task": "Jetzt du: Schau dir die Dividende einer Aktie über die Jahre an. Steigt sie, bleibt sie gleich, oder springt sie?", "until": {"opened": {"window": "fundamental_chart"}}, "hint": "Im Kennzahlen-Chart wählst du oben unter Kennzahlen die Dividende je Aktie aus."}
+  ],
+  "remember": "Wachstum bezahlt dich über den Kurs, Dividende aufs Konto. Und hinter einer auffällig hohen Rendite steckt meistens ein gefallener Kurs.",
+  "next": ["ruecksetzer/abschlag-und-split", "steuern/quellensteuer"],
+  "terms": ["Dividende", "Dividendenrendite", "Ausschüttungsquote", "Aktienrückkauf", "Dividendenabschlag"],
+  "asOf": "2026-12-30"
+}
