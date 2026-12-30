@@ -19,6 +19,16 @@ public interface TradePlans {
     /** Open a plan on an instrument with its first thesis; the underlying is resolved, never guessed. */
     TradePlan open(InstrumentRef underlyingInstrument, Thesis thesis, TradePlan.OpenedFrom from);
 
+    /**
+     * The same for a plan that says more from the start: product, prices, number of pieces.
+     *
+     * @param first what its first version holds besides the thesis; {@code null} for nothing
+     */
+    default TradePlan open(InstrumentRef underlyingInstrument, Thesis thesis, TradePlan.OpenedFrom from, PlanChange first) {
+        TradePlan opened = open(underlyingInstrument, thesis, from);
+        return first == null ? opened : revise(opened.id(), first, opened.current().reason());
+    }
+
     /** Append a version. A changed deadline, thesis or product always needs a reason. */
     TradePlan revise(PlanId id, PlanChange change, String reason);
 
