@@ -226,7 +226,7 @@ public final class DeskTools {
     }
 
     /** Runs on the JavaFX thread and waits for the result; tools are called from server threads. */
-    private static <T> T onFx(Callable<T> task) throws Exception {
+    static <T> T onFx(Callable<T> task) throws Exception {
         if (Platform.isFxApplicationThread()) return task.call();
         CompletableFuture<T> result = new CompletableFuture<>();
         Platform.runLater(() -> {

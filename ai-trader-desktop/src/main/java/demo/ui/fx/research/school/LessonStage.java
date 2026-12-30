@@ -1,0 +1,444 @@
+package demo.ui.fx.research.school;
+
+import com.aresstack.aitrader.analysis.drawing.ChartPoint;
+import com.aresstack.aitrader.analysis.drawing.ChartProjection;
+import com.aresstack.aitrader.analysis.drawing.Drawing;
+import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
+import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
+import com.aresstack.aitrader.analysis.indicator.IndicatorType;
+import com.aresstack.aitrader.application.briefing.SecurityForm;
+import com.aresstack.aitrader.application.school.ChartFigures;
+import com.aresstack.aitrader.application.workspace.CommandResult;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.school.Act;
+import com.aresstack.aitrader.domain.school.Goal;
+import com.aresstack.aitrader.domain.school.LessonStep;
+import demo.ui.fx.DemoMode;
+import demo.ui.fx.HistoricalChartView;
+import demo.ui.fx.chart.DrawingLayer;
+import demo.ui.fx.present.Move;
+import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.workspace.FxPerspectives;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * The windows a lesson works in: a perspective of its own, so that the user's windows stay as they are. It turns what a
+ * lesson does into the moves of a tour, remembers how every window was set, and puts everything back in the end. An
+ * instruction or a term is shown among the user's own windows; then only what is set for showing it goes back.
+ *
+ * <p>Everything here runs on the lesson's own thread and waits for the windows.</p>
+ */
+final class LessonStage {
+    static final String NAME = "Trading-Schule";
+    /** Under these names the school notes the lesson's perspective and the one the user came from. */
+    private static final String OWN = "stage", HOME = "stage.home";
+    /** What everybody knows and every provider has. */
+    private static final Map<Act.Example, String> USUAL = Map.of(
+            Act.Example.SHARE, "DE0007164600", Act.Example.US_SHARE, "US0378331005", Act.Example.INDEX, "DE0008469008");
+    private static final Map<Act.Example, String> DEMO = Map.of(
+            Act.Example.SHARE, "DEMOA1", Act.Example.US_SHARE, "DEMOU1", Act.Example.INDEX, "Demo-Index 12");
+    /** The colour of the frame an advisor points with, so that what is drawn reads as pointing too. */
+    private static final DrawingStyle STYLE = DrawingStyle.DEFAULT.withColour("#f5a623").withWidth(2);
+
+    private final SchoolStore store;
+    private final FxPerspectives perspectives;
+    private final Stagehand hands;
+    private final LessonGoals goals;
+    private final boolean separate;
+    /** What the steps themselves set, by window and setting. */
+    private final Map<PanelKind, Set<String>> script = new HashMap<>();
+    /** How the windows were set when the lesson first saw them, by their id. */
+    private final Map<String, Map<String, String>> before = new LinkedHashMap<>();
+    private final Map<Act.Draw, List<String>> drawn = new HashMap<>();
+    /** Puts an indicator back that was shown or hidden in a chart of the user's; on the JavaFX thread. */
+    private final List<Runnable> undo = new ArrayList<>();
+    private final Instrument worksWith;
+    private String home;
+    private String own;
+
+    /**
+     * @param separate whether the steps are shown in a perspective of their own
+     * @param steps    everything that will be shown, to know what is going to be set
+     */
+    LessonStage(SchoolStore store, FxPerspectives perspectives, Stagehand hands, LessonGoals goals, boolean separate, List<LessonStep> steps) {
+        this.store = store;
+        this.perspectives = perspectives;
+        this.hands = hands;
+        this.goals = goals;
+        this.separate = separate;
+        worksWith = Fx.call(() -> perspectives.active().focusSelection()).map(Selection::instrument).orElse(null);
+        for (LessonStep step : steps) {
+            if (step instanceof LessonStep.Say say) say.acts().forEach(this::note);
+            if (step instanceof LessonStep.Task task) {
+                task.shown().forEach(this::note);
+                if (task.goal() instanceof Goal.Setting goal) note(new Act.Put(goal.window(), goal.setting(), goal.value()));
+            }
+        }
+    }
+
+    private void note(Act act) {
+        if (act instanceof Act.Put put) kind(put.window()).ifPresent(kind -> script.computeIfAbsent(kind, some -> new HashSet<>()).add(put.setting().toLowerCase()));
+    }
+
+    static Optional<PanelKind> kind(String window) {
+        for (PanelKind kind : PanelKind.values()) if (kind.id().equalsIgnoreCase(window)) return Optional.of(kind);
+        return Optional.empty();
+    }
+
+    // ── Coming and going ───────────────────────────────────────
+
+    /** Opens the lesson's own perspective; what the user has open stays in theirs just as it is. */
+    void enter() {
+        if (!separate) return;
+        home = Fx.call(perspectives::activeId);
+        // Apart from the user's own: what a lesson shows does not come along into them.
+        CommandResult created = execute(new WorkspaceCommand.CreatePerspective(NAME, null, true));
+        if (!created.ok()) throw new IllegalStateException(created.message());
+        own = created.reference();
+        // Known to the next start of the program, should this one end in the middle of the lesson.
+        store.note(HOME, home);
+        store.note(OWN, own);
+        waitFor(own);
+    }
+
+    /** The lesson's perspective; null while the steps are shown among the user's own windows. */
+    String own() {
+        return own;
+    }
+
+    /** Comes back to the lesson's perspective when the user has been elsewhere. */
+    void comeBack() {
+        if (own == null || Fx.call(perspectives::activeId).equals(own)) return;
+        execute(new WorkspaceCommand.ActivatePerspective(own));
+        waitFor(own);
+    }
+
+    /** Whether the lesson's perspective is still there; the user may have closed it. */
+    boolean there() {
+        return own == null || open(own);
+    }
+
+    /** Puts everything back as it was and returns to where the user came from, or leaves them where they went. */
+    void leave() {
+        if (own == null) {
+            restore();
+            erase();
+            return;
+        }
+        try {
+            if (!open(own)) return;
+            String now = Fx.call(perspectives::activeId);
+            comeBack();
+            restore();
+            erase();
+            String back = !now.equals(own) ? now : home;
+            if (open(back)) {
+                execute(new WorkspaceCommand.ActivatePerspective(back));
+                waitFor(back);
+            }
+            execute(new WorkspaceCommand.ClosePerspective(own));
+        } finally {
+            store.note(OWN, null);
+            store.note(HOME, null);
+        }
+    }
+
+    /** Closes the perspective of a lesson the end of the program cut off. On the JavaFX thread. */
+    static void tidy(SchoolStore store, FxPerspectives perspectives) {
+        String own = store.noted(OWN, ""), home = store.noted(HOME, "");
+        if (own.isEmpty()) return;
+        store.note(OWN, null);
+        store.note(HOME, null);
+        List<String> open = perspectives.tabs().stream().map(FxPerspectives.Tab::id).toList();
+        if (!open.contains(own) || open.size() < 2) return;
+        if (own.equals(perspectives.activeId()) && open.contains(home)) perspectives.execute(new WorkspaceCommand.ActivatePerspective(home));
+        perspectives.execute(new WorkspaceCommand.ClosePerspective(own));
+    }
+
+    private boolean open(String perspective) {
+        return Fx.call(() -> perspectives.tabs().stream().anyMatch(tab -> tab.id().equals(perspective)));
+    }
+
+    private CommandResult execute(WorkspaceCommand command) {
+        try {
+            return Fx.call(() -> perspectives.execute(command)).get(20, TimeUnit.SECONDS);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("abgebrochen");
+        } catch (ExecutionException | TimeoutException failed) {
+            throw new IllegalStateException("Die Perspektive ließ sich nicht wechseln.", failed);
+        }
+    }
+
+    private void waitFor(String perspective) {
+        for (int i = 0; i < 100 && !Fx.call(() -> perspective.equals(perspectives.activeId())); i++) pause(50);
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("abgebrochen");
+        }
+    }
+
+    // ── As it was before ───────────────────────────────────────
+
+    /** Remembers how those windows are set that were not there the last time. Call it before something is changed. */
+    void look() {
+        List<PanelState> panels = Fx.call(() -> perspectives.active().state().panels());
+        for (PanelState panel : panels) {
+            if (before.containsKey(panel.panelId())) continue;
+            // Among the user's own windows only what the steps set is going to be put back.
+            Set<String> scripted = script.getOrDefault(panel.kind(), Set.of());
+            if (!separate && scripted.isEmpty()) continue;
+            Map<String, String> settings = new LinkedHashMap<>(hands.settings(panel.panelId()));
+            if (!separate) settings.keySet().removeIf(name -> !scripted.contains(name.toLowerCase()));
+            before.put(panel.panelId(), settings);
+        }
+    }
+
+    private void restore() {
+        List<String> windows = new ArrayList<>(before.keySet());
+        Collections.reverse(windows);
+        for (String window : windows) {
+            // Some settings can only be put back once others are.
+            for (int round = 0; round < 4 && restore(window); round++) pause(60);
+        }
+    }
+
+    /** @return whether something was changed */
+    private boolean restore(String window) {
+        PanelKind kind = Fx.call(() -> perspectives.active().state().panel(window).map(PanelState::kind).orElse(null));
+        if (kind == null) return false;
+        Map<String, String> is = hands.settings(window);
+        List<String> different = new ArrayList<>();
+        before.get(window).forEach((name, value) -> {
+            if (is.containsKey(name) && !is.get(name).equals(value)) different.add(name);
+        });
+        // Of switches that exclude each other the one that was on goes first and takes the others with it.
+        different.sort(java.util.Comparator.comparing(name -> before.get(window).get(name).equals("aus")));
+        boolean changed = false;
+        for (String name : different) {
+            String value = before.get(window).get(name);
+            List<String> options = hands.options(window, name);
+            // Setting a text is like typing it with Enter, and that may do more than the lesson ever did.
+            if (options.isEmpty() && !script.getOrDefault(kind, Set.of()).contains(name.toLowerCase())) continue;
+            try {
+                Set<String> shall = chosen(value, options), are = chosen(is.get(name), options);
+                if (!options.isEmpty() && (are.size() > 1 || shall.size() != 1)) {
+                    // A menu with several choices: each one is switched on its own.
+                    for (String option : options) if (shall.contains(option) != are.contains(option)) hands.set(window, name, option);
+                } else {
+                    hands.set(window, name, value);
+                }
+                changed = true;
+            } catch (IllegalArgumentException notToBeHadAnyMore) {
+                // e.g. a choice the window offers no longer
+            }
+        }
+        return changed;
+    }
+
+    private static Set<String> chosen(String value, List<String> options) {
+        if (options.contains(value)) return Set.of(value);
+        Set<String> chosen = new HashSet<>(List.of(value.split(", ")));
+        chosen.retainAll(options);
+        return chosen;
+    }
+
+    /** Takes away what the lesson has drawn and what the user has drawn because the lesson asked them to. */
+    private void erase() {
+        Set<String> ids = new HashSet<>(goals.practised());
+        drawn.values().forEach(ids::addAll);
+        Fx.run(() -> {
+            if (!ids.isEmpty()) goals.charts().forEach(chart -> chart.drawings().remove(ids));
+            // The lesson's own charts go with their perspective.
+            if (!separate) for (int i = undo.size() - 1; i >= 0; i--) undo.get(i).run();
+            undo.clear();
+        });
+    }
+
+    // ── What a lesson does ─────────────────────────────────────
+
+    /** What the tour does for an act. */
+    Move move(Act act) {
+        return switch (act) {
+            case Act.Open open -> Move.open(open.window(), security(open));
+            case Act.Close close -> Move.close(close.window());
+            case Act.Put put -> Move.set(put.window(), put.setting(), put.value());
+            case Act.Point point -> Move.point(point.window(), point.target(), point.table());
+            case Act.Select select -> Move.select(select.window(), select.row(), select.table());
+            case Act.Draw draw -> Move.run("In den Chart zeichnen", () -> {
+                draw(draw);
+                return null;
+            });
+            case Act.Indicator indicator -> Move.run("Den Indikator zeigen", () -> {
+                show(indicator);
+                return null;
+            });
+        };
+    }
+
+    /** Frames where the user can do a task; null when it names no place. */
+    Move place(LessonStep.Task task) {
+        Act.Point place = task.place();
+        if (task.goal() instanceof Goal.Setting setting && !setting.anyChange() && place != null && place.target().equals(setting.setting())) {
+            // Some choices have a button of their own beside the menu, as the time spans of a chart do.
+            Move own = Move.point(setting.window(), setting.value());
+            if (hands.missing(own).isEmpty()) return own;
+        }
+        return place == null ? null : move(place);
+    }
+
+    /** What the window shall show, as one would type it into the search; empty for whatever it shows by itself. */
+    private String security(Act.Open open) {
+        boolean bound = kind(open.window()).map(PanelKind::instrumentBound).orElse(false);
+        // Among the user's own windows the one that is there shows what the user works with.
+        if (!bound || !separate && open.example() == null) return "";
+        SecurityForm form = SecurityForm.of(worksWith);
+        String known = worksWith == null ? "" : !worksWith.isin().isEmpty() ? worksWith.isin() : worksWith.wkn();
+        boolean american = known.startsWith("US") || worksWith != null && worksWith.currency().equalsIgnoreCase("USD");
+        boolean fits = !known.isEmpty() && switch (open.example()) {
+            case null -> form == SecurityForm.STOCK || form == SecurityForm.INDEX;
+            case SHARE -> form == SecurityForm.STOCK && !american;
+            case US_SHARE -> form == SecurityForm.STOCK && american;
+            case INDEX -> form == SecurityForm.INDEX;
+        };
+        if (fits) return known;
+        return (DemoMode.active() ? DEMO : USUAL).get(open.example() == null ? Act.Example.SHARE : open.example());
+    }
+
+    /**
+     * Leaves the user something to do: what they shall open is closed, what they shall set stands otherwise, what they
+     * shall show is hidden. Among their own windows nothing is touched for that.
+     */
+    void prepare(Goal goal) {
+        // What was pointed at before has nothing to do with the task.
+        hands.unpoint();
+        if (own == null) return;
+        switch (goal) {
+            case Goal.Opened opened -> {
+                for (int i = 0; i < 5; i++) {
+                    Optional<String> window = hands.window(opened.window());
+                    if (window.isEmpty()) return;
+                    hands.close(window.get());
+                }
+            }
+            case Goal.Setting setting when !setting.anyChange() && goals.reached(setting) -> {
+                String window = hands.window(setting.window()).orElseThrow();
+                hands.options(window, setting.setting()).stream().filter(option -> !LessonGoals.same(option, setting.value()))
+                        .findFirst().ifPresent(other -> hands.set(window, setting.setting(), other));
+            }
+            case Goal.IndicatorShown indicator -> Fx.run(() -> goals.charts().forEach(chart ->
+                    LessonGoals.shown(chart, indicator.name()).ifPresent(spec -> chart.setIndicatorHidden(spec, true))));
+            case Goal.Selected selected -> hands.window(selected.window()).ifPresent(window -> hands.unselect(window, selected.table()));
+            case null, default -> {
+                // Something new has to appear, whatever is there already.
+            }
+        }
+    }
+
+    // ── In a chart ─────────────────────────────────────────────
+
+    private HistoricalChartView chart(String window) {
+        return hands.window(window).flatMap(hands::chart).orElseThrow(() -> new IllegalArgumentException("Es ist kein Chart zu sehen."));
+    }
+
+    private void show(Act.Indicator act) {
+        Fx.run(() -> {
+            HistoricalChartView chart = chart(act.window());
+            IndicatorType type = LessonGoals.indicator(act.name())
+                    .orElseThrow(() -> new IllegalArgumentException("Einen Indikator „" + act.name() + "“ gibt es nicht."));
+            List<IndicatorSpec> same = chart.indicators().stream().filter(spec -> spec.type() == type).toList();
+            if (act.show()) {
+                if (same.stream().anyMatch(spec -> !chart.isIndicatorHidden(spec))) return;
+                IndicatorSpec spec = same.isEmpty() ? new IndicatorSpec(type, Map.of()) : same.get(0);
+                chart.showIndicator(spec);
+                undo.add(() -> chart.setIndicatorHidden(spec, true));
+                return;
+            }
+            for (IndicatorSpec spec : same) {
+                if (chart.isIndicatorHidden(spec)) continue;
+                chart.setIndicatorHidden(spec, true);
+                undo.add(() -> chart.setIndicatorHidden(spec, false));
+            }
+        });
+    }
+
+    private void draw(Act.Draw act) {
+        Fx.run(() -> {
+            // Shown once more after going back, it is there already.
+            if (drawn.containsKey(act)) return;
+            HistoricalChartView chart = chart(act.window());
+            ChartProjection projection = chart.chart().projection();
+            ChartFigures.Place place = projection == null ? null : ChartFigures.find(act.figure(), chart.chart().visibleCandles()).orElse(null);
+            if (place == null) throw new IllegalArgumentException("In diesem Chart ist gerade kein Platz für „" + act.figure().word() + "“.");
+            List<Drawing> drawings = drawings(act, place, projection);
+            drawings.forEach(chart.drawings()::add);
+            drawn.put(act, drawings.stream().map(Drawing::id).toList());
+            chart.chart().refresh();
+        });
+    }
+
+    private static List<Drawing> drawings(Act.Draw act, ChartFigures.Place place, ChartProjection at) {
+        List<Drawing> drawings = new ArrayList<>();
+        double x = at.x(place.from().time()), y = at.y(place.from().price());
+        // Roughly: what does not fit to the right of its place moves to the left.
+        double wide = act.text().length() * 6.2;
+        switch (place.shape()) {
+            case LEVEL -> {
+                drawings.add(drawing("horizontal-line", List.of(point(place.from()))));
+                // Below a support and above everything else there are no candles in the way.
+                x = at.left() + 78;
+                y += act.figure() == Act.Figure.SUPPORT ? 14 : -5;
+            }
+            case LINE -> {
+                drawings.add(drawing("trend-line", List.of(point(place.from()), point(place.to()))).withAttribute("extend", "right"));
+                boolean rising = place.to().price() >= place.from().price();
+                x = (x + at.x(place.to().time())) / 2;
+                y = (y + at.y(place.to().price())) / 2 + (rising ? 26 : -18);
+            }
+            case CANDLE -> {
+                double bottom = at.y(place.to().price());
+                // The newest one lies at the edge; the frame is closed there too.
+                drawings.add(drawing("rectangle", List.of(at.point(x - 9, y - 8), at.point(Math.min(x + 9, at.right() - 2), bottom + 8))));
+                x -= wide / 2;
+                y = y - 15 > at.top() + 12 ? y - 15 : bottom + 22;
+            }
+        }
+        if (!act.text().isEmpty()) {
+            x = Math.max(at.left() + 4, Math.min(x, at.right() - wide - 6));
+            y = Math.max(at.top() + 12, Math.min(y, at.bottom() - 4));
+            drawings.add(drawing("text", List.of(at.point(x, y))).withAttribute("text", act.text()));
+        }
+        return drawings;
+    }
+
+    private static Drawing drawing(String tool, List<ChartPoint> anchors) {
+        return Drawing.create(tool, anchors, STYLE).withAttribute(DrawingLayer.AUTHOR, DrawingLayer.ADVISOR)
+                .withAttribute(DrawingLayer.PASSING, "true");
+    }
+
+    private static ChartPoint point(ChartFigures.Spot spot) {
+        return new ChartPoint(spot.time(), spot.price());
+    }
+}

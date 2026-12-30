@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="48" y1="220" x2="330" y2="220" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="16" y="26" font-size="15" font-weight="bold">Zehn Verluste hintereinander</text>
+  <polyline points="48,54.6 76.2,54.6 76.2,56.3 104.4,56.3 104.4,57.9 132.6,57.9 132.6,59.5 160.8,59.5 160.8,61.1 189,61.1 189,62.7 217.2,62.7 217.2,64.3 245.4,64.3 245.4,65.9 273.6,65.9 273.6,67.4 301.8,67.4 301.8,68.9 330,68.9 330,70.4" fill="none" stroke="#2f9e6e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="330" cy="70.4" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <text x="344" y="71.4" font-size="17" font-weight="bold">90 übrig</text>
+  <text x="344" y="90.4" font-size="15">1 % je Handel</text>
+  <polyline points="48,54.6 76.2,54.6 76.2,71.2 104.4,71.2 104.4,86 132.6,86 132.6,99.4 160.8,99.4 160.8,111.5 189,111.5 189,122.3 217.2,122.3 217.2,132.1 245.4,132.1 245.4,140.9 273.6,140.9 273.6,148.8 301.8,148.8 301.8,155.9 330,155.9 330,162.3" fill="none" stroke="#d0524f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="330" cy="162.3" r="5.5" fill="#d0524f" stroke="none"/>
+  <text x="344" y="163.3" font-size="17" font-weight="bold">35 übrig</text>
+  <text x="344" y="182.3" font-size="15">10 % je Handel</text>
+  <text x="40" y="59.6" font-size="15" text-anchor="end">100</text>
+  <text x="40" y="225" font-size="15" text-anchor="end">0</text>
+  <text x="48" y="242" font-size="14" text-anchor="middle">Start</text>
+  <text x="330" y="242" font-size="14" text-anchor="middle">nach zehn</text>
+</svg>

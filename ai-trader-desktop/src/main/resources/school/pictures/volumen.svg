@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <rect x="28" y="209.4" width="19" height="28.6" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="55" y="203.9" width="19" height="34.1" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="82" y="211.6" width="19" height="26.4" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="109" y="206.1" width="19" height="31.9" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="136" y="213.8" width="19" height="24.2" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="163" y="208.3" width="19" height="29.7" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="190" y="201.7" width="19" height="36.3" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="217" y="210.5" width="19" height="27.5" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="244" y="205" width="19" height="33" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="271" y="139" width="19" height="99" rx="2" fill-opacity="0.85" stroke="none"/>
+  <rect x="298" y="187.4" width="19" height="50.6" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="325" y="196.2" width="19" height="41.8" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="352" y="206.1" width="19" height="31.9" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="379" y="200.6" width="19" height="37.4" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="406" y="208.3" width="19" height="29.7" rx="2" fill-opacity="0.32" stroke="none"/>
+  <rect x="433" y="203.9" width="19" height="34.1" rx="2" fill-opacity="0.32" stroke="none"/>
+  <line x1="20" y1="238" x2="464" y2="238" stroke-width="1" stroke-opacity="0.4"/>
+  <line x1="20" y1="206" x2="464" y2="206" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="464" y="198" font-size="14" text-anchor="end">üblich</text>
+  <text x="297" y="150" font-size="14">das Dreifache</text>
+  <polyline points="28,30 36,29.9 44,31.9 52,35.8 60,40.1 68,43.8 76,45.5 84,47.6 92,48.8 100,48 107.8,49.3 115.6,53.2 123.3,55.8 131.1,57.4 138.9,57.6 146.7,59.6 154.4,60.7 162.2,63 170,66 177.8,65.7 185.6,69.3 193.3,70.5 201.1,72.6 208.9,74.1 216.7,79.9 224.4,84.9 232.2,89.5 240,92 248,96.2 256,102.3 264,109.4 272,116 280,124 287.1,119.7 294.3,119.2 301.4,116.7 308.6,116.6 315.7,113.3 322.9,109.2 330,104 337.5,103.5 345,103.5 352.5,101.9 360,100.7 367.5,98.3 375,95.7 382.5,93.3 390,88 397.2,83.9 404.4,81.7 411.7,79.7 418.9,79.3 426.1,78.2 433.3,76.7 440.6,74.5 447.8,68.2 455,66" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="40" y="24" font-size="14">Kurs</text>
+  <text x="20" y="194" font-size="14">Volumen</text>
+</svg>

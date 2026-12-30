@@ -9,6 +9,8 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.setup.access.AccessHint;
+import demo.ui.fx.setup.access.BrokerAccess;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -22,8 +24,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +54,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private final VBox empty = new VBox(10);
     private final Label heading = new Label();
     private final Label hint = new Label(WAITING_HINT);
+    /** The window waits for the connection; the login is one click away, right where the user looks. */
+    private final StackPane login = new StackPane(AccessHint.of(BrokerAccess.ID, ""));
     private final InstrumentTitle lead;
     /** The instrument by its name and the kind of window; the bar itself shows the code instead of the name. */
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
@@ -68,7 +74,10 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         hint.getStyleClass().add("placeholder");
         hint.setWrapText(true);
         hint.setMaxWidth(360);
-        empty.getChildren().addAll(heading, hint);
+        hint.setAlignment(Pos.CENTER);
+        hint.setTextAlignment(TextAlignment.CENTER);
+        login.setMaxWidth(Region.USE_PREF_SIZE);
+        empty.getChildren().addAll(heading, hint, login);
         empty.setAlignment(Pos.CENTER);
         empty.getStyleClass().add("instrument-empty-state");
         empty.setId("instrument-empty-" + state.panelId());
@@ -194,6 +203,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         heading.setText(waiting.map(reference -> reference.instrumentName()).orElse(""));
         heading.setVisible(waiting.isPresent());
         hint.setVisible(waiting.isPresent());
+        login.setVisible(waiting.isPresent());
     }
 
     /** The user opened the window; without an instrument to show, the next thing is to name one. */

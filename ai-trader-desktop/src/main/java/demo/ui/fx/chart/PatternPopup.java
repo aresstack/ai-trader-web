@@ -3,6 +3,9 @@ package demo.ui.fx.chart;
 import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternDirection;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
+import demo.ui.fx.research.evidence.StrictnessChoice;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -31,7 +34,8 @@ import java.util.function.Consumer;
 /**
  * Which patterns a chart recognises: a search field over the catalogue and three groups (chart
  * formations, candlestick patterns, trend), each with one box for the whole group and one box
- * per pattern. Every change is reported as the complete selection.
+ * per pattern. Every change is reported as the complete selection. How strictly patterns are
+ * recognised holds for the whole application and is changed here as well as in the settings.
  */
 public final class PatternPopup extends Popup {
     /** A zigzag over a base line: two tops and the level between them. */
@@ -51,6 +55,9 @@ public final class PatternPopup extends Popup {
     /** Shows all patterns while selected; switching it off takes them out of the chart, the ticks stay. */
     private final demo.ui.fx.ui.ToggleIconButton shown = new demo.ui.fx.ui.ToggleIconButton(
             demo.ui.fx.toolwindow.Icons.EYE, "Alle Muster im Chart aus- oder einblenden; die Auswahl bleibt");
+    /** Every single tolerance; only there when somebody can show them. */
+    private final IconButton tolerances = new IconButton(Icons.GEAR, "Toleranzen je Muster einstellen");
+    private Runnable onSettings;
     private boolean updating;
 
     public PatternPopup() {
@@ -101,7 +108,9 @@ public final class PatternPopup extends Popup {
                 Farbe: erwartete Richtung, grau ohne Richtung
                 Gestrichelt: offen · durchgezogen: bestätigt · blass: gescheitert
                 Linien erscheinen, wenn die Maus im Zeitraum des Musters steht; Klick aufs Symbol hält sie fest
-                Übereinstimmung: wie genau die Form dem Lehrbuchmuster entspricht, keine Trefferquote""");
+                Übereinstimmung: wie genau die Form dem Lehrbuchmuster entspricht
+                Trefferquote: wie oft der Kurs nach zehn Handelstagen so stand, wie das Muster es erwarten lässt,
+                in Klammern ohne Muster; gemessen an Tageskerzen""");
         reading.setShowDelay(javafx.util.Duration.millis(150));
         Tooltip.install(info, reading);
         HBox.setHgrow(filter, Priority.ALWAYS);
@@ -114,8 +123,27 @@ public final class PatternPopup extends Popup {
         });
         HBox states = new HBox(8, filter, lines, info);
         states.setAlignment(Pos.CENTER_LEFT);
-        content.getChildren().addAll(top, states, scroll);
+        StrictnessChoice strictness = StrictnessChoice.live();
+        strictness.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(strictness, Priority.ALWAYS);
+        tolerances.setId("pattern-tolerances");
+        tolerances.setVisible(false);
+        tolerances.setManaged(false);
+        tolerances.setOnAction(event -> {
+            hide();
+            onSettings.run();
+        });
+        HBox rules = new HBox(8, new Label("Strenge"), strictness, tolerances);
+        rules.setAlignment(Pos.CENTER_LEFT);
+        content.getChildren().addAll(top, states, rules, scroll);
         getContent().add(content);
+    }
+
+    /** What shows the settings of the recognition; null takes the button away. */
+    public void setOnSettings(Runnable handler) {
+        onSettings = handler;
+        tolerances.setVisible(handler != null);
+        tolerances.setManaged(handler != null);
     }
 
     public void setOnChange(Consumer<Set<PatternKind>> handler) {
@@ -185,7 +213,7 @@ public final class PatternPopup extends Popup {
         list.setDisable(hidden);
         search.setText("");
         rebuild();
-        demo.ui.fx.ui.Ui.showUnder(this, anchor, 340, 472);
+        demo.ui.fx.ui.Ui.showUnder(this, anchor, 340, 504);
         search.textField().requestFocus();
     }
 

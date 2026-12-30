@@ -172,6 +172,10 @@ Nach jedem Command gibt der Bus das Instrument des führenden Fensters an die ve
 Gruppe von Fenstern mehr, sondern die letzte Wahl in einer Liste. Ihr folgen auch alle Fenster mit Kette ohne Farbe, bis der
 Nutzer sich einem führenden Fenster zuwendet. Das Orderticket und die Finder hören weiter direkt auf A.
 
+**Andere Perspektive.** Beim Wechsel behält eine Farbe ihr Instrument. Führt drüben kein Fenster, kommt das Instrument mit, mit dem
+der Nutzer gerade gearbeitet hat. Aus einer abgetrennten Perspektive (`CreatePerspective(name, vorlage, apart)`, so läuft eine
+Lektion der Trading-Schule) kommt nichts mit, und ihre Farben gelten nur in ihr.
+
 **Regeln.** Verknüpft wird nur das Instrument samt Handelsplatz. Zeitraum und Intervall gehören jedem Chart selbst, deshalb
 kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 
@@ -887,7 +891,7 @@ Instanz, die aktive Kennung und persistiert debounced über `WorkspaceStore`
 (`~/.ai-trader/perspectives.json`, Schema 2). Inaktive Perspektiven bleiben samt Panels und
 Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 
-Commands: `CreatePerspective(name, templateId)`, `RenamePerspective`, `DuplicatePerspective`,
+Commands: `CreatePerspective(name, templateId, apart)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
 `MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
 Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine

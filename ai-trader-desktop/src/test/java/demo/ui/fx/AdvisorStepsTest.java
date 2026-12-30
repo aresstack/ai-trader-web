@@ -114,6 +114,7 @@ class AdvisorStepsTest {
         Node waiting = card();
         assertTrue(onFx(() -> waiting.lookup(".step-turn").isVisible()));
         desk.shot("steps-3");
+        // The desk comes with charts of its own: the one in front is meant.
         String chart = Stagehand.get().window("chart").orElseThrow();
         assertEquals(Optional.of("6 Monate"), Stagehand.get().value(chart, "Zeitraum"));
         Stagehand.get().set(chart, "Zeitraum", "1 Jahr");

@@ -25,6 +25,7 @@ import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.MarketSession;
+import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.time.LocalDate;
@@ -80,7 +81,7 @@ final class EventDesk implements CalendarReader {
     private final CalendarUpcomingEvents upcoming;
     private final LeadingMarkets markets;
     private final CalendarUpkeep upkeep;
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>(), connectionListeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean looking = new AtomicBoolean();
     private final AtomicLong asked = new AtomicLong();
     private long answered;
@@ -97,7 +98,7 @@ final class EventDesk implements CalendarReader {
         companies = new CompanyFinder(context.overview(), this::own, sources.isinOfTicker(), calendar.clock());
         history = new EarningsHistory(calendar, sources.reportDays(), sources.figures(), this::bars, worker, calendar.clock());
         upcoming = new CalendarUpcomingEvents(calendar, links, history);
-        markets = new LeadingMarkets(sources.leading(), worker, calendar.clock());
+        markets = new LeadingMarkets(sources.leading(), calendar.clock());
         upkeep = new CalendarUpkeep(calendar, worker,
                 (delay, task) -> CompletableFuture.delayedExecutor(delay.toMillis(), TimeUnit.MILLISECONDS, Runnable::run).execute(task));
         ownValues = new OwnValues(context, links, this::lookAtOwn);
@@ -109,8 +110,32 @@ final class EventDesk implements CalendarReader {
                 if (event instanceof IndexDirectory.Event.CompositionUpdated) later(() -> leadingIsins = leadingNow());
             });
         }
+        if (context.connection() != null) {
+            context.connection().stateProperty().addListener((observable, before, now) -> {
+                if (now == ConnectionController.State.CONNECTED) later(this::pricesCame);
+                connectionListeners.forEach(Runnable::run);
+            });
+        }
         later(() -> leadingIsins = leadingNow());
         lookAtOwn();
+    }
+
+    /** After the login there are prices: what was read without them is read again. */
+    private void pricesCame() {
+        companies.again();
+        markets.again();
+        history.again();
+    }
+
+    /** Whether the broker can be asked for prices and securities right now. */
+    boolean connected() {
+        return context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED;
+    }
+
+    /** Called on the FX thread when the connection comes or goes. */
+    AutoCloseable onConnection(Runnable listener) {
+        connectionListeners.add(listener);
+        return () -> connectionListeners.remove(listener);
     }
 
     /** Depot, watchlists or what is known about a product changed; many such calls at a time are one look. */
@@ -159,12 +184,17 @@ final class EventDesk implements CalendarReader {
     private List<DailyBar> bars(EventSubject subject, MarketSession market, int sessions) {
         DailyHistory prices = sources.history().get();
         if (prices == null) return List.of();
-        String isin = subject.isin();
-        if (isin.isEmpty()) isin = Optional.ofNullable(sources.isinOfTicker().apply(subject.symbol())).orElse("");
-        if (isin.isEmpty()) isin = companies.find(subject).map(Instrument::isin).orElse("");
+        String isin = isin(subject);
         if (isin.isEmpty()) return List.of();
         HomeMarket home = MarketSession.XETRA.zone().equals(market.zone()) ? HomeMarket.GERMANY : HomeMarket.US;
         return prices.series(isin, subject.display(), home, sessions).map(DailySeries::bars).orElse(List.of());
+    }
+
+    /** ISIN of a company the sources name by its ticker only; empty when nobody knows it. May ask the broker. */
+    String isin(EventSubject subject) {
+        String isin = subject.isin();
+        if (isin.isEmpty()) isin = Optional.ofNullable(sources.isinOfTicker().apply(subject.symbol())).orElse("");
+        return isin.isEmpty() ? companies.find(subject).map(Instrument::isin).orElse("") : isin;
     }
 
     DesktopContext context() {

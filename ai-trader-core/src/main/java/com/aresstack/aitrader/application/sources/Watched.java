@@ -19,9 +19,12 @@ import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.HouseComparison;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
@@ -60,6 +63,8 @@ public final class Watched {
     public static final String RATES = "Zinssätze";
     public static final String FACTS = "Schätzungen und Termine";
     public static final String RATINGS = "Analystenbewertungen";
+    public static final String REPORTS = "Begründungen der Analysten";
+    public static final String HOUSES = "Trefferquoten der Analysten";
     public static final String FIGURES = "Geschäftszahlen";
     public static final String FORECAST = "Bilanzprognose";
     public static final String EVENTS = "Termine";
@@ -256,6 +261,41 @@ public final class Watched {
                 return snapshot;
             }
 
+            @Override public AnalystReport collectReport(String isin, AnalystRating rating) {
+                return told(REPORTS, () -> port.collectReport(isin, rating), report -> 1);
+            }
+
+            @Override public HouseComparison compareHouses(String isin, AnalystRating rating) {
+                return told(HOUSES, () -> port.compareHouses(isin, rating), comparison -> comparison.houses().size());
+            }
+
+            /** Pages of the customer area that are read one by one; a call without a page says nothing about the source. */
+            private <T> T told(String part, Supplier<T> read, ToIntFunction<T> found) {
+                long start = System.nanoTime();
+                T answer;
+                try {
+                    answer = read.get();
+                } catch (NotCovered nothing) {
+                    throw nothing;
+                } catch (RuntimeException failure) {
+                    // Without a login nothing was asked, and the register knows that already.
+                    if (!(failure instanceof SourceTrouble trouble) || trouble.asked()) {
+                        sources.failed(customer, part, failure.getMessage(), failure instanceof SourceTrouble known ? known.help() : null,
+                                Duration.ofNanos(System.nanoTime() - start));
+                    }
+                    throw failure;
+                }
+                Duration took = Duration.ofNanos(System.nanoTime() - start);
+                int items = found.applyAsInt(answer);
+                if (items > 0) sources.answered(customer, part, items, took);
+                else sources.failed(customer, part, "Seite nicht erkannt; Einzelheiten stehen im Protokoll", null, took);
+                return answer;
+            }
+
+            @Override public Duration pause() {
+                return port.pause();
+            }
+
             @Override public boolean authenticated() {
                 return port.authenticated();
             }
@@ -266,6 +306,14 @@ public final class Watched {
 
             @Override public boolean incomplete(SecurityFundamentals snapshot) {
                 return port.incomplete(snapshot);
+            }
+
+            @Override public boolean mayHoldMore(SecurityFundamentals snapshot) {
+                return port.mayHoldMore(snapshot);
+            }
+
+            @Override public boolean mayHoldMore(AnalystOpinions snapshot) {
+                return port.mayHoldMore(snapshot);
             }
 
             @Override public Optional<Instant> authenticatedSince() {

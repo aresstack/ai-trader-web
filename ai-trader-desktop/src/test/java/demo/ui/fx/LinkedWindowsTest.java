@@ -109,7 +109,10 @@ class LinkedWindowsTest {
 
     @Test void anAdvisorReadsAndSetsChainAndInstrument() throws Exception {
         start();
-        String linked = of(PanelKind.CHART), chart = Stagehand.get().open("chart", BANK);
+        String linked = of(PanelKind.CHART);
+        Stagehand.get().select("watchlist", CHEMISTRY, "");
+        await("a row chosen in the user's place reaches the linked windows as a click on it does", () -> CHEMISTRY.equals(shown(linked)));
+        String chart = Stagehand.get().open("chart", BANK);
         String list = desk.call("view_list", Map.of());
         assertTrue(list.contains(chart + " · chart · Chart · " + BANK + " · unverknüpft"), list);
         assertTrue(list.contains(linked + " · chart · Chart · " + BANK + " · verknüpft mit dem aktiven Fenster"), list);

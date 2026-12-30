@@ -8,7 +8,7 @@
     {"say": "Leg für jeden Handel einen Höchstverlust fest, am besten als Anteil deines Kapitals. Eine verbreitete Faustregel ist ein Prozent."},
     {"say": "Unser Beispiel: Du hast zehntausend Euro. Ein Prozent davon sind hundert Euro, und mehr kostet dich ein einzelner Fehler nicht."},
     {"ask": "Du verlierst zehnmal hintereinander jedes Mal ein Prozent. Wie viel ist weg?", "choices": ["Knapp 10 Prozent", "Alles", "50 Prozent"], "right": 0, "because": ["Genau, 9,6 Prozent. Ärgerlich, aber du bist noch im Spiel.", "Dafür müsstest du viel mehr als ein Prozent riskiert haben.", "Das passiert, wenn du jedes Mal rund sieben Prozent riskierst."]},
-    {"say": "Mit zehn Prozent je Handel sieht das anders aus. Zehn Verluste hintereinander kosten dich dann fast zwei Drittel, und das holst du kaum wieder auf."},
+    {"say": "Mit zehn Prozent je Handel sieht das anders aus. Zehn Verluste hintereinander kosten dich dann fast zwei Drittel, und das holst du kaum wieder auf.", "picture": "zehn-verluste.svg"},
     {"say": "Fünf Verluste hintereinander kommen vor, auch bei guten Leuten. Wer nur jeden zweiten Handel gewinnt, erlebt das in hundert Versuchen fast immer einmal."},
     {"ask": "Du gewinnst sechs von zehn Trades. Kannst du trotzdem fünfmal hintereinander verlieren?", "choices": ["Ja, das passiert irgendwann", "Nein, dafür bin ich zu gut", "Nur mit Hebel"], "right": 0, "because": ["Richtig. In hundert Trades sieht das fast jeder zweite.", "Das ist der Moment, in dem es passiert.", "Der Hebel ändert die Größe der Verluste, nicht ihre Reihenfolge."]},
     {"say": "Damit das nicht im Eifer untergeht, legst du es einmal fest: höchster Verlust und höchster Einsatz je Handel. Im Programm heißt das Mein Handel, und die Fenster rechnen dann damit."},

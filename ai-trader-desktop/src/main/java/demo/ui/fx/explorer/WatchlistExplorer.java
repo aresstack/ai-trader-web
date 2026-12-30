@@ -21,6 +21,7 @@ import demo.ui.fx.InstrumentText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.export.ExportActions;
 import demo.ui.fx.informer.IndexWatchlistSupport;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ColumnMemory;
 import demo.ui.fx.ui.EmptyState;
@@ -386,6 +387,7 @@ public final class WatchlistExplorer implements ExplorerView {
             if (event.getCode() == KeyCode.DELETE) removeSelected();
             if (event.getCode() == KeyCode.ENTER) singleSelected().ifPresent(this::select);
         });
+        AdvisorMay.pick(table, () -> singleSelected().ifPresent(this::select));
         table.getColumns().setAll(columns.values());
         TableColumns fitted = TableColumns.of(table, new Layout()).fills(columns.get(QuoteColumn.NAME))
                 .always(of(QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT))
@@ -503,7 +505,7 @@ public final class WatchlistExplorer implements ExplorerView {
         up.setDisable(!single || sorted);
         down.setDisable(!single || sorted);
         MenuItem remove = item(single ? "Entfernen" : selected.size() + " Einträge entfernen", this::removeSelected);
-        ContextMenu menu = new ContextMenu(chart, order, new SeparatorMenuItem(), groupAssignment(selected),
+        ContextMenu menu = new ContextMenu(chart, order, demo.ui.fx.panel.InstrumentActions.place(), groupAssignment(selected),
                 up, down, new SeparatorMenuItem(), remove, new SeparatorMenuItem());
         menu.getItems().addAll(exportOptions());
         demo.ui.fx.panel.InstrumentActions.attach(context.research(), menu, () -> singleSelected().map(row -> {

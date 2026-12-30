@@ -5,9 +5,9 @@
   "advisor": "handel",
   "opening": "Eine Firma kann Milliarden einnehmen und trotzdem arm sein. Wir schauen, wo das Geld bleibt.",
   "steps": [
-    {"say": "Umsatz ist alles, was die Kunden bezahlt haben. Stell dir hundert Euro in der Kasse vor."},
-    {"say": "Davon gehen zuerst Ware und Material ab, dann Löhne, Miete, Werbung, Zinsen und Steuern. In unserem Beispiel bleiben am Ende zehn Euro, das ist der Gewinn."},
-    {"say": "Zehn von hundert sind zehn Prozent, und das nennt man die Marge. Sie sagt dir, wie viel von jedem Euro in der Firma hängen bleibt."},
+    {"say": "Umsatz ist alles, was die Kunden bezahlt haben. Stell dir hundert Euro in der Kasse vor.", "picture": "umsatz-gewinn.svg"},
+    {"say": "Davon gehen zuerst Ware und Material ab, dann Löhne, Miete, Werbung, Zinsen und Steuern. In unserem Beispiel bleiben am Ende zehn Euro, das ist der Gewinn.", "picture": "umsatz-gewinn.svg"},
+    {"say": "Zehn von hundert sind zehn Prozent, und das nennt man die Marge. Sie sagt dir, wie viel von jedem Euro in der Firma hängen bleibt.", "picture": "umsatz-gewinn.svg"},
     {"ask": "Firma Nord hat zweihundert Millionen Umsatz und zehn Millionen Gewinn, Firma Süd hundert Millionen Umsatz und zwanzig Millionen Gewinn. Wer hat die bessere Marge?", "choices": ["Firma Süd", "Firma Nord", "Beide gleich"], "right": 0, "because": ["Genau. Dort bleiben zwanzig von hundert Euro hängen, bei Firma Nord nur fünf.", "Sie ist größer, aber von hundert Euro bleiben ihr nur fünf.", "Teil den Gewinn durch den Umsatz, dann siehst du den Unterschied."]},
     {"say": "Wie hoch eine gute Marge ist, hängt von der Branche ab. Ein Supermarkt lebt von wenigen Cent je Euro, bei Software können es zwanzig und mehr sein."},
     {"say": "Wichtiger als die Höhe ist die Richtung. Fällt die Marge drei Jahre hintereinander, drücken entweder die Konkurrenz oder die Kosten."},

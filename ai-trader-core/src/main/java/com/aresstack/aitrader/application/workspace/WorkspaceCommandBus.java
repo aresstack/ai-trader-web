@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -50,6 +51,8 @@ public final class WorkspaceCommandBus implements CommandBus {
     private volatile CentralWindows.Area lastArea;
     /** The central window the user worked in last, by perspective id. */
     private final Map<String, String> lastWindow = new ConcurrentHashMap<>();
+    /** The ids of the perspectives that keep their instruments to themselves, see {@link CreatePerspective}. */
+    private final Set<String> apart = ConcurrentHashMap.newKeySet();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
     private final WayBack wayBack;
 
@@ -201,6 +204,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             });
             case CreatePerspective create -> {
                 String id = perspectives.create(create.name(), create.templateId());
+                if (create.apart()) apart.add(id);
+                else apart.remove(id);
                 perspectives.activate(id);
                 yield CommandResult.ok(workspace().state(), id);
             }
@@ -359,7 +364,7 @@ public final class WorkspaceCommandBus implements CommandBus {
      * @param picked the user just picked an instrument in a list: the followers show it, whichever window led
      */
     private void followFocus(Workspace workspace, boolean picked) {
-        java.util.Set<String> waiting = perspectives.pendingSelections(workspace.state().perspectiveId()).keySet();
+        Set<String> waiting = perspectives.pendingSelections(workspace.state().perspectiveId()).keySet();
         Selection selection;
         long sequence;
         // One step: of two commands at a time the one that saw the newer state also has the newer claim.
@@ -374,19 +379,22 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /**
      * The user changes the perspective: a colour goes on showing what it showed, and where no window leads,
-     * the instrument in focus comes along.
+     * the instrument in focus comes along. Nothing comes along from a perspective that is apart.
      */
     private void takeAlong(Workspace from, Workspace to) {
         WorkspaceState left = from.state();
-        for (ColourGroup colour : ColourGroup.values()) {
-            if (left.panelsInGroup(colour.id()).isEmpty() || to.state().panelsInGroup(colour.id()).isEmpty()) continue;
-            left.selection(colour.id()).ifPresent(selection -> showInColour(to, colour, selection));
+        String id = to.state().perspectiveId();
+        boolean stays = apart.contains(left.perspectiveId());
+        if (!stays && !apart.contains(id)) {
+            for (ColourGroup colour : ColourGroup.values()) {
+                if (left.panelsInGroup(colour.id()).isEmpty() || to.state().panelsInGroup(colour.id()).isEmpty()) continue;
+                left.selection(colour.id()).ifPresent(selection -> showInColour(to, colour, selection));
+            }
         }
         // First what the perspective shows by itself, so that the instrument brought along is the newer one.
         followFocus(to, false);
         WorkspaceState entered = to.state();
-        String id = entered.perspectiveId();
-        if (activeWindows.leader(entered, perspectives.pendingSelections(id).keySet()).isPresent()) return;
+        if (stays || activeWindows.leader(entered, perspectives.pendingSelections(id).keySet()).isPresent()) return;
         Selection brought = activeWindows.inFocus(left).orElse(null);
         if (brought == null) return;
         if (!brought.equals(entered.selection(WorkspaceState.FOCUS_GROUP).orElse(null))) {
@@ -409,11 +417,17 @@ public final class WorkspaceCommandBus implements CommandBus {
         for (ColourGroup colour : ColourGroup.values()) {
             Selection selection = state.selection(colour.id()).orElse(null);
             if (selection == null || selection.equals(before.get(colour.id()))) continue;
-            for (String id : perspectives.ids()) {
-                perspectives.workspace(id).filter(other -> other != changed
-                        && !other.state().panelsInGroup(colour.id()).isEmpty()).ifPresent(other -> showInColour(other, colour, selection));
+            for (Workspace other : others(changed)) {
+                if (!other.state().panelsInGroup(colour.id()).isEmpty()) showInColour(other, colour, selection);
             }
         }
+    }
+
+    /** The other perspectives in which a colour means the same as in the given one. */
+    private List<Workspace> others(Workspace shown) {
+        if (apart.contains(shown.state().perspectiveId())) return List.of();
+        return perspectives.ids().stream().filter(id -> !apart.contains(id)).flatMap(id -> perspectives.workspace(id).stream())
+                .filter(other -> other != shown).toList();
     }
 
     /** A window or a perspective that comes back shows what its colour shows in the other perspectives by now. */
@@ -449,7 +463,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         List<Workspace> result = new ArrayList<>();
         Workspace shown = workspace();
         result.add(shown);
-        for (String id : perspectives.ids()) perspectives.workspace(id).filter(other -> other != shown).ifPresent(result::add);
+        result.addAll(others(shown));
         result.removeIf(workspace -> workspace.state().panelsInGroup(colour.id()).stream()
                 .allMatch(panel -> panel.panelId().equals(exceptPanelId)));
         return result;

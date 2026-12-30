@@ -323,8 +323,17 @@ public sealed interface WorkspaceCommand {
 
     // ── Perspectives ───────────────────────────────────────────
 
-    /** Open a new perspective from a template id (built-in or an open perspective) or blank. */
-    record CreatePerspective(String name, String templateId) implements WorkspaceCommand { }
+    /**
+     * Open a new perspective from a template id (built-in or an open perspective) or blank.
+     *
+     * @param apart what its windows show stays in it, for windows that are not the user's own such as those of a
+     *              lesson: neither its instrument in focus nor its colours reach the other perspectives
+     */
+    record CreatePerspective(String name, String templateId, boolean apart) implements WorkspaceCommand {
+        public CreatePerspective(String name, String templateId) {
+            this(name, templateId, false);
+        }
+    }
 
     record RenamePerspective(String perspectiveId, String name) implements WorkspaceCommand { }
 

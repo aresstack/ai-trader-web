@@ -255,6 +255,20 @@ final class Look {
         if (value != null) setting.check(value);
     }
 
+    /** Every setting by its name with what it stands on, in the order of the window. */
+    Map<String, String> values() {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (Presentable.Choice choice : choices) values.put(choice.name(), choice.value());
+        for (Setting setting : settings()) values.putIfAbsent(setting.name(), setting.value());
+        return values;
+    }
+
+    /** What a setting can be set to; empty for a field to type into and for a setting that is not there. */
+    List<String> optionsOf(String settingName) {
+        return choices.stream().filter(choice -> choice.name().equalsIgnoreCase(settingName.strip())).map(Presentable.Choice::options).findFirst()
+                .or(() -> reader.setting(settingName).map(Setting::options)).orElse(List.of());
+    }
+
     /** What a setting stands on, or null when the window has none of that name. */
     String valueOf(String settingName) {
         return choices.stream().filter(choice -> choice.name().equalsIgnoreCase(settingName.strip())).map(Presentable.Choice::value).findFirst()
@@ -329,8 +343,17 @@ final class Look {
 
     /** What the selected row of a table says; empty while none is selected. */
     Optional<String> selected(String table) {
+        return selectedRow(table).map(row -> String.join(" | ", row.texts()));
+    }
+
+    /** The selected row of a table; empty while none is selected. */
+    Optional<Stagehand.Selected> selectedRow(String table) {
         return grids(table).stream().filter(grid -> grid.selected() >= 0 && grid.selected() < grid.rows()).findFirst()
-                .map(grid -> String.join(" | ", grid.row(grid.selected())));
+                .map(grid -> new Stagehand.Selected(grid.selected() + 1, grid.row(grid.selected())));
+    }
+
+    void unselect(String table) {
+        grids(table).forEach(Grid::unselect);
     }
 
     /**

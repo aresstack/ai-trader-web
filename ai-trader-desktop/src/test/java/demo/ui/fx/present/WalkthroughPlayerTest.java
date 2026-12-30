@@ -77,9 +77,9 @@ class WalkthroughPlayerTest {
                 Step.of("Öffne die Nachrichten.").until(Until.opened("news")),
                 Step.of("Fertig.").until(Until.click())));
         assertEquals(List.of(), tour.problems());
-        // The desk comes with a chart of its own; the steps mean the one they opened.
-        String chart = hands.window("chart").orElseThrow();
         hands.close("news");
+        // The desk comes with charts of its own: the one the tour opens is meant.
+        String chart = hands.open("chart", "Demo Bank AG");
         hands.set(chart, "Zeitraum", "3 Monate");
 
         WalkthroughPlayer player = new WalkthroughPlayer(tour, said)

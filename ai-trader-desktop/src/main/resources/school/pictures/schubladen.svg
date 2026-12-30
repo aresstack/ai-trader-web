@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <rect x="70" y="14" width="340" height="242" rx="8" fill="none" stroke-width="2.5"/>
+  <rect x="80" y="24" width="320" height="68" rx="5" fill="#2f9e6e" fill-opacity="0.22" stroke="none"/>
+  <rect x="80" y="24" width="320" height="68" rx="5" fill="none" stroke-width="1.5" stroke-opacity="0.6"/>
+  <circle cx="106" cy="58" r="6" stroke="none"/>
+  <text x="130" y="54" font-size="17" font-weight="bold">vorübergehend</text>
+  <text x="130" y="75" font-size="15">heilt meist von selbst</text>
+  <rect x="80" y="100" width="320" height="68" rx="5" fill="#d98a2b" fill-opacity="0.22" stroke="none"/>
+  <rect x="80" y="100" width="320" height="68" rx="5" fill="none" stroke-width="1.5" stroke-opacity="0.6"/>
+  <circle cx="106" cy="134" r="6" stroke="none"/>
+  <text x="130" y="130" font-size="17" font-weight="bold">reparierbar</text>
+  <text x="130" y="151" font-size="15">braucht viele Monate</text>
+  <rect x="80" y="176" width="320" height="68" rx="5" fill="#d0524f" fill-opacity="0.22" stroke="none"/>
+  <rect x="80" y="176" width="320" height="68" rx="5" fill="none" stroke-width="1.5" stroke-opacity="0.6"/>
+  <circle cx="106" cy="210" r="6" stroke="none"/>
+  <text x="130" y="206" font-size="17" font-weight="bold">kaputt</text>
+  <text x="130" y="227" font-size="15">heilt nicht mehr</text>
+</svg>

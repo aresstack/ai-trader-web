@@ -15,12 +15,14 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -65,6 +67,10 @@ public final class EarningsHistory {
     private final Clock clock;
     private final Map<String, EarningsRecord> known = new HashMap<>();
     private final LinkedHashMap<String, EventSubject> waiting = new LinkedHashMap<>();
+    /** Read before the sources got better, see {@link #again}. */
+    private final Set<String> stale = new HashSet<>();
+    /** Counts the calls of {@link #again}: what was being read meanwhile may have missed the better source. */
+    private int times;
     private boolean running;
     private final List<Consumer<EventSubject>> listeners = new CopyOnWriteArrayList<>();
 
@@ -85,9 +91,15 @@ public final class EarningsHistory {
         return subject.isin().isEmpty() ? subject.symbol() : subject.isin();
     }
 
+    /** What a company is kept under: a US share by its ticker as well, because half of the sources know nothing else of it. */
+    private static List<String> names(EventSubject subject) {
+        boolean both = subject.isin().startsWith("US") && !subject.symbol().isEmpty();
+        return both ? List.of(subject.isin(), subject.symbol()) : List.of(key(subject));
+    }
+
     /** What has been read already; never blocks and never starts anything. */
     public synchronized Optional<EarningsRecord> known(EventSubject subject) {
-        return Optional.ofNullable(known.get(key(subject)));
+        return names(subject).stream().map(known::get).filter(Objects::nonNull).findFirst();
     }
 
     /** The usual move as far as it is known at once. */
@@ -104,8 +116,11 @@ public final class EarningsHistory {
         if (subject == null || !subject.company()) return;
         synchronized (this) {
             String key = key(subject);
-            EarningsRecord record = known.get(key);
-            if (record != null && clock.instant().isBefore(record.readAt().plus(record.gap().isEmpty() ? FRESH : RETRY))) return;
+            EarningsRecord record = known(subject).orElse(null);
+            // With its ticker a company is found in more sources than by its ISIN alone.
+            boolean better = record != null && !record.gap().isEmpty() && record.subject().symbol().isEmpty() && !subject.symbol().isEmpty();
+            if (record != null && !better && names(subject).stream().noneMatch(stale::contains)
+                    && clock.instant().isBefore(record.readAt().plus(record.gap().isEmpty() ? FRESH : RETRY))) return;
             waiting.remove(key);
             waiting.put(key, subject);
             if (running) return;
@@ -118,6 +133,20 @@ public final class EarningsHistory {
                 running = false;
             }
         }
+    }
+
+    /**
+     * The sources can give more than before, for instance prices after the login: what came back with a gap is read
+     * again now, everything else the next time it is asked for.
+     */
+    public void again() {
+        List<EventSubject> gaps;
+        synchronized (this) {
+            times++;
+            stale.addAll(known.keySet());
+            gaps = known.values().stream().distinct().filter(record -> !record.gap().isEmpty()).map(EarningsRecord::subject).toList();
+        }
+        gaps.forEach(this::request);
     }
 
     private void work() {
@@ -133,13 +162,18 @@ public final class EarningsHistory {
             try {
                 read(subject);
             } catch (RuntimeException | LinkageError failure) {
-                keep(new EarningsRecord(subject, List.of(), "Die früheren Berichte ließen sich gerade nicht laden.", clock.instant()));
+                keep(new EarningsRecord(subject, List.of(), "Die früheren Berichte ließen sich gerade nicht laden.", clock.instant()), times());
             }
         }
     }
 
+    private synchronized int times() {
+        return times;
+    }
+
     /** Reads a company now. Blocking; for a worker thread. */
     public EarningsRecord read(EventSubject subject) {
+        int started = times();
         LocalDate today = LocalDate.now(clock.withZone(GermanMoment.ZONE));
         List<CalendarEntry> entries = calendar.eventsOf(subject).stream().filter(entry -> entry.kind() == EventKind.EARNINGS_RELEASE && entry.timing().dated()).toList();
         MarketSession market = german(subject, entries) ? MarketSession.XETRA : MarketSession.US_EQUITIES;
@@ -171,7 +205,7 @@ public final class EarningsHistory {
                     reaction != null && reaction.twoDays(), release.link()));
         }
         EarningsRecord record = new EarningsRecord(subject, reports, gap(reports, bars), clock.instant());
-        keep(record);
+        keep(record, started);
         return record;
     }
 
@@ -231,11 +265,15 @@ public final class EarningsHistory {
         }
     }
 
-    private void keep(EarningsRecord record) {
+    private void keep(EarningsRecord record, int started) {
         synchronized (this) {
-            String key = key(record.subject());
-            known.put(key, record);
-            waiting.remove(key);
+            for (String name : names(record.subject())) {
+                known.put(name, record);
+                if (started == times) stale.remove(name);
+                else stale.add(name);
+            }
+            // A gap that a better source may have closed in the meantime is read once more right away.
+            if (started == times || record.gap().isEmpty()) waiting.remove(key(record.subject()));
         }
         for (Consumer<EventSubject> listener : listeners) {
             try {

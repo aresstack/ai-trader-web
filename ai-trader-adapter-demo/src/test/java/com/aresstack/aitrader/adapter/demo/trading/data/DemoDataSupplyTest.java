@@ -51,7 +51,7 @@ class DemoDataSupplyTest {
         Instrument product = data.instrument(InstrumentRef.ofWkn("demo01", "")).orElseThrow();
         assertEquals("DEMO-DC1", product.id());
         List<Listing> listings = data.listings(TradingFixtures.UNDERLYING);
-        assertEquals(List.of("XETRA", DemoMarket.DELAYED_VENUE, DemoMarket.QUIET_VENUE), listings.stream().map(Listing::exchangeId).toList());
+        assertEquals(List.of("XETRA", DemoMarket.DELAYED_VENUE, DemoMarket.QUIET_VENUE, DemoMarket.EVENING_VENUE, DemoMarket.DIRECT_VENUE), listings.stream().map(Listing::exchangeId).toList());
         assertEquals(TradingFixtures.UNDERLYING_LISTING.id(), listings.get(0).id());
         assertTrue(data.instrument(InstrumentRef.ofWkn("NOPE99", "")).isEmpty());
     }

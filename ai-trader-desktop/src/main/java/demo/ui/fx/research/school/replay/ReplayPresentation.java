@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 import static com.aresstack.aitrader.domain.replay.ReplayWords.price;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.signed;
@@ -41,10 +42,15 @@ final class ReplayPresentation implements Presentable {
         if (!Double.isNaN(seen.level())) add(items, Place.LEVEL, "Das alte Hoch bei " + price(seen.level()));
         if (!Double.isNaN(seen.stop())) add(items, Place.STOP, "Der Stopp bei " + price(seen.stop()));
         if (!Double.isNaN(seen.target())) add(items, Place.TARGET, "Das Ziel bei " + price(seen.target()));
-        if (seen.position() != null) add(items, Place.ENTRY, "Der Kauf bei " + price(seen.position().entry()));
+        boolean warrants = !seen.offers().isEmpty();
+        if (warrants) {
+            add(items, Place.STRIKES, "Die Basispreise: " + seen.offers().stream().map(offer -> offer.name() + " bei " + Math.round(offer.strike())).collect(Collectors.joining(", ")));
+        }
+        if (seen.position() != null) add(items, Place.ENTRY, "Der Kauf" + (warrants ? ", Kurs der Aktie " : " bei ") + price(seen.position().entry()));
         if (seen.over() && chart.until() >= seen.reveal().result().exitDay() && seen.reveal().result().bought()) {
             ReplayResult result = seen.reveal().result();
-            add(items, Place.EXIT, "Der Verkauf bei " + price(result.exit()) + ", " + signed(result.percent()));
+            add(items, Place.EXIT, warrants ? "Der Verkauf, Kurs der Aktie " + price(result.exit()) + ", der Schein brachte " + signed(result.percent())
+                    : "Der Verkauf bei " + price(result.exit()) + ", " + signed(result.percent()));
         }
         add(items, Place.PATTERN, "Das Muster, um das es ging");
         add(items, Place.FUTURE, "Die Tage, die noch kommen; ihre Kurse sind verdeckt");

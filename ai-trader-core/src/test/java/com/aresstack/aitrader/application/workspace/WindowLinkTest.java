@@ -366,6 +366,33 @@ class WindowLinkTest {
         assertTrue(bus.instrumentOf(BLUE, here).isEmpty(), "no other window has the colour any more");
     }
 
+    @Test void whatIsShownApartStaysThere() {
+        start();
+        String mine = perspectives.activeId();
+        String linked = run(OpenPanel.fresh(PanelKind.CHART)).reference();
+        run(SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, sap, sapEtr));
+        String lesson = run(new CreatePerspective("Lektion", null, true)).reference();
+        assertEquals("SAP", shown(of(PanelKind.COMPANY)), "it starts with what the user works with");
+        String there = chart(eon, eonEtr);
+        run(new ActivatePerspective(mine));
+        assertEquals("SAP", shown(linked), "the user's own windows stay as they were");
+
+        String here = chart(bmw, bmwEtr);
+        run(new LinkPanel(here, YELLOW.id()));
+        run(new ActivatePerspective(lesson));
+        assertTrue(bus.instrumentOf(YELLOW, there).isEmpty(), "every colour is free there");
+        run(new LinkPanel(there, YELLOW.id()));
+        run(AssignInstrument.of(there, sap, sapEtr));
+        run(new ActivatePerspective(mine));
+        assertEquals("BMW", shown(here));
+        run(AssignInstrument.of(here, eon, eonEtr));
+        run(new ActivatePerspective(lesson));
+        assertEquals("SAP", shown(there));
+        run(new ActivatePerspective(mine));
+        run(new ClosePerspective(lesson));
+        assertEquals("EOAN", shown(here));
+    }
+
     // ── Closed and brought back ────────────────────────────────
 
     @Test void aWindowBroughtBackHasTheLinkItHad() {

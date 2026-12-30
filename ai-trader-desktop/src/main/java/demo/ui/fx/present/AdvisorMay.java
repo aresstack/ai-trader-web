@@ -3,6 +3,7 @@ package demo.ui.fx.present;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Control;
 import javafx.scene.control.MenuItem;
 
 import java.util.List;
@@ -19,11 +20,14 @@ import java.util.function.Supplier;
  *
  * <p>With {@link #open} a window names the menu behind a button, so that an advisor can say what is in it and
  * open it to show an entry. With {@link #choose} the menu holds one choice, which an advisor also reads and sets.</p>
+ *
+ * <p>With {@link #pick} a list says what one click on a row does besides selecting it.</p>
  */
 public final class AdvisorMay {
     private static final String PRESS = "aitrader.advisor.may-press";
     private static final String MENU = "aitrader.advisor.opens-menu";
     private static final String CHOICE = "aitrader.advisor.chooses";
+    private static final String PICK = "aitrader.advisor.picks";
 
     private AdvisorMay() {
     }
@@ -52,6 +56,19 @@ public final class AdvisorMay {
     public static <B extends ButtonBase> B choose(B button, Supplier<List<MenuItem>> entries) {
         button.getProperties().put(CHOICE, Boolean.TRUE);
         return open(button, entries);
+    }
+
+    /**
+     * What one click on a row of this list does when the selection alone does not bring it about, e.g. handing the
+     * security to the linked windows. It is done after an advisor or a lesson has selected a row.
+     */
+    public static void pick(Control list, Runnable does) {
+        list.getProperties().put(PICK, does);
+    }
+
+    /** A row of this list was selected in the user's place. */
+    static void picked(Control list) {
+        if (list.hasProperties() && list.getProperties().get(PICK) instanceof Runnable does) does.run();
     }
 
     /** The menu in which something is chosen as it would stand there now, or null for any other control. */
