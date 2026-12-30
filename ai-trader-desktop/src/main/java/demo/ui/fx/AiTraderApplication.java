@@ -225,7 +225,14 @@ public final class AiTraderApplication extends Application {
                     () -> accountOverview.bankAccountProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
         }
         practice.attach(new com.aresstack.aitrader.application.practice.DeskPracticeMarket(trading.data(), trading.costs(), trading.derivatives(),
-                TradingDeskAssembly.dividends(securityInfo, rates), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
+                () -> research == null ? com.aresstack.aitrader.application.product.ProductLinks.none()
+                        : research.findOr(com.aresstack.aitrader.application.product.ProductLinks.class, com.aresstack.aitrader.application.product.ProductLinks.none()),
+                rates, TradingDeskAssembly.dividends(securityInfo, rates), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
+        // Nothing is known before the login: what the practice account looked for in vain, it looks for again then.
+        rates.onChange(practice::lookAgain);
+        connection.stateProperty().addListener((observable, before, state) -> {
+            if (state == ConnectionController.State.CONNECTED) practice.lookAgain();
+        });
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
                 sources.orderCapabilities(), liveTrading(sources, worker), ownOrders, trades, indicatorProfiles,
@@ -261,6 +268,8 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.trading.TradingActions.install(context, fxPerspectives::active);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
+        // Their members, and those of every other index, are read again every week without anybody asking.
+        if (!demoMode) demo.ui.fx.informer.MarketDataUpdates.keepCurrent(context);
         // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
         // Before the windows are built: the advisor window shows the conversations kept from earlier runs.
         if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
@@ -284,6 +293,8 @@ public final class AiTraderApplication extends Application {
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         // A window that needs a setting opens the page it is on.
         research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
+        research.find(com.aresstack.aitrader.application.search.ProgramSearch.class).ifPresent(search -> search.register("settings", 400,
+                () -> settingsPages.entries(page -> settingsWindow.show(stage, page))));
         accesses.openWith((owner, id) -> settingsWindow.show(owner, "access/access-" + id));
         research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
             settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());

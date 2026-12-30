@@ -6,6 +6,9 @@ import com.aresstack.aitrader.adapter.sec.SecHttp;
 import com.aresstack.aitrader.adapter.feeds.FeedHttp;
 import com.aresstack.aitrader.adapter.feeds.FeedNews;
 import com.aresstack.aitrader.adapter.sec.SecReports;
+import com.aresstack.aitrader.application.briefing.ReportDays;
+import com.aresstack.aitrader.application.company.QuarterResults;
+import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.insider.InsiderTradesPort;
 import com.aresstack.aitrader.application.news.CombinedNews;
@@ -13,6 +16,7 @@ import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.sources.DataSource;
 import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.application.sources.SourceNeed;
 import com.aresstack.aitrader.application.sources.SourceStatus;
 import com.aresstack.aitrader.application.sources.Watched;
@@ -262,6 +266,29 @@ public final class MarketIntel {
     /** What companies themselves reported to the SEC; needs neither a key nor a contact line. */
     public com.aresstack.aitrader.adapter.sec.SecCompanies companyReports() {
         return sec.companies();
+    }
+
+    /** When US companies published their results, to the minute; empty for a company the SEC does not know. */
+    public ReportDays reportDays() {
+        return (symbol, most) -> {
+            try {
+                return sec.companies().resultReports(symbol, most).stream()
+                        .map(report -> new ReportDays.ReportDay(report.published(), report.form(), report.url())).toList();
+            } catch (NotCovered unknown) {
+                return List.of();
+            }
+        };
+    }
+
+    /** The last quarters of US companies as they reported them, next to what had been expected as far as Finnhub may be asked. */
+    public PastFigures pastFigures() {
+        java.util.function.Supplier<java.util.Optional<String>> key = keys.optional(com.aresstack.aitrader.adapter.context.FinnhubNews.KEY_ENTRY);
+        return new QuarterResults(symbol -> sec.companies().quarters(symbol, 12), symbol -> {
+            var http = contextHttp;
+            var chosen = providers;
+            if (http == null || chosen == null || !chosen.enabled(com.aresstack.aitrader.adapter.context.FinnhubNews.PROVIDER)) return List.of();
+            return new com.aresstack.aitrader.adapter.context.FinnhubQuarters(http::send, key).expected(symbol);
+        }, Clock.systemUTC());
     }
 
     /** Analysts' ratings of US companies without the broker's login; answers nothing without a key or switched off. */

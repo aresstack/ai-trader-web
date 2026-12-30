@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The security a page is about, and whose session decides what "today" means.
@@ -25,6 +26,9 @@ public record Subject(Instrument instrument, Listing listing, SecurityForm form,
     /** Indexes are kept apart from shares, because one ISIN may be quoted as an index in points and in euros. */
     public static final HomeMarket INDEXES = new HomeMarket("index", "Leitindizes", "", List.of(), List.of(), ZoneId.of("Europe/Berlin"));
     private static final Set<String> AMERICAN = Set.of("US6488151084", "US2605661048", "US6311011026", "XC0009694271", "US78380F1021");
+    /** What an index calls itself, or the place it is listed under, when it holds what trades in New York. */
+    private static final Pattern NAMED_AMERICAN = Pattern.compile("\\bUSA?\\b(?![- ]?(Dollar|\\$))|\\bU\\.S\\.");
+    private static final Pattern WITHOUT_AMERICA = Pattern.compile("\\bex[- ]", Pattern.CASE_INSENSITIVE);
 
     public Subject {
         Objects.requireNonNull(instrument, "instrument");
@@ -52,8 +56,7 @@ public record Subject(Instrument instrument, Listing listing, SecurityForm form,
         if (instrument.isIndex()) return INDEXES;
         String isin = instrument.isin().strip().toUpperCase(Locale.ROOT);
         if (home(isin, map) == HomeMarket.US) return HomeMarket.US;
-        boolean euro = isin.startsWith("DE") || isin.startsWith("XX");
-        return !euro && listing != null && HomeMarket.US.choose(List.of(listing)).isPresent() ? HomeMarket.US : HomeMarket.GERMANY;
+        return !isin.startsWith("DE") && listing != null && HomeMarket.US.choose(List.of(listing)).isPresent() ? HomeMarket.US : HomeMarket.GERMANY;
     }
 
     /** The home market of a company of which only the ISIN is known. */
@@ -62,8 +65,15 @@ public record Subject(Instrument instrument, Listing listing, SecurityForm form,
         if (key.startsWith("US")) return HomeMarket.US;
         if (key.isEmpty() || map == null) return HomeMarket.GERMANY;
         return map.companies().stream().filter(company -> company.isin().equals(key)).findFirst()
-                .filter(company -> company.indexes().stream().anyMatch(entry -> AMERICAN.contains(entry.index().isin().toUpperCase(Locale.ROOT))))
+                .filter(company -> company.indexes().stream().anyMatch(Subject::american))
                 .map(company -> HomeMarket.US).orElse(HomeMarket.GERMANY);
+    }
+
+    private static boolean american(MarketMap.IndexEntry entry) {
+        if (AMERICAN.contains(entry.index().isin().toUpperCase(Locale.ROOT))) return true;
+        String name = entry.index().name();
+        return !WITHOUT_AMERICA.matcher(name).find()
+                && (NAMED_AMERICAN.matcher(name).find() || entry.regions().size() == 1 && NAMED_AMERICAN.matcher(entry.regions().getFirst()).find());
     }
 
     /** Stable key of the security: its ISIN, else its WKN, else the provider's id. */

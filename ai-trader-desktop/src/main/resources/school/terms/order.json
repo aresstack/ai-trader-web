@@ -208,7 +208,7 @@
     "short": "Der mittlere Preis aus mehreren Käufen oder aus mehreren Stufen im Orderbuch, nach Stückzahl gewichtet.",
     "example": "100 Stück zu 20 €, 100 zu 18 € und 100 zu 16 €: im Schnitt 18 €.",
     "watch": "Er sinkt beim Nachkaufen, aber dein Einsatz wächst. Ein niedrigerer Schnitt macht eine schlechte Aktie nicht gut.",
-    "show": {"window": "depth", "target": "Ø Kurs"},
+    "show": {"window": "portfolio", "target": "Einstand"},
     "related": ["Einstandskurs", "Nachkaufen", "VWAP"],
     "lesson": "ruecksetzer/nachkaufen"
   },
