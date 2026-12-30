@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.python;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +18,9 @@ public final class CalculationText {
     private static final int LAST_ROWS = 10;
     private static final int COLUMNS = 14;
     private static final int CELL = 80;
+    /** Characters of its answer and of what the user clicked, where a result is only what a question is about. */
+    private static final int ANSWER = 1_500, CLICKED = 2_500;
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private CalculationText() {
     }
@@ -47,14 +52,48 @@ public final class CalculationText {
         return text.toString();
     }
 
+    /**
+     * A result the user has a question about: which one it is, its answer in sentences and what was clicked in it. Everything
+     * else the advisor can read.
+     *
+     * @param clicked null for the result as a whole
+     */
+    public static String asked(Calculation calculation, PythonReport.Part clicked) {
+        PythonReport report = calculation.report();
+        StringBuilder text = new StringBuilder("Auswertung " + calculation.number() + " im Fenster Forschungslabor, gerechnet am "
+                + TIME.format(calculation.at().atZone(ZoneId.systemDefault())) + ": " + calculation.title());
+        if (!report.ok()) {
+            text.append("\nSie ist nicht fertig geworden: ").append(problem(report));
+            for (String line : report.place()) text.append('\n').append(line);
+        }
+        PythonReport.Part answer = report.parts().stream().filter(PythonReport.Text.class::isInstance).findFirst().orElse(null);
+        if (answer != null) text.append("\n\n").append(shorten(part(answer), ANSWER));
+        if (clicked != null && clicked != answer) text.append("\n\nAngeklickt hat der Nutzer darin:\n").append(shorten(part(clicked), CLICKED));
+        return text.append("\n\nAlles davon, auch das Skript, liefert python_results mit number=").append(calculation.number()).append('.').toString();
+    }
+
+    /** Why a script did not get to its end, in a sentence for the user. */
+    public static String problem(PythonReport report) {
+        return switch (report.end()) {
+            case TIME -> "Das Skript rechnete zu lange und wurde beendet.";
+            case MEMORY -> "Das Skript wollte zu viel Speicher und wurde beendet.";
+            case STOPPED -> "Angehalten.";
+            case ERROR, BROKEN, OK -> report.error();
+        };
+    }
+
+    private static String part(PythonReport.Part part) {
+        return switch (part) {
+            case PythonReport.Text printed -> printed.text().strip();
+            case PythonReport.Table table -> table(table);
+            case PythonReport.Picture picture -> "[Diagramm" + (picture.title().isEmpty() ? "" : " „" + picture.title() + "“") + "]\n" + picture.about();
+        };
+    }
+
     private static String parts(List<PythonReport.Part> parts, int room) {
         StringBuilder text = new StringBuilder();
         for (int index = 0; index < parts.size(); index++) {
-            String part = "\n\n" + switch (parts.get(index)) {
-                case PythonReport.Text printed -> printed.text().strip();
-                case PythonReport.Table table -> table(table);
-                case PythonReport.Picture picture -> "[Diagramm" + (picture.title().isEmpty() ? "" : " „" + picture.title() + "“") + "]\n" + picture.about();
-            };
+            String part = "\n\n" + part(parts.get(index));
             if (text.length() + part.length() > room) {
                 text.append(part, 0, Math.max(0, Math.min(part.length(), room - text.length() - 200)));
                 int left = parts.size() - index - 1;
