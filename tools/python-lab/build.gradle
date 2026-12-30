@@ -1,25 +1,28 @@
 // Laboratory, not part of the application: which Python packages run in embedded GraalPy, and at what price.
 plugins {
     id 'java'
-    id 'org.graalvm.python' version '25.6.5.1'
+    id 'org.graalvm.python'
 }
 repositories {
     maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
     mavenCentral()
 }
-java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
-def g = '25.6.5.1'
+java { toolchain { languageVersion = JavaLanguageVersion.of((project.findProperty('jdk') ?: '21') as int) } }
+def g = project.findProperty('g') ?: '25.6.5.1'
 def os = System.getProperty('os.name').toLowerCase().contains('win') ? 'windows' : 'linux'
 configurations { isolate }
 dependencies {
     implementation "org.graalvm.polyglot:polyglot:${g}"
-    implementation "org.graalvm.polyglot:python:${g}"
+    implementation "org.graalvm.polyglot:${g.startsWith('24') ? 'python-community' : 'python'}:${g}"
     implementation "org.graalvm.python:python-embedding:${g}"
-    isolate "org.graalvm.polyglot:polyglot:${g}"
-    isolate "org.graalvm.polyglot:python-isolate-${os}-amd64-community:${g}"
+    if (g == '25.6.5.1') {
+        isolate "org.graalvm.polyglot:polyglot:${g}"
+        isolate "org.graalvm.polyglot:python-isolate-${os}-amd64-community:${g}"
+    }
 }
 graalPy {
     packages = (project.findProperty('pkgs') ?: '').toString().split(',').findAll { !it.isBlank() } as Set
+    if (g.startsWith('24')) community = true
     externalDirectory = file("${buildDir}/py")
 }
 tasks.register('packages', JavaExec) {

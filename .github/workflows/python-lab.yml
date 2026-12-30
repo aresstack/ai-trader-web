@@ -1,20 +1,33 @@
 name: Python lab
 
-# Measures on real Windows and Linux runners what embedded GraalPy can do. Not part of the application's build.
+# Measures on real Windows runners what embedded GraalPy can do. Not part of the application's build.
 on:
   push:
     branches: ['claude/project-thread-4qd017']
     paths: ['tools/python-lab/**', '.github/workflows/python-lab.yml']
 
 jobs:
-  lab:
+  packages:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
-        probe: ['isolate', 'numpy', 'pandas', 'scipy', 'matplotlib', 'statsmodels', 'scikit-learn']
+        include:
+          - { os: windows-latest, g: '24.2.1',   jdk: '21', probe: numpy }
+          - { os: windows-latest, g: '24.2.1',   jdk: '21', probe: pandas }
+          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: numpy }
+          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: pandas }
+          - { os: windows-latest, g: '25.0.5.1', jdk: '21', probe: scipy }
+          - { os: windows-latest, g: '25.3.4.1', jdk: '21', probe: numpy }
+          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: numpy }
+          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: pandas }
+          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: scipy }
+          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: matplotlib }
+          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: scikit-learn }
+          - { os: windows-latest, g: '25.3.4.1', jdk: '25', probe: statsmodels }
+          - { os: windows-latest, g: '25.6.5.1', jdk: '25', probe: pandas }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    name: ${{ matrix.os }} GraalPy ${{ matrix.g }} Java ${{ matrix.jdk }} ${{ matrix.probe }}
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: tools/python-lab
@@ -24,13 +37,11 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
-          java-version: '21'
-      - name: Isolate
-        if: matrix.probe == 'isolate'
-        run: ./gradlew isolate --console=plain -q
-      # First only ready-made wheels, as on a computer without a compiler; what is missing then is said by pip.
+          java-version: |
+            25
+            21
+      # Only ready-made wheels, as on a computer without a compiler; what is missing then is said by pip.
       - name: Ready-made wheels only
-        if: matrix.probe != 'isolate'
         continue-on-error: true
         env:
           PIP_ONLY_BINARY: ':all:'
@@ -38,7 +49,7 @@ jobs:
           name=${{ matrix.probe }}
           probe=${name/scikit-learn/sklearn}
           start=$(date +%s)
-          ./gradlew graalPyInstallPackages packages -Ppkgs=$name -Pprobe=$probe --console=plain 2>&1 | tail -80
+          ./gradlew graalPyInstallPackages packages -Pg=${{ matrix.g }} -Pjdk=${{ matrix.jdk }} -Pgraalpy.java=${{ matrix.jdk }} -Ppkgs=$name -Pprobe=$probe --console=plain 2>&1 | tail -120
           echo "SECONDS $(( $(date +%s) - start ))"
           du -sh build/py || true
-          ls build/py/venv/Lib/site-packages build/py/venv/lib/python3*/site-packages 2>/dev/null | head -60
+          ls build/py/venv/Lib/site-packages | head -60

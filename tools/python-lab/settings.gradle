@@ -1,1 +1,9 @@
+pluginManagement {
+    def g = providers.gradleProperty('g').getOrElse('25.6.5.1')
+    plugins { id 'org.graalvm.python' version g }
+    repositories {
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+        gradlePluginPortal()
+    }
+}
 rootProject.name = 'python-lab'
