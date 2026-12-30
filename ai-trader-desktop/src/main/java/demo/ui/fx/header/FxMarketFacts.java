@@ -19,8 +19,10 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -46,9 +48,9 @@ public final class FxMarketFacts {
     private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(FxMarketFacts.class.getName());
     private static final AggregationPeriod COURSE_STEP = AggregationPeriod.FIFTEEN_MINUTES;
 
-    private final Item usRate = new Item(FlagIcon.Flag.UNITED_STATES);
-    private final Item euroRate = new Item(FlagIcon.Flag.EURO_AREA);
-    private final Item pair = new Item(FlagIcon.Flag.EURO_AREA);
+    private final Item usRate = new Item(MarketFacts.percent(0), FlagIcon.Flag.UNITED_STATES);
+    private final Item euroRate = new Item(MarketFacts.percent(0), FlagIcon.Flag.EURO_AREA);
+    private final Item pair = new Item(MarketFacts.dollars(BigDecimal.ZERO), FlagIcon.Flag.EURO_AREA);
     private final Supplier<MarketContext> rates;
     private final MarketOverview market;
     private final ConnectionController connection;
@@ -91,13 +93,6 @@ public final class FxMarketFacts {
     /** The figures from left to right; the one next to the clock comes last. */
     public List<Node> items() {
         return List.of(usRate, euroRate, pair);
-    }
-
-    /** The width the figures in the bar take right now, each with the gap beside it. */
-    public double shownWidth(double gap) {
-        double width = 0;
-        for (Node item : items()) if (item.isManaged()) width += item.prefWidth(-1) + gap;
-        return width;
     }
 
     /**
@@ -242,8 +237,8 @@ public final class FxMarketFacts {
 
     private void showCourse() {
         MarketDataSnapshot quote = pairQuote;
-        Optional<java.math.BigDecimal> live = quote == null ? Optional.empty() : MarketFacts.value(quote);
-        Optional<java.math.BigDecimal> close = quote == null ? Optional.empty() : quote.previousClose();
+        Optional<BigDecimal> live = quote == null ? Optional.empty() : MarketFacts.value(quote);
+        Optional<BigDecimal> close = quote == null ? Optional.empty() : quote.previousClose();
         PairHistory.Course drawn = PairHistory.of(pairCandles, COURSE_STEP.length(), live, quote == null ? null : MarketFacts.valueAt(quote),
                 close, Instant.now());
         if (drawn.drawable()) {
@@ -272,14 +267,20 @@ public final class FxMarketFacts {
         private final Tooltip tip = new Tooltip();
         private String explanation = "";
 
-        Item(FlagIcon.Flag... flags) {
+        /** @param usual a number of the usual length; the figure keeps room for it while its number is missing */
+        Item(String usual, FlagIcon.Flag... flags) {
             super(3);
             setAlignment(Pos.CENTER);
             // Whole or not at all: a narrow bar never cuts a number.
             setMinWidth(USE_PREF_SIZE);
             getStyleClass().add("market-fact");
             for (FlagIcon.Flag flag : flags) getChildren().add(FlagIcon.of(flag));
-            getChildren().add(value);
+            // Equally wide with and without its number, so nothing beside it moves when the number arrives.
+            Label room = new Label(usual);
+            room.setVisible(false);
+            StackPane number = new StackPane(room, value);
+            number.setAlignment(Pos.CENTER_LEFT);
+            getChildren().add(number);
             Tooltip.install(this, tip);
         }
 
