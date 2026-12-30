@@ -36,7 +36,7 @@
   },
   {
     "window": "time_and_sales",
-    "purpose": "Jeder einzelne Umsatz der letzten Minuten, mit Uhrzeit, Kurs und Stückzahl.",
+    "purpose": "Wer gerade kauft und verkauft: jeder einzelne Umsatz, und was in den letzten Minuten zusammenkam.",
     "howto": ["letzte-umsaetze", "orderbuch-lesen", "kurs-alter"],
     "lesson": "chart/volumen",
     "terms": ["Time & Sales", "Volumen", "Umsatz in Geld"]

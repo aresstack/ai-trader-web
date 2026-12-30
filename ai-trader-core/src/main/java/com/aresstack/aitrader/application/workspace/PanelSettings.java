@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
@@ -7,7 +8,6 @@ import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
-import java.math.BigDecimal;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -265,19 +265,15 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
-    /**
-     * Time window and minimum trade size of a Time-&amp;-Sales panel.
-     *
-     * @param minimumSize smallest trade size shown; zero shows every trade
-     */
-    record TimeAndSalesSettings(TimeAndSalesWindow window, BigDecimal minimumSize) implements PanelSettings {
+    /** The time a Time-&amp;-Sales panel looks back on, and which trades it shows. */
+    record TimeAndSalesSettings(TimeAndSalesWindow window, TradeFilter filter) implements PanelSettings {
         public TimeAndSalesSettings {
             window = window == null ? TimeAndSalesWindow.TODAY : window;
-            minimumSize = minimumSize == null || minimumSize.signum() < 0 ? BigDecimal.ZERO : minimumSize;
+            filter = filter == null ? TradeFilter.ALL : filter;
         }
 
         public static TimeAndSalesSettings defaults() {
-            return new TimeAndSalesSettings(TimeAndSalesWindow.TODAY, BigDecimal.ZERO);
+            return new TimeAndSalesSettings(TimeAndSalesWindow.TODAY, TradeFilter.ALL);
         }
     }
 

@@ -37,7 +37,7 @@ public record PanelAbout(String sentence, List<String> words) {
             case INDICES -> about("Indizes wie DAX und Nasdaq mit ihren Mitgliedern, Gewinnern und Verlierern.",
                     "Indizes", "DAX", "Nasdaq", "Gewinner", "Verlierer", "Börse");
             case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spread");
-            case TIME_AND_SALES -> about("Jeder einzelne Handel mit Uhrzeit, Kurs und Stückzahl.", "Umsätze", "Ticks", "Trades", "Abschlüsse");
+            case TIME_AND_SALES -> about("Wer gerade kauft und verkauft: jeder einzelne Handel, große hervorgehoben.", "Umsätze", "Ticks", "Trades", "Abschlüsse");
             case DEPTH -> about("Das Orderbuch: wie viele Stück zu welchem Kurs gesucht und angeboten werden.", "Orderbuch", "Level 2", "Geld und Brief");
             case COMPANY -> about("Die Firma hinter der Aktie: Geschäft, Zahlen und Dividenden.",
                     "Firma", "Profil", "Bilanz", "Dividende", "Kennzahlen", "Fundamentaldaten");

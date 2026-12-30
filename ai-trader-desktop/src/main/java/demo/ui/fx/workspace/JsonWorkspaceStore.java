@@ -1,6 +1,7 @@
 package demo.ui.fx.workspace;
 
 import com.aresstack.aitrader.application.port.WorkspaceStore;
+import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PerspectiveSet;
@@ -172,7 +173,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     readStrings(node.path("sources")), readStrings(node.path("countries")));
             case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
                     enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
-                    decimal(node.path("minimumSize")));
+                    new TradeFilter(decimal(node.path("minimumSize")), node.path("largeOnly").asBoolean(false)));
             case WATCHLIST -> readWatchlistSettings(node);
             default -> PanelSettings.NoSettings.INSTANCE;
         };
@@ -289,7 +290,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 if (!news.countries().isEmpty()) writeStrings(node.putArray("countries"), news.countries());
             }
             case PanelSettings.TimeAndSalesSettings timeAndSales -> node.put("window", timeAndSales.window().name())
-                    .put("minimumSize", timeAndSales.minimumSize().toPlainString());
+                    .put("minimumSize", timeAndSales.filter().minimum().toPlainString()).put("largeOnly", timeAndSales.filter().largeOnly());
             case PanelSettings.WatchlistSettings watchlist -> {
                 if (watchlist.watchlistId() != null) node.put("watchlistId", watchlist.watchlistId());
                 ArrayNode columns = node.putArray("columns");

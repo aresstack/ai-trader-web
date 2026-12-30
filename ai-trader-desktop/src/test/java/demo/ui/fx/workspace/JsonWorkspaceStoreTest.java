@@ -1,5 +1,6 @@
 package demo.ui.fx.workspace;
 
+import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
@@ -58,14 +59,21 @@ class JsonWorkspaceStoreTest {
     @Test void roundTripsTimeAndSalesSettings(@TempDir Path directory) throws Exception {
         JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
         PanelSettings.TimeAndSalesSettings settings = new PanelSettings.TimeAndSalesSettings(
-                com.aresstack.aitrader.domain.TimeAndSalesWindow.SIXTY_MINUTES, new java.math.BigDecimal("500"));
+                com.aresstack.aitrader.domain.TimeAndSalesWindow.SIXTY_MINUTES, TradeFilter.from(new java.math.BigDecimal("500")));
+        PanelSettings.TimeAndSalesSettings large = new PanelSettings.TimeAndSalesSettings(com.aresstack.aitrader.domain.TimeAndSalesWindow.TODAY, TradeFilter.LARGE);
+        Path file = directory.resolve("perspectives.json");
         WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
                 List.of(new PanelConfiguration(PanelKind.TIME_AND_SALES, "A", settings, 0, 0),
-                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "B", null, 1, 0)), Map.of());
+                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "B", null, 1, 0),
+                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "C", large, 2, 0)), Map.of());
         store.save(new PerspectiveSet(List.of(market), "p1"));
         List<PanelConfiguration> panels = store.load().perspectives().get(0).panels();
         assertEquals(settings, panels.get(0).settings());
         assertEquals(PanelSettings.TimeAndSalesSettings.defaults(), panels.get(1).settings(), "each instance keeps its own settings");
+        assertEquals(large, panels.get(2).settings());
+        // A file from before there was a choice of large ones.
+        Files.writeString(file, Files.readString(file).replaceAll("\\s*,\\s*\"largeOnly\"\\s*:\\s*(true|false)", ""));
+        assertEquals(settings, store.load().perspectives().get(0).panels().get(0).settings());
     }
 
     @Test void roundTripsWatchlistLayout(@TempDir Path directory) {

@@ -147,9 +147,11 @@
     "question": "Wie sehe ich, was gerade gehandelt wird?",
     "also": ["Time and Sales", "letzte Umsätze", "wer kauft gerade", "Umsatzliste", "große Käufe sehen"],
     "window": "time_and_sales",
-    "answer": "Öffne das Fenster „Time & Sales“. Jede Zeile ist ein Handel, mit Uhrzeit, Kurs und Stückzahl.\nMit „Kleinere Umsätze ausblenden“ bleiben nur die großen stehen.",
+    "answer": "Öffne das Fenster „Time & Sales“. Jede Zeile ist ein Handel, mit Uhrzeit, Kurs und Stückzahl. Ganz oben steht, was in den letzten Minuten zusammenkam und ob es eher Käufer oder Verkäufer eilig hatten.\nUnten wählst du „Nur große“, dann bleiben die auffälligen stehen. Optionsscheine werden selten an der Börse gehandelt. Dort siehst du den Kurs des Emittenten und kommst mit einem Klick zu den Umsätzen der Aktie dahinter.",
     "steps": [
-      {"say": "Jede Zeile ist ein Handel, der wirklich stattgefunden hat.", "do": [{"open": {"window": "time_and_sales"}}, {"point": {"window": "time_and_sales", "target": "Kurs"}}]}
+      {"say": "Jede Zeile ist ein Handel, der wirklich stattgefunden hat. Der Pfeil zeigt, ob der Kurs dabei höher oder tiefer war als beim Handel davor.", "do": [{"open": {"window": "time_and_sales"}}, {"point": {"window": "time_and_sales", "target": "Kurs"}}]},
+      {"say": "Je länger der Balken, desto mehr Stücke. Blau heißt, ein Käufer hatte es eilig, grau heißt, es war ein Verkäufer.", "do": [{"point": {"window": "time_and_sales", "target": "Stück"}}]},
+      {"say": "Hier lässt du nur die großen Umsätze stehen.", "do": [{"point": {"window": "time_and_sales", "target": "Welche Umsätze"}}]}
     ],
     "lesson": "chart/volumen"
   },
