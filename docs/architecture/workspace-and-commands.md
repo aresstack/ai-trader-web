@@ -214,7 +214,9 @@ Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fen
 [Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
 
 Drag & Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`, Instrument bleibt im Prozess, nicht
-aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
+aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Zeilen einer Watchlist lassen sich zu mehreren ziehen und wandern dabei:
+`InstrumentLoad` sagt, von welcher Liste sie kommen. Ein Fenster, das einen Wert zeigt, nimmt nur einen einzelnen an, siehe
+[Mit der Maus ordnen](../oberflaeche/watchlist.md#mit-der-maus-ordnen). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
 
 ## 5. Commands
 

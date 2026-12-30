@@ -19,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 /**
  * Shared, thread-safe access to the user's watchlists for explorer, panels and commands.
@@ -116,9 +117,10 @@ public final class Watchlists {
     /**
      * Put entries of a list somewhere else: at another place of the same list, or on another one. They keep what they carry, such
      * as the day since which they are watched. A value that stands on the other list already, on whatever venue, only leaves the
-     * first one.
+     * first one; with a place named, the entry that is there goes to it.
      *
-     * @param ids in the order in which they shall stand
+     * @param ids   in the order in which they shall stand
+     * @param place null for behind everything else
      * @return the list they went to
      */
     public synchronized Watchlist move(String fromId, String toId, List<ListingId> ids, WatchlistPlace place) {
@@ -130,7 +132,10 @@ public final class Watchlists {
         for (Watchlist list : List.of(from, to)) {
             if (list.index().isPresent()) throw new IllegalArgumentException("„" + list.name() + "“ folgt dem Index, seine Werte lassen sich nicht verschieben.");
         }
-        List<WatchlistEntry> joining = moved.stream().filter(entry -> to.entriesOf(entry.listing().instrumentId(), entry.isin()).isEmpty()).toList();
+        List<WatchlistEntry> joining = moved.stream().flatMap(entry -> {
+            List<WatchlistEntry> there = to.entriesOf(entry.listing().instrumentId(), entry.isin());
+            return there.isEmpty() ? Stream.of(entry) : place == null ? Stream.<WatchlistEntry>empty() : there.stream();
+        }).distinct().toList();
         Watchlist left = from.withEntries(from.entries().stream().filter(entry -> !moved.contains(entry)).toList()), joined = to.place(joining, at);
         commit(all().stream().map(list -> list.id().equals(left.id()) ? left : list.id().equals(joined.id()) ? joined : list).toList());
         return joined;
