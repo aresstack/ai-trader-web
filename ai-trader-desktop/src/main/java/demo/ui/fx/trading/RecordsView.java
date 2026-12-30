@@ -1,6 +1,5 @@
 package demo.ui.fx.trading;
 
-import javafx.application.Platform;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.export.CsvTable;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
@@ -8,6 +7,7 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -28,12 +28,14 @@ import demo.ui.fx.export.ExportActions;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.Dialogs;
 import demo.ui.fx.ui.TableColumns;
-import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.ui.WindowEdges;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -64,6 +66,7 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import javafx.util.Duration;
 
 import java.io.File;
 import java.io.IOException;
@@ -73,6 +76,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,10 +91,13 @@ import java.util.stream.Collectors;
  * separate key figures and are never added up. Files are read on this machine only; nothing is uploaded.
  */
 final class RecordsView extends BorderPane implements AutoCloseable {
+    private static final String WORKING = "Der Rücktest läuft …";
+
     private final DesktopContext context;
     private final FxWorkspace workspace;
     private final TradingDesk desk;
     private final Async async;
+    private final Async importing;
     private final Async runAsync;
     private final Async startAsync;
     private final Label status = new Label();
@@ -119,12 +127,15 @@ final class RecordsView extends BorderPane implements AutoCloseable {
     private final TextField capital = TradingUi.field("run-capital", "€", 90);
     private final TextField slippage = TradingUi.field("run-slippage", "%", 60);
     private final Label runInstrument = new Label();
-    private final Button start = new Button("Lauf starten");
+    private final Button start = new Button("Rücktest starten");
     private final TableView<SimulationRun> runs = new TableView<>();
     private final TableView<PerformanceReport> reports = new TableView<>();
     private final TableView<SimulatedTrade> trades = new TableView<>();
     private final VBox runFindings = TradingUi.findings("run-findings");
     private final TableView<ShadowPosition> shadow = new TableView<>();
+    /** The runs counted from the oldest on, which is what the user calls them by. */
+    private final Map<String, Integer> numbers = new HashMap<>();
+    private final PauseTransition again = new PauseTransition(Duration.millis(600));
     private Instrument instrument;
     private Listing listing;
     private boolean closed;
@@ -161,6 +172,7 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         imports = context.trading().history().onChange(() -> Platform.runLater(this::reloadHistory));
         this.desk = context.trading();
         this.async = new Async(context.worker());
+        this.importing = new Async(context.worker());
         this.runAsync = new Async(context.worker());
         this.startAsync = new Async(context.worker());
         getStyleClass().add("records-view");
@@ -179,10 +191,6 @@ final class RecordsView extends BorderPane implements AutoCloseable {
             if (after == simulated) reloadRuns();
             if (after == parallel) reloadShadow();
         });
-        Toolbar bar = new Toolbar(TradingUi.caption("Echte und simulierte Ergebnisse bleiben getrennt"));
-        bar.spacer();
-        bar.getChildren().add(TradingUi.modeBadge(desk.mode()));
-        setTop(bar);
         setCenter(tabs);
         status.getStyleClass().add("panel-status");
         status.setId("records-status");
@@ -192,6 +200,7 @@ final class RecordsView extends BorderPane implements AutoCloseable {
 
         Selection focus = workspace == null ? null : workspace.focusSelection().orElse(null);
         showInstrument(focus == null ? null : focus.instrument(), focus == null ? null : focus.listing());
+        again.setOnFinished(event -> reloadRuns());
         reloadHistory();
         reloadRuns();
         reloadShadow();
@@ -257,7 +266,7 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         TradingUi.column(legs, "Quelle", 280, row -> row.trade().source().kind().label() + " · " + row.trade().source().fileName()
                 + " · Zeile " + row.trade().sourceLine());
         TableColumns.of(legs, "records-legs").scrolls().install();
-        legs.setPlaceholder(new Label("Eine Handelsidee oben wählen: hier stehen ihre Buchungen bis zur Quellzeile."));
+        legs.setPlaceholder(new Label("Oben ein Geschäft wählen, dann stehen hier seine Buchungen."));
         legs.setPrefHeight(150);
         groupNotes.setId("history-notes");
         groupNotes.setEditable(false);
@@ -267,7 +276,7 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         previewBox.setId("history-preview");
         previewBox.setManaged(false);
         previewBox.setVisible(false);
-        HBox head = new HBox(8, read, filter, openOnly);
+        HBox head = line(read, filter, openOnly);
         VBox top = new VBox(6, head, previewBox, realReport);
         top.setPadding(new Insets(8));
         VBox lower = new VBox(6, legs, groupNotes);
@@ -328,12 +337,13 @@ final class RecordsView extends BorderPane implements AutoCloseable {
     private void showPreview(ImportPreview shown) {
         preview = shown;
         previewBox.getChildren().clear();
-        Label head = new Label(shown.source().kind().label() + " · " + shown.source().fileName() + " · Zeichensatz " + shown.source().charset()
-                + " · " + shown.rows().size() + " Buchungen erkannt, davon " + shown.alreadyImported() + " schon vorhanden · "
-                + shown.skippedLines() + " Zeilen übersprungen");
+        int found = shown.rows().size(), known = shown.alreadyImported();
+        Label head = new Label(shown.source().kind().label() + " aus " + shown.source().fileName() + ": " + (found == 1 ? "eine Buchung" : found + " Buchungen") + " gefunden, "
+                + (known == 0 ? found == 1 ? "sie ist neu." : "alle neu." : known == found ? "nichts Neues dabei." : known + " davon sind schon da."));
         head.setWrapText(true);
         head.setId("history-preview-head");
-        Label columns = TradingUi.muted("Spalten: " + String.join(" | ", shown.columns()));
+        head.setTooltip(PlanPriceField.tip("Gelesene Spalten: " + String.join(", ", shown.columns()) + "\nZeichensatz " + shown.source().charset() + ", "
+                + (shown.skippedLines() == 1 ? "eine Zeile" : shown.skippedLines() + " Zeilen") + " ohne Buchung"));
         VBox problems = TradingUi.findings("history-preview-problems");
         TradingUi.show(problems, shown.problems());
         TableView<ImportedTrade> rows = new TableView<>();
@@ -355,7 +365,7 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         Button discard = new Button("Verwerfen");
         discard.setId("history-discard");
         discard.setOnAction(action -> hidePreview());
-        previewBox.getChildren().addAll(TradingUi.caption("Vorschau, noch nichts gespeichert"), head, columns, problems, rows, new HBox(8, commit, discard));
+        previewBox.getChildren().addAll(TradingUi.caption("Vorschau, noch nichts gespeichert"), head, problems, rows, line(commit, discard));
         previewBox.setManaged(true);
         previewBox.setVisible(true);
         status.setText(shown.committable() ? "Vorschau prüfen und übernehmen." : "Die Datei kann so nicht übernommen werden; die Gründe stehen in der Vorschau.");
@@ -371,11 +381,11 @@ final class RecordsView extends BorderPane implements AutoCloseable {
     private void commit() {
         ImportPreview committed = preview;
         if (committed == null) return;
-        async.run(() -> desk.history().commit(committed), added -> {
+        // On its own: the new bookings make every list read itself again, which must not outdate this answer.
+        importing.run(() -> desk.history().commit(committed), added -> {
             hidePreview();
             status.setText(added == 0 ? "Nichts Neues: alle Buchungen dieser Datei waren schon vorhanden."
-                    : added + " Buchungen übernommen. Ein erneutes Einlesen derselben Datei verdoppelt nichts.");
-            reloadHistory();
+                    : (added == 1 ? "Eine Buchung" : added + " Buchungen") + " übernommen. Ein erneutes Einlesen derselben Datei verdoppelt nichts.");
         }, failure -> status.setText(failure.getMessage() == null ? "Die Buchungen konnten nicht gespeichert werden." : failure.getMessage()));
     }
 
@@ -415,20 +425,35 @@ final class RecordsView extends BorderPane implements AutoCloseable {
             return;
         }
         legs.getItems().setAll(group.legs());
-        StringBuilder text = new StringBuilder();
-        text.append("FIFO-Zuordnung: ").append(group.matches().isEmpty() ? "noch kein Verkauf" : group.matches().stream()
-                .map(match -> TradingText.quantity(match.quantity()) + " Stück aus " + match.lotReference() + " (Einstand "
-                        + TradingText.number(match.cost(), 2) + ")").collect(Collectors.joining("; "))).append('\n');
-        if (!group.openLots().isEmpty()) {
-            text.append("Offene Kauflose: ").append(group.openLots().stream().map(lot -> TradingText.quantity(lot.quantity()) + " Stück zu "
-                    + TradingText.price(lot.unitCost())).collect(Collectors.joining("; "))).append('\n');
+        groupNotes.setText(notes(group));
+    }
+
+    /** Which purchases were sold, oldest first, what is left, and what is not certain about it. */
+    static String notes(PositionGroup group) {
+        List<String> lines = new ArrayList<>();
+        Map<String, LocalDate> bought = new HashMap<>();
+        for (PositionGroup.Leg leg : group.legs()) bought.put(leg.trade().id(), leg.trade().tradeDate());
+        Map<LocalDate, BigDecimal[]> sold = new LinkedHashMap<>();
+        for (FifoLots.Match match : group.matches()) {
+            BigDecimal[] sum = sold.computeIfAbsent(bought.get(match.lotReference()), day -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            sum[0] = sum[0].add(match.quantity());
+            sum[1] = sum[1].add(match.cost());
         }
-        for (PositionGroup.Variant variantRow : group.variants()) {
-            text.append("Variante „").append(variantRow.assumption()).append("“: ").append(TradingText.signed(variantRow.realised())).append('\n');
+        List<String> parts = new ArrayList<>();
+        sold.forEach((day, sum) -> parts.add(TradingText.quantity(sum[0]) + " Stück" + (day == null ? "" : " vom Kauf am " + TradingText.date(day)) + ", bezahlt "
+                + TradingText.number(sum[1], 2) + " €"));
+        lines.add(parts.isEmpty() ? "Noch nichts verkauft." : "Verkauft, das Älteste zuerst: " + String.join("; ", parts) + ".");
+        if (!group.openLots().isEmpty()) {
+            lines.add("Noch da: " + group.openLots().stream().map(lot -> TradingText.quantity(lot.quantity()) + " Stück zu " + TradingText.price(lot.unitCost()) + " €")
+                    .collect(Collectors.joining("; ")) + ".");
+        }
+        if (!group.variants().isEmpty()) {
+            lines.add("Die Reihenfolge an einem Tag steht nicht in der Datei. " + group.variants().stream()
+                    .map(variant -> variant.assumption() + ": " + TradingText.signed(variant.realised())).collect(Collectors.joining("; ")) + ".");
         }
         String notes = TradingText.findings(group.findings());
-        if (!notes.isEmpty()) text.append(notes);
-        groupNotes.setText(text.toString());
+        if (!notes.isEmpty()) lines.add(notes);
+        return String.join("\n", lines);
     }
 
     private void assignToPlan() {
@@ -449,6 +474,7 @@ final class RecordsView extends BorderPane implements AutoCloseable {
 
     /** Key figures in one line, each with what it is counted from. */
     static String reportLine(PerformanceReport report) {
+        if (report.decided() + report.neutral() == 0) return "noch keines abgeschlossen";
         List<String> parts = new ArrayList<>();
         parts.add("Netto " + TradingText.signed(report.netProfit()));
         report.averageResult().ifPresent(value -> parts.add("im Schnitt " + TradingText.signed(value)));
@@ -518,23 +544,23 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         trainFrom.setAccessibleText("Lernzeitraum von");
         testFrom.setAccessibleText("Prüfzeitraum von");
         start.setId("run-start");
-        // The last row shares its width with a hint; the button keeps its label in a narrow window.
-        start.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        start.setTooltip(PlanPriceField.tip("Zeiträume und Werte stehen vor dem Rücktest fest. Geänderte Werte ergeben einen neuen."));
         AdvisorMay.press(start).setOnAction(action -> startRun());
         runInstrument.setId("run-instrument");
 
         GridPane form = TradingUi.form();
         TradingUi.row(form, "Kerzen von", runInstrument);
-        TradingUi.row(form, "Art", new HBox(6, kind, question, variant));
+        TradingUi.row(form, "Art", line(kind, question, variant));
         TradingUi.row(form, "Einstieg", entry);
         TradingUi.row(form, "Ausstiege", exitBox);
-        TradingUi.row(form, "Positionsgröße", new HBox(6, sizeRule, new Label("Anfangskapital"), capital, new Label("Slippage"), slippage, new Label("%")));
-        TradingUi.row(form, "Lernzeitraum", new HBox(6, trainFrom, new Label("bis"), trainTo));
-        TradingUi.row(form, "Prüfzeitraum", new HBox(6, testFrom, new Label("bis"), testTo));
-        TradingUi.row(form, "", new HBox(8, start, TradingUi.muted("Zeiträume und Parameter stehen vor dem Lauf fest; geänderte Werte ergeben einen neuen Lauf.")));
+        TradingUi.row(form, "Positionsgröße", line(sizeRule, new Label("Anfangskapital"), capital, new Label("Slippage"), slippage, new Label("%")));
+        TradingUi.row(form, "Lernzeitraum", line(trainFrom, new Label("bis"), trainTo));
+        TradingUi.row(form, "Prüfzeitraum", line(testFrom, new Label("bis"), testTo));
+        TradingUi.row(form, "", start);
 
         runs.setId("run-table");
         runs.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        TradingUi.number(runs, "Nr.", 44, row -> number(row.id().value()));
         TradingUi.column(runs, "Angelegt", 120, row -> TradingText.stamp(row.createdAt()));
         TradingUi.column(runs, "Art", 150, row -> kind.getConverter().toString(row.spec().kind()));
         TradingUi.column(runs, "Frage", 170, row -> row.spec().question() == null ? "" : question.getConverter().toString(row.spec().question()));
@@ -549,14 +575,13 @@ final class RecordsView extends BorderPane implements AutoCloseable {
             case FAILED -> "fehlgeschlagen";
         });
         TradingUi.column(runs, "Daten bis", 120, row -> TradingText.stamp(row.dataAsOf()));
-        TradingUi.column(runs, "Lauf", 110, row -> row.id().value());
         TableColumns.of(runs, "records-runs").scrolls().install();
-        runs.setPlaceholder(TradingUi.placeholder("Noch kein Lauf. Oben Strategie und Zeiträume wählen und den Lauf starten."));
+        runs.setPlaceholder(TradingUi.placeholder("Noch kein Rücktest. Oben Strategie und Zeitraum wählen und starten."));
         runs.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<SimulationRun>) change -> showRuns());
-        MenuItem export = new MenuItem("Lauf als CSV speichern …");
+        MenuItem export = new MenuItem("Als CSV exportieren …");
         export.setId("run-export");
         export.setOnAction(action -> exportRun());
-        MenuItem cancel = new MenuItem("Lauf abbrechen");
+        MenuItem cancel = new MenuItem("Abbrechen");
         cancel.setOnAction(action -> Optional.ofNullable(runs.getSelectionModel().getSelectedItem()).ifPresent(run -> {
             desk.evaluation().cancel(run.id());
             reloadRuns();
@@ -564,7 +589,7 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         runs.setContextMenu(new ContextMenu(export, cancel));
 
         reports.setId("run-reports");
-        TradingUi.column(reports, "Lauf", 110, row -> row.run().map(id -> id.value()).orElse("echt"));
+        TradingUi.number(reports, "Nr.", 44, row -> row.run().map(id -> number(id.value())).orElse("echt"));
         TradingUi.number(reports, "Netto", 100, row -> TradingText.signed(row.netProfit()));
         TradingUi.number(reports, "Im Schnitt", 90, row -> row.averageResult().map(TradingText::signed).orElse(TradingText.MISSING));
         TradingUi.column(reports, "Treffer", 150, row -> row.hitRate().map(rate -> TradingText.wholePercent(rate.doubleValue() * 100) + " von " + row.decided()).orElse("keine entschiedenen")
@@ -580,8 +605,9 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         TradingUi.number(reports, "Ohne größten Fall", 120, row -> row.withoutLargest().map(TradingText::signed).orElse(TradingText.MISSING));
         TradingUi.number(reports, "Vergleichsmaß", 100, row -> row.benchmark().map(TradingText::signed).orElse(TradingText.MISSING));
         TableColumns.of(reports, "records-reports").scrolls().install();
-        reports.setPlaceholder(new Label("Einen oder mehrere Läufe wählen: ihre Kennzahlen stehen hier nebeneinander."));
+        reports.setPlaceholder(new Label("Einen oder mehrere Rücktests wählen: ihre Zahlen stehen hier nebeneinander."));
         reports.setPrefHeight(110);
+        reports.setMinHeight(76);
 
         trades.setId("run-trades");
         TradingUi.column(trades, "Ausgang", 110, row -> switch (row.outcome()) {
@@ -602,10 +628,10 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         TradingUi.number(trades, "Entgangen", 90, row -> row.missedMovePercent().map(TradingText::percent).orElse(TradingText.MISSING));
         TradingUi.column(trades, "Hinweise", 280, row -> TradingText.findings(row.findings()).replace('\n', ' '));
         TableColumns.of(trades, "records-trades").scrolls().install();
-        trades.setPlaceholder(new Label("Einen Lauf wählen: seine Positionen und ausgelassenen Signale stehen hier."));
+        trades.setPlaceholder(new Label("Einen Rücktest wählen: seine Käufe und ausgelassenen Signale stehen hier."));
         trades.setContextMenu(new ContextMenu(ExportActions.table(trades, () -> "Simulierte Positionen").toArray(new MenuItem[0])));
 
-        VBox top = new VBox(6, TradingUi.section("Neuer Lauf", form));
+        VBox top = new VBox(6, TradingUi.section("Neuer Rücktest", form));
         top.setPadding(new Insets(8));
         VBox lower = new VBox(6, TradingUi.caption("Kennzahlen (nur simuliert)"), reports, runFindings, TradingUi.caption("Positionen und Signale"), trades);
         lower.setPadding(new Insets(8));
@@ -615,6 +641,12 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         BorderPane pane = new BorderPane(split);
         pane.setTop(top);
         return pane;
+    }
+
+    private static HBox line(Node... parts) {
+        HBox line = new HBox(6, parts);
+        line.setAlignment(Pos.CENTER_LEFT);
+        return line;
     }
 
     /** A combo box that shows German labels and can be asked for one. */
@@ -682,16 +714,16 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         if (instrument == null) return;
         Instrument target = instrument;
         Listing venue = listing;
-        status.setText("Lauf wird gestartet …");
+        status.setText("Der Rücktest wird gestartet …");
         startAsync.run(() -> {
             Listing used = venue != null ? venue : desk.data().listings(InstrumentRef.of(target)).stream().findFirst().orElse(null);
             if (used == null) throw new IllegalStateException("Für " + target.name() + " ist kein Handelsplatz bekannt.");
             return used.id().value();
         }, listingId -> runSpec(listingId).ifPresent(spec -> startAsync.run(() -> desk.evaluation().start(spec), run -> {
-            status.setText("Lauf " + run.id().value() + " " + (run.state() == SimulationRun.State.RUNNING ? "läuft." : "ist fertig."));
+            status.setText(run.state() == SimulationRun.State.RUNNING ? WORKING : "Der Rücktest ist fertig.");
             reloadRuns();
-        }, failure -> status.setText(failure.getMessage() == null ? "Der Lauf konnte nicht gestartet werden." : failure.getMessage()))),
-                failure -> status.setText(failure.getMessage() == null ? "Der Lauf konnte nicht gestartet werden." : failure.getMessage()));
+        }, failure -> status.setText(failure.getMessage() == null ? "Der Rücktest konnte nicht gestartet werden." : failure.getMessage()))),
+                failure -> status.setText(failure.getMessage() == null ? "Der Rücktest konnte nicht gestartet werden." : failure.getMessage()));
     }
 
     /** Read the stored runs again. */
@@ -699,10 +731,20 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         if (closed) return;
         List<String> selected = runs.getSelectionModel().getSelectedItems().stream().map(run -> run.id().value()).toList();
         runAsync.run(() -> desk.evaluation().runs(), found -> {
+            numbers.clear();
+            found.stream().sorted(Comparator.comparing(SimulationRun::createdAt)).forEach(run -> numbers.put(run.id().value(), numbers.size() + 1));
             runs.getItems().setAll(found);
             for (SimulationRun run : found) if (selected.contains(run.id().value())) runs.getSelectionModel().select(run);
             if (runs.getSelectionModel().isEmpty() && !found.isEmpty()) runs.getSelectionModel().select(0);
-        }, failure -> status.setText(failure.getMessage() == null ? "Die Läufe konnten nicht gelesen werden." : failure.getMessage()));
+            if (found.stream().anyMatch(run -> run.state() == SimulationRun.State.RUNNING && run.spec().kind() != RunSpec.Kind.LIVE_SHADOW)) again.playFromStart();
+            else if (status.getText().equals(WORKING)) status.setText("Der Rücktest ist fertig.");
+        }, failure -> status.setText(failure.getMessage() == null ? "Die Rücktests konnten nicht gelesen werden." : failure.getMessage()));
+    }
+
+    /** What the user calls a run by. */
+    private String number(String run) {
+        Integer number = numbers.get(run);
+        return number == null ? "" : String.valueOf(number);
     }
 
     private void showRuns() {
@@ -734,9 +776,9 @@ final class RecordsView extends BorderPane implements AutoCloseable {
         if (run == null) return;
         try {
             CsvTable table = desk.evaluation().export(run.id());
-            CsvExportDialog.export(ExportActions.window(this), "Lauf " + run.id().value(), () -> table);
+            CsvExportDialog.export(ExportActions.window(this), "Rücktest " + number(run.id().value()), () -> table);
         } catch (RuntimeException failure) {
-            status.setText(failure.getMessage() == null ? "Der Lauf konnte nicht exportiert werden." : failure.getMessage());
+            status.setText(failure.getMessage() == null ? "Der Rücktest konnte nicht exportiert werden." : failure.getMessage());
         }
     }
 
@@ -775,7 +817,9 @@ final class RecordsView extends BorderPane implements AutoCloseable {
     @Override public void close() {
         closed = true;
         imports.close();
+        again.stop();
         async.close();
+        importing.close();
         runAsync.close();
         startAsync.close();
     }

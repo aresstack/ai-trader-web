@@ -67,7 +67,7 @@ public final class DepotCurrency {
     public record Sum(Money exchange, int open) {
     }
 
-    private static final String UNKNOWN_DAY = "Der Kauftag ist nicht bekannt. Er kommt aus den Umsätzen, die du im Fenster „Auswertung“ einliest; sie müssen jedes Stück in diesem Depot erklären.";
+    private static final String UNKNOWN_DAY = "Der Kauftag ist nicht bekannt. Er kommt aus den Umsätzen, die du im Fenster „Handelstagebuch“ einliest; sie müssen jedes Stück in diesem Depot erklären.";
     private static final String UNKNOWN_TERMS = "Zu diesem Produkt ist noch nicht bekannt, an welcher Währung es hängt und ob es dagegen abgesichert ist.";
 
     private final CurrencyRates rates;

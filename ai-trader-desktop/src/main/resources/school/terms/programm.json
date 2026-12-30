@@ -347,19 +347,19 @@
     "short": "Ein Depot nur auf dem Papier. Es zeigt, was aus den Ideen geworden wäre, wenn jemand sie alle gekauft hätte.",
     "example": "Musterdepot plus 3 %, der Markt im selben Zeitraum plus 5 %: Einfach den Markt zu kaufen wäre besser gewesen.",
     "watch": "Ohne Vergleich mit dem Markt sagt ein Plus gar nichts.",
-    "show": {"window": "evaluation", "target": "Vergleichsdepot"},
+    "show": {"window": "ideas", "target": "Was das Fenster zeigt"},
     "related": ["Ideenbuch", "Übungskonto", "Vergleichswert"],
     "lesson": "pruefen/handelsideen"
   },
   {
     "term": "Auswertung",
-    "also": ["Echte Geschäfte"],
-    "short": "Rechnet aus deinen echten Käufen und Verkäufen aus, was wirklich hängen geblieben ist.",
-    "example": "20 Geschäfte, 9 im Plus, trotzdem 340 € Gewinn: Die Gewinne waren größer als die Verluste.",
-    "watch": "Schau sie dir einmal im Monat an und nicht nach jedem Geschäft.",
-    "show": {"window": "evaluation", "target": "Echte Geschäfte"},
-    "related": ["Trefferquote", "Handelstagebuch", "Gebühren"],
-    "lesson": "risiko/handelstagebuch"
+    "also": ["Anders verkaufen", "Stopp ausprobieren"],
+    "short": "Rechnet nach, was eine Strategie an einer Aktie in Euro gebracht hätte, und was ein anderer Stopp oder ein anderes Ziel geändert hätte.",
+    "example": "Aus 2.000 € wären in fünf Jahren 2.600 € geworden, mit einfachem Halten 2.900 €: Dann war die Regel die Mühe nicht wert.",
+    "watch": "Der beste Stopp von gestern ist selten der beste von morgen. Trau einem Wert erst, wenn die Werte daneben auch gut aussehen.",
+    "show": {"window": "evaluation", "target": "Stopp"},
+    "related": ["Rücktest", "Strategie", "Überanpassung", "Kaufen und Halten"],
+    "lesson": "pruefen/ruecktest"
   },
   {
     "term": "Zeitreise",

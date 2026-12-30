@@ -1,23 +1,29 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.adapter.demo.trading.history.HistoryFixtures;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.UiPreview;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.ui.ChoiceMenu;
 import javafx.event.ActionEvent;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -135,6 +141,86 @@ class EvaluationInProgramTest {
             await("with the share", () -> ready() && !text("evaluation-sentence").contains("Laufzeit"));
             assertEquals(judged, text("evaluation-judgement"));
         }
+    }
+
+    /** Every booking and the replays with all their settings are one entry of the menu away, beside the desk. */
+    @Test void bookingsAndExactReplaysOpenFromTheMenu() throws Exception {
+        try (DemoDesk desk = DemoDesk.open(home)) {
+            pick(desk, desk.instrument("DEMO-A"));
+            desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.EVALUATION));
+            await("a result", EvaluationInProgramTest::ready);
+            for (int i = 0; i < 2; i++) onFx(() -> {
+                control("evaluation-view", EvaluationView.class).orElseThrow().options().stream().filter(item -> "evaluation-records".equals(item.getId())).findFirst().orElseThrow().fire();
+                return null;
+            });
+            assertEquals(1, onFx(() -> books().size()), "asked for again it comes to the front");
+            RecordsView books = onFx(() -> books().get(0));
+
+            onFx(() -> {
+                books.previewFile("umsaetze.csv", HistoryFixtures.windows(HistoryFixtures.turnoverOverview()));
+                return null;
+            });
+            await("a preview", () -> onFx(() -> books.lookup("#history-commit") instanceof Button commit && !commit.isDisabled()));
+            look(books, "records-preview.png");
+            onFx(() -> {
+                ((Button) books.lookup("#history-commit")).fire();
+                return null;
+            });
+            await("the bookings instead of the preview", () -> onFx(() -> !table(books, "#history-groups").getItems().isEmpty() && !books.lookup("#history-preview").isVisible()));
+            onFx(() -> {
+                table(books, "#history-groups").getSelectionModel().select(0);
+                return null;
+            });
+            look(books, "records-real.png");
+            assertFalse(onFx(() -> table(books, "#history-legs").getItems().isEmpty()), "the bookings of the trade chosen");
+            assertEquals("Verkauft, das Älteste zuerst: 100 Stück vom Kauf am 02.02.2026, bezahlt 200,00 €; 20 Stück vom Kauf am 04.02.2026, bezahlt 60,00 €.",
+                    onFx(() -> ((TextArea) books.lookup("#history-notes")).getText().lines().findFirst().orElse("")));
+
+            tab(books, "records-tab-runs");
+            onFx(() -> {
+                ((TextField) books.lookup("#run-test-from")).setText("01.03.2025");
+                ((TextField) books.lookup("#run-test-to")).setText("27.02.2026");
+                ((Button) books.lookup("#run-start")).fire();
+                return null;
+            });
+            await("the run ends and says so by itself", () -> onFx(() -> !table(books, "#run-reports").getItems().isEmpty()
+                    && ((Label) books.lookup("#records-status")).getText().equals("Der Rücktest ist fertig.")));
+            look(books, "records-runs.png");
+            tab(books, "records-tab-shadow");
+            look(books, "records-shadow.png");
+
+            onFx(() -> {
+                books.getScene().getWindow().hide();
+                return null;
+            });
+            assertTrue(onFx(() -> books().isEmpty()));
+        }
+    }
+
+    private static List<RecordsView> books() {
+        return Window.getWindows().stream().filter(Window::isShowing).map(window -> window.getScene().getRoot().lookup("#records-view")).filter(RecordsView.class::isInstance)
+                .map(RecordsView.class::cast).toList();
+    }
+
+    private static TableView<?> table(RecordsView books, String id) {
+        return (TableView<?>) books.lookup(id);
+    }
+
+    private static void tab(RecordsView books, String id) throws Exception {
+        onFx(() -> {
+            TabPane tabs = (TabPane) books.lookup("#records-tabs");
+            tabs.getSelectionModel().select(tabs.getTabs().stream().filter(tab -> id.equals(tab.getId())).findFirst().orElseThrow());
+            return null;
+        });
+        Thread.sleep(300);
+    }
+
+    private static void look(RecordsView books, String name) throws Exception {
+        Thread.sleep(400);
+        onFx(() -> {
+            UiPreview.write(books.getScene().getRoot(), name);
+            return null;
+        });
     }
 
     private static void pick(DemoDesk desk, Instrument instrument) throws Exception {

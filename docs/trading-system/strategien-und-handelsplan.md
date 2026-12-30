@@ -1,8 +1,9 @@
 # Strategien und Handelsplan in Klartext
 
 Was die Fenster zeigen, woher die Zahlen kommen und wo man weiterbaut. Die Regeln selbst stehen in
-[p4-strategien.md](packages/p4-strategien.md), der Rechenkern der Auswertung in
-[p5-historie.md](packages/p5-historie.md).
+[p4-strategien.md](packages/p4-strategien.md).
+
+Was eine Strategie in Euro gebracht hätte, und was ein anderer Stopp geändert hätte, zeigt die [Auswertung](auswertung.md).
 
 Was aus einem Kauf wird, zeigt die [Positionsüberwachung](positionsueberwachung.md).
 
@@ -43,6 +44,9 @@ wenn alles drei stimmt (`StrategyReview.proven`):
 Nur Kaufsignale solcher Strategien (`StrategyReview.convincing`) stehen im Kopf, sind in der Liste fett und werden
 im Handelsplan als Idee angeboten. War keine Strategie besser als Halten, sagt der Kopf genau das. Zahlen aus weniger
 als zehn Käufen stehen blass da, und der Tooltip der Zeile nennt den Grund, warum sie sich nicht bewährt hat.
+
+Neben dem Urteil führt „Stopp und Ziel ausprobieren“ in die [Auswertung](auswertung.md), mit derselben Strategie und demselben
+Zeitraum.
 
 ### Von der Strategie zum Plan
 

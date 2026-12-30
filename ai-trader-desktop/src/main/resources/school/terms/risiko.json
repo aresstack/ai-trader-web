@@ -269,7 +269,7 @@
   },
   {
     "term": "Handelstagebuch",
-    "also": ["Trading-Tagebuch", "Tagebuch", "Trading Journal"],
+    "also": ["Trading-Tagebuch", "Tagebuch", "Trading Journal", "Echte Geschäfte"],
     "short": "Hält jeden Handel fest: Kauf, Verkauf und Ergebnis von selbst, den Grund und die Lehre daraus von dir.",
     "example": "Nach 30 Einträgen siehst du zum Beispiel: Käufe am ersten Tag nach schlechten Zahlen gingen fast immer schief.",
     "watch": "Benote, ob du dich an den Plan gehalten hast, und nicht, ob du gewonnen hast.",
@@ -401,7 +401,7 @@
     "short": "Spielt eine Regel an alten Kursen durch. Er zeigt, was früher gewesen wäre, und nicht, was kommt.",
     "example": "Eine Regel hätte in fünf Jahren 40 Käufe gemacht, 22 davon mit Gewinn. Ob das gut ist, zeigt erst der Vergleich mit beliebigen Tagen.",
     "watch": "Vier Fehler machen ihn zu schön: überdrehte Einstellungen, fehlende Pleiten, ein Blick in die Zukunft und vergessene Kosten.",
-    "show": {"window": "evaluation", "target": "Rücktest und Simulation"},
+    "show": {"window": "evaluation", "target": "Strategie"},
     "related": ["Überanpassung", "Überlebensfehler", "Blick in die Zukunft", "Slippage"],
     "lesson": "pruefen/ruecktest"
   },
