@@ -210,7 +210,7 @@ public final class LoginSettingsDialog {
                     new Separator(), new Label("Chart"), chartVenue, chartVenueRow, chartVenueHelp);
             trading.setPadding(new Insets(12));
             VBox appearance = new VBox(10, new Label("Thema"), themeChoice());
-            appearance.getChildren().addAll(new Separator(), tooltipDelayChoice());
+            appearance.getChildren().addAll(new Separator(), tooltipDelayChoice(), new Separator(), searchFieldChoice());
             if (indicatorProfiles != null) appearance.getChildren().addAll(new Separator(), defaultProfileChoice());
             appearance.setPadding(new Insets(12));
             tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
@@ -348,6 +348,18 @@ public final class LoginSettingsDialog {
             HBox row = new HBox(8, millis, new Label("ms"));
             row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             return new VBox(6, new Label("Tooltips erscheinen nach"), row);
+        }
+
+        /** Whether the search in the title bar grows while it is used; applies at once. */
+        private CheckBox searchFieldChoice() {
+            demo.ui.fx.shell.SearchFieldWidth width = demo.ui.fx.shell.SearchFieldWidth.get();
+            CheckBox grows = new CheckBox("Suchfeld beim Reinklicken verbreitern");
+            grows.setId("search-field-grows");
+            grows.setSelected(width.grows());
+            grows.setTooltip(new javafx.scene.control.Tooltip("Ohne Haken behält das Suchfeld oben rechts immer dieselbe Breite.\n"
+                    + "Die Breite wird am linken Rand des Suchfelds gezogen."));
+            grows.selectedProperty().addListener((observable, before, selected) -> width.setGrows(selected));
+            return grows;
         }
 
         /** Radio buttons per theme; switching applies at once to every open window and is remembered. */
