@@ -77,7 +77,10 @@ class ImportedHistoryTest {
     @Test void b09FifoCostResultAndRemainder() {
         TradeHistory history = history(TradeHistoryStore.inMemory());
 
+        java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+        history.onChange(told::incrementAndGet);
         assertEquals(3, history.commit(history.preview("umsaetze.csv", file("first"))));
+        assertEquals(1, told.get(), "every window learns of the import");
 
         assertEquals(1, history.groups().size());
         PositionGroup group = history.groups().get(0);
