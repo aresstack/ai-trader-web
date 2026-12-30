@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.ui.EmptyState;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.TableView;
 import org.junit.jupiter.api.AfterEach;
@@ -25,12 +26,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import static demo.ui.fx.panel.QuoteBench.ABROAD;
 import static demo.ui.fx.panel.QuoteBench.LOCAL;
@@ -118,6 +123,38 @@ class TimeAndSalesPanelTest {
         bench.time(MORNING.plusSeconds(300));
         await("the oldest have left", () -> rows().size() < 31);
         assertEquals(11, onFx(() -> rows().size()));
+    }
+
+    /** The first two thousand trades end at twenty past nine in Germany, and now it is eleven: the list shows the newest ones and says since when. */
+    @Test void theListOfABusyShareSaysSinceWhenItIs() throws Exception {
+        bench.connect();
+        select(SHARE, XETRA);
+        bench.quote(XETRA, "25.13", "25.15");
+        bench.trades(XETRA, every(LocalTime.of(8, 0), Duration.ofMillis(600), 2000));
+        assertEquals(Instant.parse("2026-01-14T09:50:00.300Z"), bench.trades.get("ETR").request().start(), "half as long before the last trade as those took");
+        assertEquals("Umsätze werden geladen …", onFx(() -> bench.empty().text()), "nobody needs to see the first minutes of the day in between");
+        bench.trades(XETRA, every(LocalTime.of(9, 50, 1), Duration.ofMillis(490), 1200));
+        await("the newest trades", () -> rows().size() == 1200);
+        String since = Instant.parse("2026-01-14T09:50:01Z").atZone(ZoneId.systemDefault()).toLocalTime().toString().substring(0, 5);
+        assertEquals("Seit " + since + ": 1.200 Umsätze, 48.000 Stück", onFx(() -> bench.text("#trades-count")));
+        assertTrue(onFx(() -> bench.find("#trades-count", Label.class).getTooltip().getText()).startsWith("Dein Broker liefert höchstens so viele auf einmal."));
+        assertEquals("Letzte 5 Minuten", onFx(() -> bench.text("#flow-span")));
+        bench.shot("trades-busy.png");
+    }
+
+    @Test void aVenueWhoseTradesNobodyReportsIsNotCalledQuiet() throws Exception {
+        bench.connect();
+        select(SHARE, LOCAL);
+        for (int k = 0; k < 4; k++) bench.trades(LOCAL, List.of());
+        await("nobody has traded", () -> bench.empty().text().equals("In der letzten Woche wurde hier nichts gehandelt."));
+        // The quote knows better: its last trade is from now.
+        bench.quote(LOCAL, "25.10", "25.20");
+        await("nobody tells", () -> bench.empty().text().equals("Einzelne Umsätze liefert der Broker für diesen Handelsplatz nicht."));
+    }
+
+    /** Trades of forty pieces one after the other, from this time of the day in London on. */
+    private static List<String> every(LocalTime first, Duration step, int count) {
+        return IntStream.range(0, count).mapToObj(k -> first.plus(step.multipliedBy(k)) + " 25.1" + (k % 2 == 0 ? 3 : 5) + " 40").toList();
     }
 
     @Test void aMarkedTradeStandsInTheChart() throws Exception {

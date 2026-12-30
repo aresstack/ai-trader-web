@@ -91,7 +91,7 @@ sind vorbereitet, damit keines die Integrationsdateien (`PanelKind`, `PanelFacto
 | S9, S12 Nachrichten und Insider | Modul `ai-trader-adapter-sec`; core `…/research/news/**`, `…/research/insider/**`; analysis `…/analysis/research/news/**`; adapter-finviz `…/finviz/news/**`, `…/finviz/insider/**`; desktop `demo/ui/fx/research/news/**` sowie die Filter im bestehenden `NewsPanel` | `NewsFeature.install` | `INSIDER_TRADES`, Abschnitte „Nachrichten“, „Insidergeschäfte“ | `research-news.css` |
 | S11 ETF-Screener | core `…/research/etf/**`; analysis `…/analysis/research/etf/**`; adapter-comdirect `…/comdirect/etf/**`; desktop `demo/ui/fx/research/etf/**` | `EtfFeature.install` | `ETF_SCREENER` | `research-etf.css` |
 | Datenquellen | core `c.a.a/application/sources/**`; desktop `demo/ui/fx/research/sources/**` | `DataSourcesFeature.install` | `DATA_SOURCES` | `research-sources.css` |
-| P8 Kursquellen | core `…/research/quotes/**`; analysis `…/analysis/research/quotes/**`; adapter-comdirect `…/comdirect/quotes/**`; desktop `demo/ui/fx/research/quotes/**` | `QuotesFeature.install` | `QUOTE_SOURCES`, Abschnitt „Kursquellen“ | `research-quotes.css` |
+| P8 Kursquellen | core `…/research/quotes/**`; analysis `…/analysis/research/quotes/**`; adapter-comdirect `…/comdirect/quotes/**`; desktop `demo/ui/fx/research/quotes/**` | `QuotesFeature.install` | `QUOTE_SOURCES` | `research-quotes.css` |
 
 `c.a.a` steht für `com/aresstack/aitrader`, core-Pfade jeweils unter `application/` und, für
 reine Fachtypen, unter `domain/`. Abweichend von der Tabelle liegen Ereignisse, Nachrichten und

@@ -26,6 +26,11 @@ public enum TimeAndSalesWindow {
         return label;
     }
 
+    /** Whether it is about the last minutes and so moves on with the clock. */
+    public boolean minutes() {
+        return this == TEN_MINUTES || this == SIXTY_MINUTES;
+    }
+
     /** First instant of the window relative to a local "now". */
     public Instant start(ZonedDateTime now) {
         Objects.requireNonNull(now, "now");

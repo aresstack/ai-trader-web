@@ -42,6 +42,10 @@ class VenueTextTest {
                 .at(now, Duration.ofMinutes(15));
     }
 
+    private static VenueOffer offer(String quantity, Instant now, VenueQuote row, Instant asOf) {
+        return offer(quantity, asOf, row.at(asOf, Duration.ofMinutes(15)));
+    }
+
     private static VenueOffer offer(String quantity, Instant now, VenueQuote... rows) {
         return new VenueOffers(CostPlanning.unavailable("kein Tarif"), CurrencyRates.none()).compare(new ExchangeBoard(WARRANT, List.of(rows), now),
                 VenueOffers.Order.of(WARRANT, Side.BUY, new BigDecimal(quantity))).rows().getFirst();
@@ -127,5 +131,22 @@ class VenueTextTest {
         assertEquals(Optional.of("9 Cent (2,35 %)"), VenueText.spread(partly.quote()));
         assertEquals(Optional.of("1.935,00 €"), VenueText.amount(partly));
         assertTrue(VenueText.fee(partly, true).isEmpty(), "an unknown fee is not called free");
+    }
+
+    @Test void oneVenueInFullAsAnAdvisorReadsItOut() {
+        VenueOffer open = offer("500", EVENING, quote(STUTTGART, "3.78", "3.87", "2000", EVENING.minusSeconds(24)), EVENING);
+        assertEquals("Stuttgart: 1.935,00 €; Kurs 3,87 €, vor 20 s; Spanne 9 Cent (2,35 %); 2.000 Stück zu diesem Kurs; geöffnet bis 22:00", VenueText.told(open, true, EVENING, BERLIN));
+        VenueOffer direct = offer("500", EVENING, quote(PARTNER, "3.80", "3.84", "9000", EVENING), EVENING);
+        assertEquals("Musterbank (Direkthandel): 1.920,00 €; Kurs 3,84 €, jetzt; Spanne 4 Cent (1,05 %); 9.000 Stück zu diesem Kurs", VenueText.told(direct, true, EVENING, BERLIN));
+        // What stands in the way takes the place of the pieces and of the hours.
+        VenueOffer partly = offer("500", EVENING, quote(STUTTGART, "3.78", "3.87", "200", EVENING), EVENING);
+        assertEquals("Stuttgart: 1.935,00 €; Kurs 3,87 €, jetzt; Spanne 9 Cent (2,35 %); zu diesem Kurs liegen dort nur 200 Stück", VenueText.told(partly, true, EVENING, BERLIN));
+        VenueOffer silent = offer("500", EVENING, new VenueQuote(STUTTGART, Optional.empty(), Freshness.WAITING, Optional.empty()), EVENING);
+        assertTrue(VenueText.told(silent, true, EVENING, BERLIN).startsWith("Stuttgart: kein Kurs"), VenueText.told(silent, true, EVENING, BERLIN));
+    }
+
+    @Test void theGapOfTwoPrices() {
+        assertEquals(Optional.of("2 Cent (0,02 %)"), VenueText.spread(new BigDecimal("101.60"), new BigDecimal("101.62"), "EUR"));
+        assertEquals(Optional.empty(), VenueText.spread(new BigDecimal("101.62"), new BigDecimal("101.60"), "EUR"), "before an auction they may cross");
     }
 }
