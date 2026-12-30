@@ -35,13 +35,8 @@
 .settings-window .info-sign .icon { -fx-stroke: -at-text-muted; }
 .settings-window .info-sign:hover .icon { -fx-stroke: -at-accent; }
 
-/* Tabs within a page, for the pages that have more than one sheet. */
-.dialog-pane .settings-tabs > .tab-header-area { -fx-padding: 6 14 0 14; }
-.dialog-pane .settings-tabs > .tab-header-area > .tab-header-background { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
-.dialog-pane .settings-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; -fx-padding: 4 12 5 12; }
-.dialog-pane .settings-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-accent transparent; -fx-border-width: 0 0 2 0; }
-.dialog-pane .settings-tabs > .tab-header-area > .headers-region > .tab .focus-indicator { -fx-border-color: transparent; }
-.dialog-pane .settings-tabs > .tab-content-area { -fx-background-color: transparent; }
+/* Tabs within a page, for the pages that have more than one sheet: they begin where the page does. */
+.dialog-pane .settings-tabs > .tab-header-area { -fx-padding: 6 11 0 11; }
 
 /* What keeps the settings from being saved. */
 .dialog-pane.settings-window .settings-message { -fx-text-fill: -at-down; -fx-padding: 6 14 6 14; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }

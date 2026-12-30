@@ -32,12 +32,12 @@ public enum PanelKind {
     DEPTH("Markttiefe", true, PanelGroup.PRICES),
     /** How much the selected security fluctuates, and how much the market expects it to. */
     VOLATILITY("Volatilität", true, PanelGroup.PRICES),
-    /** Company profile, fundamentals and dividends of the selected security. */
+    /** The company behind the selected security on six tabs, see {@link CompanyTab}. */
     COMPANY("Unternehmen", true, PanelGroup.ANALYSIS),
-    /** Analyst ratings of the selected security. */
+    /** An entry only: the tab with the analysts' ratings of {@link #COMPANY}. */
     ANALYSTS("Analysten", true, PanelGroup.ANALYSIS),
-    /** Fiscal-year figures of the selected security as series over the years, under its price. */
-    FUNDAMENTAL_CHART("Kennzahlen-Chart", true, PanelGroup.ANALYSIS),
+    /** An entry only: the tab of {@link #COMPANY} with the figures as lines over the years. */
+    FUNDAMENTAL_CHART("Kennzahlen", true, PanelGroup.ANALYSIS),
     /** Warrants that fit what the user expects of the selected share. */
     WARRANTS("Optionsscheine", true, PanelGroup.FINDERS),
     /** Certificates and knock-outs that fit what the user expects of the selected share. */
@@ -115,6 +115,14 @@ public enum PanelKind {
 
     public String label() {
         return label;
+    }
+
+    /**
+     * The window this entry opens: itself, or the one it is a tab of ({@link CompanyTab#of}). No open window is of
+     * a kind that is an entry only.
+     */
+    public PanelKind window() {
+        return this == ANALYSTS || this == FUNDAMENTAL_CHART ? COMPANY : this;
     }
 
     /**

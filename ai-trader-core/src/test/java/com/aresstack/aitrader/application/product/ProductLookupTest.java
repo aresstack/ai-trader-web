@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,6 +41,8 @@ class ProductLookupTest {
     private final Map<String, Map<String, String>> pages = new HashMap<>();
     private final Map<String, List<Listing>> venues = new HashMap<>();
     private final List<String> read = new ArrayList<>();
+    /** What else the program knows of a security. */
+    private UnaryOperator<Instrument> master = UnaryOperator.identity();
 
     private final InstrumentSearchPort search = new InstrumentSearchPort() {
         @Override public List<Instrument> search(String query) {
@@ -91,7 +94,7 @@ class ProductLookupTest {
     }
 
     private ProductLink look(ProductLink link) {
-        return new ProductLookup(data(), analysis(), ListingPreference.first()).look(link);
+        return new ProductLookup(data(), analysis(), ListingPreference.first(), master).look(link);
     }
 
     private ProductLink look(String id) {
@@ -121,6 +124,20 @@ class ProductLookupTest {
         assertEquals(Optional.of(LocalDate.of(2026, 6, 18)), link.lastDay());
         assertEquals("ISIN:" + SHARE, link.terms().orElseThrow().underlying().orElseThrow().value());
         assertEquals(Optional.of(READ), link.asOf());
+    }
+
+    /** Ratings and company figures are found by the ISIN; a broker that keeps it elsewhere must not leave them empty. */
+    @Test void theShareIsCompletedLikeAnyOtherTheUserChooses() {
+        file("DEMO-S", "TESTAG", "Beispiel SE", "Aktie");
+        file(WARRANT, "BEISP1", "Test Call Beispiel SE 90 EUR", "Optionsschein");
+        pages.put(WARRANT, Map.of("Typ", "Call", "Basiswert", "Beispiel SE", "Währung Basiswert", "EUR"));
+        venues.put("DEMO-S", List.of(venue("DEMO-S", "XETRA", "EUR")));
+        assertEquals("", look(WARRANT).subject().isin());
+        master = share -> new Instrument(share.id(), share.name(), "", "EUR", SHARE, share.wkn(), null, List.of("XETRA"), "", share.type());
+        ProductLink link = look(WARRANT);
+        assertEquals(SHARE, link.subject().isin());
+        assertEquals(List.of("XETRA"), link.subject().exchangeIds());
+        assertEquals("XETRA", link.listing().orElseThrow().exchangeId());
     }
 
     @Test void theVenueQuotesInTheCurrencyOfTheStrike() {

@@ -44,6 +44,8 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 1. Die Kategorie des Brokers sagt, ob das Wertpapier für sich steht (`ProductKinds`, die einzige Stelle dafür).
 2. Die Produktseite nennt Basispreis, Barriere, Daten und den Basiswert, bei comdirect mit der ISIN im Link.
 3. Steht dort nur ein Name, sucht der Broker danach. Passen mehrere, entscheidet der Nutzer.
+4. ISIN und WKN der Aktie kommen aus den gemeinsamen Stammdaten (`InstrumentMasterData`), denn Analysten, Unternehmensdaten und
+   Nachrichten finden sie nur damit. Fehlt die ISIN noch, wird am nächsten Tag wieder gefragt.
 
 Es läuft immer nur ein Nachschlagen, denn eine Produktseite wird mit einem unsichtbaren Browser gelesen. Der Basiswert
 wird für immer gemerkt (`research/product/links.json`), die Bedingungen werden aufgefrischt: täglich bei Produkten ohne
@@ -88,6 +90,7 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 - `describe(link)`: dasselbe mit Basispreis, Knock-out und letztem Tag, für Tooltips
 - `sentence(situation)`: „Die Aktie muss bis 18. September noch 4,6 % steigen, damit du im Plus bist. Jeder Tag ohne
   Bewegung kostet dich etwa 0,96 €.“
+- `sentences(situation)`: dieselben Sätze einzeln, der wichtigste zuerst, für Stellen, an denen nicht alle Platz haben
 - `whatIf(situation, aktie, tag)`: „Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,37 € wert.“
 - `order(situation, kauf, preis, bis)`: „Der Schein kostet etwa 1,20 €, wenn die Aktie heute bei 97,60 € steht. Am 20. März
   müsste sie dafür bei 99,10 € stehen.“
@@ -109,9 +112,18 @@ product.show(instrument);      // bei jedem Wechsel; bei einer Aktie nimmt sie k
 product.close();               // mit dem Fenster
 ```
 
-`SMALL` ist der Satz mit den Kennzahlen, etwa für die Vorschau einer Zeile. `FULL` zeigt dazu die Tabelle „was wäre,
-wenn“ und die Umrechnung zwischen Aktie und Schein in beide Richtungen. Passen mehrere Basiswerte, wählt der Nutzer den
-richtigen gleich dort aus, einmal und für das ganze Programm.
+| Größe | Was zu sehen ist | Wo |
+|---|---|---|
+| `LINE` | nur, wie viel Zeit und Bewegung der Schein noch braucht, in höchstens drei Zeilen | Kurse, Vorschau der Watchlist: Fenster, die den Schein schon nennen |
+| `SMALL` | der Satz mit den Kennzahlen | Depot, Handelsplan, Handelsideen, Ereigniskalender |
+| `FULL` | dazu die Tabelle „was wäre, wenn“ und die Umrechnung zwischen Aktie und Schein in beide Richtungen | Karte „Lage des Scheins“, Aktienüberblick |
+
+Es stehen immer nur ganze Sätze da. Reicht der Platz nicht für alle, stehen die übrigen im Tooltip (`ProductSentences`). Was ein
+Schein einmal an Höhe gebraucht hat, behält er, damit darunter nichts springt, wenn ein Kurs eine Stelle mehr hat. Ist nichts
+bekannt, nimmt `LINE` keinen Platz weg.
+
+Passen mehrere Basiswerte, wählt der Nutzer den richtigen in `SMALL` und `FULL` gleich dort aus, einmal und für das ganze
+Programm.
 
 Als Karte neben dem Mauszeiger öffnet sie sich in jedem Rechtsklick-Menü mit „Lage des Scheins …“. Kennt niemand den
 Basiswert, sucht der Nutzer ihn dort mit dem gewohnten Suchfeld; die Lupe neben dem Titel ändert ihn später.
@@ -149,7 +161,9 @@ other.words(preis, währung);   // „Aktie dann bei etwa 97,60 €“ oder „D
 ## Marken im Chart der Aktie
 
 `ProductLines` (`application/product`) meldet sich bei `PriceLines` als Quelle an. Im Chart der Aktie stehen damit die
-Marken der Scheine, die der Nutzer hält oder auf der Watchlist hat, und des Scheins, den er zuletzt angesehen hat:
+Marken der Scheine, die der Nutzer hält, und des Scheins, den er zuletzt angesehen hat, in einem Fenster oder in der Karte
+„Lage des Scheins“. Die übrigen Scheine seiner Watchlists lassen sich dazunehmen (siehe unten). Nach dem letzten Tag
+verschwinden die Marken von selbst.
 
 - Basispreis, Höchstbetrag, Barriere oder Knock-out aus den Bedingungen, sofort
 - die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute
@@ -157,13 +171,15 @@ Marken der Scheine, die der Nutzer hält oder auf der Watchlist hat, und des Sch
   Schein heute auf diesen Kurs bringt, etwa „Schein: Stopp 1,50 €“. Wer eine Linie meldet, muss dafür nichts tun. Zieht der
   Nutzer sie in der Aktie, bekommt ihre Quelle den Kurs des Scheins zurück; Orders lassen sich dort nicht ziehen.
 
+Eigene Käufe und Verkäufe eines Scheins stehen im Chart der Aktie an der Zeitachse, bei der Kerze von damals (`TradeEvents`).
+
 Sind es mehrere Scheine, steht die WKN davor. Zeigt der Chart eine andere Währung als der Basispreis, wird umgerechnet, und
 die Linie nennt den ursprünglichen Kurs. Welche Marken zu sehen sind, stellt der Nutzer im Chart der Aktie unter „Marken im
 Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `ProductMemory`).
 
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 
-Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Analysten, Unternehmen, Kennzahlen-Chart und Insidergeschäfte die Aktie
+Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen) und Insidergeschäfte die Aktie
 dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
 nur in `PanelKind`:
 
@@ -174,7 +190,8 @@ nur in `PanelKind`:
 
 Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
 gemeinsame Rahmen (`InstrumentPanelFrame` mit `ShownInstrument`): Er gibt dem Fenster in `selectionChanged` schon die
-Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt.
+Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nur dem
+Kennzahlen-Chart; der Chart sucht sich den besten selbst (`HistoricalChartView.venueProperty`).
 
 - **Das Instrument des Fensters bleibt der Schein.** Kürzel, Stern, Verknüpfung und Rechtsklick gehören ihm. Nur was das
   Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo

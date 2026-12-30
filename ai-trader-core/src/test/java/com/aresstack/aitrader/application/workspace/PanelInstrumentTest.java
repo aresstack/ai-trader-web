@@ -133,59 +133,59 @@ class PanelInstrumentTest {
         String sapChart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         String eonChart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, eon, eonFra));
         WorkspaceState state = bus.workspace().state();
-        PanelState analysts = sideOfKind(state, PanelKind.ANALYSTS);
         PanelState company = sideOfKind(state, PanelKind.COMPANY);
-        assertTrue(analysts.followsFocus(), "side windows follow the focus without being asked to");
-        assertEquals(eonFra, state.selectionOf(analysts.panelId()).orElseThrow().listing(), "the window opened last has the focus");
+        PanelState news = sideOfKind(state, PanelKind.NEWS);
+        assertTrue(company.followsFocus(), "side windows follow the focus without being asked to");
+        assertEquals(eonFra, state.selectionOf(company.panelId()).orElseThrow().listing(), "the window opened last has the focus");
 
         assertTrue(bus.execute(new FocusPanel(sapChart)).get().ok());
         state = bus.workspace().state();
-        assertEquals(sapTgt, state.selectionOf(analysts.panelId()).orElseThrow().listing());
         assertEquals(sapTgt, state.selectionOf(company.panelId()).orElseThrow().listing());
+        assertEquals(sapTgt, state.selectionOf(news.panelId()).orElseThrow().listing());
         assertEquals(eonFra, state.selectionOf(eonChart).orElseThrow().listing(), "central windows keep their own");
 
         // A venue change in the focused chart reaches the side windows too.
         bus.execute(new SelectListing(PanelState.ownGroup(sapChart), sapFra, null, sapChart)).get();
-        assertEquals(sapFra, bus.workspace().state().selectionOf(analysts.panelId()).orElseThrow().listing());
+        assertEquals(sapFra, bus.workspace().state().selectionOf(company.panelId()).orElseThrow().listing());
     }
 
     @Test void aChoiceInASideWindowPinsItUntilReleased() throws Exception {
         WorkspaceCommandBus bus = bus();
         String sapChart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
-        String analysts = sideOfKind(bus.workspace().state(), PanelKind.ANALYSTS).panelId();
         String company = sideOfKind(bus.workspace().state(), PanelKind.COMPANY).panelId();
-        assertTrue(bus.execute(AssignInstrument.of(analysts, eon, eonFra)).get().ok());
+        String news = sideOfKind(bus.workspace().state(), PanelKind.NEWS).panelId();
+        assertTrue(bus.execute(AssignInstrument.of(company, eon, eonFra)).get().ok());
         WorkspaceState state = bus.workspace().state();
-        assertFalse(state.panel(analysts).orElseThrow().linked(), "pinned to its own instrument");
-        assertEquals(eonFra, state.selectionOf(analysts).orElseThrow().listing());
-        assertEquals(sapTgt, state.selectionOf(company).orElseThrow().listing(), "the other side windows keep following");
+        assertFalse(state.panel(company).orElseThrow().linked(), "pinned to its own instrument");
+        assertEquals(eonFra, state.selectionOf(company).orElseThrow().listing());
+        assertEquals(sapTgt, state.selectionOf(news).orElseThrow().listing(), "the other side windows keep following");
 
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapFra));
-        assertEquals(eonFra, bus.workspace().state().selectionOf(analysts).orElseThrow().listing(), "a pin holds");
-        assertEquals(sapFra, bus.workspace().state().selectionOf(company).orElseThrow().listing());
+        assertEquals(eonFra, bus.workspace().state().selectionOf(company).orElseThrow().listing(), "a pin holds");
+        assertEquals(sapFra, bus.workspace().state().selectionOf(news).orElseThrow().listing());
 
-        assertTrue(bus.execute(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP)).get().ok());
-        assertEquals(sapFra, bus.workspace().state().selectionOf(analysts).orElseThrow().listing(), "released, follows again");
+        assertTrue(bus.execute(new LinkPanel(company, WorkspaceState.FOCUS_GROUP)).get().ok());
+        assertEquals(sapFra, bus.workspace().state().selectionOf(company).orElseThrow().listing(), "released, follows again");
         assertNotNull(sapChart);
     }
 
     @Test void pinsAndFollowersSurviveARestartAndOldFilesFollow() throws Exception {
         WorkspaceCommandBus bus = bus();
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
-        String analysts = sideOfKind(bus.workspace().state(), PanelKind.ANALYSTS).panelId();
-        bus.execute(AssignInstrument.of(analysts, eon, eonFra)).get();
+        String company = sideOfKind(bus.workspace().state(), PanelKind.COMPANY).panelId();
+        bus.execute(AssignInstrument.of(company, eon, eonFra)).get();
         perspectives.saveNow();
         WorkspaceConfiguration stored = saved.get().perspectives().stream()
                 .filter(configuration -> configuration.id().equals(perspectives.activeId())).findFirst().orElseThrow();
-        assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.ANALYSTS
+        assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.COMPANY
                 && WorkspaceConfiguration.PanelConfiguration.PINNED.equals(panel.group())
                 && "EOAN.FRA".equals(panel.selection().listingId())));
-        assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.COMPANY
+        assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.NEWS
                 && WorkspaceState.FOCUS_GROUP.equals(panel.group())));
         assertEquals("SAP.TGT", stored.selections().get(WorkspaceState.FOCUS_GROUP).listingId(), "the focus is stored");
         // An older file: unlinked or group-A side windows, no marker.
         List<WorkspaceConfiguration.PanelConfiguration> legacy = stored.panels().stream().map(panel -> panel.inCenter() ? panel
-                : new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.kind() == PanelKind.COMPANY ? "A" : null,
+                : new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.kind() == PanelKind.NEWS ? "A" : null,
                 panel.settings(), panel.row(), panel.column(), panel.bounds(), panel.maximized(), panel.placement(),
                 panel.open(), panel.minimized(), null)).toList();
         WorkspaceConfiguration legacyFile = new WorkspaceConfiguration(stored.id() + "-alt", "Alt", stored.tools(), legacy, stored.selections());
@@ -193,32 +193,32 @@ class PanelInstrumentTest {
 
         WorkspaceCommandBus restored = bus();
         WorkspaceState state = restored.workspace().state();
-        PanelState pinned = sideOfKind(state, PanelKind.ANALYSTS);
+        PanelState pinned = sideOfKind(state, PanelKind.COMPANY);
         assertFalse(pinned.linked(), "the pin is kept");
         assertTrue(perspectives.pendingSelection(state.perspectiveId(), pinned.selectionGroup()).isPresent());
-        assertTrue(sideOfKind(state, PanelKind.COMPANY).followsFocus());
+        assertTrue(sideOfKind(state, PanelKind.NEWS).followsFocus());
 
         saved.set(new PerspectiveSet(List.of(legacyFile), legacyFile.id()));
         perspectives.close();
         WorkspaceCommandBus old = bus();
         WorkspaceState oldState = old.workspace().state();
-        assertTrue(sideOfKind(oldState, PanelKind.ANALYSTS).followsFocus(), "unlinked side windows of old files follow");
-        assertTrue(sideOfKind(oldState, PanelKind.COMPANY).followsFocus(), "group-A side windows of templates follow");
+        assertTrue(sideOfKind(oldState, PanelKind.COMPANY).followsFocus(), "unlinked side windows of old files follow");
+        assertTrue(sideOfKind(oldState, PanelKind.NEWS).followsFocus(), "group-A side windows of templates follow");
     }
 
     @Test void movingAWindowDoesNotChangeItsLink() throws Exception {
         WorkspaceCommandBus bus = bus();
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
-        String analysts = sideOfKind(bus.workspace().state(), PanelKind.ANALYSTS).panelId();
         String company = sideOfKind(bus.workspace().state(), PanelKind.COMPANY).panelId();
-        bus.execute(AssignInstrument.of(company, eon, eonFra)).get();
+        String news = sideOfKind(bus.workspace().state(), PanelKind.NEWS).panelId();
+        bus.execute(AssignInstrument.of(news, eon, eonFra)).get();
         for (String slot : List.of(ToolArrangement.CENTER, "RIGHT_BOTTOM")) {
-            assertTrue(bus.execute(new MoveTool(analysts, slot, 0)).get().ok());
             assertTrue(bus.execute(new MoveTool(company, slot, 0)).get().ok());
+            assertTrue(bus.execute(new MoveTool(news, slot, 0)).get().ok());
             WorkspaceState state = bus.workspace().state();
-            assertTrue(state.panel(analysts).orElseThrow().followsFocus(), slot);
-            assertFalse(state.panel(company).orElseThrow().linked(), slot);
-            assertEquals(eonFra, state.selectionOf(company).orElseThrow().listing(), slot);
+            assertTrue(state.panel(company).orElseThrow().followsFocus(), slot);
+            assertFalse(state.panel(news).orElseThrow().linked(), slot);
+            assertEquals(eonFra, state.selectionOf(news).orElseThrow().listing(), slot);
         }
     }
 

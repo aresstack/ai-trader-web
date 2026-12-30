@@ -1,13 +1,16 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.HouseComparison;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 
@@ -27,17 +30,18 @@ import java.util.function.Function;
  * Those of the twelve companies at Demo Xetra are derived from their position in the list and their
  * current demo price; the American ones have stated earnings and dividends, so that their
  * price/earnings ratio and yield move with the price. Sales, balance sheet and cash fit the line of
- * business ({@link DemoFigures}). The windows show plausible, repeatable numbers; a security the demo
+ * business ({@link DemoFigures}); who owns and runs a company stands in {@link DemoPeople}, what analysts say about
+ * it in {@link DemoAnalysts}. The windows show plausible, repeatable numbers; a security the demo
  * does not know is reported as unavailable, never filled with guesses.
  */
 public final class DemoSecurityInfo implements SecurityInfoPort {
     static final String SOURCE = "Demo-Daten";
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
-    private static final String[] HOUSES = {"Demo Research Nord", "Demo Research Süd", "Bankhaus Beispiel", "Musterbank", "Analyse-Kontor Demo"};
 
     private final Clock clock;
     private final Function<String, BigDecimal> price;
     private final Function<String, Map<Integer, BigDecimal>> closes;
+    private final DemoAnalysts analysts = new DemoAnalysts(this::price);
 
     /** @param price the current price of an instrument id; null when the market does not answer */
     public DemoSecurityInfo(Clock clock, Function<String, BigDecimal> price) {
@@ -71,6 +75,8 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
         attributes.put("Gründung", String.valueOf(1950 + index * 4));
         attributes.put("Mitarbeiter", String.valueOf(4_000 + index * 2_750));
         attributes.put("Aktien im Umlauf", company.shares() + " Mio.");
+        DemoPeople people = new DemoPeople(company);
+        people.attributes(attributes, american);
         CompanyProfile profile = new CompanyProfile(company.instrument().name(),
                 DemoPortraits.sentence(company) + " " + company.instrument().name() + " ist frei erfunden, alle Angaben auf dieser Seite sind ausgedacht.",
                 company.sector(), company.branch(), american ? "Demo-USA" : "Demoland", attributes);
@@ -96,7 +102,11 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
                 rows.number("KBV", worth.doubleValue() * figures.shares() / figures.equity(), 2, "");
             }
             rows.millions("Bruttogewinn", figures.gross());
-            if (!business.money()) rows.millions("Operatives Ergebnis", figures.operating());
+            if (!business.money()) {
+                rows.millions("Operatives Ergebnis", figures.operating());
+                rows.number("Operative Marge", figures.operating() * 100 / figures.revenue(), 1, "%");
+            }
+            rows.number("Eigenkapitalrendite", figures.net() * 100 / figures.equity(), 1, "%");
             rows.number("Eigenkapitalquote", figures.equity() * 100 / figures.assets(), 1, "%");
             rows.millions("Eigenkapital", figures.equity());
             rows.millions("Bilanzsumme", figures.assets());
@@ -112,7 +122,8 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             }
         }
         List<FundamentalFigure> figures = rows.figures();
-        List<InfoSection> sections = List.of(new InfoSection("Hinweis", List.of("Angabe", "Wert"),
+        List<InfoSection> sections = new ArrayList<>(people.sections(business.year(current), price.doubleValue()));
+        sections.add(new InfoSection("Hinweis", List.of("Angabe", "Wert"),
                 List.of(List.of("Herkunft", "Demo-Daten, frei erfunden"), List.of("Kurs der Berechnung", price.toPlainString() + " " + currency))));
         return new SecurityFundamentals(company.isin(), company.instrument().wkn(), company.instrument().name(), clock.instant(), SOURCE,
                 "demo://unternehmen/" + company.instrument().id(), DataAvailability.AVAILABLE, true, profile, figures, dividends,
@@ -125,28 +136,26 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             return new AnalystOpinions(isin == null ? "" : isin, "", clock.instant(), SOURCE, "", DataAvailability.UNAVAILABLE, true, null,
                     List.of(), "Die Demo-Daten kennen dieses Wertpapier nicht.");
         }
-        int index = DemoCompanies.everywhere().indexOf(company) % 20;
-        BigDecimal price = price(company);
         String currency = company.instrument().currency();
-        LocalDate today = clock.instant().atZone(ZONE).toLocalDate();
-        String[] words = {"Kaufen", "Halten", "Verkaufen"};
-        AnalystRating.Recommendation[] advice = {AnalystRating.Recommendation.BUY, AnalystRating.Recommendation.HOLD, AnalystRating.Recommendation.SELL};
-        List<AnalystRating> ratings = new ArrayList<>();
-        for (int house = 0; house < HOUSES.length; house++) {
-            int opinion = Math.floorMod(index + house * 2, 5) < 2 ? 0 : Math.floorMod(index + house, 5) == 4 ? 2 : 1;
-            BigDecimal factor = BigDecimal.valueOf(opinion == 0 ? 1.15 + house * 0.02 : opinion == 1 ? 1.02 : 0.88);
-            // Now and then a house changes its mind by one step.
-            int change = Math.floorMod(index * 3 + house * 5, 7);
-            AnalystRating.Recommendation before = change == 0 && opinion > 0 ? advice[opinion - 1] : change == 1 && opinion < 2 ? advice[opinion + 1]
-                    : change < 5 ? advice[opinion] : null;
-            ratings.add(new AnalystRating(HOUSES[house], today.minusDays(3L + house * 9L + index), null, words[opinion], before,
-                    price.multiply(factor).setScale(0, RoundingMode.HALF_EVEN), currency, "frei erfunden"));
-        }
+        List<AnalystRating> ratings = analysts.ratings(company, today());
         AnalystConsensus derived = AnalystConsensus.derive(ratings);
         AnalystConsensus consensus = new AnalystConsensus(derived.buy(), derived.hold(), derived.sell(), derived.analystCount(),
                 derived.averageTarget(), derived.highTarget(), derived.lowTarget(), currency, derived.asOf(), false);
         return new AnalystOpinions(company.isin(), company.instrument().name(), clock.instant(), SOURCE,
                 "demo://analysten/" + company.instrument().id(), DataAvailability.AVAILABLE, true, consensus, ratings, null);
+    }
+
+    @Override public AnalystReport collectReport(String isin, AnalystRating rating) {
+        DemoCompanies.Company company = DemoCompanies.byIsin(isin).orElseThrow(() -> new NotCovered("Zu dieser Bewertung gibt es keinen Bericht."));
+        return analysts.report(company, rating, today(), clock.instant());
+    }
+
+    @Override public HouseComparison compareHouses(String isin, AnalystRating rating) {
+        return analysts.houses(clock.instant());
+    }
+
+    private LocalDate today() {
+        return clock.instant().atZone(ZONE).toLocalDate();
     }
 
     /** Collects the rows of the figures; what a company does not have is left out. */

@@ -10,6 +10,7 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.WindowTitle;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -80,7 +81,16 @@ class ProductWindowsTest {
 
     /** The marks of the warrant, which belong to the prices of the share. */
     private boolean marked() throws Exception {
-        return onFx(() -> chart(panel(PanelKind.CHART)).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).anyMatch(label -> label.contains("Basispreis")));
+        return marked("Basispreis");
+    }
+
+    private boolean marked(String text) throws Exception {
+        return onFx(() -> chart(panel(PanelKind.CHART)).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).anyMatch(label -> label.contains(text)));
+    }
+
+    /** What an advisor reads in the window. */
+    private String read(PanelKind kind) throws Exception {
+        return desk.call("view_read", Map.of("panel", windows.get(kind)));
     }
 
     private void size(double width, double height) throws Exception {
@@ -118,7 +128,7 @@ class ProductWindowsTest {
             open(PanelKind.CHART, PanelKind.QUOTE, PanelKind.NEWS, PanelKind.ANALYSTS, PanelKind.COMPANY, PanelKind.FUNDAMENTAL_CHART, PanelKind.INSIDER_TRADES);
             click(desk.instrument("DEMO-OC1"));
             for (PanelKind kind : windows.keySet()) {
-                String label = kind.label();
+                String label = kind.window().label();
                 await(kind + " shows it", () -> name(kind).equals(kind == PanelKind.QUOTE ? label : label + ": Demo Chemie AG"));
                 assertEquals("DEMO06", code(kind), "the window still belongs to the warrant");
             }
@@ -128,7 +138,7 @@ class ProductWindowsTest {
             await("the ratings of the share", () -> desk.call("view_read", Map.of("panel", windows.get(PanelKind.ANALYSTS))).contains("Musterbank"));
             assertTrue(desk.call("view_read", Map.of("panel", windows.get(PanelKind.NEWS))).contains("Nachrichten: Demo Chemie AG"), "an advisor reads it too");
             await("the marks of the warrant", this::marked);
-            assertTrue(desk.call("view_list", Map.of()).contains("Analysten · Demo Call (zeigt Demo Chemie AG)"), desk.call("view_list", Map.of()));
+            assertTrue(desk.call("view_list", Map.of()).contains("Unternehmen, Reiter Analysten · Demo Call (zeigt Demo Chemie AG)"), desk.call("view_list", Map.of()));
             both("product-windows");
 
             // The chart shows the share; its button names it and leads to the prices of the warrant and back.
@@ -151,9 +161,9 @@ class ProductWindowsTest {
         desk = DemoDesk.open(home, "2026-03-02T13:00:00Z");
         try {
             // The windows opened above, not those the perspective brings along.
-            windows.replaceAll((kind, before) -> desk.workspace().state().panels().stream().filter(panel -> panel.kind() == kind)
+            windows.replaceAll((kind, before) -> desk.workspace().state().panels().stream().filter(panel -> panel.shows(kind))
                     .reduce((earlier, later) -> later).orElseThrow().panelId());
-            await("the ratings of the share again", () -> name(PanelKind.ANALYSTS).equals("Analysten: Demo Chemie AG"));
+            await("the ratings of the share again", () -> name(PanelKind.ANALYSTS).equals("Unternehmen: Demo Chemie AG"));
             await("the prices of the warrant again", () -> onFx(() -> swap().isVisible() && !swap().isDisabled()));
             assertEquals("Chart", name(PanelKind.CHART));
             onFx(() -> {
@@ -170,7 +180,7 @@ class ProductWindowsTest {
 
             // A share needs none of this.
             click(desk.instrument("DEMO-A"));
-            for (PanelKind kind : windows.keySet()) await(kind + " is plain again", () -> name(kind).equals(kind.label()));
+            for (PanelKind kind : windows.keySet()) await(kind + " is plain again", () -> name(kind).equals(kind.window().label()));
             assertFalse(onFx(() -> swap().isVisible()));
         } finally {
             desk.close();
@@ -200,6 +210,48 @@ class ProductWindowsTest {
         });
     }
 
+    @Test void aSecondWarrantOnTheShareChangesOnlyTheMarks() throws Exception {
+        desk = DemoDesk.open(home);
+        try {
+            size(1920, 1080);
+            // In the perspective of the start this window is high enough for the line about time and movement.
+            windows.put(PanelKind.QUOTE, onFx(() -> desk.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.QUOTE).findFirst().orElseThrow().panelId()));
+            click(desk.instrument("DEMO-DC1"));
+            await("the time and the movement it needs, below its price", () -> need().startsWith("Die Aktie darf bis 19. Juni noch "));
+            click(desk.instrument("DEMO-A"));
+            await("a share needs nothing", () -> need().isEmpty());
+
+            open(PanelKind.CHART, PanelKind.ANALYSTS);
+            click(desk.instrument("DEMO-DC1"));
+            await("the marks of the one held", () -> marked("DEMO01: "));
+            assertFalse(marked("DEMO02: "));
+            await("ratings, which are found by the ISIN of the share", () -> read(PanelKind.ANALYSTS).contains("Musterbank"));
+            click(desk.instrument("DEMO-DC2"));
+            await("the marks of the one looked at", () -> marked("DEMO02: "));
+            assertEquals("Chart: Demo Industrie AG", name(PanelKind.CHART));
+
+            // The multi-timeframe view in the same window has the prices of the share too.
+            desk.run(new WorkspaceCommand.ConfigureChart(windows.get(PanelKind.CHART), null, null, null, null, null, null, true));
+            await("the times compared", this::compared);
+            both("product-windows-analysis");
+            click(desk.instrument("DEMO-OC1"));
+            await("the other share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG"));
+            await("its times compared", this::compared);
+        } finally {
+            desk.close();
+        }
+    }
+
+    /** What the quote window says about the time and the movement the warrant still needs. */
+    private String need() throws Exception {
+        return onFx(() -> panel(PanelKind.QUOTE).lookup("#product-sentence") instanceof Labeled sentence && Ui.inSight(sentence)
+                ? sentence.getText().replace('\u00a0', ' ') : "");
+    }
+
+    private boolean compared() throws Exception {
+        return read(PanelKind.CHART).matches("(?s).*Zeiträume im Vergleich.*1 Jahr: [+-]\\d.*");
+    }
+
     @Test void whereSeveralSharesFitTheUserIsAskedOnce() throws Exception {
         desk = DemoDesk.open(home);
         try {
@@ -221,7 +273,7 @@ class ProductWindowsTest {
                 choice.getSelectionModel().select(1);
                 return ((Instrument) choice.getItems().get(1)).name();
             });
-            await("every window knows", () -> name(PanelKind.ANALYSTS).equals("Analysten: " + chosen) && name(PanelKind.NEWS).equals("Nachrichten: " + chosen));
+            await("every window knows", () -> name(PanelKind.ANALYSTS).equals("Unternehmen: " + chosen) && name(PanelKind.NEWS).equals("Nachrichten: " + chosen));
             assertFalse(onFx(() -> panel(PanelKind.ANALYSTS).lookup(id).isVisible()));
 
             // On a small screen, with a window of the side column as well.

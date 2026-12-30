@@ -35,6 +35,16 @@ das Ende, der zweite den nächsten Fall.
 `Playback` ist der Taktgeber (ein Schritt, laufen, bis zum nächsten Ereignis) und kennt weder Tage noch Aktien. Wer
 anderes Vergangenes abspielt, zum Beispiel einen Handelstag, kann ihn verwenden.
 
+## Wenig Platz
+
+Neben dem Bild steht die Spalte mit Frage, Beträgen und Knöpfen; in schmalen Fenstern rückt sie darunter (`ReplaySide.setFlat`).
+`ReplayViewTest` spielt die Übungen in fünf Größen durch, hinunter bis zu 415 × 365 Pixeln: So viel bleibt auf einem Bildschirm
+mit 1366 × 768, wenn die Schule neben anderen Fenstern steht. Er wird rot, sobald ein Text abgeschnitten ist oder über seinen
+Platz hinausragt, und rechnet dafür mit 40.000 € je Fall, damit auch fünfstellige Beträge passen.
+
+- In der Auflösung kommt zuerst, warum es so ausging, dann die Zahlen zum Vergleich. Für das Wichtigste soll niemand scrollen.
+- Nach zehn Fällen steht „Weiter“ oben neben dem Ergebnis, nicht unter der Liste.
+
 ## Kein Blick in die Zukunft
 
 - Fenster und Berater bekommen nur `ReplaySnapshot`. Darin stehen, solange der Fall läuft, weder Name noch Datum noch ein
