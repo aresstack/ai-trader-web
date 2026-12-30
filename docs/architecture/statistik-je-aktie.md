@@ -6,6 +6,7 @@ Diese drei Zahlen brauchen mehrere Fenster, und sie sollen überall gleich sein.
 SecurityStatistics statistics = context.research().findOr(SecurityStatistics.class, SecurityStatistics.none());
 statistics.volatility(isin)                    // Schwankung: zuletzt und in den letzten zwölf Monaten
 statistics.volatility(isin).flatMap(v -> v.compare(0.42, 90))   // Schein mit 42 % und 90 Tagen Laufzeit: günstig, üblich, teuer
+statistics.volatilityCourse(isin, markt)       // die Schwankung über 20 Tage für jeden Tag der letzten zwölf Monate
 statistics.beta(isin)                          // wie stark die Aktie dem Hauptindex ihres Marktes folgt
 statistics.industry(isin)                      // die anderen Unternehmen der Branche neben der Aktie, ein Jahr
 ```

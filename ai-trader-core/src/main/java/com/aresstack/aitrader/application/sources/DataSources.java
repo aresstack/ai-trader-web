@@ -66,9 +66,16 @@ public final class DataSources {
         }
     }
 
+    private record Early(String id, String part, Runnable report) {
+    }
+
     private final Clock clock;
     private volatile History history = History.none();
     private final Map<String, Entry> entries = new LinkedHashMap<>();
+    /** What was told of providers that are not known yet, the last word on each part. */
+    private final List<Early> early = new ArrayList<>();
+    /** What a check of a provider asks besides its own question. */
+    private final Map<String, List<Runnable>> more = new LinkedHashMap<>();
     private final Map<String, Instant> delivered = new LinkedHashMap<>();
     private final List<Consumer<SourceStatus>> listeners = new CopyOnWriteArrayList<>();
     private Instant saved = Instant.EPOCH;
@@ -89,15 +96,39 @@ public final class DataSources {
     }
 
     /**
-     * Makes a provider known. A second one with the same id replaces the first.
+     * Makes a provider known. A second one with the same id replaces the first. What a reader told of it before is
+     * taken over: some begin while the program is still being put together.
      *
      * @param need  what is missing before it can be asked, looked up on a worker; may ask KeePass
      * @param check one small request through the ports the program uses anyway, null when there is none
      */
     public void add(DataSource source, Supplier<SourceNeed> need, Runnable check) {
+        List<Early> told;
         synchronized (this) {
             entries.put(source.id(), new Entry(source, need, check));
+            told = early.stream().filter(report -> report.id().equals(source.id())).toList();
+            early.removeAll(told);
         }
+        told.forEach(report -> report.report().run());
+    }
+
+    /**
+     * Something a check of a provider asks besides its small question: a reader with a schedule of its own whose last
+     * attempt failed tries again then. The provider may be made known later.
+     */
+    public synchronized void alsoCheck(String id, Runnable again) {
+        more.computeIfAbsent(id, key -> new ArrayList<>()).add(again);
+    }
+
+    /** Whether a check has a question for this provider; one that is only asked for something particular has none. */
+    public synchronized boolean canCheck(String id) {
+        Entry entry = entries.get(id);
+        return entry != null && entry.check != null;
+    }
+
+    private void early(String id, String part, Runnable report) {
+        early.removeIf(before -> before.id().equals(id) && before.part().equals(part));
+        early.add(new Early(id, part, report));
     }
 
     /** All providers with their state, in the order of their groups. Never blocks. */
@@ -186,7 +217,10 @@ public final class DataSources {
         Map<String, Instant> keep = null;
         synchronized (this) {
             Entry entry = entries.get(id);
-            if (entry == null) return;
+            if (entry == null) {
+                early(id, part, () -> answered(id, part, items, took));
+                return;
+            }
             Instant at = clock.instant();
             Part before = entry.parts.get(part);
             Instant last = before == null || before.delivered() == null ? delivered.get(id) : before.delivered();
@@ -214,7 +248,10 @@ public final class DataSources {
         SourceStatus now;
         synchronized (this) {
             Entry entry = entries.get(id);
-            if (entry == null) return;
+            if (entry == null) {
+                early(id, part, () -> failed(id, part, reason, help, took));
+                return;
+            }
             Part before = entry.parts.get(part);
             entry.parts.put(part, new Part(part, State.FAILED, reason, help, before == null ? 0 : before.items(), clock.instant(),
                     before == null ? null : before.delivered(), took));
@@ -326,10 +363,18 @@ public final class DataSources {
             if (entry.checking) return of(id);
             entry.checking = true;
         }
+        List<Runnable> questions = new ArrayList<>(List.of(entry.check));
+        synchronized (this) {
+            questions.addAll(more.getOrDefault(id, List.of()));
+        }
         try {
-            entry.check.run();
-        } catch (RuntimeException | LinkageError known) {
-            // The request itself has told the register why it failed.
+            for (Runnable question : questions) {
+                try {
+                    question.run();
+                } catch (RuntimeException | LinkageError known) {
+                    // The request itself has told the register why it failed.
+                }
+            }
         } finally {
             synchronized (this) {
                 entry.checking = false;
@@ -370,6 +415,8 @@ public final class DataSources {
     public synchronized void clear() {
         silent = false;
         entries.clear();
+        early.clear();
+        more.clear();
         delivered.clear();
         history = History.none();
     }

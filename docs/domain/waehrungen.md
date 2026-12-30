@@ -65,6 +65,7 @@ Eine Ausnahme gibt es bei Zahlen je Aktie: Berichtet eine Firma mit amerikanisch
 
 - Datei `exchange-rates.json` im Ordner `trading` der Programmdaten, etwa 2,5 MB. Beim ersten Start wird die ganze Reihe geladen (1,5 MB, rund fünf Sekunden im Hintergrund), danach nur noch die letzten Tage, und nur wenn ein neuer Bankarbeitstag veröffentlicht ist (gegen 16 Uhr).
 - Adresse: `https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A`. Die EZB erlaubt die freie Nutzung ihrer Statistiken mit Quellenangabe; jeder Kurs trägt den Namen „Referenzkurs der EZB“ und seinen Tag.
+- Ob der letzte Abruf gelang, steht im Fenster [„Datenquellen“](../architecture/datenquellen.md) und im Protokoll bei der EZB; „Erneut prüfen“ holt einen gescheiterten gleich nach.
 - Die Demo rechnet mit einem erfundenen Verlauf und fragt niemanden.
 
 ## Geprüft

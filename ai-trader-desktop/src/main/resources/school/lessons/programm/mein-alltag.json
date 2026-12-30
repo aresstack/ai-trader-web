@@ -7,6 +7,7 @@
   "opening": "Du brauchst keine acht Stunden. Eine halbe Stunde am Abend reicht, wenn sie einen festen Ablauf hat.",
   "steps": [
     {"say": "Minute eins bis fünf: die Seite Heute. Was hat der Markt gemacht, und welcher deiner Werte ist aufgefallen?", "do": [{"open": {"window": "today"}}]},
+    {"say": "Du hörst lieber zu? In der Investmentanalyse liest dir ein Berater den Bericht des Tages vor.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Vorlesen"}}]},
     {"say": "Danach schaust du auf dein Depot und nur auf eine Frage: Muss ich etwas tun? Meistens steht die Antwort schon in deinem Stopp.", "do": [{"open": {"window": "portfolio"}}]},
     {"say": "Erst jetzt kommt das Neue, und davon höchstens drei Werte. Mehr schafft man an einem Abend nicht gründlich."},
     {"say": "Für jeden davon eine feste Reihenfolge: der Chart, die Nachricht, der Grund. Und erst wenn alle drei passen, wird gerechnet."},

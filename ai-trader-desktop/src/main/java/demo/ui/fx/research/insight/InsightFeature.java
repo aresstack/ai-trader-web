@@ -1,5 +1,7 @@
 package demo.ui.fx.research.insight;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.adapter.warehouse.H2Warehouse;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.background.BackgroundTask;
@@ -8,7 +10,7 @@ import com.aresstack.aitrader.application.insight.InMemoryInsightStore;
 import com.aresstack.aitrader.application.insight.InsightModel;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.assistant.Staff;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 
 /**
  * Entry point of the feature "Investmentanalyse" (issue 50): hypotheses, the catalogue of analysis methods, the
@@ -98,7 +101,9 @@ public final class InsightFeature {
         // Closed with the other research services, which stops its timer.
         InsightUpkeep upkeep = new InsightUpkeep(insights, setup.folder(FOLDER).resolve("upkeep.txt"));
         setup.services().provide(InsightUpkeep.class, upkeep);
-        setup.views().panel(PanelKind.INSIGHT, (state, context, workspace) -> new InsightPanel(insights, context.worker(), upkeep));
+        VersionedJsonFile last = new VersionedJsonFile(setup.folder(FOLDER).resolve("window.json"), 1, "1.0.0", null);
+        setup.views().panel(PanelKind.INSIGHT, (state, context, workspace) -> new AnalysisPanel(context,
+                () -> workspace.state().panels().stream().map(PanelState::panelId).collect(Collectors.toSet()), () -> new InsightPanel(insights, context.worker(), upkeep), last));
     }
 
     /**

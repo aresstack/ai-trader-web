@@ -110,7 +110,7 @@ AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests '*Price
 | Emittentenindikation aus dem Produktblatt | unverifiziert: Label auf der echten Seite nicht belegt, Zeit ist Abrufzeit |
 | Rückrechnung aus linearem Produkt | nur Fixture; Produkte müssen als linear bekannt sein |
 | Wechselkurs | über `TradingData.fxRate`: EUR/USD live belegt, sonst Referenzkurs der EZB (dann ist auch der umgerechnete Kurs nur so aktuell wie dieser) |
-| Morgan-Stanley-Indikation von der Produktseite | unverifiziert: nur gegen nachgestellte Seiten getestet, nie gegen die echte Seite gelaufen |
+| Morgan-Stanley-Indikation von der Produktseite | unverifiziert: nur gegen nachgestellte Seiten getestet, nie gegen die echte Seite gelaufen. Ob der erste echte Abruf gelang, steht danach im Fenster [„Datenquellen“](../../architecture/datenquellen.md) und im Protokoll |
 | Abruf anderer Emittenten- oder Börsenseiten | fehlt, bewusst (siehe Anbieter) |
 
 ## Einschränkungen

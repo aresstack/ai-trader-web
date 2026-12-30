@@ -217,7 +217,7 @@ public final class AiTraderApplication extends Application {
         // Exchange rates for every window and calculation: the pairs of the connection, else the reference rates of the ECB.
         var tradingHome = home.resolve("trading");
         var tradingEnvironment = demoMode ? sources.demo().environment() : TradingDeskAssembly.environment(worker);
-        var rates = com.aresstack.aitrader.adapter.local.currency.CurrencyStorage.rates(tradingHome, tradingEnvironment);
+        var rates = demo.ui.fx.research.sources.RateReaders.exchange(tradingHome, tradingEnvironment);
         if (demoMode) {
             trading = TradingDeskAssembly.create(tradingEnvironment, tradingHome,
                     TradingDeskAssembly.quoting(rates, sources.demo().tradingData()), rates);
@@ -312,6 +312,7 @@ public final class AiTraderApplication extends Application {
         });
         research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
         research.find(com.aresstack.aitrader.application.product.ProductMemory.class).ifPresent(settingsPages::products);
+        research.find(demo.ui.fx.research.daily.Newsroom.class).ifPresent(room -> settingsPages.daily(room.preferences(), () -> room.reports().quote(room.reports().fitting())));
         research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
                 notices.settings(() -> settingsWindow.show(stage, "advisors/background-cents")));
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
