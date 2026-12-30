@@ -522,12 +522,24 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         PracticeOrder order;
         synchronized (this) {
             PracticeBook book = book(account);
-            PracticeInstrument instrument = book.order(orderId).flatMap(found -> book.instrument(found.terms().listing().instrumentId())).orElse(null);
-            BigDecimal market = instrument == null || instrument.price() == null ? null : instrument.price().bid();
-            order = book.change(orderId, change, market, clock.instant(), pricing);
+            order = change(book, orderId, change);
             save(book);
         }
         return settled(account, order, source);
+    }
+
+    /** Why a change would be refused now, in German; empty when it would be accepted. */
+    public String refusal(AccountId account, String orderId, OrderChange change) {
+        ready(account);
+        synchronized (this) {
+            return book(account).refusal(copy -> change(copy, orderId, change));
+        }
+    }
+
+    private PracticeOrder change(PracticeBook book, String orderId, OrderChange change) {
+        PracticeInstrument instrument = book.order(orderId).flatMap(found -> book.instrument(found.terms().listing().instrumentId())).orElse(null);
+        BigDecimal market = instrument == null || instrument.price() == null ? null : instrument.price().bid();
+        return book.change(orderId, change, market, clock.instant(), pricing);
     }
 
     @Override public BrokerOrder cancel(AccountId account, String requestId, String orderId) {
@@ -568,9 +580,10 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         readRate(source, instrument.currency(), clock.instant());
         QuoteSnapshot quote = quote(source, listing);
         Expected expected = expected(quote, draft.side(), draft.type(), draft.limit(), draft.stop());
-        String refusal = refusal(draft, exit, expected(quote, draft.side(), OrderDraft.Type.MARKET, null, null));
+        Expected now = expected(quote, draft.side(), OrderDraft.Type.MARKET, null, null);
         synchronized (this) {
             PracticeBook book = book(account);
+            String refusal = book.refusal(copy -> copy.place("", draft, exit, "", instrument, now == null ? null : now.price(), clock.instant(), pricing));
             BigDecimal available = book.available(pricing);
             BigDecimal held = book.held(listing.instrumentId());
             BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
@@ -582,15 +595,6 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
                             expected.basis()));
             return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.",
                     replaced, refusal);
-        }
-    }
-
-    private static String refusal(OrderDraft draft, PracticeExit exit, Expected now) {
-        try {
-            PracticeBook.afterwards(draft, exit, now == null ? null : now.price());
-            return "";
-        } catch (OrderRejectedException unfitting) {
-            return unfitting.getMessage();
         }
     }
 
