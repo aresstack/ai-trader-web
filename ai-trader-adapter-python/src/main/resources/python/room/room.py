@@ -41,6 +41,11 @@ COUNTED = re.compile(r"(?i)^(count|size|n|nobs)$|anzahl|zahl der|fälle|tage$|tr
 MONTHS = {"Mar": "Mär", "May": "Mai", "Oct": "Okt", "Dec": "Dez", "January": "Januar", "February": "Februar",
           "March": "März", "June": "Juni", "July": "Juli", "October": "Oktober", "December": "Dezember"}
 
+# A number as Python prints it, 12.3 or 1,234.5, but no time and no version.
+DECIMAL = re.compile(r"(?<![\w.,:])([+\-−]?)(\d{1,3}(?:,\d{3})+|\d+)\.(\d+)(?![\w:]|\.\d| Uhr)(\.?)")
+# A dict or a list of numbers, printed as Python writes it.
+CODE = re.compile(r"['\"]: |\d\.\d+, ?[+\-]?\d")
+
 # The page the running script writes on.
 _page = None
 
@@ -97,6 +102,16 @@ class _Out(io.TextIOBase):
             else:
                 _page.text(text)
         return len(text)
+
+
+def _german(text):
+    """Printed numbers the way the user reads them everywhere else in the program: 12,3 instead of 12.3."""
+    def comma(found):
+        sign, whole, part, dot = found.groups()
+        day = dot and len(part) == 2 and 1 <= int(part) <= 12 and whole.isdigit() and 1 <= int(whole) <= 31
+        thousands = len(part) == 3 and "," not in whole and whole != "0"  # 12.345 is German already
+        return found[0] if day or thousands else sign + whole.replace(",", ".") + "," + part + dot
+    return "".join(line if CODE.search(line) else DECIMAL.sub(comma, line) for line in text.splitlines(keepends=True))
 
 
 # --- tables --------------------------------------------------------------------------------------------------
@@ -160,14 +175,17 @@ def _kind(series):
 
 def _digits(values):
     """How many decimals a column needs: as few as keep neighbouring values apart, at most four for small ones."""
-    known = [abs(v) for v in values if isinstance(v, float) and v == v]
-    if not known or all(v == int(v) for v in known if v < 1e15):
+    known = [v for v in values if isinstance(v, float) and v == v and v != 0]
+    if not known or all(v == int(v) for v in known if abs(v) < 1e15):
         return 0
-    middle = sorted(known)[len(known) // 2]
+    middle = sorted(map(abs, known))[len(known) // 2]
     if middle >= 1000:
         return 0 if middle >= 100_000 else 1
     if middle >= 1:
         return 2
+    if middle >= 0.1:
+        # An exchange rate such as 0,8512 moves in its last decimals, a correlation or a percentage does not.
+        return 2 if max(known) - min(known) >= 0.2 * middle or all(v == round(v, 2) for v in known) else 4
     if middle >= 0.01:
         return 4
     return 6
@@ -734,7 +752,8 @@ def run(code, settings):
         result.update(end="error", error=_message(failure),
                       place=[f"Zeile {failure.lineno}: {(failure.text or '').strip()}"] if failure.lineno else [])
     except BaseException as failure:
-        result.update(end="error", error=_message(failure), place=_place(failure))
+        # What data there is not says the message; a line of code beside it would help nobody.
+        result.update(end="error", error=_message(failure), place=[] if isinstance(failure, desk.DataError) else _place(failure))
     finally:
         sys.stdout, sys.stderr = out, err
         _page = None
@@ -742,6 +761,12 @@ def run(code, settings):
         if "matplotlib.pyplot" in sys.modules:
             sys.modules["matplotlib.pyplot"].close("all")
         sys.last_exc = sys.last_value = sys.last_traceback = None
+    if desk._remarks:
+        above = page.parts[-1]["text"] if page.parts and page.parts[-1]["kind"] == "text" else ""
+        page.text(("" if not above else "\n" if above.endswith("\n") else "\n\n") + "\n".join(desk._remarks) + "\n")
+    for part in page.parts:
+        if part["kind"] == "text":
+            part["text"] = _german(part["text"])
     result.update(seconds=round(max(0.0, time.perf_counter() - started - desk._waited), 3), cut=page.cut)
     answer = json.dumps(result, ensure_ascii=False, allow_nan=False)
     page.parts = []

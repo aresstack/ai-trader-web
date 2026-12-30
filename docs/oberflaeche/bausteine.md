@@ -26,6 +26,8 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `optional(…)` | gehen, wenn es eng wird, und kommen von selbst zurück; Reihenfolge = Wichtigkeit |
 | `together(…)` | wie `optional`, aber als Gruppe: Stückzahl von Geld und Brief gehen zusammen |
 | `numbers(…)` | rechtsbündig, nie gekürzt (unabhängig davon, ob die Spalte bleibt) |
+| `names(…)` | diese Spalten sagen alle, worum es in der Zeile geht (WKN, Name, ISIN), die wichtigste zuerst; eine steht immer da, die letzte lässt sich nicht abwählen |
+| `scrolls()` | nichts Angehaktes geht, bei wenig Platz wird waagerecht gescrollt (siehe unten) |
 | `offAtFirst(…)` | steht nur im Menü, bis der Nutzer sie einschaltet |
 | `explain(spalte, text)` | Erklärung als Tooltip am Titel; ohne sie erklärt das Lexikon (`Terms`) den Titel, wenn es ihn kennt, mit „Mehr“ zum ganzen Eintrag |
 | `menu()` | Untermenü „Spalten“ für das „⋯“-Menü des Fensters |
@@ -54,6 +56,26 @@ diese gezeichnet sind. Spalten mit gleicher Mindest- und Höchstbreite (Stern, S
 
 Die Regeln der Verteilung stehen in `ColumnFit` (ohne JavaFX, eigener Test), das Messen in `TextWidths`,
 der Zugriff auf beide Tabellenarten in `TableGrid`, das Gedächtnis in `ColumnMemory`.
+
+### Depot und Aufträge: nichts verschwindet
+
+Wo der Nutzer Werte nachschlägt, ist eine Spalte, die von selbst geht, ein Ärgernis. Depot und Auftragsliste nehmen deshalb
+`InstrumentColumns` mit den Spalten WKN, Name und ISIN:
+
+```java
+private final InstrumentColumns<Row> instruments = new InstrumentColumns<>(Row::instrument, Row::name, () -> links);
+table.getColumns().addAll(instruments.columns());
+instruments.install(TableColumns.of(table, "positions")).numbers(…).install();
+row.setTooltip(new Tooltip(instruments.describe(item)));
+```
+
+- Eine der drei steht immer da, die letzte lässt sich nicht abwählen. Anfangs ist es nur die WKN. Sind mehrere angehakt und es
+  wird eng, bleibt die WKN; fehlt sie einem Papier, steht dort die ISIN oder der Name.
+- Alle übrigen Spalten bleiben, solange sie angehakt sind. Die erste Spalte steht beim Scrollen still.
+- Ein Schein heißt nach dem, was er ist: „Call auf Demo Chemie 70,00 €, bis 20.03.2026“ (`ProductText.name`).
+
+Gewinn und Verlust (`price-up`, `price-down`) behalten ihre Farbe auch in der markierten Zeile. Das steht einmal in
+`aitrader.css`, kein Fenster braucht eine eigene Regel dafür.
 
 ## Nichts zu zeigen: `EmptyState`
 

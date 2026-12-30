@@ -14,14 +14,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -38,10 +39,19 @@ public final class ImportedPurchases implements DepotCurrency.Purchases {
     private final Executor worker;
     private final Clock clock;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    private volatile List<PositionGroup> open = List.of();
+    private volatile Imported imported = new Imported(Set.of(), List.of());
     private Instant asked;
 
-    /** @param history the imported trades grouped to positions; may block and fail */
+    /**
+     * What the import knows.
+     *
+     * @param accounts the names of all accounts in the files, as {@link #name(String)} writes them
+     * @param open     the positions with pieces left
+     */
+    private record Imported(Set<String> accounts, List<PositionGroup> open) {
+    }
+
+    /** @param history the imported trades grouped to positions, their amounts converted where that is possible; may block and fail */
     public ImportedPurchases(Supplier<List<PositionGroup>> history, Executor worker, Clock clock) {
         this.history = Objects.requireNonNull(history, "history");
         this.worker = Objects.requireNonNull(worker, "worker");
@@ -50,25 +60,43 @@ public final class ImportedPurchases implements DepotCurrency.Purchases {
 
     @Override public List<CurrencySplit.Purchase> of(AccountId account, PositionValuation position) {
         refresh();
-        InstrumentRef security = DepotCurrency.reference(position);
-        BigDecimal quantity = position.position().quantity();
-        List<PositionGroup> same = open.stream().filter(group -> group.instrument().sameInstrument(security)).toList();
-        // One account of the import explains the position alone, or the depot holds what all of them bought.
-        List<PositionGroup> fitting = same.stream().filter(group -> group.openQuantity().compareTo(quantity) == 0).findFirst().map(List::of).orElse(same);
-        BigDecimal explained = fitting.stream().map(PositionGroup::openQuantity).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (fitting.isEmpty() || explained.compareTo(quantity) != 0) return List.of();
         List<CurrencySplit.Purchase> purchases = new ArrayList<>();
-        Set<String> currencies = new HashSet<>();
-        for (PositionGroup group : fitting) {
+        boolean comparable = true;
+        for (PositionGroup group : explaining(account, DepotCurrency.reference(position), position.position().quantity())) {
             for (FifoLots.Lot lot : group.openLots()) {
                 ImportedTrade trade = group.legs().stream().map(PositionGroup.Leg::trade).filter(leg -> leg.id().equals(lot.reference())).findFirst().orElseThrow();
                 Optional<LocalDate> day = Stream.of(trade.tradeDate(), trade.bookingDate(), trade.taxDate()).filter(Objects::nonNull).findFirst();
-                // Several purchases are weighed by their money, so all of it has to be stated, and in one currency.
-                if (day.isEmpty() || lot.cost().signum() <= 0 || trade.turnover() != null && currencies.add(trade.turnover().currency()) && currencies.size() > 1) return List.of();
+                if (day.isEmpty() || lot.cost().signum() <= 0) return List.of();
+                comparable &= trade.turnover() != null && trade.turnover().currency().equals(position.currency());
                 purchases.add(new CurrencySplit.Purchase(day.get(), lot.quantity(), lot.cost()));
             }
         }
-        return purchases;
+        // One purchase has the rate of its day. Several are weighed by their money, so all of it has to be stated, in the currency of the depot.
+        return purchases.size() > 1 && !comparable ? List.of() : purchases;
+    }
+
+    /**
+     * The imported positions that explain every piece in the depot, none when that is not certain. Where the files
+     * name this depot, trades of another one do not count. A file may name none, and the bank may name its depots
+     * differently than its files do; then the number of pieces decides, unless it fits more than one.
+     */
+    private List<PositionGroup> explaining(AccountId account, InstrumentRef security, BigDecimal quantity) {
+        Imported known = imported;
+        String depot = account == null ? "" : name(account.value());
+        boolean named = known.accounts().contains(depot);
+        List<PositionGroup> same = known.open().stream().filter(group -> group.instrument().sameInstrument(security))
+                .filter(group -> !named || group.account().isBlank() || name(group.account()).equals(depot)).toList();
+        List<PositionGroup> alone = same.stream().filter(group -> group.openQuantity().compareTo(quantity) == 0).toList();
+        if (alone.size() > 1 && named) alone = alone.stream().filter(group -> name(group.account()).equals(depot)).toList();
+        if (alone.size() == 1) return alone;
+        // The depot may hold what all of them bought: its files need not all name it.
+        BigDecimal together = same.stream().map(PositionGroup::openQuantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return alone.isEmpty() && together.compareTo(quantity) == 0 ? same : List.of();
+    }
+
+    /** The name of an account without the blanks and signs that one place writes and another leaves out. */
+    private static String name(String account) {
+        return account.replaceAll("[^\\p{L}\\p{N}]", "").toUpperCase(Locale.ROOT);
     }
 
     private void refresh() {
@@ -78,15 +106,17 @@ public final class ImportedPurchases implements DepotCurrency.Purchases {
             asked = now;
         }
         worker.execute(() -> {
-            List<PositionGroup> read;
+            Imported read;
             try {
-                read = history.get().stream().filter(group -> !group.closed()).toList();
+                List<PositionGroup> all = history.get();
+                read = new Imported(all.stream().map(group -> name(group.account())).filter(name -> !name.isEmpty()).collect(Collectors.toUnmodifiableSet()),
+                        all.stream().filter(group -> !group.closed()).toList());
             } catch (RuntimeException failure) {
                 LOG.log(System.Logger.Level.WARNING, "Eingelesene Umsätze lassen sich nicht lesen, der Währungsanteil im Depot bleibt offen.", failure);
                 return;
             }
-            if (read.equals(open)) return;
-            open = read;
+            if (read.equals(imported)) return;
+            imported = read;
             listeners.forEach(Runnable::run);
         });
     }

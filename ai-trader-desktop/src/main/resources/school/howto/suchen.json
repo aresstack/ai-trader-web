@@ -271,6 +271,17 @@
     "lesson": "ruecksetzer/in-stufen"
   },
   {
+    "id": "fertige-frage",
+    "question": "Wie tief fällt eine Aktie, bevor sie dreht?",
+    "also": ["wie weit bewegt sich der Kurs in einem Monat", "was geschah nach den Quartalszahlen", "laufen meine Werte im Gleichschritt", "wann bewegt sich der Kurs am meisten", "fertige Fragen"],
+    "window": "lab",
+    "answer": "Klick im „Forschungslabor“ auf diese Frage. Das Programm rechnet sie für die Aktie, die du gerade ansiehst, und antwortet in ein paar Sätzen, mit Bild und Tabelle.\nDort stehen noch mehr fertige Fragen, etwa wie weit sie sich in einem Monat bewegt oder ob deine Werte alle gleich laufen.",
+    "steps": [
+      {"say": "Das Plus führt immer zu den fertigen Fragen. Klick auf eine, die Antwort kommt nach ein paar Sekunden.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Neue Auswertung"}}]}
+    ],
+    "lesson": "ruecksetzer/worauf-warten"
+  },
+  {
     "id": "idee-nachrechnen",
     "question": "Wie lasse ich eine Vermutung nachrechnen?",
     "also": ["stimmt eine Börsenregel", "Statistik rechnen lassen", "Forschungsberater fragen", "Idee überprüfen"],
