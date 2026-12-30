@@ -258,6 +258,12 @@ class HitRateViewTest {
             table(view).getSelectionModel().select(signals(view).indexOf(MACD));
             pick(view, "trend", "Jeder Trend");
             assertEquals(MACD, table(view).getSelectionModel().getSelectedItem().id());
+            // Where a search leaves it out the best one that is found is shown, and afterwards it is back.
+            SearchField search = (SearchField) view.lookup("#hit-rates-search");
+            search.setText("hammer");
+            assertEquals(HAMMER, table(view).getSelectionModel().getSelectedItem().id());
+            search.setText("");
+            assertEquals(MACD, table(view).getSelectionModel().getSelectedItem().id());
             assertEquals("MACD fällt unter seine Signallinie", text(view, "#evidence-title"));
             // A column of the card and the drop-down are the same choice.
             click(view.lookup("#evidence-days-20"));
@@ -268,8 +274,14 @@ class HitRateViewTest {
             return null;
         });
 
-        // After a restart the window is as it was.
-        HitRateView again = window("one", 1160, 700);
+        // After a restart the window is as it was, although it goes by another id then and the figures come after it.
+        EvidenceStatus ready = records.status;
+        records.status = new EvidenceStatus(EvidenceStatus.State.WAITING, 0, 0, 0, null, null, "");
+        HitRateView again = window("two", 1160, 700);
+        fx(() -> {
+            records.state(ready);
+            return null;
+        });
         fx(() -> {
             assertEquals("USA", choice(again, "place").getText());
             assertEquals("nach 20 Tagen", choice(again, "days").getText());
@@ -357,7 +369,12 @@ class HitRateViewTest {
             assertTrue(nothing.isVisible());
             assertFalse(view.lookup("#hit-rates-split").isVisible());
             assertEquals("Die Trefferquoten werden gemessen: 40 von 512 Aktien", nothing.text());
-            press(nothing);
+            assertFalse(view.lookup("#evidence-progress").getParent().isVisible(), "and not once more in the toolbar");
+            return null;
+        });
+        pictures("misst");
+        fx(() -> {
+            press((EmptyState) view.lookup("#hit-rates-nothing"));
             return null;
         });
         fx(() -> {
@@ -396,6 +413,18 @@ class HitRateViewTest {
             return null;
         });
         pictures("niedrig");
+        fx(() -> {
+            // The line above the list, which says that nobody shows the signal right now, takes nothing away from it.
+            table(view).getSelectionModel().select(signals(view).indexOf(MACD));
+            return null;
+        });
+        Thread.sleep(200);
+        fx(() -> {
+            assertTrue(view.lookup("#signal-shares-note").isVisible());
+            double[] list = edges(shares(view));
+            assertTrue(list[1] - list[0] >= 120, "is " + (list[1] - list[0]) + " high");
+            return null;
+        });
         double[] before = fx(() -> edges(shares(view)));
         fx(() -> {
             table(view).getSelectionModel().select(signals(view).indexOf(RSI));

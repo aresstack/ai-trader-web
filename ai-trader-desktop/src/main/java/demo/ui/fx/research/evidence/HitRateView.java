@@ -149,6 +149,8 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private Instant figuresOf;
     private LocalDate newestDay;
     private long filledAt;
+    /** Whether the table has been scrolled to the shown signal since somebody asked for one. */
+    private boolean inView;
     private boolean closed;
 
     /**
@@ -172,10 +174,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         boolean warrants = EvidenceCard.warrants(services);
         table = new HitRateTable(warrants);
         table.view().setPlaceholder(none);
-        table.onPicked(line -> {
-            memory.keep(SIGNAL, line.id());
-            detail(line);
-        });
+        table.onPicked(this::turnTo);
         table.menu(this::menu);
         card = new EvidenceCard(evidence, warrants, days -> choose(choice.held(days)));
         card.offer(() -> table.selected().map(this::items).orElse(List.of()));
@@ -214,9 +213,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         widthProperty().addListener(observable -> turn());
         heightProperty().addListener(observable -> turn());
 
-        table.select(memory.own(SIGNAL).orElse(""));
         refresh(true);
-        table.reveal();
         subscriptions.add(evidence.observe(() -> {
             if (coming.compareAndSet(false, true)) Platform.runLater(() -> {
                 coming.set(false);
@@ -348,12 +345,11 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         EvidenceFamily family = evidence.subject(wish.signal()).map(EvidenceSubject::family).orElse(null);
         if (!next.families().isEmpty() && !next.families().contains(family)) next = next.of(Set.of());
         search.setText("");
-        memory.keep(SIGNAL, wish.signal());
-        table.select(wish.signal());
+        memory.put(SIGNAL, wish.signal());
         choice = next;
         choice.keep(memory);
+        inView = false;
         refresh(true);
-        table.reveal();
     }
 
     /** Another window turned to a security; of a warrant the share behind it counts. */
@@ -388,16 +384,20 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private void refresh(boolean byUser) {
         if (closed) return;
         EvidenceStatus status = evidence.status();
-        state.show(status);
         boolean results = status.hasResults();
         split.setVisible(results);
         empty.setVisible(!results);
-        summary.setVisible(results);
+        for (Node node : List.of(summary, state)) {
+            node.setVisible(results);
+            node.setManaged(results);
+        }
         if (!results) {
+            // How far the measurement is stands in the middle then.
             say();
             nothing(status);
             return;
         }
+        state.show(status);
         boolean same = Objects.equals(figuresOf, status.measuredAt());
         if (!byUser && same && status.state() == EvidenceStatus.State.MEASURING && System.nanoTime() - filledAt < LEISURE) return;
         filledAt = System.nanoTime();
@@ -511,10 +511,21 @@ final class HitRateView extends BorderPane implements AutoCloseable {
             detail.setVisible(detailed != null && !ranking.rows().isEmpty());
             return;
         }
-        // As long as the user has not turned to a signal the best one is shown.
-        HitRateLine line = (memory.own(SIGNAL).isPresent() ? table.selected() : Optional.<HitRateLine>empty()).orElseGet(() -> table.view().getItems().getFirst());
+        HitRateLine line = wanted();
         table.select(line.id());
+        if (!inView) table.reveal();
+        inView = true;
         detail(line);
+    }
+
+    /**
+     * The line of the signal the user turned to last. The first one, in the usual order the best, as long as he has not
+     * turned to any or the list does not hold it; as soon as it does the signal is back.
+     */
+    private HitRateLine wanted() {
+        List<HitRateLine> lines = table.view().getItems();
+        String signal = memory.get(SIGNAL).orElse("");
+        return lines.stream().filter(line -> line.id().equals(signal)).findFirst().orElseGet(lines::getFirst);
     }
 
     private List<HitRateLine> lines(EvidenceRanking ranking, String text) {
@@ -577,9 +588,14 @@ final class HitRateView extends BorderPane implements AutoCloseable {
 
     // ---- one signal
 
+    private void turnTo(HitRateLine line) {
+        memory.put(SIGNAL, line.id());
+        detail(line);
+    }
+
     private ContextMenu menu(HitRateLine line) {
         table.select(line.id());
-        detail(line);
+        turnTo(line);
         List<MenuItem> items = new ArrayList<>();
         items.add(item("Berater fragen", card::ask));
         EvidenceCard.question(line.signal()).ifPresent(items::add);

@@ -14,9 +14,7 @@ final class HitRateDetail extends ScrollPane {
     private static final double GAP = 14, CLOSE = 8, LIST = 290;
     /** Side by side the record gets no wider: its lines end there anyway, and the list can use the room. */
     private static final double WIDEST = EvidenceCard.LINE;
-    /** The title of the list, the names of its columns and four shares. */
-    private static final double LOWEST = 156;
-    /** From this height on the whole record has room above such a list. */
+    /** From this height on the whole record has room above the least of the list. */
     private static final double TALL = 620;
 
     private final Region words, figures, shares;
@@ -78,6 +76,11 @@ final class HitRateDetail extends ScrollPane {
             return height > 0 ? gap + height : 0;
         }
 
+        /** The least height the list is of use in. */
+        private double lowest(double width) {
+            return snapSizeY(shares.minHeight(width));
+        }
+
         @Override protected double computeMinWidth(double height) {
             return 0;
         }
@@ -88,8 +91,8 @@ final class HitRateDetail extends ScrollPane {
 
         @Override protected double computeMinHeight(double width) {
             double inner = inner(width < 0 ? getWidth() : width), record = record(inner), said = snapSizeY(words.prefHeight(record));
-            double height = beside(inner) ? Math.max(said + with(CLOSE, figures(record)), LOWEST)
-                    : said + GAP + LOWEST + with(tall ? CLOSE : GAP, figures(record));
+            double height = beside(inner) ? Math.max(said + with(CLOSE, figures(record)), lowest(inner - record - GAP))
+                    : said + GAP + lowest(inner) + with(tall ? CLOSE : GAP, figures(record));
             return snappedTopInset() + height + snappedBottomInset();
         }
 
@@ -108,9 +111,9 @@ final class HitRateDetail extends ScrollPane {
             } else if (tall) {
                 double above = said + with(CLOSE, shown);
                 figures.resizeRelocate(left, top + said + CLOSE, record, shown);
-                shares.resizeRelocate(left, top + above + GAP, inner, Math.max(LOWEST, height - above - GAP));
+                shares.resizeRelocate(left, top + above + GAP, inner, Math.max(lowest(inner), height - above - GAP));
             } else {
-                double below = with(GAP, shown), list = Math.max(LOWEST, height - said - GAP - below);
+                double below = with(GAP, shown), list = Math.max(lowest(inner), height - said - GAP - below);
                 shares.resizeRelocate(left, top + said + GAP, inner, list);
                 figures.resizeRelocate(left, top + said + GAP + list + GAP, record, shown);
             }

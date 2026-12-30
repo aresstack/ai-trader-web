@@ -54,6 +54,8 @@ final class SignalShares extends VBox {
     /** So many shares keep their prices for the next signal. */
     private static final int KEPT = 400;
     private static final double LINE = 78;
+    /** The names of the columns and four shares: with fewer in sight the list is of little use. */
+    private static final double LEAST = 124;
 
     /** What can be done with a share of the list. */
     interface Acts {
@@ -117,6 +119,7 @@ final class SignalShares extends VBox {
         table.setId("signal-shares");
         table.setAccessibleText("Aktien, die das Signal zeigen");
         table.setPlaceholder(empty);
+        table.setMinHeight(LEAST);
         VBox.setVgrow(table, Priority.ALWAYS);
         TableColumn<Line, Line> name = column("Aktie", Comparator.comparing((Line line) -> line.signal().name(), Collator.getInstance(Locale.GERMAN)),
                 () -> new TextCell(line -> line.signal().name(), line -> ""));
