@@ -1,0 +1,310 @@
+package demo.ui.fx.practice;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.practice.PracticeBroker;
+import com.aresstack.aitrader.application.practice.PracticeCheck;
+import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.practice.PracticeSettings;
+import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
+import javafx.application.Platform;
+import javafx.geometry.Side;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Supplier;
+
+/**
+ * What the order ticket shows for a practice account in addition to its fields: the mark "Übung",
+ * the free money and pieces, the costs worked out while the user types, pieces by share or amount,
+ * and how the order is confirmed. Used on the FX thread; prices and rates are read on a worker.
+ */
+public final class TicketPractice implements AutoCloseable {
+    /** The ticket's entries, asked whenever they are needed. */
+    public interface Entries {
+        Instrument instrument();
+
+        Listing listing();
+
+        OrderDraft.Side side();
+
+        /** The limit entered for the chosen order type; null without one. */
+        BigDecimal limit();
+
+        /** The complete order, or empty while something is missing. */
+        Optional<OrderDraft> draft();
+
+        void enterQuantity(BigDecimal pieces);
+
+        /** Something could not be worked out; one German sentence. */
+        void report(String text);
+    }
+
+    private static final String NOT_HELD = "Davon liegt nichts im Übungskonto.";
+
+    private final PracticeDesk desk;
+    private final PracticeBroker broker;
+    private final AccountOverviewController accounts;
+    private final Entries entries;
+    private final PracticeDialogs dialogs;
+    private final Label badge = new Label("Übung");
+    private final Label money = new Label();
+    private final Label costs = new Label();
+    private final Label origin = new Label();
+    private final MenuButton share = new MenuButton("Stück");
+    private final IconButton options = new IconButton(Icons.MORE, "Einstellungen der Übungsorder");
+    private final ContextMenu optionMenu = new ContextMenu();
+    private final Subscription reports;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "practice-ticket");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private boolean checking;
+    private boolean checkAgain;
+    private boolean closed;
+
+    public TicketPractice(PracticeDesk desk, AccountOverviewController accounts, Entries entries, PracticeDialogs dialogs) {
+        this.desk = desk;
+        this.broker = desk.broker();
+        this.accounts = accounts;
+        this.entries = entries;
+        this.dialogs = dialogs;
+        badge.getStyleClass().add("practice-badge");
+        badge.setId("order-practice");
+        badge.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        badge.setTooltip(new Tooltip("Spielgeld gegen echte Kurse. Diese Order erreicht keine Bank."));
+        money.setId("order-practice-money");
+        costs.setId("order-practice-costs");
+        costs.setWrapText(true);
+        money.setWrapText(true);
+        origin.setId("order-practice-origin");
+        origin.getStyleClass().add("caption");
+        origin.setWrapText(true);
+        share.setId("order-quantity-unit");
+        share.setTooltip(new Tooltip("Menge als Anteil oder Betrag wählen"));
+        share.setOnShowing(event -> share.getItems().setAll(shares()));
+        share.getItems().setAll(shares());
+        options.setId("order-practice-options");
+        options.setOnAction(event -> {
+            optionMenu.getItems().setAll(optionItems());
+            optionMenu.show(options, Side.BOTTOM, 0, 0);
+        });
+        AdvisorMay.open(options, this::optionItems);
+        for (Label label : List.of(badge, money, costs, origin)) label.managedProperty().bind(label.visibleProperty());
+        share.managedProperty().bind(share.visibleProperty());
+        options.managedProperty().bind(options.visibleProperty());
+        reports = broker.onReport(account -> Platform.runLater(() -> {
+            if (!closed && account.equals(accounts.selectedProperty().get())) refresh();
+        }));
+        refresh();
+    }
+
+    public Label badge() {
+        return badge;
+    }
+
+    public MenuButton share() {
+        return share;
+    }
+
+    public IconButton options() {
+        return options;
+    }
+
+    /** Free money and pieces, the costs, and where the idea came from. */
+    public List<Label> notes() {
+        return List.of(origin, costs, money);
+    }
+
+    /** Whether the ticket is for a practice account at the moment. */
+    public boolean practising() {
+        return accounts.practising();
+    }
+
+    /** Say where the order's idea came from; empty for an order of the user's own. */
+    public void origin(String text) {
+        origin.setText(text == null ? "" : text);
+        origin.setVisible(practising() && !origin.getText().isBlank());
+    }
+
+    /** The entries, the prices or the account have changed. */
+    public void refresh() {
+        boolean practising = practising();
+        for (Label label : List.of(badge, money, costs)) label.setVisible(practising);
+        options.setVisible(practising);
+        share.setVisible(practising);
+        origin.setVisible(practising && !origin.getText().isBlank());
+        if (!practising || closed) return;
+        AccountId account = accounts.selectedProperty().get();
+        if (!broker.accounts().contains(account)) return;
+        Instrument instrument = entries.instrument();
+        BigDecimal held = instrument == null ? BigDecimal.ZERO : broker.held(account, instrument.id());
+        money.setText("Verfügbar " + PracticeWords.euros(broker.available(account))
+                + (held.signum() == 0 ? "" : " · im Depot " + PracticeWords.pieces(held)));
+        Optional<OrderDraft> draft = entries.draft();
+        if (draft.isEmpty()) {
+            showCosts("", false);
+            costs.setVisible(false);
+            return;
+        }
+        if (checking) {
+            checkAgain = true;
+            return;
+        }
+        checking = true;
+        worker.execute(() -> {
+            String text;
+            boolean warning = false;
+            try {
+                PracticeCheck check = broker.check(account, draft.get());
+                String problem = problem(draft.get(), check);
+                warning = !problem.isEmpty();
+                String more = warning ? problem : PracticeWords.replaced(check);
+                text = PracticeWords.costs(draft.get().side(), check) + (more.isEmpty() ? "" : "\n" + more);
+            } catch (RuntimeException failure) {
+                text = failure.getMessage() == null ? "" : failure.getMessage();
+            }
+            String shown = text;
+            boolean warned = warning;
+            Platform.runLater(() -> {
+                checking = false;
+                if (closed) return;
+                if (practising() && entries.draft().isPresent()) showCosts(shown, warned);
+                if (checkAgain) {
+                    checkAgain = false;
+                    refresh();
+                }
+            });
+        });
+    }
+
+    private void showCosts(String text, boolean warning) {
+        costs.setText(text);
+        costs.setVisible(practising() && !text.isBlank());
+        costs.getStyleClass().remove("trading-finding-warning");
+        if (warning) costs.getStyleClass().add("trading-finding-warning");
+    }
+
+    /** Why the order would be refused; said while the user can still change it. */
+    private static String problem(OrderDraft draft, PracticeCheck check) {
+        if (draft.side() == OrderDraft.Side.SELL) {
+            return draft.quantity().compareTo(check.held()) <= 0 ? "" : check.held().signum() == 0 ? NOT_HELD
+                    : "Im Übungskonto liegen nur " + PracticeWords.pieces(check.held()) + ".";
+        }
+        return check.costs().filter(needed -> needed.total().compareTo(check.available()) > 0).map(needed -> "Dafür reicht das Guthaben nicht.").orElse("");
+    }
+
+    // ── Pieces by share or amount ───────────────────────────────
+
+    private List<MenuItem> shares() {
+        boolean sale = entries.side() == OrderDraft.Side.SELL;
+        String of = sale ? " des Bestands" : " des Guthabens";
+        MenuItem amount = new MenuItem("Betrag in Euro…");
+        amount.setOnAction(event -> dialogs.amount(sale ? "Für wie viel verkaufen?" : "Für wie viel kaufen?").ifPresent(this::forAmount));
+        return List.of(shareItem("25 %" + of, "0.25"), shareItem("50 %" + of, "0.5"), shareItem(sale ? "Alles verkaufen" : "Ganzes Guthaben", "1"),
+                new SeparatorMenuItem(), amount);
+    }
+
+    private MenuItem shareItem(String text, String part) {
+        MenuItem item = new MenuItem(text);
+        item.setOnAction(event -> part(new BigDecimal(part)));
+        return item;
+    }
+
+    /** Enter this share of the pieces held for a sale, or what this share of the free money buys. */
+    void part(BigDecimal part) {
+        AccountId account = accounts.selectedProperty().get();
+        Instrument instrument = entries.instrument();
+        if (instrument == null) {
+            entries.report("Zuerst ein Wertpapier auswählen.");
+            return;
+        }
+        if (entries.side() == OrderDraft.Side.SELL) {
+            BigDecimal held = broker.held(account, instrument.id());
+            if (held.signum() == 0) {
+                entries.report(NOT_HELD);
+                return;
+            }
+            entries.enterQuantity(part.compareTo(BigDecimal.ONE) == 0 ? held
+                    : held.multiply(part).setScale(0, RoundingMode.DOWN).max(BigDecimal.ONE.min(held)));
+            return;
+        }
+        forAmount(broker.available(account).multiply(part));
+    }
+
+    /** Enter as many whole pieces as this many euros buy, the fee included, or bring at a sale. */
+    void forAmount(BigDecimal amount) {
+        AccountId account = accounts.selectedProperty().get();
+        Listing listing = entries.listing();
+        Instrument instrument = entries.instrument();
+        if (listing == null || instrument == null) {
+            entries.report("Zuerst ein Wertpapier auswählen.");
+            return;
+        }
+        boolean sale = entries.side() == OrderDraft.Side.SELL;
+        BigDecimal limit = entries.limit();
+        worker.execute(() -> {
+            Optional<BigDecimal> pieces = Optional.empty();
+            String problem = "Ohne Kurs lässt sich die Menge nicht berechnen.";
+            try {
+                pieces = broker.affordable(account, listing, limit, amount);
+                if (sale) pieces = pieces.map(value -> value.min(broker.held(account, instrument.id())));
+            } catch (RuntimeException failure) {
+                if (failure.getMessage() != null) problem = failure.getMessage();
+            }
+            Optional<BigDecimal> found = pieces;
+            String reason = problem;
+            Platform.runLater(() -> {
+                if (closed) return;
+                if (found.isEmpty()) entries.report(reason);
+                else if (found.get().signum() <= 0) entries.report("Der Betrag reicht nicht für ein Stück.");
+                else entries.enterQuantity(found.get());
+            });
+        });
+    }
+
+    // ── How an order is confirmed ───────────────────────────────
+
+    private List<MenuItem> optionItems() {
+        PracticeSettings settings = broker.settings();
+        Menu confirmation = new Menu("Rückfrage vor dem Senden");
+        ToggleGroup choice = new ToggleGroup();
+        for (PracticeSettings.Confirmation value : PracticeSettings.Confirmation.values()) {
+            RadioMenuItem item = new RadioMenuItem(value.label());
+            item.setToggleGroup(choice);
+            item.setSelected(value == settings.confirmation());
+            item.setOnAction(event -> desk.settings(broker.settings().confirming(value)));
+            confirmation.getItems().add(item);
+        }
+        CheckMenuItem keep = new CheckMenuItem("Nach dem Senden offen lassen");
+        keep.setSelected(settings.keepTicketOpen());
+        keep.setOnAction(event -> desk.settings(broker.settings().keepingTicketOpen(keep.isSelected())));
+        return List.of(confirmation, keep);
+    }
+
+    @Override public void close() {
+        closed = true;
+        reports.close();
+        worker.shutdown();
+    }
+}

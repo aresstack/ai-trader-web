@@ -1,0 +1,42 @@
+# Warum ein Vorgang ein Land trifft, auch wenn die Meldungen es nicht nennen.
+# satz <tab> land (EU = Euroraum) <tab> sicherheit <tab> grund <tab> quellen (sources.tsv)
+zoll-halbleiter	TW	belegt	TSMC aus Taiwan hat 74 % des Marktes für Auftragschips.	tsmc
+zoll-halbleiter	KR	vermutung	Aus Südkorea kommen viele Speicherchips.	
+zoll-autos	EU	belegt	18 % der Auto-Ausfuhr der EU gingen 2025 in die USA.	acea
+zoll-autos	JP	vermutung	Japans Autobauer verkaufen viele Wagen in den USA.	
+zoll-autos	KR	vermutung	Südkoreas Autobauer verkaufen viele Wagen in den USA.	
+zoll-autos	MX	vermutung	In Mexiko bauen viele Marken Autos für den US-Markt.	
+zoll-metalle	CA	vermutung	Kanada liefert viel Aluminium und Stahl in die USA.	
+zoll-pharma	IE	belegt	Irland lieferte 2025 Arzneien für 102 Mrd. $ in die USA.	irishtimes
+zoll-pharma	CH	belegt	Für Arzneien aus der Schweiz gelten seit Juli 2026 bis zu 15 % Zoll.	seco
+zoll-holz	CA	belegt	85 % des Nadelholzes, das die USA einführen, kommen aus Kanada.	nahb
+exportkontrollen	NL	belegt	ASML aus den Niederlanden machte 2025 ein Drittel seines Umsatzes in China.	asml
+exportkontrollen	TW	wahrscheinlich	TSMC aus Taiwan fertigt für die US-Chipfirmen, die nicht mehr liefern dürfen.	tsmc
+taiwan	TW	belegt	TSMC aus Taiwan hat 74 % des Marktes für Auftragschips.	tsmc
+taiwan	US	wahrscheinlich	Viele US-Chipfirmen haben keine eigenen Fabriken und lassen bei TSMC fertigen.	tsmc
+ki-ausbau	US	belegt	Fast die Hälfte des Stromverbrauchs aller Rechenzentren entfällt auf die USA.	iea-ki
+ki-ausbau	TW	wahrscheinlich	Die meisten KI-Chips fertigt TSMC in Taiwan.	tsmc
+seltene-erden	CN	belegt	China fördert 60 % der seltenen Erden, verarbeitet über 90 % und stellt rund 95 % der Magnete her.	iea-erden
+seltene-erden	DE	vermutung	Deutschlands Autobauer und Maschinenbauer brauchen Magnete aus China.	
+seltene-erden	JP	vermutung	Japans Autobauer und Elektronikfirmen brauchen Magnete aus China.	
+china-hilfen	DE	belegt	VW verkaufte 2025 30 % seiner Autos in China, BMW und Mercedes je rund ein Viertel.	vw autobauer
+china-hilfen	AU	vermutung	Australien verkauft viel Eisenerz nach China.	
+china-hilfen	CL	vermutung	Chile verkauft viel Kupfer nach China.	
+oelpreis	SA	vermutung	Saudi-Arabien lebt vom Ölverkauf und bestimmt die Fördermenge der Opec mit.	
+oelpreis	US	belegt	Die USA förderten im zweiten Quartal 2026 13,8 Mio. Fass am Tag.	dallasfed
+oelpreis	RU	vermutung	Russland ist einer der größten Ölförderer.	
+gaspreis	QA	belegt	Ein Fünftel des Handels mit Flüssiggas ging 2024 durch die Straße von Hormus, vor allem aus Katar.	eia-hormus
+gaspreis	NO	vermutung	Norwegen liefert viel Gas nach Europa.	
+gaspreis	DE	vermutung	Deutschland muss sein Gas einführen.	
+kupferpreis	CN	belegt	China verbraucht rund die Hälfte aller Industriemetalle.	weltbank
+kupferpreis	CL	vermutung	Chile fördert besonders viel Kupfer.	
+nahost	SA	belegt	Saudi-Arabiens Öl geht zum großen Teil durch die Straße von Hormus; die Umgehungsleitung reicht nur für einen Teil.	iea-nahost
+nahost	AE	belegt	Auch das Öl der Emirate geht zum großen Teil durch die Straße von Hormus.	iea-nahost
+nahost	QA	belegt	Katars Flüssiggas kommt nur durch die Straße von Hormus auf den Weltmarkt.	iea-nahost eia-hormus
+seewege	EG	vermutung	Ägypten lebt auch von den Gebühren des Suezkanals.	
+ukraine	DE	vermutung	Deutschland spürt den Krieg über die Energiepreise und die Rüstungsausgaben.	
+ukraine	PL	vermutung	Polen grenzt an die Ukraine und rüstet stark auf.	
+russland-sanktionen	IN	vermutung	Indien kauft viel russisches Öl.	
+russland-sanktionen	CN	vermutung	China kauft viel russisches Öl.	
+agrarpreise	BR	vermutung	Brasilien liefert viel Soja, Kaffee und Zucker.	
+agrarpreise	US	vermutung	Die USA liefern viel Mais, Weizen und Soja.	
