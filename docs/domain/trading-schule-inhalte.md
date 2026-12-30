@@ -8,10 +8,10 @@ was man beachtet, wenn man etwas ändert.
 
 | Teil | Umfang |
 |---|---|
-| Kurse und Lektionen | 11 Kurse, 81 Lektionen, je drei bis sechs Minuten |
-| Lexikon | 559 Begriffe in elf Dateien, mit anderen Namen, Beispiel und Warnung |
-| Anleitungen „Wie mache ich …?“ | 179 in sechs Dateien, 161 davon mit „Zeig es mir“ |
-| Hilfe je Fenster | alle 43 Fensterarten |
+| Kurse und Lektionen | 11 Kurse, 83 Lektionen, je drei bis sechs Minuten |
+| Lexikon | 565 Begriffe in elf Dateien, mit anderen Namen, Beispiel und Warnung |
+| Anleitungen „Wie mache ich …?“ | 202 in sechs Dateien, 200 davon mit „Zeig es mir“ |
+| Hilfe je Fenster | alle 44 Fensterarten |
 | Bilder | 57 |
 
 Eine Lektion erklärt höchstens einen Gedanken, zeigt ihn im echten Fenster, fragt zwei- bis dreimal nach und endet mit
@@ -38,6 +38,7 @@ Alle Zahlen zu Optionsscheinen gehören zu einer einzigen gedachten Aktie: Kurs 
 | | 12 Monate | 1,28 € |
 | | 6 Monate | 0,89 € |
 | | 3 Monate | 0,62 € |
+| | 2 Monate | 0,50 € |
 | | 1 Monat | 0,35 € |
 
 | Restlaufzeit 6 Monate, Basispreis | 80 | 90 | 100 | 110 | 120 |
@@ -79,6 +80,7 @@ Inhalt sich ändern kann, tragen ihre Quelle in `sources` und den Tag in `asOf`;
 | Knock-outs | rund sieben von zehn Privatanlegern verlieren; vor dem ersten Kauf ein Wissenstest | [DKB](https://www.dkb.de/fragen-antworten/was-gilt-beim-kauf-von-turbo-zertifikaten), [CSSF](https://www.cssf.lu/de/2026/01/bafin-produktintervention-in-bezug-auf-turbo-zertifikate/) | jährlich |
 | Einteilung der Zertifikate | mit und ohne Kapitalschutz, mit Hebel | [Bundesverband für strukturierte Wertpapiere](https://www.derbsw.de/static/c30a7862c1e493be34b39789823b76d0/24_07_11_BSW_Produktklassifizierung_Kurzversion_dt_5923f67334.pdf) | selten |
 | Pleite des Emittenten | Zertifikate sind Schulden des Herausgebers, keine Einlagensicherung | [ING](https://www.ing.de/wissen/emittentenrisiko/), [Finanztip](https://www.finanztip.de/derivate/zertifikate/) | selten |
+| Letzter Tag eines Optionsscheins | gehandelt wird oft nur bis mittags, das Geld kommt einige Tage später | [Vontobel, ein Produktblatt](https://markets.vontobel.com/de-de/produkte/hebel/optionsscheine/DE000VK1SKL6), [Gevestor](https://www.gevestor.de/finanzwissen/derivate/optionsscheine/optionsschein-bewertungstag-uhrzeit-zu-diesem-zeitpunkt-wird-abgerechnet-636557.html) | jährlich |
 | Zinsentscheidungen | rund achtmal im Jahr, USA 20 Uhr, Europa 14:15 | [EZB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html), [Fed](https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm) | jährlich |
 | Insidergeschäfte | USA zwei, Europa drei Geschäftstage; in Deutschland ab 50.000 Euro im Jahr | [investor.gov](https://www.investor.gov/news-alerts/investor-bulletins/investor-bulletin-insider-transactions-forms-3-4-5), [PwC](https://blogs.pwc.de/de/steuern-und-recht/article/255367/neue-meldeschwelle-fuer-directors-dealings-art-19-mar/) | jährlich |
 | Quartalsberichte USA | ein Vorschlag für halbjährliche Berichte ist nicht beschlossen | [Federal Register](https://www.federalregister.gov/documents/2026/05/07/2026-09095/semiannual-reporting) | halbjährlich |
@@ -93,5 +95,6 @@ Inhalt sich ändern kann, tragen ihre Quelle in `sources` und den Tag in `asOf`;
 2. Bei neuen Tatsachen `sources` und `asOf` setzen.
 3. `SchoolFilesTest` laufen lassen. Er nennt Datei, Schritt und was nicht stimmt, auch Verweise ins Leere.
 4. Heißt in einem Fenster etwas anders als vorher, die Handgriffe ansehen, die darauf zeigen: Sie nennen die sichtbare
-   Beschriftung. `grep -rn '"Restlaufzeit"' school/` findet sie.
+   Beschriftung. `grep -rn '"Restlaufzeit"' school/` findet sie. `LessonsFitTheProgramTest` spielt alles im Demo-Programm
+   durch und nennt jede Stelle, die es nicht mehr gibt; `build/school-check/` sagt, was umrandet war.
 5. Kommt ein Fenster dazu, braucht es einen Eintrag in `windows.json` mit mindestens einer Anleitung.
