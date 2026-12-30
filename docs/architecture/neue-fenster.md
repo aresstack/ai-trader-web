@@ -70,6 +70,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
   gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
   meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.
+- **`application.news.NewsInGerman`**: fremde Überschriften auf Deutsch. `shown(headline)` zeigt die gespeicherte
+  Übersetzung oder das Original, `wish(…)` bittet um die sichtbaren, `onChange(…)` meldet sie
+  ([Nachrichten auf Deutsch](nachrichten-auf-deutsch.md)). Kein Fenster übersetzt selbst.
 - **`application.evidence.Evidence`**: wie oft ein Muster, ein Signal oder ein Rücksetzer in der Vergangenheit recht hatte, mit
   Fallzahl und Vergleich. Kein Fenster nennt eine eigene Quote oder gibt die Lesart aus dem Lehrbuch als Tatsache aus. Die
   fertige Karte öffnet `EvidenceCard.menuItem(context.research(), owner, subjectId, isin)`, alles Weitere steht unter
