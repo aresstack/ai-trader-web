@@ -18,7 +18,9 @@ public enum PanelGroup {
     /** Finding instruments: search, screeners, derivative finders. */
     FINDERS("Suche und Screener"),
     /** Orders, holdings, plans, strategies and their evaluation. */
-    TRADING("Handel und Depot");
+    TRADING("Handel und Depot"),
+    /** Learning the trade and the program: lessons, glossary, help. */
+    LEARNING("Lernen und Hilfe");
 
     private final String label;
 

@@ -41,4 +41,10 @@ public record DailySeries(String isin, String instrumentId, String symbol, Strin
     public List<DailyBar> recent(int count) {
         return bars.size() <= count ? bars : bars.subList(bars.size() - count, bars.size());
     }
+
+    /** The same series with its newest {@code count} bars only; {@link #since()} still says how far back it was read. */
+    public DailySeries newest(int count) {
+        if (bars.size() <= count) return this;
+        return new DailySeries(isin, instrumentId, symbol, name, wkn, listing, homeListing, since, List.copyOf(recent(count)), checkedAt);
+    }
 }
