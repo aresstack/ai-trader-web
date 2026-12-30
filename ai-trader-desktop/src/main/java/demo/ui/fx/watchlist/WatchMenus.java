@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.Watchlist;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.ui.Dialogs;
+import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.scene.Node;
 import javafx.scene.control.CheckMenuItem;
@@ -16,6 +17,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextInputDialog;
+import javafx.stage.WindowEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +50,9 @@ final class WatchMenus {
         /** A group that gets members opens. */
         void open(String group);
 
+        /** The other lists of the user, for a value that is to go there. */
+        List<Watchlist> others();
+
         /** Bring the list with this id into the window. */
         void show(String listId);
 
@@ -57,12 +62,14 @@ final class WatchMenus {
     private final DesktopContext context;
     private final WatchEdits edits;
     private final SmartLists automatic;
+    private final Stars stars;
     private final Owner owner;
 
-    WatchMenus(DesktopContext context, WatchEdits edits, SmartLists automatic, Owner owner) {
+    WatchMenus(DesktopContext context, WatchEdits edits, SmartLists automatic, Stars stars, Owner owner) {
         this.context = context;
         this.edits = edits;
         this.automatic = automatic;
+        this.stars = stars;
         this.owner = owner;
     }
 
@@ -94,13 +101,46 @@ final class WatchMenus {
         chart.setDisable(!single);
         order.setDisable(!single);
         ContextMenu menu = new ContextMenu(chart, order, InstrumentActions.place());
-        if (owner.automatic() == null) menu.getItems().addAll(changes(marked, () -> one.get()));
+        Menu elsewhere = owner.automatic() == null ? moving(marked) : null;
+        if (elsewhere != null) {
+            menu.getItems().add(elsewhere);
+            menu.getItems().addAll(changes(marked, () -> one.get()));
+        }
         menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().addAll(owner.exports());
         InstrumentActions.attach(context.research(), menu, () -> one.get().map(row -> {
             InstrumentTransfer entry = WatchTransfers.of(row);
             return new InstrumentActions.Target(entry.instrument(), entry.listing(), null, PanelKind.WATCHLIST, at);
         }));
+        if (elsewhere != null) menu.addEventHandler(WindowEvent.WINDOW_SHOWING, event -> besideTheTicks(menu, elsewhere));
+        return menu;
+    }
+
+    /** Whoever wants a value on another list looks where the lists with their ticks are. */
+    private static void besideTheTicks(ContextMenu menu, MenuItem elsewhere) {
+        MenuItem ticks = menu.getItems().stream().filter(item -> Stars.TICKS.equals(item.getId())).findFirst().orElse(null);
+        if (ticks == null) return;
+        List<MenuItem> items = new ArrayList<>(menu.getItems());
+        items.remove(elsewhere);
+        items.add(items.indexOf(ticks) + 1, elsewhere);
+        menu.getItems().setAll(items);
+    }
+
+    /** One click takes the marked values to another list and off this one. */
+    private Menu moving(List<WatchRow> marked) {
+        Menu menu = new Menu("Verschieben nach");
+        if (owner.list() != null && owner.list().index().isPresent()) {
+            menu.setDisable(true);
+            return MenuTips.tip(menu, "„" + owner.list().name() + "“ folgt dem Index und behält seine Werte. Über „Watchlist“ kommt ein Wert zusätzlich auf eine eigene Liste.");
+        }
+        List<ListingId> ids = marked.stream().map(WatchRow::listingId).toList();
+        for (Watchlist other : owner.others()) {
+            MenuItem item = item(other.name(), () -> edits.move(ids, other.id()));
+            item.setMnemonicParsing(false);
+            menu.getItems().add(item);
+        }
+        if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().add(item("Neue Watchlist …", () -> create(id -> edits.move(ids, id))));
         return menu;
     }
 
@@ -164,12 +204,31 @@ final class WatchMenus {
             MenuItem delete = item("Löschen", edits::delete);
             rename.setDisable(owner.list() == null);
             delete.setDisable(owner.list() == null);
-            items.addAll(List.of(rename, delete));
+            items.addAll(List.of(rename, standard(), delete));
         } else {
-            items.add(item("„" + filled.name() + "“ ausblenden", () -> see(filled, false)));
+            items.addAll(List.of(standard(), item("„" + filled.name() + "“ ausblenden", () -> see(filled, false))));
         }
         if (!automatic.all().isEmpty()) items.addAll(List.of(new SeparatorMenuItem(), ofAutomaticLists()));
         return items;
+    }
+
+    /** The list every star of the program means; there is one at most, and naming it takes that away from another one. */
+    private MenuItem standard() {
+        Watchlist list = owner.list();
+        String now = stars.lists().standard().map(Watchlist::id).orElse(null);
+        if (list != null && list.id().equals(now)) {
+            return MenuTips.tip(item("Nicht mehr Standard", () -> name(null)), "Der Stern richtet sich dann wieder nach den Listen, die gerade offen sind.");
+        }
+        MenuItem item = item("Als Standard festlegen", () -> name(list.id()));
+        String not = list == null ? "Es ist keine Watchlist gewählt."
+                : owner.automatic() != null ? "„" + list.name() + "“ füllt sich selbst. Standard kann nur eine eigene Liste sein."
+                : list.index().isPresent() ? "„" + list.name() + "“ folgt dem Index. Standard kann nur eine eigene Liste sein." : null;
+        item.setDisable(not != null);
+        return MenuTips.tip(item, not != null ? not : "Jeder Stern im Programm legt einen Wert dann auf diese Liste, auch wenn sie nirgends offen ist.");
+    }
+
+    private void name(String list) {
+        context.worker().execute(() -> stars.lists().standard(list));
     }
 
     /** Which of the lists that fill themselves are offered; a tick for each. */

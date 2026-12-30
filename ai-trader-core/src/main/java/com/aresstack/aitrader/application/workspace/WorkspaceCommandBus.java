@@ -224,6 +224,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ReorderPerspectives reorder -> { perspectives.reorder(reorder.perspectiveIds()); yield CommandResult.ok(workspace().state()); }
             case AddToWatchlist add -> addToWatchlist(workspace(), add);
             case RemoveFromWatchlist remove -> removeFromWatchlist(workspace(), remove);
+            case MoveWatchlistEntries move -> moveWatchlistEntries(workspace(), move);
             case DeleteWatchlist delete -> {
                 if (watchlists == null) yield CommandResult.failed(workspace().state(), "Watchlists nicht verfügbar.");
                 watchlists.delete(delete.watchlistId());
@@ -1062,13 +1063,19 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult addToWatchlist(Workspace workspace, AddToWatchlist command) {
         if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
         String name = command.instrumentName() == null ? command.listing().instrumentId() : command.instrumentName();
-        var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing(), "", command.isin(), command.wkn()));
+        var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing(), "", command.isin(), command.wkn()), command.place());
         return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 
     private CommandResult removeFromWatchlist(Workspace workspace, RemoveFromWatchlist command) {
         if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
         var updated = watchlists.remove(command.watchlistId(), new ListingId(command.listingId()));
+        return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
+    }
+
+    private CommandResult moveWatchlistEntries(Workspace workspace, MoveWatchlistEntries command) {
+        if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
+        var updated = watchlists.move(command.fromId(), command.toId(), command.listingIds().stream().map(ListingId::new).toList(), command.place());
         return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 
