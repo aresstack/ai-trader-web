@@ -457,7 +457,7 @@
     "question": "Wie sicher ist so ein Ergebnis?",
     "also": ["wie viele Fälle", "Zufall oder nicht", "Trefferquote glauben", "Statistik verstehen"],
     "window": "lab",
-    "answer": "Schau zuerst auf die Zahl der Fälle. Unter zwanzig sagt sie fast nichts, ab hundert wird es interessant.\nVergleich danach immer mit einem beliebigen Tag. Steigt die Aktie sowieso in sechs von zehn Fällen, ist eine Quote von sechzig Prozent nichts Besonderes.",
+    "answer": "Schau zuerst auf die Zahl der Fälle. Unter zwanzig sagt sie fast nichts, ab hundert wird es interessant.\nVergleich danach immer mit einem beliebigen Tag. Steigt die Aktie sowieso in sechs von zehn Fällen, ist eine Quote von sechzig Prozent nichts Besonderes.\nVerstehst du etwas nicht, klick es mit rechts an und wähl „Berater fragen“.",
     "steps": [
       {"say": "Hier wählst du die Rechnung. Such darin nach zwei Zahlen: Wie viele Fälle, und wie oft geht es sonst gut?", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Auswertung"}}]}
     ],
@@ -468,7 +468,7 @@
     "question": "Wie ändere ich eine Rechnung im Forschungslabor?",
     "also": ["Skript bearbeiten", "Python benutzen", "anderer Zeitraum", "selbst rechnen"],
     "window": "lab",
-    "answer": "Du musst nichts programmieren. Sag dem Berater, was anders sein soll: „Nimm zehn Jahre und nur den DAX.“\nWer Python kann, ändert das Skript direkt im Fenster und lässt es neu rechnen.",
+    "answer": "Du musst nichts programmieren. Klick das Ergebnis mit rechts an, wähl „Berater fragen“ und sag, was anders sein soll: „Nimm zehn Jahre und nur den DAX.“\nWer Python kann, ändert das Skript direkt im Fenster und lässt es neu rechnen.",
     "steps": [
       {"say": "Dieser Schalter zeigt dir das Skript. Jede Rechnung bleibt liegen, du kannst also später weitermachen.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Skript zeigen und ändern"}}]}
     ],
