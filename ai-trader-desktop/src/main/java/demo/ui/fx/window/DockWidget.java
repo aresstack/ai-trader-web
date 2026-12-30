@@ -439,7 +439,7 @@ public class DockWidget extends Region {
      */
     public void setTitle(String newTitle) {
         this.title = newTitle;
-        if (titleLabel.lead() == null) titleLabel.name().setText(newTitle);
+        if (titleLabel.lead() == null) titleLabel.nameProperty().set(newTitle);
         if (undockedStage != null) {
             undockedStage.setTitle(newTitle);
         }
@@ -453,7 +453,7 @@ public class DockWidget extends Region {
     /** In a window that shows an instrument: what stands before its name in the bar, and that name. */
     public void setTitleLead(Node lead, String name) {
         titleLabel.setLead(lead);
-        titleLabel.name().setText(name);
+        titleLabel.nameProperty().set(name);
     }
 
     public void setStatusText(String text) {

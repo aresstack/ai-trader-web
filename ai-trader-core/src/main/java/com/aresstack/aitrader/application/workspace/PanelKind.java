@@ -74,6 +74,8 @@ public enum PanelKind {
     WHITEBOARD("Whiteboard", false, PanelGroup.ANALYSIS),
     /** The standing news subscriptions of the user and the advisors: what runs, what for, and cancelling. */
     NEWS_SUBSCRIPTIONS("Nachrichten-Abos", false, PanelGroup.ANALYSIS),
+    /** Every outside provider: whether it delivers right now, why not, and the step that helps. */
+    DATA_SOURCES("Datenquellen", false, PanelGroup.ANALYSIS),
     /** Alarms on prices, moves, indicators, news and dates, and what they reported. */
     ALERTS("Kursalarme", false, PanelGroup.PRICES),
     /** Stocks that fell: why, and what followed similar falls. */
@@ -124,6 +126,26 @@ public enum PanelKind {
                  FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Kinds that tell about the company or the market behind an instrument. A warrant or a certificate has no news,
+     * ratings or figures of its own, so with one chosen these windows show the share or index behind it. The page of
+     * one stock is not among them: it shows the product and what is behind it by itself.
+     */
+    public boolean aboutUnderlying() {
+        return switch (this) {
+            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Kinds that make sense for a warrant or a certificate as well as for what is behind it, so that the user decides in
+     * each window which of the two it shows, see {@link PanelState#showsUnderlying()}.
+     */
+    public boolean choosesUnderlying() {
+        return this == CHART;
     }
 
     /**

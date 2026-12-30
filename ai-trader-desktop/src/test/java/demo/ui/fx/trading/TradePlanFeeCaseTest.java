@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import javafx.event.ActionEvent;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The fee case from the first window to the restart: a new plan window takes over the instrument
- * in focus, the thesis is versioned, the product's position comes from the depot by itself, and
- * the exit preview shows planned against realised amounts, fees with their certainty, the
+ * in focus, the plan is versioned, the product's position comes from the depot by itself, and
+ * the page for selling in parts shows planned against realised amounts, fees with their certainty, the
  * remainder and the conflict between target volume and pieces. Synthetic fixtures throughout.
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
@@ -60,55 +62,60 @@ public class TradePlanFeeCaseTest {
 
             // A new window starts with the instrument in focus, not empty.
             onFx(() -> {
-                assertEquals("Handelsplan · Demo Industrie AG", view.titleProperty().getValue());
+                assertEquals("Demo Industrie AG – Handelsplan", view.titleProperty().getValue());
                 assertEquals("Demo", text(view, "#trading-mode"));
                 assertTrue(view.plan().isEmpty());
-                // Bad news alone is no plan: the reasons are required.
-                type(view, "#plan-event", "Demo-Meldung: Auftragseingang unter Erwartung");
+                // A plan needs one sentence why; the window says so and keeps nothing yet.
                 fire(view, "#plan-save");
-                assertTrue(text(view, "#plan-status").startsWith("Es fehlt noch"), text(view, "#plan-status"));
+                assertTrue(text(view, "#plan-status").startsWith("Es fehlt noch ein Satz"), text(view, "#plan-status"));
                 assertTrue(plans.plans().isEmpty());
+                type(view, "#plan-idea", "Demo-Meldung: Auftragseingang unter Erwartung");
+                enter(view, "#plan-entry", "100");
+                enter(view, "#plan-stop", "96");
+                enter(view, "#plan-target", "108");
+                view.details().turnTo(PlanDetails.Page.REASONS);
                 type(view, "#plan-overreaction", "Kursrückgang größer als die gemeldete Abweichung");
                 type(view, "#plan-assumption", "Auftragsbestand und Marge unverändert");
                 type(view, "#plan-invalidation", "Prognose für das Gesamtjahr wird gesenkt");
-                type(view, "#plan-move", "5");
-                type(view, "#plan-deadline", "23.03.2026");
                 fire(view, "#plan-save");
                 return null;
             });
             TradePlan opened = plans.plans().get(0);
-            assertEquals(1, opened.versions().size());
             assertEquals(TradingFixtures.NOW, opened.current().thesis().noticedAt());
+            assertEquals("Kursrückgang größer als die gemeldete Abweichung", opened.current().thesis().overreaction());
+            assertEquals(new BigDecimal("96"), opened.current().levels().orElseThrow().stop().stripTrailingZeros());
+            int first = opened.versions().size();
 
-            // A change needs a reason and appends a version; the first forecast stays as written.
+            // A change appends a version that says by itself what is different; the first forecast stays as written.
             onFx(() -> {
                 type(view, "#plan-invalidation", "Prognose gesenkt oder Großauftrag storniert");
-                fire(view, "#plan-save");
-                assertTrue(text(view, "#plan-status").contains("Grund der Änderung"), text(view, "#plan-status"));
-                assertEquals(1, plans.plans().get(0).versions().size());
-                type(view, "#plan-reason", "Widerlegung genauer gefasst");
                 fire(view, "#plan-save");
                 return null;
             });
             TradePlan revised = plans.plans().get(0);
-            assertEquals(2, revised.versions().size());
-            assertEquals("Prognose für das Gesamtjahr wird gesenkt", revised.version(1).orElseThrow().thesis().invalidation());
-            assertEquals("Widerlegung genauer gefasst", revised.current().reason());
+            assertEquals(first + 1, revised.versions().size());
+            assertEquals("Prognose für das Gesamtjahr wird gesenkt", revised.version(first).orElseThrow().thesis().invalidation());
+            assertEquals("Begründung geändert", revised.current().reason());
 
             // The product comes into the plan; its position is read from the depot without a click.
             data.holdReferencePosition(TradingFixtures.REFERENCE_QUANTITY);
             onFx(() -> {
                 view.chooseProduct(TradingFixtures.PRODUCT, TradingFixtures.discountCall());
+                fire(view, "#plan-save");
+                view.details().turnTo(PlanDetails.Page.SALE);
                 return null;
             });
             ExitPlanView exit = view.exitPlan();
             onFx(() -> {
-                assertTrue(text(view, "#plan-product").contains("Demo Discount-Call 1"), text(view, "#plan-product"));
+                assertEquals(TradingFixtures.PRODUCT, plans.plans().get(0).current().product().orElseThrow());
                 assertEquals("1000", text(view, "#exit-quantity"));
                 assertEquals("2,02", text(view, "#exit-entry"));
                 assertTrue(text(view, "#exit-holdings").contains("1.000 Stück"), text(view, "#exit-holdings"));
+                // Nobody can say here what a piece is worth at the target, so no sale is proposed.
+                assertEquals("", text(view, "#exit-planned-price-0"));
 
                 // A planned sale: 1,060 planned, nothing realised.
+                type(view, "#exit-stress", "");
                 type(view, "#exit-planned-quantity-0", "500");
                 type(view, "#exit-planned-price-0", "2,12");
                 // While the new answer is pending no old figure is on screen.
@@ -120,9 +127,10 @@ public class TradePlanFeeCaseTest {
                 SaleLeg planned = (SaleLeg) legs.getItems().get(0);
                 assertEquals(SaleLeg.State.PLANNED, planned.state());
                 assertEquals("+0,00 €", text(view, "#exit-realised"));
+                assertFalse(view.lookup("#exit-realised").getParent().isVisible(), "nothing was sold yet, so nothing is said about it");
                 assertEquals("+50,00 €", text(view, "#exit-total-gross"));
-                assertTrue(text(view, "#exit-remainder").startsWith("500 Stück"), text(view, "#exit-remainder"));
-                assertTrue(text(view, "#exit-remainder").contains("je Cent Kursänderung 5,00 €"), text(view, "#exit-remainder"));
+                assertEquals("500 Stück", text(view, "#exit-remainder"));
+                assertTrue(text(view, "#exit-remainder-worth").contains("Jeder Cent Kursänderung macht dabei 5,00 € aus"), text(view, "#exit-remainder-worth"));
 
                 // Remainder at a stress price below the threshold: the fee turns the total negative.
                 type(view, "#exit-stress", "1,92");
@@ -130,15 +138,15 @@ public class TradePlanFeeCaseTest {
                 exit.recalculateNow();
                 assertEquals("+0,00 €", text(view, "#exit-total-gross"));
                 assertEquals("−3,90 €", text(view, "#exit-total-net"));
-                assertTrue(text(view, "#exit-remainder").contains("zum Stresskurs 960,00 €"), text(view, "#exit-remainder"));
-                assertTrue(text(view, "#exit-break-even").startsWith("1,93"), text(view, "#exit-break-even"));
-                assertEquals("keiner", text(view, "#exit-conflict"));
+                assertTrue(text(view, "#exit-remainder-worth").contains("im schlechten Fall 960,00 €"), text(view, "#exit-remainder-worth"));
+                assertEquals("1,93", text(view, "#exit-break-even"));
+                assertFalse(view.lookup("#exit-conflict").isVisible());
 
                 // Both sales above the personal threshold need more pieces than the position holds.
                 type(view, "#exit-stress", "1,80");
                 exit.recalculateNow();
                 assertTrue(text(view, "#exit-conflict").contains("fehlen 28 Stück"), text(view, "#exit-conflict"));
-                assertTrue(text(view, "#exit-conflict").contains("nichts zugekauft"), text(view, "#exit-conflict"));
+                assertFalse(((Label) view.lookup("#exit-conflict")).getTooltip().getText().isBlank());
                 type(view, "#exit-stress", "1,92");
                 exit.recalculateNow();
                 view.applyCss();
@@ -168,7 +176,7 @@ public class TradePlanFeeCaseTest {
             TradePlanView again = onFx(() -> new TradePlanView(fx.context, fx.workspace));
             fx.show(again, Theme.METAL, 1000, 900);
             onFx(() -> {
-                assertEquals(3, again.plan().orElseThrow().versions().size());
+                assertEquals(first + 2, again.plan().orElseThrow().versions().size());
                 assertEquals("500", text(again, "#exit-planned-quantity-0"));
                 assertEquals("2,12", text(again, "#exit-planned-price-0"));
                 assertEquals("1,92", text(again, "#exit-stress"));
@@ -198,12 +206,14 @@ public class TradePlanFeeCaseTest {
             fx.show(view, Theme.DARK, 1000, 900);
             onFx(() -> {
                 assertTrue(view.plan().isPresent());
+                view.details().turnTo(PlanDetails.Page.SALE);
+                type(view, "#exit-stress", "");
                 type(view, "#exit-planned-quantity-0", "500");
                 type(view, "#exit-planned-price-0", "2,12");
                 view.exitPlan().recalculateNow();
                 assertEquals("+50,00 €", text(view, "#exit-total-gross"));
                 assertTrue(text(view, "#exit-total-net").startsWith("unbekannt"), text(view, "#exit-total-net"));
-                assertTrue(text(view, "#exit-tariff").contains("nicht bestätigt"), text(view, "#exit-tariff"));
+                assertTrue(text(view, "#exit-tariff").contains("noch nicht bestätigt"), text(view, "#exit-tariff"));
                 assertEquals("unbekannt", text(view, "#exit-break-even"));
                 view.close();
                 return null;
@@ -221,6 +231,12 @@ public class TradePlanFeeCaseTest {
         Node node = root.lookup(selector);
         if (node == null) throw new AssertionError("not found: " + selector);
         ((TextInputControl) node).setText(value);
+    }
+
+    /** Types a value and presses Enter, as the user does it. */
+    public static void enter(Node root, String selector, String value) {
+        type(root, selector, value);
+        root.lookup(selector).fireEvent(new ActionEvent());
     }
 
     public static void fire(Node root, String selector) {

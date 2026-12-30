@@ -34,6 +34,10 @@ class EvidenceTextTest {
                 EvidenceText.sentence(report));
         assertEquals("Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle", EvidenceText.brief(report));
         assertEquals("US-Aktien im Aufwärtstrend, 1.512 Werte, 03/2017 bis 12/2026", EvidenceText.basis(report));
+        EvidenceReport german = new EvidenceReport(report.subject(), new Situation(Situation.Market.GERMANY, Situation.Trend.DOWN, Situation.Phase.ANY), 1,
+                report.from(), report.checkFrom(), report.to(), report.costs(), report.outcomes());
+        assertEquals("deutsche Aktien im Abwärtstrend, 1 Wert, 03/2017 bis 12/2026", EvidenceText.basis(german));
+        assertEquals("Deutsche Aktien im Abwärtstrend, 1 Wert, 03/2017 bis 12/2026", EvidenceText.basisLine(german), "as a line of its own");
     }
 
     @Test

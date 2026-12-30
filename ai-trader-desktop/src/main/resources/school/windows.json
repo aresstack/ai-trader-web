@@ -65,7 +65,7 @@
   {
     "window": "today",
     "purpose": "Der Tag auf einer Seite: Märkte, deine Werte, was gefallen ist und was heute noch kommt.",
-    "howto": ["heute-wichtig", "feierabend-ablauf", "termin-quartalszahlen"],
+    "howto": ["heute-wichtig", "heute-anordnen", "heute-maerkte", "feierabend-ablauf", "termin-quartalszahlen"],
     "lesson": "programm/seite-heute",
     "terms": ["Heute", "Rücksetzer", "Quartalszahlen"]
   },
@@ -155,10 +155,10 @@
   },
   {
     "window": "insight",
-    "purpose": "Verfolgt eine Vermutung über Wochen und sammelt, was dafür und was dagegen spricht.",
-    "howto": ["vermutung-verfolgen", "analyse-lesen", "analyse-aktualisieren"],
-    "lesson": "pruefen/forschungsberater",
-    "terms": ["Investmentanalyse", "These", "Datenstand"]
+    "purpose": "Der Bericht deiner Berater für jeden Tag, zum Lesen und Anhören. Und deine Vermutungen, über Wochen an den Daten geprüft.",
+    "howto": ["tagesbericht-anhoeren", "tagesbericht-von-selbst", "bericht-wiederfinden", "vermutung-verfolgen", "analyse-lesen", "analyse-aktualisieren"],
+    "lesson": "programm/mein-alltag",
+    "terms": ["Bericht des Beraters", "Investmentanalyse", "These", "Datenstand"]
   },
   {
     "window": "whiteboard",
@@ -173,6 +173,13 @@
     "howto": ["thema-verfolgen", "abos-lesen", "abo-beenden"],
     "lesson": "nachrichten/zoelle-wahlen-konflikte",
     "terms": ["Nachrichten-Abo", "Berater"]
+  },
+  {
+    "window": "data_sources",
+    "purpose": "Zeigt, welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
+    "howto": ["daten-fehlen", "schluessel-eintragen"],
+    "lesson": "programm/erste-schritte",
+    "terms": ["Datenquelle", "KeePass", "Datenstand"]
   },
   {
     "window": "lab",

@@ -200,6 +200,10 @@ Nullen und Prüfziffer. Der Platz ist immer 6 Zeichen breit, damit sich dahinter
 Kopieren zählt die volle ISIN. Ruht die Maus auf dem Kürzel, zeigt `InstrumentCard` Name, Art, WKN und ISIN, bei einem Schein auch
 Basiswert, Basispreis und Laufzeit (`ProductText`).
 
+**Schein und Aktie.** Ist ein Schein gewählt, zeigen Fenster über das Unternehmen und der Chart die Aktie dahinter. Das Instrument des
+Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fensters steht, was es zeigt. Siehe
+[Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
+
 Drag & Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`, Instrument bleibt im Prozess, nicht
 aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
 
@@ -910,8 +914,8 @@ Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 
 Commands: `CreatePerspective(name, templateId, apart)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
-`MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
-Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
+`MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Heute,
+Marktüberblick, Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
 Programmfunktionen. Anordnung und erster Wert: `docs/oberflaeche/fensterplaetze.md`.
 
 `WorkspaceState` je Perspektive: `tools: ToolArrangement`, `selections`, `panels`,

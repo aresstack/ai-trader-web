@@ -145,8 +145,13 @@ class NewsSourcesInteractionTest {
                 return null;
             });
 
-            // T07: the broker feed fails; nothing of the additional source is called additional.
+            // The user set the source up elsewhere, e.g. a key: its reports come without a click in this window.
             sourceDown = false;
+            MarketIntel.get().sourcesChanged();
+            await(() -> view[0].combined().externalState().status()
+                    == com.aresstack.aitrader.application.news.NewsSourceState.Status.OK);
+
+            // T07: the broker feed fails; nothing of the additional source is called additional.
             brokerDown = true;
             onFx(() -> { view[0].refresh(); return null; });
             await(() -> view[0].combined() != null && view[0].combined().comparison().source(com.aresstack.aitrader.application.news.NewsMerger.COMDIRECT).failed());

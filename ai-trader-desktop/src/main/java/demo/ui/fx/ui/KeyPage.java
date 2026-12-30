@@ -1,8 +1,5 @@
 package demo.ui.fx.ui;
 
-import javafx.scene.control.Hyperlink;
-import javafx.scene.control.Tooltip;
-
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -56,33 +53,6 @@ public final class KeyPage {
         return MODEL_SERVICES.entrySet().stream()
                 .filter(known -> name.equals(known.getKey()) || name.endsWith("." + known.getKey()))
                 .map(Map.Entry::getValue).findFirst();
-    }
-
-    /** A link that is not shown until {@link #show} gives it a page. */
-    public static Hyperlink link() {
-        Hyperlink link = new Hyperlink();
-        link.getStyleClass().add("key-page-link");
-        link.setWrapText(true);
-        link.setVisible(false);
-        link.setManaged(false);
-        link.setOnAction(event -> {
-            Object address = link.getProperties().get("url");
-            if (address != null) opener.accept(address.toString());
-        });
-        return link;
-    }
-
-    /** Shows the link to this page, or hides it when there is none, e.g. because the key is there. */
-    public static void show(Hyperlink link, Optional<Page> page) {
-        link.setVisible(page.isPresent());
-        link.setManaged(page.isPresent());
-        if (page.isEmpty()) {
-            link.getProperties().remove("url");
-            return;
-        }
-        link.setText("Schlüssel bei " + page.get().provider() + " anlegen: " + page.get().address());
-        link.setTooltip(new Tooltip("Öffnet die Seite im Standardbrowser"));
-        link.getProperties().put("url", page.get().address());
     }
 
     /** Opens a page in the standard browser. */

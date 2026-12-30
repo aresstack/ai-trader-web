@@ -97,6 +97,16 @@ class WorkspaceCommandBusTest {
         kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
         assertEquals(comparisons, kept.comparisons());
         assertEquals(List.of("DOJI"), kept.patterns());
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying(), "with a warrant chosen a chart begins with the share behind it");
+        assertTrue(bus.execute(ConfigureChart.productPrices(chart, true)).get().ok());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying());
+        bus.execute(new KeepChart(chart, wanted.withPatternLines(20))).get();
+        kept = (ChartSettings) bus.workspace().state().panel(chart).orElseThrow().settings();
+        assertEquals(20, kept.patternLines());
+        assertTrue(kept.productPrices(), "ob der Chart den Schein oder die Aktie zeigt, gehört dem Fenster");
+        bus.execute(ConfigureChart.productPrices(chart, false)).get();
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().showsUnderlying());
+        assertFalse(bus.workspace().state().panel(quote).orElseThrow().showsUnderlying(), "Kurse gehören zum Schein");
         PanelSettings before = bus.workspace().state().panel(quote).orElseThrow().settings();
         bus.execute(new KeepChart(quote, wanted)).get();
         assertEquals(before, bus.workspace().state().panel(quote).orElseThrow().settings(), "nur ein Chart hat solche Einstellungen");
@@ -414,6 +424,8 @@ class WorkspaceCommandBusTest {
 
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
+        assertTrue(bus.execute(new ActivatePerspective("market")).get().ok());
+        perspectives.active().observe(events::add);
         WorkspaceState state = bus.workspace().state();
         assertTrue(state.isToolOpen(PanelKind.WATCHLIST), "market template opens the watchlist");
         assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.SEARCH, true)).get().ok());
@@ -495,7 +507,8 @@ class WorkspaceCommandBusTest {
         WorkspaceConfiguration stored = PerspectiveTemplates.byId("analysis").orElseThrow();
         stored = new WorkspaceConfiguration(stored.id(), stored.name(), stored.tools(), stored.panels(),
                 Map.of("A", new WorkspaceConfiguration.SelectionReference("SAP", "SAP SE", "SAP.FRA")));
-        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis"));
+        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis",
+                PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::id).toList()));
         WorkspaceCommandBus bus = bus(Runnable::run);
         assertEquals("analysis", perspectives.activeId(), "last active perspective restored");
         bus.restoreAllSelections();

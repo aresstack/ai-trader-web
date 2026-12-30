@@ -49,6 +49,8 @@ final class ResearchAssembly {
                 new com.aresstack.aitrader.application.watchlist.WatchHints());
         // Which outside sources deliver right now: every feature that reads one makes it known there.
         services.provide(com.aresstack.aitrader.application.sources.DataSources.class, demo.ui.fx.research.news.MarketIntel.get().sources());
+        // The cards of the start page; a feature may register one before the page itself is built.
+        services.provide(com.aresstack.aitrader.application.today.TodayCards.class, new com.aresstack.aitrader.application.today.TodayCards());
         return services;
     }
 
@@ -73,6 +75,7 @@ final class ResearchAssembly {
         features.put("ETF-Screener", EtfFeature::install);
         features.put("Investmentanalyse", demo.ui.fx.research.insight.InsightFeature::install);
         features.put("Weltlage", demo.ui.fx.world.WorldFeature::install);
+        features.put("Tagesberichte", demo.ui.fx.research.daily.DailyFeature::install);
         features.put("Belege", demo.ui.fx.research.evidence.EvidenceFeature::install);
         features.put("Kursalarme", demo.ui.fx.research.alerts.AlertsFeature::install);
         features.put("Rücksetzer", demo.ui.fx.research.pullback.PullbackFeature::install);

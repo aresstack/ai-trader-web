@@ -51,7 +51,8 @@
     "also": ["Datenquellen", "Anbieter", "Datenanbieter"],
     "short": "Woher das Programm seine Zahlen holt. Für Kurse, Termine, Nachrichten und Firmendaten gibt es mehrere.",
     "example": "Ein Anbieter antwortet gerade nicht: Die Kurse kommen weiter, nur die Termine sind von gestern.",
-    "watch": "Fehlt irgendwo etwas, schau zuerst in den Einstellungen unter „Datenquellen“. Dort steht, wer liefert und wer warum nicht.",
+    "watch": "Fehlt irgendwo etwas, öffne zuerst das Fenster „Datenquellen“. Dort steht, wer liefert, wer nicht und was dann hilft.",
+    "show": {"window": "data_sources", "target": "Stand"},
     "related": ["Datenstand", "Quelle", "Kursqualität"]
   },
   {
@@ -189,10 +190,11 @@
   },
   {
     "term": "Bericht des Beraters",
-    "also": ["Morgenbericht", "Bericht"],
-    "short": "Eine kurze Zusammenfassung, die ein Berater für dich schreibt, zum Beispiel vor dem Handelstag.",
+    "also": ["Tagesbericht", "Morgenbericht", "Abendbericht", "Wochenbericht", "Bericht"],
+    "short": "Eine kurze Zusammenfassung, die deine Berater für dich schreiben: am Morgen, vor der Eröffnung in New York, am Abend und am Wochenende.",
     "example": "Drei Sätze zum Markt, zwei deiner Werte mit Neuigkeiten, ein Termin um 14:30 Uhr.",
     "watch": "Schau auf die Uhrzeit. Ein Bericht vom Morgen weiß nichts von der Nachricht am Nachmittag.",
+    "show": {"window": "insight", "target": "Tagesberichte"},
     "related": ["Berater", "Heute"]
   },
   {
@@ -201,7 +203,7 @@
     "short": "Eine Vermutung über die Zukunft, die ein Berater immer wieder mit neuen Nachrichten abgleicht.",
     "example": "„Die Zinsen sinken, und Wohnungsfirmen erholen sich“: Jeder Bericht sagt, was dafür und was dagegen spricht.",
     "watch": "Schreib gleich dazu, was sie widerlegen würde. Sonst findest du immer einen Grund weiterzuhoffen.",
-    "show": {"window": "insight", "target": "Hypothese"},
+    "show": {"window": "insight", "target": "Hypothesen"},
     "related": ["Berater", "Forschungsberater", "Handelsplan"]
   },
   {
