@@ -7,6 +7,7 @@ import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.ColumnMemory;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ListChangeListener;
@@ -346,9 +347,8 @@ public final class WatchTable implements WatchView {
             @Override protected void updateItem(WatchRow item, boolean empty) {
                 super.updateItem(item, empty);
                 boolean head = !empty && item != null && item.isHead();
-                getStyleClass().removeAll("quote-group", "urgent-group");
-                if (head) getStyleClass().add("quote-group");
-                if (head && WatchSection.isUrgent(item)) getStyleClass().add("urgent-group");
+                StyleSwitch.set(this, "quote-group", head);
+                StyleSwitch.set(this, "urgent-group", head && WatchSection.isUrgent(item));
                 if (!empty && item != null) actions.onScreen(item);
             }
         };

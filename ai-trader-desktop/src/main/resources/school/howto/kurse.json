@@ -18,7 +18,7 @@
     "window": "chart",
     "answer": "Unten rechts im Chart sitzt das Symbol mit den Schiebereglern. Darin wählst du den Zeitraum von heute bis zehn Jahre.\nDaneben stellst du ein, wie lang eine einzelne Kerze ist.",
     "steps": [
-      {"say": "Der Zeitraum steht in den Einstellungen des Charts. Ich stelle ihn auf ein Jahr.", "do": [{"open": {"window": "chart"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "chart", "target": "Zeitraum"}}]}
+      {"say": "Der Zeitraum steht in den Einstellungen des Charts. Ich stelle ihn auf ein Jahr.", "do": [{"open": {"window": "chart"}}, {"set": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "chart", "target": "Zeitraum"}}]}
     ],
     "lesson": "chart/zeitebenen"
   },
@@ -205,11 +205,11 @@
   {
     "id": "grosser-trend",
     "question": "Wie sehe ich mehrere Zeiträume auf einmal?",
-    "also": ["Multi-Timeframe", "großer und kleiner Trend", "acht Jahre und eine Woche zugleich", "Analyse einschalten"],
+    "also": ["Multi-Timeframe", "großer und kleiner Trend", "acht Jahre und eine Woche zugleich", "Multi-Timeframe-Ansicht einschalten", "Analyse einschalten"],
     "window": "timeframes",
-    "answer": "Schalte oben im Chart „Analyse“ ein. Dann liegen kurze und lange Zeiträume übereinander, mit Durchschnitten, Unterstützungen und Widerständen.\nNoch ein Klick, und du hast wieder den normalen Chart.",
+    "answer": "Klick oben links im Chart, gleich neben dem Volumen, auf die Multi-Timeframe-Ansicht. Dann liegen kurze und lange Zeiträume übereinander, mit Durchschnitten, Unterstützungen und Widerständen.\nNoch ein Klick, und du hast wieder den normalen Chart.",
     "steps": [
-      {"say": "Dieser Schalter legt mehrere Zeiträume übereinander.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Analyse"}}]}
+      {"say": "Dieser Knopf legt mehrere Zeiträume übereinander.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Multi-Timeframe-Ansicht"}}]}
     ],
     "lesson": "chart/zeitebenen"
   },

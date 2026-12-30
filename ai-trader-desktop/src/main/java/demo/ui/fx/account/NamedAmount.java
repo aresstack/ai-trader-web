@@ -1,5 +1,6 @@
 package demo.ui.fx.account;
 
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
@@ -34,8 +35,7 @@ public final class NamedAmount extends VBox {
     /** @param sign green above zero, red below: only for what the prices made of the money */
     public void show(String text, int sign) {
         if (!text.equals(value.getText())) value.setText(text);
-        value.getStyleClass().removeAll("price-up", "price-down");
-        if (sign != 0) value.getStyleClass().add(sign > 0 ? "price-up" : "price-down");
+        StyleSwitch.move(value, sign);
     }
 
     /** What there is to know about the figure right now, below what it means. */

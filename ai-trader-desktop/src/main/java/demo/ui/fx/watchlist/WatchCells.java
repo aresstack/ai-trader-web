@@ -10,6 +10,7 @@ import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TextWidths;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.HPos;
@@ -225,8 +226,7 @@ final class WatchCells {
         /** In a group the stars stand where its title has the arrow, so the names keep that room. */
         private void starred(boolean on) {
             picture(on ? star : null);
-            getStyleClass().remove(STARRED);
-            if (on && folds()) getStyleClass().add(STARRED);
+            StyleSwitch.set(this, STARRED, on && folds());
         }
 
         @Override void draw(WatchRow row, WatchRow.Cell cell) {
@@ -266,17 +266,18 @@ final class WatchCells {
         }
 
         @Override void turn(WatchRow before, WatchRow now) {
-            if (now == null) plain();
+            if (now == null) look(List.of(), WatchRow.Light.OUT);
         }
 
-        private void plain() {
-            getStyleClass().removeAll("quote-missing", "price-up", "price-down");
-            WatchRow.Light.OUT.on(this);
+        /** What stands out about the value, and whether its price has just come. */
+        private void look(List<String> marks, WatchRow.Light light) {
+            StyleSwitch.choose(this, marks, "quote-missing", "price-up", "price-down");
+            light.on(this);
         }
 
         @Override void draw(WatchRow row, WatchRow.Cell item) {
-            plain();
             Object raw = item == null ? null : item.raw();
+            look(marks(raw), item == null ? WatchRow.Light.OUT : item.light());
             SuppliedColumn supplier = supplied.get(quote);
             if (supplier != null) {
                 setGraphic(null);
@@ -294,13 +295,14 @@ final class WatchCells {
                 return;
             }
             setText(QuoteFormat.format(quote, raw, zone, row.value().now().toLocalDate()));
-            if (raw == null) getStyleClass().add("quote-missing");
-            if (quote.kind() == QuoteColumn.Kind.CHANGE) {
-                int direction = QuoteFormat.direction(raw);
-                if (direction > 0) getStyleClass().add("price-up");
-                if (direction < 0) getStyleClass().add("price-down");
-            }
-            if (item != null) item.light().on(this);
+        }
+
+        /** Dates and what a supplier shows have their own look, and a number that is missing gives way to another one. */
+        private List<String> marks(Object raw) {
+            if (quote.kind() == QuoteColumn.Kind.DATE || supplied.get(quote) != null) return List.of();
+            if (raw == null) return nameless && quote.names() ? List.of() : List.of("quote-missing");
+            int direction = quote.kind() == QuoteColumn.Kind.CHANGE ? QuoteFormat.direction(raw) : 0;
+            return direction == 0 ? List.of() : List.of(direction > 0 ? "price-up" : "price-down");
         }
     }
 

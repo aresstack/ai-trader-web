@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.Watched;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.Sparkline;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TextWidths;
 import javafx.beans.value.ChangeListener;
 import javafx.scene.control.Label;
@@ -85,9 +86,7 @@ final class WatchLine extends Region {
         price.setText(QuoteFormat.format(QuoteColumn.LAST, last, zone));
         BigDecimal percent = value.change().orElse(null);
         change.setText(percent == null ? "" : QuoteFormat.format(QuoteColumn.CHANGE_PERCENT, percent, zone) + " %");
-        change.getStyleClass().removeAll("price-up", "price-down");
-        int direction = QuoteFormat.direction(percent);
-        if (direction != 0) change.getStyleClass().add(direction > 0 ? "price-up" : "price-down");
+        StyleSwitch.move(change, QuoteFormat.direction(percent));
         requestLayout();
     }
 

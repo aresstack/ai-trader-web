@@ -8,9 +8,11 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.theme.PriceMovement;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.animation.PauseTransition;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.css.Styleable;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
@@ -44,9 +46,14 @@ public final class WatchRow {
         }
 
         /** Lights a price up in its style, or puts it out. */
-        void on(javafx.css.Styleable price) {
-            price.getStyleClass().removeAll("tick-up", "tick-down", "tick-same");
-            if (this != OUT) price.getStyleClass().add(this == UP ? "tick-up" : this == DOWN ? "tick-down" : "tick-same");
+        void on(Styleable price) {
+            String style = switch (this) {
+                case OUT -> null;
+                case UP -> "tick-up";
+                case DOWN -> "tick-down";
+                case SAME -> "tick-same";
+            };
+            StyleSwitch.choose(price, style, "tick-up", "tick-down", "tick-same");
         }
     }
 
