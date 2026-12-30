@@ -420,6 +420,16 @@ class PositionMonitorTest {
         assertEquals(OrderIntent.RISK_EXIT, back.openLimits().get(0).intent());
     }
 
+    @Test void aGuessedReportIsSaidAsAGuess() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(MarketEvent.earnings(EventSubject.company("DEMA", "XX0000000017", "Demo Industrie AG"),
+                EventTiming.us(LocalDate.of(2026, 3, 27), MarketPhase.UNKNOWN), EventStatus.ESTIMATED, new EventSource("Testquelle", "", MONDAY))));
+        TradePlan plan = start(LISTED, account("1000", 1, TradeActivity.OrderState.CURRENT), "2.02", "1.40", "1.40");
+        PlanModule.watchEvents(monitor, new EventWatch(calendar));
+        assertEquals(List.of("Ein Berichtstermin liegt möglicherweise im geplanten Haltezeitraum (voraussichtlich um den 27.03.2026, geschätzt von Testquelle)."),
+                status(plan).findings().stream().filter(finding -> finding.code().equals("PLAN_REPORT_IN_HOLDING")).map(Finding::message).toList(), "four days after the plan's end");
+    }
+
     @Test void withoutAKnownReportOrWithoutIsinTheRiskIsUnknownNotAbsent() {
         EventWatch watch = new EventWatch(new EventCalendar(clock));
         TradePlan plan = start(LISTED, account("1000", 1, TradeActivity.OrderState.CURRENT), "2.02", "2.03");

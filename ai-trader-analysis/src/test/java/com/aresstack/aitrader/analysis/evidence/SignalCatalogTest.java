@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.evidence;
 
+import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
@@ -43,6 +44,21 @@ class SignalCatalogTest {
             assertFalse(subject.rule().isBlank(), subject.id());
             assertFalse(subject.label().contains("_"), subject.label());
         }
+    }
+
+    /** The window that lists them leads to the glossary with these words; whether it knows them all is tested there. */
+    @Test void aSignalIsExplainedByWhatItIsAbout() {
+        Map<String, String> terms = catalog.subjects().stream().collect(Collectors.toMap(EvidenceSubject::id, SignalTerms::of));
+        assertEquals("Doppelboden", terms.get(EvidenceIds.pattern("double-bottom")));
+        assertEquals("Doppelboden", terms.get(EvidenceIds.breakout("double-bottom")));
+        assertEquals("Doppelboden", terms.get(EvidenceIds.failure("double-bottom")));
+        assertEquals("Rechteck", terms.get(EvidenceIds.breakout("rectangle", false)));
+        assertEquals("Harami Cross (bullisch)", terms.get(EvidenceIds.pattern("harami-cross-bullish")), "not the shorter name of another pattern");
+        assertEquals("Aufwärtstrend", terms.get(EvidenceIds.pattern("auto-trend", true)));
+        assertEquals("Todeskreuz", terms.get(EvidenceIds.indicator("sma-50-200", false)));
+        assertEquals(IndicatorType.MACD.label(), terms.get(EvidenceIds.indicator("macd", true)));
+        assertEquals("Rücksetzer", terms.get(EvidenceIds.pullback("day-loss-3")));
+        assertEquals("Kerzenmuster", terms.get(EvidenceIds.strategyBuy("k24-candle-patterns")));
     }
 
     @Test void everyPatternOfTheCatalogueIsMeasured() {

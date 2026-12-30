@@ -20,6 +20,9 @@ ist, steht oben.
   „Heute wichtig“, alle anderen darunter in der eigenen Reihenfolge und in ihren Gruppen. „Größte Bewegung“, „Name“ und
   „Nächster Termin“ ändern nur den Blick; die eigene Reihenfolge wird nie überschrieben. In der Tabelle sortiert auch
   der Klick auf einen Spaltentitel.
+- **Klick und Doppelklick:** Ein Klick und die Pfeiltasten markieren nur, die Liste lässt sich also in Ruhe pflegen. Ein Doppelklick
+  oder Enter zeigt den Wert in allen verknüpften Fenstern; um seine Zeile steht dann ein gepunkteter Rahmen, siehe
+  [Listen, die andere Fenster steuern](bausteine.md#listen-die-andere-fenster-steuern-listpick).
 - **Suche:** `Strg+F` oder einfach tippen. Gesucht wird in Name, WKN, ISIN, Gruppe und Hinweis.
 - **Das graue Kästchen** (`HintBox`) steht nur vor Werten, zu denen es einen Hinweis gibt, und nur dort rückt der Text ein
   Stück nach rechts. So kostet der Hinweis keine Spalte. Sein Bild sagt, worum es geht, orange heißt: heute wichtig. Der

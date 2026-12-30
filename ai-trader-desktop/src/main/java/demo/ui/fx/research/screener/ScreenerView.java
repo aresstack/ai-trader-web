@@ -27,6 +27,7 @@ import com.aresstack.aitrader.domain.research.screener.SymbolLink;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.research.sources.SourceCatalog;
 import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.toolwindow.Icons;
@@ -65,13 +66,11 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
@@ -349,26 +348,23 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
         table.setRowFactory(view -> {
             TableRow<Hit> row = new TableRow<>();
-            row.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && row.getItem() != null) {
-                    openPanel(row.getItem(), PanelKind.CHART);
-                }
-            });
-            MenuItem chart = item("Chart öffnen", () -> Optional.ofNullable(row.getItem()).ifPresent(hit -> openPanel(hit, PanelKind.CHART)));
+            MenuItem chart = item("Im neuen Chart zeigen", () -> Optional.ofNullable(row.getItem()).ifPresent(hit -> openPanel(hit, PanelKind.CHART)));
             MenuItem news = item("Nachrichten öffnen", () -> Optional.ofNullable(row.getItem()).ifPresent(hit -> openPanel(hit, PanelKind.NEWS)));
             MenuItem assign = item("Wertpapier zuordnen …", () -> Optional.ofNullable(row.getItem()).ifPresent(this::showAssignDialog));
             MenuItem unassign = item("Zuordnung lösen", () -> Optional.ofNullable(row.getItem()).ifPresent(this::unassign));
             row.setContextMenu(new ContextMenu(chart, news, new SeparatorMenuItem(), assign, unassign));
             return row;
         });
-        table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, hit) -> {
-            // One selected hit sets the instrument of the linked windows: chart, news and finders follow.
-            if (hit != null && hit.link != null && workspace != null && table.getSelectionModel().getSelectedItems().size() == 1) {
-                workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, hit.link.instrumentId()));
-            }
+        // Also a hit nothing is known of at the broker can be picked, to learn why no window shows it.
+        ListPick.in(table, workspace, ScreenerView::transfer).everyRow().does((hit, chart) -> {
+            if (assigned(hit)) workspace.pick(hit.link.instrumentId(), chart);
         });
-        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem())
-                .filter(hit -> hit.link != null).map(hit -> InstrumentTransfer.byId(hit.link.instrumentId(), hit.link.name())));
+        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(ScreenerView::transfer));
+    }
+
+    /** The instrument of a hit, for a drag or the windows that go by the list; null while it is not assigned to one. */
+    private static InstrumentTransfer transfer(Hit hit) {
+        return hit.link == null ? null : InstrumentTransfer.byId(hit.link.instrumentId(), hit.link.name());
     }
 
     private static TableColumn<Hit, String> text(String title, Function<Hit, String> value, double width) {
@@ -807,11 +803,12 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     }
 
     private void openPanel(Hit hit, PanelKind kind) {
-        if (hit.link == null) {
-            status.setText(hit.row.symbol() + " ist noch keinem Wertpapier bei comdirect zugeordnet (Rechtsklick: „Wertpapier zuordnen …“).");
-            return;
-        }
-        if (workspace != null) workspace.execute(new WorkspaceCommand.OpenInstrumentPanel(kind, null, null, hit.link.instrumentId()));
+        if (assigned(hit) && workspace != null) workspace.execute(new WorkspaceCommand.OpenInstrumentPanel(kind, null, null, hit.link.instrumentId()));
+    }
+
+    private boolean assigned(Hit hit) {
+        if (hit.link == null) status.setText(hit.row.symbol() + " ist noch keinem Wertpapier bei comdirect zugeordnet (Rechtsklick: „Wertpapier zuordnen …“).");
+        return hit.link != null;
     }
 
     /** The user's choice; it replaces an automatic assignment and is kept for later runs. */
