@@ -28,13 +28,14 @@ class ProgramSizeTest {
     }
 
     @Test void aSizeNeedsRoomOnTheScreen() {
-        assertTrue(ProgramSize.fits(150, 100, NOTEBOOK));
-        assertFalse(ProgramSize.fits(175, 100, NOTEBOOK));
-        assertTrue(ProgramSize.fits(200, 100, DESK));
-        // The same notebook while everything is drawn at 125 %: it shows less then.
-        Rectangle2D enlarged = new Rectangle2D(0, 0, 1366 / 1.25, 768 / 1.25);
-        assertTrue(ProgramSize.fits(150, 125, enlarged));
-        assertFalse(ProgramSize.fits(175, 125, enlarged));
+        assertTrue(ProgramSize.fits(125, 100, NOTEBOOK));
+        assertFalse(ProgramSize.fits(150, 100, NOTEBOOK));
+        assertTrue(ProgramSize.fits(175, 100, DESK));
+        assertFalse(ProgramSize.fits(200, 100, DESK));
+        // The same notebook while everything is drawn at 110 %: it shows less then.
+        Rectangle2D enlarged = new Rectangle2D(0, 0, 1366 / 1.1, 768 / 1.1);
+        assertTrue(ProgramSize.fits(125, 110, enlarged));
+        assertFalse(ProgramSize.fits(150, 110, enlarged));
         Rectangle2D tiny = new Rectangle2D(0, 0, 640, 400);
         assertTrue(ProgramSize.fits(100, 100, tiny), "the usual size is always there");
         assertFalse(ProgramSize.fits(110, 100, tiny));
@@ -43,8 +44,8 @@ class ProgramSizeTest {
     @Test void aSizeWithoutRoomIsMadeSmallerForTheNextStart() {
         // Chosen on a large screen, started on a small one: 200 % of the notebook.
         Rectangle2D notebook = new Rectangle2D(0, 0, 683, 384);
-        assertEquals(150, ProgramSize.nextTime(200, List.of(notebook)));
-        assertEquals(200, ProgramSize.nextTime(200, List.of(notebook, new Rectangle2D(683, 0, 960, 540))), "another screen has room");
+        assertEquals(125, ProgramSize.nextTime(200, List.of(notebook)));
+        assertEquals(200, ProgramSize.nextTime(200, List.of(notebook, new Rectangle2D(683, 0, 1280, 720))), "another screen has room");
         assertEquals(80, ProgramSize.nextTime(80, List.of(notebook)), "small is never too large");
     }
 

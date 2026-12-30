@@ -23,8 +23,8 @@ public final class ProgramSize {
     public static final int USUAL = 100;
     /** What can be chosen, in percent of the usual size. */
     public static final List<Integer> CHOICES = List.of(80, 90, USUAL, 110, 125, 150, 175, 200);
-    /** A screen that shows less than this has no room to work, not even to choose another size. */
-    static final double LEAST_WIDTH = 900, LEAST_HEIGHT = 500;
+    /** In less than this a perspective with a column on either side of its middle no longer fits into the window. */
+    static final double LEAST_WIDTH = 1000, LEAST_HEIGHT = 500;
     private static final String CHOSEN = "size", SYSTEM = "system-scale";
 
     private static volatile int running = USUAL;

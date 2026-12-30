@@ -20,6 +20,8 @@ final class ProgramSizeBox extends ComboBox<Integer> {
         getItems().setAll(ProgramSize.CHOICES);
         setCellFactory(list -> new Entry(true));
         setButtonCell(new Entry(false));
+        // Only as wide as a size; the list is wider when it has to say why one cannot be taken.
+        setPrefWidth(90);
         setValue(ProgramSize.chosen());
         setDisable(!ProgramSize.possible());
         valueProperty().addListener((observable, before, percent) -> {
