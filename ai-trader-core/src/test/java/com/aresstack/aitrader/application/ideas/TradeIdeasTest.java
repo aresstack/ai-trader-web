@@ -98,6 +98,29 @@ class TradeIdeasTest {
         assertEquals(4, idea.products().size());
     }
 
+    /** The program begins with a year of prices and reads the others in the background; what came up on that year must not block better ideas for days. */
+    @Test void whatWasMeasuredOnLittleGivesWayAsSoonAsMoreIsKnown() {
+        IdeaSecurity p = share("P", "Software"), q = share("Q", "Software"), r = share("R", "Software");
+        List<IdeaSource> first = List.of(source("kurs", IdeaSource.Stage.WIDE, List.of(lead("kurs", p, 34, GOOD), lead("kurs", q, 30, GOOD))),
+                source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", p, ReasonOrigin.SECTOR, 12), support("branche", q, ReasonOrigin.SECTOR, 12))));
+        List<IdeaSource> later = List.of(source("kurs", IdeaSource.Stage.WIDE, List.of(lead("kurs", p, 34, GOOD), lead("kurs", q, 30, GOOD), lead("kurs", r, 36, GOOD))),
+                source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", p, ReasonOrigin.SECTOR, 12), support("branche", q, ReasonOrigin.SECTOR, 12),
+                        support("branche", r, ReasonOrigin.SECTOR, 12))));
+        IdeaFixtures.Markets year = new IdeaFixtures.Markets().with(p, flat(TODAY, 80, 100)).with(q, flat(TODAY, 80, 100));
+        IdeaFixtures.Markets more = new IdeaFixtures.Markets().with(p, flat(TODAY, 90, 100)).with(q, flat(TODAY, 90, 100)).with(r, flat(TODAY, 90, 100));
+        IdeaFixtures.Markets all = new IdeaFixtures.Markets().with(p, flat(TODAY, 300, 100)).with(q, flat(TODAY, 300, 100)).with(r, flat(TODAY, 300, 100));
+
+        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(ideas(at(EVENING), store, year, IdeaFacts.none(), first).refresh()));
+        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(ideas(at(EVENING), store, more, IdeaFacts.none(), later).refresh()), "two per branch, and those on show are ahead");
+        assertEquals(List.of("Demo R AG", "Demo P AG"), names(ideas(at(EVENING), store, all, IdeaFacts.none(), later).refresh()));
+        assertEquals(List.of("Demo R AG", "Demo P AG"), names(ideas(at(EVENING), store, all, IdeaFacts.none(), later).refresh()), "and that is how it stays");
+        assertEquals(3, store.entries().size(), "what was shown once stays in the book");
+    }
+
+    private static List<String> names(IdeaBoard board) {
+        return board.buy().stream().map(entry -> entry.idea().security().name()).toList();
+    }
+
     @Test void nothingSuggestsItselfIsAFullAnswer() {
         TradeIdeas ideas = ideas(at(EVENING), store, markets, IdeaFacts.none(), List.of(source("kurs", IdeaSource.Stage.WIDE, List.of())));
 
