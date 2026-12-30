@@ -148,7 +148,11 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
         settingsPages.indicatorProfiles(indicatorProfiles).defaults(defaults);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
-        perspectives.load();
+        // An invented watchlist first: its first entry is what the perspectives start with.
+        if (demoMode) DemoMode.fillWatchlist(watchlists, sources.demo());
+        perspectives.load(watchlists.firstEntry().map(entry -> new com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference(
+                entry.listing().instrumentId(), entry.instrumentName(), entry.listing().id().value()))
+                .orElse(com.aresstack.aitrader.application.workspace.StartInstrument.DAX));
         var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())
                 .withDefaults(defaults).withIndicatorProfiles(indicatorProfiles);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
@@ -267,7 +271,7 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.assistant.Staff.tools(toolbox);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
         bus.restoreAllSelections();
-        if (demoMode) startDemo(stage, sources.demo(), watchlists);
+        if (demoMode) startDemo(stage, sources.demo());
         handleArguments(stage, arguments, overview, sources.comdirect());
     }
 
@@ -306,13 +310,9 @@ public final class AiTraderApplication extends Application {
         }
     }
 
-    /** The demo connects by itself, says what it is, and starts with a filled watchlist and a chart. */
-    private void startDemo(Stage stage, com.aresstack.aitrader.adapter.demo.app.DemoBroker broker, Watchlists watchlists) {
+    /** The demo connects by itself and says what it is. */
+    private void startDemo(Stage stage, com.aresstack.aitrader.adapter.demo.app.DemoBroker broker) {
         stage.setTitle(stage.getTitle() + " · Demo-Modus (erfundene Daten, keine Anmeldung)");
-        DemoMode.fillWatchlist(watchlists, broker);
-        connection.stateProperty().addListener((observable, before, state) -> {
-            if (state == ConnectionController.State.CONNECTED) DemoMode.focusFirstInstrument(fxPerspectives);
-        });
         if (DemoMode.clockRuns()) broker.start(java.time.Duration.ofSeconds(2));
         Platform.runLater(connection::connect);
     }
@@ -439,13 +439,6 @@ public final class AiTraderApplication extends Application {
             fxPerspectives.execute(new WorkspaceCommand.ActivatePerspective("trading"))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.CreatePerspective("Smoke", "analysis")))
-                    // A template opens no chart without an instrument; the two charts are opened by hand.
-                    .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.OpenPanel(
-                            com.aresstack.aitrader.application.workspace.PanelKind.CHART,
-                            com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP, null, false)))
-                    .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.OpenPanel(
-                            com.aresstack.aitrader.application.workspace.PanelKind.CHART,
-                            com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP, null, false)))
                     .whenComplete((result, failure) -> Platform.runLater(() -> {
                         host.applyCss();
                         host.layout();
@@ -457,7 +450,7 @@ public final class AiTraderApplication extends Application {
                         if (stage.getIcons().isEmpty()) failed.add("main window without the program icon");
                         if (!"Smoke".equals(state.name())) failed.add("active perspective is " + state.name());
                         int open = host.active().panels().openPanelCount();
-                        if (open != 2) failed.add("open central panels: " + open + " instead of 2");
+                        if (open != 2) failed.add("open central panels: " + open + " instead of the two charts of the template");
                         if (!state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)) failed.add("watchlist tool not open");
                         if (perspectives.ids().size() != before + 1) failed.add("perspectives: " + perspectives.ids() + " instead of " + before + " + 1");
                         boolean ok = failed.isEmpty();

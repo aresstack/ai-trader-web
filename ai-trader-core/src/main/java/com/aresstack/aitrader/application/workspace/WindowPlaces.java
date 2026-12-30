@@ -15,8 +15,8 @@ import java.util.Optional;
  *
  * <p>A new window takes the largest free area. Without one that is large enough, an open window gives up
  * a part of its place, in the way that leaves both readable. If none can, all windows move together into
- * rows or columns. Only when the area has no room for another readable window at all does the new one cover
- * an open one, exactly, like a second tab.
+ * rows or columns. Only when the area has no room for another readable window at all does the new one lie on
+ * others: exactly on one, like a second tab, or on a few neighbours together when one place is too small.
  *
  * <p>Every place given here is a share of the area ({@link PanelBounds#shared()}). A place the user chose
  * by hand is in pixels, which is how the two are told apart: windows placed here take over the room a
@@ -90,24 +90,31 @@ public final class WindowPlaces {
                 .thenComparingDouble(window -> window.place().in(width, height, gap).x())).toList();
     }
 
-    /** Windows that stand on exactly the same place, treated as one. */
-    private record Stack(PanelBounds place, List<Window> windows, PanelSize need) { }
+    /**
+     * Windows of which only the last can be seen, treated as one: they stand on exactly the same place, or
+     * the last lies on all of them.
+     *
+     * @param even whether all have the same place, so that they can move together
+     */
+    private record Stack(PanelBounds place, List<Window> windows, PanelSize need, boolean even) { }
 
     private List<Stack> stacks(List<Window> windows) {
         List<Stack> stacks = new ArrayList<>();
         for (Window window : windows) {
             PanelBounds place = window.place().in(width, height, gap);
-            PanelSize need = PanelSize.of(window.kind());
-            int same = -1;
-            for (int i = 0; i < stacks.size(); i++) if (stacks.get(i).place().near(place)) same = i;
-            if (same < 0) {
-                stacks.add(new Stack(place, List.of(window), need));
-            } else {
-                Stack stack = stacks.get(same);
-                List<Window> together = new ArrayList<>(stack.windows());
-                together.add(window);
-                stacks.set(same, new Stack(stack.place(), List.copyOf(together), stack.need().and(need)));
+            Stack stack = new Stack(place, List.of(window), PanelSize.of(window.kind()), true);
+            int position = stacks.size();
+            for (int i = stacks.size() - 1; i >= 0; i--) {
+                Stack below = stacks.get(i);
+                if (!place.near(below.place()) && !place.covers(below.place())) continue;
+                List<Window> together = new ArrayList<>(below.windows());
+                together.addAll(stack.windows());
+                stack = new Stack(place, List.copyOf(together), stack.need().and(below.need()),
+                        stack.even() && below.even() && place.near(below.place()));
+                stacks.remove(i);
+                position = i;
             }
+            stacks.add(position, stack);
         }
         return stacks;
     }
@@ -172,6 +179,7 @@ public final class WindowPlaces {
     private Optional<Cut> cut(List<Stack> stacks, PanelSize need) {
         List<Cut> cuts = new ArrayList<>();
         for (Stack stack : stacks) {
+            if (!stack.even()) continue;
             PanelBounds place = stack.place();
             double partWidth = part(place.width() - gap, need.leastWidth(), need.goodWidth(), need.mostWidth(),
                     stack.need().leastWidth(), stack.need().goodWidth());
@@ -222,13 +230,60 @@ public final class WindowPlaces {
                 * Math.max(0, Math.min(a.bottom(), b.bottom()) - Math.max(a.y(), b.y()));
     }
 
-    /** No room left: the place with the fewest windows on it that is large enough, the longest open first. */
+    /**
+     * No room left: the new window lies on others, but never on half of one. It takes the place with the
+     * fewest windows on it that is large enough, else the places of a few neighbours together. Only where
+     * windows placed by hand hang into each other is it simply as large as it has to be.
+     */
     private PanelBounds cover(List<Stack> stacks, PanelSize need) {
+        double leastWidth = Math.min(need.leastWidth(), width - 2 * gap), leastHeight = Math.min(need.leastHeight(), height - 2 * gap);
         return stacks.stream().filter(stack -> need.fits(stack.place().width(), stack.place().height()))
-                .min(Comparator.comparingInt(stack -> stack.windows().size()))
-                .or(() -> stacks.stream().max(Comparator.comparingDouble(stack -> stack.place().width() * stack.place().height())))
-                .map(Stack::place)
-                .orElseGet(() -> at(gap, gap, width - 2 * gap, height - 2 * gap));
+                .min(Comparator.comparingInt(stack -> stack.windows().size())).map(Stack::place)
+                .or(() -> together(stacks, leastWidth, leastHeight))
+                .orElseGet(() -> {
+                    PanelBounds largest = stacks.stream().map(Stack::place)
+                            .max(Comparator.comparingDouble(place -> place.width() * place.height())).orElseThrow();
+                    double w = Math.max(leastWidth, Math.min(largest.width(), width - 2 * gap));
+                    double h = Math.max(leastHeight, Math.min(largest.height(), height - 2 * gap));
+                    return at(Math.clamp(largest.x(), gap, width - gap - w), Math.clamp(largest.y(), gap, height - gap - h), w, h);
+                });
+    }
+
+    /** The smallest rectangle over as few windows as possible that is large enough and cuts through none. */
+    private Optional<PanelBounds> together(List<Stack> stacks, double leastWidth, double leastHeight) {
+        List<Double> lefts = new ArrayList<>(List.of(gap)), rights = new ArrayList<>(List.of(width - gap));
+        List<Double> tops = new ArrayList<>(List.of(gap)), bottoms = new ArrayList<>(List.of(height - gap));
+        for (Stack stack : stacks) {
+            lefts.add(stack.place().x());
+            rights.add(stack.place().right());
+            tops.add(stack.place().y());
+            bottoms.add(stack.place().bottom());
+        }
+        PanelBounds best = null;
+        int fewest = Integer.MAX_VALUE;
+        for (double left : lefts) for (double right : rights) {
+            if (right - left < leastWidth - 0.5) continue;
+            for (double top : tops) for (double bottom : bottoms) {
+                if (bottom - top < leastHeight - 0.5) continue;
+                PanelBounds place = at(left, top, right - left, bottom - top);
+                int covered = covered(stacks, place);
+                if (covered < 0 || covered > fewest || covered == fewest && best != null
+                        && place.width() * place.height() >= best.width() * best.height()) continue;
+                best = place;
+                fewest = covered;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /** How many windows lie completely under this place, or -1 when it would cut through one. */
+    private static int covered(List<Stack> stacks, PanelBounds place) {
+        int covered = 0;
+        for (Stack stack : stacks) {
+            if (place.covers(stack.place())) covered += stack.windows().size();
+            else if (place.overlaps(stack.place())) return -1;
+        }
+        return covered;
     }
 
     // ── One window less ────────────────────────────────────────
@@ -293,6 +348,7 @@ public final class WindowPlaces {
             PanelSize need = stack.need();
             if (larger.width() > Math.max(need.mostWidth() + STRIP, place.width()) + 1.5
                     || larger.height() > Math.max(need.mostHeight() + STRIP, place.height()) + 1.5) return Map.of();
+            if (!stack.even()) return Map.of();
             for (Window window : stack.windows()) {
                 if (!window.place().shared()) return Map.of();
                 grown.put(window.id(), share(larger));
