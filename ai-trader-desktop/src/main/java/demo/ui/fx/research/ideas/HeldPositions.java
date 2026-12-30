@@ -2,6 +2,7 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ValueAccountPositions;
+import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.product.ProductSituations;
@@ -15,6 +16,7 @@ import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.HeldProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
@@ -91,6 +93,23 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
     /** What is actually held, the share itself or the warrant on it. */
     Optional<Paper> paper(HeldPosition position) {
         return Optional.ofNullable(papers.get(key(position)));
+    }
+
+    /**
+     * What the warrant held is worth with the share at the suggested stop, as a sentence; empty when nobody knows. The marks
+     * are prices of the share, but whoever holds a warrant on it sets the stop at the price of the warrant.
+     */
+    String atStop(PositionAdvice advice) {
+        if (advice.stop() == null || !advice.position().derivative()) return "";
+        try {
+            return paper(advice.position()).flatMap(paper -> situation(paper.instrument()))
+                    .flatMap(now -> now.priceAt(advice.stop(), now.today()).map(price -> IdeaText.price(price, now.currency())))
+                    .map(price -> "Steht die Aktie bei " + IdeaText.price(advice.stop(), advice.position().security().currency()) + ", ist das Papier etwa " + price + " wert.")
+                    .orElse("");
+        } catch (RuntimeException unknown) {
+            // Without the terms of the product nothing is said about its price.
+            return "";
+        }
     }
 
     private static String key(HeldPosition position) {
