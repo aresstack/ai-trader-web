@@ -1,289 +1,234 @@
 package com.aresstack.aitrader.analysis.research.sectors.map;
 
-import com.aresstack.aitrader.analysis.research.sectors.GroupReference;
-import com.aresstack.aitrader.analysis.research.sectors.RelativePerformance;
-import com.aresstack.aitrader.analysis.research.sectors.RelativePerformance.Comparison;
-import com.aresstack.aitrader.application.research.sectors.ScreenerHits;
-import com.aresstack.aitrader.application.research.sectors.UpcomingEvents;
-import com.aresstack.aitrader.domain.research.sectors.GroupLevel;
-import com.aresstack.aitrader.domain.research.sectors.PeriodReturn;
-import com.aresstack.aitrader.domain.research.sectors.ReturnPeriod;
-import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
-import com.aresstack.aitrader.domain.research.sectors.SectorGroup;
-import com.aresstack.aitrader.domain.research.sectors.SectorStock;
+import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
+import com.aresstack.aitrader.analysis.research.screener.Measure;
+import com.aresstack.aitrader.analysis.research.screener.StockFacts;
+import com.aresstack.aitrader.analysis.research.sectors.Period;
+import com.aresstack.aitrader.analysis.research.sectors.SectorTree;
+import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Level;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * The market map as a hierarchy sector → industry → stock, built from a {@link SectorBoard}:
- * the area of a stock is its market capitalisation in the common currency of the board, its
- * colour the return of the chosen period. Stocks without a capitalisation are listed apart
- * instead of being given an invented area; share classes of one company share one tile, so the
- * company's capitalisation counts once. When the board only holds aggregates the map is a map of
- * industries and says so; single stocks are never made up.
+ * The market map as a hierarchy sector, industry, share: how large a tile is and what its colour stands for. Every share of
+ * the market has its place. Where the value of a company is not known yet, its tile is as large as its turnover suggests
+ * and says so. All classes of shares of one company share one tile, so the company counts once.
  */
 public final class HeatMap {
-    public static final String NO_SECTOR = "Ohne Sektor";
-    public static final String NO_INDUSTRY = "Ohne Branche";
+    /** What the area of a tile stands for. */
+    public enum Size {
+        VALUE("Börsenwert", "Je größer das Unternehmen, desto größer die Kachel."),
+        TURNOVER("Handelsumsatz", "Je mehr Geld in den letzten 21 Tagen täglich umgesetzt wurde, desto größer die Kachel."),
+        EQUAL("Alle gleich", "Jede Aktie hat eine gleich große Kachel.");
 
-    public enum Kind { SECTOR, INDUSTRY, STOCK }
+        private final String label;
+        private final String help;
+
+        Size(String label, String help) {
+            this.label = label;
+            this.help = help;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public String help() {
+            return help;
+        }
+    }
+
+    /** The company values are a measure for the areas once this part of the shares has one. */
+    public static final double VALUES_NEEDED = 0.6;
+    /** A company without any known size still has a tile, as large as a small one. */
+    private static final double SMALL = 0.1;
 
     /**
-     * One tile or frame of the map.
+     * One tile or a frame around tiles.
      *
-     * @param key           unique within its kind: sector name, industry name or primary symbol
-     * @param symbols       for a stock all share classes on the tile, the primary first; otherwise empty
-     * @param weight        area weight (capitalisation), for frames the sum of the children
-     * @param returnPercent return of the period in percent, null when missing; zero is a value, not "missing"
-     * @param gap           stock return minus industry return; unavailable for frames
-     * @param hit           true when a screener hit sits on the tile
-     * @param event         next known event of the stock, null when none is known
+     * @param row       the group or share in the {@link SectorTree}; for a company with several classes the most traded one
+     * @param stocks    for a tile all classes of the company, the most traded first; for a frame all shares inside
+     * @param weight    what the area is proportional to
+     * @param estimated whether the weight had to be guessed from the turnover
+     * @param change    change over the period in percent; NaN when unknown, which is not zero
+     * @param children  what stands inside a frame, the largest first
      */
-    public record Cell(Kind kind, String key, String label, String name, String sector, String industry,
-                       List<String> symbols, double weight, BigDecimal returnPercent, Comparison gap, boolean hit,
-                       UpcomingEvents.Event event, List<Cell> children) {
+    public record Cell(SectorTree.Row row, List<StockFacts> stocks, double weight, boolean estimated, double change, List<Cell> children) {
         public boolean leaf() {
-            return children.isEmpty();
+            return row.level() == Level.STOCK;
         }
 
-        public boolean missingReturn() {
-            return returnPercent == null;
+        public Level level() {
+            return row.level();
         }
-    }
 
-    /** A stock that could not be placed, with the reason. */
-    public record Unplaced(String symbol, String name, String reason) { }
+        public String key() {
+            return row.key();
+        }
 
-    /**
-     * How much of the board the map shows.
-     *
-     * @param stocks     stocks on the board
-     * @param placed     stocks with a tile (share classes counted each)
-     * @param withReturn placed stocks whose tile has a return
-     */
-    public record Coverage(int stocks, int placed, int withReturn) {
-        public String text() {
-            return placed + " von " + stocks + " Werten auf der Karte, " + withReturn + " mit Rendite";
+        public String name() {
+            return row.name();
         }
     }
 
+    private final SectorTree tree;
+    private final Period period;
+    private final Size size;
     private final List<Cell> sectors;
-    private final List<Unplaced> unplaced;
-    private final Coverage coverage;
-    private final boolean aggregatesOnly;
-    private final boolean equalAreas;
-    private final ReturnPeriod period;
-    private final String currency;
 
-    private HeatMap(List<Cell> sectors, List<Unplaced> unplaced, Coverage coverage, boolean aggregatesOnly,
-                    boolean equalAreas, ReturnPeriod period, String currency) {
-        this.sectors = List.copyOf(sectors);
-        this.unplaced = List.copyOf(unplaced);
-        this.coverage = coverage;
-        this.aggregatesOnly = aggregatesOnly;
-        this.equalAreas = equalAreas;
+    private HeatMap(SectorTree tree, Period period, Size size, List<Cell> sectors) {
+        this.tree = tree;
         this.period = period;
-        this.currency = currency;
+        this.size = size;
+        this.sectors = List.copyOf(sectors);
     }
 
-    public static HeatMap empty(ReturnPeriod period) {
-        return new HeatMap(List.of(), List.of(), new Coverage(0, 0, 0), false, false, period, null);
+    /** @param size wanted measure; whether there is enough for it say {@link #valuesKnown} and {@link #turnoverKnown} */
+    public static HeatMap of(SectorTree tree, Period period, Size size) {
+        return new HeatMap(tree, period, size, new Builder(tree, period, size).sectors());
     }
 
-    public static HeatMap build(SectorBoard board, ReturnPeriod period, ScreenerHits hits, UpcomingEvents events, LocalDate today) {
-        if (board.aggregatesOnly()) return aggregates(board, period);
-        String currency = commonCurrency(board.stocks());
-        List<Unplaced> unplaced = new ArrayList<>();
-        // sector -> industry -> company -> share classes
-        Map<String, Map<String, Map<String, List<SectorStock>>>> tree = new LinkedHashMap<>();
-        for (SectorStock stock : board.stocks()) {
-            String sector = stock.sector() == null ? NO_SECTOR : stock.sector();
-            String industry = stock.industry() == null ? NO_INDUSTRY : stock.industry();
-            tree.computeIfAbsent(sector, key -> new LinkedHashMap<>()).computeIfAbsent(industry, key -> new LinkedHashMap<>())
-                    .computeIfAbsent(stock.company().toUpperCase(Locale.ROOT), key -> new ArrayList<>()).add(stock);
+    private static final class Builder {
+        private static final Comparator<Cell> LARGEST = Comparator.comparingDouble(Cell::weight).reversed();
+
+        private final SectorTree tree;
+        private final MarketFacts facts;
+        private final Period period;
+        private final Size size;
+        private final double perTurnover;
+        private final double small;
+        private final Set<String> placed = new HashSet<>();
+
+        Builder(SectorTree tree, Period period, Size size) {
+            this.tree = tree;
+            this.facts = tree.facts();
+            this.period = period;
+            this.size = size;
+            this.perTurnover = size == Size.VALUE ? valuePerTurnover(facts) : Double.NaN;
+            this.small = facts.stocks().stream().mapToDouble(this::weight).filter(weight -> weight > 0).min().orElse(1) * SMALL;
         }
-        // While too few stocks have a capitalisation the map shows every stock, all tiles equally large, and says so.
-        boolean equal = !board.stocks().isEmpty() && board.stocks().stream().filter(stock -> usableCap(stock, currency)).count()
-                < GroupReference.MIN_CAP_SHARE * board.stocks().size();
-        int placed = 0;
-        int withReturn = 0;
-        List<Cell> sectors = new ArrayList<>();
-        for (Map.Entry<String, Map<String, Map<String, List<SectorStock>>>> sector : tree.entrySet()) {
-            List<Cell> industries = new ArrayList<>();
-            for (Map.Entry<String, Map<String, List<SectorStock>>> industry : sector.getValue().entrySet()) {
-                PeriodReturn reference = GroupReference.of(board, GroupLevel.INDUSTRY, industry.getKey(), period).value();
-                List<Cell> stocks = new ArrayList<>();
-                for (List<SectorStock> classes : industry.getValue().values()) {
-                    // The class with a usable capitalisation leads the tile; the company's value counts once.
-                    Optional<SectorStock> primary = equal ? classes.stream().findFirst()
-                            : classes.stream().filter(stock -> usableCap(stock, currency)).findFirst();
-                    if (primary.isEmpty()) {
-                        for (SectorStock stock : classes) unplaced.add(new Unplaced(stock.symbol(), stock.name(), reason(stock, currency)));
-                        continue;
-                    }
-                    SectorStock lead = primary.get();
-                    List<String> symbols = new ArrayList<>(List.of(lead.symbol()));
-                    classes.stream().filter(stock -> stock != lead).forEach(stock -> symbols.add(stock.symbol()));
-                    PeriodReturn performance = lead.performance(period).orElse(null);
-                    boolean hit = symbols.stream().anyMatch(hits::contains);
-                    UpcomingEvents.Event event = symbols.stream().map(symbol -> events.next(symbol, today).orElse(null))
-                            .filter(java.util.Objects::nonNull).min(Comparator.comparing(UpcomingEvents.Event::date)).orElse(null);
-                    stocks.add(new Cell(Kind.STOCK, lead.symbol(), String.join(" / ", symbols), lead.name(), sector.getKey(),
-                            industry.getKey(), List.copyOf(symbols), equal ? 1 : lead.marketCap().doubleValue(),
-                            performance == null ? null : performance.percent(),
-                            RelativePerformance.compare(performance, reference), hit, event, List.of()));
-                    placed += symbols.size();
-                    if (performance != null) withReturn += symbols.size();
+
+        List<Cell> sectors() {
+            return inside(tree.sectors());
+        }
+
+        private List<Cell> inside(List<SectorTree.Row> rows) {
+            List<Cell> cells = new ArrayList<>();
+            for (SectorTree.Row row : rows) {
+                if (row.level() == Level.STOCK) {
+                    // The other classes of a company already shown have their place on its tile.
+                    if (!placed.contains(row.key())) cells.add(tile(row.stock().orElseThrow()));
+                    continue;
                 }
-                if (stocks.isEmpty()) continue;
-                stocks.sort(Comparator.comparingDouble(Cell::weight).reversed());
-                industries.add(frame(Kind.INDUSTRY, industry.getKey(), sector.getKey(), industry.getKey(),
-                        reference == null ? null : reference.percent(), stocks));
+                List<Cell> inside = inside(row.rows());
+                if (inside.isEmpty()) continue;
+                cells.add(new Cell(row, row.stocks(), inside.stream().mapToDouble(Cell::weight).sum(), false, row.change(period), inside));
             }
-            if (industries.isEmpty()) continue;
-            industries.sort(Comparator.comparingDouble(Cell::weight).reversed());
-            PeriodReturn reference = GroupReference.of(board, GroupLevel.SECTOR, sector.getKey(), period).value();
-            sectors.add(frame(Kind.SECTOR, sector.getKey(), sector.getKey(), null, reference == null ? null : reference.percent(), industries));
+            cells.sort(LARGEST);
+            return List.copyOf(cells);
         }
-        sectors.sort(Comparator.comparingDouble(Cell::weight).reversed());
-        return new HeatMap(sectors, unplaced, new Coverage(board.stocks().size(), placed, withReturn), false, equal, period, currency);
-    }
 
-    /** A map of the delivered groups only: industries inside their sectors, or sectors alone. */
-    private static HeatMap aggregates(SectorBoard board, ReturnPeriod period) {
-        List<SectorGroup> industries = board.groups().stream().filter(group -> group.level() == GroupLevel.INDUSTRY).toList();
-        List<SectorGroup> sectorGroups = board.groups().stream().filter(group -> group.level() == GroupLevel.SECTOR).toList();
-        List<SectorGroup> leaves = industries.isEmpty() ? sectorGroups : industries;
-        boolean equal = leaves.stream().anyMatch(group -> group.marketCap() == null || group.marketCap().signum() <= 0);
-        Map<String, List<Cell>> bySector = new LinkedHashMap<>();
-        for (SectorGroup group : leaves) {
-            String sector = group.level() == GroupLevel.SECTOR ? group.name() : group.parent() == null ? NO_SECTOR : group.parent();
-            double weight = equal ? 1 : group.marketCap().doubleValue();
-            BigDecimal percent = group.performance(period).map(PeriodReturn::percent).orElse(null);
-            Kind kind = group.level() == GroupLevel.SECTOR ? Kind.SECTOR : Kind.INDUSTRY;
-            bySector.computeIfAbsent(sector, key -> new ArrayList<>()).add(new Cell(kind, group.name(), group.name(), group.name(),
-                    sector, kind == Kind.INDUSTRY ? group.name() : null, List.of(), weight, percent,
-                    new Comparison.Unavailable("Gruppenaggregat"), false, null, List.of()));
-        }
-        List<Cell> sectors = new ArrayList<>();
-        Map<String, SectorGroup> known = new HashMap<>();
-        sectorGroups.forEach(group -> known.put(group.name().toLowerCase(Locale.ROOT), group));
-        for (Map.Entry<String, List<Cell>> entry : bySector.entrySet()) {
-            if (industries.isEmpty()) {
-                sectors.addAll(entry.getValue());
-                continue;
+        private Cell tile(StockFacts stock) {
+            List<StockFacts> classes = facts.classes(stock).stream().filter(share -> facts.find(share.isin()).isPresent()).toList();
+            double weight = 0;
+            boolean estimated = false;
+            for (StockFacts share : classes) {
+                placed.add(share.isin());
+                double own = weight(share);
+                weight += own > 0 ? own : small;
+                estimated |= size == Size.VALUE && Double.isNaN(facts.size(share));
             }
-            List<Cell> children = new ArrayList<>(entry.getValue());
-            children.sort(Comparator.comparingDouble(Cell::weight).reversed());
-            SectorGroup group = known.get(entry.getKey().toLowerCase(Locale.ROOT));
-            BigDecimal percent = group == null ? null : group.performance(period).map(PeriodReturn::percent).orElse(null);
-            sectors.add(frame(Kind.SECTOR, entry.getKey(), entry.getKey(), null, percent, children));
+            StockFacts first = classes.getFirst();
+            return new Cell(tree.find(first.isin()).orElseThrow(), classes, size == Size.EQUAL ? 1 : weight, estimated,
+                    facts.current(first) ? facts.change(first, period.sessions(), 0) : Double.NaN, List.of());
         }
-        sectors.sort(Comparator.comparingDouble(Cell::weight).reversed());
-        return new HeatMap(sectors, List.of(), new Coverage(0, 0, 0), true, equal, period, null);
-    }
 
-    private static Cell frame(Kind kind, String name, String sector, String industry, BigDecimal percent, List<Cell> children) {
-        double weight = children.stream().mapToDouble(Cell::weight).sum();
-        boolean hit = children.stream().anyMatch(Cell::hit);
-        return new Cell(kind, name, name, name, sector, industry, List.of(), weight, percent,
-                new Comparison.Unavailable("Gruppe"), hit, null, List.copyOf(children));
-    }
-
-    private static boolean usableCap(SectorStock stock, String currency) {
-        return stock.marketCap() != null && stock.marketCap().signum() > 0
-                && (currency == null || stock.capCurrency() == null || currency.equalsIgnoreCase(stock.capCurrency()));
-    }
-
-    private static String reason(SectorStock stock, String currency) {
-        if (stock.marketCap() == null || stock.marketCap().signum() <= 0) return "Marktkapitalisierung fehlt";
-        return "Marktkapitalisierung in " + stock.capCurrency() + ", nicht in " + currency + " umgerechnet";
-    }
-
-    /** The currency most capitalisations are given in; areas are only compared within it. */
-    private static String commonCurrency(List<SectorStock> stocks) {
-        Map<String, Integer> counts = new HashMap<>();
-        for (SectorStock stock : stocks) {
-            if (stock.marketCap() != null && stock.capCurrency() != null) counts.merge(stock.capCurrency().toUpperCase(Locale.ROOT), 1, Integer::sum);
+        private double weight(StockFacts stock) {
+            return switch (size) {
+                case EQUAL -> 1;
+                case TURNOVER -> turnover(facts, stock);
+                case VALUE -> {
+                    double value = facts.size(stock);
+                    yield Double.isNaN(value) ? turnover(facts, stock) * perTurnover : value;
+                }
+            };
         }
-        return counts.entrySet().stream().max(Map.Entry.<String, Integer>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
-                .map(Map.Entry::getKey).orElse(null);
+    }
+
+    /** Money that changes hands in the share on a usual day. */
+    private static double turnover(MarketFacts facts, StockFacts stock) {
+        return facts.inSizeCurrency(stock, facts.value(stock, Measure.TURNOVER, 0) * 1e6);
+    }
+
+    /** What companies of this market are worth for each unit their shares turn over in a day: the middle of those known. */
+    private static double valuePerTurnover(MarketFacts facts) {
+        double[] known = facts.stocks().stream().mapToDouble(stock -> facts.size(stock) / turnover(facts, stock))
+                .filter(ratio -> ratio > 0 && !Double.isInfinite(ratio)).sorted().toArray();
+        return known.length == 0 ? Double.NaN : known[known.length / 2];
+    }
+
+    /** Whether enough company values are known for {@link Size#VALUE}. */
+    public static boolean valuesKnown(MarketFacts facts) {
+        return !facts.stocks().isEmpty() && knownValues(facts) >= VALUES_NEEDED * facts.stocks().size();
+    }
+
+    /** Of how many shares the value of the company is known. */
+    public static int knownValues(MarketFacts facts) {
+        return (int) facts.stocks().stream().filter(stock -> !Double.isNaN(facts.size(stock))).count();
+    }
+
+    /** Whether the turnover of at least most shares is known, e.g. not on a venue that states none. */
+    public static boolean turnoverKnown(MarketFacts facts) {
+        return !facts.stocks().isEmpty() && facts.stocks().stream().filter(stock -> turnover(facts, stock) > 0).count() >= VALUES_NEEDED * facts.stocks().size();
+    }
+
+    public SectorTree tree() {
+        return tree;
+    }
+
+    public Period period() {
+        return period;
+    }
+
+    public Size size() {
+        return size;
     }
 
     public List<Cell> sectors() {
         return sectors;
     }
 
-    /** Stocks without a tile, e.g. without a capitalisation; shown as a list next to the map. */
-    public List<Unplaced> unplaced() {
-        return unplaced;
+    /** All tiles in the order of the map. */
+    public List<Cell> tiles() {
+        List<Cell> tiles = new ArrayList<>();
+        collect(sectors, tiles);
+        return tiles;
     }
 
-    public Coverage coverage() {
-        return coverage;
-    }
-
-    /** True when the map shows delivered group aggregates instead of single stocks. */
-    public boolean aggregatesOnly() {
-        return aggregatesOnly;
-    }
-
-    /** True when the aggregates came without capitalisation and all tiles have the same area. */
-    public boolean equalAreas() {
-        return equalAreas;
-    }
-
-    public ReturnPeriod period() {
-        return period;
-    }
-
-    /** Currency of the areas, null when unknown. */
-    public String currency() {
-        return currency;
-    }
-
-    public boolean isEmpty() {
-        return sectors.isEmpty();
-    }
-
-    /** All leaf tiles in map order. */
-    public List<Cell> leaves() {
-        List<Cell> leaves = new ArrayList<>();
-        collect(sectors, leaves);
-        return leaves;
-    }
-
-    private static void collect(List<Cell> cells, List<Cell> leaves) {
+    private static void collect(List<Cell> cells, List<Cell> tiles) {
         for (Cell cell : cells) {
-            if (cell.leaf()) leaves.add(cell);
-            else collect(cell.children(), leaves);
+            if (cell.leaf()) tiles.add(cell);
+            else collect(cell.children(), tiles);
         }
     }
 
-    /** The stock tile that carries a symbol, whichever share class was asked for. */
-    public Optional<Cell> stock(String symbol) {
-        if (symbol == null) return Optional.empty();
-        return leaves().stream().filter(cell -> cell.kind() == Kind.STOCK
-                && cell.symbols().stream().anyMatch(symbol::equalsIgnoreCase)).findFirst();
+    /** The tile of a share, whichever class is asked for. */
+    public Optional<Cell> tile(String isin) {
+        return isin == null ? Optional.empty() : tiles().stream().filter(cell -> cell.stocks().stream().anyMatch(stock -> stock.isin().equals(isin))).findFirst();
     }
 
-    public Optional<Cell> sector(String name) {
-        if (name == null) return Optional.empty();
-        return sectors.stream().filter(cell -> cell.key().equalsIgnoreCase(name)).findFirst();
-    }
-
-    public Optional<Cell> industry(String name) {
-        if (name == null) return Optional.empty();
-        return sectors.stream().flatMap(cell -> cell.children().stream())
-                .filter(cell -> cell.kind() == Kind.INDUSTRY && cell.key().equalsIgnoreCase(name)).findFirst();
+    /** A sector or an industry by its key in the {@link SectorTree}. */
+    public Optional<Cell> frame(String key) {
+        if (key == null) return Optional.empty();
+        for (Cell sector : sectors) {
+            if (sector.key().equals(key)) return Optional.of(sector);
+            for (Cell inside : sector.children()) if (!inside.leaf() && inside.key().equals(key)) return Optional.of(inside);
+        }
+        return Optional.empty();
     }
 }

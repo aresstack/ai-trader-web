@@ -1,7 +1,9 @@
 package demo.ui.fx.trading;
 
-import com.aresstack.aitrader.adapter.demo.research.sectors.DemoSectorBoard;
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
+import com.aresstack.aitrader.analysis.research.screener.Measure;
+import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.domain.events.EventSource;
@@ -10,9 +12,9 @@ import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketEvent;
 import com.aresstack.aitrader.domain.events.MarketPhase;
-import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.research.screener.DemoMarkets;
 import demo.ui.fx.trading.PlanObservation.Candidate;
 import demo.ui.fx.trading.PlanObservation.Kind;
 import org.junit.jupiter.api.Test;
@@ -63,22 +65,26 @@ class PlanObservationsTest {
         assertTrue(new PlanObservationStore(file).of("another-plan").isEmpty());
     }
 
-    @Test void theDistanceToTheIndustryNamesSourceAndDataTime() {
-        SectorBoard board = new DemoSectorBoard(TradingFixtures.clock()).load(DemoSectorBoard.UNIVERSE);
-        Candidate gap = PlanObservationSources.sector(board, DemoSectorBoard.LAGGARD).orElseThrow();
-        assertEquals(Kind.SECTOR, gap.kind());
-        assertTrue(gap.text().startsWith("Abstand zu "), gap.text());
-        assertTrue(gap.text().contains(" PP über 1 Woche"), gap.text());
-        assertEquals(board.source(), gap.source());
-        assertEquals(board.asOf(), gap.dataAsOf());
-        // The distance moves daily: it counts as changed once it is a whole point away from what was noted.
-        PlanObservation held = PlanObservationStore.inMemory().record("plan-1", 1,
-                new Candidate(Kind.SECTOR, gap.key(), gap.text(), gap.source(), gap.dataAsOf(), "", "1.5"), NOW);
-        assertFalse(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "2.4")));
-        assertTrue(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "2.5")));
-        assertTrue(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "0.49")));
-        // A stock the source does not know yields nothing rather than a guess.
-        assertTrue(PlanObservationSources.sector(board, "TESTUNKNOWN").isEmpty());
+    @Test void theDistanceToTheSectorNamesSourceAndDataTime() throws InterruptedException {
+        try (DemoMarkets demo = DemoMarkets.open(DemoMarkets.EVENING)) {
+            MarketFacts market = demo.full(DemoMarkets.US);
+            StockFacts share = market.stocks().stream().filter(stock -> stock.sector().isPresent()).findFirst().orElseThrow();
+            Candidate gap = PlanObservationSources.sector(market, share.isin()).orElseThrow();
+            assertEquals(Kind.SECTOR, gap.kind());
+            assertTrue(gap.text().startsWith("Abstand zur Branche " + share.sector().orElseThrow().label() + ": "), gap.text());
+            assertTrue(gap.text().contains(" Prozentpunkte in einer Woche") && gap.text().endsWith(" in einem Monat"), gap.text());
+            assertTrue(gap.source().contains(market.label()), gap.source());
+            assertEquals(market.readAt().orElseThrow(), gap.dataAsOf());
+            assertEquals(market.value(share, Measure.AGAINST_SECTOR_WEEK, 0), Double.parseDouble(gap.state()), 0.006);
+            // The distance moves daily: it counts as changed once it is a whole point away from what was noted.
+            PlanObservation held = PlanObservationStore.inMemory().record("plan-1", 1,
+                    new Candidate(Kind.SECTOR, gap.key(), gap.text(), gap.source(), gap.dataAsOf(), "", "1.5"), NOW);
+            assertFalse(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "2.4")));
+            assertTrue(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "2.5")));
+            assertTrue(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "0.49")));
+            // A share the market does not know yields nothing rather than a guess.
+            assertTrue(PlanObservationSources.sector(market, "XX0000000000").isEmpty());
+        }
     }
 
     @Test void aRecordedDateIsFollowedHoweverOldItIs() {

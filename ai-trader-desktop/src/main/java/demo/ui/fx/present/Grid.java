@@ -437,7 +437,10 @@ public final class Grid {
     private static String header(TableColumnBase<?, ?> column) {
         String text = column.getText();
         if ((text == null || text.isBlank()) && column.getGraphic() != null) text = PanelReader.textOf(column.getGraphic());
-        return text == null || text.isBlank() ? NO_HEADING : text.replace('\n', ' ').strip();
+        if (text == null || text.isBlank()) return NO_HEADING;
+        // Under a common title the same word may stand twice: "Veränderung: Woche" and "Gegen den Markt: Woche".
+        String common = column.getParentColumn() == null ? null : column.getParentColumn().getText();
+        return ((common == null || common.isBlank() ? "" : common + ": ") + text).replace('\n', ' ').strip();
     }
 
     /** What a value says of itself; nothing for one that only describes itself to a programmer, e.g. a record with all its parts. */

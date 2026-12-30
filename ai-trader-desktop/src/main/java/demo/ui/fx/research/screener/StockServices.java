@@ -1,10 +1,12 @@
 package demo.ui.fx.research.screener;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoEtfs;
 import com.aresstack.aitrader.adapter.demo.app.DemoStockFigures;
 import com.aresstack.aitrader.adapter.sec.SecHttp;
 import com.aresstack.aitrader.adapter.sec.SecMarketFigures;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -13,6 +15,7 @@ import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
+import com.aresstack.aitrader.application.research.sectors.SectorFunds;
 import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.alerts.AlertField;
@@ -87,13 +90,15 @@ record StockServices(IndexUniverses universes, DailyHistory history, BooleanSupp
                 demo ? HistoryKeeper.Pace.immediate() : HistoryKeeper.Pace.gentle());
         FigureBook figures = new FigureBook(port, folder == null ? null : folder.resolve("figures.json"), context.securityInfo(), clock);
         ReportDates reports = new ReportDates(() -> services.find(EventCalendar.class), demo ? DemoStockFigures::reports : (from, to) -> Map.of());
-        StockDesk stocks = new StockDesk(history, keeper, markets, sectors, figures, reports, clock);
+        StockDesk stocks = new StockDesk(history, keeper, markets, sectors, figures, reports,
+                () -> services.findOr(CurrencyRates.class, CurrencyRates.none()), clock);
         SearchBook book = new SearchBook(folder == null ? null : folder.resolve("searches.json"));
         SearchBells bells = new SearchBells(() -> services.find(AlertDesk.class), clock);
         SearchDesk searches = new SearchDesk(stocks, book, bells, () -> context.worker().execute(() -> Stagehand.get().open(PanelKind.SCREENER, null)));
         services.provide(DailyHistory.class, history);
         services.provide(IndexUniverses.class, universes);
         services.provide(StockSectors.class, sectors);
+        services.provide(SectorFunds.class, demo ? DemoEtfs.sectorFunds() : new SectorFunds());
         services.provide(HistoryKeeper.class, keeper);
         services.provide(StockDesk.class, stocks);
         services.provide(SearchDesk.class, searches);

@@ -1,27 +1,27 @@
 package demo.ui.fx.trading;
 
-import com.aresstack.aitrader.analysis.research.sectors.RelativePerformance.Comparison;
-import com.aresstack.aitrader.analysis.research.sectors.SectorComparison;
+import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
+import com.aresstack.aitrader.analysis.research.screener.Measure;
+import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.research.ResearchServices;
-import com.aresstack.aitrader.application.research.sectors.SectorBoards;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.insider.InsiderSummary;
-import com.aresstack.aitrader.application.research.sectors.MarketUniverse;
-import com.aresstack.aitrader.domain.research.sectors.ReturnPeriod;
-import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import demo.ui.fx.research.screener.StockDesk;
 import demo.ui.fx.trading.PlanObservation.Candidate;
 import demo.ui.fx.trading.PlanObservation.Kind;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,6 +40,8 @@ final class PlanObservationSources {
     static final int INSIDER_DAYS = 90;
     private static final int EVENT_LOOK_BACK_DAYS = 7;
     private static final int MAX_EVENTS = 8;
+    /** For a market nobody has looked at yet. */
+    private static final Duration PATIENCE = Duration.ofSeconds(5);
 
     private final ResearchServices research;
     private final Clock clock;
@@ -59,7 +61,7 @@ final class PlanObservationSources {
         SymbolMatch symbol = symbol(instrument);
         guarded(() -> events(underlying, instrument, symbol, recordedKeys, found));
         guarded(() -> insiders(instrument, found));
-        guarded(() -> sector(instrument, symbol, found));
+        guarded(() -> sector(instrument, found));
         return found;
     }
 
@@ -177,44 +179,30 @@ final class PlanObservationSources {
         return "Letzte " + INSIDER_DAYS + " Tage: " + (parts.isEmpty() ? "keine Meldungen" : String.join(", ", parts));
     }
 
-    private void sector(Instrument instrument, SymbolMatch symbol, List<Candidate> found) {
-        SectorBoards boards = research.find(SectorBoards.class).orElse(null);
-        if (boards == null) return;
-        Set<String> tickers = new LinkedHashSet<>();
-        if (symbol.known()) tickers.add(symbol.symbol());
-        if (instrument != null && instrument.symbol() != null && !instrument.symbol().isBlank()) tickers.add(instrument.symbol());
-        for (MarketUniverse universe : boards.universes()) {
-            Optional<SectorBoard> board = boards.view(universe).current();
-            if (board.isEmpty()) continue;
-            for (String ticker : tickers) {
-                Optional<Candidate> candidate = sector(board.get(), ticker);
-                if (candidate.isPresent()) {
-                    found.add(candidate.get());
-                    return;
-                }
-            }
-        }
+    private void sector(Instrument instrument, List<Candidate> found) {
+        StockDesk desk = research.find(StockDesk.class).orElse(null);
+        if (desk == null || instrument == null) return;
+        String isin = instrument.isin();
+        desk.markets().of(isin).flatMap(market -> desk.await(market.id(), PATIENCE)).flatMap(market -> sector(market, isin)).ifPresent(found::add);
     }
 
-    /** The distance to the industry over a week; day and month are named next to it when comparable. */
-    static Optional<Candidate> sector(SectorBoard board, String ticker) {
-        Optional<SectorComparison.StockView> week = SectorComparison.stock(board, ticker, ReturnPeriod.WEEK);
-        if (week.isEmpty()) return Optional.empty();
-        Optional<BigDecimal> gap = week.get().vsIndustry().points();
-        if (gap.isEmpty()) return Optional.empty();
-        String industry = week.get().stock().industry() == null ? "Branche" : week.get().stock().industry();
-        StringBuilder text = new StringBuilder("Abstand zu " + industry + ": " + points(gap.get()) + " über " + ReturnPeriod.WEEK.label());
-        for (ReturnPeriod period : List.of(ReturnPeriod.DAY, ReturnPeriod.MONTH)) {
-            SectorComparison.stock(board, ticker, period).map(SectorComparison.StockView::vsIndustry).flatMap(Comparison::points)
-                    .ifPresent(value -> text.append(", ").append(points(value)).append(" über ").append(period.label()));
-        }
-        String state = gap.get().toPlainString();
-        return Optional.of(new Candidate(Kind.SECTOR, "sector:" + ticker, text.toString(), board.source(), board.asOf(), "", state));
+    /** The distance to the sector over a week; day and month are named next to it when known. */
+    static Optional<Candidate> sector(MarketFacts market, String isin) {
+        StockFacts stock = market.find(isin).orElse(null);
+        if (stock == null || stock.sector().isEmpty()) return Optional.empty();
+        double week = market.value(stock, Measure.AGAINST_SECTOR_WEEK, 0);
+        if (Double.isNaN(week)) return Optional.empty();
+        StringBuilder text = new StringBuilder("Abstand zur Branche " + stock.sector().get().label() + ": " + points(week) + " Prozentpunkte in einer Woche");
+        double day = market.value(stock, Measure.AGAINST_SECTOR, 0), month = market.value(stock, Measure.AGAINST_SECTOR_MONTH, 0);
+        if (!Double.isNaN(day)) text.append(", ").append(points(day)).append(" am letzten Tag");
+        if (!Double.isNaN(month)) text.append(", ").append(points(month)).append(" in einem Monat");
+        String state = BigDecimal.valueOf(week).setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return Optional.of(new Candidate(Kind.SECTOR, "sector:" + isin, text.toString(), "Tageskurse, " + market.label(),
+                market.readAt().orElse(null), "", state));
     }
 
-    static String points(BigDecimal value) {
-        String number = TradingText.number(value.abs(), 1);
-        return (value.signum() < 0 ? "−" : "+") + number + " PP";
+    private static String points(double value) {
+        return (value < 0 ? "−" : "+") + TradingText.number(BigDecimal.valueOf(Math.abs(value)), 1);
     }
 
     /**
