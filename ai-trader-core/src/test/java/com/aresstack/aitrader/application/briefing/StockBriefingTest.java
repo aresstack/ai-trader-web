@@ -1,0 +1,187 @@
+package com.aresstack.aitrader.application.briefing;
+
+import com.aresstack.aitrader.application.briefing.BriefingFacts.Compared;
+import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbour;
+import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbourhood;
+import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.CompanyProfile;
+import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.MarketPhase;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.MonthDay;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The assembled page: every card's answer worked out from the facts that are known. */
+class StockBriefingTest {
+    private static final Instant NOW = Instant.parse("2026-03-04T19:30:00Z");
+    private final Subject chip = Subject.of(Market.share(Market.CHIP, "Demo Chip Corp"), Market.listing(Market.CHIP, "NYSE", "USD"), Market.MAP);
+
+    private static BriefingFacts prices(double lastPercent) {
+        return BriefingFacts.none().with(BriefingFacts.PRICES, Market.series(Market.CHIP, "Demo Chip Corp", "USD", Market.quiet(260, 100, lastPercent)), NOW);
+    }
+
+    private static Neighbour peer(String isin, String name, double lastPercent, CompanyFigures figures) {
+        return new Neighbour(isin, name, Market.series(isin, name, "USD", Market.quiet(60, 50, lastPercent)), figures);
+    }
+
+    private static BriefingFacts surrounded(BriefingFacts facts, double peers, double market) {
+        return facts.with(BriefingFacts.PEERS, new Neighbourhood("Halbleiter", List.of(peer(Market.CHIP_B, "Beta Silicon", peers, null),
+                        peer(Market.CHIP_C, "Gamma Wafer", peers, null), peer(Market.CHIP_D, "Delta Logic", peers, null))), NOW)
+                .with(BriefingFacts.MARKET, new Compared(Market.SP500, "S&P 500", Market.series(Market.SP500, "S&P 500", "", Market.quiet(60, 5000, market))), NOW);
+    }
+
+    private StockBriefing page(BriefingFacts facts) {
+        return StockBriefing.of(chip, facts, null, NOW);
+    }
+
+    @Test void anEmptyPageAnswersNothingAndBreaksNowhere() {
+        StockBriefing page = page(BriefingFacts.none());
+        assertNull(page.price());
+        assertEquals("USD", page.currency());
+        assertTrue(page.range().isEmpty() && page.move().isEmpty() && page.explanations().isEmpty() && page.peers().isEmpty() && page.news().isEmpty());
+        assertTrue(page.business().isEmpty() && page.valuation().measures().isEmpty() && page.reactions().isEmpty() && page.dates().dates().isEmpty());
+        assertTrue(page.assessment().isEmpty());
+        assertTrue(BriefingDigest.text(page, "").contains("Dazu liegen keine Daten vor: Kurse, Geschäftszahlen, Analysten, Nachrichten."));
+    }
+
+    @Test void aFallTogetherWithTheIndustryNeedsNoReasonOfItsOwn() {
+        StockBriefing.Explanation why = page(surrounded(prices(-4), -3.8, -0.4)).explanations().getFirst();
+        assertEquals("Halbleiter", why.sector());
+        assertEquals(3, why.peers());
+        assertEquals("S&P 500", why.market());
+        assertEquals(-3.8, why.comparison().sector(), 0.001);
+        assertTrue(why.comparison().explained());
+        assertEquals("Kein eigener Anlass, die Umgebung bewegt sich genauso", why.reason());
+    }
+
+    @Test void aLonelyFallWithoutAFindingIsCalledThat() {
+        StockBriefing.Explanation why = page(surrounded(prices(-6), 0.2, 0.1)).explanations().getFirst();
+        assertFalse(why.comparison().explained());
+        assertEquals("Kein Anlass gefunden", why.reason());
+    }
+
+    @Test void aLonelyFallAfterFiguresNamesThem() {
+        BriefingFacts facts = surrounded(prices(-6), 0.2, 0.1).with(BriefingFacts.CALENDAR, List.of(
+                Samples.entry(EventKind.EARNINGS_RELEASE, Samples.TODAY.minusDays(1), MarketPhase.AFTER_CLOSE, EventStatus.CONFIRMED, Samples.earnings("2.00", "1.70"))), NOW);
+        StockBriefing.Explanation why = page(facts).explanations().getFirst();
+        assertTrue(why.reason().toLowerCase().contains("zahlen"), why.reason());
+    }
+
+    @Test void onAQuietDayTheLastLargeMoveIsExplainedToo() {
+        List<DailyBar> bars = new ArrayList<>(Market.quiet(120, 100, 0.2));
+        // Six sessions ago the price fell by twelve percent and stayed there.
+        for (int i = bars.size() - 7; i < bars.size(); i++) bars.set(i, new DailyBar(bars.get(i).session(), null, null, null, bars.get(i).close().multiply(new BigDecimal("0.88")), null));
+        StockBriefing page = page(BriefingFacts.none().with(BriefingFacts.PRICES, Market.series(Market.CHIP, "Demo Chip Corp", "USD", bars), NOW));
+        assertEquals(2, page.explanations().size());
+        assertEquals(MoveComparison.Verdict.QUIET, page.explanations().getFirst().comparison().verdict());
+        assertTrue(page.explanations().getLast().move().percent() < -10);
+        assertEquals(bars.get(bars.size() - 7).session(), page.explanations().getLast().move().session());
+    }
+
+    @Test void theLivePriceAtTheHomeMarketCountsAndAForeignOneDoesNot() {
+        BriefingFacts facts = prices(1);
+        BigDecimal close = facts.value(BriefingFacts.PRICES).orElseThrow().bars().getLast().close();
+        StockBriefing live = StockBriefing.of(chip, facts, new StockBriefing.Quote(new BigDecimal("90"), null, "USD", NOW, true), NOW);
+        assertEquals(new BigDecimal("90"), live.price());
+        assertEquals(-10, live.move().orElseThrow().percent(), 0.5, "gegen den Schluss des Vortags, nicht gegen den alten Stand von heute");
+        assertEquals(new BigDecimal("90"), live.range().orElseThrow().low());
+        StockBriefing abroad = StockBriefing.of(chip, facts, new StockBriefing.Quote(new BigDecimal("80"), null, "EUR", NOW, false), NOW);
+        assertEquals(close, abroad.price());
+        assertEquals("USD", abroad.currency());
+        StockBriefing nextMorning = StockBriefing.of(chip, facts, new StockBriefing.Quote(new BigDecimal("110"), null, "USD", Instant.parse("2026-03-05T15:00:00Z"), true),
+                Instant.parse("2026-03-05T15:00:00Z"));
+        assertEquals(Samples.TODAY, nextMorning.move().orElseThrow().previous(), "der letzte Schluss ist der von gestern");
+    }
+
+    private static SecurityFundamentals company(CompanyProfile profile, FundamentalFigure... figures) {
+        return new SecurityFundamentals(Market.CHIP, "", "Demo Chip Corp", Instant.parse("2026-03-01T10:00:00Z"), "Demo", "", DataAvailability.AVAILABLE, false,
+                profile, List.of(figures), List.of(), null);
+    }
+
+    @Test void valuationUsesTheOwnPastAndTheNeighbours() {
+        CompanyFigures cheap = Samples.figures(Samples.years("Ergebnis je Aktie", "USD", 5));
+        BriefingFacts facts = prices(0).with(BriefingFacts.COMPANY, List.of(company(null, Samples.years("Ergebnis je Aktie", "USD", 2, 2, 2, 2, 5))), NOW)
+                .with(BriefingFacts.PEERS, new Neighbourhood("Halbleiter", List.of(peer(Market.CHIP_B, "Beta Silicon", 0, cheap), peer(Market.CHIP_C, "Gamma Wafer", 0, cheap),
+                        peer(Market.CHIP_D, "Delta Logic", 0, cheap), new Neighbour(Market.BANK, "Ohne Daten", null, null))), NOW);
+        StockBriefing page = page(facts);
+        Valuation.Measure earnings = page.valuation().measure(Valuation.Kind.EARNINGS).orElseThrow();
+        assertEquals("KGV 20", earnings.number());
+        assertEquals(10, earnings.peers().doubleValue(), 0.2);
+        assertEquals("teurer als ähnliche Werte", earnings.peerWord());
+        assertEquals(4, page.peers().size());
+        assertEquals(10, page.peers().getFirst().pe().doubleValue(), 0.2);
+        assertNull(page.peers().getLast().price());
+    }
+
+    @Test void theFiscalYearsEndIsReadFromTheProfile() {
+        assertEquals(MonthDay.of(12, 31), fiscalYear(null));
+        assertEquals(MonthDay.of(9, 30), fiscalYear("01.10. - 30.09."));
+        assertEquals(MonthDay.of(1, 31), fiscalYear("Ende Januar"));
+        assertEquals(MonthDay.of(6, 30), fiscalYear("30.06."));
+        assertEquals(MonthDay.of(12, 31), fiscalYear("unbekannt 45.77."));
+    }
+
+    private MonthDay fiscalYear(String value) {
+        CompanyProfile profile = value == null ? null : new CompanyProfile("Demo", "", "", "", "", Map.of("Geschäftsjahresende", value));
+        return page(BriefingFacts.none().with(BriefingFacts.COMPANY, List.of(company(profile)), NOW)).fiscalYearEnd();
+    }
+
+    @Test void strengthsAndWeaknessesStandOnNumbers() {
+        FundamentalFigure[] figures = Samples.join(Samples.years("Umsatz", "Mio. USD", 100, 130, 170, 220, 300), Samples.years("Jahresüberschuss", "Mio. USD", 5, 8, 14, 30, 60),
+                Samples.years("Finanzschulden", "Mio. USD", 700, 700, 700, 700, 700), Samples.years("Ergebnis je Aktie", "USD", 1, 1.5, 2, 3, 4));
+        Assessment assessment = page(prices(0).with(BriefingFacts.COMPANY, List.of(company(null, figures)), NOW)).assessment();
+        assertFalse(assessment.written());
+        assertEquals("Der Umsatz wächst kräftig", assessment.strengths().getFirst().text());
+        assertEquals("Umsatz 2021: 100 Mio. $, 2025: 300 Mio. $", assessment.strengths().getFirst().evidence());
+        assertTrue(assessment.strengths().size() <= Assessment.MOST);
+        assertEquals("Hohe Schulden", assessment.weaknesses().getFirst().text());
+        Assessment loss = page(BriefingFacts.none().with(BriefingFacts.COMPANY, List.of(company(null, Samples.join(Samples.years("Umsatz", "Mio. USD", 100, 90, 80),
+                Samples.years("Jahresüberschuss", "Mio. USD", -5, -8, -14)))), NOW)).assessment();
+        assertEquals(List.of("Die Firma macht Verlust", "Der Umsatz schrumpft"), loss.weaknesses().stream().map(Assessment.Point::text).toList());
+    }
+
+    @Test void anAdvisorsAnswerIsReadLineByLine() {
+        Assessment read = Assessment.parse("""
+                Hier sind die Punkte:
+                + **Wächst schnell** | Umsatz 2025: 300 Mio. $
+                + Kaum Schulden. | Schulden 2025: 5 Mio. $
+                + Hohe Marge
+                + Ein vierter Punkt | zu viel
+                – Teuer bewertet | KGV 40, üblich 25
+                - Hängt an einem Kunden |
+                Ich hoffe, das hilft.
+                """, "Nora", NOW);
+        assertEquals(List.of("Wächst schnell", "Kaum Schulden", "Hohe Marge"), read.strengths().stream().map(Assessment.Point::text).toList());
+        assertEquals("Umsatz 2025: 300 Mio. $", read.strengths().getFirst().evidence());
+        assertEquals(List.of("Teuer bewertet", "Hängt an einem Kunden"), read.weaknesses().stream().map(Assessment.Point::text).toList());
+        assertTrue(read.written());
+        assertTrue(Assessment.parse("Dazu kann ich nichts sagen.", "Nora", NOW).isEmpty());
+        assertTrue(Assessment.parse(null, "Nora", NOW).isEmpty());
+    }
+
+    @Test void theTextForAdvisorsNamesNumbersAndGaps() {
+        BriefingFacts facts = surrounded(prices(-6), 0.2, 0.1).with(BriefingFacts.COMPANY, List.of(company(null, Samples.join(
+                Samples.years("Umsatz", "Mio. USD", 100, 130, 170), Samples.years("Jahresüberschuss", "Mio. USD", 5, 8, 14), Samples.years("Ergebnis je Aktie", "USD", 1, 1.5, 2)))), NOW);
+        String text = BriefingDigest.text(page(facts), "Entwickelt Chips für Rechenzentren.");
+        assertTrue(text.startsWith("Demo Chip Corp (Aktie, " + Market.CHIP + ")\nGeschäft: Entwickelt Chips"), text);
+        assertTrue(text.contains("Branche Halbleiter +0,2 %") && text.contains("S&P 500 +0,1 %") && text.contains("Kein Anlass gefunden"), text);
+        assertTrue(text.contains("- Umsatz: 2023 100 Mio. $, 2024 130 Mio. $, 2025 170 Mio. $"), text);
+        assertTrue(text.contains("Ähnliche Werte (Halbleiter): Beta Silicon +0,2 %"), text);
+        assertTrue(text.endsWith("Dazu liegen keine Daten vor: Analysten, Nachrichten."), text);
+    }
+}

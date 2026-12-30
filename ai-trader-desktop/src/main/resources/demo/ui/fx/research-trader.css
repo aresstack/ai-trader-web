@@ -1,5 +1,5 @@
-/* "Mein Handel": the small card with what the user trades, in a pop-up or on a settings page */
-.trader-profile .text-field:invalid { -fx-border-color: -at-down; }
+/* "Mein Handel": the small card with what the user trades, and its fields, which the settings show as well */
 .trader-profile.search-popup { -fx-padding: 12 14 14 14; }
+.text-field.trader-field:invalid { -fx-border-color: -at-down; }
 /* The drop-downs with several choices look like the ones with a single choice beside them. */
-.trader-profile .choice-menu { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-alignment: center-left; }
+.choice-menu.trader-field { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-alignment: center-left; }

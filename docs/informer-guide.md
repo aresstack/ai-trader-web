@@ -71,6 +71,26 @@ Anbieters, vorheriger Einstufung, Kursziel und Hinweis. Tabellen der Anbietersei
 AiTrader nicht interpretiert, erscheinen zusätzlich wörtlich. Ohne Sitzung zeigt das Panel
 den letzten gespeicherten Stand oder den Hinweis mit Verbinden-Knopf.
 
+### Wie der Kundenbereich gelesen wird
+
+Die Seiten hinter der Anmeldung konnte bisher niemand ohne Zugang ansehen. Der Abruf setzt
+deshalb wenig voraus (`InformerAnalysis`):
+
+1. Er beginnt auf der Seite der Aktie und folgt den Verweisen auf Analyseseiten derselben
+   Aktie, höchstens sechs Seiten. Die bekannte Adresse
+   `/inf/aktien/detail/analyse/analystenbewertung.html` ist nur der letzte Ausweg.
+2. Er wartet, bis nachgeladene Inhalte stehen, und liest eingebettete Rahmen mit.
+3. Einzelbewertungen und die Zusammenfassung des Anbieters erkennt er an ihren Worten
+   (Kaufen, Halten, Kursziel und so weiter), gleich ob sie in Zeilen, Spalten oder im Text
+   stehen. Was er nicht erkennt, bleibt als Tabelle oder Text wörtlich erhalten.
+4. Zeilen über den Kunden (Zugangsnummer, Konto, Depot, Anrede, IBAN, lange Ziffernfolgen)
+   fallen schon beim Lesen weg (`CustomerLines`).
+
+Im Protokoll steht danach je Aktie eine Zeile „comdirect-Kundenseiten <ISIN>: …“ mit Ort,
+Überschriften, Tabellen, Spalten und dem, was erkannt wurde. Adressparameter, Sitzung und
+Angaben über den Kunden stehen dort nicht. Damit lässt sich nach der nächsten Anmeldung
+sehen, ob die Seite so aussieht wie angenommen.
+
 ## Optionsschein- und Zertifikatefinder
 
 ![Vorlage Derivate](screenshots/app-metal-derivatives.png)

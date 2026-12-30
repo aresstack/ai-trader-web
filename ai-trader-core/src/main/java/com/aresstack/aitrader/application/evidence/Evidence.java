@@ -11,8 +11,8 @@ import java.util.Optional;
 
 /**
  * What came of patterns, indicator signals, strategies and pullbacks in the past: measured on the
- * daily prices the application has collected, always compared with what was usual without the
- * signal. It describes the past and promises nothing.
+ * daily prices the application has collected, always compared with what the other shares did over
+ * the same days without the signal. It describes the past and promises nothing.
  *
  * <p>Found through {@code ResearchServices.find(Evidence.class)}. All answers come from memory and
  * return at once, so they may be asked on the UI thread; an empty answer means that nothing is
