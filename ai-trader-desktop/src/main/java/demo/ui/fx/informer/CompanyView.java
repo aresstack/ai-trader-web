@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Toolbar;
@@ -77,7 +78,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
             else render();
         });
         IconButton refresh = new IconButton(Icons.REFRESH, "Vom Comdirect Informer neu lesen");
-        refresh.setOnAction(event -> refresh());
+        AdvisorMay.press(refresh).setOnAction(event -> refresh());
         source.setOnAction(event -> {
             if (snapshot != null) InformerUi.browse(snapshot.sourceUrl());
         });

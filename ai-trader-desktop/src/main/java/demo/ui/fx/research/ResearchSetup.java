@@ -2,6 +2,7 @@ package demo.ui.fx.research;
 
 import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import demo.ui.fx.workspace.DesktopContext;
 
@@ -19,6 +20,18 @@ import java.nio.file.Path;
  */
 public record ResearchSetup(TradingEnvironment environment, Path directory, DesktopContext context,
                             ComdirectConnection connection, ResearchServices services, ResearchViews views) {
+    /**
+     * The tools of the advisors and of assistants outside the application. A feature registers its own ones here
+     * when it is installed, so the start of the program knows none of them.
+     */
+    public DeskToolbox tools() {
+        return services.find(DeskToolbox.class).orElseGet(() -> {
+            DeskToolbox toolbox = new DeskToolbox();
+            services.provide(DeskToolbox.class, toolbox);
+            return toolbox;
+        });
+    }
+
     /** The folder of one feature below the research directory, e.g. {@code folder("screener")}. */
     public Path folder(String feature) {
         return directory.resolve(feature);
