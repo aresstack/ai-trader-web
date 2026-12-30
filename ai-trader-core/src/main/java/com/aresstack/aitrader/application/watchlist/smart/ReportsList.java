@@ -108,7 +108,11 @@ public final class ReportsList extends SharedList {
         return Order.GIVEN;
     }
 
-    @Override public Set<WatchHint.Symbol> reasons() {
+    @Override public String brief() {
+        return "Zahlen";
+    }
+
+    @Override public Set<WatchHint.Symbol> reasons(WatchlistEntry entry) {
         return Set.of(WatchHint.Symbol.DATE);
     }
 

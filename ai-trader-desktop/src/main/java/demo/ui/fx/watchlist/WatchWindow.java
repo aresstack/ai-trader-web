@@ -237,6 +237,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
     }
 
     private void show(ListChoice next) {
+        boolean another = list == null || next == null || !list.id().equals(next.id());
         SmartList before = automatic;
         automatic = next == null ? null : next.automatic();
         if (automatic != before) {
@@ -246,7 +247,9 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         }
         list = next == null || automatic != null ? null : own.stream().filter(each -> each.id().equals(next.id())).findFirst().orElse(null);
         fill();
-        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
+        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing(), !another));
+        // Another list begins with what matters most on it, wherever the last one stood.
+        if (another && view != null) view.toTop();
     }
 
     /** The list on screen has got other values by itself. */
@@ -259,7 +262,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (closed) return;
         refill.stop();
         if (automatic != null) list = new Watchlist(automatic.id(), automatic.name(), automatic.entries());
-        model.show(list == null ? null : list.id(), list == null ? List.of() : list.entries(), automatic == null ? Set.of() : automatic.reasons());
+        model.show(list == null ? null : list.id(), list == null ? List.of() : list.entries(), automatic == null ? entry -> Set.of() : automatic::reasons);
         stars();
         indices.readMemberships();
         arrange();
@@ -284,18 +287,18 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
     private void onEvent(WorkspaceEvent event) {
         if (event instanceof WorkspaceEvent.InstrumentSelected selected && WorkspaceState.DEFAULT_GROUP.equals(selected.group())) {
-            highlight(selected.selection().listing());
+            highlight(selected.selection().listing(), true);
         }
     }
 
     /** Keep the row of the selected value marked when it was selected elsewhere, on its own venue or on another one. */
-    private void highlight(Listing listing) {
+    private void highlight(Listing listing, boolean intoView) {
         if (listing == null || view == null) return;
         WatchRow row = model.row(listing.id());
         if (row == null) row = model.rows().stream().filter(each -> each.entry().listing().instrumentId().equals(listing.instrumentId())).findFirst().orElse(null);
         List<WatchRow> marked = view.marked();
         if (row == null || marked.size() > 1 || marked.equals(List.of(row))) return;
-        view.mark(List.of(row));
+        view.mark(List.of(row), intoView);
     }
 
     /** Show where a value stands, e.g. the strongest one of the footer. */
@@ -306,7 +309,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             layout.change(settings -> settings.withGroupCollapsed(row.entry().group(), false));
             arrange();
         }
-        view.mark(List.of(row));
+        view.mark(List.of(row), true);
         actions.chosen(row);
     }
 
@@ -429,8 +432,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         dim();
         lined();
         arrange();
-        view.mark(marked);
-        if (marked.isEmpty()) workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
+        view.mark(marked, true);
+        if (marked.isEmpty()) workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing(), false));
     }
 
     private void lined() {

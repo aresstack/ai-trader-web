@@ -72,8 +72,12 @@ public final class IdeasList extends SharedList {
         return Order.GIVEN;
     }
 
-    @Override public Set<WatchHint.Symbol> reasons() {
-        return Set.of(WatchHint.Symbol.IDEA, WatchHint.Symbol.PULLBACK);
+    @Override public String brief() {
+        return "Ideen";
+    }
+
+    @Override public Set<WatchHint.Symbol> reasons(WatchlistEntry entry) {
+        return Set.of(FALLEN.equals(entry.group()) ? WatchHint.Symbol.PULLBACK : WatchHint.Symbol.IDEA);
     }
 
     private void ask() {

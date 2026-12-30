@@ -162,6 +162,7 @@ class ListsThatFillThemselvesTest {
             return true;
         }));
         assertTrue(rows().stream().allMatch(row -> row.starProperty().get() == null), "they all stand on a list of the user already");
+        assertTrue(onFx(() -> WatchLines.atTop(lines())), "it begins with the strongest move, wherever the value in focus stands");
     }
 
     private void whatReports() throws Exception {

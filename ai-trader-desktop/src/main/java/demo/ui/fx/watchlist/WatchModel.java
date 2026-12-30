@@ -34,6 +34,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The values of one watchlist window with everything that arrives for them: prices at once, hints, dates and lines shortly
@@ -76,7 +77,7 @@ final class WatchModel implements AutoCloseable {
     private Line line = Line.DAY;
     private boolean lined = true;
     private String shown;
-    private Set<WatchHint.Symbol> reasons = Set.of();
+    private Function<WatchlistEntry, Set<WatchHint.Symbol>> reasons = entry -> Set.of();
     private long generation;
     private boolean closed;
 
@@ -124,7 +125,7 @@ final class WatchModel implements AutoCloseable {
      * @param list    tells the lists apart; null for none
      * @param reasons the kinds of hints that say why a value stands on this list
      */
-    void show(String list, List<WatchlistEntry> entries, Set<WatchHint.Symbol> reasons) {
+    void show(String list, List<WatchlistEntry> entries, Function<WatchlistEntry, Set<WatchHint.Symbol>> reasons) {
         if (list == null || !list.equals(shown)) retireAll();
         shown = list;
         this.reasons = reasons;
@@ -147,7 +148,7 @@ final class WatchModel implements AutoCloseable {
     }
 
     private Watched look(WatchlistEntry entry, Watched before) {
-        return desk.look(entry, before).led(reasons);
+        return desk.look(entry, before).led(reasons.apply(entry));
     }
 
     /**

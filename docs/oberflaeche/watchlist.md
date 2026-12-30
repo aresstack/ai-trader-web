@@ -45,8 +45,10 @@ unterscheiden kann:
 - **Der Stern vor einer Zeile** legt den Wert auf die erste eigene Liste, dieselbe, von der auch der Stern im Chart
   spricht. Ausgefüllt heißt: steht schon dort, ein Klick nimmt ihn wieder heraus. Wo ohnehin nur eigene Werte stehen,
   gibt es keinen Stern.
-- Der Hinweis nennt zuerst den Grund, warum der Wert auf dieser Liste steht („Kaufidee über 105,00 $“), außer etwas
+- Der Hinweis nennt zuerst den Grund, warum der Wert auf dieser Liste steht („Kaufidee, Ziel +12 %“), außer etwas
   braucht heute dringender Aufmerksamkeit.
+- Eine gewählte Liste beginnt immer mit ihrer ersten Zeile. Ist die Spalte zu schmal für ihren Namen, steht in der Auswahl
+  eine kurze Form („Ideen“), der ganze Name kommt als Tooltip.
 - Eine andere Reihenfolge gilt dort nur, solange die Liste zu sehen ist. Die nächste eigene Liste steht wieder so da, wie
   es für das Fenster gewählt wurde.
 - Gearbeitet wird erst, wenn eine Liste zu sehen ist: Der Rücksetzer-Radar, die Termine aller Werte und die Suche nach

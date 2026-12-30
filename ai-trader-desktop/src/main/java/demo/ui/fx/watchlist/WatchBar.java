@@ -85,7 +85,9 @@ final class WatchBar extends VBox {
         lists.setCellFactory(ignored -> new Entry(true));
         lists.setButtonCell(new Entry(false));
         lists.valueProperty().addListener((observable, before, value) -> {
-            if (!following) handler.list(value);
+            if (following) return;
+            explain(value);
+            handler.list(value);
         });
         for (WatchOrder each : WatchOrder.values()) order.add(each, each.label());
         order.setOnChosen(handler::order);
@@ -138,12 +140,18 @@ final class WatchBar extends VBox {
         try {
             if (!lists.getItems().equals(all)) lists.getItems().setAll(all);
             lists.setValue(shown);
+            explain(shown);
             // By itself the control would be as wide as an empty list of entries, not as its names.
             double longest = all.stream().mapToDouble(list -> TextWidths.of(list.name(), Font.font(12))).max().orElse(0);
             lists.setPrefWidth(Math.max(96, Math.min(WIDEST_NAME, longest + 40 + PICTURED)));
         } finally {
             following = false;
         }
+    }
+
+    /** What is on a list that fills itself is told by its tooltip, also where only a short form of its name fits. */
+    private void explain(ListChoice shown) {
+        lists.getTooltip().setText(shown == null || shown.automatic() == null ? "Watchlist wählen" : shown.name() + ": " + shown.automatic().about());
     }
 
     /**
@@ -169,7 +177,7 @@ final class WatchBar extends VBox {
 
     /**
      * A list with the picture of its kind. In the closed control only the lists that fill themselves have one, and only where
-     * it does not take the room of the name.
+     * it does not take the room of the name; where that does not fit either, a short form of it stands there.
      */
     private static final class Entry extends ListCell<ListChoice> {
         private final boolean open;
@@ -193,10 +201,17 @@ final class WatchBar extends VBox {
         @Override protected void layoutChildren() {
             if (!open && picture != null) {
                 double room = getWidth() - snappedLeftInset() - snappedRightInset();
-                Node fitting = TextWidths.of(getText(), getFont()) + 1 + PICTURED <= room ? picture : null;
+                String name = getItem().name();
+                if (!fits(name, room)) name = getItem().automatic().brief();
+                Node fitting = fits(name, room - PICTURED) ? picture : null;
+                if (!name.equals(getText())) setText(name);
                 if (fitting != getGraphic()) setGraphic(fitting);
             }
             super.layoutChildren();
+        }
+
+        private boolean fits(String text, double room) {
+            return TextWidths.of(text, getFont()) + 1 <= room;
         }
     }
 

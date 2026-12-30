@@ -18,6 +18,7 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -123,7 +124,8 @@ public final class IdeaHints implements WatchHints.Source {
         String currency = idea.security().currency();
         String detail = idea.summary() + (idea.summary().endsWith(".") ? "" : ".") + " Einstieg " + IdeaText.price(idea.levels().entry(), currency) + ", Stopp "
                 + IdeaText.price(idea.levels().stop(), currency) + ", Ziel " + IdeaText.price(idea.levels().target(), currency) + ".";
-        String way = IdeaText.percent((rising ? 1 : -1) * idea.levels().chancePercent());
+        // In whole numbers: the row is short, and the sentence behind it names the exact prices.
+        String way = String.format(Locale.GERMANY, "%+.0f %%", (rising ? 1 : -1) * idea.levels().chancePercent()).replace('-', '\u2212');
         return hint(WatchHint.LOOK + 7, (rising ? "Kaufidee, Ziel " : "Idee nach unten, Ziel ") + way, detail, idea.security());
     }
 
@@ -131,7 +133,7 @@ public final class IdeaHints implements WatchHints.Source {
         String mark = (idea.above() ? "über " : "unter ") + IdeaText.price(idea.mark(), idea.security().currency());
         String detail = idea.summary() + (idea.summary().endsWith(".") ? "" : ".") + " Zu einer Idee wird es erst bei einem "
                 + (idea.atClose() ? "Schlusskurs " : "Kurs ") + mark + ".";
-        return hint(WatchHint.SOON + 8, "Kaufidee " + mark, detail, idea.security());
+        return hint(WatchHint.SOON + 8, "Idee " + mark, detail, idea.security());
     }
 
     @Override public Subscription onChange(Runnable changed) {

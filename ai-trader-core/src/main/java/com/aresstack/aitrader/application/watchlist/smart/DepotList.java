@@ -41,6 +41,10 @@ public final class DepotList extends SharedList {
         return PracticeAccounts.isPractice(account.get()) ? "In deinem Übungskonto liegt gerade nichts." : "In deinem Depot liegt gerade nichts.";
     }
 
+    @Override public String brief() {
+        return "Depot";
+    }
+
     @Override List<Subscription> begin() {
         List<Subscription> work = List.of(finder.onChange(this::changed), holdings.onChange(() -> {
             finder.want(held());

@@ -99,7 +99,7 @@ class IdeaHintsTest {
                 TradeIdea.RULES, List.of(), List.of()));
         WatchIdea almost = new WatchIdea(SHARE, true, d("105"), true, "Steht kurz vor einem Ausbruch", List.of(), null, d("101"), TODAY, List.of("test"), 20);
         board = new IdeaBoard(EVENING.toInstant(), TODAY, List.of(idea), List.of(), List.of(almost), List.of(), 1, 1, List.of());
-        assertEquals(List.of("Kaufidee, Ziel +12,0 %", "Kaufidee über 105,00 $"), texts(hints.hints(share)));
+        assertEquals(List.of("Kaufidee, Ziel +12 %", "Idee über 105,00 $"), texts(hints.hints(share)));
         assertEquals("Rücksetzer im Aufwärtstrend. Einstieg 100,00 $, Stopp 95,00 $, Ziel 112,00 $.", hints.hints(share).getFirst().detail());
         assertEquals("Steht kurz vor einem Ausbruch. Zu einer Idee wird es erst bei einem Schlusskurs über 105,00 $.", hints.hints(share).get(1).detail());
         board = new IdeaBoard(EVENING.toInstant(), TODAY, List.of(idea.aside(Dislike.values()[0], EVENING.toInstant())), List.of(), List.of(), List.of(), 1, 1, List.of());

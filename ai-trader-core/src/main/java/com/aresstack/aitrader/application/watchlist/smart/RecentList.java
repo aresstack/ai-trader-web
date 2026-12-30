@@ -38,6 +38,10 @@ public final class RecentList extends SharedList {
         return "Hier stehen bald die Werte, die du dir angesehen hast.";
     }
 
+    @Override public String brief() {
+        return "Zuletzt";
+    }
+
     @Override public Order order() {
         return Order.GIVEN;
     }

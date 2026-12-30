@@ -27,6 +27,10 @@ public final class MoversList extends SharedList {
         return "Auf deinen eigenen Listen steht noch nichts.";
     }
 
+    @Override public String brief() {
+        return "Bewegung";
+    }
+
     @Override public Order order() {
         return Order.MOVE;
     }

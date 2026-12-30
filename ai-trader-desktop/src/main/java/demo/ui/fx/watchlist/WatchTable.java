@@ -227,7 +227,7 @@ public final class WatchTable implements WatchView {
         showOrder();
         // What JavaFX makes of a selection whose rows move is anybody's guess, so it is set again.
         if (moved && !marked.isEmpty()) mark(marked, false);
-        if (moved && top && !sections.isEmpty()) table.scrollTo(0);
+        if (moved && top) toTop();
     }
 
     private boolean fill(List<WatchSection> sections) {
@@ -299,11 +299,11 @@ public final class WatchTable implements WatchView {
         return marked.size() == 1 ? Optional.of(marked.getFirst()) : Optional.empty();
     }
 
-    @Override public void mark(Collection<WatchRow> rows) {
-        mark(rows, true);
+    @Override public void toTop() {
+        if (!table.getRoot().getChildren().isEmpty()) table.scrollTo(0);
     }
 
-    private void mark(Collection<WatchRow> rows, boolean intoView) {
+    @Override public void mark(Collection<WatchRow> rows, boolean intoView) {
         boolean before = following;
         following = true;
         try {

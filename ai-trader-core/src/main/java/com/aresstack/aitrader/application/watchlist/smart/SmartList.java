@@ -31,6 +31,11 @@ public interface SmartList {
 
     String name();
 
+    /** Its name for a control too narrow for the whole one. */
+    default String brief() {
+        return name();
+    }
+
     /** What is on it, in one sentence for a tooltip and the advisors. */
     String about();
 
@@ -49,8 +54,8 @@ public interface SmartList {
         return Integer.MAX_VALUE;
     }
 
-    /** Why a value stands on it: hints of these kinds come first there, unless something else needs attention today. */
-    default Set<WatchHint.Symbol> reasons() {
+    /** Why this value stands on it: hints of these kinds come first there, unless something else needs attention today. */
+    default Set<WatchHint.Symbol> reasons(WatchlistEntry entry) {
         return Set.of();
     }
 

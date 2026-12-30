@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.pullback.PullbackList;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.watchlist.WatchFalls;
+import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.Horizon;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import static com.aresstack.aitrader.application.watchlist.smart.Invented.BERLIN;
@@ -132,6 +134,8 @@ class IdeasListTest {
             radar.tell(PullbackUniverse.GERMANY, fall("D", -9), fall("A", -8), fall("E", -0.4));
             assertEquals(List.of("[Kaufideen]", "Demo A", "[Fehlt noch ein Schritt]", "Demo C", "[Rücksetzer]", "Demo D"), grouped(list),
                     "what the user put aside is gone, and what is an idea already does not come twice");
+            assertEquals(List.of(Set.of(WatchHint.Symbol.IDEA), Set.of(WatchHint.Symbol.IDEA), Set.of(WatchHint.Symbol.PULLBACK)),
+                    list.entries().stream().map(list::reasons).toList(), "each says why it stands in its group");
         }
         assertEquals(List.of(), radar.followed);
         assertEquals(List.of(), heard);
