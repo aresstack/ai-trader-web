@@ -18,6 +18,7 @@ import java.util.concurrent.Executors;
 
 import static com.aresstack.aitrader.application.workspace.ColourGroup.YELLOW;
 import static com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP;
+import static com.aresstack.aitrader.application.workspace.WorkspaceState.FOCUS_GROUP;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** A double click or Enter on a row of a list: who shows it, and that there is a chart to be seen with it. */
@@ -245,6 +246,40 @@ class ListPickTest {
         assertEquals(chart, inFront());
         assertEquals("SAP", shown(plain), "a chart that the program brings forward leads nobody");
         assertNotEquals(chart, pick(sap));
+    }
+
+    @Test void aCompanyNamedInTheNewsGoesWhereTheirChainLeads() {
+        String plain = linked(PanelKind.CHART), news = linked(PanelKind.NEWS);
+        run(PickInstrument.of(news, sap, listing(sap)));
+        assertEquals("SAP", shown(plain));
+
+        run(new LinkPanel(news, YELLOW.id()));
+        String yellow = run(PickInstrument.of(news, eon, listing(eon))).reference();
+        assertEquals(YELLOW, panel(yellow).colour().orElseThrow());
+        assertEquals("EOAN", shown(yellow));
+        assertEquals("EOAN", shown(plain), "it goes by the window the user is in, whatever its colour");
+    }
+
+    @Test void theNewsOfOneShareKeepItAndACompanyNamedInThemGetsItsChart() {
+        String news = window(PanelKind.NEWS, sap);
+        assertFalse(panel(news).linked());
+
+        String chart = run(PickInstrument.of(news, eon, listing(eon))).reference();
+
+        assertFalse(panel(chart).linked());
+        assertEquals("EOAN", shown(chart));
+        assertEquals("SAP", shown(news));
+        assertEquals(chart, run(PickInstrument.byId(news, eon.id())).reference(), "there is one with this value already");
+        assertNull(run(PickInstrument.of(news, eon, listing(eon)).with(Chart.NONE)).reference());
+        assertEquals("SAP", shown(news));
+    }
+
+    @Test void theChartComesForwardFromBehindTheNewsTheValueWasPickedIn() {
+        String chart = linked(PanelKind.CHART), news = run(new OpenPanel(PanelKind.NEWS, FOCUS_GROUP, null, false)).reference();
+        assertTrue(state().inCenter(news));
+        fill(news);
+        assertEquals(chart, run(PickInstrument.of(news, eon, listing(eon))).reference());
+        assertEquals(chart, inFront());
     }
 
     @Test void aViewInsideAWindowPicksForIt() {

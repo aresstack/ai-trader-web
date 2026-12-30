@@ -1,7 +1,6 @@
 package demo.ui.fx.workspace;
 
 import com.aresstack.aitrader.application.news.story.StoryFilter;
-import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -43,8 +42,8 @@ class JsonWorkspaceStoreTest {
     @Test void restoresNewsFiltersPerPanelAndToleratesOldFiles(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);
-        var filtered = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT, com.aresstack.aitrader.domain.NewsPeriod.ONE_WEEK,
-                java.util.Set.of("dpa", ""), java.util.Set.of("Zinsen", "Chips"), java.util.Set.of(StoryRegion.USA, StoryRegion.CHINA));
+        var filtered = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT, "", com.aresstack.aitrader.domain.NewsPeriod.ONE_WEEK,
+                java.util.Set.of("dpa", ""), java.util.Set.of("Zinsen", "Chips"));
         WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
                 List.of(new PanelConfiguration(PanelKind.NEWS, "A", filtered, 0, 0),
                         new PanelConfiguration(PanelKind.NEWS, "B", new PanelSettings.NewsSettings(StoryFilter.Scope.MINE), 0, 1)),

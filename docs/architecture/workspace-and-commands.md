@@ -186,6 +186,8 @@ im Titel eine Kette. Sie sagt, wohin der Wert geht:
 A ist keine Gruppe von Fenstern, sondern die letzte Wahl in einer Liste. Folgt der Liste kein Chart, öffnet sich einer mit ihrer Kette;
 ein verdeckter kommt nach vorn, wenn auch sonst kein Fenster der Mitte zu sehen ist, das ihr folgt (`PickInstrument`, `Chart.THERE`).
 Was ein Fenster in sich selbst zeigt, etwa Einzelheiten neben der Liste, geht weiter nach der Markierung.
+Auch die Firmennamen in den Nachrichten sind so eine Liste. Ein durchgestrichenes Nachrichtenfenster behält dabei seinen eigenen Wert,
+nur ein Chart öffnet sich.
 
 **Die Ordermaske** (`OrderPanel`) folgt wie ein Fenster mit Kette ohne Farbe, damit niemand einen Chart ansieht und ein anderes
 Papier kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der Nutzer ihn dort selbst gewählt hat; sonst gilt der
@@ -198,6 +200,10 @@ Japan, soweit sie das können (`PanelKind.narrowedBy()`).
 
 - **Ein Fenster mit Instrument reagiert nie darauf.** Ein Chart kann sich nicht nach einem Land richten. Den Chart eines Index öffnet
   nur, wer den Index selbst doppelklickt.
+- **Nachrichten sind beides**, eine Liste und ein Fenster zu einem Wert. Hier gilt, was der Nutzer zuletzt gewählt hat: ein Ort oder
+  eine Branche, bis der nächste Wert kommt ([Nachrichten](../oberflaeche/nachrichten.md)). Ob eine Wahl frisch ist, sagt
+  `ScopeChanged.sourcePanelId`; ohne Fenster kam der Ort nur aus einer anderen Perspektive mit. Ein Klick in ein farbiges oder
+  durchgestrichenes Nachrichtenfenster grenzt niemanden ein, denn es zeigt vielleicht gerade seinen Wert.
 - **Was gilt, steht vor dem Namen des Fensters** (`ScopeChips`) und geht dort mit einem Klick weg, auch in den verknüpften Fenstern. Kann
   ein Fenster gerade nichts damit anfangen, steht es dort grau und nennt den Grund (`WorkspacePanel.outOfScope()`).
 - **Die Kette wirkt wie beim Instrument.** Eine Farbe bleibt unter sich, ein durchgestrichenes Fenster für sich. Fenster mit Kette ohne

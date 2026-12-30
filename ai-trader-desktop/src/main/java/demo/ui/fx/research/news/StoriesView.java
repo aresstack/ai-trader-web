@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.news.reaction.NewsReactions;
 import com.aresstack.aitrader.application.news.reaction.PriceReaction;
 import com.aresstack.aitrader.application.news.reaction.ReactionText;
 import com.aresstack.aitrader.application.news.story.HeadlineReader;
+import com.aresstack.aitrader.application.news.story.MarketPart;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsDesk.Board;
 import com.aresstack.aitrader.application.news.story.NewsReport;
@@ -22,11 +23,13 @@ import com.aresstack.aitrader.application.news.story.StoryTimes;
 import com.aresstack.aitrader.application.news.story.StoryTopic;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.application.search.InstrumentDirectory;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
 import com.aresstack.aitrader.domain.product.ProductLink;
@@ -55,6 +58,8 @@ import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableMap;
 import javafx.event.EventHandler;
 import javafx.geometry.Bounds;
 import javafx.geometry.Orientation;
@@ -90,6 +95,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -106,6 +112,9 @@ import java.util.stream.Stream;
  * The news window: one row per story, and the chosen story beside the list, below it or in its place, as the room allows.
  * It shows what the {@link NewsDesk} holds, with or without a login, and what it showed stays until there is something
  * newer to show.
+ *
+ * <p>The place and the line of business it is narrowed to are shared with the windows linked with it ({@link #narrow}).
+ * The news of one security never go by them; of the two the user chose last is on screen ({@link #turn}, {@link #back}).
  */
 public final class StoriesView extends BorderPane implements AutoCloseable {
     /** Where the article stands. */
@@ -136,6 +145,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private final ConnectionController connection;
     private final ArticleTexts texts;
     private final StoryValues values;
+    private final MarketParts parts;
     private final NewsReactions reactions;
     private final RowVoice rowVoice = new RowVoice();
     private final StoryList list;
@@ -182,9 +192,13 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private Consumer<NewsStory> onAsk = story -> { };
     private Consumer<NewsStory> onThesis = story -> { };
     private Runnable onSources;
+    private Consumer<MarketScope> onMarket = chosen -> { };
     private Supplier<Optional<Instrument>> chosen = Optional::empty;
 
     private NewsSettings settings = new NewsSettings(Scope.THIS);
+    private MarketScope market = MarketScope.ALL;
+    /** What of it means nothing for the news on screen, see {@link #gaps()}. */
+    private final ObservableMap<MarketScope.Part, String> gaps = FXCollections.observableMap(new EnumMap<>(MarketScope.Part.class));
     private Instrument instrument;
     private Board board;
     private Focus focus = Focus.none();
@@ -217,6 +231,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         texts = new ArticleTexts(context.articles(), () -> connection != null && connection.state() == ConnectionController.State.CONNECTED,
                 url -> MarketIntel.get().context().article(url), StoriesView::reachesPublishers);
         values = new StoryValues(desk.companies(), InstrumentDirectory.bundled(), context.overview(), context.research(), context.worker());
+        parts = new MarketParts(context.indices(), context.research().findOr(StockSectors.class, new StockSectors()), () -> Platform.runLater(() -> compute(false)));
         reactions = context.research().findOr(NewsReactions.class, NewsReactions.none());
         list = new StoryList(rowVoice, stories -> {
             seen = stories;
@@ -454,9 +469,42 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         settings = wanted.with(shown.scope(), shown.followed());
         tellCategories();
         themes.setChosen(wanted.themes());
-        regions.setChosen(wanted.regions());
         periods.setWanted(wanted.period());
         compute(true);
+    }
+
+    /** The place and the line of business this window and those linked with it are narrowed to, wherever they were chosen. */
+    public void narrow(MarketScope shared) {
+        if (shared.equals(market)) return;
+        market = shared;
+        // Without them the news of the security are what is left to show.
+        if (market.everything()) scopes.turn(false);
+        tellPlace();
+        compute(true);
+    }
+
+    /** The user chose what the window is narrowed to just now: the news of a security make room for what matters there. */
+    public void turn() {
+        if (!scopes.turn(!market.everything())) return;
+        tellPlace();
+        compute(true);
+    }
+
+    /** The user turned to a security: a window that shows the news of its security shows them again. */
+    public void back() {
+        if (!scopes.turn(false)) return;
+        tellPlace();
+        compute(true);
+    }
+
+    /** What of the shared place and line of business means nothing for the news on screen, as a window's title wants to know it. */
+    public ObservableMap<MarketScope.Part, String> gaps() {
+        return gaps;
+    }
+
+    /** Called with the place and line of business the user chose here, for the windows linked with this one. */
+    public void setOnMarket(Consumer<MarketScope> handler) {
+        onMarket = handler;
     }
 
     /** Called whenever the user chooses other news. */
@@ -535,7 +583,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         AdvisorMay.choose(themes, themes::choices);
         regions.setId("news-regions");
         for (StoryRegion region : StoryRegion.values()) regions.add(region, region.label());
-        regions.setOnChosen(chosen -> choose(settings.withRegions(chosen)));
+        regions.setOnChosen(chosen -> choose(market.withPlace(StoryRegion.place(chosen).orElse(null))));
         AdvisorMay.choose(regions, regions::choices);
         periods.setId("news-period");
         for (NewsPeriod period : NewsPeriod.values()) periods.add(period, period == NewsPeriod.ALL ? "Alle Tage" : period.label());
@@ -632,6 +680,12 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         compute(true);
     }
 
+    private void choose(MarketScope chosen) {
+        narrow(chosen);
+        turn();
+        onMarket.accept(chosen);
+    }
+
     /** What the window showed keeps standing until the new page is ready; asked again meanwhile, only the last wish counts. */
     private void compute(boolean another) {
         if (closed) return;
@@ -644,7 +698,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         again = false;
         boolean anew = afresh;
         afresh = false;
-        StoryFilter filter = new StoryFilter(settings.scope(), settings.themes(), settings.regions(), settings.sources(), settings.period(), search.getText());
+        StoryFilter unplaced = new StoryFilter(scopes.asked().scope(), settings.themes(), MarketPart.WHOLE, settings.sources(), settings.period(), search.getText());
+        MarketScope shared = market;
         Instrument about = instrument;
         Set<String> followed = scopes.origins();
         boolean topic = scopes.one().isPresent();
@@ -654,8 +709,11 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
             Board now = desk.board();
             Focus on = focus;
             StoryPage next = page;
+            MarketPart part = MarketPart.WHOLE;
             Map<String, Integer> fresh = Map.of();
             try {
+                part = parts.of(shared);
+                StoryFilter filter = unplaced.with(part);
                 on = NewsFocus.of(about, links, context.overview(), now.own()).following(followed);
                 // Of the days further back the desk only has what somebody asked for; a list of everything would have gaps there.
                 boolean whole = topic || filter.scope() == Scope.THIS && on.set();
@@ -667,12 +725,13 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
             }
             Focus known = on;
             StoryPage ready = next;
+            MarketPart narrowed = part;
             Map<String, Integer> counted = fresh;
-            Platform.runLater(() -> arrived(now, known, ready, counted, anew));
+            Platform.runLater(() -> arrived(now, known, ready, narrowed, counted, anew));
         });
     }
 
-    private void arrived(Board now, Focus on, StoryPage ready, Map<String, Integer> fresh, boolean anew) {
+    private void arrived(Board now, Focus on, StoryPage ready, MarketPart narrowed, Map<String, Integer> fresh, boolean anew) {
         busy = false;
         if (closed) return;
         board = now;
@@ -682,6 +741,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         shownDay = today();
         scopes.available(focus.set());
         scopes.fresh(fresh);
+        tellPlace();
+        tellGaps(narrowed);
         reachBack();
         tellCategories();
         nothing();
@@ -713,7 +774,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private void nothing() {
         empty.action(null, null).reason(null);
         String asked = search.getText().strip();
-        boolean filtered = !settings.themes().isEmpty() || !settings.regions().isEmpty() || !settings.sources().isEmpty() || settings.period() != NewsPeriod.ALL;
+        boolean filtered = !settings.themes().isEmpty() || !settings.sources().isEmpty() || settings.period() != NewsPeriod.ALL;
         if (board.stories().isEmpty() && board.loading()) {
             empty.loading("Nachrichten werden geladen");
         } else if (!asked.isEmpty()) {
@@ -722,12 +783,17 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
             else empty.show(Icons.SEARCH, "Zu „" + asked + "“ gibt es keine Meldung.").reason(searched());
             // The sources of the program say nothing about it; a news search may.
             if (!older.running() && !filtered && following != null) empty.action("Thema verfolgen", this::follow);
-        } else if (scopes.scope() == Scope.FOLLOWED && !filtered) {
+        } else if (scopes.scope() == Scope.FOLLOWED && !filtered && (!narrowed() || scopes.followed().isEmpty())) {
             noTopic();
         } else if (board.stories().isEmpty()) {
             empty.show(Icons.NEWS, "Gerade kommt von keiner Quelle eine Nachricht.").reason(sources()).action("Erneut laden", desk::read);
         } else if (filtered) {
             empty.show(Icons.FILTER, "Keine Meldung passt zu deiner Auswahl.").action("Alles zeigen", this::clearFilters);
+        } else if (narrowed() && (scopes.scope() == Scope.MINE || scopes.scope() == Scope.FOLLOWED)) {
+            empty.show(Icons.FILTER, "Zu „" + market.name() + "“ gibt es hier gerade keine Meldung.").action("Filter löschen", this::clearFilters);
+        } else if (narrowed()) {
+            empty.show(Icons.NEWS, "Zu „" + market.name() + "“ gibt es gerade keine Meldung.");
+            if (following != null) empty.action("Thema verfolgen", this::follow);
         } else if (settings.scope() == Scope.MINE) {
             empty.show(Icons.NEWS, board.own().isEmpty() ? "In deinem Depot und auf deinen Watchlists steht noch keine Aktie."
                     : "Zu deinen Werten gibt es gerade keine Meldung.").action("Wichtiges zeigen", () -> choose(Scope.IMPORTANT));
@@ -769,22 +835,42 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     /** Takes the filters away; what stands in the search field stays. */
     private void clearFilters() {
-        narrow(new NewsSettings(settings.scope()).with(settings.scope(), settings.followed()));
+        showAll(StoryScopes.Choice.of(settings));
     }
 
-    /** Shows what the settings ask for with nothing else to narrow it, not even the text in the search field. */
-    private void show(NewsSettings wanted) {
+    /** Shows what the user asked for with nothing else to narrow it, not even the text in the search field. */
+    private void show(StoryScopes.Choice wanted) {
         search.setText("");
         typed.stop();
-        narrow(wanted);
+        showAll(wanted);
     }
 
-    private void narrow(NewsSettings wanted) {
-        themes.setChosen(wanted.themes());
-        regions.setChosen(wanted.regions());
-        periods.setWanted(wanted.period());
-        scopes.show(StoryScopes.Choice.of(wanted));
-        choose(wanted);
+    private void showAll(StoryScopes.Choice wanted) {
+        themes.setChosen(Set.of());
+        periods.setWanted(NewsPeriod.ALL);
+        scopes.show(wanted);
+        if (narrowed()) choose(MarketScope.ALL);
+        choose(new NewsSettings(wanted.scope()).with(wanted.scope(), wanted.followed()));
+    }
+
+    /** Whether a place or a line of business leaves something out right now. */
+    private boolean narrowed() {
+        return !market.everything() && scopes.scope() != Scope.THIS;
+    }
+
+    /** The drop-down names the place as far as the news on screen go by it, also one that is no entry of it. */
+    private void tellPlace() {
+        MarketScope.Place at = narrowed() ? market.place() : null;
+        Set<StoryRegion> known = StoryRegion.in(at);
+        regions.setChosen(known, at == null || !known.isEmpty() ? "" : at.name());
+    }
+
+    private void tellGaps(MarketPart shown) {
+        Map<MarketScope.Part, String> now = new EnumMap<>(MarketScope.Part.class);
+        if (scopes.scope() == Scope.THIS) for (MarketScope.Part one : MarketScope.Part.values()) now.put(one, "");
+        else MarketParts.obstacle(shown).ifPresent(why -> now.put(MarketScope.Part.PLACE, why));
+        gaps.keySet().retainAll(now.keySet());
+        gaps.putAll(now);
     }
 
     // --- Topics the user follows -----------------------------------------------------------------
@@ -792,7 +878,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     /** What was ordered here is on screen as soon as it was read. */
     private final class Ordered implements FollowInput.Answer {
         @Override public void followed(NewsSubscription order) {
-            if (!closed) show(NewsSettings.following(order.origin()));
+            if (!closed) show(StoryScopes.Choice.of(order));
         }
 
         @Override public void refused(String why) {
@@ -802,7 +888,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     /** Asks for a topic below the button beside the search field, beginning with what the user searches or looks at. */
     private void follow() {
-        String proposal = !search.getText().isBlank() ? search.getText() : scopes.scope() == Scope.THIS ? focus.label() : "";
+        String proposal = !search.getText().isBlank() ? search.getText() : scopes.scope() == Scope.THIS ? focus.label() : market.name().replace(",", "");
         following.openUnder(follow, proposal, answer);
     }
 
@@ -871,7 +957,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private void reachFurther() {
         Scope scope = scopes.scope();
         // A search has been through everything, and of a topic everything is here.
-        if (board.loading() || !search.getText().isBlank() || settings.period() != NewsPeriod.ALL || scope == Scope.IMPORTANT || scopes.one().isPresent()) return;
+        if (board.loading() || !search.getText().isBlank() || settings.period() != NewsPeriod.ALL || scope == Scope.IMPORTANT && !narrowed() || scopes.one().isPresent()) return;
         Instrument chosen = instrument;
         Focus about = focus;
         if (scope == Scope.THIS && chosen != null) context.worker().execute(() -> desk.olderAbout(links.subject(chosen), about));
@@ -988,7 +1074,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         second.setVisible(unfolded);
         List<String> on = new ArrayList<>();
         if (!settings.themes().isEmpty()) on.add(themes.getText());
-        if (!settings.regions().isEmpty()) on.add(regions.getText());
+        if (narrowed() && market.place() != null) on.add(regions.getText());
         if (settings.period() != NewsPeriod.ALL) on.add(periods.getText());
         more.getStyleClass().remove("filter-on");
         if (!on.isEmpty()) more.getStyleClass().add("filter-on");
@@ -1068,7 +1154,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         Instant now = desk.clock().instant();
         List<String> parts = new ArrayList<>();
         List<NewsStory> found = page.found();
-        boolean narrow = scopes.scope() == Scope.THIS || scopes.scope() == Scope.FOLLOWED || !search.getText().isBlank();
+        boolean narrow = scopes.scope() == Scope.THIS || scopes.scope() == Scope.FOLLOWED || !search.getText().isBlank() || narrowed();
         if (!found.isEmpty()) parts.add((found.size() == 1 ? "1 Meldung" : found.size() + " Meldungen") + (narrow ? since(found, now) : ""));
         if (older.running()) parts.add("Wird gesucht");
         StoryScopes.Standing topics = scopes.standing().orElse(null);
@@ -1298,6 +1384,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         if (connection != null) connection.stateProperty().removeListener(session);
         if (getScene() != null) getScene().removeEventFilter(InputEvent.ANY, touch);
         texts.close();
+        parts.close();
         worker.shutdown();
     }
 }

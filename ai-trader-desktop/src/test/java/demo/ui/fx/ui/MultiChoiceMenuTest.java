@@ -105,6 +105,44 @@ class MultiChoiceMenuTest {
         });
     }
 
+    /** Another window can choose more than there are entries here. */
+    @Test void aChoiceWithoutAnEntryNamesTheDropDownAndGoesLikeATick() throws Exception {
+        MultiChoiceMenu<String> menu = open();
+        onFx(() -> {
+            menu.setChosen(List.of(), "Sport");
+            assertEquals("Sport", menu.getText());
+            assertEquals(Set.of(), menu.chosen());
+            assertFalse(((CheckMenuItem) menu.choices().getFirst()).isSelected(), "it is not everything");
+            menu.getItems().getFirst().fire();
+            assertEquals("Alle Themen", menu.getText());
+            assertEquals(List.of(Set.of()), told);
+
+            menu.setChosen(List.of(), "Sport");
+            box(menu, "Zinsen").setSelected(true);
+            assertEquals("Zinsen", menu.getText(), "a tick takes its place");
+            assertEquals(List.of(Set.of(), Set.of("Zinsen")), told);
+        });
+    }
+
+    @Test void anOpenListTakesAChoiceFromElsewhereOnceItIsClosed() throws Exception {
+        MultiChoiceMenu<String> menu = open();
+        onFx(() -> {
+            menu.show();
+            box(menu, "Zinsen").setSelected(true);
+            // What the first tick did elsewhere comes back after the second one.
+            box(menu, "Politik").setSelected(true);
+            menu.setChosen(List.of("Zinsen"));
+            assertEquals(Set.of("Zinsen", "Politik"), menu.chosen(), "nothing changes under the mouse");
+            menu.setChosen(List.of("Zinsen", "Politik"));
+            menu.hide();
+            assertEquals("Zinsen, Politik", menu.getText());
+            menu.show();
+            menu.setChosen(List.of("Politik"));
+            menu.hide();
+            assertEquals("Politik", menu.getText());
+        });
+    }
+
     @Test void theSameChoiceWithoutAMouse() throws Exception {
         MultiChoiceMenu<String> menu = open();
         onFx(() -> {
