@@ -166,8 +166,8 @@ seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit o
 4. **`AdvisorMay.choose(knopf, einträge)` an einem Knopf, in dessen Menü genau eines gewählt ist.** Er wird damit eine
    Einstellung wie eine Auswahlliste.
 5. **`AdvisorMay.pick(liste, was)` an einer Liste, in der erst der Klick etwas auslöst und nicht schon die Auswahl.**
-   Wählt ein Berater oder eine Lektion eine Zeile, geschieht dann dasselbe wie beim Klick des Nutzers: Aus der Watchlist
-   geht das Wertpapier an alle verknüpften Fenster.
+   Listen, die andere Fenster steuern, haben das mit `ListPick` von selbst: Wählt ein Berater oder eine Lektion eine Zeile,
+   geht ihr Wert wie beim Doppelklick des Nutzers an alle verknüpften Fenster, nur öffnet sich dabei kein Chart.
 
 Jedes Fenster mit Wertpapier hat zwei Einstellungen in der Titelleiste, um die es sich nicht kümmern muss:
 „Verknüpfung“ (die Kette) und „Instrument“ (das Kürzel, `InstrumentTitle`). `view_set` mit „Instrument“ nimmt Name, WKN

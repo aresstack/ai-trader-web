@@ -160,8 +160,9 @@ sonst höchstens alle fünf Sekunden, damit unter der Maus nichts wegspringt.
   der Marke darin.
 - **Die Auswahl** über der Liste zeigt alle, nur überwachte, nur ausgelöste oder nur die des Werts im Fokus; ein Schein
   zählt dabei für seinen Basiswert. Sie bleibt über den Neustart (`alerts/window.json`).
-- **Eine angeklickte Zeile** nimmt den Wert in den Fokus, ein Doppelklick oder „Zeigen“ führt dorthin, wo der Alarm
-  hingehört. Entf löscht, die Leertaste schaltet um. Gelöschtes holt „Rückgängig“ auf der Karte zurück.
+- **Ein Doppelklick oder Enter** gibt den Wert wie in jeder Liste an die verknüpften Fenster weiter, „Zeigen“ im Menü der
+  Zeile führt dorthin, wo der Alarm hingehört. Entf löscht, die Leertaste schaltet um. Gelöschtes holt „Rückgängig“ auf der
+  Karte zurück.
 - **Die Wörter** für den Stand („noch 1,2 %“, „11:32 zu 98,40 €“) kommen aus `AlertWords`. Liste und Berater sagen so dasselbe.
 
 Im Demo-Modus legt `DemoAlerts` beim ersten Start von jeder Sorte einen Alarm an, nahe am Kurs des Augenblicks (Kennung

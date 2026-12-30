@@ -23,8 +23,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Index in der Ordermaske:** Einen Index kann man nicht kaufen. Statt des Formulars stehen dort die Vorschläge aus dem
   Menü und die Suche nach Optionsscheinen und Zertifikaten.
 - **Kleines Fenster:** Passt die Ordermaske nicht ganz hinein, bleibt „Übungsorder senden“ mit der Summe am unteren Rand.
-- **Im Depot:** Ein Klick auf eine Position zeigt sie in Chart und Nachrichten daneben. Bei einem Schein steht unter den
-  Positionen, wie viel Zeit und Bewegung er noch braucht.
+- **Im Depot:** Ein Doppelklick auf eine Position zeigt sie in Chart und Nachrichten daneben. Bei einem Schein steht schon
+  nach einem Klick unter den Positionen, wie viel Zeit und Bewegung er noch braucht.
 - **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro.
 - **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
   Kauforders festhalten, steht im Tooltip.
