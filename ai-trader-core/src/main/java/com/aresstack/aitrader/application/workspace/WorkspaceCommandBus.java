@@ -184,7 +184,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case KeepChart keep -> updatePanel(workspace(), keep.panelId(),
                     panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(keep.settings()
-                            .withAnalysis(current.analysis()).withContributions(current.contributions())) : panel,
+                            .withAnalysis(current.analysis()).withContributions(current.contributions())
+                            .withProductPrices(current.productPrices())) : panel,
                     (version, panel) -> new PanelConfigured(version, panel));
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
@@ -997,6 +998,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (command.overlays() != null) updated = updated.withOverlays(command.overlays());
         if (command.analysis() != null) updated = updated.withAnalysis(command.analysis());
         if (command.contributions() != null) updated = updated.withContributions(command.contributions());
+        if (command.productPrices() != null) updated = updated.withProductPrices(command.productPrices());
         return updated;
     }
 

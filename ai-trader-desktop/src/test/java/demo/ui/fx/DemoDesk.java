@@ -31,6 +31,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /** The whole application in demo mode at a fixed moment, for tests of what an advisor or a lesson does in it. */
@@ -53,7 +54,12 @@ public final class DemoDesk implements AutoCloseable {
      * page; a test finds itself one perspective further, where the chart, the watchlist and the news are.
      */
     public static DemoDesk open(Path home, String time) throws Exception {
-        DemoDesk desk = windows(start(home, time));
+        return open(home, time, started -> { });
+    }
+
+    /** @param beforeLogin looks at the windows as they come back before the connection stands; on the JavaFX thread */
+    public static DemoDesk open(Path home, String time, Consumer<DemoDesk> beforeLogin) throws Exception {
+        DemoDesk desk = windows(start(home, time, beforeLogin));
         // A test sees only the alarms it has set, in the list as well as in the charts.
         desk.services().find(AlertDesk.class).ifPresent(alarms -> alarms.all().stream().map(Alert::id).filter(id -> id.startsWith("demo-")).forEach(alarms::remove));
         return desk;
@@ -75,6 +81,10 @@ public final class DemoDesk implements AutoCloseable {
 
     /** As the user finds it after the start: with the start page, or with what was open last, and with the alarms of the demo. */
     public static DemoDesk start(Path home, String time) throws Exception {
+        return start(home, time, started -> { });
+    }
+
+    private static DemoDesk start(Path home, String time, Consumer<DemoDesk> beforeLogin) throws Exception {
         DemoDesk desk = new DemoDesk(home);
         System.setProperty(DemoMode.PROPERTY, "true");
         System.setProperty(DemoMode.TIME_PROPERTY, time);
@@ -91,6 +101,8 @@ public final class DemoDesk implements AutoCloseable {
             application.start(created);
             created.setWidth(1500);
             created.setHeight(900);
+            desk.stage = created;
+            beforeLogin.accept(desk);
             return created;
         });
         await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));

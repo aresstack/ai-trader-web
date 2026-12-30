@@ -19,6 +19,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
@@ -106,6 +107,23 @@ public final class ChartMemory {
         }
     }
 
+    /** The id of the listing at which charts showed this instrument last with the range and interval, if any. */
+    public Optional<String> lastVenue(String instrumentId, ChartRange range, AggregationPeriod period) {
+        Path home = directory;
+        if (home == null || instrumentId == null || range == null || period == null || !Files.isDirectory(home)) return Optional.empty();
+        String start = safe(instrumentId) + ".", end = ending(range, period);
+        try (Stream<Path> files = Files.list(home)) {
+            Optional<Path> newest = files.filter(file -> file.getFileName().toString().startsWith(start) && file.getFileName().toString().endsWith(end))
+                    .max(Comparator.comparingLong(file -> file.toFile().lastModified()));
+            if (newest.isEmpty()) return Optional.empty();
+            JsonNode root = json.readTree(Files.readString(newest.get(), StandardCharsets.UTF_8));
+            return root != null && instrumentId.equals(root.path("instrument").asText()) ? Optional.of(root.path("listing").asText()) : Optional.empty();
+        } catch (IOException | RuntimeException unreadable) {
+            LOG.log(System.Logger.Level.WARNING, "Remembered chart state could not be read: {0}", unreadable.toString());
+            return Optional.empty();
+        }
+    }
+
     /** For tests: everything handed over so far is on disk. */
     void flush() {
         try {
@@ -118,8 +136,15 @@ public final class ChartMemory {
     }
 
     private static Path file(Path home, String listingId, ChartRange range, AggregationPeriod period) {
-        String name = listingId.replaceAll("[^A-Za-z0-9._-]", "_");
-        return home.resolve(name + "-" + range.name() + "-" + period.wireValue() + ".json");
+        return home.resolve(safe(listingId) + ending(range, period));
+    }
+
+    private static String safe(String id) {
+        return id.replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    private static String ending(ChartRange range, AggregationPeriod period) {
+        return "-" + range.name() + "-" + period.wireValue() + ".json";
     }
 
     private void write(Path home, State state) {
