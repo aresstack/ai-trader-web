@@ -116,24 +116,27 @@ final class ValueReader {
         if (own.size() > MOST) asked.missing("Von deinen " + own.size() + " Werten stehen nur die ersten " + MOST + " im Bericht.");
         for (Own each : own.subList(0, Math.min(MOST, own.size()))) reading.add(asked.ask("", null, () -> item(each)));
         Map<String, Item> read = new LinkedHashMap<>();
+        int unread = 0;
         for (Supplier<Item> each : reading) {
             Item item = each.get();
             // The same security may stand on two lists under two identifiers; what is held comes first.
-            if (item != null) read.putIfAbsent(item.key(), item);
+            if (item == null) unread++;
+            else read.putIfAbsent(item.key(), item);
         }
         items = List.copyOf(read.values());
-        unpriced(own.size());
+        unpriced(unread);
         Map<String, List<DailyInputs.Cause>> found = reasons();
         List<PositionAdvice> advice = desk.services().find(TradeIdeas.class).map(ideas -> ideas.board().positions()).orElse(List.of());
         return items.stream().map(item -> value(item, found, advice)).toList();
     }
 
-    private void unpriced(int all) {
+    /** @param unread how many could not even be looked up */
+    private void unpriced(int unread) {
         List<String> names = items.stream().filter(item -> item.value().price() == null).map(item -> DailyNames.brief(item.value().name())).toList();
-        int missing = names.size() + Math.min(MOST, all) - items.size();
-        if (missing <= 0) return;
-        asked.missing(missing == Math.min(MOST, all) ? "Zu deinen Werten gab es keine Kurse." : missing > 3 || missing > names.size()
-                ? "Zu " + missing + " deiner Werte gab es keinen Kurs." : "Keinen Kurs gab es zu " + DailyText.list(names) + ".");
+        int missing = names.size() + unread;
+        if (missing == 0) return;
+        asked.missing(missing == items.size() + unread ? "Zu deinen Werten gab es keine Kurse." : unread == 0 && missing <= 3 ? "Keinen Kurs gab es zu " + DailyText.list(names) + "."
+                : "Zu " + (missing == 1 ? "einem" : missing) + " deiner Werte gab es keinen Kurs.");
     }
 
     // ── What the user follows ───────────────────────────────────
@@ -185,16 +188,22 @@ final class ValueReader {
         CompletableFuture<Share> mine = new CompletableFuture<>();
         CompletableFuture<Share> other = shares.putIfAbsent(Subject.key(instrument), mine);
         if (other != null) return other.join();
-        HomeMarket home = Subject.of(instrument, null, desk.companies().get()).home();
-        Share read = new Share(instrument, home, null, value(instrument, home, null, ""));
         try {
-            read = priced(instrument, home);
+            mine.complete(read(instrument));
+        } catch (RuntimeException | Error failed) {
+            mine.completeExceptionally(failed);
+        }
+        return mine.join();
+    }
+
+    private Share read(Instrument instrument) {
+        HomeMarket home = Subject.of(instrument, null, desk.companies().get()).home();
+        try {
+            return priced(instrument, home);
         } catch (RuntimeException unavailable) {
             // Without a price the security still belongs into the report: its dates and its place in the news remain.
-        } finally {
-            mine.complete(read);
+            return new Share(instrument, home, null, value(instrument, home, null, ""));
         }
-        return read;
     }
 
     private Share priced(Instrument instrument, HomeMarket home) {

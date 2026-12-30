@@ -1,12 +1,12 @@
 package com.aresstack.aitrader.application.daily;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
-import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
