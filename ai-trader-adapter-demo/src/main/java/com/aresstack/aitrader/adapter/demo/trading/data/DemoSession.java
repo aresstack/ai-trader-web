@@ -29,6 +29,7 @@ final class DemoSession {
     private final double first, second;
     private final boolean lowFirst;
     private final long seed;
+    private final DemoRhythm rhythm;
 
     private DemoSession(DemoMarket.Course course, DemoMarket.Course.Day day) {
         this.day = day;
@@ -40,6 +41,7 @@ final class DemoSession {
         second = 0.55 + 0.38 * unit(2);
         // A rising day usually dips first, a falling one starts with an attempt upwards.
         lowFirst = unit(3) < (day.close() >= day.open() ? 0.75 : 0.25);
+        rhythm = new DemoRhythm(seed);
     }
 
     /** The newest session that has begun; the one before while the bell of today has not rung. Null without any. */
@@ -47,6 +49,15 @@ final class DemoSession {
         LocalDate today = now.atZone(course.zone()).toLocalDate();
         List<DemoMarket.Course.Day> days = begun(course, today.minusDays(12), today, now);
         return days.isEmpty() ? null : new DemoSession(course, shaped(days.getLast(), shape, days.getLast().day()));
+    }
+
+    /** When a day trades and how its pieces are spread; null on a day without trading. */
+    static DemoTape.Busy busy(DemoMarket.Course course, DemoMarket.DayShape shape, LocalDate day, Instant now) {
+        List<DemoMarket.Course.Day> days = course.days(day, day);
+        if (days.isEmpty() || !days.getLast().day().equals(day)) return null;
+        List<DemoMarket.Course.Day> since = shape == null ? days : begun(course, day, now.atZone(course.zone()).toLocalDate(), now);
+        DemoSession session = new DemoSession(course, shaped(days.getLast(), shape, since.isEmpty() ? day : since.getLast().day()));
+        return new DemoTape.Busy(session.opens, session.closes, session.day.volume(), session.rhythm);
     }
 
     static List<Candle> candles(DemoMarket.Course course, DemoMarket.DayShape shape, HistoryRequest request, Instant now) {
@@ -138,7 +149,7 @@ final class DemoSession {
             high = Math.max(high, at(extreme));
             low = Math.min(low, at(extreme));
         }
-        return candle(opens, day.open(), Math.max(high, last), Math.min(low, last), last, Math.round(day.volume() * traded(part)));
+        return candle(opens, day.open(), Math.max(high, last), Math.min(low, last), last, Math.round(day.volume() * rhythm.traded(part)));
     }
 
     private void parts(Duration step, Instant now, List<Candle> candles) {
@@ -152,13 +163,8 @@ final class DemoSession {
                 high = Math.max(high, at(inside));
                 low = Math.min(low, at(inside));
             }
-            candles.add(candle(start, open, high, low, close, Math.round(day.volume() * (traded(to) - traded(from)))));
+            candles.add(candle(start, open, high, low, close, Math.round(day.volume() * (rhythm.traded(to) - rhythm.traded(from)))));
         }
-    }
-
-    /** The part of the day's pieces that has changed hands by then: most of it after the open and before the close. */
-    private static double traded(double part) {
-        return part + 0.6 * Math.sin(2 * Math.PI * part) / (2 * Math.PI);
     }
 
     private static Candle candle(Instant start, double open, double high, double low, double close, long volume) {
@@ -170,9 +176,6 @@ final class DemoSession {
     }
 
     private double unit(int salt) {
-        long z = seed + 0x9E3779B97F4A7C15L * (salt + 1);
-        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
-        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
-        return ((z ^ (z >>> 31)) >>> 11) * 0x1.0p-53;
+        return DemoRhythm.unit(seed, salt);
     }
 }

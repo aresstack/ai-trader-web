@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.TradeTick;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
 
 import java.math.BigDecimal;
@@ -149,6 +150,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private volatile DemoProducts products = DemoProducts.NONE;
     private final Map<String, Double> euros = new ConcurrentHashMap<>();
     private final Map<String, DemoSession> sessions = new ConcurrentHashMap<>();
+    private final DemoTape tape = new DemoTape(this);
     private volatile boolean down;
 
     private record Walk(LocalDate until, LocalDate session, Map<LocalDate, BigDecimal[]> days) {
@@ -214,6 +216,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     /** Give an instrument its own daily prices and trading hours instead of the seeded walk; see {@link Course}. */
     public void course(String instrumentId, Course course) {
         courses.put(instrumentId, course);
+        tape.forget();
     }
 
     /** Lay a course over the walk of an instrument; see {@link DayShape}. */
@@ -222,12 +225,14 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         walks.clear();
         sessions.clear();
         finished.clear();
+        tape.forget();
     }
 
     /** Add products whose prices follow from the listed instruments; they are found by their exact key only. */
     public void products(DemoProducts source) {
         products = source == null ? DemoProducts.NONE : source;
         finished.clear();
+        tape.forget();
     }
 
     private List<Instrument> instruments() {
@@ -260,12 +265,12 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         return known.isPresent() ? known : product(instrumentId).map(DemoProducts.Product::instrument);
     }
 
-    /** The product with exactly this id; a key that merely names its WKN or ISIN is none. */
     /** Whether an instrument is a product that follows another one; its issuer quotes it, no order of another investor waits there. */
     public boolean quotedByIssuer(String instrumentId) {
         return product(instrumentId).isPresent() || List.of(PRODUCT, SECOND_PRODUCT, USD_PRODUCT, TURBO, TWIN_PRODUCT).stream().anyMatch(known -> known.id().equals(instrumentId));
     }
 
+    /** The product with exactly this id; a key that merely names its WKN or ISIN is none. */
     private Optional<DemoProducts.Product> product(String instrumentId) {
         return products.find(instrumentId).filter(product -> product.instrument().id().equals(instrumentId));
     }
@@ -481,7 +486,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 boolean running = day.time().atZone(ZONE).toLocalDate().equals(latest.atZone(ZONE).toLocalDate());
                 BigDecimal close = cents(running ? beside(listing, latest) : day.close().doubleValue() * euro);
                 candles.add(new Candle(day.time(), cents(day.open().doubleValue() * euro), cents(day.high().doubleValue() * euro).max(close),
-                        cents(day.low().doubleValue() * euro).min(close), close, direct ? 0L : day.volume().longValue() / 45));
+                        cents(day.low().doubleValue() * euro).min(close), close, direct ? 0L : wholeDay(listing, day.time().atZone(ZONE).toLocalDate(), running ? latest : null)));
             }
             return candles;
         }
@@ -491,12 +496,13 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         for (; !day.isAfter(today); day = day.plusDays(1)) {
             if (!weekday(day).equals(day)) continue;
             Instant close = LONG_DAY.at(day, LONG_DAY.close());
+            DemoTape.Quiet quiet = quiet(listing, day);
             for (Instant start = LONG_DAY.at(day, LONG_DAY.open()); start.isBefore(close) && !start.isAfter(now); start = start.plus(step)) {
                 if (request.start() != null && start.isBefore(request.start())) continue;
                 Instant until = start.plus(step).isAfter(now) ? now : start.plus(step);
                 BigDecimal from = cents(beside(listing, start));
                 BigDecimal to = cents(beside(listing, until.isAfter(close) ? close : until));
-                candles.add(new Candle(start, from, from.max(to), from.min(to), to, direct ? 0L : 20L * step.toMinutes()));
+                candles.add(new Candle(start, from, from.max(to), from.min(to), to, quiet == null ? 0L : DemoTape.pieces(listing, quiet, start, until)));
             }
         }
         return candles;
@@ -648,6 +654,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         Map<String, Double> parts = product.parts();
         Session session = hours(parts);
         DemoProducts.End end = product.end().orElse(null);
+        Listing exchange = listing(product.instrument(), TradingFixtures.VENUE);
         List<Candle> candles = new ArrayList<>();
         Duration step = BarSeries.nominal(request.period());
         FinishedDays known = finished.get(product.instrument().id());
@@ -663,14 +670,17 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (open.isAfter(now) || end != null && open.isAfter(end.at())) break;
             boolean lastDay = end != null && !end.at().isAfter(close);
             if (request.period() == AggregationPeriod.ONE_DAY) {
+                DemoTape.Quiet quiet = listed(open, close);
                 if (close.isAfter(now)) {
-                    candles.add(candle(product, day, open, soFar(parts, open, now), lastDay && !end.at().isAfter(now) ? end : null, 1_000L));
+                    candles.add(candle(product, day, open, soFar(parts, open, now), lastDay && !end.at().isAfter(now) ? end : null, DemoTape.pieces(exchange, quiet, open, now)));
                 } else {
-                    candles.add(known.candles().computeIfAbsent(day, ignored -> candle(product, day, open, entry.getValue(), lastDay ? end : null, 2_500L)));
+                    candles.add(known.candles().computeIfAbsent(day, ignored -> candle(product, day, open, entry.getValue(), lastDay ? end : null,
+                            DemoTape.pieces(exchange, quiet, open, close))));
                 }
                 continue;
             }
             if (day.isBefore(today.minusDays(14))) continue;
+            DemoTape.Quiet quiet = listed(open, close);
             for (Instant start = open; start.isBefore(close) && !start.isAfter(now); start = start.plus(step)) {
                 // A product that opens beyond its barrier still has the candle in which it ended.
                 if (end != null && !start.isBefore(end.at()) && !(start.equals(open) && start.equals(end.at()))) break;
@@ -678,7 +688,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 double from = level(parts, start);
                 double to = level(parts, until.isAfter(close) ? close : until);
                 candles.add(candle(product, day, start, new double[] {from, Math.max(from, to), Math.min(from, to), to},
-                        lastDay && !end.at().isAfter(until) ? end : null, 20L));
+                        lastDay && !end.at().isAfter(until) ? end : null, DemoTape.pieces(exchange, quiet, start, until)));
             }
         }
         return candles;
@@ -706,6 +716,84 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         BigDecimal one = onGrid(prices[1]);
         BigDecimal other = onGrid(prices[2]);
         return new Candle(start, open, one.max(other).max(open).max(close), one.min(other).min(open).min(close), close, volume);
+    }
+
+    // ── Trades ──────────────────────────────────────────────────
+
+    /**
+     * The single trades of a listing from one moment to another, oldest first; they add up to the pieces its candles show.
+     * A bank publishes none, and neither do an exchange rate and an outage.
+     */
+    public List<TradeTick> trades(Listing listing, Instant from, Instant until) {
+        check();
+        List<TradeTick> trades = new ArrayList<>();
+        ZoneId zone = courses.containsKey(listing.instrumentId()) && !beside(listing.exchangeId()) ? courses.get(listing.instrumentId()).zone() : session(listing.exchangeId()).zone();
+        for (LocalDate day = from.atZone(zone).toLocalDate(); !day.isAfter(until.atZone(zone).toLocalDate()); day = day.plusDays(1)) {
+            for (TradeTick trade : tape.trades(listing, day, until)) if (!trade.time().isBefore(from)) trades.add(trade);
+        }
+        return trades;
+    }
+
+    /** The quote of a listing at a moment. */
+    MarketDataSnapshot at(Listing listing, Instant moment) {
+        return generated(listing, moment);
+    }
+
+    /** The session of a home exchange on a day; null where hardly anybody trades and on a day without trading. */
+    DemoTape.Busy busy(Listing listing, LocalDate day) {
+        String exchange = listing.exchangeId();
+        if (beside(exchange) || List.of(DELAYED_VENUE, QUIET_VENUE, FX_VENUE).contains(exchange) || quotedByIssuer(listing.instrumentId())) return null;
+        Course course = courses.get(listing.instrumentId());
+        if (course != null) return DemoSession.busy(course, shapes.get(listing.instrumentId()), day, clock.instant());
+        if (!weekday(day).equals(day)) return null;
+        Session session = session(exchange);
+        return new DemoTape.Busy(session.at(day, session.open()), session.at(day, session.close()), dayPieces(listing.instrumentId(), day),
+                new DemoRhythm(listing.instrumentId().hashCode() * 31L + day.toEpochDay()));
+    }
+
+    /** The pieces of a share that change hands at its home exchange on a whole day. */
+    private long dayPieces(String instrumentId, LocalDate day) {
+        DayShape shape = shapes.get(instrumentId);
+        return shape == null ? 100_000L : shape.volume(day, clock.instant().atZone(ZONE).toLocalDate());
+    }
+
+    /** The session of a venue away from the home exchange, where a trade is rare; null for every other one and on a day without trading. */
+    DemoTape.Quiet quiet(Listing listing, LocalDate day) {
+        String exchange = listing.exchangeId();
+        if (!weekday(day).equals(day) || DIRECT_VENUE.equals(exchange) || FX_VENUE.equals(exchange)) return null;
+        if (quotedByIssuer(listing.instrumentId())) {
+            Session session = product(listing.instrumentId()).map(product -> hours(product.parts())).orElse(BERLIN_DAY);
+            return listed(session.at(day, session.open()), session.at(day, session.close()));
+        }
+        double chance = switch (exchange) {
+            case EVENING_VENUE -> 0.3;
+            case QUIET_VENUE -> 0.2;
+            case DELAYED_VENUE -> 0.06;
+            default -> 0;
+        };
+        if (chance == 0) return null;
+        Session session = beside(exchange) ? LONG_DAY : session(exchange);
+        // Away from home nobody trades more than some thousand euros at once, however many pieces the home exchange sees.
+        double price = Double.parseDouble(base(listing.instrumentId())[0]) * euroPer(listing.instrumentId());
+        double usual = Math.max(1, Math.min(courses.containsKey(listing.instrumentId()) ? Double.MAX_VALUE : dayPieces(listing.instrumentId(), day) / 4000.0, 3000 / price));
+        return new DemoTape.Quiet(session.at(day, session.open()), session.at(day, session.close()), chance, usual);
+    }
+
+    /** An exchange that also lists a product: a handful of trades a day, in round numbers. */
+    private static DemoTape.Quiet listed(Instant open, Instant close) {
+        return new DemoTape.Quiet(open, close, 0.012, 0);
+    }
+
+    /** The pieces of a venue on a day, or up to a moment of it. */
+    private long wholeDay(Listing listing, LocalDate day, Instant until) {
+        DemoTape.Busy busy = busy(listing, day);
+        if (busy != null) return until == null ? busy.pieces() : busy.between(busy.opens(), until);
+        DemoTape.Quiet quiet = quiet(listing, day);
+        if (quiet == null) return 100_000L;
+        if (until != null || quiet.usual() <= 0) return DemoTape.pieces(listing, quiet, quiet.opens(), until == null ? quiet.closes() : until);
+        double minutes = Duration.between(quiet.opens(), quiet.closes()).toMinutes();
+        // What its trades add up to on average, without counting every one of years.
+        return Math.round(quiet.chance() * minutes * quiet.usual() * 2.1 * (0.75 + 0.5 * DemoRhythm.unit(listing.id().value().hashCode(), day.toEpochDay())));
     }
 
     // ── History ─────────────────────────────────────────────────
@@ -766,14 +854,14 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (daily) {
                 // The running day shows what has happened so far.
                 BigDecimal last = now.isBefore(close) ? intraday(listing.instrumentId(), ohlc, open, close, now) : ohlc[3];
-                DayShape shape = shapes.get(listing.instrumentId());
-                long volume = shape == null ? 100_000L : shape.volume(day.getKey(), today);
-                candles.add(new Candle(open, ohlc[0], ohlc[1].max(last), ohlc[2].min(last), last, volume));
+                candles.add(new Candle(open, ohlc[0], ohlc[1].max(last), ohlc[2].min(last), last, wholeDay(listing, day.getKey(), now.isBefore(close) ? now : null)));
                 continue;
             }
             // Keep intraday history small: the last ten trading days are enough for every demo.
             if (day.getKey().isBefore(today.minusDays(14))) continue;
             Instant late = session.at(day.getKey(), session.late());
+            DemoTape.Busy busy = busy(listing, day.getKey());
+            DemoTape.Quiet quiet = busy == null ? quiet(listing, day.getKey()) : null;
             for (Instant start = session.at(day.getKey(), session.early()); start.isBefore(late) && !start.isAfter(now); start = start.plus(step)) {
                 if (request.start() != null && start.isBefore(request.start())) continue;
                 Instant end = start.plus(step).isAfter(now) ? now : start.plus(step);
@@ -787,7 +875,8 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 }
                 BigDecimal from = intraday(listing.instrumentId(), ohlc, open, close, start);
                 BigDecimal to = intraday(listing.instrumentId(), ohlc, open, close, end.isAfter(close) ? close : end);
-                candles.add(new Candle(start, from, from.max(to), from.min(to), to, 1_000L));
+                candles.add(new Candle(start, from, from.max(to), from.min(to), to,
+                        busy != null ? busy.between(start, end) : quiet != null ? DemoTape.pieces(listing, quiet, start, end) : 1_000L));
             }
         }
         return candles;
