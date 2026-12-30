@@ -50,11 +50,11 @@ class EvidenceTextTest {
         Outcome small = outcome(20, 900, 1.3, 56, 0.9, 54, Verdict.BETTER);
         EvidenceReport report = report(Expectation.HIGHER, 0.7, small);
         assertTrue(EvidenceText.sentence(report, small).endsWith("Messbarer Vorteil, aber kleiner als die Kosten von Kauf und Verkauf."));
-        assertEquals("Kaum. Nach 20 Handelstagen waren es im Mittel +1,3 %. Ein Kauf an einem beliebigen Tag brachte im Mittel +0,9 %. "
+        assertEquals("Kaum. Nach 20 Handelstagen waren es im Mittel +1,3 %. Andere Aktien in gleicher Trendlage brachten an denselben Tagen +0,9 %. "
                 + "Der Unterschied ist kleiner als die Kosten von 0,7 %.", EvidenceText.buyAnswer(report, small));
         Outcome large = outcome(20, 900, 2.4, 60, 0.9, 54, Verdict.BETTER);
         assertEquals("In der Vergangenheit ja. Nach 20 Handelstagen waren es im Mittel +2,4 %, nach Kosten +1,7 %. "
-                + "Ein Kauf an einem beliebigen Tag brachte im Mittel +0,9 %.", EvidenceText.buyAnswer(report(Expectation.HIGHER, 0.7, large), large));
+                + "Andere Aktien in gleicher Trendlage brachten an denselben Tagen +0,9 %.", EvidenceText.buyAnswer(report(Expectation.HIGHER, 0.7, large), large));
     }
 
     @Test

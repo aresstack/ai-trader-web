@@ -69,7 +69,7 @@ public final class EvidenceText {
 
     /** The answer to "Lohnt sich ein Kauf nach diesem Signal?". */
     public static String buyAnswer(EvidenceReport report, Outcome outcome) {
-        String usual = "Ein Kauf an einem beliebigen Tag brachte im Mittel " + percent(outcome.usualMean()) + ".";
+        String usual = "Andere Aktien in gleicher Trendlage brachten an denselben Tagen " + percent(outcome.usualMean()) + ".";
         return switch (outcome.verdict()) {
             case TOO_FEW -> "Das lässt sich nicht sagen, bisher " + (outcome.cases() == 0 ? "kam das Signal nicht vor." : "sind es nur " + cases(outcome.cases()) + ".");
             case NO_DIFFERENCE -> "Nicht wegen dieses Signals: Nach " + tradingDays(outcome.days()) + " waren es im Mittel "
