@@ -2,7 +2,7 @@
 # The region is the trading session the country belongs to, the same three the globe shows top left.
 # Only where it differs from the name follow: <tab> the name in a sentence (dative, "zwischen den USA und ...")
 # <tab> a short name for narrow places.
-US	Vereinigte Staaten	AMERICAS	den USA	USA
+US	USA	AMERICAS	den USA
 CA	Kanada	AMERICAS
 MX	Mexiko	AMERICAS
 BR	Brasilien	AMERICAS
