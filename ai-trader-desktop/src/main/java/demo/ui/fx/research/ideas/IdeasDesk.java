@@ -200,8 +200,8 @@ public final class IdeasDesk implements AutoCloseable {
             ranAt = System.nanoTime();
             ideas.refresh();
         } catch (RuntimeException failure) {
-            // The board of before stays; the next time comes by itself.
-            LOG.log(Level.WARNING, "Die Handelsideen konnten nicht neu berechnet werden.", failure);
+            // The board of before stays; the next time comes by itself. While the program ends the other services go one by one.
+            if (!worker.isShutdown()) LOG.log(Level.WARNING, "Die Handelsideen konnten nicht neu berechnet werden.", failure);
         }
     }
 
@@ -219,7 +219,7 @@ public final class IdeasDesk implements AutoCloseable {
                     // The place of an idea the user has bought goes to the next best one.
                     if (ideas.refreshPositions().buy().size() < before) run(0);
                 } catch (RuntimeException failure) {
-                    LOG.log(Level.WARNING, "Die Positionen konnten nicht beurteilt werden.", failure);
+                    if (!worker.isShutdown()) LOG.log(Level.WARNING, "Die Positionen konnten nicht beurteilt werden.", failure);
                 }
             }, wait, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException closing) {
@@ -358,8 +358,8 @@ public final class IdeasDesk implements AutoCloseable {
     }
 
     @Override public void close() {
-        worker.shutdownNow();
         subscriptions.forEach(Subscription::close);
+        // The book first: a run that is still at it then writes nothing any more, and nobody is interrupted in the middle of writing.
         if (store instanceof AutoCloseable open) {
             try {
                 open.close();
@@ -367,6 +367,7 @@ public final class IdeasDesk implements AutoCloseable {
                 LOG.log(Level.WARNING, "Das Ideenbuch wurde nicht sauber geschlossen.", failure);
             }
         }
+        worker.shutdownNow();
     }
 
     /** Runs something on the JavaFX thread, at once when that is this one. */

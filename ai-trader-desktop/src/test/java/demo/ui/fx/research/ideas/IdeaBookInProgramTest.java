@@ -1,7 +1,5 @@
 package demo.ui.fx.research.ideas;
 
-import com.aresstack.aitrader.application.evidence.Evidence;
-import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.ideas.IdeaResults;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.SourceChoice;
@@ -37,7 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class IdeaBookInProgramTest {
     @TempDir Path home;
     private DemoDesk program;
-    private long calmSince;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
@@ -93,15 +90,6 @@ class IdeaBookInProgramTest {
         });
     }
 
-    /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
-    private boolean settled() {
-        EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        boolean calm = measured.securities() > 66 && desk().pending().isEmpty() && !ideas().progress().running();
-        if (!calm) calmSince = 0;
-        else if (calmSince == 0) calmSince = System.nanoTime();
-        return calm && System.nanoTime() - calmSince > 1_200_000_000L;
-    }
-
     private static List<BoardLine> lines() throws Exception {
         return onFx(() -> List.copyOf(control("ideas-list", IdeaList.class).orElseThrow().getItems()));
     }
@@ -117,7 +105,7 @@ class IdeaBookInProgramTest {
     @Test void theBookSaysWhatBecameOfEveryIdeaAndWhoWasRight() throws Exception {
         program = DemoDesk.open(home);
         await("the book of the demo", () -> ideas().results().all().closed() > 0);
-        await("all prices are looked at", this::settled);
+        IdeasAtRest.await(program);
         IdeaResults results = ideas().results();
         List<IdeaEntry> entries = ideas().book().entries();
         List<IdeaEntry> ended = entries.stream().filter(entry -> !entry.open()).toList();
@@ -179,7 +167,8 @@ class IdeaBookInProgramTest {
         await("the source is switched off", () -> info(source.id()).choice() == SourceChoice.OFF && info(source.id()).weight().off());
         await("the window says so", () -> text("ideas-weight-" + source.id()).equals(SourceChoice.OFF.label()));
         program.shot("ideas-source-off.png");
-        await("the ideas are worked out without it", this::settled);
+        // They are worked out without it.
+        IdeasAtRest.await(program);
         pick("ideas-weight-" + source.id(), SourceChoice.AUTOMATIC.label());
         await("its results decide again", () -> info(source.id()).choice() == SourceChoice.AUTOMATIC);
 

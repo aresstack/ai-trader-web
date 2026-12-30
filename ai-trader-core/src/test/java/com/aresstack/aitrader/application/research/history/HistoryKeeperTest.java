@@ -47,6 +47,8 @@ class HistoryKeeperTest {
         final Set<String> unknown = new HashSet<>();
         final Set<String> failing = new HashSet<>();
         double factor = 1;
+        /** Runs once, in the middle of the next request. */
+        Runnable meanwhile;
 
         @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
             if (unknown.contains(isin)) {
@@ -63,6 +65,9 @@ class HistoryKeeperTest {
             long days = java.time.temporal.ChronoUnit.DAYS.between(from, today);
             asked.add(isin + (days > 1000 ? " deep" : days > 100 ? " year" : " top-up"));
             if (failing.contains(isin)) throw new IllegalStateException("Zeitüberschreitung");
+            Runnable other = meanwhile;
+            meanwhile = null;
+            if (other != null) other.run();
             List<DailyBar> bars = new ArrayList<>();
             for (LocalDate day = from; !day.isAfter(today); day = day.plusDays(1)) {
                 if (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) continue;
@@ -323,6 +328,29 @@ class HistoryKeeperTest {
         assertEquals(1, work());
         assertEquals(List.of("US5 year"), broker.take());
         assertEquals(2, progress("small").total());
+    }
+
+    @Test void whatOthersReadWhileTheMarketsAreLookedUpAnewIsToldAsWell() {
+        keeper.want("lab", "big", 300);
+        keeper.want("lab", "dax", 300);
+        pass(Duration.ofSeconds(10));
+        work();
+        List<Update> told = new ArrayList<>();
+        keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void updated(Update update) {
+                told.add(update);
+            }
+        });
+
+        // While the new member of one market is read, somebody asks for the earlier years of a share in another.
+        groups.put("big", group("big", HomeMarket.US, "US1", "US2", "US3", "US5"));
+        keeper.regroup();
+        broker.meanwhile = () -> history.series("DE1", "DE1", HomeMarket.GERMANY, 2600);
+        pass(Duration.ofSeconds(10));
+        work();
+
+        assertEquals(Set.of("US5"), told.stream().filter(update -> update.groupId().equals("big")).findFirst().orElseThrow().all());
+        assertEquals(Set.of("DE1"), told.stream().filter(update -> update.groupId().equals("dax")).findFirst().orElseThrow().earlier());
     }
 
     @Test void itsOwnThreadsFillEverything() throws Exception {

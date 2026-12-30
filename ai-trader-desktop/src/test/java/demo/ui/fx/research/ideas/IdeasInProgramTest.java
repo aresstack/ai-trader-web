@@ -1,8 +1,6 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
-import com.aresstack.aitrader.application.evidence.Evidence;
-import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -60,7 +58,6 @@ class IdeasInProgramTest {
     private static final AccountId BANK = new AccountId("DEMO-DEPOT-1");
     @TempDir Path home;
     private DemoDesk program;
-    private long calmSince;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
@@ -120,15 +117,6 @@ class IdeasInProgramTest {
         Thread.sleep(500);
     }
 
-    /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
-    private boolean settled() {
-        EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        boolean calm = measured.securities() > 66 && desk().pending().isEmpty() && !desk().ideas().progress().running();
-        if (!calm) calmSince = 0;
-        else if (calmSince == 0) calmSince = System.nanoTime();
-        return calm && System.nanoTime() - calmSince > 1_200_000_000L;
-    }
-
     private ProductTable.Way way(TraderProfile.Product kind) throws Exception {
         return onFx(() -> control("idea-products", ProductTable.class).orElseThrow().getItems().stream().filter(way -> way.kind() == kind).findFirst().orElseThrow());
     }
@@ -174,7 +162,7 @@ class IdeasInProgramTest {
     @Test void anIdeaIsExplainedPractisedWatchedAndPutAside() throws Exception {
         program = DemoDesk.open(home);
         await("the first ideas", () -> !board().buy().isEmpty());
-        await("all prices are looked at", this::settled);
+        IdeasAtRest.await(program);
         PracticeDesk practice = program.services().find(PracticeDesk.class).orElseThrow();
         List<?> bankOrders = List.copyOf(program.account().orders(BANK));
         List<?> practiceOrders = List.copyOf(practice.broker().practiceOrders(practice.account()));
