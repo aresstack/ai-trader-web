@@ -129,7 +129,8 @@ class BriefingPanelTest {
                 "Stärken und Schwächen", "Ähnliche Werte", "Meine Position", "Notizen"), onFx(() -> cards(panel).stream().map(card -> ((Label) card.lookup(".card-title")).getText()).toList()));
         assertFalse(answer(panel, REASON).isBlank());
         assertTrue(says(panel, REASON, "Software") && says(panel, REASON, "Demo-US-Index"), "alone, with its industry or with the market");
-        assertTrue(answer(panel, VALUATION).contains("bewertet"), answer(panel, VALUATION));
+        // The invented price moves from day to day, and with it which of the three answers is right.
+        assertTrue(List.of("Eher günstig", "Etwa wie üblich bewertet", "Eher teuer").contains(answer(panel, VALUATION)), answer(panel, VALUATION));
         assertEquals("Ja, Umsatz und Gewinn wachsen", answer(panel, BUSINESS));
         assertTrue(answer(panel, AHEAD).startsWith("Quartalszahlen"), answer(panel, AHEAD));
         assertTrue(answer(panel, OPINIONS).contains("raten"), answer(panel, OPINIONS));
