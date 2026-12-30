@@ -14,9 +14,9 @@
     "also": ["Orderart"],
     "short": "Legt fest, unter welcher Bedingung und zu welchem Preis deine Order ausgeführt wird.",
     "example": "Bei einem Kurs von 40 €: Limit 39 € wartet auf einen günstigeren Preis, Market kauft sofort zum nächsten Kurs.",
-    "watch": "Zum Kaufen reicht meistens ein Limit. Zum Absichern brauchst du einen Stop.",
+    "watch": "Zum Kaufen reicht meistens ein Limit. Zum Absichern brauchst du eine Stop-Order.",
     "show": {"window": "order", "target": "Ordertyp"},
-    "related": ["Market-Order", "Limit-Order", "Stop-Order", "Trailing Stop", "OCO-Order"],
+    "related": ["Market-Order", "Limit-Order", "Stop-Order", "Trailing-Stop", "OCO-Order"],
     "lesson": "order/market-oder-limit"
   },
   {
@@ -43,7 +43,7 @@
     "term": "Stop-Order",
     "also": ["Stop", "Stop-Market", "Stop-Loss-Order", "Stop-Buy", "Stop-Buy-Order"],
     "short": "Schläft, bis ein bestimmter Kurs erreicht ist, und wird dann zur Market-Order. Meistens begrenzt sie einen Verlust.",
-    "example": "Gekauft bei 50 €, Stop bei 45 €. Öffnet die Aktie nach schlechten Nachrichten bei 40 €, wird zu ungefähr 40 € verkauft.",
+    "example": "Gekauft bei 50 €, Stopp bei 45 €. Öffnet die Aktie nach schlechten Nachrichten bei 40 €, wird zu ungefähr 40 € verkauft.",
     "watch": "Sie sagt, wann verkauft wird, und nicht zu welchem Preis. Leg sie etwas unter eine Unterstützung und nicht genau darauf.",
     "show": {"window": "order", "target": "Ordertyp"},
     "related": ["Stopp", "Stop-Limit-Order", "Kurslücke", "Slippage"],
@@ -52,16 +52,16 @@
   {
     "term": "Stop-Limit-Order",
     "also": ["Stop-Limit"],
-    "short": "Wacht beim Stop auf und verkauft dann nur, wenn mindestens das Limit herauskommt.",
-    "example": "Stop 45 €, Limit 44 €, die Aktie öffnet bei 40 €: Es wird nicht verkauft, du bleibst drin.",
+    "short": "Wacht beim Stopp auf und verkauft dann nur, wenn mindestens das Limit herauskommt.",
+    "example": "Stopp 45 €, Limit 44 €, die Aktie öffnet bei 40 €: Es wird nicht verkauft, du bleibst drin.",
     "watch": "Sie schützt vor einem schlechten Kurs, aber nicht vor dem Verlust. Bei einem Absturz sitzt du weiter in der Aktie.",
     "show": {"window": "order", "target": "Ordertyp"},
     "related": ["Stop-Order", "Limit-Order", "Kurslücke"],
     "lesson": "order/stop-und-stop-limit"
   },
   {
-    "term": "Trailing Stop",
-    "also": ["Trailing-Stop", "Trailing", "Nachziehender Stopp", "Trailing-Stop-Order"],
+    "term": "Trailing-Stop",
+    "also": ["Trailing Stop", "Trailing", "Nachziehender Stopp", "Trailing-Stop-Order"],
     "short": "Ein Stopp, der dem Kurs nach oben folgt und stehen bleibt, wenn der Kurs fällt.",
     "example": "Abstand 5 €: Bei 50 € liegt er bei 45 €, steigt die Aktie auf 60 €, liegt er bei 55 €.",
     "watch": "Der Abstand sollte mindestens zwei normale Tagesspannen groß sein, sonst wirft er dich zu früh hinaus.",
@@ -71,10 +71,10 @@
   },
   {
     "term": "OCO-Order",
-    "also": ["OCO", "OCO (Limit oder Stop)", "One Cancels Other"],
+    "also": ["OCO", "OCO (Limit oder Stopp)", "One Cancels Other"],
     "short": "Zwei verbundene Orders: Wird die eine ausgeführt, verschwindet die andere. So liegen Ziel und Stopp gleichzeitig am Markt.",
-    "example": "Gekauft bei 50 €, Ziel 58 €, Stop 46 €. Erreicht die Aktie 58 €, wird verkauft, und der Stop ist weg.",
-    "watch": "Einzeln aufgegeben bleibt der Stop nach dem Gewinn liegen und verkauft womöglich etwas, das du nicht mehr hast.",
+    "example": "Gekauft bei 50 €, Ziel 58 €, Stopp 46 €. Erreicht die Aktie 58 €, wird verkauft, und der Stopp ist weg.",
+    "watch": "Einzeln aufgegeben bleibt der Stopp nach dem Gewinn liegen und verkauft womöglich etwas, das du nicht mehr hast.",
     "show": {"window": "order", "target": "Ordertyp"},
     "related": ["Folgeorder", "Limit-Order", "Stop-Order"],
     "lesson": "order/ziel-und-stopp-zusammen"
@@ -83,9 +83,8 @@
     "term": "Folgeorder",
     "also": ["Folgeorder nach Ausführung", "If-Done-Order", "Next Order"],
     "short": "Wird erst scharf, wenn eine andere Order ausgeführt ist. So liegt der Stopp gleich nach dem Kauf bereit.",
-    "example": "Kauf bei 40 €, danach automatisch ein Stop bei 38 €. Kommt der Kauf nicht zustande, passiert auch sonst nichts.",
+    "example": "Kauf bei 40 €, danach automatisch ein Stopp bei 38 €. Kommt der Kauf nicht zustande, passiert auch sonst nichts.",
     "watch": "Achte auf die Gültigkeit der zweiten Order. Gilt sie nur heute, bist du morgen ohne Schutz.",
-    "show": {"window": "order", "target": "Folgeorder nach Ausführung"},
     "related": ["OCO-Order", "Stop-Order", "Ordergültigkeit"],
     "lesson": "order/ziel-und-stopp-zusammen"
   },
@@ -147,17 +146,18 @@
   },
   {
     "term": "Orderzustand",
-    "also": ["Zustand", "Orderstatus", "Offen", "Storniert", "Abgelehnt", "Abgelaufen"],
+    "also": ["Zustand", "Orderstatus", "Offen", "Storniert", "Gestrichen", "Abgelehnt", "Abgelaufen"],
     "short": "Was mit deiner Order gerade ist: Sie wartet noch, ist ausgeführt, gestrichen, abgelehnt oder abgelaufen.",
-    "example": "Limit 38 €, Kurs 40 €: Der Zustand ist „offen“. Fällt der Kurs auf 38 €, wird daraus „ausgeführt“.",
+    "example": "Limit 38 €, Kurs 40 €: In der Liste steht „wartet, noch 5,0 % bis zum Limit“. Fällt der Kurs auf 38 €, wird daraus „ausgeführt“.",
     "watch": "Abgelehnt heißt: Du hast nichts gekauft. Lies den Grund, oft fehlt nur Guthaben oder der Handelsplatz ist zu.",
+    "show": {"window": "orders", "target": "Zustand"},
     "related": ["Order", "Teilausführung", "Ordergültigkeit"]
   },
   {
     "term": "Slippage",
     "also": ["Ausführungsabweichung"],
     "short": "Der Unterschied zwischen dem Kurs, den du erwartet hast, und dem, den du bekommen hast.",
-    "example": "Stop bei 45,00 €, verkauft wurden 200 Stück zu 44,80 €: Das hat dich 40 € gekostet.",
+    "example": "Stopp bei 45,00 €, verkauft wurden 200 Stück zu 44,80 €: Das hat dich 40 € gekostet.",
     "watch": "Bei schnellen Märkten, kleinen Werten und Market-Orders ist sie am größten. In jedem Rücktest wird sie gern vergessen.",
     "related": ["Market-Order", "Stop-Order", "Rücktest"],
     "lesson": "pruefen/ruecktest"
@@ -168,8 +168,7 @@
     "short": "Was der Handel selbst kostet, beim Kauf und noch einmal beim Verkauf. Die Spanne kommt dazu.",
     "example": "500 € Einsatz und zweimal 10 €: 4 %, bevor irgendetwas passiert ist. Bei 5.000 € sind es nur 0,4 %.",
     "watch": "Viele kleine Käufe sind teuer. Rechne vor dem Kauf aus, ab wann du überhaupt im Plus bist.",
-    "show": {"window": "order", "target": "Kosten"},
-    "related": ["Gewinnschwelle", "Spread", "Kostendeckung"],
+    "related": ["Gewinnschwelle", "Spanne", "Kostendeckung"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
@@ -179,16 +178,16 @@
     "example": "100 Stück zu 2,00 €, je 5 € für Kauf und Verkauf: 2,10 €. Der Kurs muss also erst einmal 5 % steigen.",
     "watch": "Gemeint ist der Geldkurs, denn zu dem verkaufst du. In der Trading-Schule gibt es dafür einen Rechner.",
     "show": {"window": "etf_screener", "target": "Kostendeckung bei"},
-    "related": ["Gebühren", "Gewinnschwelle", "Spread"],
+    "related": ["Gebühren", "Gewinnschwelle", "Spanne"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
-    "term": "Rest-Break-even",
-    "also": ["Restgewinnschwelle"],
+    "term": "Rest-Gewinnschwelle",
+    "also": ["Rest-Break-even", "Restgewinnschwelle"],
     "short": "Der Kurs, den der Rest deiner Position noch braucht, damit der ganze Handel ohne Verlust endet.",
     "example": "100 Stück zu 10 € gekauft, 50 davon zu 12 € verkauft: Der Rest muss nur noch 8 € je Stück bringen.",
     "watch": "Ein Teilverkauf mit Gewinn macht den Rest ruhiger. Verschenken solltest du ihn trotzdem nicht.",
-    "show": {"window": "positions", "target": "Rest-Break-even"},
+    "show": {"window": "positions", "target": "Rest-Gewinnschwelle"},
     "related": ["Gewinnschwelle", "Teilverkauf", "Realisierter Gewinn"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -228,7 +227,7 @@
     "short": "Was dein Bestand jetzt wert ist: Stückzahl mal Kurs.",
     "example": "50 Stück zu 42 €: 2.100 €.",
     "watch": "Bei Scheinen zählt der Geldkurs. Zum letzten Kurs gerechnet sieht dein Depot manchmal reicher aus, als es ist.",
-    "show": {"window": "portfolio", "target": "Positionswert"},
+    "show": {"window": "portfolio", "target": "Wert"},
     "related": ["Position", "Geldkurs", "Gewinn und Verlust"]
   },
   {
@@ -253,12 +252,12 @@
   },
   {
     "term": "Teilverkauf",
-    "also": ["Teilgewinn", "Teilgewinnmitnahme", "Einen Teil verkaufen"],
+    "also": ["Verkauf in Teilen", "Teilgewinn", "Teilgewinnmitnahme", "Einen Teil verkaufen"],
     "short": "Du verkaufst nur einen Teil und lässt den Rest weiterlaufen.",
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
     "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
-    "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
+    "related": ["Kursziel", "Rest-Gewinnschwelle", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
@@ -277,7 +276,6 @@
     "short": "Geld, das du sofort für einen Kauf verwenden kannst.",
     "example": "2.000 € auf dem Konto, ein offenes Kauflimit bindet 800 €: Verfügbar sind 1.200 €.",
     "watch": "Bargeld ist auch eine Position. Wer immer alles angelegt hat, kann bei einem guten Rücksetzer nur zuschauen.",
-    "show": {"window": "portfolio", "target": "Guthaben"},
     "related": ["Depot", "Kapital", "Einsatz"],
     "lesson": "risiko/klumpen-erkennen"
   },
@@ -315,21 +313,21 @@
   },
   {
     "term": "Kursqualität",
-    "also": ["Qualität", "Note", "handelbar", "Datenqualität"],
-    "short": "Wie gut ein Kurs ist: frisch oder verzögert, handelbar oder nur zur Ansicht. Das Programm vergibt dafür eine Note.",
+    "also": ["Qualität", "handelbar", "Datenqualität"],
+    "short": "Wie gut ein Kurs ist: frisch oder verzögert, handelbar oder nur zur Ansicht.",
     "example": "Ein Echtzeitkurs mit Geld und Brief ist besser als ein Schlusskurs von gestern, auch wenn beide 40 € zeigen.",
     "watch": "Steht irgendwo „verzögert“, ist der Kurs meistens 15 Minuten alt. Für einen Chart reicht das, für eine Order nicht.",
-    "show": {"window": "quote_sources", "target": "Qualität"},
+    "show": {"window": "quote_sources", "target": "Stimmt er?"},
     "related": ["Kursquelle", "Echtzeitkurs", "Kurszeit"],
     "lesson": "order/handelsplatz"
   },
   {
     "term": "Abweichung",
-    "also": ["Abw."],
-    "short": "Wie weit ein Kurs von der Mitte der anderen Quellen entfernt ist, in Prozent.",
-    "example": "Drei Quellen um 40 €, eine bei 41,20 €: Die eine liegt 3 % daneben.",
-    "watch": "Meistens ist so ein Kurs nur alt. Manchmal ist es eine andere Währung.",
-    "show": {"window": "quote_sources", "target": "Abw."},
+    "also": ["Kursabweichung"],
+    "short": "Um wie viel Prozent der Kurs eines anderen Platzes höher oder niedriger ist als der, den du siehst.",
+    "example": "Dein Kurs steht bei 40 €, ein anderer Platz nennt 41,20 €. Das sind 3 % mehr.",
+    "watch": "Meistens ist so ein Kurs nur alt. Bei einem Optionsschein kann schon ein Cent viel sein, denn er kostet oft nur einen oder zwei Euro.",
+    "show": {"window": "quote_sources", "target": "Abweichung"},
     "related": ["Kursquelle", "Kursqualität"]
   },
   {

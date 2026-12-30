@@ -248,7 +248,7 @@ public final class Watched {
                     sources.answered(customer, FORECAST, (int) snapshot.figures().stream()
                             .filter(figure -> figure.kind() == com.aresstack.aitrader.domain.FundamentalFigure.Kind.ESTIMATE).count(), took);
                 } else if (snapshot.authenticated() && snapshot.forecast() == DataAvailability.LOGIN_REQUIRED) {
-                    sources.failed(customer, FORECAST, "Der Informer hat die Anmeldung nicht angenommen.", SourceNeed.Kind.LOGIN, took);
+                    sources.failed(customer, FORECAST, "comdirect hat die Anmeldung für die Firmendaten nicht angenommen.", SourceNeed.Kind.LOGIN, took);
                 }
                 return snapshot;
             }
@@ -271,7 +271,7 @@ public final class Watched {
                         else sources.failed(customer, RATINGS, "Seite gelesen, aber keine Bewertung erkannt; Einzelheiten stehen im Protokoll", null, took);
                     }
                     case UNAVAILABLE -> sources.answered(customer, RATINGS, 0, took);
-                    case LOGIN_REQUIRED -> sources.failed(customer, RATINGS, "Der Informer hat die Anmeldung nicht angenommen.",
+                    case LOGIN_REQUIRED -> sources.failed(customer, RATINGS, "comdirect hat die Anmeldung für die Firmendaten nicht angenommen.",
                             SourceNeed.Kind.LOGIN, took);
                     case ERROR -> sources.failed(customer, RATINGS, snapshot.error(), null, took);
                 }

@@ -158,7 +158,7 @@ final class CauseBox extends VBox {
     private void fillOthers() {
         List<CauseReport> reports = shown == null ? List.of() : shown.others();
         int count = reports.size();
-        String name = shown != null && shown.state() == CauseFinding.State.FOUND ? count == 1 ? "1 weitere Meldung" : count + " weitere Meldungen" : count == 1 ? "1 Meldung aus dieser Zeit" : count + " Meldungen aus dieser Zeit";
+        String name = shown != null && shown.state() == CauseFinding.State.FOUND ? count == 1 ? "1 weitere Meldung" : count + " weitere Meldungen" : ReasonWords.meanwhile(count);
         more.setText(open ? name + " ausblenden" : name);
         PullbackUi.show(more, count > 0);
         others.getChildren().setAll(open ? reports.stream().map(report -> (Node) line(0, report, true)).toList() : List.of());

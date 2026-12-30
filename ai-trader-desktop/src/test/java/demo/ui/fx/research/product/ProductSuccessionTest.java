@@ -128,7 +128,7 @@ class ProductSuccessionTest {
             String window = onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WARRANTS).orElseThrow().panelId());
             await("it looks for the same", () -> {
                 String read = desk.call("view_read", Map.of("panel", window));
-                return read.contains("Instrument = Demo Chemie AG") && read.matches("(?s).*(Ersatz|Nachfolger) für Demo Call.*");
+                return read.contains("Wertpapier = Demo Chemie AG") && read.matches("(?s).*(Ersatz|Nachfolger) für Demo Call.*");
             });
             assertTrue(onFx(() -> control("product-more", Button.class).isEmpty()), "the card gives way");
             onFx(() -> {

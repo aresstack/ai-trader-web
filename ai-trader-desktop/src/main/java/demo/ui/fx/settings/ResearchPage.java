@@ -1,6 +1,7 @@
 package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import demo.ui.fx.informer.FinderDefaults;
@@ -11,18 +12,19 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 
 import java.util.Map;
-import java.util.stream.Collectors;
 
-/** "Informer und Finder": how fresh company data is kept, and the criteria new finder searches start with. */
+/** "Firmen und Derivate": how fresh company data is kept, which ratings of analysts step back, and the criteria new finder searches start with. */
 final class ResearchPage extends SettingsPage {
     private final BrokerLoginSettings settings;
     private final FinderDefaults finders;
     private final Spinner<Integer> days;
+    private final RatingLimitFields ratings;
     private final SettingsSection criteria;
     private final Subscription changes;
 
-    ResearchPage(BrokerLoginSettings settings, FinderDefaults finders) {
-        super("research", "Informer und Finder", Icons.BUILDING);
+    /** @param weight which ratings step back; null where nobody shows any */
+    ResearchPage(BrokerLoginSettings settings, RatingWeight weight, FinderDefaults finders) {
+        super("research", "Firmen und Derivate", Icons.BUILDING);
         this.settings = settings;
         this.finders = finders;
         days = Controls.number(0, 365, settings.informerRefreshDays(), 1);
@@ -30,10 +32,12 @@ final class ResearchPage extends SettingsPage {
         section("Fundamentaldaten und Analysten").row("Aktualisieren, wenn älter als", "0 = nur manuell über das "
                 + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
                 days, new Label("Tage"));
+        ratings = weight == null ? null : new RatingLimitFields(weight);
+        if (ratings != null) ratings.addTo(section("Blasse Zeilen bei Analysten"));
 
-        criteria = section("Standardkriterien der Derivate-Finder").help("Standardkriterien je Finder und Zertifikatetyp, z. B. "
-                + "Emittent oder Restlaufzeit; jede neue Suche startet damit. Gespeichert werden sie im Finder: "
-                + "⋯ → „Aktuelle Kriterien als Standard speichern“.");
+        criteria = section("Standardkriterien für Optionsscheine und Zertifikate").help("Womit die Suche über „Alle Kriterien“ beginnt, "
+                + "je Zertifikateart, z. B. mit einer bestimmten Restlaufzeit. Gemerkt werden sie in den Fenstern „Optionsscheine“ und "
+                + "„Zertifikate“ unter ⋯ → „Kriterien als Standard merken“.");
         list();
         changes = finders.onChange(ignored -> Platform.runLater(this::list));
     }
@@ -49,8 +53,7 @@ final class ResearchPage extends SettingsPage {
             criteria.wide(none);
         }
         stored.forEach((key, values) -> {
-            Label text = new Label(FinderDefaults.describe(key) + ": " + values.entrySet().stream()
-                    .map(entry -> entry.getKey() + " = " + entry.getValue()).collect(Collectors.joining("; ")));
+            Label text = new Label(finders.line(key));
             Button drop = new Button("Entfernen");
             int slash = key.indexOf('/');
             drop.setOnAction(event -> finders.clear(FinderKind.valueOf(key.substring(0, slash)), key.substring(slash + 1)));
@@ -68,5 +71,6 @@ final class ResearchPage extends SettingsPage {
 
     @Override protected void save() {
         settings.saveInformerRefreshDays(Controls.commit(days));
+        if (ratings != null) ratings.save();
     }
 }

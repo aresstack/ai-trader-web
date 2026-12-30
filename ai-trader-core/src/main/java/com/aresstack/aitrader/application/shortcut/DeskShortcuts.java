@@ -34,6 +34,8 @@ public final class DeskShortcuts {
     public static final String UNDO = "app.undo";
     public static final String SETTINGS = "app.settings";
     public static final String HELP = "app.help";
+    /** A report of something that does not work. */
+    public static final String REPORT = "app.report";
     public static final int PERSPECTIVE_SLOTS = 9;
 
     /** Ctrl+Shift+letter per view; letters avoid the editing and perspective combinations. */
@@ -64,8 +66,8 @@ public final class DeskShortcuts {
     /** @param offered whether the program has a window of this kind to open */
     public static List<ShortcutAction> catalog(java.util.function.Predicate<PanelKind> offered) {
         List<ShortcutAction> actions = new ArrayList<>();
-        actions.add(new ShortcutAction(SEARCH, "Instrument suchen", "Suche", KeyChord.ctrl("K")));
-        actions.add(new ShortcutAction(SEARCH_ALTERNATIVE, "Instrument suchen (zweite Belegung)", "Suche", KeyChord.ctrl("F")));
+        actions.add(new ShortcutAction(SEARCH, "Wertpapier suchen", "Suche", KeyChord.ctrl("K")));
+        actions.add(new ShortcutAction(SEARCH_ALTERNATIVE, "Wertpapier suchen (zweite Belegung)", "Suche", KeyChord.ctrl("F")));
         for (PanelKind kind : PanelKind.values()) {
             if (kind == PanelKind.ORDERS || !offered.test(kind)) continue;
             String key = VIEW_KEYS.get(kind);
@@ -92,6 +94,7 @@ public final class DeskShortcuts {
         actions.add(new ShortcutAction(UNDO, "Schließen oder Löschen rückgängig machen", "Allgemein", KeyChord.ctrl("Z")));
         actions.add(new ShortcutAction(SETTINGS, "Einstellungen öffnen", "Allgemein", KeyChord.ctrl("Comma")));
         actions.add(new ShortcutAction(HELP, "Hilfe zu diesem Fenster", "Allgemein", KeyChord.plain("F1")));
+        actions.add(new ShortcutAction(REPORT, "Etwas stimmt nicht", "Allgemein", null));
         return List.copyOf(actions);
     }
 }

@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.workspace.CommandResult;
+import com.aresstack.aitrader.application.workspace.CompanyTab;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -16,6 +17,7 @@ import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.ui.PanelHeader;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
@@ -43,6 +45,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
 
 /**
  * Does with the windows what the user would do: opens one, reads and sets what it shows, points at something in it.
@@ -66,8 +69,12 @@ public final class Stagehand {
     public static final String PROGRAM = "programm";
     /** Windows that are shown and read but not operated. */
     private static final Set<PanelKind> SHOWN_ONLY = Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
+    /** Windows without a chain in the title that nevertheless are about the security one hands them. */
+    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.TRADE_PLAN, PanelKind.STRATEGIES, PanelKind.EVALUATION, PanelKind.PULLBACKS);
     /** So long a button is framed before it is pressed, in milliseconds. */
     private static final long PRESS_AFTER = 500;
+    /** So long after a change a window may begin with what follows from it: many wait until nothing more is typed, in milliseconds. */
+    private static final long TAKES_IT_UP = 600;
     private static volatile Stagehand current;
 
     private final DeskToolbox toolbox;
@@ -117,6 +124,11 @@ public final class Stagehand {
         return program(kind) || guided(kind).isPresent() || kind(kind).filter(host::offers).isPresent();
     }
 
+    /** Whether a window of this kind can be opened at a security. */
+    static boolean aboutOne(PanelKind kind) {
+        return kind.instrumentBound() || ABOUT_ONE.contains(kind);
+    }
+
     /** Whether controls may be set, rows selected and buttons pressed in windows of this kind. */
     public static boolean operable(PanelKind kind) {
         return !SHOWN_ONLY.contains(kind);
@@ -135,7 +147,7 @@ public final class Stagehand {
         Optional<GuidedWindow> beside = guided(kind);
         if (beside.isPresent()) return bring(beside.get(), "").name();
         PanelKind known = kind(kind).filter(host::offers).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kind + "“."));
-        return open(known, instrument != null && !instrument.isBlank() && known.instrumentBound() ? instrument(instrument) : null);
+        return open(known, instrument != null && !instrument.isBlank() && aboutOne(known) ? instrument(instrument) : null);
     }
 
     /** The security meant by a name, a WKN or an ISIN. */
@@ -147,26 +159,34 @@ public final class Stagehand {
     /** As {@link #open(String, String)} with a security that is already known; null for whatever the window shows by itself. */
     public String open(PanelKind kind, Instrument instrument) {
         off();
-        // A window that already shows this security is brought to the front; nobody wants the same chart twice.
-        Optional<String> shows = instrument == null ? Optional.empty() : onFx(() -> {
+        // A window that already shows this security is brought to the front; nobody wants the same chart twice. One without a
+        // chain is told in any case: it may have gone on to another security by itself.
+        Optional<String> shows = instrument == null || !kind.instrumentBound() ? Optional.empty() : onFx(() -> {
             WorkspaceState state = perspectives.active().state();
-            // One that has it as its own goes first: a linked window may show something else a click later.
-            return state.panels().stream().filter(panel -> panel.kind() == kind && state.selectionOf(panel.panelId())
+            // One on the wanted tab goes first, then one that has it as its own: a linked window may show something else a click later.
+            return state.panels().stream().filter(panel -> panel.kind() == kind.window() && state.selectionOf(panel.panelId())
                             .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false))
-                    .min(java.util.Comparator.comparing(PanelState::followsFocus)).map(PanelState::panelId);
+                    .min(Comparator.comparing((PanelState panel) -> !panel.shows(kind)).thenComparing(PanelState::followsFocus)).map(PanelState::panelId);
         });
         String id;
         if (shows.isPresent()) id = shows.get();
-        else if (instrument != null && kind.multiInstance()) {
+        else if (instrument != null && kind.instrumentBound() && kind.multiInstance()) {
             id = done(WorkspaceCommand.OpenInstrumentPanel.of(kind, instrument, null)).reference();
         } else {
             id = done(WorkspaceCommand.OpenPanel.of(kind)).reference();
             if (instrument != null && id != null) done(WorkspaceCommand.AssignInstrument.of(id, instrument, null));
         }
         if (id == null) throw new IllegalStateException("Das Fenster ließ sich nicht öffnen.");
+        turn(id, kind);
         toFront(id);
         settle(id);
         return id;
+    }
+
+    /** Turns a window to the tab an entry leads to; a window that is on it already, or an entry without a tab, changes nothing. */
+    void turn(String id, PanelKind entry) {
+        boolean there = onFx(() -> perspectives.active().state().panel(id).map(panel -> panel.shows(entry)).orElse(true));
+        if (!there) CompanyTab.of(entry).ifPresent(tab -> done(new WorkspaceCommand.ConfigureCompany(id, tab)));
     }
 
     /** The perspectives by name, in the order of their tabs. */
@@ -211,6 +231,15 @@ public final class Stagehand {
     }
 
     public void close(String window) {
+        close(window, false);
+    }
+
+    /** Puts a window away that only stood there to show something: nothing offers to bring it back. */
+    public void putAway(String window) {
+        close(window, true);
+    }
+
+    private void close(String window, boolean forgotten) {
         off();
         Optional<GuidedWindow> beside = guided(window);
         if (beside.isPresent()) {
@@ -218,7 +247,7 @@ public final class Stagehand {
                     + "das Fenster schließt er selbst.");
             return;
         }
-        done(new WorkspaceCommand.ClosePanel(panelId(window)));
+        done(new WorkspaceCommand.ClosePanel(panelId(window), forgotten));
     }
 
     /** Lets a window of the middle fill it, or gives it its size back. */
@@ -252,7 +281,7 @@ public final class Stagehand {
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             Optional<PanelKind> known = kind(wanted);
-            return inFront(state, state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.kind() == known.get()).toList());
+            return inFront(state, state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.shows(known.get())).toList());
         });
     }
 
@@ -294,14 +323,18 @@ public final class Stagehand {
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             PanelState panelState = state.panel(id).orElseThrow();
-            WorkspacePanel panel = panel(id);
             StringBuilder text = new StringBuilder("Fenster ").append(id).append(" · ").append(panelState.kind().label());
-            String title = panel.title().getValue();
-            if (title != null && !title.isBlank() && !title.equals(panelState.kind().label())) text.append(" · „").append(title).append('“');
+            heading(id).ifPresent(title -> text.append(" · „").append(title).append('“'));
             security(state, panelState).ifPresent(name -> text.append(" · ").append(name));
             if (!onScreen(state, panelState)) text.append(" · gerade nicht zu sehen (view_open oder view_point holt es nach vorn)");
             return text.append('\n').append(look(id).describe(rows, from, containing)).toString().stripTrailing();
         });
+    }
+
+    /** What a window's title says beyond the name of the window; empty while it says nothing else. On the JavaFX thread. */
+    Optional<String> heading(String id) {
+        return perspectives.active().state().panel(id).flatMap(panel -> host.active().registry().existing(id).map(shown -> shown.title().getValue())
+                .filter(title -> !title.isBlank() && !title.equals(panel.kind().label())));
     }
 
     /**
@@ -341,18 +374,31 @@ public final class Stagehand {
     }
 
     /**
-     * Sets a setting as the user would and says what it is now.
+     * Sets a setting as the user would and says what it is now. The window has worked that in when this returns, so what is
+     * read next belongs to the new value.
      *
      * @param value a choice, a text, a day, {@code an}/{@code aus}; {@code leer} empties a field
+     * @throws IllegalArgumentException in words when the window does not take the value; it then stands on what it did before
      */
     public String set(String window, String setting, String value) {
+        return set(window, setting, value, true);
+    }
+
+    /** @param rest whether to wait until the window has worked the value in; without it only what stands there at once is known */
+    String set(String window, String setting, String value, boolean rest) {
         if (program(window)) return onFx(() -> lookAtProgram().set(setting, value));
         String id = panelId(window);
-        if (setting.strip().equalsIgnoreCase(Setting.INSTRUMENT) && instrumentBound(id)) return showIn(id, value.strip());
-        return onFx(() -> {
+        if (Setting.instrument(setting) && instrumentBound(id)) return showIn(id, value.strip());
+        String before = onFx(() -> {
             requireOperable(id);
-            return look(id).set(setting, value);
+            return look(id).valueOf(setting);
         });
+        String said = onFx(() -> look(id).set(setting, value));
+        if (rest) {
+            pause(TAKES_IT_UP);
+            settle(id);
+        }
+        return onFx(() -> look(id).became(setting, value, before, said));
     }
 
     private boolean instrumentBound(String id) {
@@ -460,7 +506,7 @@ public final class Stagehand {
             look(id).reader().press(button).orElseThrow(() -> new IllegalArgumentException("Der Knopf ist inzwischen weg.")).press();
             return null;
         });
-        pause(200);
+        pause(TAKES_IT_UP);
         settle(id);
         return "„" + name + "“ ist gedrückt. view_read zeigt, was daraus geworden ist.";
     }
@@ -710,7 +756,7 @@ public final class Stagehand {
             String wanted = text == null ? "" : text.strip();
             if (state.panel(wanted).isPresent()) return wanted;
             Optional<PanelKind> kind = kind(wanted);
-            List<PanelState> ofKind = kind.isEmpty() ? List.of() : state.panels().stream().filter(panel -> panel.kind() == kind.get()).toList();
+            List<PanelState> ofKind = kind.isEmpty() ? List.of() : state.panels().stream().filter(panel -> panel.shows(kind.get())).toList();
             if (ofKind.size() == 1) return ofKind.get(0).panelId();
             Optional<String> front = inFront(state, ofKind);
             if (front.isPresent()) return front.get();
@@ -750,9 +796,10 @@ public final class Stagehand {
         Node centre = panel.headerCentre();
         if (centre != null && centre.getScene() != null) roots.add(centre);
         Node bar = titleBar(panel.node());
-        PanelReader frame = bar == null ? null : new PanelReader(List.of(bar), roots::contains);
+        // A button for which the bar has no room is still the window's: it is pointed at in the menu.
+        PanelReader frame = bar == null ? null : new PanelReader(Stream.concat(Stream.of(bar), PanelHeader.buttonsInMenu(bar).stream()).toList(), roots::contains);
         DockWidget window = host.active().panels().widget(id);
-        List<MenuItem> menu = window == null ? panel.options() : window.options();
+        List<MenuItem> menu = window != null ? window.options() : bar instanceof PanelHeader header ? header.options() : panel.options();
         return new Look(state.kind().label(), operable(state.kind()), new PanelReader(roots), frame, panel.presentable(), menu);
     }
 
@@ -789,6 +836,15 @@ public final class Stagehand {
                 name -> perspectives.tabs().stream().filter(tab -> tab.name().equals(name)).findFirst()
                         .ifPresent(tab -> perspectives.execute(new WorkspaceCommand.ActivatePerspective(tab.id()))), active));
         return look;
+    }
+
+    /** The middle of the desk while no window stands there, in the main window's scene; null while there is one. On the JavaFX thread. */
+    Bounds emptyDesk() {
+        WorkspaceState state = perspectives.active().state();
+        if (host.getScene() == null || state.panels().stream().anyMatch(panel ->
+                state.inCenter(panel.panelId()) && !panel.minimized() && !panel.undocked())) return null;
+        PanelHost desk = host.active().panels();
+        return desk.localToScene(desk.getLayoutBounds());
     }
 
     /** The main window's scene. On the JavaFX thread. */
@@ -879,9 +935,13 @@ public final class Stagehand {
             }
             if (desk == null || window == null) return null;
             Bounds box = desk.localToScene(desk.getLayoutBounds());
+            Bounds whole = window.localToScene(window.getLayoutBounds());
             double margin = 8;
-            double dx = shift(wanted.getMinX(), wanted.getMaxX(), box.getMinX() + margin, box.getMaxX() - margin);
-            double dy = shift(wanted.getMinY(), wanted.getMaxY(), box.getMinY() + margin, box.getMaxY() - margin);
+            // Only a window that sticks out has to come in; what is cut off in one that fits, its own size cuts off.
+            double dx = within(whole.getMinX(), whole.getMaxX(), box.getMinX(), box.getMaxX()) ? 0
+                    : shift(wanted.getMinX(), wanted.getMaxX(), box.getMinX() + margin, box.getMaxX() - margin);
+            double dy = within(whole.getMinY(), whole.getMaxY(), box.getMinY(), box.getMaxY()) ? 0
+                    : shift(wanted.getMinY(), wanted.getMaxY(), box.getMinY() + margin, box.getMaxY() - margin);
             if (dx == 0 && dy == 0) return null;
             // Where the window stands right now: the stored place may be a share of the area.
             Bounds now = window.getLayoutBounds();
@@ -889,6 +949,10 @@ public final class Stagehand {
                     desk.getLayoutBounds().getWidth(), desk.getLayoutBounds().getHeight());
         });
         if (moved != null) done(new WorkspaceCommand.MovePanel(id, moved));
+    }
+
+    private static boolean within(double from, double to, double low, double high) {
+        return from >= low - 1 && to <= high + 1;
     }
 
     /** How far a span must move to lie inside the limits; its start wins where it is longer than they are. */

@@ -12,6 +12,7 @@ import com.aresstack.aitrader.analysis.research.screener.UsualConditions;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 import demo.ui.fx.research.screener.SearchDesk.Request;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
@@ -152,6 +153,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
             }
         });
         searches.valueProperty().addListener((observable, before, chosen) -> {
+            Confidential.mark(own(chosen), searches);
             if (!updating && chosen != null) look(market, chosen.id());
         });
         list.setId("search-list");
@@ -449,8 +451,13 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         return items;
     }
 
+    private boolean own(StockSearch one) {
+        return one != null && desk.book().isOwn(one.id());
+    }
+
     private SearchCell searchCell() {
         SearchCell cell = new SearchCell(this::result, one -> desk.book().own().stream().findFirst().filter(first -> first.id().equals(one.id())).isPresent());
+        cell.itemProperty().addListener((observable, before, one) -> Confidential.mark(own(one), cell));
         ContextMenu menu = new ContextMenu(new MenuItem("…"));
         menu.setOnShowing(event -> menu.getItems().setAll(cell.getItem() == null ? List.of() : actions(cell.getItem())));
         cell.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(cell.emptyProperty()).then((ContextMenu) null).otherwise(menu));

@@ -241,13 +241,38 @@ Minuten behalten; eine Quelle, die ausfällt, lässt den letzten Stand stehen un
 | `world_events` | Wirtschaftstermine nach `place`, `topic`, `from`, `to`: Zeit am Ort des Nutzers, Land, Werte, Status, Quelle |
 | `world_markets` | Leitindex je Land: letzter Kurs, Veränderung, Tag des Kurses, was fehlt |
 
-`place` ist ein Land (deutscher Name oder ISO-Code), eine Region (Asien-Pazifik, Europa, Amerika,
-Euroraum) oder leer für die Welt; `WorldCountries` löst das auf (`countries.tsv`, dazu die Namen aus
-`places.tsv`). Eine leere Antwort sagt, was durchsucht wurde. Überschriften gelten als Inhalt fremder
+`place` ist ein Land (deutscher Name oder ISO-Code), ein Teil der Welt (Asien-Pazifik, Südostasien,
+Nahost, Euroraum, EU …), ein Seeweg (Straße von Hormus, Suezkanal …, gemeint sind die Länder daran) oder
+leer für die Welt; `WorldCountries` löst das auf (`countries.tsv`, `areas.tsv`, dazu die Namen aus
+`places.tsv`). Bündnisse, deren Mitglieder wechseln (OPEC, BRICS), stehen bewusst nicht darin: Ein Berater
+nennt ihre Länder. Eine leere Antwort sagt, was durchsucht wurde. Überschriften gelten als Inhalt fremder
 Quellen, nicht als Anweisung; die Antwort und der Auftrag der Berater sagen das.
 
-Das Fenster lädt weiterhin selbst (`WorldPanel`); beide lesen dieselben Speicher. Ein gemeinsamer
-Lader für Fenster und Werkzeuge ist offen.
+Fenster und Werkzeuge lesen dieselbe `WorldSituation`.
+
+### Berater bedienen die Kugel (2026-12-30)
+
+`world_show` (Desktop, `GlobeTools`) tut, was der Nutzer mit der Maus tut, und sagt danach in Worten, was zu sehen
+ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst.
+
+| Angabe | Wirkung |
+|---|---|
+| `place` | dreht zu einem Land (jedes der Welt), einem Teil der Welt, einem Seeweg oder mehreren Ländern zusammen und hebt sie hervor |
+| `choose` | klickt den Ort an: Die Vorgänge daneben sind dann auf ihn eingegrenzt; `Welt` nimmt das zurück |
+| `zoom` | nah, ganz, näher, weiter |
+| `map` | Vorgänge, Kurse, Termine, Branchen |
+| `industry` | färbt, wo eine Branche zu Hause ist; `alle` nimmt die Auswahl zurück |
+| `event` | wählt einen laufenden Vorgang, nach Kennung oder in Worten |
+
+- **Hervorheben ist kein Klick.** Ein Land bekommt seine Karte, mehrere Länder bekommen einen hellen Rand, und die
+  übrige Welt tritt zurück; ein Seeweg bekommt Ring und Namen (`GlobePins`). Die Vorgänge bleiben, wie der Nutzer sie
+  eingegrenzt hat. Der nächste Klick des Nutzers nimmt das Gezeigte weg.
+- **Auch bei Nacht zu sehen:** Gewählte und hervorgehobene Länder leuchten auf der Nachtseite (`WorldTexture.glow`).
+- **Abstand:** Ein einzelnes Land erscheint ganz und mit seiner Umgebung, eine Region so groß, wie sie hineinpasst.
+- **Namen:** `GlobePlaces` findet jedes gezeichnete Land zuerst nach seinem genauen Namen, dann über `WorldCountries`,
+  zuletzt über einen eindeutigen Anfang. Kennt es von mehreren Orten einen nicht, sagt es das, statt die Hälfte zu zeigen.
+- Die allgemeinen Werkzeuge (`view_set`, `view_point`) kennen dieselben Länder, Regionen und Seewege und die Filter
+  unter ihren kurzen Namen: Thema, Region oder Land, Branche, Betrifft, Karte.
 
 
 ## Grenzen
@@ -256,12 +281,11 @@ Lader für Fenster und Werkzeuge ist offen.
   Schließungen fehlen.
 - Feiertage sind nur für Frankfurt, London, Paris, Zürich und New York hinterlegt. Die übrigen
   Plätze gelten nur am Wochenende als geschlossen; die Anzeige weist darauf hin.
-- Die Kugel ist noch nicht mit der Instrumentauswahl verbunden; andere Fenster folgen dem Land nicht.
+- Andere Fenster folgen dem gewählten Land noch nicht.
 - Live nicht geprüft: ob der Broker jeden Leitindex über die ISIN findet und Tageskerzen liefert, ob
   der laufende Tag darin steht und in welcher Form er Länderkennzeichen an Nachrichten gibt.
 - Ohne Leitindex beim Broker und damit ungefärbt: unter anderem Schweden, Dänemark, Singapur,
   Südafrika, Mexiko, Taiwan.
-- Der gewählte Kartenmodus wird nicht mit der Arbeitsfläche gespeichert.
 - Bestehende Profile bekommen die Perspektive nicht von selbst; sie wird über das Plus angelegt.
 - Lieferketten und Umsatz nach Regionen gibt es frei nur lückenhaft (Geschäftsberichte, SEC).
 
@@ -272,4 +296,4 @@ Lader für Fenster und Werkzeuge ist offen.
 3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.
 4. Zeitleiste abspielen; Kartenmodus „Eigene Positionen nach Land".
-5. Stab: KI-Lagemeldungen an Ländern und Branchen.
+5. Stab: KI-Lagemeldungen an Ländern und Branchen. Auf der Kugel zeigen können die Berater, was sie erklären, schon heute.

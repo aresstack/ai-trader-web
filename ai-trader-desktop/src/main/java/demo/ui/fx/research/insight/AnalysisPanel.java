@@ -1,11 +1,9 @@
 package demo.ui.fx.research.insight;
 
-import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.application.daily.ReportWish;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.daily.DailyArea;
@@ -32,14 +30,14 @@ import java.util.function.Supplier;
  * the analyses that check them. An area is built when it is looked at for the first time.
  */
 final class AnalysisPanel implements WorkspacePanel {
-    private static final String TAB = "tab", HYPOTHESES = "hypotheses";
+    private static final String DAILY = "daily", HYPOTHESES = "hypotheses";
     /** A window that is only just coming up looks this soon again whether it is in sight. */
     private static final Duration SOON = Duration.millis(120);
 
     private final DesktopContext context;
     private final Supplier<Set<String>> open;
-    private final Supplier<InsightPanel> making;
-    private final VersionedJsonFile memory;
+    private final Supplier<HypothesesArea> making;
+    private final WindowMemory memory;
     private final Newsroom room;
     private final StackPane root = new StackPane();
     private final TabPane tabs = new TabPane();
@@ -48,7 +46,7 @@ final class AnalysisPanel implements WorkspacePanel {
     private final PauseTransition later = new PauseTransition(SOON);
     private final InvalidationListener wanted = observable -> answer();
     private DailyArea reports;
-    private InsightPanel hypotheses;
+    private HypothesesArea hypotheses;
     private Selection selection;
 
     /**
@@ -56,45 +54,54 @@ final class AnalysisPanel implements WorkspacePanel {
      * @param making builds the area of the hypotheses
      * @param memory keeps which area was looked at last
      */
-    AnalysisPanel(DesktopContext context, Supplier<Set<String>> open, Supplier<InsightPanel> making, VersionedJsonFile memory) {
+    AnalysisPanel(DesktopContext context, Supplier<Set<String>> open, Supplier<HypothesesArea> making, WindowMemory memory) {
         this.context = context;
         this.open = open;
         this.making = making;
         this.memory = memory;
         root.setMinSize(0, 0);
         room = context.research().find(Newsroom.class).orElse(null);
+        later.setOnFinished(event -> answer());
+        memory.wantedProperty().addListener(wanted);
         if (room == null) {
-            root.getChildren().add(hypotheses().node());
+            root.getChildren().add(hypotheses());
+            answer();
             return;
         }
         tabs.setId("analysis-tabs");
-        tabs.getStyleClass().add("analysis-tabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getTabs().addAll(daily, checked);
-        if (!wanted() && last().equals(HYPOTHESES)) tabs.getSelectionModel().select(checked);
+        if (memory.wanted() || !wanted() && memory.tab().equals(HYPOTHESES)) tabs.getSelectionModel().select(checked);
         fill();
         tabs.getSelectionModel().selectedItemProperty().addListener((observable, before, tab) -> {
             fill();
-            remember();
+            memory.tab(reading() ? DAILY : HYPOTHESES);
         });
         root.getChildren().add(tabs);
-        later.setOnFinished(event -> answer());
         room.wantedProperty().addListener(wanted);
         answer();
     }
 
     private boolean wanted() {
-        return room.wantedProperty().get() != null;
+        return room != null && room.wantedProperty().get() != null;
     }
 
-    /** Shows the report somebody asked for. Every perspective may have a window like this one; the one in sight answers. */
+    /**
+     * Shows the report or the hypothesis somebody asked for. Every perspective may have a window like this one; the one in
+     * sight answers.
+     */
     private void answer() {
-        ReportWish wish = room.wantedProperty().get();
-        if (wish == null) return;
+        if (!wanted() && !memory.wanted()) return;
         if (!Ui.inSight(root)) {
             later.playFromStart();
             return;
         }
+        memory.take().ifPresent(id -> {
+            tabs.getSelectionModel().select(checked);
+            hypotheses().choose(id);
+        });
+        if (!wanted()) return;
+        ReportWish wish = room.wantedProperty().get();
         room.wantedProperty().set(null);
         tabs.getSelectionModel().select(daily);
         reports.show(wish);
@@ -105,41 +112,16 @@ final class AnalysisPanel implements WorkspacePanel {
     }
 
     private void fill() {
-        title.unbind();
-        if (!reading()) {
-            checked.setContent(hypotheses().node());
-            title.bind(hypotheses().title());
-            return;
-        }
-        if (reports == null) daily.setContent(reports = new DailyArea(room, context, open));
-        title.set(PanelKind.INSIGHT.label());
+        if (!reading()) checked.setContent(hypotheses());
+        else if (reports == null) daily.setContent(reports = new DailyArea(room, context, open));
     }
 
-    private InsightPanel hypotheses() {
+    private HypothesesArea hypotheses() {
         if (hypotheses == null) {
             hypotheses = making.get();
             hypotheses.selectionChanged(selection);
         }
         return hypotheses;
-    }
-
-    private String last() {
-        try {
-            return memory.read().map(data -> data.path(TAB).asText("")).orElse("");
-        } catch (RuntimeException damaged) {
-            return "";
-        }
-    }
-
-    private void remember() {
-        ObjectNode data = VersionedJsonFile.mapper().createObjectNode().put(TAB, reading() ? "daily" : HYPOTHESES);
-        context.worker().execute(() -> {
-            try {
-                memory.write(data);
-            } catch (RuntimeException notNow) {
-                // The window then opens with the reports, as it does the first time.
-            }
-        });
     }
 
     @Override public Node node() {
@@ -164,7 +146,7 @@ final class AnalysisPanel implements WorkspacePanel {
 
     @Override public void refresh() {
         if (reading()) reports.refresh();
-        else hypotheses().refresh();
+        else hypotheses().enter();
     }
 
     @Override public void apply(PanelState state) {
@@ -177,6 +159,7 @@ final class AnalysisPanel implements WorkspacePanel {
 
     @Override public void close() {
         later.stop();
+        memory.wantedProperty().removeListener(wanted);
         if (room != null) room.wantedProperty().removeListener(wanted);
         if (reports != null) reports.close();
         if (hypotheses != null) hypotheses.close();

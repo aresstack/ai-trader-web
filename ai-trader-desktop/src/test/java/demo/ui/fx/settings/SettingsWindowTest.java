@@ -9,6 +9,7 @@ import com.aresstack.aitrader.analysis.reference.AnalysisLayer;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
 import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.analysts.RatingLimits;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.daily.DailySettings;
 import com.aresstack.aitrader.application.product.ProductReminders;
@@ -76,7 +77,7 @@ class SettingsWindowTest extends PagesOnScreen {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Firmen und Derivate", "Ton",
                 "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
@@ -93,7 +94,7 @@ class SettingsWindowTest extends PagesOnScreen {
         expected.put("venue", List.of("preferred-exchange", "chart-venue-preselect", "chart-exchanges"));
         expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-preferred", "trader-loss",
                 "trader-stake", "trader-rising", "trader-experience"));
-        expected.put("research", List.of("informer-days", "finder-defaults-none"));
+        expected.put("research", List.of("informer-days", "rating-months", "rating-forecasts", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
         expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
                 "notice-quiet-from", "notice-quiet-until", "product-expiry", "product-decay", "product-barrier", "product-report", "product-quotes"));
@@ -135,8 +136,8 @@ class SettingsWindowTest extends PagesOnScreen {
 
     @Test void everyPageScrollsVerticallyAndOnlyWhenTheWindowIsTooLow() throws Exception {
         SnapSettings.get().setDefault("grid-3x3", 3, 3, 4);
-        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("Emittent", "Morgan Stanley", "Restlaufzeit ab", "3 Monate",
-                "Basispreis ab", "100", "Basispreis bis", "200"));
+        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "4711", "STRIKE_ABS_FROM", "100"),
+                "Call · Basispreis 100–200 · 3 Monate bis 1 Jahr · Morgan Stanley");
         for (Rectangle2D screen : List.of(LARGE, SMALL)) {
             open(null, screen);
             assertTrue(stage().getWidth() <= screen.getWidth() && stage().getHeight() <= screen.getHeight(), "fits the screen");
@@ -156,7 +157,7 @@ class SettingsWindowTest extends PagesOnScreen {
         String profile = onFx(() -> stores.profiles.create("Trend", List.of()).id());
         TimeframePreferences layers = TimeframePreferences.defaults().withLayer(AnalysisLayer.FIGURES, false).withLayer(AnalysisLayer.EXTRA_AVERAGES, true);
         TimeframeSettings.get().update(layers);
-        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("Emittent", "Morgan Stanley"));
+        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "4711"), "Morgan Stanley");
         open(null, LARGE);
         choose("general");
         onFx(() -> {
@@ -220,6 +221,13 @@ class SettingsWindowTest extends PagesOnScreen {
         choose("research");
         onFx(() -> {
             this.<Spinner<Integer>>control("informer-days").getEditor().setText("30");
+            ComboBox<Integer> months = control("rating-months"), forecasts = control("rating-forecasts");
+            assertEquals("Älter als 6 Monate", months.getConverter().toString(months.getValue()), "half a year unless the user says otherwise");
+            assertEquals("Weniger als 10 Prognosen", forecasts.getConverter().toString(forecasts.getValue()));
+            assertEquals("Aus", months.getConverter().toString(months.getItems().getLast()));
+            months.setValue(12);
+            forecasts.setValue(0);
+            assertEquals(RatingLimits.USUAL, stores.ratings.weight().limits(), "kept only on saving");
             assertNull(find("finder-defaults-none"));
             Button remove = below(dialog.getDialogPane(), Button.class).stream().filter(button -> "Entfernen".equals(button.getText()))
                     .findFirst().orElseThrow();
@@ -310,6 +318,7 @@ class SettingsWindowTest extends PagesOnScreen {
         assertEquals(new ProductReminders(10, ProductReminders.USUAL.decay(), 0, ProductReminders.USUAL.reportDays(), false),
                 restarted.products.current().reminders());
         assertEquals(30, restarted.login.informerRefreshDays());
+        assertEquals(new RatingLimits(12, 0), restarted.ratings.weight().limits());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
         assertEquals(new BackgroundModel.Limits(true, 50), restarted.background.limits());

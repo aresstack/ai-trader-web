@@ -26,10 +26,7 @@ import java.util.regex.Pattern;
  */
 final class FormFiller {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    /** The number of products an issuer has, e.g. "BNP Paribas (190713)". */
-    private static final Pattern COUNT = Pattern.compile("\\s*\\([\\d.]+\\)\\s*$");
     private static final Pattern MONTHS = Pattern.compile("(\\d+)\\s*(monat|jahr)", Pattern.CASE_INSENSITIVE);
-    private static final String ISSUER = "ID_GROUP_ISSUER";
 
     private final FinderForm form;
     private final Map<String, String> values = new LinkedHashMap<>();
@@ -144,29 +141,17 @@ final class FormFiller {
      */
     boolean issuer(String issuer) {
         if (issuer == null || issuer.isBlank()) return true;
-        String wanted = issuer.strip().toLowerCase(Locale.ROOT);
-        return choose(ISSUER, List.of("emittent"), option -> {
-            String offered = issuerName(option.label()).toLowerCase(Locale.ROOT);
-            return !option.value().isBlank()
-                    && (option.value().equals(issuer.strip()) || offered.equals(wanted) || offered.startsWith(wanted + " ") || wanted.startsWith(offered + " "));
-        });
+        Optional<FinderOption> option = FormIssuers.option(form, issuer);
+        option.ifPresent(found -> put(FormIssuers.field(form).orElseThrow().name(), found.value()));
+        return option.isPresent();
     }
 
-    /** The issuers the form offers, without the numbers of products behind their names, by the provider's keys. */
-    Map<String, String> issuers() {
-        Map<String, String> issuers = new LinkedHashMap<>();
-        field(ISSUER, List.of("emittent"), FinderField.Type.CHOICE).stream().flatMap(field -> field.options().stream())
-                .filter(option -> !option.value().isBlank() && !issuerName(option.label()).isBlank())
-                .forEach(option -> issuers.put(option.value(), issuerName(option.label())));
-        return issuers;
-    }
-
-    static String issuerName(String label) {
-        return COUNT.matcher(label).replaceFirst("").strip();
+    private Optional<FinderField> field(String name, List<String> labels, FinderField.Type type) {
+        return field(form, name, labels, type);
     }
 
     /** By the known name; otherwise by a label that contains one of the words. */
-    private Optional<FinderField> field(String name, List<String> labels, FinderField.Type type) {
+    static Optional<FinderField> field(FinderForm form, String name, List<String> labels, FinderField.Type type) {
         Optional<FinderField> known = form.field(name).filter(field -> field.type() == type);
         if (known.isPresent()) return known;
         return form.fields().stream().filter(field -> field.type() == type)

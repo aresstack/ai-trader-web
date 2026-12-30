@@ -1,7 +1,11 @@
 package com.aresstack.aitrader.domain.ideas;
 
+import com.aresstack.aitrader.domain.evidence.TypicalWarrant;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
+
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * What became of the same rule in the past: every earlier day on which it gave a signal, either followed to its
@@ -18,9 +22,10 @@ import java.util.Objects;
  * @param days       trading days after which each case was looked at; 0 when it was followed to stop and target
  * @param securities how many securities the cases come from
  * @param rule       what was measured, in a few words, e.g. "Rücksetzer im Aufwärtstrend"
+ * @param warrant    what a {@link TypicalWarrant} on the share had brought instead; {@code null} when not calculated
  */
 public record TrackRecord(int cases, Integer hits, int gains, double mean, double error, Double usual, int days, int securities, LocalDate from,
-                          LocalDate to, String rule) {
+                          LocalDate to, String rule, WarrantOutcome warrant) {
     /** Below this number of cases no rate is stated. */
     public static final int ENOUGH = 30;
     /** That many standard errors leave one chance in twenty for luck. */
@@ -35,8 +40,18 @@ public record TrackRecord(int cases, Integer hits, int gains, double mean, doubl
         rule = rule == null ? "" : rule;
     }
 
+    /** About the share only. */
+    public TrackRecord(int cases, Integer hits, int gains, double mean, double error, Double usual, int days, int securities, LocalDate from, LocalDate to, String rule) {
+        this(cases, hits, gains, mean, error, usual, days, securities, from, to, rule, null);
+    }
+
     public boolean enough() {
         return cases >= ENOUGH;
+    }
+
+    /** What a warrant had brought, where there are enough cases for a statement about it. */
+    public Optional<WarrantOutcome> withWarrant() {
+        return enough() ? Optional.ofNullable(warrant).filter(one -> one.cases() >= ENOUGH) : Optional.empty();
     }
 
     /** Whether every case was followed until its stop or its target. */

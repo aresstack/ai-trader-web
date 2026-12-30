@@ -49,6 +49,7 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.StackPane;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
 import java.math.BigDecimal;
@@ -84,6 +85,8 @@ final class QuoteBench implements AutoCloseable {
     static final Listing XETRA = venue("ETR", "Demo Xetra", "EUR"), LOCAL = venue("STU", "Demo Stuttgart", "EUR"), ABROAD = venue("NYSE", "Demo New York", "USD");
 
     final Map<String, Consumer<MarketDataSnapshot>> feeds = new ConcurrentHashMap<>();
+    /** Where a security is traded, by its id; whatever is not named here is traded at all three. */
+    final Map<String, List<Listing>> venues = new ConcurrentHashMap<>();
     /** Who follows the order book of a venue, and whom to tell that it broke off. */
     final Map<String, Consumer<MarketDepthUpdate>> books = new ConcurrentHashMap<>();
     final Map<String, Consumer<Throwable>> breaks = new ConcurrentHashMap<>();
@@ -131,7 +134,7 @@ final class QuoteBench implements AutoCloseable {
             trades.put(listing.exchangeId(), asked);
             return () -> trades.remove(listing.exchangeId(), asked);
         };
-        MarketOverview overview = new MarketOverview(query -> List.of(SHARE), value -> List.of(XETRA, LOCAL, ABROAD), null, prices, List::of);
+        MarketOverview overview = new MarketOverview(query -> List.of(SHARE), value -> venues.getOrDefault(value.id(), List.of(XETRA, LOCAL, ABROAD)), null, prices, List::of);
         TradingDesk none = TradingDesk.unavailable();
         TradingDesk desk = new TradingDesk(new TradingEnvironment(TradingMode.DEMO, clock, Runnable::run), none.data(), costs, none.derivatives(), none.strategies(),
                 none.plans(), none.monitor(), none.history(), none.evaluation());
@@ -267,7 +270,8 @@ final class QuoteBench implements AutoCloseable {
     }
 
     String text(String selector) {
-        return panel.node().lookup(selector) instanceof Labeled label && shown(label) ? label.getText() : "";
+        Node found = panel.node().lookup(selector);
+        return found == null || !shown(found) ? "" : found instanceof Labeled label ? label.getText() : found instanceof Text words ? words.getText() : "";
     }
 
     /** What stands there instead of the content. */

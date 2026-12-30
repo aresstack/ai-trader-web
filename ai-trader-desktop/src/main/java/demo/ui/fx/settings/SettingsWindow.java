@@ -1,6 +1,7 @@
 package demo.ui.fx.settings;
 
 import demo.ui.fx.present.GuidedWindow;
+import demo.ui.fx.ui.Dialogs;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Bounds;
@@ -67,7 +68,7 @@ public final class SettingsWindow {
             open.comeBack(place, true);
             return;
         }
-        View view = new View(owner, pages.get(), PagesDialog.screen(owner), place, false);
+        View view = new View(owner, pages.get(), Dialogs.screen(owner), place, false);
         view.dialog.showAndWait();
         view.after.run();
     }
@@ -80,7 +81,7 @@ public final class SettingsWindow {
      */
     void beside(Window owner, String place, Bounds talk) {
         if (open != null) open.comeBack(place, false);
-        else new View(owner, pages.get(), PagesDialog.screen(owner), place, true).appear(owner, talk);
+        else new View(owner, pages.get(), Dialogs.screen(owner), place, true).appear(owner, talk);
     }
 
     /** The window on the screen; empty while there is none. */

@@ -129,9 +129,14 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`demo.ui.fx.setup.access.AccessHint`**: der eine Satz, wenn dem Fenster ein Zugang fehlt, mit dem Klick, der hilft:
   `AccessHint.of("comdirect", "Der Screener sucht bei comdirect.").then(this::refresh)`
   ([Zugänge](../zugangsdaten.md)). Kein Fenster baut einen eigenen Anmeldeknopf oder Schlüsseldialog.
+- **`demo.ui.fx.setup.report.Confidential`**: `Confidential.mark(balance)` an allem, was nur den Nutzer angeht (Guthaben, eigener
+  Gewinn, Notizen, selbst gewählte Namen). In den Bildern von [„Etwas stimmt nicht“](problembericht.md) ist es dann abgedeckt.
+  Fenster über das eigene Geld müssen nichts sagen, dort ist jede Zahl abgedeckt.
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon der [Trading-Schule](trading-schule.md); ruht die Maus auf dem Feld, zeigt eine kleine Karte
   sie, und „Mehr“ darin öffnet den ganzen Eintrag. Spaltentitel (`TableColumns`), die das Lexikon kennt, tun das von selbst.
+  In einer Liste steht mit `Terms.explain(eintrag, "Doppelboden", liste)` die Karte daneben und verdeckt keinen anderen Eintrag.
+  Wo nur ein Zeichen Platz hat, führt `Terms.question("Doppelboden")` als „Was ist das?“ im Rechtsklick-Menü zum Eintrag.
 - **Hilfe zum Fenster**: „Hilfe“ im Menü „…“ und F1 bekommt jedes Fenster ohne eigenen Code. Was dort steht, kommt aus
   `resources/school/windows.json` (Zweck, passende Lektion, Begriffe) und den Anleitungen unter `resources/school/howto`.
 - **`application.trader.TraderProfiles`** („Mein Handel“): was der Nutzer handelt, einmal gesagt und überall gültig:

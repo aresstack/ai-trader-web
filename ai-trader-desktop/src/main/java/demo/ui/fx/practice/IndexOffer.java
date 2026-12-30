@@ -65,9 +65,14 @@ public final class IndexOffer extends VBox {
         Button button = new Button(kind.label());
         button.setId("order-index-" + kind.id());
         button.setTooltip(new Tooltip(kind.label() + " auf " + index.name() + " suchen"));
-        button.setOnAction(event -> workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).thenAccept(selected -> {
-            if (selected.ok()) workspace.execute(WorkspaceCommand.OpenPanel.of(kind));
-        }));
+        button.setOnAction(event -> search(workspace, kind, index, listing));
         return button;
+    }
+
+    /** Opens the search for this kind of product on a security. */
+    static void search(FxWorkspace workspace, PanelKind kind, Instrument underlying, Listing listing) {
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, underlying, listing)).thenAccept(selected -> {
+            if (selected.ok()) workspace.execute(WorkspaceCommand.OpenPanel.of(kind));
+        });
     }
 }

@@ -4,12 +4,17 @@ import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -23,6 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /** Invented shares, prices and sources for the tests of the ideas. */
 public final class IdeaFixtures {
@@ -65,7 +72,7 @@ public final class IdeaFixtures {
         return bars;
     }
 
-    static IdeaReason reason(String source, ReasonOrigin origin, String text, int points) {
+    public static IdeaReason reason(String source, ReasonOrigin origin, String text, int points) {
         return new IdeaReason(source, origin, text, "Tageskurse", points);
     }
 
@@ -111,13 +118,13 @@ public final class IdeaFixtures {
     }
 
     /** Markets held in memory; bars can be changed between two runs. */
-    static class Markets implements IdeaMarkets {
-        final Map<String, List<DailyBar>> bars = new HashMap<>();
+    public static class Markets implements IdeaMarkets {
+        public final Map<String, List<DailyBar>> bars = new HashMap<>();
         final Map<String, IdeaSecurity> securities = new LinkedHashMap<>();
-        List<DailyBar> index = List.of();
+        public List<DailyBar> index = List.of();
         double turnoverFactor = 1;
 
-        Markets with(IdeaSecurity security, List<DailyBar> days) {
+        public Markets with(IdeaSecurity security, List<DailyBar> days) {
             securities.put(security.key(), security);
             bars.put(security.key(), days);
             return this;
@@ -138,6 +145,23 @@ public final class IdeaFixtures {
         @Override public List<DailyBar> index(String homeMarket) {
             return index;
         }
+    }
+
+    /** The typical product of a kind as if somebody issued it: Demobank. */
+    public static IdeaProduct issued(TraderProfile.Product kind, TypicalProducts.Need need, String wkn) {
+        IdeaProduct typical = TypicalProducts.of(kind, need).orElseThrow();
+        DerivativeTerms terms = typical.terms();
+        DerivativeTerms real = new DerivativeTerms(new InstrumentRef("", wkn, "XX0000" + wkn, "Demo " + wkn), terms.type(), terms.underlying(), terms.underlyingCurrency(),
+                terms.settlementCurrency(), terms.strike(), terms.cap(), terms.barrier(), terms.ratio(), terms.valuationDate(), terms.maturity(), null, false, false, "Demobank",
+                Set.of(), "Demo", null, terms.certificate());
+        return new IdeaProduct(kind, real, typical.euros(), typical.volatility(), typical.rate(), typical.day(), typical.share(), typical.price(), typical.spread(), typical.until(),
+                0, 0).aimedAt(need.levels());
+    }
+
+    /** A share that usually fluctuated so much during the last twelve months, as a fraction a year; at its wildest a fifth more. */
+    public static VolatilityProfile usually(double fluctuation) {
+        return new VolatilityProfile("XX000000000A", TODAY, Stream.of(20, 60, 120).map(sessions -> new VolatilityProfile.Span(sessions, fluctuation * 1.1,
+                fluctuation * 0.8, fluctuation, fluctuation * 1.2, 0.7, 230)).toList());
     }
 
     /** Lets everything run. */

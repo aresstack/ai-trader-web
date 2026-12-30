@@ -9,18 +9,23 @@ import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
+import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.EVENING;
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.TODAY;
@@ -45,6 +50,8 @@ class IdeaToolsTest {
     private final List<HeldPosition> held = new ArrayList<>();
     private final List<String> opened = new ArrayList<>();
     private String viewed = "", pending = "";
+    private IdeaFacts facts = IdeaFacts.none();
+    private IdeaProducts products = IdeaProducts.none();
     private IdeaDebates debates;
     private TradeIdeas ideas;
 
@@ -84,9 +91,9 @@ class IdeaToolsTest {
 
     /** A is proposed, B risks too much for its chance, C catches nobody's eye. */
     private DeskToolbox toolbox(List<Candidate> found) {
-        ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT,
+        ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, facts, IdeaPlanner.none(), IdeaFixtures.PATIENT,
                 List.of(source("kurs", IdeaSource.Stage.WIDE, found), source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", A, ReasonOrigin.SECTOR, 12)))),
-                IdeaProducts.none(), () -> IdeaPreferences.of(List.of("demo")), () -> held, id -> id.equals("regeln") ? "Regeln" : "Handel"));
+                products, () -> IdeaPreferences.of(List.of("demo")), () -> held, id -> id.substring(0, 1).toUpperCase(Locale.GERMAN) + id.substring(1)));
         DeskToolbox toolbox = new DeskToolbox();
         debates = new IdeaDebates(ideas, store, (brief, material) -> "DAFÜR\nDer Trend hält.\nDAGEGEN\nUnter 95 € war die Idee falsch.", at(EVENING), ZoneId.of("Europe/Berlin"));
         IdeaTools.register(toolbox, ideas, debates, new Desk(), at(EVENING), ZoneId.of("Europe/Berlin"));
@@ -158,6 +165,23 @@ class IdeaToolsTest {
 
         viewed = "";
         assertTrue(assertThrows(IllegalArgumentException.class, () -> call(toolbox, "ideas_explain", Map.of())).getMessage().contains("Im Fenster ist keine gewählt"));
+    }
+
+    @Test void aDearWarrantIsCalledDearWithWhatIsLeftOfIt() throws Exception {
+        PriceLevels levels = PriceLevels.of(100, 95, 112);
+        TypicalProducts.Need need = new TypicalProducts.Need(levels, "EUR", TODAY, TODAY.plusDays(42), 0.5, 1.0, 0.02);
+        IdeaProduct dear = IdeaFixtures.issued(TraderProfile.Product.WARRANT, need, "DEMO07");
+        products = (kind, wanted) -> wanted.stream().map(one -> Optional.of(dear)).toList();
+        facts = new IdeaFacts() {
+            @Override public Optional<VolatilityProfile> fluctuation(IdeaSecurity security) {
+                return Optional.of(IdeaFixtures.usually(0.3));
+            }
+        };
+        DeskToolbox toolbox = toolbox();
+        String left = " Teuer bewertet: Wird die Aktie ruhiger, sind es am Ziel statt ";
+
+        says(call(toolbox, "ideas_today", Map.of()), "Als Optionsschein: Call", left);
+        says(call(toolbox, "ideas_explain", Map.of("idea", "DEMA")), "WKN DEMO07, Demobank", left, "Im Preis stecken 50 % Schwankung im Jahr.");
     }
 
     @Test void aShareWithoutAnIdeaIsExplainedToo() throws Exception {
@@ -273,14 +297,37 @@ class IdeaToolsTest {
         assertFalse(call(toolbox, "ideas_today", Map.of()).contains("1. Demo A AG"));
     }
 
+    @Test void theAdvisorsKnowWhoLeadsAndWhatEachOfThemBought() throws Exception {
+        IdeaEntry won = IdeaEntry.open(idea("old", A, EVENING.minus(Duration.ofDays(60)), TODAY.minusDays(60), Horizon.WEEKS));
+        store.add(won.with(new IdeaOutcome(IdeaOutcome.State.TARGET, TODAY.minusDays(40), d(112), 12, 11.5, 1.0, 12)));
+        DeskToolbox toolbox = toolbox(List.of());
+
+        String all = call(toolbox, "ideas_depots", Map.of());
+        says(all, "Übungsdepots der Berater seit dem 9. Januar. Jeder Berater legt 10.000 € Spielgeld an.", "Eine Order gibt es dafür nie.",
+                "Handel: 10.220 €, +2,2 %. Keine Position, 1 Verkauf, 1 mit Gewinn.", "Politik: 10.000 €, 0,0 %. Noch kein Kauf.", "Unter 15 Verkäufen sagt ein Vorsprung noch wenig");
+        assertTrue(all.indexOf("Handel: ") < all.indexOf("Politik: "), "the best first: " + all);
+        assertEquals(List.of(), opened, "nobody asked to see it");
+
+        String one = call(toolbox, "ideas_depots", Map.of("advisor", "Handelsberater", "show", true));
+        says(one, "So kauft dieser Berater: Ich kaufe, was im Chart überzeugt.", "Zuletzt verkauft:\n- Demo A AG (Aktie), Ziel erreicht nach 12 Handelstagen, +220 € (+11 %). Grund: ",
+                "Am meisten brachte Demo A AG, +220 €.");
+        assertFalse(one.contains("Politik: "), one);
+        call(toolbox, "ideas_depots", Map.of("show", true));
+        assertEquals(List.of("depot:handel", "depot:"), opened, "the depot in question, else the one in the lead");
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> call(toolbox, "ideas_depots", Map.of("advisor", "Regeln"))).getMessage()
+                .endsWith("Es gibt die Depots von: forschung, handel, politik."));
+    }
+
     @Test void theUsersWordsOpenTheTools() {
         ToolTopic topic = toolbox(List.of()).topics().get(0);
 
         assertEquals("ideas", topic.id());
         for (String question : List.of("Was könnte ich heute kaufen?", "Soll ich meine Position halten?", "Was spricht gegen diese Idee?", "Schlag mir etwas vor",
-                "Wie waren deine letzten Vorschläge?")) {
+                "Wie waren deine letzten Vorschläge?", "Wer von euch liegt vorn?", "Was hast du in deinem Depot?", "Welchem Berater kann ich trauen?")) {
             assertTrue(topic.meant(question) > 0, question);
         }
-        assertEquals(0, topic.meant("Welche Aktien sind im DAX enthalten?"));
+        for (String question : List.of("Welche Aktien sind im DAX enthalten?", "Was sagt das Verbrauchervertrauen aus?", "Wie viel ist mein Depot wert?")) {
+            assertEquals(0, topic.meant(question), question);
+        }
     }
 }

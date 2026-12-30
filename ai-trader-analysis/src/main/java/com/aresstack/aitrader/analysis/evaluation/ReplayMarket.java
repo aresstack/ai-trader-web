@@ -307,7 +307,7 @@ final class ReplayMarket {
         if (price.scale() < 0) price = price.setScale(0);
         boolean exact = kind == (side == OrderDraft.Side.BUY ? StrategySpec.PriceKind.ASK : StrategySpec.PriceKind.BID);
         List<Finding> findings = exact ? List.of() : List.of(Finding.info(PRICE_FROM_BAR, "Eröffnungskurs der Folgekerze statt "
-                + (side == OrderDraft.Side.BUY ? "Brief" : "Geld") + "kurs; der Spread ist nur über die Slippage abgebildet."));
+                + (side == OrderDraft.Side.BUY ? "Brief" : "Geld") + "kurs; die Spanne ist nur über die Slippage abgebildet."));
         return new VirtualFill(id, side, intent, VirtualFill.Certainty.FILLED, quantity, price, bar.time(), fee, findings);
     }
 

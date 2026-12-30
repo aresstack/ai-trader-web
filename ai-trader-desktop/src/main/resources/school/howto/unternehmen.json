@@ -30,9 +30,20 @@
     "steps": [
       {"say": "Hier steht zu jeder gefallenen Aktie der Grund, und ein Klick darauf zeigt die Meldung dazu.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
       {"say": "Fallen alle, liegt es nicht an der Firma. Das siehst du hier.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
-      {"say": "Und wenn du selbst nachlesen willst: Die Nachrichten zu genau dieser Aktie stehen hier.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]}
+      {"say": "Und wenn du selbst nachlesen willst: Die Nachrichten zu genau dieser Aktie stehen hier.", "do": [{"open": {"window": "news", "instrument": "aktie"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
+  },
+  {
+    "id": "kurs-nach-meldung",
+    "question": "Was hat der Kurs aus einer Meldung gemacht?",
+    "also": ["Kurs nach den Zahlen", "Reaktion auf Nachrichten", "hat die Meldung etwas bewirkt", "Prozentzahl in den Nachrichten", "warum steht bei der Meldung S&P 500"],
+    "window": "news",
+    "answer": "Rechts in jeder Zeile steht, wie weit die Aktie am ersten Handelstag nach der Meldung gelaufen ist. Im Artikel siehst du auch die erste Stunde, alles seitdem und eine kleine Kurslinie. Der Strich darin ist der Zeitpunkt der Meldung.\nGeht es um keine Firma, etwa bei Zinsen oder Zöllen, steht dort der Leitindex des Landes.",
+    "steps": [
+      {"say": "Hier steht rechts die Veränderung. Klick eine Meldung an, dann zeigt der Artikel den Verlauf, bei einem Optionsschein für den Schein und für die Aktie.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
+    ],
+    "lesson": "nachrichten/erwartung-zaehlt"
   },
   {
     "id": "meldung-pruefen",
@@ -84,7 +95,7 @@
     "question": "Kaufen die Chefs ihre eigene Aktie?",
     "also": ["Insiderkäufe", "Vorstand kauft Aktien", "Directors Dealings", "Form 4", "wer verkauft"],
     "window": "insider_trades",
-    "answer": "Das Fenster „Insidergeschäfte“ zeigt gemeldete Käufe und Verkäufe. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\n„Zuteilung“ und „Optionsausübung“ sind Teil des Gehalts und sagen fast nichts.",
+    "answer": "Das Fenster „Insidergeschäfte“ zeigt gemeldete Käufe und Verkäufe. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\n„Zuteilung“ und „Optionsausübung“ sind Teil des Gehalts und sagen fast nichts.\nAuf den nächsten Kauf musst du nicht lauern: Unter „Kursalarme“ meldet sich dafür auch ein Alarm.",
     "steps": [
       {"say": "Achte auf die Spalte mit der Art: Ein echter Kauf mit eigenem Geld ist das stärkste Zeichen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
     ],
@@ -97,7 +108,7 @@
     "window": "insider_trades",
     "answer": "Meistens hat in der Zeit einfach niemand gehandelt. Stell den Zeitraum auf ein Jahr.\nDie Daten kommen von der US-Börsenaufsicht, für viele deutsche Aktien gibt es dort nichts.",
     "steps": [
-      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum der Transaktionstage", "value": "1 Jahr"}}]}
+      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum der Transaktionstage", "value": "1 Jahr"}}, {"point": {"window": "insider_trades", "target": "Zeitraum der Transaktionstage"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -119,7 +130,7 @@
     "window": "company",
     "answer": "Öffne „Unternehmen“ und dort „Bilanz“. Umsatz und Jahresüberschuss stehen nach Jahren nebeneinander.\nTeil den Gewinn durch den Umsatz, dann hast du die Marge.",
     "steps": [
-      {"say": "In der Bilanz stehen Umsatz und Gewinn.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+      {"say": "In der Bilanz stehen Umsatz und Gewinn nach Jahren.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Umsatz"}}]}
     ],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -128,10 +139,10 @@
     "question": "Wo finde ich das KGV?",
     "also": ["ist die Aktie teuer", "Bewertung der Aktie", "Kurs-Gewinn-Verhältnis", "günstig oder teuer"],
     "window": "company",
-    "answer": "Im „Aktienüberblick“ sagt dir die Karte „Teuer oder günstig?“, ob die Aktie mehr kostet als früher und mehr als ähnliche Firmen. Die Zahl selbst steht im Tooltip und im Fenster „Unternehmen“.\nWie sich das KGV über die Jahre verändert hat, zeigt der Kennzahlen-Chart.",
+    "answer": "Im „Aktienüberblick“ sagt dir die Karte „Teuer oder günstig?“, ob die Aktie mehr kostet als früher und mehr als ähnliche Firmen. Die Zahl selbst steht im Tooltip und im Fenster „Unternehmen“ unter „Bilanz“.\nEin Klick auf die Zeile KGV zeigt dort, wie es sich über die Jahre verändert hat.",
     "steps": [
       {"say": "Diese Karte vergleicht die Aktie mit ihrer eigenen Vergangenheit und mit ähnlichen Firmen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Teuer oder günstig?"}}]},
-      {"say": "Im Kennzahlen-Chart siehst du die Entwicklung über die Jahre.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+      {"say": "Und hier siehst du, wie sich die Zahl über die Jahre verändert hat.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "KGV"}}]}
     ],
     "lesson": "unternehmen/kgv"
   },
@@ -142,7 +153,7 @@
     "window": "company",
     "answer": "Klick im Fenster „Unternehmen“ auf „Dividende“. Dort stehen Betrag und Rendite für jedes Jahr.\nEine auffällig hohe Rendite kommt oft nur vom gefallenen Kurs.",
     "steps": [
-      {"say": "Unter Dividende stehen die Beträge der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Dividende", "value": "an"}}]}
+      {"say": "Ein Klick darauf, und du siehst Betrag und Rendite der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Dividende"}}, {"point": {"window": "company", "target": "Dividende"}}]}
     ],
     "lesson": "unternehmen/wachstum-oder-dividende"
   },
@@ -151,7 +162,7 @@
     "question": "Was sagen die Analysten?",
     "also": ["Kursziel", "kaufen oder verkaufen", "Analystenmeinung", "Empfehlung", "Konsens"],
     "window": "analysts",
-    "answer": "Das Fenster „Analysten“ listet Empfehlungen und Kursziele mit Datum auf, dazu den Durchschnitt.\nWichtiger als der Durchschnitt ist, ob in letzter Zeit viele ihr Ziel gesenkt oder angehoben haben.",
+    "answer": "Im Fenster „Unternehmen“ steht unter „Analysten“, wer zum Kaufen, Halten oder Verkaufen rät und bis zu welchem Kurs. Ein Klick auf eine Zeile zeigt die Begründung.\nWichtiger als eine einzelne Meinung ist, ob zuletzt viele ihr Ziel gesenkt oder angehoben haben. Das zeigt der kleine Pfeil neben dem Kursziel.",
     "steps": [
       {"say": "Schau zuerst auf das Datum. Eine Meinung von vor einem halben Jahr zählt nicht mehr viel.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Datum"}}]}
     ],
@@ -173,9 +184,31 @@
     "question": "Wie erkenne ich, dass Analysten ihre Meinung ändern?",
     "also": ["Hochstufung", "Abstufung", "Upgrade", "Kursziel gesenkt"],
     "window": "analysts",
-    "answer": "In der Spalte „Vorher“ steht, was dasselbe Haus zuletzt gesagt hat. Steht dort etwas anderes als unter „Bewertung“, hat es seine Meinung geändert.\nMehrere Änderungen in dieselbe Richtung innerhalb weniger Tage sind mehr wert als jede einzelne Empfehlung.",
+    "answer": "Neben dem Kursziel steht ein kleiner Pfeil: nach oben, wenn das Haus sein Ziel angehoben hat, nach unten, wenn es gesenkt wurde. Klick auf die Zeile, dann liest du auch, wozu es vorher geraten hat.\nMehrere Änderungen in dieselbe Richtung innerhalb weniger Tage sind mehr wert als jede einzelne Empfehlung.",
     "steps": [
-      {"say": "Vergleich diese Spalte mit der Bewertung daneben.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Vorher"}}]}
+      {"say": "Achte auf den kleinen Pfeil neben dem Kursziel. Er zeigt, ob das Haus sein Ziel angehoben oder gesenkt hat.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Kursziel"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "analysten-trefferquote",
+    "question": "Welcher Analyst liegt am häufigsten richtig?",
+    "also": ["Trefferquote", "Analysten sortieren", "bester Analyst", "wie gut sind Analysten", "Analystentabelle sortieren"],
+    "window": "analysts",
+    "answer": "In der Spalte „Trefferquote“ steht, wie viele Prognosen eines Hauses eingetroffen sind, daneben klein, wie viele gezählt wurden. Ein Klick auf den Namen der Spalte sortiert danach.\nIst das Fenster schmal, wählst du die Reihenfolge im Menü über der Liste.",
+    "steps": [
+      {"say": "Klick auf diesen Spaltennamen, dann steht das Haus mit der besten Quote oben.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Trefferquote"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "blasse-bewertungen",
+    "question": "Warum sind manche Bewertungen blasser?",
+    "also": ["graue Zeilen bei Analysten", "ausgegraute Bewertung", "alte Bewertung", "Grenze für alte Bewertungen einstellen"],
+    "window": "analysts",
+    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Firmen und Derivate“ ein. Beides lässt sich auch ausschalten.",
+    "steps": [
+      {"say": "Hinter den drei Punkten führt „Blasse Zeilen einstellen“ direkt zu den Einstellungen.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Optionen > Blasse Zeilen einstellen …"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -184,9 +217,9 @@
     "question": "Wie sehe ich, ob eine Firma wächst?",
     "also": ["Umsatz über die Jahre", "wächst der Gewinn", "Firma im Zeitverlauf", "Wachstum"],
     "window": "fundamental_chart",
-    "answer": "Öffne den Kennzahlen-Chart und wähl unter „Kennzahlen“ Umsatz und Ergebnis je Aktie.\nBalken mit Schätzungen sind gekennzeichnet. Verlass dich auf die gemessenen Jahre.",
+    "answer": "Öffne „Unternehmen“ und dort „Kennzahlen“. Unter den Kursen zeichnet ein Chart Umsatz und Gewinn Jahr für Jahr, über „Zahlen wählen“ suchst du dir andere aus.\nGestrichelte Balken sind Schätzungen. Verlass dich auf die gemeldeten Jahre.",
     "steps": [
-      {"say": "Such dir hier aus, welche Zahlen du über die Jahre sehen willst.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+      {"say": "Such dir hier aus, welche Zahlen du über die Jahre sehen willst.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Zahlen wählen"}}]}
     ],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -195,9 +228,9 @@
     "question": "Wie vergleiche ich den Kurs mit dem Gewinn?",
     "also": ["Kurs und Gewinn zusammen", "läuft der Kurs voraus", "KGV über die Jahre"],
     "window": "fundamental_chart",
-    "answer": "Wähl im Kennzahlen-Chart das KGV. Steigt die Linie, ist der Kurs schneller gewachsen als der Gewinn.\nDas kann gut gehen, solange der Gewinn nachkommt.",
+    "answer": "Öffne „Unternehmen“, dort „Kennzahlen“, und hol dir über „Zahlen wählen“ das KGV in den Chart. Werden die Balken höher, ist der Kurs schneller gewachsen als der Gewinn.\nDas kann gut gehen, solange der Gewinn nachkommt.",
     "steps": [
-      {"say": "Das KGV steht im Menü unter Bewertung.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+      {"say": "Das KGV steht in diesem Menü. Der Kurs wird darüber gezeichnet.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Zahlen wählen"}}]}
     ],
     "lesson": "unternehmen/kgv"
   },
@@ -205,10 +238,10 @@
     "id": "kennzahlen-neu-laden",
     "question": "Warum fehlen Kennzahlen oder sind sie alt?",
     "also": ["Kennzahlen aktualisieren", "keine Daten", "alte Zahlen", "neu lesen"],
-    "window": "fundamental_chart",
-    "answer": "Klick auf „Vom Comdirect Informer neu lesen“. Manche Zahlen gibt es nur mit Anmeldung, und bei Fonds oder Optionsscheinen gibt es keine.\nIn der Fußzeile steht, von wann die Angaben sind.",
+    "window": "company",
+    "answer": "Klick oben am Fenster auf den runden Pfeil. In einem schmalen Fenster steht er im Menü mit den drei Punkten.\nManche Zahlen gibt es nur mit Anmeldung, und ein Index oder ein Fonds hat keine Bilanz. Ganz unten im Fenster steht, von wann die Angaben sind.",
     "steps": [
-      {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Vom Comdirect Informer neu lesen"}}]}
+      {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "company"}}, {"point": {"window": "company", "target": "Aktualisieren"}}]}
     ],
     "lesson": "unternehmen/quartalsbericht"
   },
@@ -266,19 +299,20 @@
     "window": "stock_briefing",
     "answer": "Drei Warnzeichen: Der Umsatz schrumpft seit Jahren, die Schulden wachsen, und die Dividende ist höher als der Gewinn.\nTreffen zwei davon zu, lass die Finger davon, egal wie günstig das KGV aussieht.",
     "steps": [
-      {"say": "Fang hier an: Was tut die Firma, und was ist zuletzt passiert?", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}]},
-      {"say": "Danach die Bilanz: Umsatz, Schulden und Dividende über mehrere Jahre.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+      {"say": "Fang mit dem Geschäft an: Wächst es noch, oder schrumpft es schon?", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Läuft das Geschäft?"}}]},
+      {"say": "Danach die Bilanz: Umsatz, Schulden und Dividende über mehrere Jahre.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Umsatz"}}]}
     ],
     "lesson": "unternehmen/falle-erkennen"
   },
   {
     "id": "firmen-vergleichen",
     "question": "Wie vergleiche ich zwei Firmen?",
-    "also": ["Konkurrenten vergleichen", "welche Aktie ist besser", "zwei Aktien nebeneinander"],
+    "also": ["Konkurrenten vergleichen", "welche Aktie ist besser", "zwei Aktien nebeneinander", "ähnliche Firmen"],
     "window": "company",
-    "answer": "Vergleich nur Firmen, die dasselbe tun. Nimm vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.\nZwei Fenster „Unternehmen“ nebeneinander gehen auch: Gib dem zweiten über die drei Punkte ein eigenes Instrument.",
+    "answer": "Vergleich nur Firmen, die dasselbe tun. Im „Aktienüberblick“ stehen unter „Ähnliche Werte“ schon ein paar passende, mit ihren Zahlen daneben.\nNimm für den genauen Vergleich vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.",
     "steps": [
-      {"say": "Such dir vier Zahlen aus und schreib sie für beide Firmen nebeneinander.", "do": [{"open": {"window": "company", "instrument": "aktie"}}]}
+      {"say": "Hier stehen Firmen, die ihr ähnlich sind.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Ähnliche Werte"}}]},
+      {"say": "Und hier stehen die genauen Zahlen einer Firma. Für die zweite öffnest du das Fenster noch einmal und tippst hinter diesem Kürzel ihren Namen ein.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Wertpapier"}}]}
     ],
     "lesson": "unternehmen/firmen-vergleichen"
   },
@@ -309,9 +343,11 @@
     "question": "Welcher Berater ist wofür da?",
     "also": ["Handelsberater", "Politikberater", "Forschungsberater", "anderen Berater wählen"],
     "window": "assistant",
-    "answer": "Der Handelsberater hilft bei Kauf, Verkauf und Produkten, der Politikberater bei Nachrichten und Weltgeschehen, der Forschungsberater rechnet Vermutungen nach.\nWählst du den falschen, ist das nicht schlimm. Er antwortet trotzdem.",
+    "answer": "Der Handelsberater hilft bei Kauf, Verkauf und Produkten, der Politikberater bei Nachrichten und Weltgeschehen, der Forschungsberater rechnet Vermutungen nach. Du wechselst mit einem Klick auf sein Bild.\nWählst du den falschen, ist das nicht schlimm. Er antwortet trotzdem.",
     "steps": [
-      {"say": "Hier wechselst du zwischen den dreien.", "do": [{"open": {"window": "assistant"}}]}
+      {"say": "Mit dem Handelsberater sprichst du über Kauf, Verkauf und Produkte.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Handelsberater"}}]},
+      {"say": "Der Politikberater kennt die Nachrichten und das Weltgeschehen.", "do": [{"point": {"window": "assistant", "target": "Politikberater"}}]},
+      {"say": "Und der Forschungsberater rechnet nach, ob eine Vermutung stimmt.", "do": [{"point": {"window": "assistant", "target": "Forschungsberater"}}]}
     ],
     "lesson": "programm/berater"
   },
@@ -331,7 +367,7 @@
     "question": "Wie höre ich mir den Bericht des Tages an?",
     "also": ["Tagesbericht vorlesen", "Morgenbericht anhören", "Abendbericht lesen", "Wochenbericht", "was war heute los"],
     "window": "insight",
-    "answer": "Am schnellsten auf der Seite „Heute“ mit einem Klick auf „Vorlesen“. Zum Mitlesen öffnest du „Investmentanalyse“: Unter „Tagesberichte“ steht der Bericht, der gerade passt.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
+    "answer": "Öffne „Investmentanalyse“. Unter „Tagesberichte“ steht der Bericht, der gerade passt: am Morgen, vor New York, am Abend oder über die Woche.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
     "steps": [
       {"say": "Hier startest du das Vorlesen, und derselbe Knopf hält es wieder an.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Vorlesen"}}]}
     ],
@@ -362,35 +398,46 @@
   {
     "id": "vermutung-verfolgen",
     "question": "Wie verfolge ich eine Vermutung über mehrere Wochen?",
-    "also": ["Hypothese anlegen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
+    "also": ["Hypothese anlegen", "Vermutung aufstellen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
     "window": "insight",
-    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und leg mit dem Plus eine an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
+    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und klick auf „Neu“. Schreib auf, was du vermutest, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“, und such die Aktien dazu mit ihrem Namen.\nAb diesem Tag misst das Programm die Kurse und sammelt, was dafür und was dagegen spricht. Das kostet nichts.",
     "steps": [
-      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
+      {"say": "Mit diesem Knopf stellst du eine Vermutung auf. Darunter stehen alle, die du schon hast.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Neu"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
   {
     "id": "analyse-aktualisieren",
-    "question": "Wie bringe ich eine Investmentanalyse auf den neuesten Stand?",
-    "also": ["Bericht neu rechnen", "Analyse aktualisieren", "stündlich aktualisieren", "alter Bericht"],
+    "question": "Wie bringe ich eine Hypothese auf den neuesten Stand?",
+    "also": ["Bericht neu rechnen", "Analyse aktualisieren", "stündlich aktualisieren", "alter Bericht", "was kostet eine Einschätzung"],
     "window": "insight",
-    "answer": "Wähl die Hypothese aus und klick auf den runden Pfeil. Mit „Stündlich aktualisieren“ geschieht das von allein, solange das Programm läuft.",
+    "answer": "Sobald du sie anklickst, rechnet das Programm nach, was veraltet ist. Hinter dem runden Pfeil fragst du auch deine Berater nach ihrer Einschätzung, der Preis steht gleich dabei.\nMit „Stündlich aktualisieren“ im Menü mit den drei Punkten geschieht das Rechnen von allein, und du bekommst eine Meldung, wenn eintritt, was deine Vermutung widerlegt.",
     "steps": [
-      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
+      {"say": "Mit diesem Haken bleiben alle Hypothesen von allein aktuell. Das kostet nichts.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
   {
     "id": "analyse-lesen",
-    "question": "Wie lese ich einen Bericht der Investmentanalyse?",
-    "also": ["Datenstand", "was bedeutet der Bericht", "spricht dafür und dagegen"],
+    "question": "Woran sehe ich, ob meine Vermutung stimmt?",
+    "also": ["Hypothese lesen", "Investmentanalyse lesen", "was bedeutet der Bericht", "spricht dafür und dagegen", "Hypothese widerlegt"],
     "window": "insight",
-    "answer": "Lies zuerst, was gegen deine Vermutung spricht, und danach erst den Rest. In der Spalte „Datenstand“ steht, wie frisch die Zahlen sind.",
+    "answer": "Oben stehen die Kurse seit dem Tag, an dem du sie aufgestellt hast, darunter was dafür und was dagegen spricht. Lies zuerst, was dagegen spricht.\nUnter „Widerlegt, wenn“ siehst du, ob schon eingetreten ist, was du selbst als Gegenbeweis festgelegt hast.",
     "steps": [
-      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
+      {"say": "Hier steht, was deine Vermutung widerlegen würde und ob es schon eingetreten ist.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Widerlegt, wenn"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "id": "schein-zur-vermutung",
+    "question": "Wie komme ich von einer Vermutung zu einem Optionsschein?",
+    "also": ["Optionsschein zur Hypothese", "Schein zu einer Idee", "auf eine Vermutung setzen"],
+    "window": "insight",
+    "answer": "Öffne deine Hypothese. Neben jedem Kurs sitzt ein Knopf, der Optionsscheine sucht.\nRichtung und Zeit sind dann schon eingestellt: fallende Kurse, wenn du fallende erwartest, und so lange, wie deine Vermutung noch läuft.",
+    "steps": [
+      {"say": "Rechts neben jedem Kurs sitzt der Knopf, der passende Optionsscheine sucht.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Kurse seit dem"}}]}
+    ],
+    "lesson": "derivate/optionsschein-auswaehlen"
   },
   {
     "id": "etwas-aufmalen",
@@ -410,7 +457,7 @@
     "window": "whiteboard",
     "answer": "Im Menü mit den drei Punkten stehen „Als SVG speichern …“ und „Als SVG kopieren“. So kannst du sie in ein anderes Programm mitnehmen.",
     "steps": [
-      {"say": "Das Menü sitzt oben rechts am Fenster.", "do": [{"open": {"window": "whiteboard"}}]}
+      {"say": "Beides steht hier unter den drei Punkten.", "do": [{"open": {"window": "whiteboard"}}, {"point": {"window": "whiteboard", "target": "Optionen > Als SVG speichern …"}}]}
     ],
     "lesson": "programm/berater"
   },

@@ -11,7 +11,7 @@ ist, steht oben.
 | Leiste | Liste wählen, Lupe, Reihenfolge, Ansicht, Menü „…“; ab 700 Pixel Breite mit Worten |
 | Zeilen (schmal) | zwei Zeilen je Wert: Name und Hinweis, rechts Kurs und Veränderung, dazwischen die kleine Linie |
 | Tabelle (breit) | Name, Linie, Kurs, Prozent; alles Weitere als Spalte zum Einschalten. Ein graues Kästchen am Anfang der Zeile sagt, dass es einen Grund zum Hinschauen gibt |
-| Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: Gründe als ganze Sätze, Chart, Spannen, Termin, Meldung, seit wann beobachtet |
+| Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: bei einem Schein, wie viel Zeit und Bewegung er noch braucht (`ProductView`), Gründe als ganze Sätze, Chart, Spannen, Termin, Meldung, seit wann beobachtet |
 | Fußzeile | „12 steigen, 5 fallen, im Mittel +0,4 %“, dazu der stärkste und der schwächste Wert; ein Klick wählt ihn aus |
 
 - **Ansicht:** „Automatisch“ nimmt unter 440 Pixeln die Zeilen, darüber die Tabelle. Beide zeigen dieselben Werte in
@@ -31,9 +31,51 @@ ist, steht oben.
   nach vorn, sonst öffnet sich ein neues (`HintOpening`). Ein Hinweis zu einer Handelsidee holt das Ideenfenster nach vorn
   und wählt dort genau diese Idee.
 - **Entfernen, Liste löschen:** geht über `WorkspaceCommand`, damit bringt `Strg+Z` alles zurück, auch in sein Fenster.
+- **Leere Zeile am Ende:** hineinklicken, tippen, Enter, siehe [Einen Wert eintippen](#einen-wert-eintippen).
 - Ansicht, Reihenfolge, Spalten, Breiten, eingeklappte Gruppen und die gezeigte Liste gehören zum Fenster und werden mit
   der Perspektive gespeichert (`PanelSettings.WatchlistSettings`). Zwei Watchlist-Fenster können verschiedene Listen
   verschieden zeigen. Werte und Gruppen gehören zur Liste und stehen in `watchlists.xml`.
+
+## Einen Wert eintippen
+
+Am Ende jeder eigenen Liste steht eine leere Zeile (`WatchAdder`). Ein Klick macht sie zum Suchfeld für Name, Kürzel, WKN und
+ISIN, Enter nimmt den ersten Treffer, und das Feld ist gleich bereit für den nächsten Wert.
+
+- **Immer zu sehen:** Sie steht direkt unter der letzten Zeile. Hat die Liste mehr Zeilen als Platz, bleibt sie am unteren Rand
+  stehen, auch beim Sortieren und Suchen. In einer leeren Liste ist sie die einzige Zeile, und eine neu angelegte Liste wartet
+  schon mit dem Schreibzeichen darin.
+- **Wohin:** in genau diese Liste, ans Ende und ohne Gruppe, auf den bevorzugten Handelsplatz. Über den Rechtsklick auf den Titel
+  einer Gruppe, „Wert hinzufügen …“, geht er gleich in diese Gruppe; ihr Name steht dann vor dem Feld.
+- **Danach** ist die neue Zeile markiert und zu sehen. Steht der Wert woanders als am Ende, etwa oben bei „Heute wichtig“, sagt die
+  Fußzeile, wo. War er schon da, sagt sie das und zeigt ihn. Eine Suche in der Liste, die ihn verbergen würde, endet.
+- **Tasten:** `Einfg` öffnet die Zeile von überall in der Liste, der Pfeil nach unten von der letzten Zeile aus. `Esc` und der Pfeil
+  nach oben führen zurück.
+- **Ziehen:** Was auf ihr losgelassen wird, kommt ans Ende, auch wenn das Ende der Liste gerade nicht zu sehen ist.
+- Listen, die sich selbst füllen oder einem Index folgen, haben keine leere Zeile.
+
+Wie ein Wert auf die Liste kommt, ob getippt oder gezogen, und was danach zu sehen ist, steht einmal in `WatchArrivals`.
+
+## Mit der Maus ordnen
+
+Eine Zeile lässt sich dorthin ziehen, wo sie stehen soll, in den Zeilen wie in der Tabelle. Mehrere markierte gehen zusammen.
+
+| Losgelassen | Was geschieht |
+| --- | --- |
+| zwischen zwei Zeilen | genau dorthin, auch in eine andere Gruppe oder aus ihr heraus |
+| auf dem Titel einer Gruppe | in diese Gruppe, an die erste Stelle; ist sie zugeklappt, ans Ende. Wer kurz auf ihr stehen bleibt, sieht sie aufgehen und kann die Stelle wählen |
+| unter der letzten Zeile | ans Ende, ohne Gruppe |
+| auf einem anderen Watchlist-Fenster | der Wert zieht dorthin um; mit gedrückter Strg-Taste steht er danach auf beiden Listen |
+
+- **Vorher zu sehen:** Eine Linie zeigt die Stelle, ein Rahmen die Gruppe, zu der die Zeilen dazukommen. Geht es an einer Stelle
+  nicht, sagt ein Satz über den Zeilen, warum. Am oberen und unteren Rand läuft die Liste von selbst weiter.
+- **Das Plus an der Maus** heißt: Der Wert kommt dazu. Das gilt für alles aus der Suche, aus einem Chart, aus dem Depot oder aus einer Liste,
+  die sich selbst füllt. Eigene Zeilen wandern nur, dort gibt es kein Plus.
+- **Nach einer Spalte sortiert** liegt der Platz fest; dann wechselt nur die Gruppe. Bei „Wichtiges zuerst“ steht oben, was
+  heute wichtig ist, darunter zählt der gezogene Platz.
+- Eine Liste, die einem Index folgt, lässt sich ordnen, nimmt aber keine fremden Werte an. `Strg+Z` bringt alles zurück.
+
+Was an einer Stelle geschieht, rechnet `WatchLanding` allein aus den Zeilen aus, die zu sehen sind. Linie, Rahmen und
+Ablegen fragen dieselbe Rechnung und können sich deshalb nicht widersprechen.
 
 ## Der Stern: auf die Liste und wieder herunter
 
@@ -54,7 +96,7 @@ Optionsscheinen und Zertifikaten. Er spricht überall von denselben Listen (`Sta
 - **Standardliste:** Liste wählen, dann im Menü „…“ auf „Als Standard festlegen“. Es gibt höchstens eine, am Anfang keine. „Nicht mehr
   Standard“ hebt sie auf, eine andere Liste löst sie ab. In der Auswahl trägt sie einen kleinen Stern. Gespeichert wird sie unter
   `watchlist/standard.json`.
-- **Verschieben:** Rechtsklick auf eine Zeile, „Verschieben nach“, Liste wählen. Alle markierten Zeilen gehen mit einem Klick
+- **Verschieben:** Rechtsklick auf eine Zeile, „Verschieben nach“, Liste wählen, oder [mit der Maus](#mit-der-maus-ordnen). Alle markierten Zeilen gehen mit einem Klick
   mit und behalten, seit wann und zu welchem Kurs sie beobachtet werden. Steht ein Wert dort schon, verschwindet er nur hier. `Strg+Z` bringt alles
   an seinen alten Platz zurück.
 
@@ -157,6 +199,8 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `WatchLines`, `WatchTable`, `WatchCells` | die beiden Ansichten, die Zellen der Tabelle |
 | `RowMark`, `HintBox`, `RowStar` | was am Anfang einer Zeile zum Anklicken steht: das Kästchen mit den Gründen und der Stern |
 | `WatchPreview`, `WatchFooter`, `WatchBar`, `WatchMenus` | Vorschau, Fußzeile, Leiste, Menüs |
+| `WatchAdder`, `WatchArrivals` | die leere Zeile am Ende; was mit Werten geschieht, die auf die Liste kommen |
+| `WatchDrop`, `WatchLanding`, `WatchMarks`, `WatchFlow` | Ziehen mit der Maus: das Ablegen, was wo geschieht (ohne Oberfläche getestet), Linie und Rahmen, die Zeilen auf dem Bildschirm |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
 | `ListChoice` | ein Eintrag der Listenauswahl |
 | `StarLists` (Core), `Stars`, `StarButton` | welche Listen ein Stern meint, was ein Klick tut, der Stern als Knopf |

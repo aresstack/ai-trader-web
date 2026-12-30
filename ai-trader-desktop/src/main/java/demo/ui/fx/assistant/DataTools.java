@@ -23,6 +23,7 @@ import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
+import demo.ui.fx.account.DepotDesk;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.collections.ListChangeListener;
@@ -45,6 +46,7 @@ public final class DataTools {
         var services = context.research();
         ZoneId zone = ZoneId.systemDefault();
         var securities = new NamedSecurities(context.overview(), services.findOr(SecurityLookup.class, new SecurityLookup(List.of(), null)));
+        toolbox.isinByName(securities::isinOf);
         Supplier<ProductLinks> links = () -> services.findOr(ProductLinks.class, ProductLinks.none());
         Supplier<CurrencyRates> rates = () -> services.findOr(CurrencyRates.class, CurrencyRates.none());
         Function<Instrument, Optional<ProductSituation>> products = instrument -> services.find(ProductSituations.class).map(situations -> situations.now(instrument));
@@ -58,7 +60,8 @@ public final class DataTools {
                 .register(toolbox);
         if (context.accountOverview() == null) return;
         keepDepotNumbers(toolbox.discretion(), context.accountOverview().accounts());
-        new DepotTools(() -> depot(context), context.overview(), context.listingPreference(), products, context.worker(), clock, zone).register(toolbox);
+        new DepotTools(() -> depot(context), context.overview(), context.listingPreference(), products,
+                (depot, situations, patience) -> services.find(DepotDesk.class).map(desk -> desk.describe(depot, situations, patience)).orElse(""), context.worker(), clock, zone).register(toolbox);
     }
 
     /** The numbers of the depots at the bank stand in several windows; no tool passes them on, whichever window it reads. */

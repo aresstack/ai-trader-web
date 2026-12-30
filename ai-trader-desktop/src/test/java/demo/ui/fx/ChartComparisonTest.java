@@ -70,8 +70,8 @@ class ChartComparisonTest {
 
             // What is compared is part of the window, and so are the patterns chosen in it.
             onFx(() -> { view.setPatterns(Set.of(PatternKind.DOUBLE_TOP)); return null; });
+            await("the patterns are kept", () -> List.of(PatternKind.DOUBLE_TOP.id()).equals(settings(desk, panel).patterns()));
             assertEquals(3, settings(desk, panel).comparisons().size());
-            assertEquals(List.of(PatternKind.DOUBLE_TOP.id()), settings(desk, panel).patterns());
 
             // The boxes: a click hides, a right click removes.
             click(find(view, "#chart-comparison-sector"), MouseButton.PRIMARY);

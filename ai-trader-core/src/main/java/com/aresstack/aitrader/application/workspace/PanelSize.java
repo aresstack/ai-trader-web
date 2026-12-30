@@ -25,19 +25,19 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
     public static PanelSize of(PanelKind kind) {
         return switch (kind) {
             case CHART -> open(320, 220, 760, 440);
-            case FUNDAMENTAL_CHART -> open(340, 240, 720, 440);
             case TIMEFRAMES -> open(400, 220, 900, 340);
             case QUOTE -> new PanelSize(230, 160, 340, 240, 480, 340);
             case DEPTH -> new PanelSize(320, 200, 620, 360, 900, 680);
             case TIME_AND_SALES -> column(240, 200, 400, 420, 560);
             case VOLATILITY -> new PanelSize(230, 240, 320, 380, 520, 560);
             case EXCHANGES -> open(380, 160, 820, 340);
-            case QUOTE_SOURCES -> open(360, 160, 640, 300);
+            case QUOTE_SOURCES -> open(300, 220, 640, 400);
             case WATCHLIST -> column(240, 200, 360, 420, 640);
             case SEARCH, INDICES -> column(240, 200, 400, 420, 640);
             case NEWS -> column(260, 180, 460, 420, 760);
             case DATA_SOURCES -> open(420, 220, 820, 500);
-            case COMPANY, ANALYSTS -> column(280, 240, 500, 520, 960);
+            // Tables of several years, and lines over them on one of its tabs.
+            case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> column(300, 260, 760, 600, 1200);
             case INSIDER_TRADES -> open(360, 200, 720, 360);
             case ORDER -> new PanelSize(280, 380, 340, 560, 440, 760);
             case ORDERS, POSITIONS -> open(400, 160, 820, 340);

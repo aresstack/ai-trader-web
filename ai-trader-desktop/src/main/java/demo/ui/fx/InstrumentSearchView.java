@@ -73,7 +73,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     private final MarketOverview overview;
     private final Actions actions;
     private ResearchServices services;
-    private final FxSearchBar searchBar = new FxSearchBar("Instrument suchen…", "search-bar");
+    private final FxSearchBar searchBar = new FxSearchBar("Wertpapier suchen…", "search-bar");
     private final FxSearchBar findBar = new FxSearchBar("Hervorheben…", "find-bar");
     private final TableView<Instrument> results = new TableView<>();
     private final ProgressIndicator progress = new ProgressIndicator();

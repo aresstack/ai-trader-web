@@ -138,20 +138,20 @@ class WindowLinkTest {
     @Test void theWindowWithTheFocusLeadsWhereverItIs() {
         start();
         String chart = chart(sap, sapEtr);
-        String analysts = side(PanelKind.ANALYSTS);
+        String news = side(PanelKind.NEWS);
         String company = of(PanelKind.COMPANY);
-        assertEquals("SAP", shown(analysts));
+        assertEquals("SAP", shown(news));
 
-        run(AssignInstrument.of(analysts, eon, eonFra));
+        run(AssignInstrument.of(news, eon, eonFra));
         assertEquals("EOAN", shown(company), "a side window with an instrument of its own leads like a chart");
         assertEquals("SAP", shown(chart));
         click(chart);
         assertEquals("SAP", shown(company));
-        click(analysts);
+        click(news);
         assertEquals("EOAN", shown(company));
-        assertEquals(analysts, bus.leadingWindow(state()).orElseThrow().panelId());
+        assertEquals(news, bus.leadingWindow(state()).orElseThrow().panelId());
 
-        run(new ShowTool(analysts, false));
+        run(new ShowTool(news, false));
         assertEquals("SAP", shown(company), "a hidden window does not lead; the one before takes over");
     }
 
@@ -317,51 +317,51 @@ class WindowLinkTest {
     @Test void anotherInstrumentUnlinksTheWindowAndIsRemembered() {
         start();
         String chart = chart(sap, sapEtr);
-        String analysts = side(PanelKind.ANALYSTS);
-        assertTrue(panel(analysts).followsFocus());
-        run(AssignInstrument.of(analysts, eon, eonFra));
-        assertFalse(panel(analysts).linked(), "choosing an instrument takes the window out of the link");
+        String news = side(PanelKind.NEWS);
+        assertTrue(panel(news).followsFocus());
+        run(AssignInstrument.of(news, eon, eonFra));
+        assertFalse(panel(news).linked(), "choosing an instrument takes the window out of the link");
 
-        run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
         click(chart);
-        assertEquals("SAP", shown(analysts));
-        run(new LinkPanel(analysts, null));
-        assertEquals(eonFra, state().selectionOf(analysts).orElseThrow().listing(), "back to the last one of its own");
+        assertEquals("SAP", shown(news));
+        run(new LinkPanel(news, null));
+        assertEquals(eonFra, state().selectionOf(news).orElseThrow().listing(), "back to the last one of its own");
 
-        run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
-        run(AssignInstrument.of(analysts, bmw, bmwEtr));
-        run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
-        run(new LinkPanel(analysts, null));
-        assertEquals("BMW", shown(analysts), "the newer choice replaces the older one");
+        run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
+        run(AssignInstrument.of(news, bmw, bmwEtr));
+        run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
+        run(new LinkPanel(news, null));
+        assertEquals("BMW", shown(news), "the newer choice replaces the older one");
     }
 
     @Test void unlinkingCanAlsoKeepWhatIsShown() {
         start();
         String chart = chart(sap, sapEtr);
-        String analysts = side(PanelKind.ANALYSTS);
+        String news = side(PanelKind.NEWS);
         String company = of(PanelKind.COMPANY);
         run(new LinkPanel(company, null));
         assertEquals("SAP", shown(company), "a window that never had an instrument of its own keeps the one it shows");
-        run(AssignInstrument.of(analysts, eon, eonFra));
-        run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        run(AssignInstrument.of(news, eon, eonFra));
+        run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
         click(chart);
-        run(new LinkPanel(analysts, null, true));
-        assertEquals("SAP", shown(analysts));
-        assertFalse(panel(analysts).linked());
+        run(new LinkPanel(news, null, true));
+        assertEquals("SAP", shown(news));
+        assertFalse(panel(news).linked());
     }
 
     @Test void aChoiceThatFailsLeavesTheWindowLinked() {
         start();
         String chart = chart(sap, sapEtr);
-        String analysts = side(PanelKind.ANALYSTS);
-        run(AssignInstrument.of(analysts, eon, eonFra));
-        run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        String news = side(PanelKind.NEWS);
+        run(AssignInstrument.of(news, eon, eonFra));
+        run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
         click(chart);
-        assertFalse(bus.execute(new AssignInstrument(analysts, null, null, "GIBTSNICHT")).join().ok());
-        assertTrue(panel(analysts).followsFocus());
-        assertEquals("SAP", shown(analysts));
-        run(new LinkPanel(analysts, null));
-        assertEquals("EOAN", shown(analysts), "and what it remembers stays, too");
+        assertFalse(bus.execute(new AssignInstrument(news, null, null, "GIBTSNICHT")).join().ok());
+        assertTrue(panel(news).followsFocus());
+        assertEquals("SAP", shown(news));
+        run(new LinkPanel(news, null));
+        assertEquals("EOAN", shown(news), "and what it remembers stays, too");
     }
 
     @Test void everyFreshWindowFollowsUntilTheUserNamesAnInstrumentInIt() {
@@ -384,10 +384,10 @@ class WindowLinkTest {
     @Test void aChartFollowsAnotherWindowWhenItIsLinked() {
         start();
         String chart = chart(sap, sapEtr);
-        String analysts = side(PanelKind.ANALYSTS);
-        run(AssignInstrument.of(analysts, eon, eonFra));
+        String news = side(PanelKind.NEWS);
+        run(AssignInstrument.of(news, eon, eonFra));
         run(new LinkPanel(chart, WorkspaceState.FOCUS_GROUP));
-        click(analysts);
+        click(news);
         assertEquals("EOAN", shown(chart), "the other way round works, too");
         run(new LinkPanel(chart, null));
         assertEquals("SAP", shown(chart));
@@ -399,23 +399,23 @@ class WindowLinkTest {
         start();
         String chart = chart(sap, sapEtr);
         String other = chart(bmw, bmwEtr);
-        String analysts = side(PanelKind.ANALYSTS);
+        String news = side(PanelKind.NEWS);
         run(new LinkPanel(chart, YELLOW.id()));
         assertEquals("SAP", shown(chart), "the first window gives the colour its instrument");
         assertEquals(YELLOW, panel(chart).colour().orElseThrow());
-        run(new LinkPanel(analysts, YELLOW.id()));
+        run(new LinkPanel(news, YELLOW.id()));
         click(other);
-        assertEquals("SAP", shown(analysts), "a colour does not follow the focus");
+        assertEquals("SAP", shown(news), "a colour does not follow the focus");
 
-        run(AssignInstrument.of(analysts, eon, eonFra));
+        run(AssignInstrument.of(news, eon, eonFra));
         assertEquals("EOAN", shown(chart), "another instrument in one window changes the whole colour");
-        assertEquals(YELLOW, panel(analysts).colour().orElseThrow());
+        assertEquals(YELLOW, panel(news).colour().orElseThrow());
         click(chart);
         assertEquals("EOAN", shown(of(PanelKind.COMPANY)), "a window with a colour leads the linked ones like any other");
 
         run(new LinkPanel(chart, null));
         assertEquals("SAP", shown(chart), "without the colour the chart has its own instrument back");
-        assertEquals("EOAN", shown(analysts));
+        assertEquals("EOAN", shown(news));
     }
 
     @Test void aColourWithoutWindowsIsFree() {
@@ -555,9 +555,9 @@ class WindowLinkTest {
         start();
         String chart = chart(sap, sapEtr);
         run(new LinkPanel(chart, YELLOW.id()));
-        String analysts = side(PanelKind.ANALYSTS);
-        run(AssignInstrument.of(analysts, eon, eonFra));
-        run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        String news = side(PanelKind.NEWS);
+        run(AssignInstrument.of(news, eon, eonFra));
+        run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
         String company = of(PanelKind.COMPANY);
         run(AssignInstrument.of(company, bmw, bmwEtr));
 
@@ -570,12 +570,12 @@ class WindowLinkTest {
         assertEquals("SAP SE", bus.instrumentOf(YELLOW, null).orElseThrow().name());
 
         // The window goes back to its own instrument before the login, and finds it afterwards.
-        analysts = of(PanelKind.ANALYSTS);
-        assertTrue(panel(analysts).followsFocus());
-        run(new LinkPanel(analysts, null));
-        assertTrue(perspectives.pendingSelection(perspectives.activeId(), PanelState.ownGroup(analysts)).isPresent());
+        news = of(PanelKind.NEWS);
+        assertTrue(panel(news).followsFocus());
+        run(new LinkPanel(news, null));
+        assertTrue(perspectives.pendingSelection(perspectives.activeId(), PanelState.ownGroup(news)).isPresent());
         bus.connectionChanged(ConnectionState.CONNECTED);
-        assertEquals(eonFra, state().selectionOf(analysts).orElseThrow().listing());
+        assertEquals(eonFra, state().selectionOf(news).orElseThrow().listing());
         assertEquals("SAP", shown(chart));
         assertEquals(YELLOW, panel(chart).colour().orElseThrow());
         assertEquals("BMW", shown(of(PanelKind.COMPANY)));
@@ -585,17 +585,17 @@ class WindowLinkTest {
     @Test void aRememberedInstrumentIsKeptWithoutBeingLookedUp() {
         start();
         chart(sap, sapEtr);
-        String analysts = side(PanelKind.ANALYSTS);
-        run(AssignInstrument.of(analysts, eon, eonFra));
-        run(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP));
+        String news = side(PanelKind.NEWS);
+        run(AssignInstrument.of(news, eon, eonFra));
+        run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
         restart();
         bus.connectionChanged(ConnectionState.CONNECTED);
-        String own = PanelState.ownGroup(of(PanelKind.ANALYSTS));
+        String own = PanelState.ownGroup(of(PanelKind.NEWS));
         assertTrue(state().selection(own).isEmpty(), "nothing is loaded for a window that shows something else");
         restart();
         bus.connectionChanged(ConnectionState.CONNECTED);
-        run(new LinkPanel(of(PanelKind.ANALYSTS), null));
-        assertEquals("EOAN", shown(of(PanelKind.ANALYSTS)));
+        run(new LinkPanel(of(PanelKind.NEWS), null));
+        assertEquals("EOAN", shown(of(PanelKind.NEWS)));
         assertTrue(perspectives.pendingSelections(perspectives.activeId()).isEmpty());
     }
 
@@ -637,7 +637,7 @@ class WindowLinkTest {
                 new PanelConfiguration(PanelKind.DEPTH, "C", null, 3, 0),
                 new PanelConfiguration(PanelKind.ORDER, "A", null, 0, 0, null, false, "RIGHT_TOP", true),
                 new PanelConfiguration(PanelKind.COMPANY, "A", null, 0, 0, null, false, "RIGHT_BOTTOM", false),
-                new PanelConfiguration(PanelKind.ANALYSTS, null, null, 0, 0, null, false, "RIGHT_BOTTOM", true)),
+                new PanelConfiguration(PanelKind.NEWS, null, null, 0, 0, null, false, "RIGHT_BOTTOM", true)),
                 Map.of("A", sapStored, "B", eonStored, "C", bmwStored));
         saved.set(new PerspectiveSet(List.of(old), "alt", INTRODUCED));
         start();
@@ -649,7 +649,7 @@ class WindowLinkTest {
         assertEquals("EOAN", shown(charts.get(1).panelId()));
         assertEquals(RED, panel(of(PanelKind.DEPTH)).colour().orElseThrow());
         assertEquals("BMW", shown(of(PanelKind.DEPTH)));
-        for (PanelKind kind : List.of(PanelKind.QUOTE, PanelKind.COMPANY, PanelKind.ANALYSTS)) {
+        for (PanelKind kind : List.of(PanelKind.QUOTE, PanelKind.COMPANY, PanelKind.NEWS)) {
             assertTrue(panel(of(kind)).followsFocus(), kind.name());
             assertNotEquals("-", shown(of(kind)), kind.name());
         }
@@ -683,13 +683,13 @@ class WindowLinkTest {
     @Test void aCopyOfAPerspectiveKeepsWhatIsStillWaiting() {
         start();
         chart(sap, sapEtr);
-        String analysts = side(PanelKind.ANALYSTS);
-        run(AssignInstrument.of(analysts, eon, eonFra));
+        String news = side(PanelKind.NEWS);
+        run(AssignInstrument.of(news, eon, eonFra));
         restart();
         run(new DuplicatePerspective(perspectives.activeId()));
         bus.connectionChanged(ConnectionState.CONNECTED);
         assertEquals("SAP", shown(of(PanelKind.CHART)));
-        assertEquals("EOAN", shown(of(PanelKind.ANALYSTS)));
+        assertEquals("EOAN", shown(of(PanelKind.NEWS)));
     }
 
     // ── The venue ──────────────────────────────────────────────

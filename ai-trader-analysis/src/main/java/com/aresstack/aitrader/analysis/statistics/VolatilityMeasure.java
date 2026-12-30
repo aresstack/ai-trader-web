@@ -49,7 +49,8 @@ public final class VolatilityMeasure {
         return course;
     }
 
-    private static double[] changes(PriceHistory prices) {
+    /** The daily changes as logarithms, the oldest first. */
+    static double[] changes(PriceHistory prices) {
         double[] changes = new double[Math.max(0, prices.size() - 1)];
         for (int i = 0; i < changes.length; i++) changes[i] = Math.log(prices.close(i + 1) / prices.close(i));
         return changes;
@@ -65,7 +66,7 @@ public final class VolatilityMeasure {
     }
 
     /** Standard deviation of so many changes, scaled to a year. */
-    private static double yearly(double[] changes, int from, int count) {
+    static double yearly(double[] changes, int from, int count) {
         double sum = 0;
         for (int i = from; i < from + count; i++) sum += changes[i];
         double mean = sum / count, squares = 0;

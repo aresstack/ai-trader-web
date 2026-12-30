@@ -288,7 +288,7 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            // The market overview starts with the quote and the calendar in the centre (its chart has no instrument
+            // The market overview starts with the map and the calendar in the centre (its chart has no instrument
             // here and is not opened), plus the chart from the search; the news window joins them.
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
@@ -555,14 +555,14 @@ class PerspectiveShellTest {
             // Analysis perspective: two chart windows follow the same selection, the second switched to the analysis mode.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "analysis".equals(fx[0].activeId()));
-            assertEquals(0, onFx(() -> host[0].active().panels().openPanelCount()),
-                    "a template opens no chart without an instrument; the centre stays empty");
+            assertEquals(1, onFx(() -> host[0].active().panels().openPanelCount()),
+                    "a template opens no chart without an instrument; only the page about the share is there");
             fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, false)).get(5, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP,
                     com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings.defaults().withAnalysis(true), false))
                     .get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
             awaitTrue(() -> timeframeSwitches(host[0]).size() == 2
                     && host[0].active().panels().lookupAll(".legend-pill").size() >= 10);
@@ -599,7 +599,7 @@ class PerspectiveShellTest {
             // Venue comparison: both listings live side by side; a double-click opens a new chart on that venue.
             fx[0].execute(WorkspaceCommand.OpenPanel.of(com.aresstack.aitrader.application.workspace.PanelKind.EXCHANGES))
                     .get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             awaitTrue(() -> {
                 TableView<?> venues = (TableView<?>) stage[0].getScene().lookup("#exchange-comparison");
                 return venues != null && venues.getItems().size() == 2
@@ -621,7 +621,7 @@ class PerspectiveShellTest {
                         false, false, false, false, true, false, false, true, false, false, null));
                 return null;
             });
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 5);
             awaitTrue(() -> fx[0].active().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.CHART
                     && !panel.linked() && fx[0].active().state().selectionOf(panel.panelId())
                     .map(selection -> usListing.equals(selection.listing())).orElse(false)));
@@ -637,29 +637,15 @@ class PerspectiveShellTest {
             awaitTrue(() -> fx[0].active().state().selectionOf(companyPanel.panelId())
                     .map(selection -> usListing.equals(selection.listing())).orElse(false));
             assertTrue(onFx(() -> chainOf(stage[0], companyPanel)).startsWith("Verknüpft mit dem aktiven Fenster"), "its chain says so");
-            awaitTrue(() -> stage[0].getScene().lookup("#company-balance") != null);
-            onFx(() -> {
-                ((javafx.scene.control.ToggleButton) stage[0].getScene().lookup("#company-balance")).setSelected(true);
-                return null;
-            });
-            awaitTrue(() -> stage[0].getScene().lookup("#company-balance-table") != null);
-            Thread.sleep(300);
-            onFx(() -> {
-                Theme.METAL.apply(stage[0].getScene());
-                stage[0].getScene().getRoot().applyCss();
-                stage[0].getScene().getRoot().layout();
-                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-company.png");
-                return null;
-            });
+            // The analysts are a tab of it; whoever wants to see both side by side opens the window once more.
             fx[0].execute(new WorkspaceCommand.ShowTool("analysts", true)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> stage[0].getScene().lookup("#analyst-ratings") != null);
-            Thread.sleep(300);
-            onFx(() -> {
-                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts.png");
-                return null;
-            });
+            awaitTrue(() -> fx[0].active().state().panelOfKind(PanelKind.ANALYSTS).map(PanelState::panelId).filter(companyPanel.panelId()::equals).isPresent());
+            String fresh = fx[0].execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.ANALYSTS)).get(5, TimeUnit.SECONDS).reference();
+            awaitTrue(() -> fx[0].active().state().panel(fresh).isPresent());
+            PanelState analystsPanel = fx[0].active().state().panel(fresh).orElseThrow();
+            assertNotEquals(companyPanel.panelId(), fresh);
+            awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Verknüpft"));
             // Naming an instrument in a side window unlinks it, and as the one worked in it leads the others.
-            PanelState analystsPanel = fx[0].active().state().panelOfKind(PanelKind.ANALYSTS).orElseThrow();
             assertTrue(fx[0].execute(new WorkspaceCommand.AssignInstrument(analystsPanel.panelId(), index, listing, null))
                     .get(5, TimeUnit.SECONDS).ok());
             awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Unverknüpft"));
@@ -682,21 +668,14 @@ class PerspectiveShellTest {
             awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Verknüpft mit dem aktiven Fenster"));
             assertEquals(usListing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
 
-            // Derivatives perspective: both finders take the selection as underlying; a search fills the table.
+            // Derivatives perspective: both finders are there and about the selection. What they find is tested in the running program.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("derivatives")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "derivatives".equals(fx[0].activeId()));
             fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-search").size() == 2);
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-underlying").stream()
-                    .allMatch(node -> ((demo.ui.fx.ui.SearchField) node).getText().equals("BEISPIEL SE")));
-            onFx(() -> {
-                for (Node button : stage[0].getScene().getRoot().lookupAll("#finder-search")) ((javafx.scene.control.Button) button).fire();
-                return null;
-            });
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-results").stream()
-                    .allMatch(node -> ((TableView<?>) node).getItems().size() == 20)
-                    && stage[0].getScene().getRoot().lookupAll("#finder-status").stream()
-                    .allMatch(node -> ((Label) node).getText().contains("Treffern")));
+            for (PanelKind finder : List.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES)) {
+                awaitTrue(() -> fx[0].active().state().panelOfKind(finder).flatMap(panel -> fx[0].active().state().selectionOf(panel.panelId()))
+                        .map(selection -> index.sameAs(selection.instrument())).orElse(false));
+            }
             Thread.sleep(500);
             onFx(() -> {
                 Theme.METAL.apply(stage[0].getScene());

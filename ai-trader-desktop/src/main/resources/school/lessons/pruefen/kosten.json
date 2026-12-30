@@ -14,12 +14,12 @@
     {"ask": "Was nimmst du daraus mit?", "choices": ["Jedes Geschäft braucht einen guten Grund", "Man darf nur einmal im Jahr handeln", "Die Leute hatten einfach Pech"], "right": 0, "because": ["Richtig. Langeweile ist keiner, auch wenn sie sich an ruhigen Abenden so anfühlt.", "So streng muss es nicht sein. Es muss sich nur nach Kosten lohnen.", "Bei so vielen Haushalten gleicht sich Pech aus."]},
     {"say": "Prüf deshalb jede Regel nach Kosten und nie davor. Was vorher knapp im Plus lag, liegt danach oft im Minus."},
     {"say": "Sparen kannst du auf drei Arten. Handle seltener, handle nicht zu kleine Beträge, und setz immer ein Limit."},
-    {"say": "Vor einer Order zeigt dir das Programm, was sie kostet. Schau dort hin, solange du noch nicht auf Senden gedrückt hast.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Kosten"}}]},
+    {"say": "Sobald hier eine Menge steht, zeigt dir das Programm darunter, was die Order kostet. Schau dort hin, solange du noch nicht auf Senden gedrückt hast.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Menge"}}]},
     {"task": "Jetzt du: Rechne zusammen, was dich deine letzten fünf Geschäfte an Gebühren und Spanne gekostet haben. Wie viel Prozent vom Einsatz waren das?"}
   ],
   "remember": "Kosten fallen sicher an, Gewinne nicht. Rechne jede Idee erst nach Kosten, und handle nur, wenn dann noch etwas übrig bleibt.",
   "next": ["order/gebuehren-und-gewinnschwelle", "pruefen/handelsideen"],
-  "terms": ["Gebühren", "Spread", "Slippage", "Gewinnschwelle", "Finanzierungskosten"],
+  "terms": ["Gebühren", "Spanne", "Slippage", "Gewinnschwelle", "Finanzierungskosten"],
   "sources": [
     {"title": "Barber und Odean: Vielhandeln und Rendite von 66.465 Haushalten", "url": "https://ideas.repec.org/a/bla/jfinan/v55y2000i2p773-806.html"}
   ],

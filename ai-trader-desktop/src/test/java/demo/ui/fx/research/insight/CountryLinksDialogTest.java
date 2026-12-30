@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.ui.SearchableChoice;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -54,7 +55,7 @@ class CountryLinksDialogTest {
             assertEquals(List.of(CountryLink.Kind.SITE, CountryLink.Kind.SEAT), kinds(window[0]));
             assertTrue(onFx(() -> node(window[0], "#links-add").isDisable()), "nothing to enter yet");
             onFx(() -> {
-                ((TextField) node(window[0], "#links-country")).setText("cn");
+                ((SearchableChoice) node(window[0], "#links-country")).setText("China");
                 return null;
             });
             assertTrue(onFx(() -> node(window[0], "#links-add").isDisable()), "a link without a source cannot be entered");

@@ -25,6 +25,11 @@ enum WatchOrder {
         return label;
     }
 
+    /** The column that decides; null for the user's own order. */
+    QuoteColumn by() {
+        return column;
+    }
+
     WatchlistSettings in(WatchlistSettings settings) {
         return settings.withSort(column == null ? null : column.id(), ascending);
     }

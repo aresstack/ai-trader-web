@@ -26,6 +26,7 @@ import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
@@ -79,7 +80,7 @@ public final class BriefingSources {
         }
     }
 
-    /** Daily prices a valuation against the last years needs, and those a comparison of the last weeks needs. */
+    /** Daily prices the figures over five years and a valuation against the last years need, and those a comparison of the last weeks needs. */
     private static final int YEARS = 1_520, YEAR = 300;
     private static final int HEADLINES = 24;
     private static final Duration NEWS_WINDOW = Duration.ofDays(21);
@@ -193,7 +194,7 @@ public final class BriefingSources {
         @Override public void read(Subject subject, Answer<DailySeries> answer) {
             Instrument company = subject.company();
             DailySeries series = company.isin().isBlank() ? null : history()
-                    .flatMap(history -> history.series(isin(subject), company.name(), subject.home(), subject.form() == SecurityForm.STOCK ? YEARS : YEAR)).orElse(null);
+                    .flatMap(history -> history.series(isin(subject), company.name(), subject.home(), YEARS)).orElse(null);
             if (series == null || series.bars().isEmpty()) series = atListing(subject);
             if (series != null) answer.found(series);
         }
@@ -205,7 +206,7 @@ public final class BriefingSources {
         List<Listing> listings = subject.listing() != null && company == subject.instrument() ? List.of(subject.listing()) : overview.listings(company);
         if (listings.isEmpty()) return null;
         Listing listing = subject.home().choose(listings).orElse(listings.getFirst());
-        LocalDate from = LocalDate.now(clock.withZone(subject.home().zone())).minusDays(430);
+        LocalDate from = LocalDate.now(clock.withZone(subject.home().zone())).minusYears(5).minusMonths(1);
         List<DailyBar> bars = new ArrayList<>();
         overview.history(listing, new HistoryRequest(from, AggregationPeriod.ONE_DAY)).candles().forEach(candle -> {
             if (candle.time() == null || candle.close() == null || candle.close().signum() <= 0) return;
@@ -225,7 +226,7 @@ public final class BriefingSources {
         @Override public void read(Subject subject, Answer<Compared> answer) {
             Surroundings.Benchmark index = benchmark(subject);
             if (index == null) return;
-            history().flatMap(history -> history.series(index.isin(), index.name(), Subject.INDEXES, YEAR)).filter(series -> !series.bars().isEmpty())
+            history().flatMap(history -> history.series(index.isin(), index.name(), Subject.INDEXES, YEARS)).filter(series -> !series.bars().isEmpty())
                     .ifPresent(series -> answer.found(new Compared(index.isin(), index.name(), series)));
         }
 
@@ -252,8 +253,11 @@ public final class BriefingSources {
                 answer.found(snapshots);
                 return;
             }
-            String reason = information.fundamentals(isin(subject)).map(SecurityFundamentals::error).orElse("");
-            if (reason != null && !reason.isBlank()) throw new IllegalStateException(reason);
+            switch (information.fundamentals(isin(subject)).map(SecurityFundamentals::availability).orElse(DataAvailability.AVAILABLE)) {
+                case LOGIN_REQUIRED -> throw new IllegalStateException("Geschäftszahlen zeigt comdirect nur nach der Anmeldung.");
+                case ERROR -> throw new IllegalStateException("Die Geschäftszahlen ließen sich gerade nicht lesen.");
+                case AVAILABLE, UNAVAILABLE -> { }
+            }
         }
     }
 
@@ -270,9 +274,10 @@ public final class BriefingSources {
                 answer.found(opinions);
                 return;
             }
-            Optional<AnalystOpinions> latest = information.analysts(isin(subject));
-            if (latest.isPresent() && latest.get().availability() == com.aresstack.aitrader.domain.DataAvailability.LOGIN_REQUIRED) {
-                throw new IllegalStateException("Analysten zeigt comdirect nur nach der Anmeldung.");
+            switch (information.analysts(isin(subject)).map(AnalystOpinions::availability).orElse(DataAvailability.AVAILABLE)) {
+                case LOGIN_REQUIRED -> throw new IllegalStateException("Analysten zeigt comdirect nur nach der Anmeldung.");
+                case ERROR -> throw new IllegalStateException("Die Bewertungen der Analysten ließen sich gerade nicht lesen.");
+                case AVAILABLE, UNAVAILABLE -> { }
             }
         }
     }

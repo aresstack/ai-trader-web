@@ -165,6 +165,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         private boolean asking;
         private final long openedAt = System.nanoTime();
         private Instant ownReadAt = Instant.EPOCH;
+        /** The user's own stocks the source has been asked about since then. */
+        private final Set<String> ownRead = new HashSet<>();
         private Instant keptUntil = Instant.EPOCH;
         /** The most rows anybody wanted; kept as long as the view, so that whoever comes back finds all of them. */
         private int asked;
@@ -333,6 +335,11 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         });
     }
 
+    /** What happens every half minute, now. */
+    @Override public void lookAgain() {
+        later(this::upkeep);
+    }
+
     @Override public void mark(Pullback pullback, PullbackMark.Kind kind) {
         later(() -> {
             List<PullbackMark> kept = new ArrayList<>(marks());
@@ -433,11 +440,6 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
 
     private boolean online() {
         return parts.online() == null || parts.online().getAsBoolean();
-    }
-
-    /** What happens every half minute, now; for tests. */
-    void lookAfter() {
-        later(this::upkeep);
     }
 
     // ---- one thread
@@ -550,6 +552,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             open.members = other.members;
             open.membersKnown = true;
             open.ownReadAt = other.ownReadAt;
+            open.ownRead.addAll(other.ownRead);
         });
         views.put(key(universe, span), view);
         for (String group : parts.markets().groups(universe)) if (parts.keeper() != null) parts.keeper().want(OWNER, group, HistoryKeeper.ALL_SESSIONS);
@@ -574,7 +577,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         if (view.asking) return;
         view.asking = true;
         readers.execute(() -> {
-            List<Member> found = List.of();
+            List<Member> found = null;
             try {
                 found = parts.markets().members(view.universe);
             } catch (RuntimeException unavailable) {
@@ -583,23 +586,32 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             List<Member> members = found;
             later(() -> {
                 view.asking = false;
-                boolean first = !view.membersKnown;
+                List<Member> before = view.membersKnown ? view.members : null;
                 view.membersKnown = true;
-                // An index that cannot be read for a moment keeps its members.
-                if (!members.isEmpty()) view.members = members;
-                load(view.members, view.universe.equals(PullbackUniverse.MINE) && due(view));
+                boolean own = view.universe.equals(PullbackUniverse.MINE);
+                // An index that cannot be read for a moment keeps its members; only the user's own list may be empty.
+                if (members != null && (own || !members.isEmpty())) view.members = members;
+                if (own) load(due(view), true);
+                load(view.members, false);
                 view.members.stream().map(Member::market).distinct().forEach(this::region);
-                if (first) refresh(0);
+                if (!view.members.equals(before)) refresh(0);
             });
         });
     }
 
-    /** The user's own stocks belong to no index the collector follows; they are read here every now and then. */
-    private boolean due(View view) {
+    /**
+     * The user's own stocks belong to no index the collector follows, so the source is asked here: about a new one at
+     * once, about the others every now and then. Asked in vain without a connection, they would wait for the next turn
+     * after the login; so that does not count.
+     */
+    private List<Member> due(View view) {
+        if (!online()) return List.of();
         Instant now = clock.instant();
-        if (Duration.between(view.ownReadAt, now).compareTo(OWN_AGAIN) < 0) return false;
-        view.ownReadAt = now;
-        return true;
+        if (Duration.between(view.ownReadAt, now).compareTo(OWN_AGAIN) >= 0) {
+            view.ownReadAt = now;
+            view.ownRead.clear();
+        }
+        return view.members.stream().filter(member -> view.ownRead.add(member.isin())).toList();
     }
 
     /** The other stocks of a home market, from disk only: they are what a fall is compared with. */
@@ -861,16 +873,17 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     private Progress progress(View view, int readNow, int pending, int searched, int toSearch, LocalDate day) {
         int members = view.members.size();
         if (!view.membersKnown) return new Progress(PullbackList.State.LOADING, 0, 0, 0, 0, "");
-        if (members == 0) {
-            return new Progress(PullbackList.State.UNKNOWN, 0, 0, 0, 0, view.universe.equals(PullbackUniverse.MINE) ? "Auf der Watchlist und im Depot liegt noch keine Aktie."
-                    : "Welche Werte zu „" + view.universe.label() + "“ gehören, ist noch nicht geladen.");
-        }
         boolean online = online();
+        if (members == 0 && view.universe.equals(PullbackUniverse.MINE)) {
+            return online ? new Progress(PullbackList.State.UNKNOWN, 0, 0, 0, 0, "Auf der Watchlist und im Depot liegt noch keine Aktie.")
+                    : new Progress(PullbackList.State.OFFLINE, 0, 0, 0, 0, "Auf der Watchlist liegt noch keine Aktie. Dein Depot kommt nach der Anmeldung dazu.");
+        }
+        if (members == 0) return new Progress(PullbackList.State.UNKNOWN, 0, 0, 0, 0, "Welche Werte zu „" + view.universe.label() + "“ gehören, ist noch nicht geladen.");
         boolean loading = pending > 0 || online && collecting(view);
         if (loading) return new Progress(PullbackList.State.LOADING, members, readNow, searched, toSearch, "");
         if (!online) {
             return new Progress(PullbackList.State.OFFLINE, members, readNow, searched, toSearch,
-                    day == null ? "Noch keine Kurse gespeichert. Nach der Anmeldung kommen sie von selbst." : "Keine Verbindung, Kurse vom " + PullbackText.day(day) + ".");
+                    day == null ? "Noch keine Kurse gespeichert. Nach der Anmeldung kommen sie von selbst." : "Keine Verbindung, Kurse vom " + PullbackText.day(day));
         }
         return new Progress(PullbackList.State.READY, members, readNow, searched, toSearch, readNow == 0 ? "Zu diesen Werten gibt es noch keine Kurse." : "");
     }

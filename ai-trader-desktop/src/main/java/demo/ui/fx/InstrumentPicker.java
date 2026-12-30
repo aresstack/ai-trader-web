@@ -117,8 +117,26 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         box.setAccessibleText(name);
         box.setPromptText(name);
         box.setMinWidth(0);
-        box.prefWidthProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
+        wholeRow(box);
+    }
+
+    private void wholeRow(javafx.scene.layout.Region row) {
+        row.prefWidthProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
                 () -> Math.max(0, getWidth() - getInsets().getLeft() - getInsets().getRight()), widthProperty(), insetsProperty()));
+    }
+
+    /** In a {@link #stacked} form: a control in the row of the security, at the right of its name. */
+    public void beside(javafx.scene.Node control) {
+        int at = getChildren().indexOf(instruments);
+        getChildren().remove(instruments);
+        instruments.prefWidthProperty().unbind();
+        instruments.setPrefWidth(0);
+        instruments.setMaxWidth(Double.MAX_VALUE);
+        javafx.scene.layout.HBox.setHgrow(instruments, javafx.scene.layout.Priority.ALWAYS);
+        javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(getHgap(), instruments, control);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        wholeRow(row);
+        getChildren().add(at, row);
     }
 
     /** Hide the free-text search when the instrument comes from the workspace selection. */
@@ -328,7 +346,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     }
 
     private void configureInstruments() {
-        instruments.setPromptText("Instrument");
+        instruments.setPromptText("Wertpapier");
         instruments.setPrefWidth(240);
         instruments.setConverter(new StringConverter<>() {
             @Override public String toString(Instrument value) {
@@ -362,7 +380,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     private void showInstruments(String text, InstrumentSearchResult result) {
         List<Instrument> found = result.instruments();
         if (found.isEmpty()) {
-            onStatus.accept("Keine Instrumente gefunden.");
+            onStatus.accept("Keine Wertpapiere gefunden.");
             return;
         }
         Instrument best = SelectionDefaults.instrument(found, text).orElse(found.get(0));

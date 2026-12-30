@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
+import com.aresstack.aitrader.application.ideas.depots.DepotReplay;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
@@ -11,6 +13,7 @@ import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.ProductPrice;
 import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
@@ -20,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -150,6 +154,16 @@ public final class TradeIdeas {
     /** What the ideas achieved so far, by source and by author. */
     public IdeaResults results() {
         return IdeaResults.of(book.entries(), this::sourceName, parts.authorName());
+    }
+
+    /**
+     * What each advisor made of the same play money with the ideas of the book; they buy the kind of product the user trades.
+     * Reads prices, so not on the thread of a window.
+     *
+     * @param zone decides which day it is
+     */
+    public AdvisorDepots depots(ZoneId zone) {
+        return DepotReplay.of(book.entries(), parts.markets(), parts.facts(), preferences().product(), zone);
     }
 
     /** What the user calls a source; ideas of a source that no longer exists keep its id. */
@@ -382,6 +396,15 @@ public final class TradeIdeas {
         return load(idea.security()).flatMap(stock -> TypicalProducts.Need.of(stock, idea.levels(), idea.horizon(), today, parts.facts()))
                 .map(need -> need.until(ends.isAfter(today) ? ends : today.plusDays(1)))
                 .map(need -> parts.products().follow(new IdeaProducts.Wanted(idea.security(), need), idea.products(), then)).orElse(() -> { });
+    }
+
+    /**
+     * Whether a product an idea can be followed with costs more than usual, and what is left at the target once the share has
+     * calmed down; empty for a calculated product. Reads the stored prices of the share, so call it on a worker.
+     */
+    public Optional<ProductPrice> price(TradeIdea idea, IdeaProduct product) {
+        if (product.typical()) return Optional.empty();
+        return parts.facts().fluctuation(idea.security()).flatMap(past -> ProductPrice.of(product, idea.levels(), past));
     }
 
     private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {

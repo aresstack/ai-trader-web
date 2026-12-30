@@ -27,6 +27,7 @@ import demo.ui.fx.practice.Numbers;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeTicket;
+import demo.ui.fx.practice.ShareOffer;
 import demo.ui.fx.practice.TicketPractice;
 import demo.ui.fx.research.product.UnderlyingPrices;
 import javafx.application.Platform;
@@ -136,6 +137,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final VBox form = new VBox(8);
     private final FlowPane quoteButtons = new FlowPane(6, 4, bid, ask);
     private IndexOffer indexOffer;
+    private ShareOffer shareOffer;
     private final Button previewButton = new Button("Prüfen");
     private final Button costButton = new Button("Kosten");
     private final HBox actions = new HBox(6, previewButton, costButton, send);
@@ -514,12 +516,27 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateFields();
     }
 
-    /** What to show in place of the form for an index. */
-    public void attachIndexOffer(IndexOffer offer) {
-        if (indexOffer != null || offer == null) return;
-        indexOffer = offer;
-        getChildren().add(getChildren().indexOf(form), offer);
+    /**
+     * The ways to products on the security shown.
+     *
+     * @param index takes the place of the form for an index
+     * @param share stands beside the name of a share
+     */
+    public void attachOffers(IndexOffer index, ShareOffer share) {
+        if (indexOffer != null) return;
+        indexOffer = index;
+        shareOffer = share;
+        share.setWished(this::wished);
+        picker.beside(share);
+        getChildren().add(getChildren().indexOf(form), index);
         showForm();
+    }
+
+    /** Where the purchase is to be sold again, as far as it is entered. */
+    private PracticeExit wished() {
+        boolean entered = followUp.isSelected() && side() == OrderDraft.Side.BUY;
+        return new PracticeExit(entered && followUpStop.isVisible() ? Numbers.positive(followUpStop.getText()).orElse(null) : null,
+                entered && followUpLimit.isVisible() ? Numbers.positive(followUpLimit.getText()).orElse(null) : null);
     }
 
     private void showForm() {
@@ -528,6 +545,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         form.setVisible(!index);
         quoteButtons.setVisible(!index);
         indexOffer.show(index ? picker.instrument() : null, picker.listing());
+        shareOffer.show(picker.instrument(), picker.listing());
         if (sendBar != null) sendBar.place();
     }
 
@@ -746,7 +764,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         followUpType.setConverter(converter(value -> practising() ? OrderReviewText.exitName(value, side()) : OrderReviewText.typeName(value)));
         trailing.setPromptText("Abstand");
         followUpLimit.setPromptText("Limit");
-        followUpStop.setPromptText("Stop");
+        followUpStop.setPromptText("Stopp");
         followUpSide.getStyleClass().add("caption");
         validity.valueProperty().addListener((observable, oldValue, value) -> updateFields());
         followUp.selectedProperty().addListener((observable, oldValue, value) -> updateFields());
@@ -850,7 +868,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         fields.setVgap(0);
         quantity.setPromptText("Stück");
         limit.setPromptText("Limit");
-        stop.setPromptText("Stop");
+        stop.setPromptText("Stopp");
         validUntil.setPromptText("Datum");
         for (TextField price : List.of(limit, stop)) {
             // They fill their row; beside a product's price stands that of the share, and both have to be read.
@@ -863,7 +881,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 {new Label("Menge"), quantityRow},
                 {new Label("Ordertyp"), type},
                 {new Label("Limit"), limitRow},
-                {new Label("Stop"), stopRow},
+                {new Label("Stopp"), stopRow},
                 {new Label("Trailing-Abstand"), trailingRow},
                 {new Label("Gültigkeit"), validity},
                 {new Label("Gültig bis"), validUntil},
@@ -1017,7 +1035,6 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         followUpStop.setManaged(followUpStop.isVisible());
         boolean exit = practising() && side() == OrderDraft.Side.BUY && next != OrderDraft.Type.STOP_LIMIT;
         followUpLimit.setPromptText(exit ? "Ziel" : "Limit");
-        followUpStop.setPromptText(exit ? "Stopp" : "Stop");
         boolean followUpPriced = followUpShown && (followUpLimit.isVisible() || followUpStop.isVisible());
         showRow(row(followUpLimit), followUpPriced);
         showRow(followUpUnderlying, followUpPriced && underlying != null && underlying.presentProperty().get());
@@ -1309,7 +1326,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             if (size == null) throw new IllegalArgumentException("Menge angeben.");
             OrderDraft.Builder builder = OrderDraft.builder(picker.listing(), side(), selected, size)
                     .limit(selected.requiresLimit() ? decimal(limit, "Limit") : null)
-                    .stop(selected.requiresStop() ? decimal(stop, "Stop") : null)
+                    .stop(selected.requiresStop() ? decimal(stop, "Stopp") : null)
                     .validity(validity.getValue())
                     .validUntil(validity.getValue() == OrderDraft.Validity.GOOD_TILL_DATE ? validUntil.getValue() : null)
                     .restriction(restriction.isVisible() ? restriction.getValue() : OrderDraft.Restriction.NONE);
@@ -1349,7 +1366,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         OrderDraft.Side opposite = side() == OrderDraft.Side.BUY ? OrderDraft.Side.SELL : OrderDraft.Side.BUY;
         return OrderDraft.builder(picker.listing(), opposite, next, size)
                 .limit(next.requiresLimit() ? decimal(followUpLimit, "Folge-Limit") : null)
-                .stop(next.requiresStop() ? decimal(followUpStop, "Folge-Stop") : null)
+                .stop(next.requiresStop() ? decimal(followUpStop, "Folge-Stopp") : null)
                 // A stop that vanished in the evening would protect nothing.
                 .validity(practising() ? OrderDraft.Validity.GOOD_TILL_CANCELLED : null)
                 .build();
@@ -1398,6 +1415,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (practice != null) practice.close();
         if (dates != null) dates.close();
         if (underlying != null) underlying.close();
+        if (shareOffer != null) shareOffer.close();
         quoteVersion++;
         retireQuote();
         costs.close();

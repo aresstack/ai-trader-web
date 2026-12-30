@@ -18,11 +18,14 @@ import demo.ui.fx.notify.NoticeTimes;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.ui.TextWidths;
+import demo.ui.fx.watchlist.ShortName;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.Animation;
@@ -60,7 +63,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
-import javafx.scene.text.Text;
+import javafx.scene.text.FontWeight;
 import javafx.util.Duration;
 
 import java.text.Collator;
@@ -94,7 +97,11 @@ final class AlertsPanel implements WorkspacePanel {
     /** A bell that is crossed out. */
     private static final String BELL_OFF = Icons.BELL + " M4 3.5 L20 20.5";
     private static final Collator NAMES = Collator.getInstance(Locale.GERMAN);
-    private static final Text RULER = new Text();
+    private static final String STAND_ID = "stand";
+    /** The fonts of the cells, for whoever has to know a width before anything is drawn; how far it still is may be drawn bold. */
+    private static final Font NAME = Font.font("Segoe UI", 12), ABOUT = Font.font("Segoe UI", 11), STAND = Font.font("Segoe UI", FontWeight.BOLD, 12);
+    /** The two buttons that answer a proposal. */
+    private static final double ANSWERS = 40;
 
     /** What of the alarms is shown. */
     private enum Show { ALL, WATCHED, GONE_OFF, FOCUS }
@@ -137,6 +144,7 @@ final class AlertsPanel implements WorkspacePanel {
     private final ObservableList<Row> rows = FXCollections.observableArrayList();
     private final TableColumn<Row, AlertView> what = column("Alarm", "what", Comparator.comparing(view -> view.alert().text(), NAMES), () -> text((cell, view) -> {
         cell.setText(what(view));
+        Confidential.mark(!view.alert().note().isEmpty(), cell);
         cell.setTooltip(new Tooltip(all(view)));
     }));
     private final TableColumns columns;
@@ -210,7 +218,7 @@ final class AlertsPanel implements WorkspacePanel {
         table.setPlaceholder(nothing);
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         TableColumn<Row, AlertView> state = column("", "state", Comparator.comparing(AlertView::state), StateCell::new);
-        TableColumn<Row, AlertView> name = column("Wert", "name", Comparator.comparing(AlertsPanel::name, NAMES), NameCell::new);
+        TableColumn<Row, AlertView> name = column("Name", "name", Comparator.comparing(AlertsPanel::name, NAMES), NameCell::new);
         TableColumn<Row, AlertView> price = column("Kurs", "price", Comparator.comparing((AlertView view) -> view.spot() == null ? null : view.spot().price(),
                 Comparator.nullsLast(Comparator.naturalOrder())), () -> text((cell, view) -> {
                     cell.setText(view.spot() == null ? "" : AlertText.price(view.spot().price(), AlertWords.followed(view)));
@@ -218,7 +226,7 @@ final class AlertsPanel implements WorkspacePanel {
                     cell.setTooltip(view.spot() == null ? null : new Tooltip((other ? "Kurs des Basiswerts\n" : "") + view.follows().venue() + ", "
                             + NoticeTimes.moment(view.spot().time(), clock.instant(), clock.getZone())));
                 }));
-        TableColumn<Row, AlertView> stand = column("Stand", "stand", AlertView.NEAREST_FIRST, StandCell::new);
+        TableColumn<Row, AlertView> stand = column("Stand", STAND_ID, AlertView.NEAREST_FIRST, StandCell::new);
         TableColumn<Row, AlertCourse.Course> course = new TableColumn<>("Verlauf");
         course.setId("course");
         course.setSortable(false);
@@ -371,24 +379,40 @@ final class AlertsPanel implements WorkspacePanel {
         }
     }
 
-    /** The security; in a narrow window with the alarm below it. */
+    /** The security; in a narrow window with the alarm below it. Both lines go on into the column beside, as far as nothing stands there. */
     private final class NameCell extends TableCell<Row, AlertView> {
+        /** Between a name and what stands in the same line. */
+        private static final double GAP = 10;
         private final Label name = new Label(), about = new Label();
+        private String whole = "";
+        /** What the column beside needs in the line of the name. */
+        private double stand;
         private final Region both = new VBox(name, about) {
             // The columns are measured before anything is on screen, and there a label has no width yet.
             @Override protected double computePrefWidth(double height) {
-                return Math.max(widthOf(name.getText(), 12), widthOf(about.getText(), 11));
+                return Math.max(TextWidths.of(whole, NAME), TextWidths.of(about.getText(), ABOUT));
             }
 
             @Override protected double computeMinWidth(double height) {
                 return 0;
             }
+
+            @Override protected void layoutChildren() {
+                double beside = beside(), room = getWidth() + Math.max(0, beside - stand - GAP);
+                String fitting = ShortName.of(whole, room, part -> TextWidths.of(part, name.getFont()) + 1);
+                if (!fitting.equals(name.getText())) name.setText(fitting);
+                double above = name.prefHeight(-1), below = about.prefHeight(-1), top = snapPositionY(Math.max(0, (getHeight() - above - below) / 2));
+                name.resizeRelocate(0, top, room, above);
+                about.resizeRelocate(0, top + above, getWidth() + beside, below);
+            }
         };
 
         private NameCell() {
+            getStyleClass().add("alert-name");
             about.getStyleClass().add("alert-about");
-            both.getStyleClass().add("alert-both");
             setContentDisplay(ContentDisplay.LEFT);
+            // A cell cuts off what is wider than itself; here it is meant to be.
+            skinProperty().addListener((observable, before, skin) -> setClip(null));
         }
 
         @Override protected void updateItem(AlertView view, boolean empty) {
@@ -398,15 +422,19 @@ final class AlertsPanel implements WorkspacePanel {
             setGraphic(two ? both : null);
             setTooltip(empty || view == null ? null : new Tooltip(all(view)));
             if (!two) return;
-            name.setText(name(view));
+            whole = name(view);
             about.setText(what(view));
+            Confidential.mark(!view.alert().note().isEmpty(), about);
+            stand = view.state() == AlertView.State.PROPOSED ? ANSWERS : TextWidths.of(AlertWords.stand(view, clock.instant(), clock.getZone()), STAND);
+            both.requestLayout();
         }
-    }
 
-    private static double widthOf(String text, double size) {
-        RULER.setFont(Font.font("Segoe UI", size));
-        RULER.setText(text);
-        return Math.ceil(RULER.getLayoutBounds().getWidth());
+        /** The width of the column that says how far the alarm still is, when it is the next one. */
+        private double beside() {
+            int next = table.getVisibleLeafIndex(getTableColumn()) + 1;
+            return next > 0 && next < table.getVisibleLeafColumns().size() && STAND_ID.equals(table.getVisibleLeafColumn(next).getId())
+                    ? table.getVisibleLeafColumn(next).getWidth() : 0;
+        }
     }
 
     private static final class CourseCell extends TableCell<Row, AlertCourse.Course> {

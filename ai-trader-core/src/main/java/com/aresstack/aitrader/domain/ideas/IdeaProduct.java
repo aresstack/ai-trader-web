@@ -89,12 +89,23 @@ public record IdeaProduct(TraderProfile.Product kind, DerivativeTerms terms, Dou
         return settled(on) ? worth : Math.max(0, worth - spread / 2);
     }
 
+    /**
+     * By how much one piece would be worth more, or less, at a price of the share on a day if people expected another
+     * fluctuation by then; zero for a product whose price does not depend on it.
+     *
+     * @param fluctuation the other one, as a fraction a year
+     */
+    public double shift(double at, LocalDate on, double fluctuation) {
+        if (!(volatility > 0) || knockedOut(at) || settled(on)) return 0;
+        return model(at, on, euros, fluctuation) - model(at, on, euros, volatility);
+    }
+
     /** The value of one piece at a price of the share on a day; on {@link #day}, at that day's price, the middle of ask and bid. */
     private double worth(double at, LocalDate on, Double eurosThen) {
         if (knockedOut(at)) return 0;
-        double value = model(at, on, eurosThen == null ? euros : eurosThen);
+        double value = model(at, on, eurosThen == null ? euros : eurosThen, volatility);
         // What a real price has beyond the calculated one, e.g. the premium of a knock-out, stays with it until the last day.
-        return settled(on) ? value : Math.max(0, value + price - spread / 2 - model(share, day, euros));
+        return settled(on) ? value : Math.max(0, value + price - spread / 2 - model(share, day, euros, volatility));
     }
 
     /** Whether the product ends at this price of the share. */
@@ -109,7 +120,7 @@ public record IdeaProduct(TraderProfile.Product kind, DerivativeTerms terms, Dou
         return terms.maturity() != null && !on.isBefore(terms.maturity());
     }
 
-    private double model(double at, LocalDate on, Double exchange) {
+    private double model(double at, LocalDate on, Double exchange, double volatility) {
         double years = terms.maturity() == null ? 0 : Math.max(0, ChronoUnit.DAYS.between(on, terms.maturity())) / YEAR;
         double value = ProductPricing.value(terms, new PricingPoint(at, 0, volatility, rate, years, false, on), years).orElse(0);
         return exchange == null || ProductPricing.inSettlementCurrency(type()) ? value : value * exchange;

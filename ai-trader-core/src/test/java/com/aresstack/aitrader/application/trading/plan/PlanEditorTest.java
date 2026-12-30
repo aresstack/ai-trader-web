@@ -246,6 +246,38 @@ class PlanEditorTest {
         assertFalse(editor.ownEntry(), "prices in another currency say nothing here");
     }
 
+    @Test void drawnPricesCountTogetherOrNotAtAll() {
+        editor.begin(basis("100"), USER);
+        editor.offer(offer());
+        assertTrue(editor.prices(new PlanIdea.Prices(of("101"), of("81"), of("131"), "EUR")));
+        assertEquals(List.of(of("101"), of("81"), of("131")), List.of(editor.entry(), editor.stop(), editor.target()));
+        assertTrue(editor.ownEntry());
+        BigDecimal pieces = editor.outlook().orElseThrow().quantity();
+        assertTrue(pieces.signum() > 0);
+
+        // A closer stop lets one buy more for the same loss.
+        assertTrue(editor.prices(new PlanIdea.Prices(of("101"), of("97"), of("111"), "EUR")));
+        assertTrue(editor.outlook().orElseThrow().quantity().compareTo(pieces) > 0);
+
+        for (PlanIdea.Prices wrong : List.of(new PlanIdea.Prices(of("101"), of("96"), of("111"), "USD"), new PlanIdea.Prices(of("101"), of("102"), of("111"), "EUR"),
+                new PlanIdea.Prices(of("101"), of("97"), of("100"), "EUR"), new PlanIdea.Prices(of("1"), of("-1"), of("3"), "EUR"))) {
+            assertFalse(editor.prices(wrong), wrong.toString());
+            assertEquals(List.of(of("101"), of("97"), of("111")), List.of(editor.entry(), editor.stop(), editor.target()), "nothing changes for " + wrong);
+        }
+    }
+
+    @Test void anIdeaMaySayHowLongItTakes() {
+        PlanIdea.Prices drawn = new PlanIdea.Prices(of("101"), of("97"), of("111"), "EUR");
+        editor.begin(basis("100"), USER);
+        int usual = editor.holdingDays();
+        editor.take(new PlanIdea(PlanIdea.Kind.COURSE, "Im Chart gezeichnet", "", null, drawn));
+        assertEquals(usual, editor.holdingDays());
+        editor.begin(basis("100"), USER);
+        editor.take(new PlanIdea(PlanIdea.Kind.COURSE, "Im Chart gezeichnet", "", null, drawn, null, List.of(), null, 9));
+        assertEquals(9, editor.holdingDays());
+        assertNotEquals(usual, 9);
+    }
+
     @Test void anOldVersionAndAFinishedPlanCanOnlyBeRead() {
         editor.begin(basis("100"), USER);
         editor.offer(offer());

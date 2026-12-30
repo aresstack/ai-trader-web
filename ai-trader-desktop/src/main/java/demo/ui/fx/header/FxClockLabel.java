@@ -66,6 +66,7 @@ public final class FxClockLabel extends StackPane {
         this.sound = sound;
         setAlignment(Pos.CENTER);
         setCursor(Cursor.HAND);
+        setAccessibleText("Uhr");
         dark = demo.ui.fx.theme.ThemeManager.get().dark();
         // The clock lives as long as the title bar; the subscription may stay for the session.
         demo.ui.fx.theme.ThemeManager.get().onChange(theme -> {

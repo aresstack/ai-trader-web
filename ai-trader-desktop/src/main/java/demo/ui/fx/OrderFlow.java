@@ -57,6 +57,9 @@ public final class OrderFlow {
     }
 
     private final OrderDesk desk;
+    /** So many orders are named in the question about several. */
+    private static final int SHOWN = 8;
+
     private final Asker asker;
     private final Executor worker;
     private final Executor window;
@@ -139,7 +142,7 @@ public final class OrderFlow {
             List<String> lines = new ArrayList<>(List.of(title(order) + " ändern"));
             if (values.quantity() != null) lines.add("Menge: " + OrderText.quantity(order.quantity()) + " → " + OrderText.quantity(values.quantity()));
             if (values.limit() != null) lines.add("Limit: " + OrderText.price(order.limit()) + " → " + OrderText.price(values.limit()));
-            if (values.stop() != null) lines.add("Stop: " + OrderText.price(order.stop()) + " → " + OrderText.price(values.stop()));
+            if (values.stop() != null) lines.add("Stopp: " + OrderText.price(order.stop()) + " → " + OrderText.price(values.stop()));
             if (values.validUntil() != null) lines.add("Gültig bis: " + values.validUntil());
             notices(preview, lines);
             return new Prepared(preview, String.join("\n", lines));
@@ -154,6 +157,54 @@ public final class OrderFlow {
             notices(preview, lines);
             return new Prepared(preview, String.join("\n", lines));
         }, "Order streichen?");
+    }
+
+    /**
+     * Cancel several orders of the practice account after one question, which is asked even where single orders are sent
+     * without one. A bank's orders are cancelled one at a time, each with its own question.
+     */
+    public void cancelAll(List<BrokerOrder> orders) {
+        if (orders.isEmpty()) return;
+        if (!desk.open() || !desk.practising()) {
+            refuse(desk.open() ? "Mehrere Orders auf einmal streichen geht nur im Übungskonto." : desk.lockReason());
+            return;
+        }
+        AccountId account = desk.account();
+        worker.execute(guarded(() -> {
+            List<OrderPreview> previews = new ArrayList<>();
+            List<String> lines = new ArrayList<>(List.of(orders.size() + " Orders im Übungskonto streichen:"));
+            for (BrokerOrder order : orders) {
+                previews.add(desk.previewCancel(account, order.id()));
+                if (lines.size() <= SHOWN) lines.add(title(order) + " · " + OrderText.quantity(order.quantity()) + " Stück · " + OrderText.condition(order));
+            }
+            if (orders.size() > SHOWN) lines.add("und " + (orders.size() - SHOWN) + " weitere");
+            window.execute(guarded(() -> {
+                if (!asker.confirm("Orders streichen?", String.join("\n", lines))) {
+                    report.accept("Abgebrochen. Nichts gestrichen.");
+                    refused.accept("");
+                    return;
+                }
+                worker.execute(guarded(() -> cancelled(previews)));
+            }));
+        }));
+    }
+
+    private void cancelled(List<OrderPreview> previews) {
+        int done = 0;
+        String problem = "";
+        for (OrderPreview preview : previews) {
+            try {
+                OrderSubmission result = desk.confirm(preview);
+                if (result.outcome() == OrderSubmission.Outcome.ACCEPTED) done++;
+                else problem = result.message();
+            } catch (RuntimeException failure) {
+                // One that was executed or fell away meanwhile, e.g. the other half of a pair, does not hold up the rest.
+                problem = failure.getMessage() == null ? "" : failure.getMessage();
+            }
+        }
+        String text = done == previews.size() ? done + " Orders gestrichen."
+                : done + " von " + previews.size() + " Orders gestrichen." + (problem.isBlank() ? "" : " " + problem);
+        window.execute(() -> report.accept(text));
     }
 
     private void run(Function<AccountId, Prepared> preparing, String title) {

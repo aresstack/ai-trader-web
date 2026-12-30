@@ -22,7 +22,7 @@ Der alte Pro-Trader hatte unter Einstellungen einen Editor „Tastaturbefehle“
 
 | Bereich | Befehl | Standard |
 |---|---|---|
-| Suche | Instrument suchen | Strg+K, zweite Belegung Strg+F |
+| Suche | Wertpapier suchen | Strg+K, zweite Belegung Strg+F |
 | Ansichten | Chart, Kurse, Nachrichten, Depot, Watchlist, Suche, Order, KI-Assistent, Multi-Timeframe, Indizes öffnen oder fokussieren | Strg+Umschalt+C, Q, N, D, L, S, O, A, M, I |
 | Perspektiven | Neu, Schließen, Nächste, Vorherige, 1. bis 9. aktivieren | Strg+T, Strg+W, Strg+Tab, Strg+Umschalt+Tab, Strg+1 … 9 |
 | Chart | Weiteren Chart öffnen; Chartansicht zurücksetzen (fokussierter, sonst erster sichtbarer Chart) | nicht belegt; Strg+0 |
