@@ -3,6 +3,7 @@ package demo.ui.fx.present;
 import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.ToggleSwitch;
 import demo.ui.fx.ui.ValueChip;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.SubScene;
@@ -99,9 +100,10 @@ public final class PanelReader {
     private final List<Node> words = new ArrayList<>();
     /** Pictures with a description for someone who cannot see them, e.g. that of an advisor. */
     private final List<Node> pictures = new ArrayList<>();
+    private final List<Card> cards = new ArrayList<>();
     /** Longer texts to read, e.g. the article of a headline. */
     private final List<TextInputControl> passages = new ArrayList<>();
-    /** Labels that name a control: they are read with it and not a second time as text. */
+    /** Labels that name a control or stand on a card: they are read with it and not a second time as text. */
     private final Set<Node> captions = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Predicate<Node> left;
     private boolean painted;
@@ -139,12 +141,21 @@ public final class PanelReader {
         return passages;
     }
 
+    /** One row of a list that is drawn as cards; it says so with {@link AccessibleRole#LIST_ITEM}. */
+    record Card(Parent node, String text) {
+    }
+
+    /** The rows the window draws as cards, in their order. */
+    List<Card> cards() {
+        return cards;
+    }
+
     /** Whether a turning wheel says that the window is still fetching something. */
     boolean loading() {
         return loading;
     }
 
-    /** What the window says outside its tables: headings, figures, status lines; at most so many characters. */
+    /** What the window says outside its tables and cards: headings, figures, status lines; at most so many characters. */
     public String text(int most) {
         return text(most, List.of());
     }
@@ -332,7 +343,13 @@ public final class PanelReader {
             if (text.getText() != null && !text.getText().isBlank()) words.add(text);
         } else if (node instanceof Parent parent) {
             if (parent.getAccessibleText() != null && !parent.getAccessibleText().isBlank()) pictures.add(parent);
+            int before = words.size();
             for (Node child : parent.getChildrenUnmodifiable()) walk(child);
+            if (parent.getAccessibleRole() == AccessibleRole.LIST_ITEM) {
+                List<Node> on = words.subList(before, words.size());
+                cards.add(new Card(parent, String.join(" | ", on.stream().map(PanelReader::own).toList())));
+                captions.addAll(on);
+            }
         }
     }
 

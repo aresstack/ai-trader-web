@@ -5,7 +5,7 @@
   "advisor": "handel",
   "opening": "Das Programm macht dir Vorschläge, und manche davon werden falsch sein. Ich zeige dir, wie du die guten herausliest.",
   "steps": [
-    {"say": "Eine brauchbare Idee nennt fünf Dinge: den Grund, den Einstieg, den Stopp, das Ziel und wie lange sie gilt. Fehlt eines davon, ist es keine Idee, sondern eine Meinung.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Zeile 2"}}]},
+    {"say": "Eine brauchbare Idee nennt fünf Dinge: den Grund, den Einstieg, den Stopp, das Ziel und wie lange sie gilt. Fehlt eines davon, ist es keine Idee, sondern eine Meinung.", "do": [{"open": {"window": "ideas"}}, {"set": {"window": "ideas", "setting": "Was das Fenster zeigt", "value": "Ideen"}}, {"point": {"window": "ideas", "target": "Zeile 2"}}]},
     {"say": "Lies zuerst, was dagegen spricht. Dieser Teil steht mit Absicht da, und er ist der nützlichste.", "do": [{"point": {"window": "ideas", "target": "Dagegen"}}]},
     {"say": "Bist du dir danach nicht sicher, drück „Abwägen“. Dann spricht einer von uns dafür und einer dagegen, und entscheiden darfst trotzdem du.", "do": [{"point": {"window": "ideas", "target": "Abwägen"}}]},
     {"ask": "Die Idee gefällt dir, aber übermorgen kommen die Quartalszahlen. Was machst du?", "choices": ["Abwarten oder deutlich kleiner einsteigen", "Schnell noch vorher kaufen", "Den Termin ignorieren"], "right": 0, "because": ["Genau. Sonst wettest du nicht auf die Idee, sondern auf eine einzige Nacht.", "Dann entscheidet ein Bericht, den noch niemand kennt.", "Der Kurs ignoriert ihn garantiert nicht."]},

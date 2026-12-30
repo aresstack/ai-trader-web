@@ -1,22 +1,27 @@
 package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
+import com.aresstack.aitrader.application.watchlist.WatchHint;
 import com.aresstack.aitrader.application.watchlist.Watched;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TextWidths;
 import javafx.beans.value.ChangeListener;
+import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
 
 import java.math.BigDecimal;
 import java.time.ZoneId;
 
 /**
- * One value in two lines, for a narrow window: its name and the reason to look at it, on the right its price and the change,
- * and the small line in between. The price is never cut, the name gives up what tells least, and where the window is so
+ * One value in two lines, for a narrow window: its name and the reason to look at it, or what the user has noted down about it,
+ * on the right its price and the change, and the small line in between. The price is never cut, the name gives up what tells least, and where the window is so
  * narrow that the line would stand in the way of the reason, it moves up beside the name.
  */
 final class WatchLine extends Region {
@@ -30,6 +35,8 @@ final class WatchLine extends Region {
     private final RowStar star;
     private final Label name = new Label();
     private final Label hint = new Label();
+    /** Takes the place of the hint, see {@link #say}. */
+    private final Label note = new Label();
     private final Label price = new Label();
     private final Label change = new Label();
     private final Sparkline line = new Sparkline();
@@ -52,8 +59,16 @@ final class WatchLine extends Region {
         hint.setTextOverrun(OverrunStyle.ELLIPSIS);
         name.setTextOverrun(OverrunStyle.CLIP);
         HintLook.follow(hint, chosen -> actions.follow(row, chosen));
+        note.getStyleClass().addAll(HintLook.STYLE, "watch-note");
+        note.setGraphic(NoteSlip.pen());
+        note.setCursor(Cursor.TEXT);
+        Confidential.mark(note);
+        note.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 1 || !event.isStillSincePress() || row == null) return;
+            if (!event.isControlDown() && !event.isShiftDown() && !event.isShortcutDown()) actions.note(row, this, false);
+        });
         star = new RowStar(actions);
-        getChildren().addAll(star, name, hint, line, price, change);
+        getChildren().addAll(star, name, hint, note, line, price, change);
         setMinSize(0, HEIGHT);
         setPrefHeight(HEIGHT);
     }
@@ -80,8 +95,13 @@ final class WatchLine extends Region {
     private void say(Watched value) {
         wholeName = value.entry().instrumentName();
         AdvisorMay.read(name, wholeName);
-        HintLook.put(hint, value.hint().orElse(null));
-        hint.setVisible(value.hint().isPresent());
+        WatchHint first = value.hint().orElse(null);
+        // The user's own words tell him more than what is only good to know.
+        boolean noted = !value.own().note().isEmpty() && (first == null || first.rank() < WatchHint.SOON);
+        note.setText(noted ? NoteSlip.line(value.own()) : "");
+        note.setVisible(noted);
+        HintLook.put(hint, noted ? null : first);
+        hint.setVisible(!noted && first != null);
         BigDecimal last = value.last().orElse(null);
         price.setText(QuoteFormat.format(QuoteColumn.LAST, last, zone));
         BigDecimal percent = value.change().orElse(null);
@@ -114,8 +134,8 @@ final class WatchLine extends Region {
         price.resizeRelocate(edge, top, right, TEXT);
         change.resizeRelocate(edge, top + TEXT, right, TEXT);
 
-        // Without a hint the name stands in the middle, so an empty line does not look like a missing word.
-        boolean alone = !hint.isVisible();
+        // With nothing to say below it the name stands in the middle, so an empty line does not look like a missing word.
+        boolean alone = !hint.isVisible() && !note.isVisible();
         double first = alone ? Math.floor((height - TEXT) / 2) : top;
         double begin = SIDE;
         if (star.isManaged()) {
@@ -134,6 +154,6 @@ final class WatchLine extends Region {
         if (!text.equals(name.getText())) name.setText(text);
         name.resizeRelocate(begin, first, beside, TEXT);
         double room = high ? beside : whole;
-        hint.resizeRelocate(begin, top + TEXT, Math.min(room, Math.ceil(hint.prefWidth(-1))), TEXT);
+        for (Label second : new Label[]{hint, note}) second.resizeRelocate(begin, top + TEXT, Math.min(room, Math.ceil(second.prefWidth(-1))), TEXT);
     }
 }

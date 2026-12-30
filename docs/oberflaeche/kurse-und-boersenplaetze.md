@@ -112,7 +112,7 @@ Oben steht die Antwort, darunter die Rangliste:
   der Kurs als Limit. Gesendet wird nichts.
 - **Doppelklick** öffnet einen eigenen Chart mit diesem Platz, der Rechtsklick bietet beides und das übliche Menü.
 - **Spalten** lassen sich im Menü der Kopfzeile ein- und ausschalten. Gebühr, letzter Kurs, Stückzahlen und Währung sind am
-  Anfang ausgeblendet.
+  Anfang ausgeblendet. „Volumen“ sind die heute dort gehandelten Stücke; im Direkthandel zählt sie niemand, dort steht „–“.
 
 ### Regeln
 
@@ -155,9 +155,9 @@ einer Stückzahl zeigt, wie viel dort liegt. Darüber stehen Geld, Spanne und Br
 
 - **Ein Klick auf einen Preis** trägt ihn als Limit in die Order ein, mit der Stückzahl aus der Zeile darunter. Gesendet
   wird nichts. Der Rechtsklick bietet Kauf und Verkauf und das übliche Menü.
-- **Große Aufträge** fallen auf: ab dem Dreifachen dessen, was sonst in diesem Orderbuch liegt.
+- **Große Orders** fallen auf: ab dem Dreifachen dessen, was sonst in diesem Orderbuch liegt.
 - **Eigenes** steht am Preis: offene Orders, Stopps, Ziele und Alarme bekommen einen Punkt, sein Text sagt, was es ist.
-- **Mehr Spalten** (Summe bis zum Preis, Zahl der Aufträge, Uhrzeit) stehen im Menü der Titelzeile. Wird es eng, gehen sie
+- **Mehr Spalten** (Summe bis zum Preis, Zahl der Orders, Uhrzeit) stehen im Menü der Titelzeile. Wird es eng, gehen sie
   zuerst, der Preis und die Stückzahl nie.
 - **Käufer gegen Verkäufer** als Leiste unter den Preisen: wessen Stücke in diesem Orderbuch überwiegen.
 
@@ -228,6 +228,12 @@ in der Liste fehlt.
 | `panel/TimeAndSalesPanel`, `FlowBand`, `TradeTable` | das Fenster, die Summe und die Liste |
 | `panel/LiveFeeds`, `CalmPicture`, `VenueWords`, `PriceMenu`, `UnderlyingLink` | für alle Fenster über einen Handelsplatz: Abos, ruhiges Bild, Sätze zum Platz, Rechtsklick auf einen Kurs, Weg zur Aktie |
 
+## Ein Index: Den handelt niemand
+
+Börsenplätze, Markttiefe und Time & Sales sagen das in einem Satz, und ein Klick öffnet die Suche nach Produkten auf diesen Index
+(`panel/IndexProducts`): „Optionsscheine“, oder „Zertifikate“, wenn in „Mein Handel“ Knock-outs oder Zertifikate bevorzugt sind.
+Betrag und Kaufen oder Verkaufen sind solange grau.
+
 ## Was die Berater davon wissen
 
 Ein Berater beantwortet dieselben Fragen im Gespräch, ohne ein Fenster zu öffnen: wo der Kauf am wenigsten kostet
@@ -243,7 +249,7 @@ Fenstern selbst stehen die passenden Fragen als Vorschlag bereit („Wo am güns
   andere eine Stückzahl haben.
 - Ob jeder Handelsplatz Kerzen über ein Jahr und Stundenkerzen mit Volumen liefert. Fehlen sie, fehlt die Zeile „52 Wochen“ oder
   der Vergleich mit dem üblichen Volumen, sonst nichts.
-- Wie viele Preise ein Handelsplatz im Orderbuch liefert, ob Zahl der Aufträge und Uhrzeit dabei sind und was der Emittent
+- Wie viele Preise ein Handelsplatz im Orderbuch liefert, ob Zahl der Orders und Uhrzeit dabei sind und was der Emittent
   dort sendet (kein Orderbuch, ein leeres oder eines mit einer Zeile; alle drei Fälle sind vorgesehen).
 - Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
 - Ob der Emittent abends und vor 8 Uhr Kurse stellt und mit welcher Stückzahl.

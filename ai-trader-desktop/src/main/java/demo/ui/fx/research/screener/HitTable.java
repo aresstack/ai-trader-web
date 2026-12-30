@@ -13,6 +13,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.DesktopContext;
@@ -26,7 +27,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
 
 import java.util.Arrays;
@@ -58,6 +58,7 @@ final class HitTable extends TableView<HitTable.Row> {
 
     private final ObservableList<Row> rows = FXCollections.observableArrayList();
     private final TableColumns columns;
+    private final CellTip tips = new CellTip();
     private Consumer<Row> onShown = row -> { };
     private Consumer<Row> onOwnChart = row -> { };
 
@@ -76,7 +77,7 @@ final class HitTable extends TableView<HitTable.Row> {
         line.setId("hit-line");
         line.setCellFactory(column -> new LineCell());
         TableColumn<Row, Row> price = number("hit-price", "Kurs", row -> row.stock().close(0), HitTable::price);
-        name.setCellFactory(column -> new NameCell(price));
+        name.setCellFactory(column -> new NameCell(price, tips));
         TableColumn<Row, Row> change = change("hit-change", "Heute", Measure.CHANGE);
         TableColumn<Row, Row> sector = number("hit-sector", "Zur Branche", row -> row.value(Measure.AGAINST_SECTOR), row -> points(row.value(Measure.AGAINST_SECTOR)));
         TableColumn<Row, Row> week = change("hit-week", "Woche", Measure.CHANGE_WEEK);
@@ -93,7 +94,11 @@ final class HitTable extends TableView<HitTable.Row> {
                 row -> row.market().reports(row.stock()).map(BriefingText::shortDay).orElse(""));
         TableColumn<Row, Row> industry = column("Branche", Comparator.comparing(row -> row.stock().industry(), String.CASE_INSENSITIVE_ORDER));
         industry.setId("hit-industry");
-        industry.setCellFactory(column -> new TextCell(row -> row.stock().industry(), row -> row.stock().sector().map(found -> found.label()).orElse(""), false));
+        industry.setCellFactory(column -> {
+            TextCell cell = new TextCell(row -> row.stock().industry(), false);
+            tips.on(cell, () -> cell.getItem() == null ? "" : cell.getItem().stock().sector().map(found -> found.label()).filter(label -> !label.equals(cell.getText())).orElse(""));
+            return cell;
+        });
         getColumns().setAll(List.of(name, line, price, change, sector, week, month, quarter, year, high, busy, strength, size, earnings, dividend, report, industry));
 
         columns = TableColumns.of(this, "search-hits").always(name, change).fills(name, 230)
@@ -209,7 +214,7 @@ final class HitTable extends TableView<HitTable.Row> {
     private static TableColumn<Row, Row> number(String id, String title, ToDoubleFunction<Row> value, Function<Row, String> text) {
         TableColumn<Row, Row> column = column(title, Comparator.comparingDouble(row -> known(value.applyAsDouble(row))));
         column.setId(id);
-        column.setCellFactory(cells -> new TextCell(text, row -> "", false));
+        column.setCellFactory(cells -> new TextCell(text, false));
         return column;
     }
 
@@ -226,18 +231,16 @@ final class HitTable extends TableView<HitTable.Row> {
         column.setCellFactory(cells -> new TextCell(row -> {
             double value = row.value(measure);
             return Double.isNaN(value) ? "" : Change.percent(value, 2);
-        }, row -> "", true));
+        }, true));
         return column;
     }
 
     private static final class TextCell extends TableCell<Row, Row> {
         private final Function<Row, String> text;
-        private final Function<Row, String> tip;
         private final boolean coloured;
 
-        TextCell(Function<Row, String> text, Function<Row, String> tip, boolean coloured) {
+        TextCell(Function<Row, String> text, boolean coloured) {
             this.text = text;
-            this.tip = tip;
             this.coloured = coloured;
         }
 
@@ -246,13 +249,10 @@ final class HitTable extends TableView<HitTable.Row> {
             getStyleClass().removeAll("price-up", "price-down");
             if (empty || row == null) {
                 setText(null);
-                setTooltip(null);
                 return;
             }
             String value = text.apply(row);
             setText(value);
-            String more = tip.apply(row);
-            setTooltip(more.isBlank() || more.equals(value) ? null : new Tooltip(more));
             if (coloured && value.startsWith("+")) getStyleClass().add("price-up");
             if (coloured && value.startsWith("−")) getStyleClass().add("price-down");
         }
@@ -287,8 +287,8 @@ final class HitTable extends TableView<HitTable.Row> {
     private static final class NameCell extends TableCell<Row, Row> {
         private final Name name;
 
-        NameCell(TableColumn<Row, Row> price) {
-            name = new Name(this, price);
+        NameCell(TableColumn<Row, Row> price, CellTip tips) {
+            name = new Name(this, price, tips);
             getStyleClass().add("hit-name");
             setText(null);
             // A cell cuts off what is wider than itself; the reason is meant to be.
@@ -313,20 +313,17 @@ final class HitTable extends TableView<HitTable.Row> {
         private final Label reason = new Label();
         private final Label price = new Label();
         private final TableColumn<Row, Row> prices;
-        private final Tooltip whole = new Tooltip();
 
-        Name(TableCell<Row, Row> cell, TableColumn<Row, Row> prices) {
+        Name(TableCell<Row, Row> cell, TableColumn<Row, Row> prices, CellTip tips) {
             this.cell = cell;
             this.prices = prices;
             price.getStyleClass().add("hit-price");
             prices.visibleProperty().addListener((observable, before, shown) -> requestLayout());
             name.getStyleClass().add("hit-title");
             fresh.getStyleClass().add("hit-new");
-            fresh.setTooltip(new Tooltip("Gestern war die Aktie noch kein Treffer."));
+            tips.on(fresh, () -> "Gestern war die Aktie noch kein Treffer.");
             reason.getStyleClass().addAll("caption", "hit-reason");
-            whole.setWrapText(true);
-            whole.setMaxWidth(420);
-            reason.setTooltip(whole);
+            tips.on(reason, reason::getText);
             getChildren().addAll(name, fresh, reason, price);
             cell.tableRowProperty().addListener((observable, before, row) -> {
                 if (row != null) row.widthProperty().addListener((width, old, now) -> requestLayout());
@@ -338,7 +335,6 @@ final class HitTable extends TableView<HitTable.Row> {
             name.setText(row.stock().name());
             fresh.setVisible(row.hit().fresh());
             reason.setText(row.hit().reason());
-            whole.setText(row.hit().reason());
             price.setText(price(row));
             requestLayout();
         }
