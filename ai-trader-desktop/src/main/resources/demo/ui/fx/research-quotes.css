@@ -53,8 +53,21 @@
 .depth-line.depth-pointed { -fx-background-color: -at-selection; }
 .depth-line .depth-own { -fx-background-color: -at-warn; -fx-background-radius: 3; }
 .depth-question { -fx-padding: 4 8 5 8; -fx-border-color: -at-border transparent transparent transparent; }
-.depth-alone { -fx-padding: 8 16 8 16; -fx-border-color: -at-border transparent transparent transparent; }
-.depth-alone .label { -fx-text-alignment: center; }
-.depth-alone .depth-words { -fx-font-size: 13px; -fx-font-weight: bold; }
-.depth-hint .label { -fx-font-size: 12px; }
-.depth-hint .icon { -fx-stroke: -at-warn; }
+
+/* What there is to say about a venue without a book or a list: does somebody quote, until when, and closely or not. */
+.venue-words { -fx-padding: 8 16 8 16; -fx-border-color: -at-border transparent transparent transparent; }
+.venue-words .label { -fx-text-alignment: center; }
+.venue-words .venue-words-first { -fx-font-size: 13px; -fx-font-weight: bold; }
+.venue-words-hint .label { -fx-font-size: 12px; }
+.venue-words-hint .icon { -fx-stroke: -at-warn; }
+
+/* Umsätze: what the last minutes come to, and below it every trade with a bar for its pieces. */
+.flow-band .flow-row { -fx-padding: 5 10 3 10; }
+.flow-band .flow-pieces { -fx-font-size: 15px; -fx-font-weight: bold; }
+.flow-band .flow-worth { -fx-text-fill: -at-text-muted; }
+.flow-band .flow-pace { -fx-text-fill: -at-warn; -fx-font-weight: bold; }
+.trade-table {
+    -trade-buyer: -at-accent-soft; -trade-buyer-large: -at-selection; -trade-seller: -at-hover; -trade-seller-large: -at-active;
+}
+.trade-table .table-cell.trade-size { -fx-background-insets: 2 0 2 0; -fx-background-radius: 2; }
+.trade-table .trade-large .table-cell { -fx-font-weight: bold; }

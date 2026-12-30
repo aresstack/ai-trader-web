@@ -20,8 +20,7 @@ import java.util.random.RandomGenerator;
  */
 final class Trends implements CaseFinder {
     static final int SPAN = 60;
-    private static final List<ReplayChoice> CHOICES = List.of(new ReplayChoice("aufwaerts", "Aufwärts"), new ReplayChoice("seitwaerts", "Seitwärts"),
-            new ReplayChoice("abwaerts", "Abwärts"));
+    private static final List<ReplayChoice> CHOICES = List.of(ReplayChoice.UP, ReplayChoice.SIDEWAYS, ReplayChoice.DOWN);
     private static final int APART = 40;
     private static final int SWINGS = 3;
 

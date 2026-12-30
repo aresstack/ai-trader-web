@@ -36,7 +36,7 @@ import java.util.random.RandomGenerator;
  */
 public final class PatternCases implements CaseFinder {
     /** Id of the answer that names no formation. */
-    public static final String NONE = "keines";
+    public static final String NONE = ReplayChoice.NONE.id();
 
     /** What is asked about: the formations people learn first. */
     private static final Set<PatternKind> ASKED = Collections.unmodifiableSet(EnumSet.of(PatternKind.DOUBLE_BOTTOM, PatternKind.DOUBLE_TOP,
@@ -164,7 +164,7 @@ public final class PatternCases implements CaseFinder {
         if (offered.size() < 3) return List.of();
         offered.sort(Comparator.naturalOrder());
         List<ReplayChoice> choices = new ArrayList<>(offered.stream().map(kind -> new ReplayChoice(kind.id(), kind.label())).toList());
-        choices.add(new ReplayChoice(NONE, "Keines davon"));
+        choices.add(ReplayChoice.NONE);
         return choices;
     }
 

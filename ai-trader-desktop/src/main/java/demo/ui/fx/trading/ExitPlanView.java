@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.TableColumns;
@@ -306,7 +307,8 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
                 .explain(distance, "Wie viel dieser Verkauf über oder unter der Grenze für die niedrigere Gebühr liegt")
                 .explain(ownRule, "Ob der Verkauf so viel bringt, wie du unter „Eigene Vorgaben“ eingetragen hast").install();
         legs.setPlaceholder(new Label("Noch kein Verkauf geplant."));
-        legs.setFixedCellSize(24);
+        legs.fixedCellSizeProperty().bind(ThemeManager.get().row(24));
+        legs.fixedCellSizeProperty().addListener((observable, before, height) -> measureLegs());
         legs.setSelectionModel(null);
         legs.setFocusTraversable(false);
     }
@@ -599,6 +601,14 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         }
     }
 
+    /** Every sale is in sight, whatever height the rows have. */
+    private void measureLegs() {
+        double height = 26 + Math.max(1, legs.getItems().size()) * legs.getFixedCellSize() + 3;
+        legs.setPrefHeight(height);
+        legs.setMinHeight(height);
+        legs.setMaxHeight(height);
+    }
+
     /** The newest result; {@code null} while a calculation is pending. */
     public ExitPlanModel.Result result() {
         return last;
@@ -621,10 +631,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         }
         SalePlan plan = value.plan().get();
         legs.getItems().setAll(plan.legs());
-        double height = 26 + Math.max(1, plan.legs().size()) * legs.getFixedCellSize() + 3;
-        legs.setPrefHeight(height);
-        legs.setMinHeight(height);
-        legs.setMaxHeight(height);
+        measureLegs();
         columns.show(ownRule, number(threshold) != null);
         columns.refresh();
         boolean sold = !executed.isEmpty() && plan.legs().stream().anyMatch(leg -> leg.state() == SaleLeg.State.EXECUTED);

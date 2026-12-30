@@ -72,6 +72,35 @@ empty.show(Icons.PLUG, "Keine Verbindung.").reason("Die Sitzung ist um 22:00 Uhr
 - In einem niedrigen Fenster verschwindet zuerst das Symbol, Satz und Knopf bleiben.
 - Ein leeres Fenster ist die Ausnahme. Beim Nachladen bleibt der alte Inhalt stehen.
 
+## Titelleiste eines Fensters: `PanelHeader`
+
+Alle Fenster haben dieselbe Leiste: in der Mitte, in den Seitenspalten und abgedockt. Ein Fenster stellt nur bereit, was
+hinein soll (`WorkspacePanel`): `titleLead()` vor dem Namen, `headerControls()` für eigene Bedienelemente,
+`headerCentre()` und `titleControls()` für ein Fenster mit etwas in der Mitte, `options()` für das Menü „⋯“.
+
+Nie ragt etwas über den Rand. Reicht die Breite nicht, weicht immer in dieser Reihenfolge:
+
+1. die Fensterknöpfe, die man am wenigsten braucht: Aktualisieren, Minimieren, Abdocken
+2. Auswahlfelder werden schmaler (bis 90 px), dann geht Maximieren
+3. was hinter dem Namen steht („Kurse: Demo Chemie AG“) wird gekürzt
+4. die eigenen Bedienelemente des Fensters, das letzte zuerst
+5. der Name wird gekürzt und fällt mit seinem Strich weg, wenn keine drei Buchstaben mehr passen
+6. Zahlen, die kein Menü ersetzen kann, etwa der Kurs im Chart
+
+Kette, Kürzel, „⋯“ und Schließen bleiben immer. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
+
+- **Was weicht, steht im Menü „⋯“**, ohne dass das Fenster etwas dafür tut (`ControlMenu`): ein Knopf als Befehl, ein
+  Schalter mit Haken, eine Auswahl als Untermenü mit ihrem Wert. Die Einträge bedienen das Bedienelement selbst. Sein Name
+  kommt aus `setAccessibleText`, der Beschriftung oder der ersten Zeile des Tooltips.
+- Bietet `options()` dasselbe schon an, bekommt das Bedienelement `PanelHeader.alsoInMenu(...)`, sonst stünde es doppelt da.
+- Rechtsklick auf die Leiste öffnet dasselbe Menü. Gibt es nichts anzubieten, fehlt der Knopf „⋯“.
+- Die Leiste blendet nichts am Bedienelement selbst aus. Ob es überhaupt da ist, sagt weiter das Fenster mit
+  `setVisible`/`setManaged`.
+- Zeigen die Berater auf eine Einstellung, die gerade keinen Platz hat, rahmen sie „⋯“ ein und sagen, wo sie steht
+  (`PanelHeader.whereToFind`).
+
+Die Reihenfolge steht in `PanelHeader.decide`, das Verteilen der Breite in `BarFit` (ohne JavaFX, eigener Test).
+
 ## Namen und Werte: `Facts` und `RangeBar`
 
 `Facts` setzt Paare aus Name und Wert so in Spalten, wie das Fenster Platz hat: breit mehrere nebeneinander, schmal
@@ -130,6 +159,14 @@ Knopf zum Kopieren, bei einem Schein auch Art, Basiswert, Basispreis und Laufzei
 `context.research()`. In der Titelleiste jedes Fensters ist sie schon da. Die Karte steht unter dem Feld, bei wenig Platz darüber,
 und bleibt immer ganz auf dem Bildschirm.
 
+## Karte am Fensternamen: `titleCard`
+
+Was man nur ab und zu wissen will, muss nicht dauernd im Fenster stehen. `WorkspacePanel.titleCard()` gibt den Inhalt
+einer Karte, die unter dem Fensternamen aufklappt, solange die Maus dort oder auf der Karte ruht. Sie wird bei jedem
+Öffnen neu gefragt; `null` heißt nichts. Dahinter steht `HoverIntent`: öffnet nach der eingestellten Tooltip-Wartezeit,
+überbrückt den Weg vom Auslöser zur Karte und schließt, wenn die Maus beides verlassen hat. Für alles andere, das nur
+unter der Maus aufgehen soll, ist es ebenfalls gedacht (Karte eines Landes auf der Weltkugel).
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei
@@ -140,4 +177,19 @@ Wahl gibt es `CompactComboBox` und `ChoiceMenu`.
 var markets = new MultiChoiceMenu<Market>("Wo gesucht wird", "Alle Märkte").add(Market.USA, "USA").add(Market.GERMANY, "Deutschland");
 markets.setChosen(profile.markets());
 markets.setOnChosen(chosen -> …);
+```
+
+Für einen Filter mit vielen Einträgen gibt es `narrowing()`: Kein Haken heißt dann „alles“, und der Nutzer hakt an, was er
+sehen will, statt alles andere abzuwählen. Der erste Eintrag nimmt alle Haken weg, `divide()` setzt eine Trennlinie.
+`group(titel, einträge)` hängt eine zweite Auswahl als Untermenü an und darf jederzeit neu gerufen werden: Ist die Liste
+gerade offen, kommen die neuen Einträge, sobald sie zugeht. Was `setChosen` nennt, bevor es den Eintrag gibt, bleibt
+vorgemerkt.
+
+Damit ein Berater eine solche Auswahl liest und einstellt („Zinsen, Unternehmen“, „nur Zinsen“, „Zinsen aus“), nennt das
+Fenster sie einmal: `AdvisorMay.choose(themes, themes::choices)`.
+
+In allen Menüs heißt ein eckiges Kästchen „mehrere möglich“ und ein runder Punkt „genau eins“.
+
+```java
+var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowing().add("Zinsen", "Zinsen").add("Chips", "Chips");
 ```

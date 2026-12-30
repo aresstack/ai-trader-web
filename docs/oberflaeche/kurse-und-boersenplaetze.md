@@ -85,11 +85,54 @@ sind andere. Nach einem Fehler fragt das Fenster nach 15 Sekunden von selbst wie
 | `panel/MarketDepthPanel`, `DepthLadder` | das Fenster und das Bild |
 | `panel/QuoteBand`, `BalanceBar`, `OrderQuestion`, `QuestionLine` | Geld, Spanne und Brief, die Leiste, die Order und ihre Zeile; auch für die anderen Fenster |
 
+## Time & Sales: Wer kauft und verkauft gerade?
+
+Oben die Summe, darunter jeder einzelne Umsatz, der neueste zuerst:
+
+> Letzte 15 Minuten · **1.222 Stück** · 124.574 € · doppelt so viel wie sonst heute
+> Käufer 15 % ▬▬▬▬▬▬▬▬ Verkäufer 85 %
+
+- **Die Summe** gilt für den kürzesten Zeitraum, in dem genug passiert ist: 5 Minuten, 15 Minuten, eine Stunde oder der Tag.
+  Ist die Börse zu, gilt sie für den letzten Handelstag.
+- **Käufer oder Verkäufer:** Der Balken hinter der Stückzahl ist blau, wenn ein Käufer es eilig hatte, und grau bei einem
+  Verkäufer. In Worten steht es in der Spalte „Art“. Rot und Grün bleiben dem Kurs: ▲ höher als beim Umsatz davor, ▼ tiefer.
+- **Große Umsätze** stehen fett da: ab dem Fünffachen des Üblichen, wenn sie zu den drei Prozent der größten gehören und
+  mindestens 1.000 wert sind. „Nur große“ lässt nur sie stehen, darunter gibt es feste Mindestgrößen.
+- **Ein Klick auf einen Umsatz** zeigt seinen Kurs als Linie in den Charts dieses Wertes, ein zweiter Klick nimmt sie wieder
+  weg. Der Rechtsklick bereitet eine Order mit diesem Kurs als Limit vor und bietet das übliche Menü.
+- **Zeitraum:** 10 Minuten, 1 Stunde, heute oder seit gestern. Vor Handelsbeginn und an freien Tagen heißt „Heute“ wie der
+  letzte Handelstag, zum Beispiel „Freitag“. Hat noch niemand gehandelt, zeigt die Liste die letzten Umsätze davor, bis zu
+  einer Woche zurück.
+- **Mehr Spalten:** Der Durchschnittskurs (VWAP) ist am Anfang ausgeblendet. Wird es eng, gehen Änderung, Wert und Art zuerst.
+
+### Wie „Kauf“ und „Verkauf“ zustande kommen
+
+Die Börse sagt nicht, wer es eilig hatte. Das Programm schließt es aus dem Kurs: Hat es Geld und Brief kurz vor dem Umsatz
+gesehen, zählt der nähere von beiden, Brief heißt Kauf und Geld heißt Verkauf. Sonst entscheidet der Umsatz davor: höher heißt
+Kauf, tiefer heißt Verkauf, gleich heißt wie zuvor. Das ist eine Schätzung, und die Erklärungen im Fenster sagen das auch.
+
+### Optionsscheine
+
+Was der Emittent verkauft, veröffentlicht niemand, und an der Börse wird ein Schein nur ab und zu gehandelt. Deshalb stehen
+oben Geld, Spanne und Brief, ob gerade jemand Kurse stellt, und ein Link zu den Umsätzen der Aktie dahinter. Gibt es gar
+keine Umsätze, sagt das Fenster in einem Satz warum, statt eine leere Tabelle zu zeigen.
+
+| Baustein | Aufgabe |
+|---|---|
+| `application/timesales/TimeAndSales`, `TradeFeed` | fragt die Umsätze ab, bei leerer Antwort weiter zurück, bei abgeschnittener noch einmal nach den neuesten |
+| `application/timesales/TimeAndSalesProjection`, `QuoteTrail` | die Zeilen: Änderung, Kauf oder Verkauf, was groß ist |
+| `application/timesales/TradeFlow`, `TradeText` | die Summe der letzten Minuten und alle Sätze, dieselben für Fenster und Berater |
+| `panel/TimeAndSalesPanel`, `FlowBand`, `TradeTable` | das Fenster, die Summe und die Liste |
+| `panel/LiveFeeds`, `CalmPicture`, `VenueWords`, `PriceMenu`, `UnderlyingLink` | für alle Fenster über einen Handelsplatz: Abos, ruhiges Bild, Sätze zum Platz, Rechtsklick auf einen Kurs, Weg zur Aktie |
+
 ## Nur mit echtem Zugang zu prüfen
+
+- Ob comdirect bei mehr als 2.000 Umsätzen die ältesten oder die neuesten liefert. Das Programm kommt mit beidem zurecht.
+- Ob einzelne Umsätze ohne Stückzahl kommen und ob sie Handel oder nur Kurse sind. Heute zählen sie nicht als Umsatz, sobald
+  andere eine Stückzahl haben.
 
 - Wie viele Preise ein Handelsplatz im Orderbuch liefert, ob Zahl der Aufträge und Uhrzeit dabei sind und was der Emittent
   dort sendet (kein Orderbuch, ein leeres oder eines mit einer Zeile; alle drei Fälle sind vorgesehen).
-
 - Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
 - Ob der Emittent abends und vor 8 Uhr Kurse stellt und mit welcher Stückzahl.
 - Die Gebühren: Der mitgelieferte Tarif ist eine Vorlage, bis er bestätigt ist.

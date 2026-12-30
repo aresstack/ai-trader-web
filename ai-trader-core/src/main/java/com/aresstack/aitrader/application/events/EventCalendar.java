@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.events;
 
+import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSource;
@@ -321,6 +322,13 @@ public final class EventCalendar {
         return Optional.ofNullable(sourceStates.get(name));
     }
 
+    /** How many dates from today on a source names, whoever decides them in the end. */
+    public synchronized int ahead(String sourceName) {
+        LocalDate today = LocalDate.now(clock);
+        return (int) tracked.stream().map(item -> item.latestOf(sourceName)).filter(event -> event != null && event.status() != EventStatus.WITHDRAWN
+                && event.timing().dated() && !event.timing().date().isBefore(today)).count();
+    }
+
     private synchronized boolean knows(String sourceName) {
         return journal.stream().anyMatch(noted -> noted.event.source().name().equalsIgnoreCase(sourceName));
     }
@@ -545,7 +553,7 @@ public final class EventCalendar {
         List<String> keys = new ArrayList<>(2);
         if (!subject.isin().isEmpty()) keys.add("isin " + subject.isin());
         if (!subject.symbol().isEmpty()) keys.add("symbol " + subject.symbol());
-        if (keys.isEmpty()) keys.add("country " + subject.country().toLowerCase(Locale.ROOT));
+        if (keys.isEmpty()) keys.add(subject.named() ? "name " + subject.name().toLowerCase(Locale.ROOT) : "country " + subject.country().toLowerCase(Locale.ROOT));
         return keys;
     }
 
@@ -748,10 +756,8 @@ public final class EventCalendar {
             for (MarketEvent other : current) {
                 if (other == primary || !other.timing().dated() || !timing.dated() || other.status() == EventStatus.WITHDRAWN) continue;
                 if (!other.timing().date().equals(timing.date())) {
-                    if (conflict.length() == 0) {
-                        conflict.append(primary.source().name()).append(": ").append(describe(primary.timing()));
-                    }
-                    conflict.append(" · ").append(other.source().name()).append(": ").append(describe(other.timing()));
+                    if (conflict.length() == 0) conflict.append(said(primary.source().name(), primary.timing()));
+                    conflict.append(", ").append(said(other.source().name(), other.timing()));
                     continue;
                 }
                 if (!timing.phase().known() && other.timing().phase().known()) {
@@ -769,8 +775,8 @@ public final class EventCalendar {
                         }
                     }
                 } else if (timing.phase().known() && other.timing().phase().known() && timing.phase() != other.timing().phase()) {
-                    if (conflict.length() == 0) conflict.append(primary.source().name()).append(": ").append(describe(primary.timing()));
-                    conflict.append(" · ").append(other.source().name()).append(": ").append(describe(other.timing()));
+                    if (conflict.length() == 0) conflict.append(said(primary.source().name(), primary.timing()));
+                    conflict.append(", ").append(said(other.source().name(), other.timing()));
                 }
             }
             MarketEvent first = observations.get(0).event;
@@ -785,8 +791,10 @@ public final class EventCalendar {
                     revision, first.source().observedAt());
         }
 
-        private static String describe(EventTiming timing) {
-            return timing.date() + (timing.phase().known() ? " " + timing.phase().label() : "");
-        }
+    }
+
+    /** "Finviz 29.01.27 nach Handelsschluss": which day a source names, where another one names a different day. */
+    static String said(String source, EventTiming timing) {
+        return source + ' ' + BriefingText.shortDay(timing.date()) + (timing.phase().known() ? " " + timing.phase().label() : "");
     }
 }

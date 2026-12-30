@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.MarketReactions;
 import com.aresstack.aitrader.application.events.PastReport;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import demo.ui.fx.research.product.ProductView;
@@ -182,8 +183,9 @@ final class EventDetail extends VBox implements AutoCloseable {
         parts.add(when());
         switch (item.group()) {
             case REPORT -> report(parts);
-            case EX_DIVIDEND, DIVIDEND_PAYMENT, MEETING -> holder(parts);
+            case EX_DIVIDEND, DIVIDEND_PAYMENT, MEETING, SPLIT, CAPITAL, LISTING -> holder(parts);
             case PRODUCT_END -> end(parts);
+            case HOLIDAY -> holiday(parts);
             default -> economic(parts);
         }
         String from = CalendarText.sources(item);
@@ -240,14 +242,28 @@ final class EventDetail extends VBox implements AutoCloseable {
     }
 
     private void holder(List<Node> parts) {
-        String note = CalendarText.note(item);
-        if (item.group() != CalendarItem.Group.MEETING && note.contains(",")) parts.add(strong(note.substring(note.indexOf(',') + 1).strip()));
-        parts.add(text(switch (item.group()) {
-            case EX_DIVIDEND -> "Wer die Aktie spätestens am Handelstag davor kauft, bekommt die Dividende. Am Ex-Tag beginnt der Kurs um etwa diesen Betrag tiefer.";
-            case DIVIDEND_PAYMENT -> "An diesem Tag wird die Dividende an alle gezahlt, die die Aktie vor dem Ex-Tag hatten.";
-            default -> "Die Aktionäre stimmen über die Dividende und den Aufsichtsrat ab. Der Kurs bewegt sich deswegen selten.";
-        }));
+        String amount = EventPhrases.dividend(item.entry().details()), wording = CalendarText.wording(item);
+        if (!amount.isEmpty()) parts.add(strong(amount));
+        else if (!wording.isEmpty()) parts.add(strong(wording));
+        parts.add(consequence());
         portrait(parts);
+    }
+
+    private Label consequence() {
+        return text(CalendarText.consequence(item, VenueCalendars.of("ETR"), desk.today()));
+    }
+
+    /** Closed exchanges one by one with the name of the holiday; what another source calls a holiday is told like any date of a country. */
+    private void holiday(List<Node> parts) {
+        List<String> closed = CalendarText.closed(item);
+        if (closed.isEmpty()) {
+            economic(parts);
+            return;
+        }
+        VBox lines = new VBox(1);
+        closed.forEach(exchange -> lines.getChildren().add(text(exchange)));
+        parts.add(lines);
+        parts.add(consequence());
     }
 
     /** The day itself says little; what the product still needs until then says whether to wait for it. */

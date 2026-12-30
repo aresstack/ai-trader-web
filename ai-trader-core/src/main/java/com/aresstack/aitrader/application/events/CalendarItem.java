@@ -27,6 +27,7 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
     /** What kind of date it is, as the user tells them apart. */
     public enum Group {
         REPORT("Quartalszahlen"), EX_DIVIDEND("Ex-Tag"), DIVIDEND_PAYMENT("Dividende wird gezahlt"), MEETING("Hauptversammlung"),
+        SPLIT("Aktiensplit"), CAPITAL("Kapitalmaßnahme"), LISTING("Börsengang"),
         /** A warrant, knock-out or certificate of the user ends, see {@link ProductEnd}. */
         PRODUCT_END("Letzter Tag"),
         CENTRAL_BANK("Notenbank"), ECONOMY("Konjunktur"), POLITICS("Politik"), EXPIRY("Verfallstag"), HOLIDAY("Feiertag");
@@ -43,7 +44,10 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
 
         /** Whether it is about a company; a chart, a portrait and former reports belong to it. */
         public boolean company() {
-            return this == REPORT || this == EX_DIVIDEND || this == DIVIDEND_PAYMENT || this == MEETING;
+            return switch (this) {
+                case REPORT, EX_DIVIDEND, DIVIDEND_PAYMENT, MEETING, SPLIT, CAPITAL, LISTING -> true;
+                default -> false;
+            };
         }
 
         /** Whether it is about one security, which is named with it, and not about a country or an exchange. */
@@ -84,7 +88,7 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
     public String key() {
         EventSubject subject = entry().subject();
         LocalDate first = entry().firstKnown().dated() ? entry().firstKnown().date() : day();
-        String who = subject.company() ? subject.display() : country + "-" + (topic == null ? title : topic.id());
+        String who = subject.company() || subject.named() ? subject.display() : country + "-" + (topic == null ? title : topic.id());
         return (group.name() + "-" + who + "-" + first).toLowerCase(Locale.ROOT).replaceAll("[^\\p{Alnum}-]+", "-");
     }
 
@@ -98,7 +102,13 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
         return entries.stream().anyMatch(CalendarEntry::rescheduled);
     }
 
+    /** The sources name different days or parts of the day. */
     public boolean conflicting() {
-        return entries.stream().anyMatch(CalendarEntry::conflicting);
+        return entries.stream().anyMatch(CalendarEntry::conflicting) || differentDays();
+    }
+
+    /** The entries lie on different days; that is so only for a report whose day one source guesses. */
+    boolean differentDays() {
+        return entries.stream().map(entry -> GermanMoment.of(entry.timing()).map(GermanMoment::day)).distinct().count() > 1;
     }
 }

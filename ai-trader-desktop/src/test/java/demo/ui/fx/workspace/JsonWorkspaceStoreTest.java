@@ -1,5 +1,8 @@
 package demo.ui.fx.workspace;
 
+import com.aresstack.aitrader.application.news.story.StoryFilter;
+import com.aresstack.aitrader.application.news.story.StoryRegion;
+import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
@@ -37,35 +40,49 @@ class JsonWorkspaceStoreTest {
     @Test void restoresNewsFiltersPerPanelAndToleratesOldFiles(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);
-        var filtered = new PanelSettings.NewsSettings(false, com.aresstack.aitrader.domain.NewsPeriod.ONE_WEEK,
-                java.util.Set.of("dpa", ""), java.util.Set.of("DE"));
+        var filtered = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT, com.aresstack.aitrader.domain.NewsPeriod.ONE_WEEK,
+                java.util.Set.of("dpa", ""), java.util.Set.of("Zinsen", "Chips"), java.util.Set.of(StoryRegion.USA, StoryRegion.CHINA));
         WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
                 List.of(new PanelConfiguration(PanelKind.NEWS, "A", filtered, 0, 0),
-                        new PanelConfiguration(PanelKind.NEWS, "B", new PanelSettings.NewsSettings(true), 0, 1)),
+                        new PanelConfiguration(PanelKind.NEWS, "B", new PanelSettings.NewsSettings(StoryFilter.Scope.MINE), 0, 1)),
                 Map.of());
         store.save(new PerspectiveSet(List.of(market), "p1"));
         List<PanelConfiguration> panels = store.load().perspectives().get(0).panels();
         assertEquals(filtered, panels.get(0).settings());
-        assertEquals(new PanelSettings.NewsSettings(true), panels.get(1).settings());
+        assertEquals(new PanelSettings.NewsSettings(StoryFilter.Scope.MINE), panels.get(1).settings());
 
         Files.writeString(file, Files.readString(file)
                 .replace("\"ONE_WEEK\"", "\"UNKNOWN\""));
         var tolerant = (PanelSettings.NewsSettings) store.load().perspectives().get(0).panels().get(0).settings();
         assertEquals(com.aresstack.aitrader.domain.NewsPeriod.ALL, tolerant.period(), "unknown periods fall back");
         assertEquals(java.util.Set.of("dpa", ""), tolerant.sources());
+
+        // Before the choice of a scope a window either kept to its security or showed everything.
+        Files.writeString(file, Files.readString(file).replace("\"scope\" : \"IMPORTANT\"", "\"onlySelectedInstrument\" : false, \"countries\" : [ \"DE\" ]")
+                .replace("\"scope\" : \"MINE\"", "\"onlySelectedInstrument\" : true"));
+        List<PanelConfiguration> former = store.load().perspectives().get(0).panels();
+        assertEquals(StoryFilter.Scope.ALL, ((PanelSettings.NewsSettings) former.get(0).settings()).scope());
+        assertEquals(StoryFilter.Scope.THIS, ((PanelSettings.NewsSettings) former.get(1).settings()).scope());
     }
 
     @Test void roundTripsTimeAndSalesSettings(@TempDir Path directory) throws Exception {
         JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
         PanelSettings.TimeAndSalesSettings settings = new PanelSettings.TimeAndSalesSettings(
-                com.aresstack.aitrader.domain.TimeAndSalesWindow.SIXTY_MINUTES, new java.math.BigDecimal("500"));
+                com.aresstack.aitrader.domain.TimeAndSalesWindow.SIXTY_MINUTES, TradeFilter.from(new java.math.BigDecimal("500")));
+        PanelSettings.TimeAndSalesSettings large = new PanelSettings.TimeAndSalesSettings(com.aresstack.aitrader.domain.TimeAndSalesWindow.TODAY, TradeFilter.LARGE);
+        Path file = directory.resolve("perspectives.json");
         WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
                 List.of(new PanelConfiguration(PanelKind.TIME_AND_SALES, "A", settings, 0, 0),
-                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "B", null, 1, 0)), Map.of());
+                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "B", null, 1, 0),
+                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "C", large, 2, 0)), Map.of());
         store.save(new PerspectiveSet(List.of(market), "p1"));
         List<PanelConfiguration> panels = store.load().perspectives().get(0).panels();
         assertEquals(settings, panels.get(0).settings());
         assertEquals(PanelSettings.TimeAndSalesSettings.defaults(), panels.get(1).settings(), "each instance keeps its own settings");
+        assertEquals(large, panels.get(2).settings());
+        // A file from before there was a choice of large ones.
+        Files.writeString(file, Files.readString(file).replaceAll("\\s*,\\s*\"largeOnly\"\\s*:\\s*(true|false)", ""));
+        assertEquals(settings, store.load().perspectives().get(0).panels().get(0).settings());
     }
 
     @Test void roundTripsWatchlistLayout(@TempDir Path directory) {

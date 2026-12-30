@@ -65,6 +65,8 @@ final class SettingsFixture {
     final AdvisorChoices advisors;
     /** How often the settings led to the setup. */
     int setUps;
+    /** How often the program was to start again. */
+    int restarts;
 
     SettingsFixture(Path directory) {
         TimeframeSettings.get().install(directory.resolve("timeframes.json"));
@@ -92,7 +94,8 @@ final class SettingsFixture {
 
     SettingsPages pages() {
         return new SettingsPages(login, accesses, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").products(products).daily(daily, () -> new BackgroundModel.Quote("demo/schnell", ModelPrice.UNKNOWN, 0.8, "")).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++);
+                .notices(NoticeSettings.get(), "").products(products).daily(daily, () -> new BackgroundModel.Quote("demo/schnell", ModelPrice.UNKNOWN, 0.8, "")).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++)
+                .restart(() -> restarts++);
     }
 
     /** A broker nobody logs in to. */

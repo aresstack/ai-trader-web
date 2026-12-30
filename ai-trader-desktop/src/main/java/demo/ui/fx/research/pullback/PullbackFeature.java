@@ -6,6 +6,7 @@ import com.aresstack.aitrader.adapter.sec.SecMarketFigures;
 import com.aresstack.aitrader.analysis.pullback.LocalPullbackRadar;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.SymbolLookup;
@@ -22,6 +23,7 @@ import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
@@ -57,13 +59,16 @@ public final class PullbackFeature {
         DeskMarkets markets = new DeskMarkets(context, services, demo);
         BooleanSupplier online = () -> context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED;
         PullbackCompanies companies = new KnownCompanies(() -> services.find(EventCalendar.class).orElse(null), context::securityInfo,
-                () -> services.find(InsiderTrades.class).orElse(null), figures(services, demo, clock), clock);
+                () -> services.find(InsiderTrades.class).orElse(null), figures(services, demo, clock), services.findOr(CurrencyRates.class, CurrencyRates.none()), clock);
         LocalPullbackRadar radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history(services), services.find(HistoryKeeper.class).orElse(null),
                 new DeskQuotes(context.overview()), demo ? invented(services, clock) : sources(context, services, clock), companies,
                 new ModelSentence(services), files, online, clock));
         // Closed with the other research services when the application ends.
         services.provide(PullbackRadar.class, radar);
         PullbackDesk desk = new PullbackDesk(radar, files, markets, services, clock);
+        services.provide(PullbackDesk.class, desk);
+        setup.views().panel(PanelKind.PULLBACKS, (state, shared, workspace) -> new PullbackPanel(desk, state, shared, workspace));
+        PullbackActions.register(desk, services);
         PullbackTools.register(setup.tools(), radar, new ShareFinder(context.overview(), services, desk::viewed), desk::open, desk::product);
         setup.environment().worker().execute(() -> files.forgetOld(clock.instant()));
     }

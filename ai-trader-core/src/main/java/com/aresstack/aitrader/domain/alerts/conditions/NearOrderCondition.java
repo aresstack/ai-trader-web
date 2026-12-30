@@ -48,7 +48,7 @@ public record NearOrderCondition(BigDecimal percent, Orders orders) implements A
     }
 
     @Override public Map<String, String> settings() {
-        return Map.of("percent", percent.toPlainString());
+        return Map.of("percent", AlertText.plain(percent));
     }
 
     @Override public String text(Alert alert) {

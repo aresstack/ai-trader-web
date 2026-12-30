@@ -1,5 +1,6 @@
 package demo.ui.fx.window;
 
+import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
 import javafx.event.EventType;
 import javafx.geometry.Point2D;
@@ -10,12 +11,15 @@ import javafx.scene.control.Label;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
+import javafx.scene.robot.Robot;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -142,6 +146,36 @@ class MaximizedDockWidgetTest {
         assertEquals(350, fx(widget::getLayoutX), 1, "and then follows the pointer");
         assertEquals(100, fx(widget::getLayoutY), 1);
         assertFalse(fx(widget::isMaximized));
+    }
+
+    /** Two windows that touch, the upper one in front: its shadow falls on the title bar of the lower one. */
+    @Test void theShadowOfAWindowTakesNoClicksOfItsNeighbour() throws Exception {
+        List<String> pressed = new ArrayList<>();
+        fx(() -> {
+            ThemeManager.get().style(stage.getScene());
+            widget.setMaximized(false);
+            widget.setGeometry(new DockWidget.Geometry(100, 50, 500, 200));
+            DockWidget below = new DockWidget("Kurse", new StackPane(new Label("content")));
+            pane.addWidget(below);
+            below.setGeometry(new DockWidget.Geometry(100, 250, 500, 200));
+            widget.toFront();
+            widget.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> pressed.add("above"));
+            below.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> pressed.add("below"));
+            return null;
+        });
+        settle();
+        for (int y : List.of(245, 253, 258)) {
+            fx(() -> {
+                Point2D at = pane.localToScreen(300, y);
+                Robot robot = new Robot();
+                robot.mouseMove(at);
+                robot.mousePress(MouseButton.PRIMARY);
+                robot.mouseRelease(MouseButton.PRIMARY);
+                return null;
+            });
+            settle();
+        }
+        assertEquals(List.of("above", "below", "below"), fx(() -> List.copyOf(pressed)));
     }
 
     private static MouseEvent mouse(EventType<MouseEvent> type, Point2D scene, boolean primaryDown) {

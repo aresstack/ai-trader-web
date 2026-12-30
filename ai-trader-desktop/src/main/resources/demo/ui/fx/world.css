@@ -10,25 +10,22 @@
     -fx-border-radius: 6;
     -fx-padding: 7 6 6 6;
 }
-.globe-clock {
-    -fx-text-fill: #e3e7ed;
-    -fx-font-size: 13px;
-    -fx-padding: 0 6 3 6;
-}
-.globe-region {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
-    -fx-text-fill: #8f9aa8;
-    -fx-font-size: 12px;
-    -fx-padding: 3 6 3 6;
-    -fx-background-radius: 4;
-    -fx-cursor: hand;
-}
-.globe-region.live { -fx-text-fill: #35b88a; }
-.globe-region:hover { -fx-background-color: rgba(108, 196, 230, 0.16); }
+/* The arrow that folds the card of a country, and the scroll bar of a long one, on the night sky. */
+.globe-hud .icon-button { -fx-background-color: transparent; -fx-border-color: transparent; }
+.globe-hud .icon-button:hover { -fx-background-color: rgba(108, 196, 230, 0.16); }
+.globe-hud .icon-button .icon { -fx-stroke: #aab4c0; }
+.globe-hud .icon-button:hover .icon { -fx-stroke: #e8f7ff; }
+.globe-card-body, .globe-card-body > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.globe-card-body > .scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 8; -fx-padding: 0; }
+.globe-card-body > .scroll-bar:vertical .track, .globe-card-body > .scroll-bar:vertical .track-background { -fx-background-color: transparent; }
+.globe-card-body > .scroll-bar:vertical .thumb { -fx-background-color: rgba(143, 154, 168, 0.55); -fx-background-radius: 4; -fx-background-insets: 0 1 0 1; }
+.globe-card-body > .scroll-bar:vertical .increment-button, .globe-card-body > .scroll-bar:vertical .decrement-button { -fx-padding: 0; -fx-pref-height: 0; }
+.globe-card-link { -fx-cursor: hand; -fx-background-radius: 4; }
+.globe-card-link:hover { -fx-background-color: rgba(108, 196, 230, 0.16); }
 .globe-card-title {
     -fx-text-fill: #e8f7ff;
     -fx-font-size: 15px;
+    -fx-padding: 2 0 2 0;
     -fx-font-weight: bold;
 }
 .globe-card-row { -fx-padding: 4 0 2 0; }
@@ -94,6 +91,23 @@
     -fx-font-size: 13px;
     -fx-effect: dropshadow(three-pass-box, rgba(4, 8, 12, 0.95), 3, 0.85, 0, 0);
 }
+
+/* What opens under the window's name while the mouse rests there. */
+.world-status-clock { -fx-text-fill: -at-text; -fx-font-size: 13px; -fx-font-weight: bold; }
+.world-status-region {
+    -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 4;
+    -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-padding: 3 6 3 2; -fx-cursor: hand;
+}
+.world-status-region:hover { -fx-background-color: -at-hover; }
+.world-status-line { -fx-text-fill: -at-text; -fx-font-size: 12px; }
+.world-status-hint { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+
+/* The headlines that run along the top. */
+.world-ticker { -fx-background-color: -at-surface-raised; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.ticker-time { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.ticker-place { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-font-weight: bold; }
+.ticker-headline { -fx-text-fill: -at-text; -fx-font-size: 12px; }
+.ticker-item:hover .ticker-headline { -fx-underline: true; }
 
 /* ── Around the globe: the program's own colours, so events and shares look like every other window ── */
 .world-border { -fx-background-color: -at-border; -fx-background-insets: 0 2 0 2; }

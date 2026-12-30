@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.news.story;
 import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Industries;
 import com.aresstack.aitrader.application.news.NewsMerger;
+import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldTopics;
@@ -204,6 +205,44 @@ class StoryMakerTest {
         assertEquals(Set.of(StoryRegion.USA), chips.regions());
         assertTrue(chips.concerns("", CHIPS));
         assertFalse(chips.concerns("", MOTOREN));
+    }
+
+    @Test void aStoryIsAboutWhatItNamesAndMentionsWhatItIsOnlyTaggedWith() {
+        broker("0", "Beispielpharma plant Forschungszentrum", PHARMA, MOTOREN, CHIPS)
+                .broker("300", "Wochenrückblick: Was die Anleger bewegte", MOTOREN, PHARMA, CHIPS)
+                .broker("600", "Neues Museum lockt Besucher", "DEMOGOLD");
+        List<NewsStory> stories = stories();
+        NewsStory gold = stories.get(0), week = stories.get(1), pharma = stories.get(2);
+        assertTrue(pharma.about("", PHARMA));
+        assertFalse(pharma.about("", MOTOREN));
+        assertTrue(pharma.concerns("", MOTOREN), "it is tagged with it all the same");
+        assertFalse(week.about("", MOTOREN), "one of three tags says little");
+        assertTrue(gold.about("DEMOGOLD", ""), "the only tag is the subject, whatever it stands for");
+    }
+
+    @Test void aPageOfTheSiteRelatesAReportToASecurityWithoutSayingThatItIsAboutIt() {
+        PublicNews.Headline market = new PublicNews.Headline("77", "Aktien Frankfurt Eröffnung: Dax kaum verändert", MORNING, "https://demo.invalid/77");
+        reports.add(NewsReport.of(market, MOTOREN, "Marktberichte", MORNING));
+        reports.add(NewsReport.of(new PublicNews.Headline("78", "Mustermotoren baut Werk in Portugal", MORNING.plusSeconds(60), "https://demo.invalid/78"), MOTOREN, "Top News", MORNING));
+        List<NewsStory> stories = stories();
+        NewsStory about = stories.get(0), mention = stories.get(1);
+        assertTrue(about.about("", MOTOREN));
+        assertEquals(List.of("comdirect"), about.publishers(), "the site does not name the agency");
+        assertEquals(List.of("Top News"), about.categories());
+        assertTrue(about.reasons().contains("Top News bei comdirect"), about.reasons().toString());
+        assertTrue(mention.concerns("", MOTOREN));
+        assertFalse(mention.about("", MOTOREN));
+    }
+
+    @Test void aNoticeTheCompanyHadToPublishIsKnownByItsTitleOrItsCategory() {
+        broker("0", "EQS-Adhoc: Mustermotoren hebt Prognose an", MOTOREN);
+        assertTrue(stories().getFirst().mandatory());
+        reports.clear();
+        reports.add(NewsReport.of(new PublicNews.Headline("5", "Kleinwerk: Vorstand tritt zurück", MORNING, ""), "", "Adhoc", MORNING));
+        assertTrue(stories().getFirst().mandatory());
+        reports.clear();
+        broker("0", "Mustermotoren hebt Prognose an", MOTOREN);
+        assertFalse(stories().getFirst().mandatory());
     }
 
     @Test void twoWeeksOfNewsAreBundledInAMoment() {

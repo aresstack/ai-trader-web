@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -53,22 +54,28 @@ final class EventStand extends StackPane {
         }
         getStyleClass().remove("warning");
         if (warning) getStyleClass().add("warning");
-        tip.setText(text(states, busy, calendar.clock().instant()));
+        tip.setText(text(states, source -> calendar.ahead(source), busy, calendar.clock().instant()));
     }
 
-    /** "Termine von Finviz: heute, 14:05 Uhr" and one line for every source more, with the reason where one failed. */
-    static String text(List<SourceState> states, boolean busy, Instant now) {
+    /**
+     * "comdirect: 212 Termine ab heute, gelesen heute, 14:05 Uhr" and such a line for every other source, with the reason where one failed.
+     *
+     * @param ahead how many dates from today on a source names
+     */
+    static String text(List<SourceState> states, ToIntFunction<String> ahead, boolean busy, Instant now) {
         LocalDate today = now.atZone(GermanMoment.ZONE).toLocalDate();
-        String lines = states.stream().map(state -> line(state, today)).collect(Collectors.joining("\n"));
-        String head = busy ? "Termine werden gerade gelesen." : states.isEmpty() ? "Noch keine Termine gelesen." : "Stand der Termine";
+        String lines = states.stream().map(state -> line(state, ahead.applyAsInt(state.name()), today)).collect(Collectors.joining("\n"));
+        String head = busy ? "Termine werden gerade gelesen." : states.isEmpty() ? "Noch keine Termine gelesen." : "Woher die Termine kommen";
         return lines.isEmpty() ? head : head + "\n" + lines;
     }
 
-    private static String line(SourceState state, LocalDate today) {
+    private static String line(SourceState state, int ahead, LocalDate today) {
         String stand = state.lastSuccess() == null ? "" : moment(state.lastSuccess(), today);
-        if (!state.warning()) return state.name() + ": " + (stand.isEmpty() ? "keine Termine in diesem Zeitraum" : stand);
+        String dates = ahead == 0 ? "keine Termine ab heute" : ahead == 1 ? "ein Termin ab heute" : ahead + " Termine ab heute";
+        if (!state.warning()) return state.name() + ": " + dates + (stand.isEmpty() ? "" : ", gelesen " + stand);
         String reason = state.message().isBlank() ? "hat nicht geantwortet" : state.message().strip();
-        return state.name() + ": " + reason + (stand.isEmpty() ? "" : (reason.endsWith(".") ? " " : ". ") + "Letzter Stand " + stand);
+        String kept = ahead == 0 ? "" : (reason.endsWith(".") ? " " : ". ") + (ahead == 1 ? "Bekannt ist " : "Bekannt sind ") + dates + (stand.isEmpty() ? "" : ", gelesen " + stand) + ".";
+        return state.name() + ": " + reason + kept;
     }
 
     private static String moment(Instant at, LocalDate today) {
