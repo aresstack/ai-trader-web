@@ -48,6 +48,8 @@ public final class Icons {
     /** The chain crossed out: this window has an instrument of its own. */
     public static final String LINK_OFF = "M10 14 A4 4 0 0 0 15.7 14 L18.5 11.2 A4 4 0 0 0 12.8 5.5 L11.3 7 M14 10 A4 4 0 0 0 8.3 10 L5.5 12.8 A4 4 0 0 0 11.2 18.5 L12.7 17 M4 4 L20 20";
     public static final String LINE_CHART = "M3 18 L8 11 L12 14 L16 7 L21 10";
+    /** A price that swings up and down within its bounds. */
+    public static final String VOLATILITY = "M3 5 H21 M3 19 H21 M3 12 L6 8.5 L9.5 15.5 L13 7.5 L16.5 16 L19 10.5 L21 12";
     public static final String STEP_CHART = "M3 18 H7 V13 H11 V15 H15 V8 H19 V11 H21";
     public static final String AREA_CHART = "M3 19 H21 V10 L16 13 L12 8 L8 12 L3 15 Z";
     public static final String DOT_CHART = "M4 17 H4.01 M8 12 H8.01 M12 14 H12.01 M16 7 H16.01 M20 10 H20.01";
