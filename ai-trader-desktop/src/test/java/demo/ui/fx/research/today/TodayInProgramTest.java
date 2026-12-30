@@ -176,7 +176,9 @@ class TodayInProgramTest {
     }
 
     @Test void whatTheRulesSayAboutAPositionLeadsToItAmongTheIdeas() throws Exception {
-        TodayLine line = lines(IdeasCard.KEY).stream().filter(one -> one.key().equals("held")).findFirst().orElseThrow(() -> new AssertionError("nothing to sell in the demo"));
+        // The card fills by and by; what concerns the depot is not always among its first lines.
+        await("something to sell in the demo", () -> lines(IdeasCard.KEY).stream().anyMatch(one -> one.key().equals("held")));
+        TodayLine line = lines(IdeasCard.KEY).stream().filter(one -> one.key().equals("held")).findFirst().orElseThrow();
         clickLine(IdeasCard.KEY, line.key());
         String name = line.text().split(" und ")[0];
         await("the ideas tell about " + name, () -> shown("#idea-name").equals(name));
