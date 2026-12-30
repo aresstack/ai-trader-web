@@ -131,7 +131,6 @@ public final class AiTraderApplication extends Application {
                 Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
                 settings, new demo.ui.fx.connection.FxKeePassPairingCallback(stage));
         var locatorSettings = new com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings();
-        var settingsPages = new demo.ui.fx.settings.SettingsPages(settings, vault, locatorSettings);
         // The login vault and the broker connection are only built for a normal start; the demo needs neither.
         AppSources sources = demoMode
                 ? AppSources.demo(com.aresstack.aitrader.adapter.demo.app.DemoBroker.create(
@@ -180,7 +179,6 @@ public final class AiTraderApplication extends Application {
         ListingPreference preference = defaults;
         var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
                 new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
-        settingsPages.indicatorProfiles(indicatorProfiles).defaults(defaults);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         // An invented watchlist first: its first entry is what the perspectives start with.
         if (demoMode) DemoMode.fillWatchlist(watchlists, sources.demo());
@@ -271,8 +269,9 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
                         kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
-        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null))
-                .accesses(accesses).backups(backups);
+        var settingsPages = new demo.ui.fx.settings.SettingsPages(settings, accesses, locatorSettings)
+                .indicatorProfiles(indicatorProfiles).defaults(defaults).shortcuts(shortcuts)
+                .trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null)).backups(backups);
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         // A window that needs a setting opens the page it is on.
         research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);

@@ -23,6 +23,7 @@ public final class KeePassAccess extends Access {
     }
 
     private final Coupling coupling;
+    private volatile List<String> titles = List.of();
 
     public KeePassAccess(Coupling coupling) {
         super(new Offer(ID, "KeePass", "bewahrt alle Schlüssel und die Anmeldung auf diesem Rechner auf", "kostenlos",
@@ -38,6 +39,11 @@ public final class KeePassAccess extends Access {
         return coupling.there().getAsBoolean();
     }
 
+    /** The titles of the entries as KeePass told them last; empty until it has been asked, or without a coupling. */
+    public List<String> titles() {
+        return titles;
+    }
+
     @Override protected AccessState known() {
         return coupled() ? super.known() : missing();
     }
@@ -45,7 +51,7 @@ public final class KeePassAccess extends Access {
     @Override protected AccessState ask() {
         if (!coupled()) return missing();
         try {
-            coupling.titles().get();
+            titles = List.copyOf(coupling.titles().get());
             return AccessState.of(Kind.WORKS);
         } catch (RuntimeException closed) {
             return AccessState.of(Kind.CLOSED, "Öffne deine Datenbank in KeePass.").saying("geschlossen");
@@ -66,6 +72,9 @@ public final class KeePassAccess extends Access {
     }
 
     @Override public List<Step> more() {
-        return coupled() ? List.of(new Step("Entkoppeln", coupling.end())) : List.of();
+        return coupled() ? List.of(new Step("Entkoppeln", () -> {
+            coupling.end().run();
+            titles = List.of();
+        })) : List.of();
     }
 }

@@ -23,7 +23,7 @@ public final class BrokerAccess extends Access {
     public BrokerAccess(ConnectionController broker, DataSources sources) {
         super(new Offer(ID, "comdirect", "Kurse, Depot, Orderbuch und Schlagzeilen", "mit deinem Depot",
                 "Die Anmeldung geschieht im Browser auf der Seite von comdirect, die photoTAN gibst du wie gewohnt am Handy frei. "
-                        + "Das Programm kann sie aus KeePass ausfüllen, das stellst du unter „Anmeldung / KeePass“ ein.", List.of()));
+                        + "Das Programm kann sie aus KeePass ausfüllen, das stellst du unter „Anmeldung“ ein.", List.of()));
         this.sources = sources;
         login = () -> Platform.runLater(broker::connect);
         connection = state(broker);

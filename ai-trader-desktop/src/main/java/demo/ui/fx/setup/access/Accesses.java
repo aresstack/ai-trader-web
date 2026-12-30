@@ -82,6 +82,11 @@ public final class Accesses {
                 worker);
     }
 
+    /** The safe that keeps the keys of all others. */
+    public KeePassAccess keePass() {
+        return keePass;
+    }
+
     public List<Group> groups() {
         return groups;
     }

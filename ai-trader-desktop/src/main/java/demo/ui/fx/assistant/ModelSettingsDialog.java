@@ -196,8 +196,7 @@ public final class ModelSettingsDialog {
                         demo.ui.fx.ui.KeyPage.show(keyPage, demo.ui.fx.ui.KeyPage.ofService(address.getText()));
                     }
                     if (found.isEmpty()) {
-                        status.setText("KeePass nennt keine Einträge. Ist die Datenbank geöffnet und unter „Anmeldung / "
-                                + "KeePass“ gekoppelt?");
+                        status.setText("KeePass nennt keine Einträge. Ist die Datenbank geöffnet und unter „Zugänge“ gekoppelt?");
                     } else if (!found.contains(chosen)) {
                         status.setText("In KeePass gibt es keinen Eintrag „" + chosen + "“. Wähle den Eintrag mit dem "
                                 + "Schlüssel aus der Liste.");

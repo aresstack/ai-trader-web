@@ -2,7 +2,6 @@ package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
-import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
 import com.aresstack.aitrader.adapter.local.background.JsonSpendingStore;
 import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
 import com.aresstack.aitrader.application.background.BackgroundModel;
@@ -45,7 +44,6 @@ final class SettingsFixture {
     final BackgroundModel background;
     final BackupDesk backups;
     final Accesses accesses;
-    private final KeePassLoginVault vault;
 
     SettingsFixture(Path directory) {
         TimeframeSettings.get().install(directory.resolve("timeframes.json"));
@@ -53,7 +51,6 @@ final class SettingsFixture {
         PatternPreferences.get().install(directory.resolve("patterns.json"));
         SnapSettings.get().install(directory.resolve("snap-layout.json"));
         NoticeSettings.get().install(directory.resolve("notice-settings.json"));
-        vault = new KeePassLoginVault(directory.resolve("keepass"), login, ignored -> null);
         defaults = new Defaults(new JsonSelectionPolicyStore(directory.resolve("defaults.json")), SelectionPolicy.defaults("FRA"));
         profiles = new IndicatorProfiles(new JsonIndicatorProfileStore(directory.resolve("indicator-profiles.json")));
         shortcuts = new Shortcuts(DeskShortcuts.catalog(), new JsonShortcutStore(directory.resolve("shortcuts.json")));
@@ -68,8 +65,8 @@ final class SettingsFixture {
     }
 
     SettingsPages pages() {
-        return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").background(background).accesses(accesses).backups(backups);
+        return new SettingsPages(login, accesses, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
+                .notices(NoticeSettings.get(), "").background(background).backups(backups);
     }
 
     /** A broker nobody logs in to. */

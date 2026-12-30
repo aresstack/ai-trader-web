@@ -22,6 +22,7 @@ import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.present.AdvisorRights;
 import demo.ui.fx.research.evidence.StrictnessChoice;
+import demo.ui.fx.setup.access.KeePassAccess;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.timeframe.TimeframeSettings;
@@ -39,6 +40,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.OverrunStyle;
@@ -113,7 +115,7 @@ class SettingsWindowTest {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Meldungen", "Berater", "Tastenkombinationen", "Zugänge", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
+                "Meldungen", "Berater", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -142,8 +144,7 @@ class SettingsWindowTest {
             accesses.addAll(List.of("access-" + access, "access-" + access + "-state", "access-" + access + "-act"));
         }
         expected.put("access", accesses);
-        expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
-                "login-automatic", "browser-choice", "login-headless", "keep-alive", "keep-alive-minutes",
+        expected.put("login", List.of("login-automatic", "keepass-entry", "browser-choice", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));
         expected.put("backup", List.of("backup-daily", "backup-folder", "backup-change", "backup-last", "backup-now",
                 "backup-states", "backup-look", "backup-file", "backup-take"));
@@ -507,20 +508,33 @@ class SettingsWindowTest {
 
     /** What cannot work is grey: the automatic login needs the coupling, the last timeframe has to stay. */
     @Test void impossibleChoicesAreNotOffered() throws Exception {
+        KeePassAccess keePass = stores.accesses.keePass();
+        keePass.take(keePass.more().getFirst());
         open("login", LARGE);
         assertTrue(this.<CheckBox>control("login-automatic").isDisabled());
         assertTrue(this.<CheckBox>control("login-headless").isDisabled());
-        assertTrue(this.<Button>control("keepass-refresh").isDisabled());
-        assertTrue(this.<Button>control("keepass-unpair").isDisabled());
-        assertFalse(this.<Button>control("keepass-pair").isDisabled());
+        assertTrue(control("keepass-lacking").isVisible());
+        onFx(() -> {
+            this.<Hyperlink>control("keepass-lacking").fire();
+            return null;
+        });
+        assertEquals("access", nav().chosen().id(), "where it is coupled");
+        onFx(() -> {
+            this.<Button>control("access-keepass-act").fire();
+            return null;
+        });
+        choose("login");
+        assertFalse(this.<CheckBox>control("login-automatic").isDisabled());
+        assertFalse(control("keepass-lacking").isVisible());
         close();
+        keePass.take(keePass.more().getFirst());
 
         // Stored as switched on while the coupling is gone: it is said, and can still be switched off.
         stores.login.save(true, "Eintrag", false);
         open("login", LARGE);
         CheckBox automatic = control("login-automatic");
         assertFalse(automatic.isDisabled());
-        assertTrue(this.<Label>control("settings-message").getText().contains("zuerst mit KeePass koppeln"));
+        assertTrue(this.<Label>control("settings-message").getText().contains("muss KeePass gekoppelt sein"));
         onFx(() -> {
             automatic.fire();
             return null;

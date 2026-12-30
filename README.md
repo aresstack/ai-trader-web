@@ -71,7 +71,7 @@ Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und O
 
 ## Anmeldung und KeePass
 
-Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > Einstellungen > Anmeldung / KeePass koppeln, den eindeutigen comdirect-Eintrag im editierbaren Dropdown auswählen und die automatische Anmeldung aktivieren. Das Formular wird nach Prüfung der Eingabewerte einmal automatisch abgesendet; photoTAN bleibt manuell. Siehe [optionale KeePass-Anmeldung](docs/architecture/optional-keepass-login.md). Cookie-Dialog und Vorausfüllen sind live bestätigt; das automatische Absenden ist im isolierten Browsertest geprüft.
+Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > Einstellungen > Zugänge KeePass koppeln, dann unter Anmeldung den eindeutigen comdirect-Eintrag im editierbaren Dropdown auswählen und die automatische Anmeldung aktivieren. Das Formular wird nach Prüfung der Eingabewerte einmal automatisch abgesendet; photoTAN bleibt manuell. Siehe [optionale KeePass-Anmeldung](docs/architecture/optional-keepass-login.md). Cookie-Dialog und Vorausfüllen sind live bestätigt; das automatische Absenden ist im isolierten Browsertest geprüft.
 
 ## Dokumentation
 
