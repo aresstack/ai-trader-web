@@ -70,6 +70,13 @@ class LabApplicationTest {
         DemoDesk.press("lab-ask-together");
         await("the depot", () -> shown().contains("Werte aus „Mein Depot“ laufen "));
         assertFalse(shown().contains("(nan)"), shown());
+        // One question is about the warrant itself, with its own terms and prices.
+        Stagehand.get().open(PanelKind.CHART, desk.instrument("DEMO-DC1"));
+        Stagehand.get().open(PanelKind.LAB, null);
+        DemoDesk.press("lab-add");
+        await("the warrant of the chart", () -> onFx(() -> control("lab-subject", Label.class).map(Label::getText).filter("Demo Industrie AG · DEMO01"::equals).isPresent()));
+        DemoDesk.press("lab-ask-product");
+        await("how it would have done", () -> shown().contains("hätte sich dieser Discount-Call auf Demo Industrie AG gelohnt, jetzt gekauft und bis zum letzten Tag, dem 19.06.2026, gehalten."));
         // What the instructions of the trading school point at is there under these names.
         for (String target : List.of("Neue Auswertung", "Forschungslabor")) assertEquals(Optional.empty(), Stagehand.get().missing("lab", target), target);
     }

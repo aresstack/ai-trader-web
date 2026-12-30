@@ -166,12 +166,17 @@ final class QuestionPage extends ScrollPane implements AutoCloseable {
             return tip.getText();
         }
 
+        /** What it would be asked about now: what a script finds it by, and how it is called. */
+        private Optional<Asked> asked() {
+            return switch (question.about()) {
+                case LIST -> Optional.ofNullable(lists.getValue()).map(list -> new Asked(list, list));
+                case PRODUCT -> subject.product().map(product -> new Asked(QuestionSubject.productKey(product), subject.productName(product)));
+                case PRICE, SHARE -> subject.value().map(value -> new Asked(QuestionSubject.key(value), subject.name(value)));
+            };
+        }
+
         private void ask() {
-            if (question.about() == About.LIST) {
-                if (lists.getValue() != null) host.ask(question, lists.getValue(), lists.getValue());
-            } else {
-                subject.value().ifPresent(value -> host.ask(question, QuestionSubject.key(value), subject.name(value)));
-            }
+            asked().ifPresent(about -> host.ask(question, about.key(), about.name()));
         }
 
         private void refresh() {
@@ -180,13 +185,16 @@ final class QuestionPage extends ScrollPane implements AutoCloseable {
                 case LIST -> lists.getValue() == null ? "Dafür braucht es eine Watchlist mit mindestens drei Aktien." : "";
                 case PRICE -> subject.why();
                 case SHARE -> value != null && SecurityForm.of(value) != SecurityForm.STOCK ? "Das gibt es nur für Aktien." : subject.why();
+                case PRODUCT -> value != null && subject.product().isEmpty() ? "Das gibt es nur für Optionsscheine, Knock-outs und Zertifikate." : subject.why();
             };
             button.setDisable(!why.isEmpty());
             tip.setText(why.isEmpty() ? question.explanation() : why + "\n\n" + question.explanation());
-            Optional<Calculation> last = question.about() == About.LIST ? Optional.ofNullable(lists.getValue()).flatMap(list -> calculations.answered(question, list, list))
-                    : Optional.ofNullable(value).flatMap(one -> calculations.answered(question, QuestionSubject.key(one), subject.name(one)));
+            Optional<Calculation> last = asked().flatMap(about -> calculations.answered(question, about.key(), about.name()));
             time.setText(last.filter(one -> one.report().ok()).map(one -> TIME.format(one.at().atZone(ZoneId.systemDefault()))).orElse(""));
         }
+    }
+
+    private record Asked(String key, String name) {
     }
 
     private static String icon(ReadyQuestion question) {
@@ -198,6 +206,7 @@ final class QuestionPage extends ScrollPane implements AutoCloseable {
             case VOLATILITY -> Icons.LINE_CHART;
             case HOURS -> Icons.CLOCK;
             case MARKET -> Icons.INDEX;
+            case PRODUCT -> Icons.WARRANT;
             case TOGETHER -> Icons.LAYERS;
         };
     }

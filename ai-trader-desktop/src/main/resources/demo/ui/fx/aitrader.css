@@ -242,6 +242,14 @@
 .center-tab.active { -fx-text-fill: -at-text; -fx-border-color: transparent transparent -at-accent transparent; -fx-border-width: 0 0 2 0; }
 .chart-header { -fx-padding: 6 8 2 10; -fx-spacing: 8; }
 .chart-header .value-large { -fx-font-size: 19px; }
+/* Trend in words beside the legend: a quiet line, only the sign before each phrase has a colour. */
+.trend-line .trend-entry { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; -fx-graphic-text-gap: 4; -fx-padding: 3 0 3 0; }
+.trend-line .trend-entry.more { -fx-cursor: hand; }
+.trend-line .trend-entry.more:hover { -fx-text-fill: -at-text; }
+.trend-line .trend-entry.unknown { -fx-opacity: 0.55; }
+.trend-sign .icon { -fx-stroke: -at-text-muted; }
+.trend-sign.trend-up .icon { -fx-stroke: -at-up; }
+.trend-sign.trend-down .icon { -fx-stroke: -at-down; }
 .pill-row { -fx-padding: 0; }
 .pill {
     -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3;

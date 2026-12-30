@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.product.ProductLink;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -22,7 +23,8 @@ import java.util.function.Supplier;
 
 /**
  * The dates that count for whoever holds a security: those of the company from the event calendar and, for a
- * warrant or a knock-out, its own last day. A product takes the dates of what moves it.
+ * warrant or a knock-out, its own last day. A product takes the dates of what moves it. Also those that have
+ * passed: the program may have been off that day.
  */
 public final class ComingDates implements DateCondition.Dates {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -45,7 +47,8 @@ public final class ComingDates implements DateCondition.Dates {
         String isin = link.subject().isin();
         if (!isin.isBlank()) {
             calendar.get().ifPresent(events -> {
-                for (CalendarEntry entry : events.eventsOf(EventSubject.ofIsin(isin))) due(entry).ifPresent(dates::add);
+                LocalDate today = LocalDate.ofInstant(events.clock().instant(), zone);
+                for (CalendarEntry entry : events.eventsOf(EventSubject.ofIsin(isin))) due(entry, today).ifPresent(dates::add);
             });
         }
         link.lastDay().ifPresent(day -> dates.add(new Due(DateCondition.EXPIRY, day,
@@ -53,9 +56,11 @@ public final class ComingDates implements DateCondition.Dates {
         return dates;
     }
 
-    private Optional<Due> due(CalendarEntry entry) {
+    private Optional<Due> due(CalendarEntry entry, LocalDate today) {
         EventTiming timing = entry.timing();
         if (!timing.dated() || entry.status() == EventStatus.WITHDRAWN) return Optional.empty();
+        // Nobody knows whether what was only guessed has happened.
+        if (entry.status() == EventStatus.ESTIMATED && timing.date().isBefore(today)) return Optional.empty();
         String what = switch (entry.kind()) {
             case EARNINGS_RELEASE -> DateCondition.EARNINGS;
             case EX_DIVIDEND -> DateCondition.DIVIDEND;

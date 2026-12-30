@@ -11,10 +11,9 @@ laufen die comdirect-Nachrichten und alle übrigen Fenster unverändert weiter.
   „Quellen“: die eigenen Feeds, das Einfügen kopierter Finviz-Listen, „US-Symbol zuordnen …“ und der
   Abgleich der Quellen.
 - **Insidergeschäfte** (Menü „Fenster öffnen“ → „Insidergeschäfte“, außerdem Abschnitt im Fenster
-  „Aktienüberblick“): Meldungen zur ausgewählten Aktie, lädt von selbst. Zeitraum 30 Tage, 90 Tage,
-  1 Jahr, Alle. Doppelklick auf eine Zeile öffnet die Originalmeldung. Fenstermenü:
-  „Finviz-Insider-Tabelle aus der Zwischenablage einfügen“, „US-Symbol zuordnen …“,
-  „SEC-Kontaktangabe …“.
+  „Aktienüberblick“): Meldungen zur ausgewählten Aktie, lädt von selbst. Was das Fenster zeigt und wie aus
+  Meldezeilen Geschäfte werden, beschreibt [Insidergeschäfte](../oberflaeche/insidergeschaefte.md).
+  Fenstermenü: „US-Kürzel … ändern …“, „Bei Finviz ansehen“, „Kopierte Tabelle von Finviz übernehmen“.
 
 ## Zugriffswege
 
@@ -35,7 +34,7 @@ als letzter gültiger Stand gespeichert und wird nach fünf Minuten als solcher 
 Keine Echtzeitkennzeichnung: Finviz ist eine verzögerte Quelle.
 
 Die SEC bittet automatische Abrufer um eine Kontaktangabe im Abruf. Sie wird auf der Seite „Zugänge“
-der Einstellungen eingetragen (das Insider-Fenster führt mit „SEC-Kontaktangabe …“ dorthin), nur lokal
+der Einstellungen eingetragen (fehlt sie, führt das Insider-Fenster dorthin), nur lokal
 gespeichert und nur an sec.gov gesendet. Ohne sie lehnt die SEC Meldungstexte und Insidergeschäfte ab;
 das Fenster sagt das dann.
 
@@ -105,9 +104,9 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 |---|---|
 | T06 | `NewsMergerTest.sameArticleThroughTwoSourcesAppearsOnceWithBothProofs`, `StoriesViewTest` (Fenster) |
 | T07 | `NewsMergerTest.comdirectOutageProducesNoExclusiveArticles`, `…anEmptyComdirectAnswerIsNoProofOfExclusivityEither`, `…outageOfTheAdditionalSourceLeavesComdirectUntouchedAndClaimsNothing`, `StoriesViewTest` |
-| T12 | `InsiderLedgerTest.twoPurchasesOfOnePersonAnExerciseAndAPlannedSaleGiveOneBuyerAndNoSale`, `SecReportsTest.readsPurchasesExerciseAndProposedSaleFromTheOriginalForms`, `FinvizInsiderTableTest`, `InsiderViewInteractionTest` |
+| T12 | `InsiderLedgerTest.twoPurchasesOfOnePersonAnExerciseAndAPlannedSaleGiveOneBuyerAndNoSale`, `SecReportsTest.readsPurchasesExerciseAndProposedSaleFromTheOriginalForms`, `FinvizInsiderTableTest`, `InsiderDealsTest`, `InsiderWindowTest` |
 | T13 | `InsiderLedgerTest.aReportPublishedThreeDaysLaterIsMissingOnTheTransactionDay` |
-| T14 | `CombinedNewsTest.failingSourceLeavesTheBrokerHeadlinesUntouched`, `StoriesViewTest`, `InsiderViewInteractionTest`; zusätzlich fängt `ResearchAssembly` einen Startfehler des Pakets ab |
+| T14 | `CombinedNewsTest.failingSourceLeavesTheBrokerHeadlinesUntouched`, `StoriesViewTest`, `InsiderWindowTest`; zusätzlich fängt `ResearchAssembly` einen Startfehler des Pakets ab |
 
 ## Offene Datenlücken
 
@@ -123,9 +122,10 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 | Ort | Inhalt |
 |---|---|
 | core `domain/news`, `application/news` | Artikel, Nachweise, `NewsMerger`, `CombinedNews`, `NewsViewFilter`, `SymbolLookup` |
-| core `domain/insider`, `application/insider` | Meldezeile, `InsiderLedger` (Versionen, Blick „bekannt am“), `InsiderTrades` |
+| core `domain/insider`, `application/insider` | Meldezeile, `InsiderLedger` (Versionen, Blick „bekannt am“), `InsiderTrades`, `InsiderDeals` (Geschäfte aus den Zeilen), `InsiderWords` |
 | `ai-trader-adapter-finviz` `news`, `insider` | kopierte Listen und Nachrichtenexport lesen |
 | `ai-trader-adapter-feeds` | RSS- und Atom-Leser, mitgelieferte Feed-Liste, `FeedNews` |
 | `ai-trader-adapter-sec` | EDGAR-Abruf und Formularleser, Symbolvorschlag über den Firmennamen |
-| desktop `research/news` | `NewsFeature`, Insider-Fenster, Nachweisbereich, lokale Ablage unter `~/.ai-trader/research/news/` |
+| desktop `research/news` | `NewsFeature`, Nachweisbereich, lokale Ablage unter `~/.ai-trader/research/news/` |
+| desktop `research/company` | `InsiderWindow`, das Fenster „Insidergeschäfte“ |
 | desktop `research/news/StoriesView` | das Nachrichtenfenster, siehe [Nachrichten](../oberflaeche/nachrichten.md) |

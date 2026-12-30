@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ExtremeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TimeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TrailingCondition;
@@ -67,7 +68,7 @@ final class Bench {
         if (desk != null) desk.close();
         AlertKinds kinds = new AlertKinds().register(new PriceCondition.Kind()).register(new ChangeCondition.Kind())
                 .register(new TrailingCondition.Kind()).register(new ExtremeCondition.Kind()).register(new VolumeCondition.Kind())
-                .register(new NewsCondition.Kind()).register(new TimeCondition.Kind(clock));
+                .register(new NewsCondition.Kind()).register(new OrderCondition.Kind()).register(new TimeCondition.Kind(clock));
         desk = new AlertDesk(kinds, store, market, clock, Runnable::run);
         desk.onHit(hits::add);
         desk.onAdded(added::add);

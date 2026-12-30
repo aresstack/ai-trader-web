@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.OwnOrderFeed;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.OrderExecution;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.Happening;
@@ -14,6 +15,8 @@ import com.aresstack.aitrader.domain.alerts.conditions.NearOrderCondition;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -46,28 +49,39 @@ public final class OwnOrders implements NearOrderCondition.Orders {
         return order.side() == null ? "Order" : order.side() == OrderDraft.Side.BUY ? "Kauf" : "Verkauf";
     }
 
-    /**
-     * What was executed since the state before, one entry per order.
-     *
-     * @param names    the name of a security by its id; empty when unknown
-     * @param currency the currency the broker states prices in, or empty
-     */
-    public static List<Happening> executed(OwnOrderFeed.State state, Function<String, String> names, String currency, Instant now) {
-        return executed(state).stream().map(order -> happening(order, names, currency, now)).toList();
-    }
-
-    /** The orders of which more pieces are executed than in the state before. */
+    /** The orders of which more pieces are executed than in the state before, the oldest first. */
     public static List<BrokerOrder> executed(OwnOrderFeed.State state) {
-        List<BrokerOrder> executed = new ArrayList<>();
+        Set<String> executed = new HashSet<>();
         for (OwnOrderBook.Change change : state.changes()) {
             boolean more = change.executed() != null && change.executed().signum() > 0 && (change.added() || change.executionChanged());
             boolean filled = change.status() == OrderLifecycleStatus.FILLED && change.previousStatus() != OrderLifecycleStatus.FILLED;
-            if (more || filled) state.orders().stream().filter(order -> order.id().equals(change.orderId())).findFirst().ifPresent(executed::add);
+            if (more || filled) executed.add(change.orderId());
         }
-        return executed;
+        return state.orders().reversed().stream().filter(order -> executed.contains(order.id())).toList();
     }
 
-    private static Happening happening(BrokerOrder order, Function<String, String> names, String currency, Instant now) {
+    /**
+     * The orders of a state that has just been loaded of which something was executed since a moment, the oldest first.
+     * Such a state has no changes to go by, but nobody has seen these executions.
+     */
+    public static List<BrokerOrder> executedSince(Instant since, OwnOrderFeed.State state) {
+        return state.orders().stream().filter(order -> order.fillState() == BrokerOrder.FillState.PARTIAL || order.fillState() == BrokerOrder.FillState.FULL)
+                .filter(order -> executedAt(order) != null && !executedAt(order).isBefore(since)).sorted(Comparator.comparing(OwnOrders::executedAt)).toList();
+    }
+
+    /** When the last pieces were executed; null when the broker does not say so. */
+    public static Instant executedAt(BrokerOrder order) {
+        return order.executions().stream().map(OrderExecution::time).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(order.lastChange());
+    }
+
+    /**
+     * An execution in the user's words.
+     *
+     * @param time     when it became known, or happened if nobody was watching
+     * @param names    the name of a security by its id; empty when unknown
+     * @param currency the currency the broker states prices in, or empty
+     */
+    public static Happening happening(BrokerOrder order, Instant time, Function<String, String> names, String currency) {
         BigDecimal pieces = order.executedQuantity() == null ? order.quantity() : order.executedQuantity();
         boolean partly = order.fillState() == BrokerOrder.FillState.PARTIAL;
         String name = order.instrumentId() == null ? "" : Objects.requireNonNullElse(names.apply(order.instrumentId()), "");
@@ -79,8 +93,7 @@ public final class OwnOrders implements NearOrderCondition.Orders {
         }
         if (!name.isEmpty()) text.append(' ').append(name);
         if (order.averageExecutionPrice() != null) text.append(" zu ").append(AlertText.price(order.averageExecutionPrice(), currency));
-        // Told as it comes in: the broker's own time may lie before the alarm was set and would then count as old.
-        return new Happening(Happening.ORDERS, order.id() + ":" + (pieces == null ? order.status() : pieces.toPlainString()), now, text.toString(),
+        return new Happening(Happening.ORDERS, order.id() + ":" + (pieces == null ? order.status() : pieces.stripTrailingZeros().toPlainString()), time, text.toString(),
                 "", order.instrumentId() == null ? Set.of() : Set.of(order.instrumentId()));
     }
 }

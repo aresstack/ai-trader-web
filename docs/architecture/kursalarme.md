@@ -82,6 +82,24 @@ wieder ([mehr](schein-und-basiswert.md#hinweise-zu-eigenen-scheinen)).
 und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
 `profile`.
 
+### Was gemeldet wird
+
+Nachrichten, Insidergeschäfte und Bewertungen fragt der Dienst alle paar Minuten bei ihrer `AlertSource` ab und nach jeder
+Anmeldung sofort. Wer selbst Bescheid gibt, ruft `desk.happened(…)` oder, wenn er alles nennt, was er bis jetzt weiß,
+`desk.answered(quelle, …)`.
+
+- **Neu** ist, was seit dem Setzen des Alarms geschah (`NewOnes`). Was schon da war, merkt sich der Alarm beim ersten Blick. Der
+  zählt nur, wenn die Quelle geantwortet hat: Fehlt die Anmeldung oder gibt es einen Fehler, gilt nichts als gesehen.
+- **Warum gerade nichts kommt**, sagt die Quelle mit `missing(alarm)` („Bewertungen erst nach der Anmeldung“, „Quelle antwortet
+  nicht“). Dann steht der Alarm auf „wartet“.
+- **Bewertungen** liest `AnalystRatings` werktags von 7 bis 21 Uhr stündlich, sonst einmal am Tag, aber nur für Aktien mit einem
+  solchen Alarm und höchstens sechs auf einmal, denn dafür startet unsichtbar ein Browser. Gleiche Stände ersetzen sich
+  (`JsonSecurityInfoStore`). Wie oft die Fenster lesen, ändert das nicht.
+- **Insidergeschäfte** kommen von der amerikanischen Aufsicht. Bei allen anderen Aktien ist die Art deshalb grau.
+- **Orders** werden gemeldet, sobald sie ausgeführt sind. Nach einer Anmeldung oder Unterbrechung vergleicht `AlertSupplies` die
+  frisch geladene Liste mit dem Zeitpunkt, bis zu dem die Alarme Bescheid wussten (`answeredUntil`), und holt den Rest nach.
+- **Termine**, die in die Abwesenheit fielen, kommen beim nächsten Start („am Dienstag Quartalszahlen“).
+
 ### Indikatoren
 
 `average`, `rsi` und `signal` rechnen mit denselben Rechnern wie der Chart (`IndicatorEngine`, `IndicatorSignals`),
@@ -234,8 +252,9 @@ Geprüft mit `AlertToolsTest` im laufenden Programm und `AlertSettingsTest`.
   meldet, was dabei ausgelöst hätte, mit `missed()` und dem Zeitpunkt von damals. Innerhalb einer Kerze gilt
   die Reihenfolge Anfang, Ausschlag gegen die Richtung, Ausschlag in die Richtung, Ende. Gibt es keine Kerzen,
   zählt der nächste Kurs, ebenfalls als verpasst.
+  Meldungen, Termine und Orders dieser Zeit kommen mit ihrem Tag nach, aber ohne den Kurs von heute.
 - **Nie still tot.** `AlertView.waiting()` sagt, warum gerade nicht beobachtet werden kann: Verbindung
-  getrennt, Handelsplatz geschlossen, kein Kurs. Steht ein offener Handelsplatz zwei Minuten still, fragt der
+  getrennt, Handelsplatz geschlossen, kein Kurs, eine Quelle ohne Antwort. Steht ein offener Handelsplatz zwei Minuten still, fragt der
   Dienst die letzten Umsätze, weil der Anbieter manchmal mit alten Kursen antwortet.
 - **Der Tag gehört dem Kurs, nicht der Uhr.** Morgens vor Handelsbeginn nennen Handelsplätze noch den Kurs von
   gestern; der löst keinen Alarm „heute −5 %“ aus.
@@ -243,6 +262,7 @@ Geprüft mit `AlertToolsTest` im laufenden Programm und `AlertSettingsTest`.
 
 Geprüft wird das ohne Oberfläche mit gestellter Uhr und gestellten Kursen: `AlertDeskTest`, `AlertReplayTest`,
 `AlertConditionsTest`, für den Chart `IndicatorAlertsTest` und `DrawingAlertsTest`, im ganzen Programm `ChartAlertsTest`.
+`EveryAlertKindTest` lässt jede Art im laufenden Programm auslösen und wird rot, wenn eine neue dort fehlt.
 
 ## Meldungen
 

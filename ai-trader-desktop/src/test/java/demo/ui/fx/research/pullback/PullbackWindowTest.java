@@ -318,7 +318,7 @@ class PullbackWindowTest {
 
         // The window is closed and opened again: it stands there as it was left.
         choose("pullback-universe", "Deutschland");
-        await("Germany's falls", () -> onFx(() -> view.titleProperty().get()).equals("Rücksetzer – Deutschland") && !rows().isEmpty() && rows().getFirst().stock().market().equals("de"));
+        await("Germany's falls", () -> onFx(() -> view.titleProperty().get()).equals("Rücksetzer – Deutschland") && rows().stream().findFirst().filter(row -> row.stock().market().equals("de")).isPresent());
         desk.run(new WorkspaceCommand.ClosePanel(panel));
         await("it is closed", () -> onFx(() -> control("pullback-view", PullbackView.class).isEmpty()));
         open();
