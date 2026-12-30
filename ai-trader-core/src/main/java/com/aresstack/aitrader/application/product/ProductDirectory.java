@@ -74,6 +74,8 @@ public final class ProductDirectory implements ProductLinks, AutoCloseable {
     private final List<Consumer<ProductLink>> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     private final Deque<Entry> queue = new ArrayDeque<>();
+    /** One writes at a time. Whoever holds it may take the lock of this object, never the other way round. */
+    private final Object disk = new Object();
     private boolean working;
     private boolean saving;
     private boolean closed;
@@ -203,8 +205,13 @@ public final class ProductDirectory implements ProductLinks, AutoCloseable {
     private boolean incomplete(ProductLink link) {
         if (link.state() == ProductLink.State.ITSELF || link.ended(LocalDate.now(clock))) return false;
         if (link.state() == ProductLink.State.SEARCHING || link.state() == ProductLink.State.UNKNOWN || link.asOf().isEmpty()) return true;
-        boolean moving = link.endless() || link.known() && link.listing().isEmpty();
+        boolean moving = link.endless() || link.known() && (link.listing().isEmpty() || nameless(link.subject()));
         return link.asOf().get().plus(moving ? MOVING_TERMS : FIXED_TERMS).isBefore(clock.instant());
+    }
+
+    /** Ratings, company figures and the reports of insiders are found by the ISIN of a share. */
+    private static boolean nameless(Instrument subject) {
+        return subject.isin().isBlank() && !subject.isIndex();
     }
 
     private void work() {
@@ -283,16 +290,19 @@ public final class ProductDirectory implements ProductLinks, AutoCloseable {
         }
     }
 
+    /** Takes the links only when it is its turn to write, so an older list never replaces a newer one. */
     private void save() {
-        List<ProductLink> links;
-        synchronized (this) {
-            saving = false;
-            links = kept();
-        }
-        try {
-            store.save(links);
-        } catch (RuntimeException failure) {
-            LOG.log(System.Logger.Level.WARNING, "Basiswerte nicht gespeichert", failure);
+        synchronized (disk) {
+            List<ProductLink> links;
+            synchronized (this) {
+                saving = false;
+                links = kept();
+            }
+            try {
+                store.save(links);
+            } catch (RuntimeException failure) {
+                LOG.log(System.Logger.Level.WARNING, "Basiswerte nicht gespeichert", failure);
+            }
         }
     }
 
