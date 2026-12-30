@@ -30,6 +30,7 @@ class InformerProductSheetsTest {
         assertEquals(CLOCK.instant(), sheet.collectedAt());
         assertEquals("TEST Discount-Call auf Beispiel SE", sheet.field("Name"));
         assertEquals("Beispiel SE", sheet.field("Basiswert"));
+        assertEquals("DE000TESTAG4", sheet.field("ISIN Basiswert"), "it stands in the link only");
         assertEquals("90,00 EUR", sheet.field("Basispreis"));
         assertEquals("110,00 EUR", sheet.field("Cap"));
         assertEquals("0,10", sheet.field("Bezugsverhältnis"), "the first row with a label wins");

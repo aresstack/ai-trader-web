@@ -55,6 +55,11 @@ public interface IdeaFacts {
         return "EUR".equals(currency) ? OptionalDouble.of(1) : OptionalDouble.empty();
     }
 
+    /** What money in this currency earns in a year without risk, as a fraction; empty when no reference rate is known. */
+    default OptionalDouble rate(String currency, int days) {
+        return OptionalDouble.empty();
+    }
+
     /** Knows nothing; everything that depends on it is then stated as unknown. */
     static IdeaFacts none() {
         return new IdeaFacts() {

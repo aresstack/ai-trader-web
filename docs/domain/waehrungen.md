@@ -29,7 +29,21 @@ Andere Paare (zum Beispiel Euro gegen Pfund) sucht das Programm nur dann beim Br
 
 Beispiel mit erfundenen Zahlen: 900 € kaufen eine Aktie für 1.000 $ (1 $ = 0,90 €). Sie steigt auf 1.100 $, der Dollar fällt auf 0,81 €. Aus 900 € werden 891 €. Der Kurs brachte 81 €, der Dollar kostete 90 €.
 
-Das gilt auch für eine US-Aktie, die in Euro an einer deutschen Börse gekauft wurde: Ihr Eurokurs trägt den Dollar mit.
+Das gilt auch für eine US-Aktie, die in Euro an einer deutschen Börse gekauft wurde: Ihr Eurokurs trägt den Dollar mit. Welche Währung mitspielt, sagt `HomeCurrency` aus dem Land der ISIN. Länder, die nur als Sitz dienen (Irland, Luxemburg, Kaimaninseln), bleiben unbeantwortet. Bei Derivaten zählt die Währung des Basiswerts, bei währungsgesicherten gar keine.
+
+## Wo umgerechnet wird
+
+| Stelle | Was |
+| --- | --- |
+| ETF-Vergleich | Gebühren, Spanne, Mindestsummen von Aktionen und Fondsvolumen zum aktuellen Kurs |
+| Rücktest und Schattenlauf | jeder Kauf und Verkauf zum Kurs seines Tages, Ergebnis nach Kurs und Währung geteilt |
+| Verfallende Derivate | Auszahlung zum Kurs des Bewertungstags |
+| Handelshistorie | Umsätze in fremder Währung zum Kurs des Handelstags |
+| Gebühren und Ausstiegsvorschau | Beträge des Tarifs zum Kurs des Ordertags, Ziel in Euro gegen Ergebnis in Dollar |
+| Größte Stückzahl | Budget in Euro gegen einen Briefkurs in anderer Währung |
+| Grenze je Basiswert | Entwurf und Bestand in der Währung der Grenze, zum aktuellen Kurs |
+
+Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.
 
 ## Ablage und Quelle
 

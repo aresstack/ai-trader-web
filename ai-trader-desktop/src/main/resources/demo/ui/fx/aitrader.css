@@ -132,7 +132,6 @@
 .icon-toggle.filter-active .icon { -fx-stroke: -at-accent; }
 .icon-toggle.filter-active { -fx-border-color: -at-accent; -fx-border-radius: 3; -fx-border-width: 1; }
 .search-filter-bar { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
-.search-filter-scope { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 /* Toolbar size, for a row higher than a compact toolbar (mirrored in IconButton.LARGE): 28, icon 18 */
 .icon-button.icon-button-large { -fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-background-radius: 4; }
 /* A tool whose output is switched off as a whole, e.g. hidden patterns. */
@@ -319,6 +318,11 @@
 .menu-item:focused { -fx-background-color: -at-selection; }
 .separator .line { -fx-border-color: -at-border; -fx-border-width: 1 0 0 0; }
 .tooltip { -fx-background-color: -at-surface-raised; -fx-text-fill: -at-text; -fx-border-color: -at-border-strong; -fx-padding: 3 7; -fx-font-size: 11px; }
+/* The card that explains a technical term, with a way to its whole entry. */
+.term-card { -fx-background-color: -at-surface-raised; -fx-background-radius: 4; -fx-border-color: -at-border-strong; -fx-border-radius: 4; -fx-padding: 7 10 7 10; -fx-spacing: 3; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 8, 0, 0, 2); }
+.term-card .label { -fx-font-size: 12px; }
+.term-card .term-name { -fx-font-weight: bold; }
+.term-card .hyperlink { -fx-padding: 0; -fx-border-color: transparent; -fx-font-size: 12px; -fx-text-fill: -at-accent; }
 .check-box .box { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 2; }
 .radio-menu-item:checked .left-container .radio, .check-menu-item:checked .left-container .check { -fx-background-color: -at-text; }
 
@@ -482,6 +486,10 @@
 .search-popup .list-view { -fx-background-color: transparent; }
 .search-popup .list-cell { -fx-cell-size: 36; -fx-padding: 0 8; }
 .search-popup .caption { -fx-padding: 3 8 2 8; }
+/* A search hit: its name, below it what tells it from the others. */
+.search-popup .search-hit { -fx-alignment: center-left; }
+.search-hit .search-hit-details { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.search-hit:filled:selected .search-hit-details .text { -fx-fill: -at-text-muted; }
 /* Choice from a long list: a field that turns into a search while its list is open */
 .searchable-choice { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-padding: 0 0 0 0; }
 .searchable-choice:contains-focus { -fx-border-color: -at-accent; }

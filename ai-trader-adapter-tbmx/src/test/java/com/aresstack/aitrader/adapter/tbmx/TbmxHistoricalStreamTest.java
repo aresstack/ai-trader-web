@@ -7,7 +7,6 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import java.math.BigDecimal;
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -19,7 +18,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
-import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,7 +30,7 @@ class TbmxHistoricalStreamTest {
         AtomicReference<Throwable> error = new AtomicReference<>();
         String prefix = "{\"aggregates\":[{\"time\":1000,\"open\":1,\"high\":2,\"low\":1,\"close\":1,\"volume\":";
         String suffix = "}]}";
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {

@@ -16,6 +16,7 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | `view_press(panel, button)` | rahmt einen Knopf ein und drückt ihn, aber nur, wenn das Fenster ihn freigegeben hat (`AdvisorMay.press`) |
 | `view_point(panel, target, table?, select?)` | holt das Fenster nach vorn, rollt das Ziel in Sicht und rahmt es ein |
 | `view_point_end` | nimmt den Rahmen weg |
+| `view_steps(title, steps)` | zeigt mehrere Handgriffe in einem Zug: je Schritt ein Satz und das, was dabei geschieht, siehe [In mehreren Schritten](#in-mehreren-schritten) |
 
 `programm` als `panel` ist das Hauptfenster selbst: Menü, Suche, Perspektiven, Seitenleisten, Statusleiste.
 
@@ -75,6 +76,51 @@ hands.window("news");                                      // die Id, solange da
   `missingButton` prüfen dasselbe vorher, ohne etwas zu rahmen oder zu ändern. So findet ein Test, dass ein Fenster
   umgebaut wurde und eine Lektion ins Leere zeigt.
 - Die Grenzen unten gelten hier genauso.
+
+## In mehreren Schritten
+
+Ein Ablauf (`Walkthrough`) ist eine Liste von Schritten (`Step`): ein Satz, dazu beliebig viele Handgriffe (`Move`: öffnen,
+schließen, stellen, drücken, wählen, einrahmen, ein anderes Werkzeug, eigener Code) und worauf der nächste Schritt wartet
+(`Until`). Er ist nur Daten. `WalkthroughPlayer` spielt ihn ab, immer nur einen; ein neuer beendet den laufenden.
+
+```java
+Walkthrough tour = new Walkthrough("Zeitraum umstellen", List.of(
+        Step.of("Das ist der Chart.", Move.open("chart", "Demo Bank AG")),
+        Step.of("Hier stellst du den Zeitraum um.", Move.set("chart", "Zeitraum", "6 Monate")),
+        Step.of("Jetzt du: Nimm ein Jahr.", Move.point("chart", "Zeitraum")).until(Until.stands("chart", "Zeitraum", "1 Jahr"))));
+WalkthroughPlayer player = new WalkthroughPlayer(tour, Narrator.aloud(voice, whose)); // oder Narrator.silent()
+StepCard.show(player);                                                                // die Karte neben dem Rahmen
+player.onChange(now -> …);                                                            // Schritt, Text, Stand, Wartezeit
+player.start();                                                                       // next, back, pause, resume, end
+```
+
+- **Takt**: `Until.said()` geht weiter, wenn der Satz gesprochen ist, ohne Stimme nach der Zeit, die man zum Lesen braucht.
+  `click()` und `told()` warten auf „Weiter“ des Nutzers oder des Programms, alle anderen auf das, was der Nutzer in den
+  Fenstern tut: ein Fenster öffnen, eine Einstellung stellen, eine Zeile wählen, einen Knopf drücken, `when(…)` für den Rest.
+- **Mit Geduld**: Weiter, zurück, anhalten und beenden gehen jederzeit, auf der Karte oder aus dem Programm. Während eines
+  Ablaufs bleibt der Rahmen stehen, wenn der Nutzer klickt.
+- **Was es nicht gibt**: Ein Handgriff ohne Ziel wird ausgelassen und steht mit Grund in `problems()`; mit
+  `stopAtProblem(true)` endet der Ablauf dort, bevor der Satz gesagt ist. `Walkthrough.problems()` prüft einen Ablauf vorher,
+  ohne etwas zu sagen oder zu rahmen, etwa in einem Test.
+- **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs und das Beraterfenster. Der Nutzer
+  kann sie wegschieben, Esc beendet. Wer den Ablauf spielt, kann je Schritt etwas Eigenes daraufstellen, etwa ein Bild oder
+  eine Frage: `StepCard.show(player, now -> knoten)`.
+
+### `view_steps`: ein Berater zeigt etwas in Schritten
+
+Jeder Schritt ist ein flacher Eintrag mit den Namen, die das Modell von den anderen Werkzeugen kennt (`StepScript`): `say`
+und dazu `window`, `instrument`, `set` und `value`, `press`, `select`, `point`, `table`, `tool` und `arguments`. Mit
+`user` macht der Nutzer den Handgriff selbst: Er wird eingerahmt, und der nächste Schritt wartet darauf.
+
+Der Aufruf gehört zur Antwort des Beraters. `AdvisorTelling` ist die Antwort, die gerade gegeben wird: Das Werkzeug schreibt
+jeden Satz hinein, sobald sein Schritt beginnt, also steht er in der Sprechblase und wird vorgelesen wie jeder andere. Wer
+vorliest (das Beraterfenster oder das Telefonat), meldet sich dort als `Reader`; daran sieht der Ablauf, wann der Satz zu
+Ende ist, und beim Überspringen verstummt die Stimme. Liest niemand vor, zählt die Lesezeit. Das Werkzeug antwortet erst,
+wenn alles gezeigt ist, und sagt dem Modell, was übersprungen, beendet oder nicht gefunden wurde. Fragt der Nutzer
+dazwischen etwas, endet der Ablauf und der Berater antwortet darauf.
+
+Ein Assistent von außen kann auf ein Werkzeug nicht minutenlang warten: Für ihn läuft der Ablauf allein weiter, zum Lesen
+auf der Karte, und `view_steps` ohne `steps` sagt, wie weit er ist.
 
 ## Wie ein Fenster dazu kommt
 
@@ -148,7 +194,7 @@ Antwort binnen 90 Sekunden bleibt alles stehen. Das Werkzeug sagt dem Berater, w
 
 `Spotlight` zeichnet überall denselben bernsteinfarbenen Rahmen, immer nur einen. Er folgt seinem Ziel nach
 jedem Layout, endet an der Kante des Fensters, und er verschwindet, wenn der Berater auf etwas anderes zeigt
-oder der Nutzer in dem Fenster eine Maustaste drückt.
+oder der Nutzer in dem Fenster eine Maustaste drückt. Während eines Ablaufs in Schritten bleibt er dabei stehen.
 
 ## Grenzen, mit Absicht
 

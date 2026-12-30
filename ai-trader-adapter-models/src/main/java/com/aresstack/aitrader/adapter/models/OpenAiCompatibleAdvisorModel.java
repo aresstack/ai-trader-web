@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.advisors.AdvisorModelException;
 import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.ToolSchema;
 import com.aresstack.askai.agent.model.port.ModelMessage;
 import com.aresstack.askai.agent.model.port.OutputFormat;
 import com.aresstack.askai.agent.model.port.ThinkingMode;
@@ -245,7 +246,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                                         List<ToolDefinition> extra, Consumer<String> onText, AbortSignal abort,
                                         StringBuilder said) throws ProviderException {
         List<ToolDefinition> offered = new ArrayList<>(extra);
-        for (DeskTool tool : tools) offered.add(new ToolDefinition(tool.name(), tool.description(), schema(tool)));
+        for (DeskTool tool : tools) offered.add(new ToolDefinition(tool.name(), tool.description(), ToolSchema.of(tool)));
         for (int round = 0; ; round++) {
             boolean[] spoke = {false};
             boolean later = said.length() > 0;
@@ -275,16 +276,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
             String json = call.getArgumentsJson();
             if (json != null && !json.isBlank()) {
                 var parsed = com.google.gson.JsonParser.parseString(json);
-                if (parsed.isJsonObject()) {
-                    for (var entry : parsed.getAsJsonObject().entrySet()) {
-                        var value = entry.getValue();
-                        if (value.isJsonNull()) continue;
-                        if (!value.isJsonPrimitive()) arguments.put(entry.getKey(), value.toString());
-                        else if (value.getAsJsonPrimitive().isBoolean()) arguments.put(entry.getKey(), value.getAsBoolean());
-                        else if (value.getAsJsonPrimitive().isNumber()) arguments.put(entry.getKey(), value.getAsDouble());
-                        else arguments.put(entry.getKey(), value.getAsString());
-                    }
-                }
+                if (parsed.isJsonObject()) arguments = arguments(parsed.getAsJsonObject(), tool.parameters());
             }
             DeskToolResult result = tool.handler().call(arguments);
             String text = result instanceof DeskToolResult.Text words ? words.text()
@@ -296,26 +288,28 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
     }
 
-    /** The parameters of a desk tool as the JSON schema the protocol wants. */
-    static String schema(DeskTool tool) {
-        com.google.gson.JsonObject properties = new com.google.gson.JsonObject();
-        com.google.gson.JsonArray required = new com.google.gson.JsonArray();
-        for (DeskTool.Parameter parameter : tool.parameters()) {
-            com.google.gson.JsonObject property = new com.google.gson.JsonObject();
-            property.addProperty("type", switch (parameter.kind()) {
-                case TEXT -> "string";
-                case NUMBER -> "number";
-                case FLAG -> "boolean";
-            });
-            property.addProperty("description", parameter.description());
-            properties.add(parameter.name(), property);
-            if (parameter.required()) required.add(parameter.name());
+    /** A value as a tool takes it: a list as its entries, anything else that is not simple as JSON text. */
+    private static Object value(com.google.gson.JsonElement value, DeskTool.Kind kind) {
+        if (value.isJsonArray() && kind == DeskTool.Kind.LIST) {
+            List<Object> entries = new ArrayList<>();
+            for (var entry : value.getAsJsonArray()) entries.add(entry.isJsonObject() ? arguments(entry.getAsJsonObject(), List.of()) : value(entry, null));
+            return entries;
         }
-        com.google.gson.JsonObject schema = new com.google.gson.JsonObject();
-        schema.addProperty("type", "object");
-        schema.add("properties", properties);
-        schema.add("required", required);
-        return schema.toString();
+        if (!value.isJsonPrimitive()) return value.toString();
+        if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
+        if (value.getAsJsonPrimitive().isNumber()) return value.getAsDouble();
+        return value.getAsString();
+    }
+
+    private static java.util.Map<String, Object> arguments(com.google.gson.JsonObject given, List<DeskTool.Parameter> parameters) {
+        java.util.Map<String, Object> arguments = new java.util.LinkedHashMap<>();
+        for (var entry : given.entrySet()) {
+            if (entry.getValue().isJsonNull()) continue;
+            DeskTool.Kind kind = parameters.stream().filter(parameter -> parameter.name().equals(entry.getKey())).map(DeskTool.Parameter::kind)
+                    .findFirst().orElse(null);
+            arguments.put(entry.getKey(), value(entry.getValue(), kind));
+        }
+        return arguments;
     }
 
     private ProviderCompletion chat(Access access, String model, List<ModelMessage> messages, List<ToolDefinition> tools,
