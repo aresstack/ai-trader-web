@@ -39,7 +39,8 @@ Zahlen in den Rechnern) in `window.json` daneben.
 Eine Lektion läuft in einer eigenen Perspektive „Trading-Schule“; die Fenster des Nutzers bleiben, wie sie sind. Eine
 Anleitung („Zeig es mir“) und der Ort eines Begriffs werden dagegen in seinen eigenen Fenstern gezeigt. In beiden Fällen
 stellt `LessonStage` am Ende zurück, was verändert wurde, nimmt weg, was gezeichnet wurde, und geht dorthin zurück, wo der
-Nutzer war. Stürzt das Programm mittendrin ab, räumt der nächste Start die Perspektive auf.
+Nutzer war. Stürzt das Programm mittendrin ab, räumt der nächste Start die Perspektive auf. Das Wertpapier einer Lektion
+kommt nicht mit in die Fenster des Nutzers: Ihre Perspektive ist abgetrennt (`CreatePerspective(…, apart)`).
 
 | Klasse | Aufgabe |
 |---|---|

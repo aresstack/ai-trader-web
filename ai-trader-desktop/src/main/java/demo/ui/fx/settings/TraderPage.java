@@ -23,11 +23,20 @@ final class TraderPage extends SettingsPage {
     private static final double CHOICE_WIDTH = 150;
 
     private final TraderProfiles profiles;
+    /** Whether passing the page without a change counts as agreeing with what stands there. */
+    private final boolean step;
     private final List<UnaryOperator<TraderProfile>> changes = new ArrayList<>();
 
     TraderPage(TraderProfiles profiles) {
+        this(profiles, false);
+    }
+
+    /** @param step as a step of the setup: whoever goes through it has seen what the program goes by, and agrees */
+    TraderPage(TraderProfiles profiles, boolean step) {
         super("trader", "Mein Handel", Icons.TICKET);
         this.profiles = profiles;
+        this.step = step;
+        done(profiles.chosen());
         TraderFields fields = new TraderFields(profiles.current(), changes::add);
         SettingsSection card = section("Was und wie viel").help("Danach richten sich Ideen, Rücksetzer, Suchen, vorgeschlagene "
                 + "Stückzahlen und die Erklärungen der Berater.");
@@ -46,12 +55,13 @@ final class TraderPage extends SettingsPage {
     }
 
     @Override protected void save() {
-        if (changes.isEmpty()) return;
+        if (changes.isEmpty() && !step) return;
         profiles.change(profile -> {
             TraderProfile result = profile;
             for (UnaryOperator<TraderProfile> change : changes) result = change.apply(result);
             return result;
         });
         changes.clear();
+        done(true);
     }
 }

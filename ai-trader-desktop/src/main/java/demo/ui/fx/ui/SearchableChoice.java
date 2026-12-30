@@ -53,6 +53,7 @@ public final class SearchableChoice extends HBox {
     private final Set<String> favourites = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     private Consumer<Set<String>> onFavourites;
     private String chosen = "";
+    private String nothing = "Keine Einträge";
     private boolean searching;
     private long closedAt;
 
@@ -117,6 +118,12 @@ public final class SearchableChoice extends HBox {
     /** The names on offer, in the order they are listed. */
     public void setItems(List<String> names) {
         items.setAll(names);
+        if (searching) narrow(field.getText());
+    }
+
+    /** What the open list says while it is empty, for example that its names are still being asked for. */
+    public void setNothing(String text) {
+        nothing = text;
         if (searching) narrow(field.getText());
     }
 
@@ -272,7 +279,7 @@ public final class SearchableChoice extends HBox {
         String text = typed == null ? "" : typed.strip();
         // Once something is typed the first hit is ready for Enter.
         if (!text.isEmpty() && !found.isEmpty()) hits.getSelectionModel().select(0);
-        none.setText(text.isEmpty() ? "Keine Einträge" : "Kein Treffer. Enter übernimmt „" + text + "“.");
+        none.setText(text.isEmpty() ? nothing : "Kein Treffer. Enter übernimmt „" + text + "“.");
         hits.setPrefHeight(Math.max(1, Math.min(MAX_ROWS, found.size())) * ROW_HEIGHT + 2);
     }
 

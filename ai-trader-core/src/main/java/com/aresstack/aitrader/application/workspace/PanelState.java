@@ -4,13 +4,15 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One open panel window in the central area.
+ * One open panel window, in the central area or a side slot.
  *
- * <p>Every panel has its own instrument by default. An unlinked panel ({@code group == null})
- * keeps it under {@link #selectionGroup()}, a private key derived from its id; only an explicit
- * link to a shared group such as {@code "A"} makes several panels follow one selection.
+ * <p>A window that shows an instrument is in one of three states: it follows the window with the focus
+ * ({@link WorkspaceState#FOCUS_GROUP}), it belongs to a colour ({@link ColourGroup}) and shows what the other
+ * windows of that colour show, or it is unlinked ({@code group == null}) and has an instrument of its own.
+ * That one is kept under {@link #ownGroup}, a private key derived from the panel's id, and is remembered
+ * there while the window is linked.
  *
- * @param group  shared selection group the panel is explicitly linked to; null for an independent panel
+ * @param group  shared selection group the panel is linked to; null for an unlinked panel
  * @param row    cascade order used until the user placed the window (bounds == null)
  * @param bounds last position and size set by the user; null means "cascade"
  * @param minimized the window is parked in the status bar; bounds and maximized stay for the restore
@@ -54,9 +56,14 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         return group != null;
     }
 
-    /** Whether the panel follows the instrument of the focused central window (side slots). */
+    /** Whether the panel follows the window with the focus. */
     public boolean followsFocus() {
         return WorkspaceState.FOCUS_GROUP.equals(group);
+    }
+
+    /** The colour the panel belongs to, if any. */
+    public Optional<ColourGroup> colour() {
+        return ColourGroup.of(group);
     }
 
     /**
