@@ -102,20 +102,29 @@ Alle Fenster haben dieselbe Leiste: in der Mitte, in den Seitenspalten und abged
 hinein soll (`WorkspacePanel`): `titleLead()` vor dem Namen, `headerControls()` für eigene Bedienelemente,
 `headerCentre()` und `titleControls()` für ein Fenster mit etwas in der Mitte, `options()` für das Menü „⋯“.
 
-Nie ragt etwas über den Rand. Reicht die Breite nicht, weicht immer in dieser Reihenfolge:
+Ganz rechts steht in jedem Fenster das Schließen, direkt links daneben das Minimieren. Davor stehen von links nach rechts
+„⋯“, Aktualisieren, Abdocken und Maximieren.
 
-1. die Fensterknöpfe, die man am wenigsten braucht: Aktualisieren, Minimieren, Abdocken
-2. Auswahlfelder werden schmaler (bis 90 px), dann geht Maximieren
+Nie ragt etwas über den Rand, und die Leiste wirkt nicht gequetscht: Solange noch ein Knopf weichen kann, bleiben 24 px
+Luft davor. Wird es eng, weicht immer in dieser Reihenfolge:
+
+1. Aktualisieren, dann Abdocken, dann Maximieren (im Seitenfenster: „Als Fenster in die Mitte“)
+2. Auswahlfelder werden schmaler (bis 90 px)
 3. was hinter dem Namen steht („Kurse: Demo Chemie AG“) wird gekürzt
 4. die eigenen Bedienelemente des Fensters, das letzte zuerst
 5. der Name wird gekürzt und fällt mit seinem Strich weg, wenn keine drei Buchstaben mehr passen
-6. Zahlen, die kein Menü ersetzen kann, etwa der Kurs im Chart
+6. Zahlen, die kein Menü ersetzen kann, etwa Kurs und Prozent im Chart. Sie stehen dann in der Karte unter dem Kürzel
 
-Kette, Kürzel, „⋯“ und Schließen bleiben immer. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
+Kette, Kürzel, „⋯“, Minimieren und Schließen bleiben immer. Schmaler als sie zusammen (`PanelHeader.leastWidth`, mindestens
+200 px, ein Chart 240 px) lässt sich ein Fenster nicht ziehen. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
 
 - **Was weicht, steht im Menü „⋯“**, ohne dass das Fenster etwas dafür tut (`ControlMenu`): ein Knopf als Befehl, ein
-  Schalter mit Haken, eine Auswahl als Untermenü mit ihrem Wert. Die Einträge bedienen das Bedienelement selbst. Sein Name
-  kommt aus `setAccessibleText`, der Beschriftung oder der ersten Zeile des Tooltips.
+  Schalter mit Haken, eine Auswahl als Untermenü mit ihrem Wert. Es steht dort ganz oben, vor den Einträgen des Fensters.
+  Die Einträge bedienen das Bedienelement selbst. Sein Name kommt aus `setAccessibleText`, der Beschriftung oder der ersten
+  Zeile des Tooltips.
+- **Eine Zahl kann in keinem Menü stehen.** Wer eine in die Leiste setzt, gibt sie mit
+  `PanelHeader.orInCard(anzeige, () -> dieselbeNochEinmal)` hinein. Solange sie keinen Platz hat, zeigt die Karte unter dem
+  Kürzel (`InstrumentCard`) sie direkt unter dem Namen, und sie läuft dort weiter mit.
 - Bietet `options()` dasselbe schon an, bekommt das Bedienelement `PanelHeader.alsoInMenu(...)`, sonst stünde es doppelt da.
 - Rechtsklick auf die Leiste öffnet dasselbe Menü. Gibt es nichts anzubieten, fehlt der Knopf „⋯“.
 - Die Leiste blendet nichts am Bedienelement selbst aus. Ob es überhaupt da ist, sagt weiter das Fenster mit
@@ -239,6 +248,24 @@ einer Karte, die unter dem Fensternamen aufklappt, solange die Maus dort oder au
 überbrückt den Weg vom Auslöser zur Karte und schließt, wenn die Maus beides verlassen hat. Für alles andere, das nur
 unter der Maus aufgehen soll, ist es ebenfalls gedacht (Karte eines Landes auf der Weltkugel).
 
+## Eines auswählen: `ChoiceMenu`
+
+Dropdown, das die aktuelle Wahl zeigt. Fehlen die Daten zu einem Eintrag, wird er mit `setAvailable` ausgegraut und nennt
+den Grund. Der Wunsch bleibt gemerkt und gilt wieder, sobald es geht.
+
+```java
+ChoiceMenu<Scope> menu = new ChoiceMenu<Scope>("Welche Nachrichten").add(Scope.ALL, "Alles").add(Scope.MINE, "Meine Werte");
+menu.entries(topics.stream().map(topic -> new ChoiceMenu.Entry<>(topic, topic.label(), "3 neu", topic.describe())).toList());
+menu.commands(List.of(follow, cancel));      // „Thema verfolgen …“, „„Zinsen“ abbestellen …“
+menu.setOnChosen(this::choose);
+```
+
+- `entries`: Einträge, die kommen und gehen, etwa eigene Listen des Nutzers. Sie stehen unter den festen. Eine offene Liste
+  ändert sich nicht unter der Maus. Verschwindet der gewählte Eintrag, gilt der erste mögliche.
+- `commands`: was man hier sonst noch tun kann, am Ende der Liste.
+- Zugeklappt steht nur der Name da, ohne die Anzahl, und nach 28 Zeichen gekürzt (`setLongest`); der Tooltip nennt ihn
+  ganz.
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei
@@ -265,3 +292,35 @@ In allen Menüs heißt ein eckiges Kästchen „mehrere möglich“ und ein rund
 ```java
 var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowing().add("Zinsen", "Zinsen").add("Chips", "Chips");
 ```
+
+## Ruhe, wenn niemand hinsieht: `OnScreen`
+
+Eine Ansicht im Hintergrund gehört nicht zum Fenster: `PerspectiveHost` hebt sie auf und setzt sie beim Umschalten unverändert
+wieder ein, so lange ist `getScene()` dort null. Nicht gewählte Reiter und zugeklappte Teile bleiben im Fenster und sind nur
+verdeckt. Was dort von selbst zeichnet oder sich bewegt, kostet mit jedem Bild Zeit, und die fehlt dem Fenster, das der Nutzer
+gerade bedient. Deshalb gilt: Wer selbst zeichnet, blinkt oder regelmäßig nachfragt, tut das nur, solange er zu sehen ist.
+
+```java
+OnScreen.follow(this, seen -> { if (seen) pulse.play(); else pulse.stop(); });   // meldet Kommen und Gehen
+if (OnScreen.seen(this)) pulse.play();                                           // der Stand jetzt
+```
+
+Daten dürfen weiter ankommen, nur das Bild wartet. Ein Diagramm, das über `chart.FramePaint` zeichnet, braucht nichts weiter:
+Verdeckt zeichnet es gar nicht, und sobald es zu sehen ist, einmal mit dem neuesten Stand.
+
+## Farbe, die mit dem Kurs wechselt: `StyleSwitch`
+
+Jede Änderung an `getStyleClass()` lässt JavaFX alle Regeln für den Knoten und alles darin neu suchen, auch wenn am Ende dieselbe
+Farbe herauskommt. Erst wegnehmen, dann wieder setzen heißt: zweimal bei jedem Kurs.
+
+```java
+StyleSwitch.move(change, percent);                            // grün über null, rot darunter, bei null keine Farbe
+StyleSwitch.choose(row, "urgent", "urgent", "calm", "done");  // eine aus einer Gruppe, null für keine davon
+StyleSwitch.set(row, "chosen", chosen);                       // eine für sich, an oder aus
+```
+
+Alle drei fassen den Knoten nur an, wenn sich wirklich etwas ändert, und dann ein einziges Mal.
+
+Aus demselben Grund bekommt kein Fenster einen Schatten über `-fx-effect`: Damit wird bei jedem neuen Kurs das ganze Fenster
+gezeichnet und weichgerechnet. Der Schatten von `.tool-window` und `.panel-frame` besteht aus weichen Rändern im Hintergrund. Für
+kleine Karten, die nur kurz erscheinen, ist `-fx-effect` in Ordnung.

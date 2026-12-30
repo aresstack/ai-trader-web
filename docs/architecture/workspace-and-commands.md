@@ -516,7 +516,7 @@ Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 
 Kopfzeile je Fenster: Kette und Kürzel (nur bei Fenstern mit Instrument, siehe
 [Verknüpfung der Fenster](#verknüpfung-der-fenster)), Name der Fensterart, panel-eigene Bedienelemente, dann Optionen (mit
-„Anheften“ in einen Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
+„Anheften“ in einen Slot), Aktualisieren, Abdocken, Maximieren, Minimieren, Schließen – alle als Icons mit Tooltip.
 Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen die panel-eigenen Bedienelemente, Optionen (nur wenn
 vorhanden), „Als Fenster in die Mitte“ und Ausblenden. Was in einem schmalen Fenster keinen Platz hat, steht im Menü „⋯“,
 siehe [Titelleiste eines Fensters](../oberflaeche/bausteine.md#titelleiste-eines-fensters-panelheader).
@@ -554,7 +554,7 @@ und Einstellungen (Volumen, Zurücksetzen, alle Zeiträume) als Icons. Handelspl
 Intervall werden zuerst automatisch nach den Standardregeln gewählt. Die Instrumentsuche
 erscheint nur bei unverknüpften Charts in der Kopfzeile.
 
-### Multi-Timeframe-Analyse (`ai-trader-analysis`, Paket `timeframe`)
+### Multi-Timeframe-Ansicht (`ai-trader-analysis`, Paket `timeframe`)
 
 Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikatoren
 (Ta4j), Vergleiche und Strategien. `Timeframe` ist eine Zweierpotenz-Leiter (8J, 4J, 2J, 1J,
@@ -694,10 +694,12 @@ Kennzahlen kompakt in einer Zeile über dem Chart. Die Ebenen (`AnalysisLayer`) 
 Zahnradmenü, gespeichert in den Timeframe-Präferenzen; Quelle ist die längste geladene
 Tageshistorie (8J, sonst die nächste). Relative Stärke gegen Branche oder Index fehlt noch,
 weil dafür eine Vergleichsreihe nötig ist.
-Die Analyse ist ein Modus des Chartfensters, keine eigene Fensterart: `ChartPanel` hält
-`HistoricalChartView` und (bei Bedarf) `MultiTimeframeView` übereinander und zeigt rechts in
-der Titelleiste, direkt vor den Fensteraktionen, den Umschalter „Analyse“ (`ToggleSwitch`,
-ein Schalter mit Schiebeknopf wie in Systemeinstellungen). An: Multi-Timeframe-Analyse des
+Die Multi-Timeframe-Ansicht ist ein Modus des Chartfensters, keine eigene Fensterart: `ChartPanel` hält
+`HistoricalChartView` und (bei Bedarf) `MultiTimeframeView` übereinander. Der Umschalter (`TimeframeSwitch`, ein
+Knopf mit Symbol) sitzt oben links im Chart rechts neben dem Volumen und in beiden Ansichten an derselben Stelle,
+damit ein zweiter Klick zurückführt; im Titel des Fensters steht er nicht. In sehr schmalen Fenstern bietet ihn das
+Menü der Chart-Einstellungen an. Für die Berater und die Trading-Schule heißt die Einstellung
+„Multi-Timeframe-Ansicht“ (`TimeframeSwitch.NAME`). An: alle Zeiträume des
 Instruments im selben Fenster; aus: der klassische Chart mit allen Einstellungen, Indikatoren
 und Zeichnungen, die währenddessen unangetastet bleiben. Instrument, Handelsplatz, Geometrie
 und Gruppe bleiben erhalten. Der Zustand ist `ChartSettings.analysis`, wird über
@@ -706,7 +708,9 @@ bleibt für gespeicherte Perspektiven lesbar, wird aber nicht mehr angeboten; di
 „Analyse“ enthält stattdessen ein zweites Chartfenster im Analysemodus.
 `MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
 (`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
-Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art
+Zeitraum, den Modus als `ValueChip` und die Flächenoption unter „Darstellung“. In schmalen Fenstern verlassen
+ganze Teile die Leiste, nichts wird abgeschnitten: erst die Referenzebenen, dann die Veränderungen (sie stehen im
+Tooltip), Modus und Plus, zuletzt die kürzesten Zeiträume. Alles davon steht auch im Menü „Darstellung“. Panel-Art
 `PanelKind.TIMEFRAMES` (mehrfach erlaubt), in der Vorlage „Analyse“ enthalten.
 Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht das sichtbar.
 

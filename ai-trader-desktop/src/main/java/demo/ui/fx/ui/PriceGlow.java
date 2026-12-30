@@ -61,10 +61,9 @@ public final class PriceGlow extends StackPane {
     }
 
     private void light(int direction) {
-        light.getStyleClass().removeAll("up", "down");
-        if (direction != 0) light.getStyleClass().add(direction > 0 ? "up" : "down");
         // Nobody sees it in a window that lies in another perspective.
         if (getScene() == null || getScene().getWindow() == null) return;
+        StyleSwitch.choose(light, direction > 0 ? "up" : direction < 0 ? "down" : null, "up", "down");
         fading.playFromStart();
     }
 

@@ -85,7 +85,7 @@ weiter, solange sie auf ihrer Karte einen eigenen Namen hat.
 | Tagesberichte | ob Berichte von selbst kommen und wer sie schreibt (vorgegeben: aus), jeder Bericht mit Haken und Uhrzeit, höchster Preis je Bericht, Fenster beim Vorlesen ([mehr](../research/tagesberichte.md)) | `research/daily/settings.json` |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
 | Zugänge | KeePass koppeln, Schlüssel und Adressen aller Anbieter, Zustand und Prüfung ([mehr](../zugangsdaten.md)); gilt sofort | KeePass, die Speicher der Anbieter |
-| Anmeldung | automatische Anmeldung und ihr KeePass-Eintrag, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Browser-Locatoren | Preferences |
+| Anmeldung | automatische Anmeldung und ihr KeePass-Eintrag, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Anmeldeseite (woran das Programm die Felder erkennt) | Preferences |
 | Sicherung | tägliche Kopie der eigenen Daten, Ordner dafür, Stand zurückholen, Umzug ([mehr](sicherung.md)); gilt sofort | `backup.json` |
 
 „Mein Handel“ gibt es auch als kleine Karte am Rand der Fenster (`TraderProfilePane`). Beide zeigen die Felder aus
@@ -94,7 +94,7 @@ weiter, solange sie auf ihrer Karte einen eigenen Namen hat.
 Ein anderes Fenster öffnet eine Seite mit
 `context.research().find(SettingsWindow.class).ifPresent(settings -> settings.show(owner, "backup"))`.
 
-Die Zeiträume und Farben bearbeitet auch der Dialog am Zahnrad des Multi-Timeframe-Fensters; beide verwenden
+Die Zeiträume und Farben bearbeitet auch der Dialog hinter „Darstellung“ in der Multi-Timeframe-Ansicht; beide verwenden
 `TimeframeChoice`. Die dort gewählten Bezugslinien bleiben beim Speichern erhalten.
 
 Die Strenge der Mustererkennung steht auch als Auswahl in anderen Fenstern bereit (`StrictnessChoice.live()`). Dort gilt sie

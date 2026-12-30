@@ -292,10 +292,19 @@ public final class Newsroom implements AutoCloseable {
         Thread.ofVirtual().name("Tagesbericht zeigen").start(window);
     }
 
+    /** Brings the page on screen with the newest report. Any thread. */
+    public void show() {
+        show(DailyReportStore.Query.newest(1));
+    }
+
     /** Brings the page on screen with the newest report of this kind, or with the one that fits when there is none. Any thread. */
     public void show(DailyKind kind) {
+        show(DailyReportStore.Query.newest(1).with(kind));
+    }
+
+    private void show(DailyReportStore.Query newest) {
         Thread.ofVirtual().name("Tagesbericht zeigen").start(() -> {
-            reports.list(DailyReportStore.Query.newest(1).with(kind)).stream().findFirst().ifPresent(report -> Platform.runLater(() -> expect(new ReportWish(report.id(), false, ""))));
+            reports.list(newest).stream().findFirst().ifPresent(report -> Platform.runLater(() -> expect(new ReportWish(report.id(), false, ""))));
             window.run();
         });
     }

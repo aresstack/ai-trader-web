@@ -49,8 +49,10 @@ public final class EmptyState extends VBox {
 
     /** Another symbol and another sentence; the action stays. */
     public EmptyState show(String icon, String text) {
+        // A window may say the same thing with every price; the picture then stays as it is.
+        boolean same = icon != null && icon.equals(this.icon) && !symbol.getChildren().isEmpty();
         this.icon = icon;
-        symbol(icon == null ? null : Icons.of(icon, ICON));
+        if (!same) symbol(icon == null ? null : Icons.of(icon, ICON));
         sentence.setText(text == null ? "" : text);
         sentence.setTooltip(null);
         return this;

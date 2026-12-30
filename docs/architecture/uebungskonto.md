@@ -104,7 +104,8 @@ Subscription following = practice.broker().onReport(account -> Platform.runLater
 
 - `prepare` öffnet die ausgefüllte Maske und sendet nie. `order` sendet gleich, wenn der Nutzer die Rückfrage abgeschaltet
   hat, also nur nach einem Klick, der schon die Order ist. Ohne `limit` wird billigst gekauft, `stopp` und `ziel` dürfen
-  fehlen. Bei einem Verkauf ist `stopp` der Kurs, unter dem verkauft wird.
+  fehlen. Bei einem Verkauf ist `stopp` der Kurs, unter dem verkauft wird. Soll ein Kauf erst warten, bis der Kurs steigt,
+  nennt `from` diesen Kurs, und `until` sagt, bis wann eine Order gilt.
 - `PracticePosition` nennt Bestand, Einstand mit Gebühren, Kaufkurs, Geldkurs, Ergebnis, Stopp, Ziel und Herkunft.
 - `openModel(besitzer, name, betrag)` legt ein Musterdepot an, etwa für einen Berater. Dort handelt nur, wer es angelegt
   hat, mit `place(konto, kennung, order)` im Hintergrund. In den Konten des Nutzers geht jede Order über seine

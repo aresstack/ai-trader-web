@@ -133,7 +133,7 @@ class OrderTicketCapabilitiesTest {
                 view[0].openEntry(new WatchlistEntry("Synthetic AG", unknown));
                 return null;
             });
-            awaitTrue(() -> label(view[0]).startsWith("Ordermöglichkeiten unbekannt")
+            awaitTrue(() -> label(view[0]).startsWith("Welche Ordertypen dieser Handelsplatz annimmt, ist nicht bekannt")
                     && ((ComboBox<?>) view[0].lookup("#order-type")).getItems().size() == 4);
             // An order prepared elsewhere arrives while the forms of its venue are still loading: it stays as prepared.
             onFx(() -> {

@@ -83,6 +83,19 @@ public final class NoticeHistory {
         });
     }
 
+    /** More is known about a notice; it stays in its place, and read when it was read. */
+    public void amend(Notice notice) {
+        change(all -> {
+            for (int at = 0; at < all.size(); at++) {
+                Entry entry = all.get(at);
+                if (!entry.notice().id().equals(notice.id())) continue;
+                all.set(at, new Entry(notice, entry.read()));
+                return true;
+            }
+            return false;
+        });
+    }
+
     public void read(String id) {
         mark(entry -> entry.notice().id().equals(id));
     }

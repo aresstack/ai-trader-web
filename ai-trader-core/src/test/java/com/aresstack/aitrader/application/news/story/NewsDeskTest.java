@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.news.ExternalNewsStore;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.NewsMerger;
 import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
@@ -12,6 +13,9 @@ import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
 import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
 import com.aresstack.aitrader.application.port.NewsPort;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
+import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.NewsPeriod;
@@ -91,6 +95,30 @@ class NewsDeskTest {
     private final List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final java.util.concurrent.atomic.AtomicReference<Runnable> meanwhile = new java.util.concurrent.atomic.AtomicReference<>(() -> { });
     private volatile String refusal = "";
+    /** How often the source beside the broker was asked, and what the publishers' feeds hold by their address. */
+    private final java.util.concurrent.atomic.AtomicInteger wireRead = new java.util.concurrent.atomic.AtomicInteger();
+    private final Map<String, List<ExternalNewsItem>> feeds = new ConcurrentHashMap<>();
+    private NewsSubscriptions orders;
+
+    private NewsSubscriptions orders() {
+        return orders = new NewsSubscriptions(null, null, new SubscriptionFeeds() {
+            @Override public List<Engine> engines() {
+                return List.of(new Engine("probe", "Probe-Suche", "nur für den Test"));
+            }
+
+            @Override public List<Suggestion> suggestions() {
+                return List.of();
+            }
+
+            @Override public String searchAddress(String engine, String query, String language, String country) {
+                return "https://search.demo.invalid/" + query;
+            }
+
+            @Override public List<ExternalNewsItem> read(NewsSubscription subscription, Instant now) {
+                return feeds.getOrDefault(subscription.address(), List.of());
+            }
+        }, clock, Duration.ofMinutes(30));
+    }
 
     private final PublicNews site = new PublicNews() {
         @Override public Page about(String isin, Kind kind, int page) {
@@ -137,15 +165,16 @@ class NewsDeskTest {
             }
 
             @Override public List<ExternalNewsItem> marketNews(Instant now) {
+                wireRead.incrementAndGet();
                 return List.copyOf(outside);
             }
 
             @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
                 return List.of(item("Muster Motors opens a design studio", "https://demo.invalid/studio", clock.now.minus(Duration.ofHours(3))));
             }
-        }, ExternalNewsStore.inMemory(), instrument -> new SymbolMatch("MUST", true, ""), clock, Duration.ZERO);
+        }, orders == null ? List.of() : List.of(orders.asSource()), ExternalNewsStore.inMemory(), instrument -> new SymbolMatch("MUST", true, ""), clock, Duration.ZERO);
         NewsDesk desk = new NewsDesk(() -> feed, () -> combined, StoryMakerTest.reader(), id -> id.startsWith("DEMO") ? id : "", shelf, look,
-                () -> Map.of(MOTOREN, Stake.WATCHED), NewsInGerman::none, clock, BERLIN).with(site).start();
+                () -> Map.of(MOTOREN, Stake.WATCHED), NewsInGerman::none, clock, BERLIN).with(site).with(orders).start();
         open.add(desk);
         await(() -> !desk.board().loading());
         return desk;
@@ -320,7 +349,8 @@ class NewsDeskTest {
         await(() -> order.size() == 4);
         assertEquals(List.of("Fonds", "security", "Politik", "Rohstoffe"), order);
 
-        // From then on two at a time.
+        // From then on two at a time. The round before has to be over, or it would take the new ones along.
+        settle(desk);
         names.forEach(this::list);
         order.clear();
         desk.readSite();
@@ -365,6 +395,64 @@ class NewsDeskTest {
         await(() -> !desk.board().stories().isEmpty());
         assertEquals(List.of("a"), desk.board().stories().stream().map(NewsStory::id).toList());
         assertEquals(LocalDate.of(2026, 9, 30), desk.board().reach());
+    }
+
+    @Test void aNewSubscriptionIsInTheNextPictureAndACancelledOneTakesItsNewsAlong() {
+        headline("n1", "EZB senkt Leitzins um 25 Basispunkte", Duration.ofHours(3));
+        feeds.put("https://search.demo.invalid/Zinsen", List.of(item("EZB senkt Leitzins um 25 Basispunkte", "https://demo.invalid/ezb", clock.now.minus(Duration.ofHours(3))),
+                item("Sparkassen in Musterhausen heben Sparzinsen an", "https://demo.invalid/sparen", clock.now.minus(Duration.ofHours(5))),
+                item("Bauzinsen im Musterland gefallen", "https://demo.invalid/bauen", clock.now.minus(Duration.ofDays(6)))));
+        NewsSubscriptions orders = orders();
+        NewsDesk desk = desk(look());
+        assertEquals(List.of("EZB senkt Leitzins um 25 Basispunkte"), titles(desk));
+        int asked = wireRead.get();
+
+        NewsSubscription rates = orders.subscribeSearch("", "Zinsen", "de", "DE", "", "", NewsSubscription.USER);
+        await(() -> desk.board().stories().size() == 3);
+        assertEquals(asked, wireRead.get(), "nobody else was asked for that");
+        assertEquals(Set.of(rates.origin()), desk.board().followed());
+        assertEquals(List.of("n1", id("https://demo.invalid/sparen"), id("https://demo.invalid/bauen")),
+                ids(StoryFilter.of(Scope.FOLLOWED), desk.board().stories(), Focus.none().following(Set.of(rates.origin()))));
+        assertEquals(List.of("Agentur", "Newswire"), desk.board().story("n1").orElseThrow().publishers(), "one report, whoever brought it");
+
+        // What is read later comes in by itself as well.
+        clock.now = clock.now.plus(Duration.ofMinutes(40));
+        feeds.put("https://search.demo.invalid/Zinsen", List.of(item("Zinswende im Musterland", "https://demo.invalid/wende", clock.now)));
+        orders.readDue();
+        await(() -> desk.board().stories().size() == 4);
+
+        orders.unsubscribe(rates.id(), NewsSubscription.USER);
+        await(() -> desk.board().stories().size() == 1);
+        assertEquals(List.of("n1"), desk.board().stories().stream().map(NewsStory::id).toList(), "the broker reported it too, so it stays");
+        assertEquals(Set.of(), desk.board().followed());
+        desk.close();
+        assertEquals(List.of("n1"), desk(look()).board().stories().stream().map(NewsStory::id).toList(), "gone after a restart as well");
+    }
+
+    @Test void whatRanBeforeTheStartIsFollowedFromTheFirstPictureOn() {
+        feeds.put("https://demo.invalid/feed", List.of(item("Musterstadt wählt", "https://demo.invalid/wahl", clock.now.minus(Duration.ofHours(1)))));
+        NewsSubscription world = orders().subscribeFeed("https://demo.invalid/feed", "Welt", "", NewsSubscription.USER);
+        NewsDesk desk = desk(look());
+        assertEquals(Set.of(world.origin()), desk.board().followed());
+        assertEquals(List.of("Musterstadt wählt"), titles(desk));
+    }
+
+    @Test void aRareTopicReachesBackFurtherThanTheOthers() {
+        feeds.put("https://demo.invalid/feed", List.of(item("Deichbau in Musterhausen", "https://demo.invalid/deich", clock.now.minus(Duration.ofDays(33))),
+                item("Deich in Musterhausen hält", "https://demo.invalid/haelt", clock.now.minus(Duration.ofDays(2)))));
+        NewsSubscription dikes = orders().subscribeFeed("https://demo.invalid/feed", "Deiche", "", NewsSubscription.USER);
+        NewsDesk desk = desk(look());
+        assertEquals(List.of("Deich in Musterhausen hält"), titles(desk));
+        desk.reachBackFor(dikes);
+        await(() -> desk.board().stories().size() == 2);
+        assertEquals(List.of("Deich in Musterhausen hält", "Deichbau in Musterhausen"), titles(desk));
+        assertEquals(LocalDate.of(2026, 11, 25), desk.board().reach());
+    }
+
+    private static String id(String url) {
+        return NewsReport.of(new NewsMerger().merge(List.of(), com.aresstack.aitrader.application.news.NewsSourceState.off(""), new NewsMerger.External("wire", "", List.of(
+                new ExternalNewsItem("wire", NewsKind.NEWS, "x", "", "", url, Instant.EPOCH, null, Instant.EPOCH, List.of())),
+                com.aresstack.aitrader.application.news.NewsSourceState.off(""))).entries().getFirst(), Instant.EPOCH).getFirst().id();
     }
 
     @Test void filtersNarrowByScopeThemePeriodAndWords() {

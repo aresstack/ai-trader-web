@@ -42,6 +42,24 @@ class NotificationsTest {
         assertEquals(List.of("a"), heard);
     }
 
+    @Test void moreIsKnownAboutWhatWasToldWithoutBeingNews() {
+        Notifications notifications = new Notifications();
+        List<String> told = new ArrayList<>(), amended = new ArrayList<>();
+        notifications.listen(notice -> told.add(notice.id()));
+        var listening = notifications.onAmended(notice -> amended.add(notice.text()));
+        Notice first = notice("a", "Demo über 50");
+        notifications.tell(first);
+        notifications.tell(notice("b", "Demo unter 40"));
+        notifications.amend(first.reading("50,10 €"));
+        notifications.amend(notice("c", "Nie gemeldet").reading("nichts"));
+        assertEquals(List.of("a", "b"), told);
+        assertEquals(List.of("50,10 €"), amended);
+        assertEquals(List.of("", "50,10 €"), notifications.recent().stream().map(Notice::text).toList(), "it stays in its place");
+        listening.close();
+        notifications.amend(first.reading("50,20 €"));
+        assertEquals(1, amended.size());
+    }
+
     @Test void whatWasDealtWithElsewhereIsSaidByItsId() {
         Notifications notifications = new Notifications();
         List<String> settled = new ArrayList<>();
