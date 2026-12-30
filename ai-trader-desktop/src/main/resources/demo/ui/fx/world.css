@@ -55,7 +55,7 @@
     -fx-background-radius: 4;
     -fx-border-radius: 4;
 }
-.globe-hint { -fx-text-fill: #5f6b79; -fx-font-size: 11px; }
+.globe-hint { -fx-text-fill: #8f9aa8; -fx-font-size: 11px; -fx-wrap-text: true; }
 .globe-card-heading {
     -fx-text-fill: #e0a070;
     -fx-font-size: 11px;
@@ -70,6 +70,8 @@
     -fx-border-width: 1 0 0 0;
     -fx-padding: 6 12 4 12;
 }
+/* Room for the halves of the first and the last date, which stand below the ends of the line. */
+.world-bar .slider { -fx-padding: 0 12 0 12; }
 .world-bar .slider .axis { -fx-tick-label-fill: #8f9aa8; -fx-font-size: 10px; }
 .world-legend { -fx-background-radius: 3; }
 .world-legend.moves { -fx-background-color: linear-gradient(to right, #d64c46, #5c6c7a, #26a66c); }
@@ -109,8 +111,9 @@
 .world-reports .list-cell { -fx-padding: 5 12 5 12; }
 .world-cases .list-cell:empty, .world-reports .list-cell:empty, .world-places .list-cell:empty { -fx-border-color: transparent; -fx-background-color: transparent; }
 .world-cases .list-cell:filled:hover, .world-reports .list-cell:filled:hover, .world-places .list-cell:filled:hover { -fx-background-color: -at-hover; }
+/* The bar at the left goes on to the page of the event beside it. */
 .world-cases .list-cell:filled:selected, .world-cases:focused .list-cell:filled:selected {
-    -fx-background-color: -at-accent, -at-selection; -fx-background-insets: 0, 0 0 0 3;
+    -fx-background-color: -at-accent, -at-surface, -at-selection; -fx-background-insets: 0, 0 0 0 3, 0 0 0 3;
 }
 .world-reports .list-cell:filled:selected, .world-places .list-cell:filled:selected { -fx-background-color: -at-selection; }
 .world-cases .list-cell.apart .case-title { -fx-font-style: italic; }
@@ -140,6 +143,7 @@
 .case-tabs { -fx-background-color: transparent; }
 
 /* The table of the shares an event reaches. */
+.world-impact .tree-table-row-cell { -fx-indent: 8px; }
 .impact-note .tree-table-cell { -fx-text-fill: -at-text-muted; }
 
 /* Why: one step of the chain below the other, held together by a line at the left. */

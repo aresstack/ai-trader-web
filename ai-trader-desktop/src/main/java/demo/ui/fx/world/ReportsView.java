@@ -1,5 +1,6 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.domain.world.CaseReport;
 import demo.ui.fx.research.news.MarketIntelUi;
 import demo.ui.fx.toolwindow.Icons;
@@ -21,6 +22,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 /** The reports about an event by day, the newest first, so its course can be read; a click opens one at its publisher. */
 final class ReportsView extends StackPane {
@@ -32,17 +34,24 @@ final class ReportsView extends StackPane {
             }
         }
 
-        record Item(CaseReport report, String time) implements Line {
+        /** @param headline as it is shown: in German where a translation is known */
+        record Item(CaseReport report, String time, String headline) implements Line {
+            boolean translated() {
+                return !headline.equals(report.headline());
+            }
+
             @Override public String toString() {
-                return (time.isEmpty() ? "" : time + " · ") + report.headline() + (report.origin().isEmpty() ? "" : " (" + report.origin() + ")");
+                return (time.isEmpty() ? "" : time + " · ") + headline + (report.origin().isEmpty() ? "" : " (" + report.origin() + ")");
             }
         }
     }
 
     private final ListView<Line> view = new ListView<>();
+    private final NewsInGerman german;
     private String subject = "";
 
-    ReportsView() {
+    ReportsView(NewsInGerman german) {
+        this.german = german;
         view.setId("world-reports");
         view.setAccessibleText("Meldungen zum Vorgang");
         view.getStyleClass().add("world-reports");
@@ -62,7 +71,8 @@ final class ReportsView extends StackPane {
         if (view.getSelectionModel().getSelectedItem() instanceof Line.Item item) MarketIntelUi.browse(item.report().url());
     }
 
-    static List<Line> lines(List<CaseReport> reports, Instant now, ZoneId zone) {
+    /** @param words how a headline is shown */
+    static List<Line> lines(List<CaseReport> reports, Instant now, ZoneId zone, UnaryOperator<String> words) {
         LocalDate today = now.atZone(zone).toLocalDate();
         List<Line> lines = new ArrayList<>();
         LocalDate shown = null;
@@ -75,17 +85,23 @@ final class ReportsView extends StackPane {
                         other.time() == null ? null : other.time().atZone(zone).toLocalDate())).count();
                 lines.add(new Line.Day(day == null ? "Ohne Datum" : CaseText.heading(day, today), count));
             }
-            lines.add(new Line.Item(report, CaseText.time(report.time(), zone)));
+            lines.add(new Line.Item(report, CaseText.time(report.time(), zone), words.apply(report.headline())));
         }
         return lines;
     }
 
     /** @param about what the reports are about; another subject starts at the top again */
     void show(String about, List<CaseReport> reports, Instant now, ZoneId zone) {
-        List<Line> lines = lines(reports, now, zone);
+        List<Line> lines = lines(reports, now, zone, german::shown);
         boolean other = !about.equals(subject);
         subject = about;
-        if (!lines.equals(view.getItems())) view.getItems().setAll(lines);
+        List<Line> shown = view.getItems();
+        if (!other && shown.size() == lines.size()) {
+            // A headline that arrives in German changes its own line; the list stays where it was scrolled to.
+            for (int index = 0; index < lines.size(); index++) if (!lines.get(index).equals(shown.get(index))) shown.set(index, lines.get(index));
+        } else if (!lines.equals(shown)) {
+            view.getItems().setAll(lines);
+        }
         if (other && !lines.isEmpty()) {
             view.getSelectionModel().clearSelection();
             view.scrollTo(0);
@@ -96,7 +112,7 @@ final class ReportsView extends StackPane {
         return List.copyOf(view.getItems());
     }
 
-    private static final class Cell extends WrappingCell<Line> {
+    private final class Cell extends WrappingCell<Line> {
         private final Label day = new Label();
         private final Label time = new Label();
         private final Label headline = new Label();
@@ -131,11 +147,14 @@ final class ReportsView extends StackPane {
                 setCursor(Cursor.DEFAULT);
             } else if (line instanceof Line.Item item) {
                 time.setText(item.time());
-                headline.setText(item.report().headline());
+                headline.setText(item.headline());
+                // Only what is on the screen is worth a question; what is German or asked for already does not count.
+                german.wish(List.of(item.report().headline()));
                 boolean several = item.report().carriers() > 1 && !item.report().source().isEmpty();
                 origin.setText(item.report().origin() + (several ? " · auch bei " + item.report().carriedBy() : ""));
                 boolean link = !item.report().url().isEmpty();
-                tip.setText(link ? "Beim Herausgeber lesen: " + item.report().url() : "Diese Quelle nennt keine Adresse, unter der die Meldung steht.");
+                tip.setText((item.translated() ? "Im Original: " + item.report().headline() + "\n" : "")
+                        + (link ? "Beim Herausgeber lesen: " + item.report().url() : "Diese Quelle nennt keine Adresse, unter der die Meldung steht."));
                 setTooltip(tip);
                 setCursor(link ? Cursor.HAND : Cursor.DEFAULT);
             }

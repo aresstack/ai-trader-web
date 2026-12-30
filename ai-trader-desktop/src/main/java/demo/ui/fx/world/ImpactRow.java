@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -34,6 +35,8 @@ record ImpactRow(Kind kind, String key, String name, Effect effect, Certainty ce
     enum Kind { GROUP, INDUSTRY, COMPANY, NOTE }
 
     static final String CHOSEN = "chosen", OWN = "own", NAMED = "named", AMERICAN = "us", EUROPEAN = "eu";
+    /** Said by the group already, so the line of an industry need not repeat it. */
+    private static final Map<String, Set<String>> SAID = Map.of(AMERICAN, Set.of("aus den USA"), EUROPEAN, Set.of("außerhalb der USA", "aus Europa"));
     /** Of the shares the reports name; more than these are passing mentions. */
     private static final int MOST_NAMED = 12;
 
@@ -77,10 +80,16 @@ record ImpactRow(Kind kind, String key, String name, Effect effect, Certainty ce
                 Optional<CompanyStep> reached = impact.company(company.isin());
                 reached.ifPresent(found -> companies.add(company(key, found, reaction)));
             }
-            rows.add(new ImpactRow(Kind.INDUSTRY, key, step.title(), step.effect(), step.certainty(), null, step, null,
+            rows.add(new ImpactRow(Kind.INDUSTRY, key, title(group, step, impact.industries()), step.effect(), step.certainty(), null, step, null,
                     reaction == null ? null : reaction.average(members), List.copyOf(companies)));
         }
         return rows;
+    }
+
+    /** "Autohersteller" below "US-Branchen" instead of "Autohersteller aus den USA", unless that leaves two lines of one name. */
+    private static String title(String group, IndustryStep step, List<IndustryStep> all) {
+        boolean said = SAID.getOrDefault(group, Set.of()).contains(step.scope());
+        return said && all.stream().filter(other -> other.label().equals(step.label())).count() == 1 ? step.label() : step.title();
     }
 
     private static ImpactRow company(String group, CompanyStep step, CaseMoves.Reaction reaction) {

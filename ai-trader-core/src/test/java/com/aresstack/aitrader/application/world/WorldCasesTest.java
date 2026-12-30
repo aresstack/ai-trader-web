@@ -143,6 +143,21 @@ class WorldCasesTest {
     }
 
     @Test
+    void theEventsOfTheLastRunAreThereBeforeTheSourcesHaveAnswered() {
+        CaseFixture.Archive archive = new CaseFixture.Archive();
+        cases(archive, NOW, headlines("2026-12-29T07:00:00Z | Reuters | Oil prices climb")).read();
+
+        WorldCases next = cases(archive, NOW, headlines("2026-12-29T09:00:00Z | Reuters | Trump threatens new tariffs on semiconductors"));
+        WorldCases.Board before = next.remembered();
+        assertEquals(List.of("Ölpreis"), titles(before));
+        assertEquals(null, before.readAt(), "nothing was read yet, and the window says so");
+        assertTrue(next.last().cases().isEmpty(), "what is remembered is not taken for the news of now");
+
+        assertEquals(2, next.read().cases().size());
+        assertSame(next.last(), next.remembered(), "once the sources have answered their word counts");
+    }
+
+    @Test
     void anEarlierMomentKnowsOnlyWhatWasReportedUntilThen() {
         WorldCases cases = cases(
                 "2026-12-29T09:00:00Z | Reuters | China, US extend trade truce by six months",

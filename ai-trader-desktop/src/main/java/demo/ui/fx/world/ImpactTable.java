@@ -15,6 +15,8 @@ import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -35,17 +37,22 @@ import java.util.function.Function;
  */
 final class ImpactTable {
     private static final String UP = "price-up", DOWN = "price-down";
+    /** The width a name may claim before less important columns come back, and what stands before it in its cell. */
+    private static final double LEAST_NAME = 150, MOST_NAME = 260, BEFORE_NAME = 46;
 
     private final TreeTableView<ImpactRow> view = new TreeTableView<>();
     private final TreeItem<ImpactRow> root = new TreeItem<>();
     private final Map<TreeTableColumn<ImpactRow, ?>, Function<ImpactRow, Comparable<?>>> orders = new LinkedHashMap<>();
+    private final TreeTableColumn<ImpactRow, ImpactRow> name;
     private final TreeTableColumn<ImpactRow, ImpactRow> since;
     private final TableColumns columns;
     private final ContextMenu menu;
     /** Groups are open and industries closed until the user says otherwise; that holds for every event. */
     private final Set<String> turned = new HashSet<>();
     private List<ImpactRow> rows = List.of();
+    private final Text measure = new Text();
     private String chosen = "";
+    private double named = LEAST_NAME;
     private boolean quiet;
 
     /**
@@ -55,14 +62,16 @@ final class ImpactTable {
      */
     ImpactTable(Consumer<ImpactRow> onChosen, Consumer<Company> onOpen, ContextMenu menu) {
         this.menu = menu;
+        measure.setFont(Font.font("Segoe UI", 12));
         view.setId("world-impact");
+        view.getStyleClass().add("world-impact");
         view.setAccessibleText("Betroffene Werte");
         view.setRoot(root);
         view.setShowRoot(false);
         root.setExpanded(true);
         view.setPlaceholder(new EmptyState(Icons.SECTOR, "Zu diesem Vorgang ist noch keine Wirkung hinterlegt."));
 
-        TreeTableColumn<ImpactRow, ImpactRow> name = column("name", "Wert", ImpactRow::name, row -> row.name().toLowerCase(Locale.GERMANY), null, null);
+        name = column("name", "Wert", ImpactRow::name, row -> row.name().toLowerCase(Locale.GERMANY), null, null);
         TreeTableColumn<ImpactRow, ImpactRow> effect = column("effect", "Wirkung", row -> row.effect() == null ? "" : CaseText.effect(row.effect()),
                 row -> row.effect() == null ? null : row.effect().ordinal(), null, row -> row.effect() == null ? null : CaseReasons.meaning(row.effect()));
         TreeTableColumn<ImpactRow, ImpactRow> price = column("price", "Kurs", ImpactRow::price, row -> row.move() == null ? null : row.move().price(), null, null);
@@ -80,7 +89,7 @@ final class ImpactTable {
         view.setTreeColumn(name);
 
         view.setRowFactory(table -> new Line());
-        columns = TableColumns.of(view, "world-impact").fills(name, 170).always(effect, since)
+        columns = TableColumns.of(view, "world-impact").fills(name, LEAST_NAME).always(effect, since)
                 .optional(price, today, priced, certainty, versus).numbers(price, today, since, versus)
                 .explain(effect, "Was der Vorgang für das Geschäft bedeutet. Das sagt noch nicht, wohin der Kurs geht.")
                 .explain(today, "Veränderung am letzten Handelstag gegenüber dem Tag davor")
@@ -137,7 +146,25 @@ final class ImpactTable {
         }
         if (groups.equals(rows)) return;
         rows = groups;
+        double longest = longest(groups);
+        if (longest != named) {
+            named = longest;
+            columns.fills(name, longest);
+        }
         arrange();
+    }
+
+    /** Names are read whole before another column takes their room; the shares inside an industry count once it is open. */
+    private double longest(List<ImpactRow> groups) {
+        double longest = LEAST_NAME;
+        for (ImpactRow group : groups) {
+            for (ImpactRow row : group.children()) {
+                if (row.kind() == ImpactRow.Kind.NOTE) continue;
+                measure.setText(row.name());
+                longest = Math.max(longest, Math.ceil(measure.getLayoutBounds().getWidth()) + BEFORE_NAME);
+            }
+        }
+        return Math.min(MOST_NAME, longest);
     }
 
     /** Chooses a line without telling anybody; opens what it stands in. */

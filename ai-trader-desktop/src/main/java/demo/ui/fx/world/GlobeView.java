@@ -36,6 +36,7 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -116,7 +117,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private static final double ROOM_FOR_SESSIONS = 620;
     /** Smaller than this there is no room for the sessions, and the card of a country says only the most important. */
     private static final double SMALL_WIDTH = 420, SMALL_HEIGHT = 210;
-    private static final double CARD_WIDTH = 270;
+    private static final double CARD_WIDTH = 300;
 
     private final Rotate spin = new Rotate(0, Rotate.Y_AXIS);
     private final Rotate tilt = new Rotate(0, Rotate.X_AXIS);
@@ -147,7 +148,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final ImageView flat = new ImageView();
     private final Timeline ticker;
     private final Timeline pulse;
-    private VBox status;
+    private Pane status;
     /** Says that this machine has no 3D; null where it has. */
     private Label notice;
 
@@ -358,7 +359,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     }
 
     private void nameSessions(Instant now) {
-        boolean brief = getWidth() > 0 && getWidth() < ROOM_FOR_SESSIONS;
+        boolean brief = !threeD || getWidth() > 0 && getWidth() < ROOM_FOR_SESSIONS;
         for (MarketRegion region : MarketRegion.values()) {
             String text = brief ? WorldText.regionBrief(region, centres, now) : WorldText.region(region, centres, now);
             Button button = regionButtons.get(region);
@@ -633,11 +634,12 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     // ── Overlays ────────────────────────────────────────────────
 
-    private VBox buildStatus() {
+    private Pane buildStatus() {
         clockLine.setTooltip(new Tooltip(threeD ? "Ziehen dreht die Kugel, das Mausrad zoomt, ein Klick wählt ein Land oder einen Handelsplatz."
                 : "Ein Klick wählt ein Land."));
         clockLine.getStyleClass().add("globe-clock");
-        VBox box = new VBox(2, clockLine);
+        // Beside the globe there is room for a column; the flat map fills the window, so there it is one line above it.
+        Pane box = threeD ? new VBox(2, clockLine) : new HBox(2, clockLine);
         for (MarketRegion region : MarketRegion.values()) {
             Button button = new Button();
             button.getStyleClass().add("globe-region");
@@ -1159,6 +1161,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             Bounds bounds = panel.getBoundsInParent();
             taken.add(new double[] {bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()});
         }
+        layoutBadges(width, height, distance, scale, restyled, taken);
         for (MarketCentre centre : labelOrder) {
             Label label = labels.get(centre.id());
             Circle ring = rings.get(centre.id());
@@ -1189,24 +1192,38 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             taken.add(place);
             label.resizeRelocate(place[0], place[1], labelWidth, labelHeight);
         }
-        for (Label badge : badges.values()) {
+    }
+
+    /**
+     * The counts are what the globe is looked at for, so they are placed first and the names of cities around them. Where
+     * countries are so close that their counts would cover each other, the higher one stays; closer up both are there.
+     */
+    private void layoutBadges(double width, double height, double distance, double scale, boolean restyled, List<double[]> taken) {
+        List<Map.Entry<String, Label>> order = new ArrayList<>(badges.entrySet());
+        order.sort(Comparator.comparing((Map.Entry<String, Label> entry) -> counts.getOrDefault(entry.getKey(), 0)).reversed()
+                .thenComparing(Map.Entry::getKey));
+        for (Map.Entry<String, Label> entry : order) {
+            Label badge = entry.getValue();
             double[] anchor = (double[]) badge.getUserData();
             double[] direction = GlobeGeometry.direction(anchor[0], anchor[1]);
             Point3D point = globe.localToScene(direction[0] * RADIUS, direction[1] * RADIUS, direction[2] * RADIUS);
-            double x = width / 2 + point.getX() / (point.getZ() + distance) * scale;
-            double y = height / 2 + point.getY() / (point.getZ() + distance) * scale;
             boolean facing = -distance * point.getZ() - RADIUS * RADIUS > 0.04 * RADIUS * RADIUS;
-            // A count under a panel would be read as part of the panel.
-            boolean covered = false;
-            for (Node panel : List.of(status, card)) {
-                covered |= panel.isVisible() && panel.getBoundsInParent().contains(x, y);
+            if (!facing) {
+                badge.setVisible(false);
+                continue;
             }
-            badge.setVisible(facing && !covered);
-            if (!badge.isVisible()) continue;
             if (restyled) badge.applyCss();
             double badgeWidth = badge.prefWidth(-1);
             double badgeHeight = badge.prefHeight(-1);
-            badge.resizeRelocate(x - badgeWidth / 2, y - badgeHeight / 2, badgeWidth, badgeHeight);
+            double x = width / 2 + point.getX() / (point.getZ() + distance) * scale - badgeWidth / 2;
+            double y = height / 2 + point.getY() / (point.getZ() + distance) * scale - badgeHeight / 2;
+            // A count under a panel would be read as part of the panel.
+            boolean free = taken.stream().noneMatch(box -> x + badgeWidth > box[0] && box[0] + box[2] > x
+                    && y + badgeHeight > box[1] && box[1] + box[3] > y);
+            badge.setVisible(free);
+            if (!free) continue;
+            taken.add(new double[] {x, y, badgeWidth, badgeHeight});
+            badge.resizeRelocate(x, y, badgeWidth, badgeHeight);
         }
     }
 

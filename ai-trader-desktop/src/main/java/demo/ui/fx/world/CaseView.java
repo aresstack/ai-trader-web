@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.impact.CaseMoves;
 import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.impact.WorldImpact.Since;
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.WorldCase;
 import demo.ui.fx.present.AdvisorMay;
@@ -94,7 +95,8 @@ final class CaseView extends BorderPane {
     private final ImpactTable table;
     private final ReasonPane reasons;
     private final SplitPane split;
-    private final ReportsView reports = new ReportsView();
+    private final NewsInGerman german;
+    private final ReportsView reports;
     private final Tab impactTab;
     private final Tab reportsTab;
     private final TabPane tabs;
@@ -102,8 +104,10 @@ final class CaseView extends BorderPane {
     private boolean filling;
     private double beside = 0.6, below = 0.58;
 
-    CaseView(Companies companies, ZoneId zone, ContextMenu menu, Actions actions) {
+    CaseView(Companies companies, ZoneId zone, NewsInGerman german, ContextMenu menu, Actions actions) {
         this.companies = companies;
+        this.german = german;
+        reports = new ReportsView(german);
         this.zone = zone;
         this.actions = actions;
         getStyleClass().add("case-view");
@@ -259,8 +263,15 @@ final class CaseView extends BorderPane {
         Company share = subject == null || subject.company() == null ? null : subject.company().company();
         reasons.show(new ReasonPane.Subject(state.impact().worldCase().id() + "|" + (subject == null ? "" : subject.key()),
                 subject == null ? "Worum es geht" : subject.name(), subject == null ? null : subject.effect(),
-                subject == null ? null : subject.certainty(), share, CaseReasons.of(state.impact(), subject, state.reaction(), companies, zone)));
+                subject == null ? null : subject.certainty(), share, subject == null ? "" : subject.priced(),
+                subject == null || subject.move() == null ? "" : subject.move().verdict().meaning(subject.effect()), CaseReasons.of(state.impact(), subject, state.reaction(), companies, zone, this::words)));
         if (share != null) actions.looked(share);
+    }
+
+    /** A headline among the reasons is on the screen, so its German version is asked for. */
+    private String words(String headline) {
+        german.wish(List.of(headline));
+        return german.shown(headline);
     }
 
     private void countries(List<CaseImpact.CountryStep> steps) {

@@ -1,5 +1,6 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.domain.world.CaseReport;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
@@ -19,9 +20,10 @@ import java.util.List;
 final class LooseView extends BorderPane {
     private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück zu den Vorgängen");
     private final Label course = new Label();
-    private final ReportsView reports = new ReportsView();
+    private final ReportsView reports;
 
-    LooseView(Runnable onBack) {
+    LooseView(NewsInGerman german, Runnable onBack) {
+        reports = new ReportsView(german);
         getStyleClass().add("case-view");
         setMinSize(0, 0);
         Label title = new Label("Einzelne Meldungen");

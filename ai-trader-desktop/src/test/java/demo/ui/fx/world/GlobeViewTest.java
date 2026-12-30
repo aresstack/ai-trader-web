@@ -260,13 +260,19 @@ class GlobeViewTest {
 
     @Test void theCardKeepsItsRowsWhenNothingOrOnlyATextChanges() throws Exception {
         fx(() -> {
+            // On a narrower globe the card is a single line.
+            stage.setWidth(640);
+            return null;
+        });
+        settle();
+        fx(() -> {
             globe.select("US");
             return null;
         });
         settle();
         Node card = fx(() -> globe.lookup(".globe-card"));
         java.util.List<Node> rows = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
-        assertTrue(rows.size() >= 3, "title, trading place and the line about headlines");
+        assertTrue(rows.size() >= 2, "title and trading place");
         fx(() -> {
             globe.refresh();
             globe.showCounts(java.util.Map.of());

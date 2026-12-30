@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.world.CaseReport;
+import com.aresstack.aitrader.domain.world.Certainty;
 import com.aresstack.aitrader.domain.world.WorldCase;
 
 import java.time.Instant;
@@ -29,19 +30,17 @@ import java.util.Set;
 record WorldView(Instant moment, WorldCases.Board board, List<Entry> entries, int ownShares) {
     /**
      * @param impact the event's way to the shares, told for the direction the reports point to
+     * @param places ISO codes of the countries it surely or probably touches; a click on one of them finds the event
      * @param words  everything the text filter looks into, in small letters
      */
-    record Entry(WorldCase worldCase, CaseImpact impact, String words) {
+    record Entry(WorldCase worldCase, CaseImpact impact, Set<String> places, String words) {
         List<CaseImpact.CompanyStep> own() {
             return impact.own();
         }
 
-        /** True when the event is about one of the countries, or its reports keep naming it. */
+        /** @param codes ISO codes; empty for the whole world */
         boolean concerns(Set<String> codes) {
-            if (codes.isEmpty()) return true;
-            Set<String> about = HeadlinePlaces.spread(worldCase.countries());
-            if (codes.stream().anyMatch(about::contains)) return true;
-            return codes.stream().anyMatch(code -> worldCase.named().getOrDefault(code, 0) >= 2);
+            return codes.isEmpty() || codes.stream().anyMatch(places::contains);
         }
     }
 
@@ -55,9 +54,14 @@ record WorldView(Instant moment, WorldCases.Board board, List<Entry> entries, in
         List<Entry> entries = new ArrayList<>();
         for (WorldCase worldCase : board.cases()) {
             CaseImpact reached = impact.impact(worldCase, null);
-            entries.add(new Entry(worldCase, reached, words(worldCase, reached, countries)));
+            entries.add(new Entry(worldCase, reached, places(reached), words(worldCase, reached, countries)));
         }
         return new WorldView(moment, board, List.copyOf(entries), impact.own().size());
+    }
+
+    private static Set<String> places(CaseImpact impact) {
+        return Set.copyOf(HeadlinePlaces.spread(impact.countries().stream().filter(step -> step.certainty() != Certainty.GUESS)
+                .map(CaseImpact.CountryStep::code).toList()));
     }
 
     private static String words(WorldCase worldCase, CaseImpact impact, WorldCountries countries) {
@@ -78,12 +82,12 @@ record WorldView(Instant moment, WorldCases.Board board, List<Entry> entries, in
         return entries.stream().filter(entry -> entry.worldCase().id().equals(id)).findFirst();
     }
 
-    /** How many events each country is part of, by ISO code; the euro area counts for its members. Quiet events are left out. */
+    /** How many events touch each country, by ISO code; the euro area counts for its members. Quiet events are left out. */
     Map<String, Integer> byCountry() {
         Map<String, Integer> counts = new HashMap<>();
         for (Entry entry : entries) {
             if (entry.worldCase().state(moment) == WorldCase.State.QUIET) continue;
-            for (String code : HeadlinePlaces.spread(entry.worldCase().countries())) counts.merge(code, 1, Integer::sum);
+            for (String code : entry.places()) counts.merge(code, 1, Integer::sum);
         }
         return counts;
     }

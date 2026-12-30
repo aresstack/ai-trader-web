@@ -103,7 +103,7 @@ final class ShareView extends BorderPane {
         company = share;
         name.setText(share.name());
         StringBuilder text = new StringBuilder(share.main().isEmpty() ? "" : industries.label(share.main()));
-        if (!share.home().isEmpty()) text.append(text.isEmpty() ? "" : " · ").append("Sitz: ").append(countries.name(share.home()));
+        if (!share.home().isEmpty()) text.append(text.isEmpty() ? "" : " · ").append("Sitz: ").append(countries.brief(share.home()));
         if (!where.isEmpty()) text.append(" · ").append(where);
         about.setText(text.toString());
         List<Place> next = exposures.stream().map(exposure -> place(exposure, events, countries)).toList();
@@ -122,7 +122,7 @@ final class ShareView extends BorderPane {
                 : exposure.what().equals(Exposure.SALES) ? " des Umsatzes" : " der " + exposure.what());
         Source source = exposure.source();
         String note = exposure.period() + (source == null ? "" : (exposure.period().isEmpty() ? "" : " · ") + "Quelle: " + source.describe());
-        return new Place(exposure.country(), countries.name(exposure.country()), exposure.percent(), what, note,
+        return new Place(exposure.country(), countries.brief(exposure.country()), exposure.percent(), what, note,
                 source == null ? "" : source.url(), events.getOrDefault(exposure.country(), 0));
     }
 

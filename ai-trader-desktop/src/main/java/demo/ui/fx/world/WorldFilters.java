@@ -243,7 +243,7 @@ final class WorldFilters extends FitRow {
         items.add(new SeparatorMenuItem());
         for (MarketRegion region : MarketRegion.values()) {
             Set<String> codes = countries.place(region.name()).codes();
-            long count = count(entry -> entry.worldCase().countries().stream().anyMatch(codes::contains) || entry.concerns(codes));
+            long count = count(entry -> entry.concerns(codes));
             items.add(place(region.label() + " (" + count + ")", region.label(), codes, count == 0));
         }
         items.add(new SeparatorMenuItem());

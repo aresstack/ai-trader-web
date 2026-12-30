@@ -22,6 +22,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -53,8 +54,9 @@ final class CaseReasons {
     /**
      * @param row      what the user looks at: a share, an industry, or null for the event as a whole
      * @param reaction the moves since the chosen moment; null until they are read
+     * @param words    how a headline is shown
      */
-    static List<Step> of(CaseImpact impact, ImpactRow row, CaseMoves.Reaction reaction, Companies companies, ZoneId zone) {
+    static List<Step> of(CaseImpact impact, ImpactRow row, CaseMoves.Reaction reaction, Companies companies, ZoneId zone, UnaryOperator<String> words) {
         List<Step> steps = new ArrayList<>();
         steps.add(event(impact));
         CompanyStep company = row == null ? null : row.company();
@@ -68,7 +70,7 @@ final class CaseReasons {
                     .sorted(Comparator.comparing(step -> !step.industry().code().equals(company.company().main())))
                     .limit(MOST_INDUSTRIES).toList();
             for (IndustryStep step : mine) steps.add(industry(step, told));
-            steps.add(company(impact, company, companies, told, zone));
+            steps.add(company(impact, company, companies, told, zone, words));
         } else if (industry != null) {
             steps.add(industry(industry, told));
         }
@@ -121,7 +123,7 @@ final class CaseReasons {
         return new Step("Branche", step.title(), step.certainty(), lines);
     }
 
-    private static Step company(CaseImpact impact, CompanyStep step, Companies companies, Set<String> told, ZoneId zone) {
+    private static Step company(CaseImpact impact, CompanyStep step, Companies companies, Set<String> told, ZoneId zone, UnaryOperator<String> words) {
         List<Line> lines = new ArrayList<>();
         for (Reason reason : step.reasons()) {
             if (told.contains(reason.text())) continue;
@@ -135,7 +137,7 @@ final class CaseReasons {
                 if (!companies.named(report.headline()).contains(step.company().isin())) continue;
                 if (shown++ == MOST_HEADLINES) break;
                 String when = report.time() == null ? "" : ", " + CaseText.day(report.time(), zone);
-                lines.add(new Line("„" + report.headline() + "“ (" + report.origin() + when + ")"));
+                lines.add(new Line("„" + words.apply(report.headline()) + "“ (" + report.origin() + when + ")"));
             }
         }
         if (lines.isEmpty()) lines.add(new Line("Die Firma gehört zu dieser Branche."));

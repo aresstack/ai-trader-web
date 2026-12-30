@@ -28,8 +28,13 @@ import java.util.function.Consumer;
  * sure it is and where it was read.
  */
 final class ReasonPane extends BorderPane {
-    /** @param company set when the reasons are about one share, which can then be opened in a chart */
-    record Subject(String key, String name, Effect effect, Certainty certainty, Company company, List<CaseReasons.Step> steps) {
+    /**
+     * @param company set when the reasons are about one share, which can then be opened in a chart
+     * @param priced  what its price did about it, "schon gefallen"; empty while that is not known
+     * @param verdict what that means, in a sentence
+     */
+    record Subject(String key, String name, Effect effect, Certainty certainty, Company company, String priced, String verdict,
+                   List<CaseReasons.Step> steps) {
     }
 
     private final Label name = new Label();
@@ -50,6 +55,7 @@ final class ReasonPane extends BorderPane {
         name.getStyleClass().add("heading");
         name.setWrapText(true);
         effect.getStyleClass().add("case-line");
+        effect.setWrapText(true);
         chart.setId("world-chart");
         chart.setOnAction(event -> {
             if (shown != null && shown.company() != null) openChart.accept(shown.company());
@@ -84,9 +90,11 @@ final class ReasonPane extends BorderPane {
         shown = subject;
         name.setText(subject.name());
         effect.setText(subject.effect() == null ? "" : CaseText.effect(subject.effect())
-                + (subject.certainty() == null ? "" : ", " + subject.certainty().label()));
+                + (subject.certainty() == null ? "" : ", " + subject.certainty().label())
+                + (subject.priced().isEmpty() ? "" : " · Kurs: " + subject.priced()));
         effect.setTooltip(subject.effect() == null ? null : tip(CaseReasons.meaning(subject.effect())
-                + (subject.certainty() == null ? "" : "\n" + CaseReasons.meaning(subject.certainty()))));
+                + (subject.certainty() == null ? "" : "\n" + CaseReasons.meaning(subject.certainty()))
+                + (subject.verdict().isEmpty() ? "" : "\n" + subject.verdict())));
         effect.setVisible(subject.effect() != null);
         effect.setManaged(subject.effect() != null);
         for (IconButton button : List.of(chart, more)) {

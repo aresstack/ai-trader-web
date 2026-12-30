@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.impact.ImpactChain;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.impact.WorldImpact.Own;
 import com.aresstack.aitrader.application.impact.WorldImpact.Since;
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
@@ -118,6 +119,8 @@ public final class WorldPanel implements WorkspacePanel {
     private String wish;
     private String chosen = "";
     private String shownPlace = "";
+    /** The globe has been turned to something once; from then on only the user turns it. */
+    private boolean turned;
     /** Whom the list is about, or will be as soon as the worker has the answer. */
     private Asked asked = new Asked(WorldSubject.Kind.ALL, null);
     private String focused = "";
@@ -174,11 +177,12 @@ public final class WorldPanel implements WorkspacePanel {
                 desk.memory().change(state -> state.withMap(mode));
             }
         });
+        NewsInGerman german = services == null ? NewsInGerman.none() : services.findOr(NewsInGerman.class, NewsInGerman.none());
         ContextMenu shareMenu = new ContextMenu();
-        caseView = new CaseView(impact.companies(), zone, shareMenu, new CaseActions());
+        caseView = new CaseView(impact.companies(), zone, german, shareMenu, new CaseActions());
         shares.attach(shareMenu, () -> caseView.table().company(), caseView.table().node());
         shareView = new ShareView(this::country, shares::chart, shares::menu, this::back);
-        looseView = new LooseView(this::back);
+        looseView = new LooseView(german, this::back);
         StackPane detail = new StackPane(nothing, caseView, shareView, looseView);
         detail.setMinSize(0, 0);
         detail.getStyleClass().add("world-detail");
@@ -193,6 +197,7 @@ public final class WorldPanel implements WorkspacePanel {
         root.setTop(filters);
         root.setCenter(layout);
         root.getStyleClass().add("world-panel");
+        root.setUserData(this);
         root.getStylesheets().add(WorldPanel.class.getResource("/demo/ui/fx/world.css").toExternalForm());
 
         globeItem.setSelected(memory.globe());
@@ -214,6 +219,9 @@ public final class WorldPanel implements WorkspacePanel {
                     .filter(company -> company.isin().equals(memory.share())).findFirst()).ifPresent(company -> filters.about(WorldSubject.Kind.SHARE, company));
         }
         subscriptions.add(desk.onAsk(this::ask));
+        subscriptions.add(german.onChange(() -> Platform.runLater(() -> {
+            if (!closed) showDetail();
+        })));
 
         ownChanged.setOnFinished(event -> recompute());
         subscriptions.add(desk.own().onChange(() -> Platform.runLater(ownChanged::playFromStart)));
@@ -394,6 +402,7 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     private void about(Company company) {
+        turned = false;
         filters.reset();
         filters.about(WorldSubject.Kind.SHARE, company);
         shownPlace = "";
@@ -502,6 +511,10 @@ public final class WorldPanel implements WorkspacePanel {
         if (list.selected() == null || !list.selected().key().equals(chosen)) {
             list.select(chosen);
             list.reveal();
+        }
+        if (!turned && list.selected() != null) {
+            if (filters.filter().place().isEmpty()) fly(list.selected());
+            turned = true;
         }
         showDetail();
         state();
@@ -754,6 +767,10 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     // ── For tests ───────────────────────────────────────────────
+
+    WorldView view() {
+        return view;
+    }
 
     WorldFilters filters() {
         return filters;
