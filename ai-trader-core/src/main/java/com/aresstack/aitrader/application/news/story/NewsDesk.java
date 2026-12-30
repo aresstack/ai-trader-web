@@ -543,7 +543,7 @@ public final class NewsDesk implements AutoCloseable {
         }
     }
 
-    /** Whoever knows how prices moved since a story says so here; it makes stories important. */
+    /** Whoever knows what prices made of a story says so here; it makes stories important. */
     public void moves(Function<NewsStory, Optional<Double>> known) {
         moves = known;
     }

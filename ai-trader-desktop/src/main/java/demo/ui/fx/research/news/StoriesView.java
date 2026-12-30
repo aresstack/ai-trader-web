@@ -5,6 +5,9 @@ import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.application.news.reaction.NewsReactions;
+import com.aresstack.aitrader.application.news.reaction.PriceReaction;
+import com.aresstack.aitrader.application.news.reaction.ReactionText;
 import com.aresstack.aitrader.application.news.story.HeadlineReader;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsDesk.Board;
@@ -26,6 +29,7 @@ import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.export.CsvExportDialog;
@@ -95,6 +99,8 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The news window: one row per story, and the chosen story beside the list, below it or in its place, as the room allows.
@@ -119,7 +125,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private static final double WIDEST_TIP = 520;
     /** Below this width, that of a window at the edge of the screen, the names in the drop-down are shorter. */
     private static final double NARROW = 420;
-    private static final int OLDER_DAYS = 14, VALUES_IN_A_ROW = 2, VALUES_IN_THE_READER = 8, PUBLISHERS = 30;
+    private static final int OLDER_DAYS = 14, VALUES_IN_A_ROW = 2, VALUES_IN_THE_READER = 8, MEASURED = 4, PUBLISHERS = 30;
     private static final System.Logger LOG = System.getLogger(StoriesView.class.getName());
 
     private final DesktopContext context;
@@ -130,6 +136,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private final ConnectionController connection;
     private final ArticleTexts texts;
     private final StoryValues values;
+    private final NewsReactions reactions;
+    private final RowVoice rowVoice = new RowVoice();
     private final StoryList list;
     private final StoryReader reader;
 
@@ -159,6 +167,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     private final FollowInput.Answer answer = new Ordered();
     private final PauseTransition typed = new PauseTransition(javafx.util.Duration.millis(250));
+    /** Prices come one after the other; they are written a few at a time. */
+    private final PauseTransition priced = new PauseTransition(javafx.util.Duration.millis(300));
     private final Timeline clock = new Timeline(new KeyFrame(javafx.util.Duration.seconds(20), event -> tick()));
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("news-page").factory());
     private final List<Subscription> subscriptions = new ArrayList<>();
@@ -170,12 +180,15 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private Consumer<NewsStory> onAsk = story -> { };
     private Consumer<NewsStory> onThesis = story -> { };
     private Runnable onSources;
+    private Supplier<Optional<Instrument>> chosen = Optional::empty;
 
     private NewsSettings settings = new NewsSettings(Scope.THIS);
     private Instrument instrument;
     private Board board;
     private Focus focus = Focus.none();
     private StoryPage page = new StoryPage(List.of());
+    /** The stories whose rows the user sees. */
+    private List<NewsStory> seen = List.of();
     private Place place = Place.INSTEAD;
     /** The user has a story open; without room beside the list it stands in its place. */
     private boolean open;
@@ -201,9 +214,13 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         texts = new ArticleTexts(context.articles(), () -> connection != null && connection.state() == ConnectionController.State.CONNECTED,
                 url -> MarketIntel.get().context().article(url), StoriesView::reachesPublishers);
         values = new StoryValues(desk.companies(), InstrumentDirectory.bundled(), context.overview(), context.research(), context.worker());
-        Voice voice = new Voice(VALUES_IN_A_ROW);
-        list = new StoryList(voice, german::wish);
-        reader = new StoryReader(new Voice(VALUES_IN_THE_READER), texts, german, memory.state().textSize());
+        reactions = context.research().findOr(NewsReactions.class, NewsReactions.none());
+        list = new StoryList(rowVoice, stories -> {
+            seen = stories;
+            german.wish(stories.stream().map(story -> story.lead().title()).toList());
+            askForPrices();
+        });
+        reader = new StoryReader(new ReaderVoice(), texts, german, memory.state().textSize());
         getStyleClass().add("stories");
         setId("news");
         buildFilters();
@@ -237,10 +254,17 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
             Platform.runLater(this::tick);
         });
         typed.setOnFinished(event -> compute(true));
+        priced.setOnFinished(event -> {
+            list.update();
+            reader.write();
+        });
         clock.setCycleCount(Animation.INDEFINITE);
         clock.play();
         subscriptions.add(desk.onChange(() -> Platform.runLater(() -> compute(false))));
         subscriptions.add(german.onChange(() -> Platform.runLater(this::translated)));
+        subscriptions.add(reactions.onChange(() -> Platform.runLater(() -> {
+            if (!closed && priced.getStatus() != Animation.Status.RUNNING) priced.playFromStart();
+        })));
         subscriptions.add(memory.onChange(() -> {
             reader.resize(memory.state().textSize());
             arrange();
@@ -257,14 +281,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         compute(true);
     }
 
-    /** What is said about a story in the language the user reads. */
-    private final class Voice implements StoryRow.Voice {
-        private final int most;
-
-        Voice(int most) {
-            this.most = most;
-        }
-
+    /** What is said about a story, in the language the user reads. */
+    private abstract class Voice implements StoryRow.Voice {
         @Override public String title(NewsStory story) {
             return shown(story);
         }
@@ -277,10 +295,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
             return desk.look().isNew(story);
         }
 
-        @Override public List<StoryValues.Value> values(NewsStory story) {
-            // The list of one security does not name it in every row.
-            boolean own = most == VALUES_IN_A_ROW && scopes.scope() == Scope.THIS;
-            return values.of(story, most + (own ? 1 : 0)).stream().filter(value -> !own || !value.isin().equals(focus.isin())).limit(most).toList();
+        @Override public Optional<PriceReaction> reaction(NewsStory story, StoryValues.Value value) {
+            return reactions.answer(NewsReactions.Question.of(story, value.isin()));
         }
 
         @Override public void open(StoryValues.Value value) {
@@ -300,17 +316,132 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         }
     }
 
+    private final class RowVoice extends Voice {
+        /** In the news of one security its own price comes first and needs no name; a market is named once it has answered. */
+        @Override public List<StoryValues.Value> values(NewsStory story) {
+            List<StoryValues.Value> shown = new ArrayList<>(values.of(story, VALUES_IN_A_ROW + 1));
+            if (scopes.scope() == Scope.THIS) ownIn(story).ifPresent(own -> {
+                shown.removeIf(value -> value.isin().equals(own.isin()));
+                shown.addFirst(own);
+            });
+            if (shown.isEmpty()) market(story).filter(market -> reaction(story, market).filter(PriceReaction::traded).isPresent()).ifPresent(shown::add);
+            return shown.subList(0, Math.min(VALUES_IN_A_ROW, shown.size()));
+        }
+
+        /** The market has something to say only about what matters; beside every small report its price would tell nothing. */
+        private Optional<StoryValues.Value> market(NewsStory story) {
+            return story.important() ? values.market(story) : Optional.empty();
+        }
+
+        /** The securities whose prices this row shows or waits for. */
+        private List<StoryValues.Value> measured(NewsStory story) {
+            List<StoryValues.Value> shown = values(story);
+            return shown.isEmpty() ? market(story).stream().toList() : shown;
+        }
+
+        @Override public boolean own(StoryValues.Value value) {
+            return scopes.scope() == Scope.THIS && subject().filter(value::equals).isPresent();
+        }
+    }
+
+    private final class ReaderVoice extends Voice implements StoryReader.Voice {
+        /** The warrant in the window, what it follows, and the companies the story is about itself. */
+        @Override public List<ReactionTable.Entry> measured(NewsStory story) {
+            List<ReactionTable.Entry> entries = new ArrayList<>();
+            product(story).ifPresent(product -> entries.add(new ReactionTable.Entry("Dieser Schein", product.name(), null,
+                    reactions.answer(NewsReactions.Question.of(story, product.id())).orElse(null))));
+            String why = story.companies().isEmpty() && ownIn(story).isEmpty() ? "\nDie Meldung nennt kein Unternehmen. Hier steht, was der Markt daraus gemacht hat." : "";
+            for (StoryValues.Value value : told(story)) {
+                entries.add(new ReactionTable.Entry(value.name(), "Zeigt " + value.name() + " in den verbundenen Fenstern" + why, value,
+                        reaction(story, value).orElse(null)));
+            }
+            return entries;
+        }
+
+        @Override public boolean awaited(NewsStory story) {
+            return questions(story).stream().anyMatch(reactions::pending);
+        }
+
+        @Override public List<StoryValues.Value> values(NewsStory story) {
+            List<StoryValues.Value> told = told(story);
+            return values.of(story, VALUES_IN_THE_READER).stream().filter(value -> !told.contains(value)).toList();
+        }
+
+        @Override public boolean own(StoryValues.Value value) {
+            return false;
+        }
+    }
+
+    /** The security the news of this window are about, by its everyday name; for a warrant the share or index behind it. */
+    private Optional<StoryValues.Value> subject() {
+        String id = focus.isin().isEmpty() ? focus.instrumentId() : focus.isin();
+        return id.isEmpty() ? Optional.empty() : Optional.of(new StoryValues.Value(id, values.name(id).orElse(focus.label())));
+    }
+
+    private Optional<StoryValues.Value> ownIn(NewsStory story) {
+        return subject().filter(own -> focus.holds(story));
+    }
+
+    /** The warrant or certificate the user chose, for a story about what it follows. */
+    private Optional<Instrument> product(NewsStory story) {
+        if (instrument == null || !focus.holds(story)) return Optional.empty();
+        return Stream.of(chosen.get(), Optional.of(instrument)).flatMap(Optional::stream).filter(this::follows).findFirst();
+    }
+
+    private boolean follows(Instrument product) {
+        ProductLink link = links.find(product);
+        return link.product() && (product.id().equals(instrument.id()) || link.underlying().filter(behind -> behind.id().equals(instrument.id())).isPresent());
+    }
+
+    /** The securities whose prices tell most about a story: that of the window, then the companies it is about itself; without any the market. */
+    private List<StoryValues.Value> told(NewsStory story) {
+        Set<StoryValues.Value> told = new LinkedHashSet<>();
+        ownIn(story).ifPresent(told::add);
+        values.of(story, VALUES_IN_THE_READER).stream().filter(value -> story.about("", value.isin())).forEach(told::add);
+        if (told.isEmpty()) values.market(story).ifPresent(told::add);
+        return told.stream().limit(MEASURED).toList();
+    }
+
+    private Set<NewsReactions.Question> questions(NewsStory story) {
+        Set<NewsReactions.Question> questions = new LinkedHashSet<>();
+        product(story).ifPresent(product -> questions.add(NewsReactions.Question.of(story, product.id())));
+        told(story).forEach(value -> questions.add(NewsReactions.Question.of(story, value.isin())));
+        return questions;
+    }
+
+    /** Has the prices behind what is on screen read: the open story first, then the rows from the top. */
+    private void askForPrices() {
+        Set<NewsReactions.Question> questions = new LinkedHashSet<>();
+        if (!closed && onScreen()) {
+            if (reading()) reader.story().map(this::questions).ifPresent(questions::addAll);
+            if (place != Place.INSTEAD || !reading()) {
+                for (NewsStory story : seen) rowVoice.measured(story).forEach(value -> questions.add(NewsReactions.Question.of(story, value.isin())));
+            }
+        }
+        reactions.show(this, List.copyOf(questions));
+    }
+
     // --- What the window around it says and hears ------------------------------------------------
 
     /** The security the window is about; null for none. */
-    public void show(Instrument chosen) {
-        if (instrument != null && chosen != null && instrument.id().equals(chosen.id())) return;
-        instrument = chosen;
-        if (chosen != null) {
-            links.focus(chosen);
-            context.worker().execute(() -> desk.about(links.subject(chosen)));
+    public void show(Instrument shown) {
+        if (instrument != null && shown != null && instrument.id().equals(shown.id())) {
+            // Perhaps by another warrant on the same share.
+            reader.write();
+            askForPrices();
+            return;
+        }
+        instrument = shown;
+        if (shown != null) {
+            links.focus(shown);
+            context.worker().execute(() -> desk.about(links.subject(shown)));
         }
         compute(true);
+    }
+
+    /** Where the window gets to show the share behind a warrant, this tells the warrant itself: its price counts as well. */
+    public void setChosen(Supplier<Optional<Instrument>> source) {
+        chosen = source;
     }
 
     /** Shows the news the given settings ask for, without telling {@link #setOnSettings}. */
@@ -746,6 +877,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         story.reports().forEach(report -> ids.add(report.id()));
         desk.look().opened(ids);
         list.update();
+        askForPrices();
     }
 
     private void openWanted() {
@@ -799,6 +931,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         filters.setManaged(top);
         filters.setVisible(top);
         arrangeFilters();
+        askForPrices();
     }
 
     private static boolean isFocused(Node part) {
@@ -879,6 +1012,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         }
         if (here && System.nanoTime() - touched < PRESENT_NANOS) desk.look().look(desk.clock().instant());
         if (here && (!java.util.Objects.equals(shownSince, desk.look().since().orElse(null)) || !today().equals(shownDay))) compute(true);
+        askForPrices();
         tellState();
     }
 
@@ -1042,17 +1176,28 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     }
 
     private CsvTable table(boolean addresses) {
-        List<String> headers = new ArrayList<>(List.of("Zeit", "Art", "Überschrift", "Quellen", "Werte"));
+        List<String> headers = new ArrayList<>(List.of("Zeit", "Art", "Überschrift", "Quellen", "Werte", "Kurs danach"));
         if (addresses) headers.add("Adresse");
         List<List<String>> rows = new ArrayList<>();
         Instant now = desk.clock().instant();
         for (NewsStory story : page.stories()) {
             List<String> cells = new ArrayList<>(List.of(StoryTimes.full(story.time(), story.lead().precision(), now, desk.zone()), story.label(), shown(story),
-                    String.join(", ", story.publishers()), String.join(", ", values.of(story, VALUES_IN_THE_READER).stream().map(StoryValues.Value::name).toList())));
+                    String.join(", ", story.publishers()), String.join(", ", values.of(story, VALUES_IN_THE_READER).stream().map(StoryValues.Value::name).toList()), moves(story)));
             if (addresses) cells.add(address(story));
             rows.add(cells);
         }
         return new CsvTable(headers, rows);
+    }
+
+    /** How far the securities went on the first trading day after a story, as far as anybody has looked: "Siemens −3,7 %". */
+    private String moves(NewsStory story) {
+        List<StoryValues.Value> measured = new ArrayList<>(values.of(story, VALUES_IN_THE_READER));
+        if (measured.isEmpty()) values.market(story).ifPresent(measured::add);
+        List<String> moves = new ArrayList<>();
+        for (StoryValues.Value value : measured) {
+            rowVoice.reaction(story, value).map(PriceReaction::first).ifPresent(first -> moves.add(value.name() + " " + ReactionText.move(first)));
+        }
+        return String.join(", ", moves);
     }
 
     /** Where the news come from: the user's choice of feeds and lists copied from a page that may not be read automatically. */
@@ -1113,6 +1258,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         closed = true;
         clock.stop();
         typed.stop();
+        priced.stop();
+        reactions.show(this, List.of());
         if (watching != null) watching.close();
         watching = null;
         subscriptions.forEach(Subscription::close);

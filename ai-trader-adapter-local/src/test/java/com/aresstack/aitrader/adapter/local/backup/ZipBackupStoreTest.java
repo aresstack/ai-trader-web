@@ -147,17 +147,21 @@ class ZipBackupStoreTest {
 
     @Test void whatCannotBeReadIsNamedAndDoesNotStopTheRest() throws Exception {
         write(home, "research/insight/analysis.mv.db", "x");
-        live.add("research/insight/analysis.mv.db", new LiveFiles.LiveFile() {
-            @Override public void copyTo(Path target) throws IOException { throw new IOException("busy"); }
-            @Override public String fingerprint() { return ""; }
-        });
-        try (var large = new java.io.RandomAccessFile(home.resolve("research/alerts/huge.bin").toFile(), "rw")) {
-            large.setLength(StateFile.LARGEST_FILE + 1);
-        }
+        unreadable("research/insight/analysis.mv.db");
+        large("research/alerts/huge.bin");
         BackupState state = store(home).write(Reason.DAILY, NOW, Map.of());
         assertEquals(List.of("research/alerts/huge.bin", "research/insight/analysis.mv.db"), state.leftOut());
         assertEquals(1, state.contents().get(BackupPart.ALERTS).files());
         assertNull(state.contents().get(BackupPart.IDEAS));
+    }
+
+    @Test void aDatabaseIsNeverTooLarge() throws Exception {
+        large("research/insight/analysis.mv.db");
+        ZipBackupStore store = store(home);
+        BackupState state = store.write(Reason.DAILY, NOW, Map.of());
+        assertTrue(state.leftOut().isEmpty());
+        assertEquals(StateFile.LARGEST_FILE + 1, state.contents().get(BackupPart.IDEAS).bytes());
+        assertTrue(store.present().get(BackupPart.IDEAS).sameAs(state.contents().get(BackupPart.IDEAS)));
     }
 
     // ── The folder ────────────────────────────────────────────
@@ -197,6 +201,50 @@ class ZipBackupStoreTest {
         store.delete(state);
         assertTrue(store.states().isEmpty());
         assertTrue(Files.exists(home.resolve("backup/AiTrader Urlaub.zip")));
+    }
+
+    @Test void whatTheUserNamedStaysTheUsers() throws Exception {
+        ZipBackupStore store = store(home);
+        BackupState state = store.write(Reason.DAILY, NOW, Map.of());
+        store.copy(state, home.resolve("backup/AiTrader Umzug 2026-03-16.zip"));
+        store.copy(state, home.resolve("backup/AiTrader 2026-03-16 09.12 vor dem Urlaub.zip"));
+        assertEquals(List.of(state), store.states(), "what is listed may be deleted one day");
+    }
+
+    @Test void aFolderBelowTheDataFolderDoesNotEndUpInItsOwnStates() throws Exception {
+        ZipBackupStore store = store(home);
+        store.save(store.settings().withFolder(Files.createDirectories(home.resolve("snapshots"))));
+        BackupState first = store.write(Reason.DAILY, NOW, Map.of());
+        BackupState second = store.write(Reason.DAILY, NOW.plusSeconds(86400), Map.of());
+        assertEquals(entries(first.file()), entries(second.file()));
+        store.prepareRestore(first, EnumSet.allOf(BackupPart.class));
+        assertTrue(store(home).restorePrepared(CLOCK, AT_ONCE).orElseThrow().worked());
+        assertTrue(Files.exists(first.file()) && Files.exists(second.file()), "bringing back takes no state away");
+    }
+
+    @Test void whatAnotherComputerIsWritingIsLeftAlone() throws Exception {
+        write(home, "backup/AiTrader 2026-03-16 09.11.zip.part", "being written");
+        write(home, "backup/AiTrader 2026-03-14 09.00.zip.1a2b3c4d.part", "given up");
+        Files.setLastModifiedTime(home.resolve("backup/AiTrader 2026-03-14 09.00.zip.1a2b3c4d.part"), FileTime.from(NOW.minus(Duration.ofDays(2))));
+        store(home).write(Reason.DAILY, NOW, Map.of());
+        assertTrue(Files.exists(home.resolve("backup/AiTrader 2026-03-16 09.11.zip.part")));
+        assertFalse(Files.exists(home.resolve("backup/AiTrader 2026-03-14 09.00.zip.1a2b3c4d.part")));
+    }
+
+    @Test void anotherFoldersStatesAreNotOverwritten() throws Exception {
+        Path shared = Files.createDirectories(folder.resolve("shared"));
+        ZipBackupStore there = store(folder.resolve("other"));
+        there.save(there.settings().withFolder(shared));
+        write(folder.resolve("other"), "drawings.json", "{\"lines\":99}");
+        BackupState theirs = there.write(Reason.DAILY, NOW, Map.of());
+        ZipBackupStore here = store(home);
+        BackupState ours = here.write(Reason.DAILY, NOW, Map.of());
+        assertEquals(theirs.file().getFileName(), ours.file().getFileName());
+        here.copyInto(ours, shared);
+        here.copyInto(ours, shared);
+        assertEquals("{\"lines\":99}", text(theirs.file(), "data/drawings.json"));
+        assertEquals("{\"lines\":3}", text(shared.resolve("AiTrader 2026-03-16 09.12 (2).zip"), "data/drawings.json"));
+        assertEquals(2, there.states().size(), "the same state is there once");
     }
 
     @Test void anotherComputersStatesAreKnownAsSuch() {
@@ -387,6 +435,86 @@ class ZipBackupStoreTest {
         assertEquals("{\"lines\":3}", read(home, "drawings.json"));
     }
 
+    @Test void whatIsReplacedIsInTheStateFromBeforeHoweverLargeItIs() throws Exception {
+        ZipBackupStore store = store(home);
+        BackupState state = store.write(Reason.DAILY, NOW, Map.of());
+        large("research/alerts/huge.bin");
+        store.prepareRestore(state, EnumSet.of(BackupPart.ALERTS));
+        ZipBackupStore restarted = store(home);
+        RestoreResult result = restarted.restorePrepared(Clock.offset(CLOCK, Duration.ofDays(1)), AT_ONCE).orElseThrow();
+        assertTrue(result.worked());
+        assertEquals(Optional.empty(), result.aside());
+        assertFalse(Files.exists(home.resolve("research/alerts/huge.bin")), "it did not exist then");
+        BackupState before = restarted.read(result.before().orElseThrow());
+        assertTrue(before.leftOut().isEmpty());
+        restarted.prepareRestore(before, EnumSet.of(BackupPart.ALERTS));
+        assertTrue(store(home).restorePrepared(CLOCK, AT_ONCE).orElseThrow().worked());
+        assertEquals(StateFile.LARGEST_FILE + 1, Files.size(home.resolve("research/alerts/huge.bin")));
+    }
+
+    @Test void whatTheStateFromBeforeCannotHoldIsKept() throws Exception {
+        ZipBackupStore store = store(home);
+        write(home, "research/insight/analysis.mv.db", "then");
+        BackupState state = store.write(Reason.DAILY, NOW, Map.of());
+        write(home, "research/insight/analysis.mv.db", "damaged since");
+        write(home, "research/insight/analysis.trace.db", "why");
+        write(home, "drawings.json", "{\"lines\":7}");
+        unreadable("research/insight/analysis.mv.db");
+        store.prepareRestore(state, EnumSet.allOf(BackupPart.class));
+        RestoreResult result = store(home).restorePrepared(Clock.offset(CLOCK, Duration.ofDays(1)), AT_ONCE).orElseThrow();
+        assertTrue(result.worked());
+        assertEquals("then", read(home, "research/insight/analysis.mv.db"));
+        assertEquals("{\"lines\":3}", read(home, "drawings.json"));
+        Path aside = result.aside().orElseThrow();
+        assertEquals(home.resolve("backup/AiTrader 2026-03-17 09.12 nicht lesbar"), aside);
+        assertEquals("damaged since", read(aside, "research/insight/analysis.mv.db"));
+        assertEquals("why", read(aside, "research/insight/analysis.trace.db"));
+        assertFalse(Files.exists(aside.resolve("drawings.json")), "that one is in the state from before");
+    }
+
+    @Test void whenItFailsWhatCannotBeReadGoesBackToo() throws Exception {
+        ZipBackupStore store = store(home);
+        write(home, "research/insight/analysis.mv.db", "then");
+        BackupState state = store.write(Reason.DAILY, NOW, Map.of());
+        write(home, "research/insight/analysis.mv.db", "damaged since");
+        unreadable("research/insight/analysis.mv.db");
+        store.prepareRestore(state, EnumSet.allOf(BackupPart.class));
+        settings.refuse = true;
+        RestoreResult result = store(home).restorePrepared(CLOCK, AT_ONCE).orElseThrow();
+        assertFalse(result.worked());
+        assertEquals("damaged since", read(home, "research/insight/analysis.mv.db"));
+        assertEquals(Optional.empty(), result.aside());
+    }
+
+    @Test void anAttemptAfterOneThatWasCutOffStartsFromHowThingsWere() throws Exception {
+        ZipBackupStore store = store(home);
+        write(home, "research/insight/analysis.mv.db", "then");
+        BackupState state = store.write(Reason.DAILY, NOW, Map.of());
+        // As after a power cut: made safe, the old files gone aside, the first new ones in their places.
+        unreadable("research/insight/analysis.mv.db");
+        write(home, "research/insight/analysis.mv.db", "damaged since");
+        BackupState before = store.write(Reason.BEFORE_RESTORE, NOW.plusSeconds(60), Map.of());
+        for (boolean refused : new boolean[]{true, false}) {
+            settings.refuse = false;
+            store.prepareRestore(state, EnumSet.allOf(BackupPart.class));
+            Path order = home.resolve("restore/order.json");
+            ObjectNode wanted = (ObjectNode) VersionedJsonFile.mapper().readTree(order.toFile());
+            wanted.put("before", before.file().toString()).putArray("unread").add("research/insight/analysis.mv.db");
+            VersionedJsonFile.mapper().writeValue(order.toFile(), wanted);
+            write(home, "restore/old/drawings.json", "{\"lines\":7}");
+            write(home, "backup/AiTrader 2026-03-16 09.13 nicht lesbar/research/insight/analysis.mv.db", "damaged since");
+            write(home, "drawings.json", "{\"lines\":3}");
+            write(home, "research/insight/analysis.mv.db", "then");
+            settings.refuse = refused;
+            RestoreResult result = store(home).restorePrepared(CLOCK, AT_ONCE).orElseThrow();
+            assertEquals(!refused, result.worked());
+            assertEquals(refused ? "{\"lines\":7}" : "{\"lines\":3}", read(home, "drawings.json"));
+            assertEquals(refused ? "damaged since" : "then", read(home, "research/insight/analysis.mv.db"));
+            assertEquals(!refused, result.aside().isPresent());
+        }
+        assertEquals("damaged since", read(home, "backup/AiTrader 2026-03-16 09.13 nicht lesbar/research/insight/analysis.mv.db"));
+    }
+
     @Test void aProgramThatStillRunsIsNotDisturbed() throws Exception {
         ZipBackupStore store = store(home);
         BackupState state = store.write(Reason.DAILY, NOW, Map.of());
@@ -417,6 +545,21 @@ class ZipBackupStoreTest {
         Files.createDirectories(file.getParent());
         Files.writeString(file, text);
         Files.setLastModifiedTime(file, FileTime.from(NOW.minusSeconds(3600)));
+    }
+
+    /** A file above the limit that takes no room on the disk. */
+    private void large(String path) throws IOException {
+        Files.createDirectories(home.resolve(path).getParent());
+        try (var file = new java.io.RandomAccessFile(home.resolve(path).toFile(), "rw")) {
+            file.setLength(StateFile.LARGEST_FILE + 1);
+        }
+    }
+
+    private void unreadable(String path) {
+        live.add(path, new LiveFiles.LiveFile() {
+            @Override public void copyTo(Path target) throws IOException { throw new IOException("unreadable"); }
+            @Override public String fingerprint() { return ""; }
+        });
     }
 
     private static String read(Path root, String path) throws IOException {

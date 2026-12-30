@@ -85,6 +85,11 @@ public final class Grid {
         return names;
     }
 
+    /** The columns with a heading, without a word on whether there is room for them. */
+    List<String> headings() {
+        return leaves().stream().map(Grid::header).filter(heading -> !heading.equals(NO_HEADING)).toList();
+    }
+
     /** What can be pressed in every row, e.g. a sign that opens the chart: columns without a heading, by their tooltip. */
     List<String> actions() {
         List<String> names = new ArrayList<>();
@@ -185,7 +190,8 @@ public final class Grid {
         Supplier<Bounds> area = () -> {
             IndexedCell<?> cell = rendered(index);
             if (cell == null || cell.getScene() == null) return null;
-            Bounds row = control.sceneToLocal(cell.localToScene(cell.getBoundsInLocal()));
+            // Its own area, without what a cell in it draws beyond the row.
+            Bounds row = control.sceneToLocal(cell.localToScene(cell.getLayoutBounds()));
             Bounds whole = control.getLayoutBounds();
             // A row half scrolled out is framed only as far as the table reaches.
             double top = Math.max(row.getMinY(), whole.getMinY());

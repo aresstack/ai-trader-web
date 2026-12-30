@@ -19,7 +19,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
@@ -39,19 +38,29 @@ import java.util.Optional;
 import java.util.function.DoubleConsumer;
 
 /**
- * The open story: what happened in German and, one click away, as it was written, the securities it concerns, the text as
- * far as it may be read here, and every publisher with the way to its page.
+ * The open story: what happened in German and, one click away, as it was written, what the prices of the securities it is
+ * about made of it, the text as far as it may be read here, and every publisher with the way to its page.
  */
 final class StoryReader extends BorderPane {
     static final double SMALLEST = 10, LARGEST = 24;
 
-    private final StoryRow.Voice voice;
+    /** What the open story needs to know beyond what a row does. */
+    interface Voice extends StoryRow.Voice {
+        /** The securities whose prices tell most about the story; the others stand below them, see {@link #values}. */
+        List<ReactionTable.Entry> measured(NewsStory story);
+
+        /** Whether a price that is not known yet may still come. */
+        boolean awaited(NewsStory story);
+    }
+
+    private final Voice voice;
     private final ArticleTexts texts;
     private final NewsInGerman german;
     private final Label notice = StoryRow.notice();
     private final Label kind = new Label();
     private final Label title = new Label();
     private final Hyperlink language = new Hyperlink();
+    private final ReactionTable reactions;
     private final FlowPane values = new FlowPane(12, 4);
     private final VBox brief = new VBox(3);
     private final Hyperlink inGerman = new Hyperlink("Kurz auf Deutsch");
@@ -75,8 +84,9 @@ final class StoryReader extends BorderPane {
     private DoubleConsumer onSize = value -> { };
 
     /** @param size the text size the user chose last */
-    StoryReader(StoryRow.Voice voice, ArticleTexts texts, NewsInGerman german, double size) {
+    StoryReader(Voice voice, ArticleTexts texts, NewsInGerman german, double size) {
         this.voice = voice;
+        reactions = new ReactionTable(voice);
         this.texts = texts;
         this.german = german;
         setId("news-reader");
@@ -106,7 +116,7 @@ final class StoryReader extends BorderPane {
         sources.setHgap(10);
         sources.setVgap(3);
         page.getStyleClass().add("story-page");
-        page.getChildren().addAll(new HBox(8, notice, kind), title, language, values, brief, inGerman, body, note, onward, why, filed, sourcesTitle, sources);
+        page.getChildren().addAll(new HBox(8, notice, kind), title, language, reactions, values, brief, inGerman, body, note, onward, why, filed, sourcesTitle, sources);
         for (Node part : page.getChildren()) part.managedProperty().bind(part.visibleProperty());
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -192,12 +202,14 @@ final class StoryReader extends BorderPane {
         title.setText(original && translated ? written : shown);
         language.setVisible(translated);
         language.setText(original ? "Auf Deutsch" : "Original");
-        List<StoryValues.Value> shares = voice.values(story);
-        values.setVisible(!shares.isEmpty());
-        if (!shares.equals(values.getUserData())) {
-            values.setUserData(shares);
-            values.getChildren().setAll(shares.stream().map(this::value).toList());
-        }
+        List<ReactionTable.Entry> measured = voice.measured(story);
+        reactions.setVisible(!measured.isEmpty());
+        reactions.show(measured, voice.awaited(story));
+        List<StoryValues.Value> others = voice.values(story);
+        values.setVisible(!others.isEmpty());
+        while (values.getChildren().size() > others.size()) values.getChildren().removeLast();
+        while (values.getChildren().size() < others.size()) values.getChildren().add(new ValueTag(voice, false));
+        for (int k = 0; k < others.size(); k++) ((ValueTag) values.getChildren().get(k)).show(story, others.get(k));
         writeText();
         why.setText(story.reasons().isEmpty() ? "" : (story.important() ? "Wichtig: " : "") + String.join(", ", story.reasons()));
         why.setVisible(!story.reasons().isEmpty());
@@ -279,20 +291,6 @@ final class StoryReader extends BorderPane {
         GridPane.setValignment(time, VPos.TOP);
         GridPane.setValignment(who, VPos.TOP);
         return new Node[] {time, who, words};
-    }
-
-    private Label value(StoryValues.Value value) {
-        Label label = new Label(value.name());
-        label.getStyleClass().add("story-value");
-        label.setTooltip(new Tooltip("Zeigt " + value.name() + " in den verbundenen Fenstern"));
-        label.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY) voice.open(value);
-        });
-        label.setOnContextMenuRequested(event -> {
-            voice.menu(value, label, event.getScreenX(), event.getScreenY());
-            event.consume();
-        });
-        return label;
     }
 
     /** Whose page a link opens: the broker's, the publisher's, or that of the address when nobody is named. */

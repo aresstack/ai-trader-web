@@ -24,7 +24,8 @@ import java.util.TreeMap;
  *   <li>whatever could open something: the pairing with KeePass, tokens, key files, by place and by name;</li>
  *   <li>what the program fetched or computed and gets again by itself: prices, index lists, provider pages, logs.
  *       A feature keeps such files in a folder named {@code cache} and is done;</li>
- *   <li>what only means something on this computer, such as the folder of the states themselves.</li>
+ *   <li>what only means something on this computer, such as the folder of the states themselves; and wherever the
+ *       user keeps them, the states and reports of this program, or every state would hold the ones before it.</li>
  * </ul>
  */
 final class OwnData {
@@ -41,14 +42,19 @@ final class OwnData {
     /** Should a secret ever be kept in a file against the rules, its name gives it away. */
     private static final List<String> SECRET_NAMES = List.of("token", "secret", "password", "passwort", "credential", "pairing");
     private static final List<String> SECRET_ENDINGS = List.of(".key", ".kdbx", ".pem", ".p12", ".pfx", ".jks");
+    /** Every file this program packs for the user begins like this. */
+    private static final String PACKED = "aitrader", PACKED_ENDING = ".zip";
     /** The features below {@code research/} whose data has a name of its own; all others are a window's details. */
     private static final Map<String, BackupPart> FEATURES = Map.ofEntries(
             Map.entry("alerts", BackupPart.ALERTS), Map.entry("practice", BackupPart.PRACTICE),
             Map.entry("journal", BackupPart.JOURNAL), Map.entry("ideas", BackupPart.IDEAS),
             Map.entry("insight", BackupPart.IDEAS), Map.entry("lab", BackupPart.IDEAS), Map.entry("briefing", BackupPart.IDEAS),
-            Map.entry("school", BackupPart.SCHOOL), Map.entry("trader", BackupPart.SETTINGS),
+            Map.entry("daily", BackupPart.IDEAS),
+            Map.entry("school", BackupPart.SCHOOL), Map.entry("replay", BackupPart.SCHOOL), Map.entry("trader", BackupPart.SETTINGS),
             Map.entry("news", BackupPart.SETTINGS), Map.entry("today", BackupPart.SETTINGS),
             Map.entry("background", BackupPart.SETTINGS));
+    /** What is said about the lists themselves; the shares looked at last lie beside it and change all day. */
+    private static final Set<String> ABOUT_WATCHLISTS = Set.of("research/watchlist/standard.json", "research/watchlist/lists.json");
     /** Collected over time and never delivered again: figures and analysts' ratings of companies. */
     private static final List<String> COMPANY_DATA = List.of("informer/fundamentals/", "informer/analysts/");
     private static final String SCREENER_RUNS = "research/screener/runs/";
@@ -66,11 +72,13 @@ final class OwnData {
         List<String> steps = List.of(path.split("/", -1));
         if (steps.contains("..") || steps.contains(".") || steps.contains("")) return Optional.empty();
         if (leftOut(path, steps)) return Optional.empty();
+        if (ABOUT_WATCHLISTS.contains(path)) return Optional.of(BackupPart.WATCHLISTS);
         String name = steps.getLast();
         return switch (steps.size() == 1 ? "" : steps.getFirst()) {
             case "" -> Optional.of(name.startsWith("watchlists.") ? BackupPart.WATCHLISTS
                     : name.startsWith("drawings.") ? BackupPart.DRAWINGS : BackupPart.SETTINGS);
             case "whiteboard" -> Optional.of(BackupPart.DRAWINGS);
+            case "practice" -> Optional.of(BackupPart.PRACTICE);
             case "trading" -> Optional.of(BackupPart.TRADING);
             case "assistant" -> Optional.of(path.startsWith("assistant/conversations/") ? BackupPart.CONVERSATIONS : BackupPart.SETTINGS);
             case "informer" -> COMPANY_DATA.stream().anyMatch(path::startsWith) ? Optional.of(BackupPart.COMPANIES) : Optional.empty();
@@ -83,6 +91,7 @@ final class OwnData {
         String name = steps.getLast().toLowerCase(Locale.ROOT);
         if (FILES_LEFT_OUT.contains(path) || steps.subList(0, steps.size() - 1).contains("cache")) return true;
         for (String folder : FOLDERS_LEFT_OUT) if (path.startsWith(folder + "/")) return true;
+        if (name.startsWith(PACKED) && name.endsWith(PACKED_ENDING)) return true;
         for (String ending : ENDINGS_LEFT_OUT) if (name.endsWith(ending)) return true;
         for (String ending : SECRET_ENDINGS) if (name.endsWith(ending)) return true;
         for (String secret : SECRET_NAMES) if (name.contains(secret)) return true;
@@ -123,12 +132,17 @@ final class OwnData {
     static Map<String, Path> replacedBy(Path home, Set<BackupPart> parts) throws IOException {
         Map<String, Path> found = new TreeMap<>();
         walk(home, (path, file) -> {
-            String owner = path;
-            if (path.endsWith(".bak") || path.endsWith(".tmp")) owner = path.substring(0, path.length() - 4);
-            if (path.endsWith(".trace.db")) owner = path.substring(0, path.length() - ".trace.db".length()) + ".mv.db";
+            String owner = owner(path);
             if (series(owner).isEmpty() && partOf(owner).filter(parts::contains).isPresent()) found.put(path, file);
         });
         return found;
+    }
+
+    /** The file another one is an earlier version or a trace of; any other is its own. */
+    static String owner(String path) {
+        if (path.endsWith(".bak") || path.endsWith(".tmp")) return path.substring(0, path.length() - 4);
+        if (path.endsWith(".trace.db")) return path.substring(0, path.length() - ".trace.db".length()) + ".mv.db";
+        return path;
     }
 
     private interface Found {
