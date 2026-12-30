@@ -1,0 +1,89 @@
+# Nachrichten: in zwei Minuten wissen, was über Nacht wichtig war
+
+Eine Zeile ist eine Geschichte, nicht eine Meldung: Schreiben fünf Agenturen über dasselbe, steht es einmal da, mit
+„5 Quellen“. Wer eine Zeile anklickt, liest daneben. Das Fenster zeigt, was `NewsDesk` gesammelt hat, mit oder ohne
+Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neueres da ist.
+
+## Was das Fenster zeigt
+
+| Teil | Inhalt |
+| --- | --- |
+| „Welche Nachrichten“ | Wichtiges, Alles, Meine Werte, Dieser Wert |
+| Themen, Regionen, Zeitraum | kein Haken heißt „alles“; im schmalen Fenster hinter dem Trichter, der leuchtet, solange etwas gefiltert ist |
+| Suchfeld | sucht beim Tippen in Überschrift (deutsch und original), Quelle und Wert |
+| Liste | Überschrift, Uhrzeit, Quelle oder „3 Quellen“, die betroffenen Werte mit ihrer Veränderung heute; ein blauer Punkt steht vor allem, was seit dem letzten Hinsehen dazukam; „Ad hoc“ kennzeichnet Pflichtmitteilungen |
+| Artikel | Text und Bild, wenn die Quelle beides hergibt, alle Quellen untereinander mit ihrem Weg ins Netz, „Original“ bei übersetzten Überschriften und der Grund, warum etwas wichtig ist |
+| Fußzeile | Anzahl, bei einem Wert auch seit wann, Stand der Daten, fehlende Quellen; der Tooltip nennt jede Quelle einzeln |
+
+- **Dieser Wert:** Das Fenster folgt dem Wertpapier im Fokus. Zuerst kommt, was direkt von ihm handelt, darunter unter
+  „Erwähnt …“, was ihn nur nennt. Weggelassen wird nichts. Bei einem Optionsschein oder Zertifikat gelten die Meldungen des
+  Basiswerts (`NewsFocus`).
+- **Ältere Meldungen** kommen von selbst dazu, sobald man das Ende der Liste erreicht: zu einem Wert die nächste Seite bei
+  comdirect, sonst die nächsten 14 Tage aus dem eigenen Bestand.
+- **Wo der Artikel steht:** ab 860 Pixeln Breite rechts neben der Liste, im hohen schmalen Fenster darunter, sonst an ihrer
+  Stelle. Unter „…“ → „Artikel lesen“ lässt es sich festlegen. Die Trennlinie behält ihren Platz.
+- **Tasten:** Pfeile blättern, die Leertaste scrollt den Artikel und geht an seinem Ende zum nächsten, `Esc` führt zurück,
+  `Eingabe` öffnet.
+- Auswahl und Filter gehören zum Fenster und werden mit der Perspektive gespeichert (`PanelSettings.NewsSettings`);
+  Lesebereich und Schriftgröße gelten für alle (`NewsWindowMemory`).
+
+## Woher die Meldungen kommen
+
+| Quelle | Was sie bringt |
+| --- | --- |
+| comdirect über die Verbindung | die Schlagzeilen etwa der letzten zehn Tage mit Text; nach Rubriken geordnet sind sie nicht |
+| öffentliche Nachrichtenseiten der comdirect | Rubriken (Top News, Ad hoc, USA …) und die Liste zu einem Wert, zum Weiterblättern; ohne Anmeldung |
+| Feeds, Börsenaufsicht, Finviz-Export | siehe [Nachrichten und Insidergeschäfte](../research/nachrichten-insider.md) |
+| Abos | siehe [Nachrichten-Abos](../research/nachrichten-abos.md) |
+
+Die Liste der Verbindung reicht nur etwa zehn Tage zurück. Deshalb standen zu einer Aktie früher viel weniger Meldungen im
+Programm als auf ihrer Seite bei comdirect. `ComdirectNews` liest diese Seiten jetzt mit, sparsam und nur Überschrift, Zeit
+und Link: die Liste aller Meldungen alle zehn Minuten, Top News und Ad hoc alle zwanzig, die übrigen Rubriken alle drei
+Stunden, die Liste eines Werts, wenn ihn jemand ansieht. Es geht über den gemeinsamen Abruf `InformerPages`, mit zwei
+Sekunden Abstand und einer halben Stunde Ruhe, falls die Seite ablehnt.
+
+Die Rubrik wird an jeder Meldung gespeichert. In der Liste „Alle Themen“ stehen unter „Rubriken der comdirect“ alle, die
+vorkommen. Neue Rubriken der Seite erscheinen dort von selbst.
+
+Behalten werden 90 Tage unter `news/cache/archive`, gezeigt werden zuerst 14. Gespeichert werden Überschrift, Zeit, Quelle
+und Link, dazu Rubrik und Werte, keine Artikeltexte.
+
+## Was wichtig ist
+
+`StoryWeight` rechnet nach festen Regeln, ohne Sprachmodell: worum es geht (Zahlen, Übernahme, Zinsen …), wie viele Quellen
+es melden, ob der Wert im Depot oder auf einer Watchlist steht, ob es eine Pflichtmitteilung ist, ob comdirect es unter „Top
+News“ führt. Überblicke, Werbung und Gerüchte verlieren. Der Artikel nennt die Gründe unter „Wichtig:“. „Wichtiges“ zeigt
+alles ab `StoryWeight.IMPORTANT`.
+
+## Für andere Fenster: `NewsDesk`
+
+Alle Nachrichten des Programms kommen an einer Stelle zusammen. Wer Meldungen braucht, fragt dort und lädt nicht selbst:
+
+```java
+NewsDesk desk = context.research().find(NewsDesk.class).orElse(null);
+desk.board().stories();                  // alle Geschichten, die neueste zuerst
+desk.about(instrument);                  // zusätzlich die Liste zu diesem Wert lesen, im Hintergrund
+desk.reachBack(day);                     // aus dem Bestand ab diesem Tag
+Subscription open = desk.onChange(() -> Platform.runLater(this::render));
+story.about(instrument.id(), isin);      // handelt sie direkt von diesem Wert?
+```
+
+Eine einzelne Meldung öffnet `WorkspaceCommand.OpenNewsArticle` mit `story.id()`. Überschriften zeigt jedes Fenster auf
+Deutsch über `NewsInGerman`, siehe [Nachrichten auf Deutsch](../architecture/nachrichten-auf-deutsch.md).
+
+## Dateien
+
+| Ort | Inhalt |
+| --- | --- |
+| core `application/news/story` | `NewsDesk` (sammeln), `StoryBundler` (bündeln), `StoryFilter`, `StoryWeight`, `StoryPage` (was ein Fenster zeigt) |
+| core `application/news/PublicNews` | Anschluss für Listen, die jeder lesen kann |
+| `ai-trader-adapter-comdirect` `news/ComdirectNews` | die Nachrichtenseiten der comdirect |
+| desktop `research/news` | `StoriesView` (Fenster), `StoryList`, `StoryRow`, `StoryReader`, `NewsDeskSetup`, `NewsArchiveFiles` |
+| `research-news.css` | Aussehen |
+
+## Offen bis zur ersten echten Anmeldung
+
+- Ob die Verbindung `newsItems` nach einem einzelnen Wert fragen lässt. Das Programm versucht es einmal und schreibt das
+  Ergebnis ins Protokoll („Meldungen zu einem einzelnen Wert: …“).
+- Ob die öffentlichen Seiten dem Programm antworten und wie sie genau aufgebaut sind („comdirect-Nachrichtenseiten: …“).
+  Antworten sie nicht, steht in der Fußzeile, welche Quelle fehlt, und alles andere läuft weiter.

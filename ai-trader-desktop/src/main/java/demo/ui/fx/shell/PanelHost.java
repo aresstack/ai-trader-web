@@ -338,6 +338,7 @@ public final class PanelHost extends DockPane {
             refreshTaskbar();
         });
         if (panel.titleLead() != null) widget.setTitleLead(panel.titleLead(), state.kind().label());
+        widget.setTitleCard(panel::titleCard);
         if (panel.headerCentre() != null) widget.setHeaderCentre(panel.headerCentre(), panel.titleControls(), panel.headerControls());
         else widget.getActionsBox().getChildren().addAll(panel.headerControls());
         widget.setOnRefresh(panel::refresh);

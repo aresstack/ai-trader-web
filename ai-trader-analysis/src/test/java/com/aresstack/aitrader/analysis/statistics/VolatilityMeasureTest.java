@@ -60,6 +60,17 @@ class VolatilityMeasureTest {
         assertTrue(month.wild() <= month.recent());
     }
 
+    @Test void theCourseHasAValueForEveryDayOfTheYearAndEndsWithTheNewest() {
+        var prices = Days.history("DEMO", zigzag(600, 0.01));
+        var course = VolatilityMeasure.course(prices);
+        VolatilityProfile profile = VolatilityMeasure.of(prices).orElseThrow();
+        assertEquals(250, course.size());
+        assertEquals(profile.asOf(), course.getLast().day());
+        assertEquals(profile.recent(), course.getLast().volatility(), 1e-12);
+        assertTrue(VolatilityMeasure.course(Days.history("DEMO", zigzag(15, 0.01))).isEmpty());
+        assertEquals(1, VolatilityMeasure.course(Days.history("DEMO", zigzag(21, 0.01))).size());
+    }
+
     @Test void tenPercentOfTheSpansLieOutsideTheMarksOnEachSide() {
         double[] noise = Days.noise(7, 600, 0.02);
         Span month = VolatilityMeasure.of(Days.history("DEMO", Days.closes(600, day -> noise[day]))).orElseThrow().spans().get(0);

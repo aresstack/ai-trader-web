@@ -22,6 +22,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 /** The reports about an event by day, the newest first, so its course can be read; a click opens one at its publisher. */
@@ -106,6 +107,22 @@ final class ReportsView extends StackPane {
             view.getSelectionModel().clearSelection();
             view.scrollTo(0);
         }
+    }
+
+    /** Chooses a report and brings it into sight; an unknown one changes nothing. */
+    void reveal(String id) {
+        for (int index = 0; index < view.getItems().size(); index++) {
+            if (!(view.getItems().get(index) instanceof Line.Item item) || !item.report().id().equals(id)) continue;
+            view.getSelectionModel().clearAndSelect(index);
+            // With the heading of its day above it.
+            view.scrollTo(Math.max(0, index - 1));
+            return;
+        }
+    }
+
+    /** The chosen report; for tests. */
+    Optional<CaseReport> chosen() {
+        return view.getSelectionModel().getSelectedItem() instanceof Line.Item item ? Optional.of(item.report()) : Optional.empty();
     }
 
     List<Line> shown() {

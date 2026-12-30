@@ -7,10 +7,10 @@ import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import demo.ui.fx.LiveNewsView;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
@@ -63,19 +63,20 @@ public final class NewsFeature {
         setup.services().provide(NewsInGerman.class, new NewsInGerman(() -> setup.services().find(BackgroundModel.class).orElse(null),
                 demo.ui.fx.DemoMode.active() ? new DemoTranslations(setup.environment().clock().instant()) : new GermanNewsFiles(setup.folder("news")),
                 setup.environment().clock().withZone(java.time.ZoneId.systemDefault())));
+        // All news in one place, for the window and for whoever else wants to know what matters.
+        setup.services().provide(NewsDesk.class, NewsDeskSetup.start(setup));
+        setup.services().provide(NewsWindowMemory.class, new NewsWindowMemory(setup.folder("news").resolve("window.json")));
         setup.views().panel(PanelKind.NEWS_SUBSCRIPTIONS, (state, context, workspace) ->
                 new SubscriptionsPanel(new SubscriptionsView(MarketIntel.get().subscriptions())));
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
         setup.views().panel(PanelKind.INSIDER_TRADES, (state, context, workspace) -> new InsiderPanel(new InsiderView()));
         setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
-            LiveNewsView view = new LiveNewsView(context.news(), context.articles(), context.connection());
-            view.setOnlySelectedInstrument(true);
-            setup.services().find(NewsInGerman.class).ifPresent(view::setGerman);
+            StoriesView view = new StoriesView(context, setup.services().find(NewsDesk.class).orElseThrow());
             view.setPrefHeight(320);
             return new ResearchViews.Section() {
                 @Override public Node node() { return view; }
                 @Override public void show(Selection selection) {
-                    view.setInstrumentFilter(selection == null ? null : selection.instrument());
+                    view.show(selection == null ? null : selection.instrument());
                 }
                 @Override public void close() { view.close(); }
             };

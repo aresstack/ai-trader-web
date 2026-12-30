@@ -125,8 +125,9 @@ public final class Setting {
 
     /** The menu the choice is made in, as it stands there now; null for a control without one. */
     private MenuChoice menu() {
-        List<MenuItem> items = node instanceof MenuButton button ? button.getItems()
-                : node instanceof ValueChip chip ? chip.items() : AdvisorMay.choice(node);
+        // A drop-down whose entries are not menu entries, e.g. check boxes, tells them itself.
+        List<MenuItem> told = AdvisorMay.choice(node);
+        List<MenuItem> items = told != null ? told : node instanceof MenuButton button ? button.getItems() : node instanceof ValueChip chip ? chip.items() : null;
         return items == null ? null : new MenuChoice(items);
     }
 
@@ -210,7 +211,7 @@ public final class Setting {
      */
     public String set(String value) {
         // What is chosen behind a button takes effect a moment later; until then it still says what was before.
-        List<String> behind = AdvisorMay.choice(node) == null ? List.of() : options();
+        List<String> behind = AdvisorMay.choice(node) == null || several() ? List.of() : options();
         ready(value).run();
         return behind.isEmpty() ? value() : behind.get(match(behind, value.strip()));
     }

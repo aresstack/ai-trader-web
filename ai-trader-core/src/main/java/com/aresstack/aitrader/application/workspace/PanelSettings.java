@@ -5,6 +5,8 @@ import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.application.news.story.StoryFilter;
+import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
@@ -249,35 +251,25 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
     }
 
     /**
-     * Filters of one news panel. Empty source or country sets mean "all"; an empty string inside a set
-     * selects headlines without that metadata.
+     * What a news window shows.
+     *
+     * @param scope   whose news: what matters, everything, the user's own securities, or the one in the window
+     * @param sources publishers to show; empty for all
+     * @param themes  themes to show, as {@code NewsStory} names them; empty for all
+     * @param regions parts of the world to show; empty for all
      */
-    record NewsSettings(boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
-                        Set<String> countries) implements PanelSettings {
+    record NewsSettings(StoryFilter.Scope scope, NewsPeriod period, Set<String> sources, Set<String> themes,
+                        Set<StoryRegion> regions) implements PanelSettings {
         public NewsSettings {
+            scope = scope == null ? StoryFilter.Scope.THIS : scope;
             period = period == null ? NewsPeriod.ALL : period;
             sources = sources == null ? Set.of() : Set.copyOf(sources);
-            countries = countries == null ? Set.of() : Set.copyOf(countries);
+            themes = themes == null ? Set.of() : Set.copyOf(themes);
+            regions = regions == null ? Set.of() : Set.copyOf(regions);
         }
 
-        public NewsSettings(boolean onlySelectedInstrument) {
-            this(onlySelectedInstrument, NewsPeriod.ALL, Set.of(), Set.of());
-        }
-
-        public NewsSettings withOnlySelectedInstrument(boolean value) {
-            return new NewsSettings(value, period, sources, countries);
-        }
-
-        public NewsSettings withPeriod(NewsPeriod value) {
-            return new NewsSettings(onlySelectedInstrument, value, sources, countries);
-        }
-
-        public NewsSettings withSources(Set<String> value) {
-            return new NewsSettings(onlySelectedInstrument, period, value, countries);
-        }
-
-        public NewsSettings withCountries(Set<String> value) {
-            return new NewsSettings(onlySelectedInstrument, period, sources, value);
+        public NewsSettings(StoryFilter.Scope scope) {
+            this(scope, NewsPeriod.ALL, Set.of(), Set.of(), Set.of());
         }
     }
 
@@ -492,7 +484,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
     static PanelSettings defaultsFor(PanelKind kind) {
         return switch (kind) {
             case CHART -> ChartSettings.defaults();
-            case NEWS -> new NewsSettings(true);
+            case NEWS -> new NewsSettings(StoryFilter.Scope.THIS);
             case TIME_AND_SALES -> TimeAndSalesSettings.defaults();
             case WATCHLIST -> WatchlistSettings.defaults();
             default -> NoSettings.INSTANCE;

@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.adapter.local.currency;
 
 import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
+import com.aresstack.aitrader.application.sources.RequestReport;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.TradingMode;
@@ -14,6 +16,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -33,6 +36,16 @@ class EcbExchangeRatesTest {
     @TempDir Path directory;
     private Instant now = Instant.parse("2026-06-10T15:00:00Z");
     private final List<String> asked = new ArrayList<>();
+    private final List<String> told = new ArrayList<>();
+    private final RequestReport requests = new RequestReport() {
+        @Override public void answered(int items, Duration took) {
+            told.add(String.valueOf(items));
+        }
+
+        @Override public void failed(String reason, Duration took) {
+            told.add(reason);
+        }
+    };
     private String answer = HEADER + row("USD", "2026-06-08", "1.10") + row("USD", "2026-06-09", "1.20") + row("USD", "2026-06-10", "1.25")
             + row("GBP", "2026-06-08", "0.80") + row("GBP", "2026-06-09", "") + row("GBP", "2026-06-10", "NaN");
 
@@ -77,16 +90,38 @@ class EcbExchangeRatesTest {
         assertEquals("", again.problem());
     }
 
+    /** Whoever wants to know why there are no newer rates hears of every request, and may have the bank asked again. */
+    @Test void tellsHowEachRequestWent() {
+        EcbExchangeRates rates = source();
+        assertEquals(List.of("2"), told, "two currencies came");
+        rates.readAgain();
+        assertEquals(1, asked.size(), "after a success there is nothing to ask again");
+
+        now = Instant.parse("2026-06-11T15:00:00Z");
+        answer = HEADER;
+        rates.table();
+        assertEquals("Die Antwort der EZB enthält keine Wechselkurse.", told.get(1));
+        answer = null;
+        rates.table();
+        assertEquals(2, told.size(), "not asked again at once");
+        rates.readAgain();
+        assertEquals("Die EZB hat den Abruf abgelehnt (HTTP 503).", told.get(2));
+        answer = HEADER + row("USD", "2026-06-11", "1.30");
+        rates.readAgain();
+        assertEquals("2", told.get(3));
+        assertEquals("1.3", perEuro(rates, "USD", "2026-06-11"));
+    }
+
     @Test void aBankHolidayIsAskedForSeldom() {
         EcbExchangeRates rates = source();
-        AtomicInteger told = new AtomicInteger();
-        rates.onChange(told::incrementAndGet);
+        AtomicInteger changes = new AtomicInteger();
+        rates.onChange(changes::incrementAndGet);
         now = Instant.parse("2026-06-11T15:00:00Z");
         rates.table();
         now = now.plusSeconds(3600);
         rates.table();
         assertEquals(2, asked.size());
-        assertEquals(0, told.get(), "nothing changed");
+        assertEquals(0, changes.get(), "nothing changed");
         now = now.plusSeconds(3600);
         rates.table();
         assertEquals(3, asked.size());
@@ -116,7 +151,7 @@ class EcbExchangeRatesTest {
 
     /** The demo asks nobody and has every currency its data uses. */
     @Test void theDemoHasItsOwnCourse() {
-        SharedCurrencyRates demo = CurrencyStorage.rates(directory, TradingEnvironment.forTest(TradingMode.DEMO, clock()));
+        SharedCurrencyRates demo = CurrencyStorage.rates(directory, TradingEnvironment.forTest(TradingMode.DEMO, clock()), requests);
 
         ExchangeRate today = demo.rate("EUR", "USD").orElseThrow();
         assertEquals("1 EUR = 1,2500 USD, Referenzkurs (Demo) vom 10.06.2026", today.describe());
@@ -124,12 +159,13 @@ class EcbExchangeRatesTest {
         assertTrue(demo.rateOn("EUR", "USD", LocalDate.of(2020, 1, 6)).orElseThrow().value().doubleValue() != 1.25);
         assertFalse(Files.exists(directory.resolve(EcbExchangeRates.FILE)));
         assertEquals(0, asked.size());
+        assertEquals(List.of(), told);
     }
 
     private EcbExchangeRates source() {
-        return new EcbExchangeRates(directory, clock(), Runnable::run, address -> {
+        return new EcbExchangeRates(directory, clock(), Runnable::run, requests, address -> {
             asked.add(address.toString());
-            if (answer == null) throw new IOException("offline");
+            if (answer == null) throw new Unreached.Refused(503);
             return new BufferedReader(new StringReader(answer));
         });
     }

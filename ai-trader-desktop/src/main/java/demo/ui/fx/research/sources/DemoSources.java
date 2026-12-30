@@ -15,11 +15,13 @@ public final class DemoSources {
     public static void fill(DataSources sources) {
         sources.keepOutOfLog();
         delivers(sources, SourceCatalog.COMDIRECT, Watched.QUOTES, 1, 40);
+        delivers(sources, SourceCatalog.MORGAN_STANLEY, Watched.UNDERLYINGS, 1, 310);
         delivers(sources, SourceCatalog.INFORMER, Watched.FIGURES, 34, 6_200);
         delivers(sources, SourceCatalog.CUSTOMER, Watched.RATINGS, 12, 8_400);
         delivers(sources, SourceCatalog.SEC, Watched.FIGURES, 52, 1_900);
         sources.answered(SourceCatalog.SEC.id(), Watched.FILINGS, 14, Duration.ofMillis(700));
         waits(sources, SourceCatalog.FINNHUB, SourceNeed.Kind.KEY, "in KeePass fehlt der Eintrag „Finnhub“ mit dem Schlüssel");
+        delivers(sources, SourceCatalog.COMDIRECT_NEWS, Watched.NEWS, 20, 1_100);
         delivers(sources, SourceCatalog.FEEDS, "Demo-Börsenfeed", 28, 480);
         sources.add(SourceCatalog.FEEDS, null, () -> {
             sources.answered(SourceCatalog.FEEDS.id(), "Demo-Börsenfeed", 28, Duration.ofMillis(480));
@@ -35,6 +37,8 @@ public final class DemoSources {
         delivers(sources, SourceCatalog.TREASURY, Watched.RATES, 65, 900);
         delivers(sources, SourceCatalog.NEW_YORK_FED, Watched.RATES, 10, 500);
         delivers(sources, SourceCatalog.ECB, Watched.RATES, 10, 400);
+        sources.answered(SourceCatalog.ECB.id(), Watched.EXCHANGE, 30, Duration.ofMillis(350));
+        sources.answered(SourceCatalog.ECB.id(), Watched.CURVES, 1, Duration.ofMillis(500));
         delivers(sources, SourceCatalog.FINVIZ_CALENDAR, Watched.EVENTS, 61, 1_300);
         delivers(sources, SourceCatalog.COMDIRECT_CALENDAR, Watched.EVENTS, 118, 2_100);
         delivers(sources, SourceCatalog.DESTATIS, Watched.EVENTS, 23, 800);

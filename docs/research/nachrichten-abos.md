@@ -16,7 +16,7 @@ es gut ist. Dort wird jedes Abo auch wieder abbestellt.
   Artikeltexte werden nicht gelesen.
 - Jede Meldung bleibt einmal erhalten (gleicher Link = gleiche Meldung), je Abo die neuesten 300. So bleiben
   die Meldungen der letzten Tage sichtbar, obwohl ein Feed selbst nur die neuesten zeigt.
-- Die Meldungen aller Abos erscheinen zusätzlich im Nachrichtenfenster unter der Herkunft „Abos“ und bei den
+- Die Meldungen aller Abos erscheinen zusätzlich im Nachrichtenfenster zwischen allen anderen und bei den
   Beratern in `data_news` ohne Symbol.
 - Höchstens 40 Abos laufen gleichzeitig.
 
