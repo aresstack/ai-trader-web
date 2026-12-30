@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.adapter.tbmx;
 
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
@@ -9,7 +8,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
-import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -57,14 +55,13 @@ class TbmxHeartbeatTest {
         assertTrue(condition.getAsBoolean());
     }
 
-    private static final class TestServer extends WebSocketServer implements AutoCloseable {
+    private static final class TestServer extends LoopbackServer implements AutoCloseable {
         private final CountDownLatch started = new CountDownLatch(1);
         private final CountDownLatch probes = new CountDownLatch(3);
         private final java.util.concurrent.atomic.AtomicInteger connections = new java.util.concurrent.atomic.AtomicInteger();
         private final boolean answerEcho;
 
         TestServer(boolean answerEcho) throws Exception {
-            super(new InetSocketAddress("127.0.0.1", 0));
             this.answerEcho = answerEcho;
             start();
             assertTrue(started.await(5, TimeUnit.SECONDS));
