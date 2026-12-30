@@ -24,6 +24,9 @@
 .ideas .idea-summary { -fx-font-size: 13px; }
 .ideas .idea-link { -fx-padding: 0; -fx-border-color: transparent; }
 .ideas .idea-score { -fx-hgap: 12; -fx-vgap: 2; }
+/* What an advisor says about it. */
+.ideas .idea-speech { -fx-background-color: -at-surface-raised; -fx-background-radius: 6; -fx-padding: 7 8 8 8; }
+.ideas .idea-speech .progress-indicator { -fx-progress-color: -at-text-muted; }
 
 /* Candles with the marks of the idea; red and green stay with the prices. */
 .ideas .idea-chart .up { -fx-stroke: -at-up; -fx-fill: -at-up; -fx-stroke-width: 1; }
