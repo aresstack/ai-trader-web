@@ -126,7 +126,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         if (!value.path("instrumentId").isTextual() || value.path("instrumentId").asText().isBlank()) return null;
         return new SelectionReference(value.path("instrumentId").asText(),
                 value.path("instrumentName").asText(null), value.path("listingId").asText(null),
-                value.path("symbol").asText(""), value.path("wkn").asText(""));
+                value.path("symbol").asText(""), value.path("wkn").asText(""), value.path("venueChosen").asBoolean(false));
     }
 
     private static void writeReference(ObjectNode written, SelectionReference reference) {
@@ -134,6 +134,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         if (reference.listingId() != null) written.put("listingId", reference.listingId());
         if (!reference.symbol().isEmpty()) written.put("symbol", reference.symbol());
         if (!reference.wkn().isEmpty()) written.put("wkn", reference.wkn());
+        if (reference.venueChosen()) written.put("venueChosen", true);
     }
 
     private static ToolArrangement readTools(JsonNode node) {

@@ -379,7 +379,7 @@ final class ExchangesPanel implements WorkspacePanel {
     private void openChart() {
         VenueQuote row = table.getSelectionModel().getSelectedItem();
         if (row == null || instrument == null) return;
-        workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, row.listing()));
+        workspace.execute(WorkspaceCommand.OpenInstrumentPanel.at(PanelKind.CHART, instrument, row.listing()));
     }
 
     private ExchangeSort sortKey() {

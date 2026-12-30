@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * What every window that shows an instrument has before its name in the title bar: a chain and the instrument's
@@ -56,6 +57,8 @@ final class InstrumentTitle extends HBox {
     private final IconButton chain = new IconButton(Icons.LINK, FOLLOW);
     private final InstrumentCodeLink code = new InstrumentCodeLink(this::choose);
     private final CompactInstrumentSearch search;
+    /** The instrument by the name people know it by. */
+    private final UnaryOperator<Instrument> known;
     private final ContextMenu menu = new ContextMenu();
     private PanelState state;
     /** The code gave way to the search field. */
@@ -71,10 +74,12 @@ final class InstrumentTitle extends HBox {
     };
 
     /** @param search what the user looks for another instrument with; {@code onChosen} gets the one chosen */
-    InstrumentTitle(PanelState state, FxWorkspace workspace, CompactInstrumentSearch search, Consumer<Instrument> onChosen) {
+    InstrumentTitle(PanelState state, FxWorkspace workspace, CompactInstrumentSearch search, UnaryOperator<Instrument> known,
+                    Consumer<Instrument> onChosen) {
         super(2);
         this.workspace = workspace;
         this.search = search.inTitle();
+        this.known = known;
         getStyleClass().add("instrument-title");
         setAlignment(Pos.CENTER_LEFT);
         chain.setId("window-link-" + state.panelId());
@@ -166,7 +171,7 @@ final class InstrumentTitle extends HBox {
 
     /** The instrument the window shows or waits for; null for none. */
     void show(Instrument instrument) {
-        code.show(instrument);
+        code.show(instrument == null ? null : known.apply(instrument));
         arrange();
     }
 
@@ -233,11 +238,11 @@ final class InstrumentTitle extends HBox {
         return icon;
     }
 
-    private static String withInstrument(String text, Optional<Instrument> instrument) {
-        return instrument.map(shown -> text + " " + WindowTitle.DASH + " " + name(Optional.of(shown))).orElse(text);
+    private String withInstrument(String text, Optional<Instrument> instrument) {
+        return instrument.isEmpty() ? text : text + " " + WindowTitle.DASH + " " + name(instrument);
     }
 
-    private static String name(Optional<Instrument> instrument) {
-        return instrument.map(Instrument::name).orElse("");
+    private String name(Optional<Instrument> instrument) {
+        return instrument.map(known).map(Instrument::name).orElse("");
     }
 }

@@ -86,8 +86,10 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
      *
      * @param symbol the provider's symbol, so that a window has its title before the login; empty when unknown
      * @param wkn    the German number for the same purpose; empty when unknown
+     * @param venueChosen see {@link Selection#venueChosen}
      */
-    public record SelectionReference(String instrumentId, String instrumentName, String listingId, String symbol, String wkn) {
+    public record SelectionReference(String instrumentId, String instrumentName, String listingId, String symbol, String wkn,
+                                     boolean venueChosen) {
         public SelectionReference {
             Objects.requireNonNull(instrumentId, "instrumentId");
             instrumentName = instrumentName == null ? instrumentId : instrumentName;
@@ -96,13 +98,14 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
         }
 
         public SelectionReference(String instrumentId, String instrumentName, String listingId) {
-            this(instrumentId, instrumentName, listingId, "", "");
+            this(instrumentId, instrumentName, listingId, "", "", false);
         }
 
         public static SelectionReference of(Selection selection) {
             Instrument instrument = selection.instrument();
             return new SelectionReference(instrument.id(), instrument.name(),
-                    selection.listing() == null ? null : selection.listing().id().value(), instrument.symbol(), instrument.wkn());
+                    selection.listing() == null ? null : selection.listing().id().value(), instrument.symbol(), instrument.wkn(),
+                    selection.venueChosen());
         }
 
         /** The instrument as far as it is known without the provider: enough to name it, not to trade it. */

@@ -104,8 +104,10 @@ public sealed interface WorkspaceCommand {
     /**
      * Open a new, independent window of an instrument-bound kind showing the given instrument
      * and, when known, listing; e.g. a double-click on a watchlist entry or a venue row.
+     *
+     * @param venueChosen the user asked for this very venue; otherwise a chart takes the one that suits charts
      */
-    record OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId)
+    record OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId, boolean venueChosen)
             implements WorkspaceCommand {
         public OpenInstrumentPanel {
             Objects.requireNonNull(kind, "kind");
@@ -117,8 +119,17 @@ public sealed interface WorkspaceCommand {
             }
         }
 
+        public OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId) {
+            this(kind, instrument, listing, instrumentId, false);
+        }
+
         public static OpenInstrumentPanel of(PanelKind kind, Instrument instrument, Listing listing) {
             return new OpenInstrumentPanel(kind, instrument, listing, null);
+        }
+
+        /** At exactly the venue the user pointed at. */
+        public static OpenInstrumentPanel at(PanelKind kind, Instrument instrument, Listing venue) {
+            return new OpenInstrumentPanel(kind, instrument, venue, null, true);
         }
     }
 

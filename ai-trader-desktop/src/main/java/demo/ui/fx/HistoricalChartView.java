@@ -1431,14 +1431,22 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.showInstrument(instrument);
     }
 
-    /** Follow a workspace selection; a missing listing is resolved through the picker. */
     public void showSelection(Instrument instrument, Listing listing) {
+        showSelection(instrument, listing, false);
+    }
+
+    /**
+     * Follow a workspace selection; a missing listing is resolved through the picker.
+     *
+     * @param venueChosen the chart is to stay at this listing, whatever suits charts better
+     */
+    public void showSelection(Instrument instrument, Listing listing, boolean venueChosen) {
         if (instrument == null) {
             picker.clear();
             return;
         }
-        // The given venue is the preselection; every other listing of the instrument stays choosable.
-        if (listing != null) picker.showListingWithAlternatives(instrument, listing);
+        // Every other listing of the instrument stays choosable.
+        if (listing != null) picker.showListingWithAlternatives(instrument, listing, venueChosen);
         else picker.showInstrument(instrument);
     }
 
@@ -1456,7 +1464,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.setOnUserListingChange(handler);
     }
 
-    /** Venue preselection of the dropdown for a newly opened instrument; see {@link InstrumentPicker#setVenuePreselection}. */
+    /** See {@link InstrumentPicker#setVenuePreselection}. */
     public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
         picker.setVenuePreselection(rule);
     }

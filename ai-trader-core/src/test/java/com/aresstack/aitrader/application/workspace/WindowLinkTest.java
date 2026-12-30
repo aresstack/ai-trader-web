@@ -1,6 +1,9 @@
 package com.aresstack.aitrader.application.workspace;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.defaults.Defaults;
+import com.aresstack.aitrader.application.defaults.SelectionPolicy;
+import com.aresstack.aitrader.application.port.SelectionPolicyStore;
 import com.aresstack.aitrader.application.port.WorkspaceStore;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
@@ -14,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -44,6 +48,7 @@ class WindowLinkTest {
         @Override public void save(PerspectiveSet perspectives) { saved.set(perspectives); }
     };
     private Perspectives perspectives;
+    private MarketOverview overview;
     private WorkspaceCommandBus bus;
 
     private static Listing listing(Instrument instrument, String venue) {
@@ -54,11 +59,23 @@ class WindowLinkTest {
         if (perspectives != null) perspectives.close();
     }
 
+    /** With the application's rules for venues, which take Frankfurt for a share and Xetra for a chart of it. */
+    private void startWithVenueRules() {
+        start(Runnable::run);
+        SelectionPolicyStore none = new SelectionPolicyStore() {
+            @Override public Optional<SelectionPolicy> load() { return Optional.empty(); }
+            @Override public void save(SelectionPolicy policy) { }
+        };
+        Defaults rules = new Defaults(none, SelectionPolicy.defaults("FRA").withChartVenuePreselection(true, List.of("ETR")));
+        bus = new WorkspaceCommandBus(perspectives, overview, rules, null, null, Runnable::run).withDefaults(rules);
+        bus.connectionChanged(ConnectionState.CONNECTED);
+    }
+
     private void start(Executor executor) {
         if (perspectives != null) perspectives.close();
         perspectives = new Perspectives(store);
         perspectives.load();
-        MarketOverview overview = new MarketOverview(query -> List.of(sap, eon, bmw).stream()
+        overview = new MarketOverview(query -> List.of(sap, eon, bmw).stream()
                 .filter(instrument -> instrument.id().equals(query) || instrument.wkn().equals(query)).toList(),
                 instrument -> instrument.sameAs(eon) ? List.of(eonEtr, eonFra) : List.of(instrument.sameAs(sap) ? sapEtr : bmwEtr),
                 null, listing -> null, List::of);
@@ -478,6 +495,49 @@ class WindowLinkTest {
         bus.connectionChanged(ConnectionState.CONNECTED);
         assertEquals("SAP", shown(of(PanelKind.CHART)));
         assertEquals("EOAN", shown(of(PanelKind.ANALYSTS)));
+    }
+
+    // ── The venue ──────────────────────────────────────────────
+
+    private String venue(String panelId) {
+        return state().selectionOf(panelId).orElseThrow().listing().exchangeId();
+    }
+
+    @Test void aChartTakesTheVenueThatSuitsChartsAndKeepsIt() {
+        startWithVenueRules();
+        String quote = run(OpenInstrumentPanel.of(PanelKind.QUOTE, eon, null)).reference();
+        assertEquals("FRA", venue(quote), "the usual venue of a share");
+        String chart = chart(eon, eonFra);
+        assertEquals("ETR", venue(chart), "a watchlist only knows the usual venue; that is no wish for the chart");
+        String beside = run(OpenPanel.fresh(PanelKind.CHART)).reference();
+        assertEquals("ETR", venue(beside), "a linked chart shows the same venue as the one it follows");
+        run(AssignInstrument.of(beside, eon, null));
+        assertEquals("ETR", venue(beside));
+
+        perspectives.saveNow();
+        startWithVenueRules();
+        List<PanelState> charts = state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).toList();
+        assertEquals(2, charts.size());
+        for (PanelState panel : charts) assertEquals("ETR", venue(panel.panelId()), "also after a restart");
+    }
+
+    @Test void aVenueTheUserAskedForStays() {
+        startWithVenueRules();
+        String chart = run(OpenInstrumentPanel.at(PanelKind.CHART, eon, eonFra)).reference();
+        assertEquals("FRA", venue(chart));
+        String beside = run(OpenPanel.fresh(PanelKind.CHART)).reference();
+        assertTrue(state().selectionOf(beside).orElseThrow().venueChosen(), "a linked chart learns that the venue was asked for");
+        run(new SelectListing(PanelState.ownGroup(chart), eonEtr, null, chart));
+        assertEquals("ETR", venue(beside));
+        run(new SelectListing(PanelState.ownGroup(chart), eonFra, null, chart));
+        assertEquals("FRA", venue(beside));
+
+        perspectives.saveNow();
+        startWithVenueRules();
+        for (PanelState panel : state().panels()) if (panel.kind() == PanelKind.CHART) {
+            assertEquals("FRA", venue(panel.panelId()));
+            assertTrue(state().selectionOf(panel.panelId()).orElseThrow().venueChosen());
+        }
     }
 
     // ── Many commands at a time ────────────────────────────────

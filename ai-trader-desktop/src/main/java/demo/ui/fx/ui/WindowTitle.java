@@ -15,6 +15,9 @@ public final class WindowTitle extends HBox {
     /** Between the instrument and the name, also where a title is one text. */
     public static final String DASH = "–";
 
+    /** Room for a letter and the dots; with less the name says nothing. */
+    private static final double LEAST_NAME = 20;
+
     private final Label dash = new Label(DASH);
     private final Label name = new Label();
     private Node lead;
@@ -45,6 +48,13 @@ public final class WindowTitle extends HBox {
 
     public Node lead() {
         return lead;
+    }
+
+    @Override protected void layoutChildren() {
+        super.layoutChildren();
+        boolean readable = lead == null || name.getWidth() >= Math.min(LEAST_NAME, name.prefWidth(-1));
+        dash.setVisible(readable);
+        name.setVisible(readable);
     }
 
     /** A whole title as one text, for places that show no controls: the task bar, a window of the system. */

@@ -214,28 +214,52 @@ public final class WorkspaceCommandBus implements CommandBus {
     // ── Selection ──────────────────────────────────────────────
 
     private CommandResult selectInstrument(Workspace workspace, SelectInstrument command) {
-        return selectInstrument(workspace, command, nextSequence(sequenceKey(workspace, command.group())));
-    }
-
-    /** @param sequence the claim on the group taken when the choice was made; a newer one wins */
-    private CommandResult selectInstrument(Workspace workspace, SelectInstrument command, long sequence) {
+        long sequence = nextSequence(sequenceKey(workspace, command.group()));
         Instrument instrument = command.instrument() != null ? completeMasterData(command.instrument())
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
             return failSelection(workspace, command.group(), "Instrument nicht gefunden: " + command.instrumentId());
         }
         Listing listing = command.listing() != null ? command.listing() : chooseListing(instrument).orElse(null);
-        String key = sequenceKey(workspace, command.group());
-        Selection selection = new Selection(instrument, listing);
+        return show(workspace, command.group(), new Selection(instrument, listing), command.sourcePanelId(), sequence);
+    }
+
+    private CommandResult show(Workspace workspace, String group, Selection selection) {
+        return show(workspace, group, selection, null, nextSequence(sequenceKey(workspace, group)));
+    }
+
+    /** @param sequence the claim on the group taken when the choice was made; a newer one wins */
+    private CommandResult show(Workspace workspace, String group, Selection selection, String sourcePanelId, long sequence) {
+        String key = sequenceKey(workspace, group);
         WorkspaceState next = workspace.update(current -> {
             // Checked together with the change, so an older choice never overwrites a newer one.
             if (isStale(key, sequence)) return Workspace.Transition.unchanged(current);
-            WorkspaceState updated = current.withSelection(command.group(), selection);
+            WorkspaceState updated = current.withSelection(group, selection);
             return new Workspace.Transition(updated, List.of(
-                    new InstrumentSelected(updated.version(), command.group(), selection, command.sourcePanelId())));
+                    new InstrumentSelected(updated.version(), group, selection, sourcePanelId)));
         });
-        if (listing == null && !isStale(key, sequence)) return CommandResult.failed(next, noVenue(instrument));
+        if (selection.listing() == null && !isStale(key, sequence)) return CommandResult.failed(next, noVenue(selection.instrument()));
         return CommandResult.ok(next);
+    }
+
+    /**
+     * What a window shows once the user named an instrument in it. A chart takes the venue that suits charts,
+     * unless the user asked for a particular one.
+     *
+     * @param listing the venue the instrument came with; null for none
+     */
+    private Selection selectionFor(PanelKind kind, Instrument instrument, Listing listing, boolean venueChosen) {
+        if (listing != null && venueChosen) return new Selection(instrument, listing, true);
+        if (kind == PanelKind.CHART && defaults != null) {
+            Optional<Listing> suited = Optional.empty();
+            try {
+                suited = defaults.preselectChartListing(overview.listings(instrument));
+            } catch (RuntimeException unavailable) {
+                // The venue it came with will do; without one the usual choice below reports the failure.
+            }
+            if (suited.isPresent()) return new Selection(instrument, suited.get(), true);
+        }
+        return new Selection(instrument, listing != null ? listing : chooseListing(instrument).orElse(null));
     }
 
     private static String noVenue(Instrument instrument) {
@@ -277,23 +301,21 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult assignInstrument(Workspace workspace, AssignInstrument command) {
         PanelState panel = workspace.state().panel(command.panelId()).orElse(null);
         if (panel == null) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.panelId());
-        if (!panel.followsFocus()) {
-            CommandResult result = selectInstrument(workspace, new SelectInstrument(panel.selectionGroup(),
-                    command.instrument(), command.listing(), command.instrumentId(), null));
-            return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
-        }
         String own = PanelState.ownGroup(panel.panelId());
-        String key = sequenceKey(workspace, own);
+        String key = sequenceKey(workspace, panel.followsFocus() ? own : panel.selectionGroup());
         long sequence = nextSequence(key);
         Instrument instrument = command.instrument() != null ? completeMasterData(command.instrument())
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
-            return failSelection(workspace, panel.group(), "Instrument nicht gefunden: " + command.instrumentId());
+            return failSelection(workspace, panel.selectionGroup(), "Instrument nicht gefunden: " + command.instrumentId());
         }
-        Listing listing = command.listing() != null ? command.listing() : chooseListing(instrument).orElse(null);
+        Selection selection = selectionFor(panel.kind(), instrument, command.listing(), false);
+        if (!panel.followsFocus()) {
+            CommandResult result = show(workspace, panel.selectionGroup(), selection, null, sequence);
+            return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
+        }
         // What the window shows and what it remembers stay as they are when the choice cannot be shown.
-        if (listing == null) return CommandResult.failed(workspace.state(), noVenue(instrument));
-        Selection selection = new Selection(instrument, listing);
+        if (selection.listing() == null) return CommandResult.failed(workspace.state(), noVenue(instrument));
         WorkspaceState next = workspace.update(current -> {
             PanelState existing = current.panel(panel.panelId()).orElse(null);
             if (existing == null || isStale(key, sequence)) return Workspace.Transition.unchanged(current);
@@ -323,8 +345,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             selection = handed.get();
             sequence = nextSequence(sequenceKey(workspace, WorkspaceState.FOCUS_GROUP));
         }
-        selectInstrument(workspace, new SelectInstrument(WorkspaceState.FOCUS_GROUP, selection.instrument(),
-                selection.listing(), null, null), sequence);
+        show(workspace, WorkspaceState.FOCUS_GROUP, selection, null, sequence);
     }
 
     /**
@@ -345,7 +366,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         Selection brought = activeWindows.inFocus(left).orElse(null);
         if (brought == null) return;
         if (!brought.equals(entered.selection(WorkspaceState.FOCUS_GROUP).orElse(null))) {
-            selectInstrument(to, new SelectInstrument(WorkspaceState.FOCUS_GROUP, brought.instrument(), brought.listing(), null, null));
+            show(to, WorkspaceState.FOCUS_GROUP, brought);
         }
         activeWindows.arrived(id);
     }
@@ -373,7 +394,7 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private void showInColour(Workspace workspace, ColourGroup colour, Selection selection) {
         if (selection.equals(workspace.state().selection(colour.id()).orElse(null))) return;
-        selectInstrument(workspace, new SelectInstrument(colour.id(), selection.instrument(), selection.listing(), null, null));
+        show(workspace, colour.id(), selection);
     }
 
     /**
@@ -465,8 +486,10 @@ public final class WorkspaceCommandBus implements CommandBus {
         CommandResult opened = openPanel(workspace, new OpenPanel(command.kind(), null, settings, false));
         String panelId = opened.reference();
         if (!opened.ok() || panelId == null) return opened;
-        CommandResult selected = selectInstrument(workspace, new SelectInstrument(PanelState.ownGroup(panelId),
-                instrument, command.listing(), null, null));
+        String own = PanelState.ownGroup(panelId);
+        long sequence = nextSequence(sequenceKey(workspace, own));
+        CommandResult selected = show(workspace, own, selectionFor(command.kind(), completeMasterData(instrument),
+                command.listing(), command.venueChosen()), null, sequence);
         return selected.ok() ? CommandResult.ok(selected.state(), panelId) : selected;
     }
 
@@ -544,17 +567,27 @@ public final class WorkspaceCommandBus implements CommandBus {
             // Without a session the lookup can only fail; wait for the login instead of reporting that.
             if (connectionState != ConnectionState.CONNECTED) return;
             try {
-                selectInstrument(workspace, SelectInstrument.byId(group, reference.instrumentId()));
-                if (workspace.state().selection(group).isEmpty()) return;
-                perspectives.settlePendingSelection(perspectiveId, group);
-                if (reference.listingId() != null) {
-                    selectListing(workspace, new SelectListing(group, null, reference.listingId(), null));
-                }
+                selectStored(workspace, group, reference);
+                if (workspace.state().selection(group).isPresent()) perspectives.settlePendingSelection(perspectiveId, group);
             } catch (RuntimeException failure) {
                 failSelection(workspace, group, message(failure));
             }
         });
         followFocus(workspace, false);
+    }
+
+    /** In one step with its venue, so that a chart does not load the usual one first. */
+    private void selectStored(Workspace workspace, String group, SelectionReference reference) {
+        long sequence = nextSequence(sequenceKey(workspace, group));
+        Instrument instrument = resolveInstrument(reference.instrumentId()).orElse(null);
+        if (instrument == null) {
+            failSelection(workspace, group, "Instrument nicht gefunden: " + reference.instrumentId());
+            return;
+        }
+        Listing stored = reference.listingId() == null ? null : overview.listings(instrument).stream()
+                .filter(listing -> listing.id().value().equals(reference.listingId())).findFirst().orElse(null);
+        show(workspace, group, stored == null ? new Selection(instrument, chooseListing(instrument).orElse(null))
+                : new Selection(instrument, stored, reference.venueChosen()), null, sequence);
     }
 
     // ── Panels ─────────────────────────────────────────────────

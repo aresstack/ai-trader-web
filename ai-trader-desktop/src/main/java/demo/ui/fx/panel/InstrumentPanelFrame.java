@@ -1,5 +1,6 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -43,6 +44,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     private final WorkspacePanel panel;
     private final FxWorkspace workspace;
+    private final MarketOverview overview;
     private final StackPane root = new StackPane();
     private final VBox empty = new VBox(10);
     private final Label heading = new Label();
@@ -73,7 +75,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
         CompactInstrumentSearch search = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
         search.field().setTooltip(new Tooltip(SEARCH_HINT));
-        lead = new InstrumentTitle(state, workspace, search, instrument -> assign(InstrumentTransfer.of(instrument)));
+        overview = context.overview();
+        lead = new InstrumentTitle(state, workspace, search, overview::asKnown, instrument -> assign(InstrumentTransfer.of(instrument)));
 
         star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
         if (state.kind() == PanelKind.CHART) {
@@ -172,7 +175,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         Instrument instrument = selection != null ? selection.instrument()
                 : workspace.instrument(state.selectionGroup()).orElse(null);
         lead.show(instrument);
-        title.set(WindowTitle.text(instrument == null ? "" : instrument.name(), state.kind().label()));
+        title.set(WindowTitle.text(instrument == null ? "" : overview.commonName(instrument), state.kind().label()));
         showEmptyState();
     }
 
