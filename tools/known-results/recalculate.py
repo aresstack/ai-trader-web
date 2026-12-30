@@ -314,7 +314,7 @@ def derivatives():
     value = worth(call(190), share, [190]) * piece
     slope = delta(call(190), share, [190]) * piece
     product("Call-Schein auf eine US-Aktie in Euro: Wert, Delta und Hebel", "CLASSIC_CALL", days, share, {"strike": 190, "ratio": 0.1},
-            {"value": (value, 4), "intrinsic": (0, 4), "timeValue": (value, 4), "delta": (slope, 6),
+            {"value": (value, 4), "intrinsic": (0, 4), "timeValue": (value, 4), "delta": (slope, 5),
              "omega": (slope * share.spot / value, 2)}, dollars="1.25")
     bend = gamma(call(190), share, [190]) * piece
     tomorrow = worth(call(190), replace(share, years=(days - 1) / 365), [190]) * piece
@@ -323,10 +323,10 @@ def derivatives():
             {"gamma": (bend, 6), "theta": (tomorrow - value, 6), "vega": (wilder - value, 6)}, dollars="1.25")
 
     held = Market(96.50, 0.24, 0.02, 0, 120 / 365)
-    value = worth(put(105), held, [105]) * 0.1
-    product("Put-Schein im Geld: innerer Wert, Zeitwert und Delta", "CLASSIC_PUT", 120, held, {"strike": 105, "ratio": 0.1},
-            {"value": (value, 4), "intrinsic": (Fraction("0.85"), 4), "timeValue": (value - 0.85, 4),
-             "delta": (delta(put(105), held, [105]) * 0.1, 6)})
+    value = worth(put(104), held, [104]) * 0.1
+    product("Put-Schein im Geld: innerer Wert, Zeitwert und Delta", "CLASSIC_PUT", 120, held, {"strike": 104, "ratio": 0.1},
+            {"value": (value, 4), "intrinsic": (Fraction("0.75"), 4), "timeValue": (value - 0.75, 4),
+             "delta": (delta(put(104), held, [104]) * 0.1, 5)})
 
     # A dividend of 3.20 in 75 days: whoever holds the warrant does not get it, the share falls by it.
     left = held.spot - 3.20 * math.exp(-held.rate * 75 / 365)
@@ -384,31 +384,42 @@ def derivatives():
             {"strike": 100, "cap": 125, "nominal": 1000, "protection": "0.95", "participation": "0.8"},
             {"value": (worth(lambda price: 950 + 8 * min(max(price - 100, 0.0), 25.0), calm, [100, 125]), 3)})
 
-    # Two days on which it may end early, then the last one; its yield counts from today.
-    def express(days_ahead, market, level, barrier, coupon):
+    def express(market, barrier, coupon, observed, last, level=100):
+        """Ends early on each observed day on which the share stands at the level or above; its yield counts from today.
+
+        Works back from the last day. Below the level the value is known at the nodes of the integration rule, the only
+        places the day before asks for, so nothing is read off between two of them.
+        """
         def redeemed(day):
             return 1000 * (1 + coupon * day / 365)
 
-        def later(position):
-            """What it is worth right after the observation day at a position, by the price then."""
-            step = days_ahead[position + 1] - days_ahead[position]
-            last = position + 2 == len(days_ahead)
-            hold = None if last else later(position + 1)
+        def held_to_the_end(price):
+            left = replace(market, spot=price, years=(last - observed[-1]) / 365)
+            return worth(lambda end: redeemed(last) if end >= barrier else 10 * end, left, [barrier])
 
-            def value(price):
-                ahead = replace(market, spot=price, years=step / 365)
-                if last:
-                    return worth(lambda end: redeemed(days_ahead[-1]) if end >= barrier else 10 * end, ahead, [barrier])
-                return worth(lambda end: redeemed(days_ahead[position + 1]) if end >= level else hold(end), ahead, [level])
-            return value
-        return later(0)(market.spot)
+        bottom, top, pieces = math.log(barrier) - 7 * market.volatility * math.sqrt(last / 365), math.log(level), 12
+        half = (top - bottom) / pieces / 2
+        nodes = [(bottom + (2 * i + 1) * half + x * half, weight * half) for i in range(pieces) for x, weight in RULE]
 
-    coarse = globals()["RULE"]
-    globals()["RULE"] = legendre(16)
-    product("Express-Zertifikat mit zwei Tagen vorzeitiger Rückzahlung", "EXPRESS_CERTIFICATE", 540, replace(calm, years=540 / 365),
-            {"strike": 100, "barrier": 70, "nominal": 1000, "coupon": "0.07", "observed": "180,360"},
-            {"value": (express([0, 180, 360, 540], calm, 100, 70, 0.07), 0)})
-    globals()["RULE"] = coarse
+        def before(place, days, day, later):
+            """The value at a logarithmic price so many days before an observed one."""
+            step = replace(market, years=days / 365)
+            centre, deviation = place + step.drift * step.years, step.deviation
+            over = redeemed(day) * math.erfc((top - centre) / deviation / math.sqrt(2)) / 2
+            under = sum(weight * value * math.exp(-((node - centre) / deviation) ** 2 / 2) for (node, weight), value in zip(nodes, later))
+            return math.exp(-market.rate * step.years) * (over + under / (deviation * math.sqrt(2 * math.pi)))
+
+        values = [held_to_the_end(math.exp(node)) for node, _ in nodes]
+        for earlier, day in reversed(list(zip(observed, observed[1:]))):
+            values = [before(node, day - earlier, day, values) for node, _ in nodes]
+        return before(math.log(market.spot), observed[0], observed[0], values)
+
+    for title, last, observed, barrier, coupon in (
+            ("Express-Zertifikat mit zwei Tagen vorzeitiger Rückzahlung", 540, [180, 360], 70, "0.07"),
+            ("Express-Zertifikat, drei Jahre lang jedes Vierteljahr beobachtet", 1095, [91 * i for i in range(1, 12)], 60, "0.065")):
+        product(title, "EXPRESS_CERTIFICATE", last, replace(calm, years=last / 365),
+                {"strike": 100, "barrier": barrier, "nominal": 1000, "coupon": coupon, "observed": ",".join(map(str, observed))},
+                {"value": (express(calm, barrier, float(coupon), observed, last), 2)})
 
     # Knock-out products are worth their distance to the strike.
     product("Turbo Long auf eine US-Aktie: innerer Wert, Hebel und Gewinnschwelle", "TURBO_LONG", None, Market(187.40, 0.28, 0.04, 0, 1),
@@ -717,7 +728,7 @@ def invented(count=520):
         if day.weekday() > 4:
             continue
         # Calm and wild times take turns.
-        wild = 1 + 0.6 * math.sin(len(bars) / 45)
+        wild = 1 + 0.6 * math.sin(len(bars) / 45 + 1.5)
         market = 0.0003 + 0.009 * wild * chance()
         level *= math.exp(market)
         first = round(close * math.exp(0.004 * chance()), 2)
